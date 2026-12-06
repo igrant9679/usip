@@ -8,7 +8,8 @@
  * who you are looking for.
  *
  * Held here (the lookup itself is held in recordLookup.test.ts):
- *   1. the panel is on both screens;
+ *   1. the panel is the rail of the one search on People → Net new (layout
+ *      step 2, 2026-12-06; it was a card on two screens);
  *   2. it searches the workspace's own records first, on Search, and goes
  *      outside ONLY from the button that asks to;
  *   3. it asks for a list, capped, so a company comes back with its people;
@@ -20,8 +21,18 @@ import { readFileSync } from "node:fs";
 import { LOOKUP_MAX, LOOKUP_TARGET, carriesMiddleName, lookupLimit, lookupSaveCost, orderByMiddleName, personQuery } from "@shared/recordLookup";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
-const card = read("../client/src/components/usip/NameLookupCard.tsx");
-const between = (a: string, b: string) => card.slice(card.indexOf(a), card.indexOf(b));
+// The search by name lives in the Net new search since layout step 2 (it was NameLookupCard.tsx).
+const card = read("../client/src/pages/usip/SourceSearch.tsx");
+/** The text from a to b; both must be there, so a missing marker fails instead of reading to the end. */
+const between = (a: string, b: string) => {
+  const i = card.indexOf(a);
+  const j = card.indexOf(b, i + 1);
+  expect(i, a).toBeGreaterThan(-1);
+  expect(j, b).toBeGreaterThan(i);
+  return card.slice(i, j);
+};
+/** The search by name's own code, from its state to its form. */
+const nameCode = () => between("/* ── By name ──", "/* ── end of the search by name ── */");
 
 describe("how many rows a lookup asks for", () => {
   it("six when nothing is asked, what was asked within the cap, and never more", () => {
@@ -113,18 +124,20 @@ describe("a person is searched for field by field", () => {
   });
 });
 
-// Layout step 2 (2026-12-06): one place to find a person. The card is the
-// first thing on People → Net new, above the search by role; the People
-// header's button opens that tab; Find prospects shows it only where it is
-// not already above it.
-describe("the panel is first on People → Net new", () => {
-  const panel = read("../client/src/components/usip/people/NetNewPanel.tsx");
-  it("above the search by role and web discovery", () => {
+// Layout step 2 (2026-12-06): one search and one table. The search by name is
+// the top of the Net new search's rail, above the search by role; its results
+// fill the same table; the People header's button opens that tab.
+describe("the search by name is the top of the Net new search", () => {
+  it("first in the rail, above the search by role, and the panel is first on the tab", () => {
+    const rail = card.slice(card.indexOf('<aside className="space-y-5'));
+    expect(rail.indexOf("{nameForm}")).toBeGreaterThan(-1);
+    expect(rail.indexOf("{nameForm}")).toBeLessThan(rail.indexOf("{roleFilters()}"));
+    expect(card).toContain('<RailHeading>Find a person or a company by name</RailHeading>');
+    expect(card).toContain('{shown === "name" ? nameResults() : roleResults()}');
+    const panel = read("../client/src/components/usip/people/NetNewPanel.tsx");
     const body = panel.slice(panel.indexOf("export function NetNewPanel()"));
-    const card = body.indexOf("<NameLookupCard />");
-    expect(card).toBeGreaterThan(-1);
-    expect(card).toBeLessThan(body.indexOf("<SourceSearchPanel />"));
-    expect(body.indexOf("<SourceSearchPanel />")).toBeLessThan(body.indexOf("<FindProspectsPanel withNameLookup={false} />"));
+    expect(body.indexOf("<SourceSearchPanel />")).toBeGreaterThan(-1);
+    expect(body.indexOf("<SourceSearchPanel />")).toBeLessThan(body.indexOf("<FindProspectsPanel />"));
   });
 
   it("the People header's button opens that tab", () => {
@@ -134,9 +147,9 @@ describe("the panel is first on People → Net new", () => {
     expect(src).not.toContain("setNameLookupOpen");
   });
 
-  it("Find prospects does not show it twice", () => {
-    const src = read("../client/src/pages/usip/FindProspects.tsx");
-    expect(src).toContain("{withNameLookup && <NameLookupCard />}");
+  it("the card is gone, so it is not shown twice", () => {
+    expect(() => read("../client/src/components/usip/NameLookupCard.tsx")).toThrow();
+    expect(read("../client/src/pages/usip/FindProspects.tsx")).not.toContain("NameLookupCard");
   });
 });
 
@@ -152,8 +165,11 @@ describe("own records first, and outside only when asked", () => {
   it("the only thing that asks the sources is the button that asks permission to", () => {
     expect(card.match(/lookUp\(/g)).toHaveLength(1);
     expect(card).toContain("onClick={() => void lookUp()} data-name-lookup-go>");
-    // No effect in the file at all: nothing can fire a lookup on its own.
-    expect(card).not.toContain("useEffect");
+    // No effect in the search by name: nothing can fire a lookup on its own. (The
+    // search by role has one, which clears its selection when the run changes.)
+    expect(nameCode()).not.toContain("useEffect");
+    expect(card.match(/useEffect\(/g)).toHaveLength(1);
+    expect(card).toContain("useEffect(() => { setSelected(new Set()); }, [runId]);");
     expect(card).not.toContain("search.lookup.useQuery");
   });
 
@@ -169,7 +185,7 @@ describe("own records first, and outside only when asked", () => {
   });
 
   it("asks for a list, and a repeat within a minute is not a second LinkedIn search", () => {
-    const look = between("const lookUp = async () => {", "const people = found?.data?.people ?? [];");
+    const look = between("const lookUp = async () => {", "const people = orderByMiddleName(found?.data?.people ?? [], askedMiddle);");
     expect(look).toContain("const args = { q: q.text, kind: effective, limit: LOOKUP_MAX };");
     expect(look).toContain("utils.search.lookup.fetch(args, { staleTime: 60_000 })");
     expect(look).toContain("for (let i = 0; r.pending && i < LOOKUP_RESUMES && current(); i++) {");
@@ -207,7 +223,7 @@ describe("saving what was found", () => {
   });
 
   it("a save that spends anything is confirmed with the total first; a free one is not", () => {
-    const ask = between("const askThenSave = ", "const body = (");
+    const ask = between("const askThenSave = ", "const nameForm = (");
     expect(ask).toContain("const cost = lookupSaveCost(rows);");
     expect(ask).toContain("if (cost.total === 0) return go();");
     expect(ask).toContain("confirmAction({");
@@ -215,7 +231,7 @@ describe("saving what was found", () => {
     expect(ask).toContain("description: `This spends ${cost.text}. Rows from LinkedIn and from prospect sources that search for free cost nothing.`,");
     // Every person save goes through it: one row or the ticked ones.
     expect(card).toContain("onClick={() => askThenSave([p], true)}>{saveLabel(p)}</Button>");
-    expect(card).toContain("onClick={() => askThenSave(chosen, false)} data-name-lookup-save-selected>");
+    expect(card).toContain("onClick={() => askThenSave(chosenPeople, false)} data-name-lookup-save-selected>");
     expect(card.match(/saveRows\(/g)).toHaveLength(2); // inside askThenSave, and a company (always free)
   });
 

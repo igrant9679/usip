@@ -55,12 +55,45 @@ describe("the old filter no longer says Saved or Net new", () => {
   });
 });
 
-describe("Net new is one place, in the order a rep reaches for it", () => {
-  it("name, then role and place, then web discovery and LinkedIn", () => {
+describe("Net new is one search and one table", () => {
+  const search = client("pages", "usip", "SourceSearch.tsx");
+
+  it("the search, then web discovery and LinkedIn folded underneath", () => {
     const body = netNew.slice(netNew.indexOf("export function NetNewPanel()"));
-    const at = ["<NameLookupCard />", "<SourceSearchPanel />", "<FindProspectsPanel withNameLookup={false} />"].map((m) => body.indexOf(m));
+    const at = ["<SourceSearchPanel />", "<details", "More ways to search: web discovery and LinkedIn search", "<FindProspectsPanel />"].map((m) => body.indexOf(m));
     expect(at.every((i) => i > -1)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(netNew).not.toContain("NameLookupCard");
+  });
+
+  it("the fold opens by itself while discovery finds wait for review", () => {
+    expect(netNew).toContain('trpc.prospects.list.useQuery({ verificationStatus: "needs_review", perPage: 10, page: 1 })');
+    expect(netNew).toContain('<details key={needsReview > 0 ? "waiting" : "clear"} open={needsReview > 0}');
+  });
+
+  it("one rail asks by name or by role; one table answers whichever was asked last", () => {
+    const rail = search.slice(search.indexOf('<aside className="space-y-5'), search.indexOf("</aside>"));
+    expect(rail.indexOf("{nameForm}")).toBeGreaterThan(-1);
+    expect(rail.indexOf("{nameForm}")).toBeLessThan(rail.indexOf("<RailHeading>Or by role, company and place</RailHeading>"));
+    expect(rail.indexOf("<RailHeading>Or by role, company and place</RailHeading>")).toBeLessThan(rail.indexOf("{roleFilters()}"));
+    expect(search).toContain('{shown === "name" ? nameResults() : roleResults()}');
+    // Both searches draw the same six columns.
+    expect(search.match(/\{tableHead\(/g)).toHaveLength(2);
+    for (const col of ["Person", "Company", "Email", "Source", "Status"]) expect(search, col).toContain(`<th className="px-3 py-2 font-medium">${col}</th>`);
+    // Asking switches the table to that search.
+    expect(search).toContain('setOutside(null); setPicked(new Set()); setSaved({});\n    setShown("name");');
+    expect(search).toContain('setRunId(r.runId); setSelected(new Set()); setShown("role");');
+  });
+
+  it("with no database connected the search by name still works", () => {
+    const roleAt = search.indexOf("const roleFilters = () => {");
+    const noSource = search.indexOf("No prospect-data vendor connected yet");
+    expect(roleAt).toBeGreaterThan(-1);
+    expect(noSource).toBeGreaterThan(roleAt);
+    // The early returns are the role section's, not the panel's.
+    const panelBody = search.slice(search.indexOf("export function SourceSearchPanel()"), roleAt);
+    expect(panelBody).not.toMatch(/\n  if \(describe\./);
+    expect(search).toContain("The search by name still asks LinkedIn.");
   });
 
   it("says what it is and that looking does not spend", () => {
