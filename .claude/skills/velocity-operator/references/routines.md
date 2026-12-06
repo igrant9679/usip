@@ -21,8 +21,8 @@ Contents: Daily (by role) · Weekly · Monthly · Quarterly · Repeatable proces
 4. **Tasks due today**: work them or reschedule with a reason. Overdue tasks fire workflow triggers and clutter the panel.
 
 ### SDR / prospector — add the morning block (45 min)
-1. Needs Review (People → verification = needs review): fix emails, verify, archive junk. 15 min.
-2. Find Prospects against today's ICP slice (one title × one industry × one geo); send results to a named list. 15 min.
+1. Needs Review (People → Saved, verification = needs review; new discovery finds wait in the queue on People → Net new): fix emails, verify, archive junk. 15 min.
+2. People → Net new: search against today's ICP slice (one title × one industry × one geo); send results to a named list. 15 min.
 3. Enroll: high fit + valid email → the right sequence or campaign (People → Add to ▾). Use the Add existing wizard for campaigns so duplicates and other memberships are visible before you commit. 10 min.
 4. Social: work the Social queue (accepts, replies), within LinkedIn Limits. 5 min.
 
@@ -103,7 +103,7 @@ Contents: Daily (by role) · Weekly · Monthly · Quarterly · Repeatable proces
 8. Weekly: routine item 1–2. Definition of done: replies handled within a day, quality spread read, no strangers in the queue.
 
 ### P2 — From a list to a meeting (sequence path)
-1. Build the list: Find Prospects or People filters → Add to list.
+1. Build the list: People → Net new, or the Saved tab's filters → Add to list.
 2. Enrich fully; verify emails; clear Needs Review for the list.
 3. Recalculate fit; keep `good`/`excellent` with `valid` email.
 4. Enroll into a sequence (People → Add to ▾ → Sequence) or a campaign (wizard). Drafts appear in Email Drafts if the sequence requires review.

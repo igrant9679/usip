@@ -732,7 +732,7 @@ function GeneralTab(props: {
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate("/connected-accounts")}>
             <Plug className="size-3.5" /> {li ? "Manage connection" : "Connect LinkedIn"}
           </Button>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate("/find-prospects")}>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate("/v2/people?tab=net-new")}>
             <Search className="size-3.5" /> Search LinkedIn for prospects
           </Button>
         </div>

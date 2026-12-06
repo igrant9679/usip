@@ -5,7 +5,7 @@ Read this when you need to know what a record *is*, what state it can be in, or 
 ## The one funnel
 
 ```
-Find Prospects / Import / Campaign discovery      ← names enter here
+People → Net new / Import / Campaign discovery    ← names enter here
           |
           v
    PROSPECT (People page, table `prospects`)      ← the master person record
@@ -158,8 +158,8 @@ Everything is scoped by `workspaceId`. A user can belong to several workspaces; 
 ## Prospect sources (vendor registry, migration 0179)
 Every external prospect-data vendor is a plugin with a **capability manifest** (`shared/prospectSources.ts`): filters it honours natively vs approximates, free preview, masked preview, mobile phones, verification, batch size, geographic coverage. Vendors: **WarmySender** (leads DB, MCP; free masked search, 1 unit per net-new acquired; US/CA; business phones only), **QuickEnrich** (free discovery, credits spent later by the sweep, Reoon-gated), **Apollo** (search-only, no emails, zero credits), Hunter/Lemlist (stubs: "available, not configured").
 - **LeadOcean** (`leadocean`, per-workspace key, migration 0219 widens both `sourceType` enums): billed search rows plus a lookup, so two records a person; opt-in only (`ARE_OPT_IN_SOURCES`); no budget-ledger rows, its optional daily cap reads `spend_ledger` meter `search_records`; viewed list per workspace on the vendor account.
-- **Checking order** = the existing Revenue Engine → Settings "Prospect Sources & Checking Order" list; it is now the waterfall order for campaign discovery AND Source search. The waterfall stops at the batch target (campaigns: open queue slots), so a lower source is never called or paid for a person a higher one found.
+- **Checking order** = the existing Revenue Engine → Settings "Prospect Sources & Checking Order" list; it is now the waterfall order for campaign discovery AND the search by role, company and place on People → Net new (the Source search tab until 2026-12-06). The waterfall stops at the batch target (campaigns: open queue slots), so a lower source is never called or paid for a person a higher one found.
 - **Credentials**: `prospect_source_credentials` (encrypted JSON, status unvalidated|valid|invalid|revoked, captured scopes/tier/tool schemas, circuit-breaker counters). Apollo/QuickEnrich keep their workspace_settings columns and cards.
 - **Budget ledger**: `prospect_source_budget_ledger` rows per (source, bucket, granularity, periodKey) with consumed/reserved/limit; reservation is an atomic conditional UPDATE. WarmySender leads = daily pace ⌈monthly/30⌉ + monthly on the billing anniversary + optional non-expiring purchased credits; verification from their allowance endpoint; QuickEnrich uncapped (daily pull cap is the brake).
-- **Staged searches**: `prospect_search_runs` / `prospect_search_results` (net-new, masked, charged, promotedProspectId). Promotion goes through the Find Prospects consolidation (discovery run → raw finds → People with provenance).
+- **Staged searches**: `prospect_search_runs` / `prospect_search_results` (net-new, masked, charged, promotedProspectId). Promotion goes through the same consolidation as web discovery on People → Net new (discovery run → raw finds → People with provenance).
 - **Dedupe before spend**: email (never masked) → LinkedIn slug → name@domain/company, against People + every campaign queue + the run itself.

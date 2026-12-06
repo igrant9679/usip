@@ -692,10 +692,12 @@ describe("wiring — every consumer the registry depends on", () => {
       expect(read(rel)).toContain("WarmySenderSourceCard");
     }
     expect(read("client/src/pages/usip/SettingsHub.tsx")).toContain("ProspectSourceRegistryCard");
-    expect(read("client/src/pages/usip/dataEnrichmentTabs.ts")).toContain('"Source search"');
-    expect(read("client/src/pages/usip/DataEnrichment.tsx")).toContain('tab === "Source search" && <SourceSearchPanel />');
-    expect(read("client/src/lib/toolRegistry.ts")).toContain('"/v2/data-enrichment?tab=source-search"');
-    expect(read("client/src/lib/helpText.ts")).toContain('"/v2/data-enrichment?tab=source-search"');
+    // Layout step 2 (2026-12-06): the search is a section of People → Net new,
+    // and the registry row that names it is Net new, found by "source search".
+    expect(read("client/src/components/usip/people/NetNewPanel.tsx")).toContain("<SourceSearchPanel />");
+    expect(read("client/src/pages/usip/People.tsx")).toContain('{tab === "net-new" ? <NetNewPanel /> : (');
+    expect(read("client/src/lib/toolRegistry.ts")).toMatch(/href: "\/v2\/people\?tab=net-new"[\s\S]{0,600}"source search"/);
+    expect(read("client/src/lib/helpText.ts")).toContain('"/v2/people?tab=net-new"');
     expect(read("server/seedHelpContent.ts")).toContain('slug: "prospect-source-registry"');
   });
   it("the maintenance cron gates archived workspaces and the boot sweep marks interrupted runs", () => {

@@ -129,7 +129,7 @@ export default function ProspectDetail() {
   const reEnrich = trpc.prospects.reEnrich.useMutation({
     onSuccess: (r) => {
       toast.success(r.joinedRunning ? `Re-enrich is already running (run #${r.runId}).` : `Re-enrich started (run #${r.runId}); this person updates when it finishes.`, {
-        action: { label: "Open run", onClick: () => setLocation(`/find-prospects?runId=${r.runId}`) },
+        action: { label: "Open run", onClick: () => setLocation(`/v2/people?tab=net-new&runId=${r.runId}`) },
       });
       utils.discovery.listRuns.invalidate();
     },
@@ -328,7 +328,7 @@ export default function ProspectDetail() {
         {/* Discovery run trail */}
         {p.lastDiscoveryRunId && (
           <DetailSection title="Discovery run" tag="the pipeline run that last touched this person">
-            <Link href={`/v2/data-enrichment?tab=find-prospects&runId=${p.lastDiscoveryRunId}`}>
+            <Link href={`/v2/people?tab=net-new&runId=${p.lastDiscoveryRunId}`}>
               <Button variant="outline" size="sm" className="gap-1.5 text-xs">
                 Run #{p.lastDiscoveryRunId} <ExternalLink className="size-3" />
               </Button>

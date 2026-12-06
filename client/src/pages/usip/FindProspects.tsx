@@ -507,13 +507,16 @@ function initialParams(): { runId: number | null; q: string } {
   const raw = Number(sp.get("runId"));
   return {
     runId: Number.isFinite(raw) && raw > 0 ? raw : null,
-    q: (sp.get("q") ?? "").slice(0, 200),
+    // On People → Net new the keywords travel as ?discover= (People's own ?q=
+    // searches the Saved list); ?q= is still read for a link made before.
+    q: (sp.get("discover") ?? sp.get("q") ?? "").slice(0, 200),
   };
 }
 
 /**
- * The whole Find-Prospects surface as an embeddable panel. Since 2026-08-21
- * it renders inside Data Enrichment's "Find prospects" tab (owner fold ask);
+ * The whole Find-Prospects surface as an embeddable panel. From 2026-08-21 it
+ * rendered inside Data Enrichment's "Find prospects" tab (owner fold ask);
+ * since layout step 2 (2026-12-06) it is part of People → Net new, and
  * /find-prospects is a query-preserving redirect there. The panel still reads
  * runId/q straight off the URL — the redirect carries them through
  * (dataEnrichmentTabs.foldRedirectUrl), so ProspectDetail's "Run #N" link and
@@ -528,7 +531,7 @@ function initialParams(): { runId: number | null; q: string } {
 const PERSON_SOURCES: AreSourceId[] = ["linkedin", "news", "apollo", "quickenrich"];
 const ACCOUNT_SOURCES: AreSourceId[] = ["google_business", "news", "apollo"];
 
-export function FindProspectsPanel() {
+export function FindProspectsPanel({ withNameLookup = true }: { withNameLookup?: boolean } = {}) {
   const sourceNames = useSourceNames();
   // This page ignored its own URL params entirely, so two links elsewhere in
   // the app quietly went nowhere useful: ProspectDetail's "Run #N" link
@@ -620,8 +623,9 @@ export function FindProspectsPanel() {
 
   return (
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* By NAME: one person, or a company and its people. The wizard below searches by role. */}
-        <NameLookupCard />
+        {/* By NAME: one person, or a company and its people. The wizard below
+            searches by role. People → Net new shows the name search at its top. */}
+        {withNameLookup && <NameLookupCard />}
         {/* ── Search wizard ── */}
         <Card>
           <CardHeader className="pb-3">
@@ -718,7 +722,7 @@ export function FindProspectsPanel() {
 
 /**
  * The /find-prospects route since the fold: a query-preserving redirect into
- * Data Enrichment's "Find prospects" tab. A plain redirect would strip
+ * People → Net new (Data Enrichment's "Find prospects" tab until layout step 2). A plain redirect would strip
  * ?runId=/?q= and orphan the two deep links built for this page — the URL
  * builder in dataEnrichmentTabs carries every param through.
  */

@@ -223,8 +223,11 @@ describe("R56 · converting says whether a lead was made", () => {
     expect(rows("leads")).toHaveLength(2);
   });
 
-  it("the Saved filter names what it counts", () => {
-    expect(read("client/src/pages/usip/People.tsx")).toContain('{ v: "promoted", l: "Saved (a lead or contact)" },');
+  // Since layout step 2 "Saved" and "Net new" are the page's tabs, so the
+  // filter is named for what it counts: a lead or a contact.
+  it("the lead-or-contact filter names what it counts", () => {
+    expect(read("client/src/pages/usip/People.tsx")).toContain('{ v: "promoted", l: "A lead or contact" },');
+    expect(read("client/src/pages/usip/People.tsx")).toContain('label="Lead or contact"');
   });
 });
 

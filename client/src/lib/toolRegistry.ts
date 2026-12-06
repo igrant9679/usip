@@ -105,16 +105,14 @@ export const TOOLS: Tool[] = [
   // People and Leads stay two lists on purpose (audit X6.3, 2026-11-08): People
   // is the person database, a lead an inbound enquiry still to qualify.
   { href: "/v2/people", label: "People", icon: Users, group: "Find", primary: true,
-    description: "Every person record, imported or sourced — the database outreach draws on. Inbound enquiries are Leads.", keywords: ["contacts", "prospects", "find people"] },
-  // On the rail by name (layout step 1): finding NEW people was the second of
-  // seven tabs on a page named Data Enrichment. Step 2 folds it into People.
-  { href: "/v2/data-enrichment?tab=find-prospects", label: "Find prospects", icon: Radar, group: "Find", primary: true, tabOf: "/v2/data-enrichment",
-    description: "Search the prospect sources for people and companies you do not have yet.", keywords: ["apollo", "search", "discovery", "scraper", "net new", "source"] },
-  // Prospect-source registry (2026-09-14): vendor search that walks your
-  // connected data providers in order, previews for free, and shows what a
-  // selection will spend before anything is acquired.
-  { href: "/v2/data-enrichment?tab=source-search", label: "Source search", icon: Radar, group: "Find", tabOf: "/v2/data-enrichment",
-    description: "Search your connected data vendors in order — free preview, pay only for net-new people.", keywords: ["warmysender", "quickenrich", "leadocean", "vendor", "leads", "waterfall", "budget"] },
+    description: "Everyone in the workspace on the Saved tab, and people in your prospect sources who are not here yet on Net new. Inbound enquiries are Leads.", keywords: ["contacts", "prospects", "find people", "saved"] },
+  // LAYOUT STEP 2 (owner, 2026-12-06): one place to find a person. Find
+  // prospects (a Data tools tab, on the rail by name in step 1), Source search
+  // (another Data tools tab) and the name dialog are People's Net new tab.
+  // Their old names stay as keywords, so Ctrl+K still finds them.
+  { href: "/v2/people?tab=net-new", label: "Net new", icon: Radar, group: "Find", tabOf: "/v2/people",
+    description: "People in your prospect sources who are not in the workspace yet: by name, by role and place, or by web discovery. Looking is free where the source allows; a save that spends asks first.",
+    keywords: ["find prospects", "source search", "look up by name", "prospect sources", "discovery", "scraper", "apollo", "warmysender", "quickenrich", "leadocean", "vendor", "waterfall", "linkedin search"] },
   { href: "/v2/companies", label: "Companies", icon: Building2, group: "Find", primary: true,
     description: "Every company record with its people and activity.", keywords: ["accounts", "find companies"] },
   { href: "/v2/lists", label: "Lists", icon: ListChecks, group: "Find", primary: true,
