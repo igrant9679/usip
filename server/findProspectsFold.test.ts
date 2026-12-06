@@ -68,7 +68,7 @@ describe("wiring — both directions of the fold", () => {
     expect(people).toContain('const [tab, setTab] = useUrlState("tab", urlParam.oneOf(["saved", "net-new"] as const, "saved"));');
     expect(people).toContain('{tab === "net-new" ? <NetNewPanel /> : (');
     expect(netNew).toContain("<SourceSearchPanel />");
-    expect(netNew).toContain("<FindProspectsPanel withNameLookup={false} />");
+    expect(netNew).toContain("<FindProspectsPanel />");
   });
 
   it("Data tools renders neither panel, and sends an old ?tab= to People", () => {

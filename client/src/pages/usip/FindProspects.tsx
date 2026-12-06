@@ -14,7 +14,6 @@
 
 import { useEffect, useId, useState } from "react";
 import { confirmAction } from "@/components/usip/Common";
-import { NameLookupCard } from "@/components/usip/NameLookupCard";
 import { trpc } from "@/lib/trpc";
 import { Link, useLocation } from "wouter";
 import { foldRedirectUrl } from "./dataEnrichmentTabs";
@@ -531,7 +530,7 @@ function initialParams(): { runId: number | null; q: string } {
 const PERSON_SOURCES: AreSourceId[] = ["linkedin", "news", "apollo", "quickenrich"];
 const ACCOUNT_SOURCES: AreSourceId[] = ["google_business", "news", "apollo"];
 
-export function FindProspectsPanel({ withNameLookup = true }: { withNameLookup?: boolean } = {}) {
+export function FindProspectsPanel() {
   const sourceNames = useSourceNames();
   // This page ignored its own URL params entirely, so two links elsewhere in
   // the app quietly went nowhere useful: ProspectDetail's "Run #N" link
@@ -623,9 +622,8 @@ export function FindProspectsPanel({ withNameLookup = true }: { withNameLookup?:
 
   return (
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* By NAME: one person, or a company and its people. The wizard below
-            searches by role. People → Net new shows the name search at its top. */}
-        {withNameLookup && <NameLookupCard />}
+        {/* The search by name is the Net new search's rail (SourceSearch.tsx),
+            above this panel on People → Net new. */}
         {/* ── Search wizard ── */}
         <Card>
           <CardHeader className="pb-3">
