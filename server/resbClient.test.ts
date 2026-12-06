@@ -28,7 +28,7 @@ const lib = read("client/src/lib/discoveryRun.ts");
 
 describe("a discovery run is followed, not awaited (P72)", () => {
   it("Find prospects arms the run it started and summarises it when it ends", () => {
-    const panel = block(fp, "export function FindProspectsPanel()", "const runSearch = () => {");
+    const panel = block(fp, "export function FindProspectsPanel(", "const runSearch = () => {");
     expect(panel).toContain("const follow = useFollowRun(activeRunId, (run) => {");
     expect(panel).toContain("follow.arm(r.runId);");
     expect(panel).toContain("setActiveRunId(r.runId);");
@@ -89,7 +89,7 @@ describe("already in People, before saving (F38)", () => {
 
 describe("spend is said before it happens (F8, U16)", () => {
   it("the launchers show each source's allowance left today before running (U16)", () => {
-    const panel = block(fp, "export function FindProspectsPanel()", "{/* ── LinkedIn / Sales Navigator search ── */}");
+    const panel = block(fp, "export function FindProspectsPanel(", "{/* ── LinkedIn / Sales Navigator search ── */}");
     expect(panel).toContain("<SourceBudgetLine sources={runSources} />");
     const launcher = block(camp, "function CampaignDiscoveryLauncher(", "function LogsTab(");
     expect(launcher).toContain('<SourceBudgetLine sources={["linkedin", "news", "apollo", "quickenrich"]} />');

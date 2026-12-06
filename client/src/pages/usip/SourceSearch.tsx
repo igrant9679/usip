@@ -1,5 +1,6 @@
 /**
- * Source search — the capability-aware vendor search (Data Enrichment tab).
+ * Source search — the capability-aware vendor search (People → Net new since
+ * layout step 2; a Data Enrichment tab before).
  *
  *   1. Filter panel: the UNION of every registered source's filters.
  *   2. Source strip: as filters change, each connected source shows
@@ -168,7 +169,7 @@ export function SourceSearchPanel() {
       <div className="rounded-xl border border-dashed border-border p-8 text-center space-y-3">
         <ShieldCheck className="size-6 mx-auto text-muted-foreground" />
         <div className="text-[14px] font-medium">No prospect-data vendor connected yet</div>
-        <p className="text-[12.5px] text-muted-foreground max-w-md mx-auto">Source search runs down your prospect sources in order and stops at your batch target. On a membership plan it searches the one source chosen on Settings → Data sources; with no source available yet, add a key of your own there.</p>
+        <p className="text-[12.5px] text-muted-foreground max-w-md mx-auto">This search runs down your prospect sources in order and stops at your batch target. On a membership plan it searches the one source chosen on Settings → Data sources; with no source available yet, add a key of your own there.</p>
         <Button asChild size="sm"><Link href="/v2/settings/data-sources">Open Settings → Data sources</Link></Button>
       </div>
     );

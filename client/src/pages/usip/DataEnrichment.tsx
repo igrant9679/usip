@@ -13,10 +13,8 @@ import { useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { isAdminRole } from "@shared/roleRank";
-import { FindProspectsPanel } from "@/pages/usip/FindProspects";
-import { SourceSearchPanel } from "@/pages/usip/SourceSearch";
 import { ImportContactsPanel } from "@/pages/usip/ImportContacts";
-import { DATA_ENRICHMENT_TABS, tabFromSlug, tabSlug, type DataEnrichmentTab } from "@/pages/usip/dataEnrichmentTabs";
+import { DATA_ENRICHMENT_TABS, isNetNewSlug, netNewUrl, tabFromSlug, tabSlug, type DataEnrichmentTab } from "@/pages/usip/dataEnrichmentTabs";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -163,18 +161,14 @@ export default function DataEnrichment() {
   const searchStr = useSearch();
   useEffect(() => {
     const slug = new URLSearchParams(searchStr).get("tab");
+    // Find prospects and Source search moved to People → Net new (layout step
+    // 2, 2026-12-06): an old link goes there with its run ids carried through.
+    if (isNetNewSlug(slug)) { setLocation(netNewUrl(window.location.search), { replace: true }); return; }
     if (slug) setTabState(tabFromSlug(slug));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchStr]);
 
   const { data: m, isLoading, error: metricsError, refetch: refetchMetrics } = trpc.dataHealth.getMetrics.useQuery();
-  // "What needs me" on the tab itself: discovery rows awaiting human review.
-  // Only the total is wanted, but at the page size the procedure accepts: it
-  // asked for 1, below prospects.list's minimum of 10, so every load was
-  // refused and the badge never showed (audit 2026-10-20, L3 / P141). The
-  // `as never` that hid the input from the type check is gone too.
-  const needsReviewQ = trpc.prospects.list.useQuery({ verificationStatus: "needs_review", perPage: 10, page: 1 });
-  const needsReview = Number((needsReviewQ.data as { total?: number } | undefined)?.total ?? 0);
   const metrics = m as
     | { total: number; withEmail: number; withPhone: number; pctWithEmail: number; pctWithPhone: number; pctEnriched: number; pctVerified: number; enrichedLast90Days: number }
     | undefined;
@@ -258,7 +252,7 @@ export default function DataEnrichment() {
               className={cn("relative px-3 py-2 text-[13px] whitespace-nowrap transition-colors", tab === t ? "font-semibold" : "text-muted-foreground hover:text-foreground")}
               style={tab === t ? { color: accent } : undefined}
             >
-              <span className="inline-flex items-center gap-1.5">{t}{t === "Job change alerts" && pendingMoves > 0 && <span className="text-[9px] font-semibold px-1 py-0.5 rounded-full text-white tabular-nums" style={{ backgroundColor: accent }}>{pendingMoves}</span>}{t === "Find prospects" && needsReview > 0 && <span className="text-[9px] font-semibold px-1 py-0.5 rounded-full text-white tabular-nums" style={{ backgroundColor: accent }} title={`${needsReview} discovered prospect${needsReview === 1 ? "" : "s"} awaiting review`}>{needsReview}</span>}</span>
+              <span className="inline-flex items-center gap-1.5">{t}{t === "Job change alerts" && pendingMoves > 0 && <span className="text-[9px] font-semibold px-1 py-0.5 rounded-full text-white tabular-nums" style={{ backgroundColor: accent }}>{pendingMoves}</span>}</span>
               {tab === t && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full" style={{ backgroundColor: accent }} />}
             </button>
           ))}
@@ -266,14 +260,8 @@ export default function DataEnrichment() {
 
         {/* body */}
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6">
-          {/* The folded Find Prospects surface — full panel, honoring ?runId=/?q=. */}
-          {tab === "Find prospects" && <FindProspectsPanel />}
-
-          {/* Capability-aware vendor search: union of every source's filters,
-              per-source match strip, waterfall preview, spend shown before
-              promotion (prospect-source registry, 2026-09-14). */}
-          {tab === "Source search" && <SourceSearchPanel />}
-
+          {/* Find prospects and Source search are People → Net new now
+              (layout step 2): finding someone new is one place. */}
           {tab === "Data health center" && (
             <div className="space-y-5">
               {/* A failed metrics load must say so — zeros that mean "error"

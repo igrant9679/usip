@@ -113,20 +113,30 @@ describe("a person is searched for field by field", () => {
   });
 });
 
-describe("the panel is on both screens", () => {
-  it("first on Find prospects, above the search by role", () => {
-    const src = read("../client/src/pages/usip/FindProspects.tsx");
-    const panel = src.slice(src.indexOf("export function FindProspectsPanel()"));
-    expect(panel).toContain("<NameLookupCard />");
-    expect(panel.indexOf("<NameLookupCard />")).toBeLessThan(panel.indexOf("{/* ── Search wizard ── */}"));
+// Layout step 2 (2026-12-06): one place to find a person. The card is the
+// first thing on People → Net new, above the search by role; the People
+// header's button opens that tab; Find prospects shows it only where it is
+// not already above it.
+describe("the panel is first on People → Net new", () => {
+  const panel = read("../client/src/components/usip/people/NetNewPanel.tsx");
+  it("above the search by role and web discovery", () => {
+    const body = panel.slice(panel.indexOf("export function NetNewPanel()"));
+    const card = body.indexOf("<NameLookupCard />");
+    expect(card).toBeGreaterThan(-1);
+    expect(card).toBeLessThan(body.indexOf("<SourceSearchPanel />"));
+    expect(body.indexOf("<SourceSearchPanel />")).toBeLessThan(body.indexOf("<FindProspectsPanel withNameLookup={false} />"));
   });
 
-  it("behind a header button on People", () => {
+  it("the People header's button opens that tab", () => {
     const src = read("../client/src/pages/usip/People.tsx");
-    expect(src).toContain("onClick={() => setNameLookupOpen(true)} data-people-name-lookup>");
+    expect(src).toContain('onClick={() => setTab("net-new")} data-people-name-lookup>');
     expect(src).toContain("Look up by name");
-    expect(src).toContain('<Dialog open={nameLookupOpen} onOpenChange={setNameLookupOpen}>');
-    expect(src).toContain('<NameLookupCard variant="bare" />');
+    expect(src).not.toContain("setNameLookupOpen");
+  });
+
+  it("Find prospects does not show it twice", () => {
+    const src = read("../client/src/pages/usip/FindProspects.tsx");
+    expect(src).toContain("{withNameLookup && <NameLookupCard />}");
   });
 });
 

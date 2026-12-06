@@ -45,15 +45,15 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/calendar": { body: "Your meetings, including any the AI booked for you." },
 
   // ── Prospect and enrich ──
-  "/v2/people": { body: "Every person you've imported or sourced. The contact database the rest of the app draws on. Inbound enquiries still to be qualified are Leads.", article: "leads-contacts-accounts" },
+  "/v2/people": { body: "Saved: every person you've imported or sourced, the database the rest of the app draws on. Net new: people in your prospect sources who are not here yet. Inbound enquiries still to be qualified are Leads.", article: "leads-contacts-accounts" },
   "/v2/companies": { body: "The organisations behind your contacts, with the enrichment data found for each.", article: "leads-contacts-accounts" },
   "/v2/lists": { body: "Hand-picked groups of contacts you want to work as a set." },
   "/v2/saved-people": { body: "People you saved from a prospect search, before deciding whether to work them." },
   "/v2/saved-companies": { body: "Companies you saved from a search, ready to pull contacts from." },
-  // Re-keyed 2026-08-21: Find Prospects folded into Data Enrichment's tab;
-  // navHelpFor matches EXACTLY, so the key must be the registry tool's href.
-  "/v2/data-enrichment?tab=find-prospects": { body: "Search for new people who match your ideal customer, and add them to the queue.", article: "find-prospects-discovery" },
-  "/v2/data-enrichment?tab=source-search": { body: "Search your connected data vendors one after another — free previews, and you see what a selection will spend before anyone is acquired.", article: "prospect-source-registry" },
+  // Re-keyed 2026-12-06 (layout step 2): Find prospects and Source search are
+  // People's Net new tab; navHelpFor matches EXACTLY, so the key is the
+  // registry tool's href.
+  "/v2/people?tab=net-new": { body: "People in your prospect sources who are not in the workspace yet: look one up by name, search your databases by role and place, or run web discovery. Looking is free where the source allows; a save that spends asks first.", article: "prospect-source-registry" },
   "/v2/data-enrichment": { body: "Data tools: fill in missing details — company, job title, email — on contacts you already have, import a CSV, and check data health.", article: "how-email-finding-works" },
   "/data-health": { body: "What's missing or wrong across your data, and what that's costing you in reach." },
   // Re-keyed 2026-08-21: Import Contacts folded into Data Enrichment's tab.

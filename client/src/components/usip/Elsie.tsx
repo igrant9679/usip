@@ -124,7 +124,6 @@ export function useElsieEnabled(): [boolean, (v: boolean) => void] {
  */
 const ROUTE_PAGE_KEYS: Array<[string, string]> = [
   ["/v2/home", "dashboard"],
-  ["/find-prospects", "find-prospects"],
   ["/prospects", "prospects"],
   ["/leads", "leads"],
   ["/pipeline", "pipeline"],

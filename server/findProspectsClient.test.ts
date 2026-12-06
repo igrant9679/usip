@@ -31,9 +31,10 @@ const block = (src: string, start: string, end: string) => {
 const fp = read("client/src/pages/usip/FindProspects.tsx");
 const ss = read("client/src/pages/usip/SourceSearch.tsx");
 
-describe("Data enrichment's Needs-review badge (L3, P141)", () => {
+// The badge moved with the queue to People's Net new tab (layout step 2, 2026-12-06).
+describe("the Needs-review badge on People → Net new (L3, P141)", () => {
   it("asks prospects.list for a page size it accepts, with no cast hiding the input", () => {
-    const de = read("client/src/pages/usip/DataEnrichment.tsx");
+    const de = read("client/src/pages/usip/People.tsx");
     const call = de.match(/const needsReviewQ = trpc\.prospects\.list\.useQuery\((\{[^}]*\})([^;]*)\);/);
     expect(call, "the needs-review query").not.toBeNull();
     const asked = Number(call![1].match(/perPage: (\d+)/)![1]);

@@ -206,10 +206,10 @@ const _LEGACY_NAV: NavGroup[] = [
       { href: "/v2/people", label: "People", icon: Users },
       { href: "/v2/companies", label: "Companies", icon: Building2 },
       { kind: "subhead", label: "Tools", color: "#EA580C", darkColor: "#FB923C" },
-      // Find Prospects AND Import Contacts folded into Data Enrichment's
-      // tabs (owner asks 2026-08-21); /find-prospects and /import redirect
-      // there with their query params intact, and the tool registry still
-      // lists both by name.
+      // Import Contacts folded into Data Enrichment's tabs (owner ask
+      // 2026-08-21) and Find Prospects into People → Net new (layout step 2);
+      // /import and /find-prospects redirect with their query params intact,
+      // and the tool registry still lists both by name.
       { href: "/data-health", label: "Data Health", icon: BarChart3 },
       // Moved from Operate — Lead Routing manages how new leads are
       // assigned to reps, which is conceptually a funnel-stage tool.
@@ -554,8 +554,9 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
     // A link to a view (/v2/home?view=pipeline) is active on that view only.
     const [hrefPath, hrefQuery] = l.href.split("?");
     const params = currentSearch.split("&");
-    // A row for a page yields to a row for one of its tabs: on Data tools'
-    // Find prospects tab only "Find prospects" lights up, not both.
+    // A row for a page yields to a rail row for one of its tabs (no rail row
+    // is a tab since layout step 2 folded Find prospects into People; the
+    // rule stays for the next one).
     const tabRowActive = !hrefQuery && PRIMARY_TOOLS.some((t) => {
       const [p, q] = t.href.split("?");
       return p === l.href && !!q && location === p && params.includes(q);

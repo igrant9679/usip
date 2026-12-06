@@ -1,6 +1,13 @@
 /**
  * People — the redesigned "Prospect and enrich → People" surface (/v2/people).
  *
+ * TWO TABS (layout step 2, owner 2026-12-06: "go ahead with step 2"). Saved is
+ * everyone already in the workspace: everything below. Net new is people in
+ * the prospect sources who are not here yet (NetNewPanel): the name lookup,
+ * the prospect-database search and web discovery, which were Find prospects,
+ * Source search and a name dialog until then. The tab is in the address
+ * (?tab=net-new), so the old /find-prospects links land on it.
+ *
  * Modelled on Apollo's "Find people" page: the LEFT FILTER RAIL is the fulcrum.
  * Every filter change re-shapes the centre view (results table) and the stats
  * strip. A right-hand detail panel opens for the selected person, and an AI
@@ -39,7 +46,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
-import { NameLookupCard } from "@/components/usip/NameLookupCard";
+import { NetNewPanel } from "@/components/usip/people/NetNewPanel";
 import {
   Dialog,
   DialogContent,
@@ -123,6 +130,7 @@ import { useIsMobile } from "@/hooks/useMobile";
 import { hasAnyParam, urlParam, useUrlState } from "@/lib/urlState";
 import { HeaderActions } from "@/components/usip/HeaderActions";
 import { RecordCards } from "@/components/usip/RecordCards";
+import { tablistProps, tabProps } from "@/lib/tabs";
 import { SORT_FIELD_VALUES } from "@/components/usip/people/savedSearchConfig";
 
 /**
@@ -136,8 +144,11 @@ const PEOPLE_URL_KEYS = [
   "emailStatus", "hasEmail", "missingEmail", "q", "companyId",
   "verification", "promoted", "page", "title", "company", "location", "industry", "education", "linkedin",
   "enrolled", "hasPhone", "hasLinkedin", "tier", "seniority", "sort", "dir", "person",
+  // Saved or Net new (layout step 2). Not a filter: it is left out below, so
+  // ?tab=net-new does not stop the remembered search from being restored.
+  "tab",
 ] as const;
-const VIEW_FILTER_KEYS = PEOPLE_URL_KEYS.filter((k) => k !== "page" && k !== "person");
+const VIEW_FILTER_KEYS = PEOPLE_URL_KEYS.filter((k) => k !== "page" && k !== "person" && k !== "tab");
 
 /* ─────────────────────────── filter rail ──────────────────────────────── */
 
@@ -310,8 +321,11 @@ export default function People() {
   // The open person is in the address too (?person=), so a link opens them.
   const [selectedId, setSelectedId] = useUrlState("person", urlParam.id());
   const [photoBatchOpen, setPhotoBatchOpen] = useState(false);
-  // Find one person, or a company's people, by name: own records first, then the prospect sources on request.
-  const [nameLookupOpen, setNameLookupOpen] = useState(false);
+  // Saved (in the workspace) or Net new (in the prospect sources), layout step 2.
+  const [tab, setTab] = useUrlState("tab", urlParam.oneOf(["saved", "net-new"] as const, "saved"));
+  // Discovery finds waiting for a decision: said on the Net new tab, where they are reviewed.
+  const needsReviewQ = trpc.prospects.list.useQuery({ verificationStatus: "needs_review", perPage: 10, page: 1 });
+  const needsReview = Number((needsReviewQ.data as { total?: number } | undefined)?.total ?? 0);
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [moreOpen, setMoreOpen] = useState(false);
   const [aiPrompt, setAiPrompt] = useState("");
@@ -498,7 +512,7 @@ export default function People() {
     if (hasEmail) f.push({ id: "hasEmail", group: "Email Status", label: "Has email" });
     if (missingEmail) f.push({ id: "missingEmail", group: "Email Status", label: "Missing email" });
     if (verification) f.push({ id: "verification", group: "Stage", label: cap(verification) });
-    if (promoted !== "all") f.push({ id: "promoted", group: "Saved status", label: promoted === "promoted" ? "Saved" : "Net new" });
+    if (promoted !== "all") f.push({ id: "promoted", group: "Lead or contact", label: promoted === "promoted" ? "A lead or contact" : "Not yet a lead or contact" });
     if (companyId) f.push({ id: "companyId", group: "Company", label: companyName });
     if (enrolled !== "all") f.push({ id: "enrolled", group: "Sequence", label: enrolled === "yes" ? "In a sequence" : "Not in a sequence" });
     if (qText.search) f.push({ id: "search", group: "Keywords", label: qText.search });
@@ -815,14 +829,17 @@ export default function People() {
           </FilterGroup>
         );
       case "saved":
+        // "Saved" and "Net new" are the page's tabs since layout step 2, so
+        // this filter says what it counts in its own words: whether the
+        // person is a lead or a contact yet (R56).
         return (
-          <FilterGroup key={id} {...common} label="Saved status" icon={Bookmark} count={promoted !== "all" ? 1 : 0}>
+          <FilterGroup key={id} {...common} label="Lead or contact" icon={Bookmark} count={promoted !== "all" ? 1 : 0}>
             <div className="space-y-0.5">
               {[
                 { v: "all", l: "Any" },
                 // The server's "saved" is a lead OR a contact, as the tile says (R56).
-                { v: "promoted", l: "Saved (a lead or contact)" },
-                { v: "not", l: "Net new (not yet saved)" },
+                { v: "promoted", l: "A lead or contact" },
+                { v: "not", l: "Not yet a lead or contact" },
               ].map((o) => (
                 <CheckRow
                   key={o.v}
@@ -939,7 +956,7 @@ export default function People() {
         <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
           <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
           <Users className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Find people</h1>
+          <h1 className="text-[15px] font-semibold tracking-tight">People</h1>
           {/* People and Leads stay two lists by design (audit X6.3, 2026-11-08):
               this is the person database; a lead is an inbound enquiry still to
               be qualified. Said here so the two read as different jobs. */}
@@ -948,7 +965,8 @@ export default function People() {
             <button type="button" className="underline hover:text-foreground" onClick={() => setLocation("/leads")}>Leads</button>.
           </p>
           <div className="flex-1" />
-          <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => setNameLookupOpen(true)} data-people-name-lookup>
+          {/* The name search is the first thing on the Net new tab (layout step 2). */}
+          <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => setTab("net-new")} data-people-name-lookup>
             <Search className="size-3.5" /> Look up by name
           </Button>
           <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => setPhotoBatchOpen(true)}>
@@ -963,13 +981,36 @@ export default function People() {
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => setLocation("/v2/data-enrichment?tab=import-contacts")}><Upload className="size-4 mr-2" /> Import a CSV</DropdownMenuItem>
               <DropdownMenuItem onClick={() => setLocation("/v2/data-enrichment/linkedin")}><ExternalLink className="size-4 mr-2" /> Enrich from LinkedIn</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setLocation("/v2/data-enrichment?tab=find-prospects")}><Search className="size-4 mr-2" /> Find prospects</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setTab("net-new")}><Search className="size-4 mr-2" /> Find people not here yet</DropdownMenuItem>
               <DropdownMenuItem onClick={() => setLocation("/are")}><Sparkles className="size-4 mr-2" /> Auto-discover (ARE)</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
 
-        {/* body: filter rail | results | detail panel */}
+        {/* Saved | Net new (layout step 2). */}
+        <div {...tablistProps("People")} className="shrink-0 border-b border-border px-4 flex items-center gap-1 bg-card/40" data-people-tabs>
+          {([
+            { v: "saved" as const, l: "Saved", hint: "Everyone already in this workspace" },
+            { v: "net-new" as const, l: "Net new", hint: "People in your prospect sources who are not here yet" },
+          ]).map((t) => (
+            <button {...tabProps(tab === t.v)} key={t.v} type="button" title={t.hint} onClick={() => setTab(t.v)}
+              className={cn("relative px-3 py-2 text-[13px] whitespace-nowrap transition-colors", tab === t.v ? "font-semibold" : "text-muted-foreground hover:text-foreground")}
+              style={tab === t.v ? { color: accent } : undefined}>
+              <span className="inline-flex items-center gap-1.5">
+                {t.l}
+                {t.v === "saved" && total > 0 && <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{fmtNum(total)}</span>}
+                {t.v === "net-new" && needsReview > 0 && (
+                  <span className="text-[9px] font-semibold px-1 py-0.5 rounded-full text-white tabular-nums" style={{ backgroundColor: accent }}
+                    title={`${needsReview} discovered ${needsReview === 1 ? "person is" : "people are"} waiting for review`}>{needsReview}</span>
+                )}
+              </span>
+              {tab === t.v && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full" style={{ backgroundColor: accent }} />}
+            </button>
+          ))}
+        </div>
+
+        {tab === "net-new" ? <NetNewPanel /> : (
+        /* body: filter rail | results | detail panel */
         <div className="flex flex-1 min-h-0">
           {/* ── filter rail (the fulcrum) ── */}
           {(phone || !hideFilters) && (
@@ -985,9 +1026,9 @@ export default function People() {
                   number on the tile is exactly what clicking it shows. */}
               <div className="grid grid-cols-3 gap-px bg-border/60 shrink-0">
                 {[
-                  { l: "Total", v: fmtNum(netNewCount + savedCount), mode: "all" as const, title: "Show everyone" },
-                  { l: "Net new", v: fmtNum(netNewCount), mode: "not" as const, title: "Show people not yet saved as a lead or contact" },
-                  { l: "Saved", v: fmtNum(savedCount), mode: "promoted" as const, title: "Show people already saved as a lead or contact" },
+                  { l: "All", v: fmtNum(netNewCount + savedCount), mode: "all" as const, title: "Show everyone" },
+                  { l: "Lead/contact", v: fmtNum(savedCount), mode: "promoted" as const, title: "Show people who are already a lead or a contact" },
+                  { l: "Not yet", v: fmtNum(netNewCount), mode: "not" as const, title: "Show people who are not a lead or a contact yet" },
                 ].map((s) => (
                   <button
                     key={s.l}
@@ -1128,7 +1169,7 @@ export default function People() {
                     cLevel: () => { setSeniorities(new Set(["c-level", "vp"])); },
                   }}
                   onImport={() => setLocation("/v2/data-enrichment?tab=import-contacts")}
-                  onDiscover={(q) => setLocation(q ? `/v2/data-enrichment?tab=find-prospects&q=${encodeURIComponent(q)}` : "/v2/data-enrichment?tab=find-prospects")}
+                  onDiscover={(q) => setLocation(q ? `/v2/people?tab=net-new&discover=${encodeURIComponent(q)}` : "/v2/people?tab=net-new")}
                 />
               ) : rows.length === 0 ? (
                 <div className="text-center py-20 px-4">
@@ -1273,19 +1314,11 @@ export default function People() {
             />
           )}
         </div>
+        )}
       </div>
 
       <MoreFiltersDialog open={moreOpen} onClose={() => setMoreOpen(false)} count={total} onPick={pickFilterGroup} />
       <BatchPhotoUpload open={photoBatchOpen} onClose={() => setPhotoBatchOpen(false)} />
-      <Dialog open={nameLookupOpen} onOpenChange={setNameLookupOpen}>
-        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Find a person or a company by name</DialogTitle>
-            <DialogDescription>Your own records are searched first. If they are not there, you are asked before your prospect sources are.</DialogDescription>
-          </DialogHeader>
-          <NameLookupCard variant="bare" />
-        </DialogContent>
-      </Dialog>
       <SearchSettingsSheet
         open={settings.open}
         onOpenChange={(o) => setSettings((s) => ({ ...s, open: o }))}
@@ -1711,7 +1744,7 @@ function MoreFiltersDialog({ open, onClose, count, onPick }: { open: boolean; on
     {
       title: "Engagement",
       items: [
-        { label: "ICP fit score", group: "fit" }, { label: "Saved status", group: "saved" },
+        { label: "ICP fit score", group: "fit" }, { label: "Lead or contact", group: "saved" },
         { label: "Stage", group: "verification" }, { label: "Lists", group: "lists" },
         { label: "Sequence", group: "sequence" },
       ],

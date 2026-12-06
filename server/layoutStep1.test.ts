@@ -27,7 +27,8 @@ describe("the rail is five modules between the daily links and Settings", () => 
   it("rail rows, module by module, in the order the work happens", () => {
     const rail = (g: string) => PRIMARY_TOOLS.filter((t) => t.group === g).map((t) => t.label);
     expect(rail("Daily")).toEqual(["Home", "Inbox", "Tasks"]);
-    expect(rail("Find")).toEqual(["People", "Find prospects", "Companies", "Lists", "Data tools"]);
+    // Layout step 2 (2026-12-06) folded Find prospects into People's Net new tab.
+    expect(rail("Find")).toEqual(["People", "Companies", "Lists", "Data tools"]);
     expect(rail("Capture")).toEqual(["Leads", "Website visitors", "Forms", "Landing pages", "Chat agents"]);
     expect(rail("Engage")).toEqual(["Campaigns", "Sequences", "Emails", "Calls", "LinkedIn"]);
     expect(rail("Close")).toEqual(["Meetings", "Pipeline", "Proposals", "Customers"]);
@@ -44,8 +45,8 @@ describe("the rail is five modules between the daily links and Settings", () => 
   });
 
   it("a row for a page yields to a rail row for one of its tabs", () => {
-    // Data tools (/v2/data-enrichment) and Find prospects (its ?tab=) are both
-    // rail rows; on the tab only Find prospects lights up.
+    // Data tools (/v2/data-enrichment) and Find prospects (its ?tab=) were both
+    // rail rows until layout step 2; the rule stays for the next such pair.
     const shell = client("components", "usip", "Shell.tsx");
     const fn = shell.slice(shell.indexOf("const renderNavLink = "), shell.indexOf("const renderSection = "));
     expect(fn).toContain("const tabRowActive = !hrefQuery && PRIMARY_TOOLS.some((t) => {");
@@ -67,11 +68,11 @@ describe("All Tools is one card per page", () => {
     expect(hrefs.filter((h, i) => hrefs.indexOf(h) !== i)).toEqual([]);
   });
 
-  it("the ten cards that opened another card's page are links on that page's card now", () => {
+  it("the cards that opened another card's page are links on that page's card now", () => {
     for (const [href, parent] of [
       ["/v2/home?view=pipeline", "/v2/home"],
-      ["/v2/data-enrichment?tab=find-prospects", "/v2/data-enrichment"],
-      ["/v2/data-enrichment?tab=source-search", "/v2/data-enrichment"],
+      // Find prospects and Source search are People's Net new tab since step 2.
+      ["/v2/people?tab=net-new", "/v2/people"],
       ["/v2/data-enrichment?tab=import-contacts", "/v2/data-enrichment"],
       ["/v2/data-enrichment?tab=data-health-center", "/v2/data-enrichment"],
       ["/v2/lists?type=people", "/v2/lists"],
