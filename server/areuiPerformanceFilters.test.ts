@@ -130,7 +130,7 @@ describe("the CSV is spreadsheet-safe", () => {
     expect(csv).toContain("'+cmd,5,61,4,1,25,0,0");
     expect(csv).toContain("'@SUM(A1),1,100");
     expect(csv).toContain("9,2,3,0,0,0,0,0,0,0");
-    expect(csv.split("\r\n")[0]).toBe("What's Working,All campaigns · all time");
+    expect(csv.split("\r\n")[0]).toBe("Campaign results,All campaigns · all time");
     expect(csv).not.toMatch(/(^|,)=/m);
   });
 });

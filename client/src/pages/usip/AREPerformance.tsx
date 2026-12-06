@@ -1,5 +1,5 @@
 /**
- * AREPerformance — "What's Working" (/are/performance)
+ * AREPerformance — "Campaign results" (/are/performance; "What's Working" until layout step 1)
  *
  * Phase 1 of the continuous-optimisation layer. The honest measurement surface:
  * it reports what the outbound machine actually produced, with NO AI and no
@@ -230,13 +230,13 @@ export default function AREPerformance() {
     a.download = `whats-working${campaignId ? `-campaign-${campaignId}` : ""}${range.from ? `-${range.from}` : ""}${range.to ? `-to-${range.to}` : ""}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success("What's Working exported");
+    toast.success("Campaign results exported");
   };
 
   return (
-    <Shell title="What's Working">
+    <Shell title="Campaign results">
       <PageHeader
-        title="What's Working"
+        title="Campaign results"
         pageKey="are-performance"
         description="Measured outcomes of the Revenue Engine — which campaign steps, sources and replies actually produce meetings. Reported as-is: no estimates, no projections. CRM Sequences are shown separately."
         icon={<TrendingUp className="size-5" />}

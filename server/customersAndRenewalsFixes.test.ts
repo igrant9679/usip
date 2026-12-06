@@ -48,6 +48,8 @@ vi.mock("@/components/usip/Shell", () => ({
   TableSkeleton: () => "loading",
   EmptyState: ({ title }: any) => title,
   StatCard: ({ label, value }: any) => `${label}:${value}`,
+  // Layout step 1: Customers, Renewals and QBRs share a link strip.
+  SubNav: () => null,
 }));
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";

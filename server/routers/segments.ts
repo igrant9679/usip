@@ -131,7 +131,7 @@ export const segmentsRouter = router({
   /**
    * Deleting a segment left its auto-enrol rules and broadcasts pointing at
    * nothing (audit 2026-10-20, P54). A segment a rule uses is refused until
-   * the rule is deleted, on Segment Auto-Enroll where rules live. Broadcasts
+   * the rule is deleted, on Auto-enroll rules where rules live. Broadcasts
    * (the retired /campaigns) have no screen left to unlink one from, so their
    * link is cleared with the segment.
    */
@@ -158,7 +158,7 @@ export const segmentsRouter = router({
       if (rules.length > 0) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: `${rules.length} auto-enroll rule${rules.length === 1 ? " uses" : "s use"} this segment. Delete ${rules.length === 1 ? "it" : "them"} on Segment Auto-Enroll first.`,
+          message: `${rules.length} auto-enroll rule${rules.length === 1 ? " uses" : "s use"} this segment. Delete ${rules.length === 1 ? "it" : "them"} on Auto-enroll rules first.`,
         });
       }
       await db.transaction(async (tx) => {

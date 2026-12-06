@@ -167,10 +167,15 @@ describe("U9: the settings pages render inside the hub", () => {
     const out = items().filter((i) => !i.internal).map((i) => i.id).sort();
     expect(out).toEqual(["enrichment", "imports", "tour-builder"]);
   });
-  it("the admin menu and Add Teammates open the hub's sections", () => {
+  // Layout step 1 (2026-12-06) replaced the admin menu with one Settings row
+  // for everyone; it opens the hub, whose list holds Users and Teams and the
+  // Audit log.
+  it("the sidebar's Settings row and Add Teammates open the hub's sections", () => {
     const shell = read("client/src/components/usip/Shell.tsx");
-    expect(shell).toContain('{ label: "Users and Teams", icon: Users, href: "/v2/settings/users-teams" },');
-    expect(shell).toContain('{ label: "Audit Log", icon: Activity, href: "/v2/settings/system-activity" },');
+    expect(shell).toContain('{ href: "/v2/settings/profile", label: "Settings", icon: Settings');
+    expect(shell).not.toContain("ADMIN_MENU_ITEMS");
+    expect(items().some((i) => i.id === "users-teams")).toBe(true);
+    expect(items().some((i) => i.id === "system-activity")).toBe(true);
     expect(read("client/src/pages/usip/SettingsHub.tsx")).toContain('onClick={() => navigate("/v2/settings/users-teams")}');
   });
 });

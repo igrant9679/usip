@@ -47,7 +47,12 @@ describe("wiring — both directions", () => {
 
   it("no sidebar item points at the retired page; the registry tool points at the tab, NOT primary", () => {
     expect(shell).not.toContain('href: "/import"');
-    const entry = registry.slice(registry.indexOf('label: "Import Contacts"') - 400, registry.indexOf('label: "Import Contacts"') + 200);
+    // Layout step 1 (2026-12-06): the label is the tab's own words, and the
+    // entry is listed on the Data tools card as one of its tabs.
+    const at = registry.indexOf('label: "Import contacts"');
+    expect(at).toBeGreaterThan(-1);
+    const entry = registry.slice(registry.lastIndexOf("{ href:", at), registry.indexOf("}", at));
+    expect(entry).toContain('tabOf: "/v2/data-enrichment"');
     expect(entry).toContain('href: "/v2/data-enrichment?tab=import-contacts"');
     expect(entry).not.toContain("primary: true");
   });

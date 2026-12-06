@@ -122,6 +122,6 @@ describe("the page (P91 mapping, P96)", () => {
 
   it("is reachable from Data enrichment and from the tool library", () => {
     expect(read("client/src/pages/usip/DataEnrichment.tsx")).toContain('setLocation("/v2/data-enrichment/linkedin")}><Upload className="size-4 mr-2" /> Import LinkedIn URLs');
-    expect(read("client/src/lib/toolRegistry.ts")).toContain('{ href: "/v2/data-enrichment/linkedin", label: "LinkedIn Enrichment Import"');
+    expect(read("client/src/lib/toolRegistry.ts")).toContain('{ href: "/v2/data-enrichment/linkedin", label: "LinkedIn enrichment import"');
   });
 });

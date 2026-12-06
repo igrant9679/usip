@@ -362,7 +362,10 @@ describe("one Elsie", () => {
     expect(drawer).toContain("<span className=\"font-semibold text-sm\">{ELSIE_NAME}</span>");
     expect(drawer).not.toContain(">AI Assistant<");
     expect(read("client/src/pages/usip/AIAssistant.tsx")).toContain("<Shell title={ELSIE_NAME}>");
-    expect(shell).toContain('{ href: "/v2/ai-assistant", label: "Elsie",');
+    // Since layout step 1 (2026-12-06) she is the top-bar button on every
+    // page rather than a row of the daily links; her page keeps its card.
+    expect(shell).toContain("<ElsieButton />");
+    expect(shell).not.toContain('label: "AI Assistant"');
     const registry = read("client/src/lib/toolRegistry.ts");
     expect(registry).toContain('{ href: "/v2/ai-assistant", label: "Elsie",');
     // The palette still finds her by the old name.

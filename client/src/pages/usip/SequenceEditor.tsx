@@ -427,7 +427,7 @@ export default function SequenceEditor() {
                         {retired && (
                           <div className="border-t border-dashed border-border/60 px-3 py-2 text-[11px] text-muted-foreground">
                             Enrollments skip straight past this step. It may have been retired automatically because it
-                            had sends but no replies — see <span className="font-medium">What's Working</span> → Applied changes.
+                            had sends but no replies — see <span className="font-medium">Campaign results</span> → Applied changes.
                           </div>
                         )}
                         {open && (

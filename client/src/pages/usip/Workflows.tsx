@@ -1,7 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmButton, Field, fmtDate, FormDialog, Section, SelectField, StatusPill } from "@/components/usip/Common";
-import { EmptyState, PageHeader, QueryError, Shell, TableSkeleton } from "@/components/usip/Shell";
+import { AUTOPILOTS_STRIP } from "@/lib/pageStrips";
+import { EmptyState, PageHeader, QueryError, Shell, TableSkeleton, SubNav } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import {
   actionSupportsEntity, CONDITION_OPS, conditionFieldsFor, dryRunRecordTypesFor, isDeadTrigger, LEAD_STATUSES, LIVE_TRIGGERS,
@@ -132,8 +133,8 @@ export default function Workflows() {
   const sugList = (suggestionsQ.data ?? []) as any[];
 
   return (
-    <Shell title="Workflow Automation">
-      <PageHeader title="Workflow Automation" description="Automate repetitive actions with trigger-based workflow rules across the entire CRM. Workflows fire on record changes, time delays, or score thresholds and can update fields, send emails, or create tasks." pageKey="workflows"
+    <Shell title="Workflow rules">
+      <PageHeader title="Workflow rules" description="Automate repetitive actions with trigger-based workflow rules across the entire CRM. Workflows fire on record changes, time delays, or score thresholds and can update fields, send emails, or create tasks." pageKey="workflows"
         icon={<GitBranch className="size-5" />}
       >
         <Button variant="outline" onClick={() => { suggestMut.mutate(); setShowSuggestions(true); }} disabled={suggestMut.isPending}>
@@ -141,6 +142,7 @@ export default function Workflows() {
         </Button>
         <Button onClick={() => setOpenNew(true)}><Plus className="size-4" /> New rule</Button>
       </PageHeader>
+      <SubNav items={AUTOPILOTS_STRIP} />
       {/* AI Workflow Suggestions Panel */}
       {showSuggestions && sugList.length > 0 && (
         <div className="mx-6 mt-4 rounded-lg border border-violet-200 bg-violet-50/60 p-4">

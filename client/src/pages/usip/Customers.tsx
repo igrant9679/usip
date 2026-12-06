@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ConfirmButton, fmt$, fmtDate, Field, FormDialog, Section, SelectField, StatusPill, TextareaField } from "@/components/usip/Common";
-import { EmptyState, PageHeader, QueryError, Shell, StatCard, TableSkeleton } from "@/components/usip/Shell";
+import { CUSTOMERS_STRIP } from "@/lib/pageStrips";
+import { EmptyState, PageHeader, QueryError, Shell, StatCard, TableSkeleton, SubNav } from "@/components/usip/Shell";
 import { RecordDrawer } from "@/components/usip/RecordDrawer";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { isAdminRole, rankOf } from "@shared/roleRank";
@@ -105,6 +106,7 @@ export default function Customers() {
           </ConfirmButton>
         )}
       </PageHeader>
+      <SubNav items={CUSTOMERS_STRIP} />
       <div className="p-4 md:p-5 space-y-4">
         {kpis && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">

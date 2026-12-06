@@ -312,11 +312,13 @@ describe("research wiring", () => {
     expect(schema).toContain('sectorId: int("sectorId"),');
   });
 
-  it("Research is on the rail under Prospecting, and Personas and ICP are its tabs", () => {
+  // Layout step 1 (2026-12-06) moved Research to Automate and measure; Personas
+  // and ICP Agent are listed on its card as tabs.
+  it("Research is on the rail under Automate and measure, and Personas and ICP are its tabs", () => {
     const reg = read("client/src/lib/toolRegistry.ts");
-    expect(reg).toContain('{ href: "/research", label: "Research", icon: Telescope, group: "Prospecting", primary: true,');
-    expect(reg).toContain('{ href: "/personas", label: "Personas", icon: Users, group: "Prospecting",');
-    expect(reg).toContain('{ href: "/are/icp", label: "ICP Agent", icon: Target, group: "Prospecting",');
+    expect(reg).toContain('{ href: "/research", label: "Research", icon: Telescope, group: "Automate and measure", primary: true,');
+    expect(reg).toContain('{ href: "/personas", label: "Personas", icon: Users, group: "Automate and measure", tabOf: "/research",');
+    expect(reg).toContain('{ href: "/are/icp", label: "ICP Agent", icon: Target, group: "Automate and measure", tabOf: "/research",');
     expect(reg).not.toContain('{ href: "/personas", label: "Personas", icon: Users, group: "Configuration",');
     const app = read("client/src/App.tsx");
     for (const r of ["/research", "/research/markets/:id", "/research/sectors/:id"]) expect(app).toContain(`<Route path="${r}">`);

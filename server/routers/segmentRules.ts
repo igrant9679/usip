@@ -437,7 +437,7 @@ export function segmentEnrollNotification(workspaceCount: number, totalEnrolled:
   });
   const runTime = new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   return {
-    title: `Segment Auto-Enroll: ${totalEnrolled} contact${totalEnrolled !== 1 ? "s" : ""} enrolled`,
+    title: `Auto-enroll rules: ${totalEnrolled} contact${totalEnrolled !== 1 ? "s" : ""} enrolled`,
     content:
       `Hourly segment → sequence auto-enroll completed on ${runDate} at ${runTime}.\n\n` +
       `• Workspaces with active rules: ${workspaceCount}\n` +

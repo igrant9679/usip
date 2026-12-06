@@ -175,7 +175,10 @@ describe("one home page with two views", () => {
     const html = render("?view=pipeline", "today");
     expect(html).toContain("PIPELINE-OVERVIEW");
     expect(html).not.toContain("ATTENTION-PANEL");
-    expect(html).toContain('data-title="Dashboard"');
+    // Headed Home in both views since layout step 1 (2026-12-06): the sidebar
+    // row says Home, so the page it opens does too.
+    expect(html).toContain('data-title="Home"');
+    expect(html).not.toContain('data-title="Dashboard"');
   });
 
   it("the Today view renders the attention panel and the widgets", () => {

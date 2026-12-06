@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
-import { Shell, PageHeader } from "@/components/usip/Shell";
+import { ANALYTICS_STRIP } from "@/lib/pageStrips";
+import { Shell, PageHeader, SubNav } from "@/components/usip/Shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -128,6 +129,7 @@ export default function Quota() {
           </Button>
         </div>
       </PageHeader>
+      <SubNav items={ANALYTICS_STRIP} />
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
       <div className="p-4 md:p-5 max-w-5xl mx-auto space-y-6">

@@ -1,5 +1,6 @@
 import { fmt$, fmtDate, StatusPill } from "@/components/usip/Common";
-import { PageHeader, QueryError, Shell, TableSkeleton } from "@/components/usip/Shell";
+import { CUSTOMERS_STRIP } from "@/lib/pageStrips";
+import { PageHeader, QueryError, Shell, TableSkeleton, SubNav } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { invalidateCustomerReads } from "@/lib/crmCache";
 import { RecordRenewalOrChurn } from "@/components/usip/RecordRenewalOrChurn";
@@ -69,6 +70,7 @@ export default function Renewals() {
       <PageHeader title="Renewal pipeline" description="Every customer in a column by how soon their contract ends, from more than 90 days out to past due, with their health and an AI churn-risk score you can run. Record a renewal (new term and ARR) or a churn (day and reason) from any card." pageKey="renewals"
         icon={<RefreshCw className="size-5" />}
       />
+      <SubNav items={CUSTOMERS_STRIP} />
       {error ? <QueryError message={error.message} onRetry={() => refetch()} /> : isLoading ? <TableSkeleton rows={6} className="p-4" /> : (
       <div className="p-4 overflow-x-auto">
         <div className="flex gap-3 min-w-max" data-tour-id="renewals-board">
