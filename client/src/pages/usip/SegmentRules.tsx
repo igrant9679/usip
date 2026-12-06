@@ -106,8 +106,8 @@ export default function SegmentRules() {
   };
 
   return (
-    <Shell title="Segment Auto-Enroll">
-      <PageHeader title="Segment Auto-Enroll" description="Every hour, each enabled rule enrols the people its segment matches into its sequence, skipping anyone already enrolled, without a usable address, suppressed or in a campaign. Nothing is enrolled while outbound is paused." pageKey="segment-rules"
+    <Shell title="Auto-enroll rules">
+      <PageHeader title="Auto-enroll rules" description="Every hour, each enabled rule enrols the people its segment matches into its sequence, skipping anyone already enrolled, without a usable address, suppressed or in a campaign. Nothing is enrolled while outbound is paused." pageKey="segment-rules"
         icon={<SlidersHorizontal className="size-5" />}
       >
         {isAdmin && (

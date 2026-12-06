@@ -15,7 +15,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
-import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { ANALYTICS_STRIP } from "@/lib/pageStrips";
+import { Shell, useAccentColor, SubNav } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { usePermissions } from "@/hooks/usePermissions";
 import { cn } from "@/lib/utils";
@@ -260,6 +261,7 @@ export default function Reports() {
             <Play className="size-3.5" /> Run
           </Button>
         </div>
+        <SubNav items={ANALYTICS_STRIP} />
 
         <div className="flex-1 min-h-0 flex">
           {/* ── builder panel ── */}

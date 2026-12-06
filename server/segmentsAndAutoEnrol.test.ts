@@ -296,7 +296,7 @@ describe("a segment's delete leaves nothing pointing at nothing (P54)", () => {
   it("refuses while an auto-enrol rule uses it, and says where to go", async () => {
     const r = await refusal(caller().segments.delete({ id: 5 }));
     expect(r.code).toBe("PRECONDITION_FAILED");
-    expect(r.message).toBe("1 auto-enroll rule uses this segment. Delete it on Segment Auto-Enroll first.");
+    expect(r.message).toBe("1 auto-enroll rule uses this segment. Delete it on Auto-enroll rules first.");
     expect(row("audience_segments", 5)).toBeTruthy();
     // Once the rule is gone, it goes.
     await caller().segmentRules.delete({ id: 1 });
@@ -454,7 +454,7 @@ describe("the Segment Auto-Enroll page", () => {
     // 2026-11-07 (audit P21): People, not contacts; still hourly.
     expect(html).toContain("Every hour, each enabled rule enrols the people its segment matches");
     expect(html).not.toContain("Rules evaluate on every record update");
-    expect(h.titles).toContain("Segment Auto-Enroll");
+    expect(h.titles).toContain("Auto-enroll rules");
   });
 
   it("Delete asks first, naming the rule (P60)", async () => {

@@ -189,7 +189,7 @@ export function EmailSuppressions() {
 
   return (
     <Shell>
-      <PageHeader title="Email Suppressions" description="Manage opt-outs, hard bounces, and global suppression lists to protect your sender reputation. Suppressed addresses are automatically excluded from all future sequences and campaigns." pageKey="email-suppressions"
+      <PageHeader title="Suppressions" description="Manage opt-outs, hard bounces, and global suppression lists to protect your sender reputation. Suppressed addresses are automatically excluded from all future sequences and campaigns." pageKey="email-suppressions"
         icon={<Ban className="size-5" />}
       >
         <Button variant="outline" size="sm" onClick={exportCsv} disabled={exporting}>

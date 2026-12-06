@@ -486,12 +486,12 @@ export default function Home() {
   );
 
   return (
-    <Shell title={view === "pipeline" ? "Dashboard" : "Home"}>
+    <Shell title="Home">
       {view === "pipeline" ? (
         <div className="flex flex-col h-full min-h-0">
           <div className="relative shrink-0 flex flex-wrap items-center gap-2 px-4 md:px-6 min-h-12 py-1.5 border-b border-border bg-card/40">
             <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-            <h1 className="text-[17px] font-semibold tracking-tight">Dashboard</h1>
+            <h1 className="text-[17px] font-semibold tracking-tight">Home</h1>
             {viewBar}
           </div>
           <div className="shrink-0 px-4 md:px-6 empty:hidden"><FailedLoadsBanner /></div>

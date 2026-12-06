@@ -16,7 +16,8 @@
  * only the genuine Unipile features below remain.
  */
 import { Button } from "@/components/ui/button";
-import { EmptyState, PageHeader, Shell } from "@/components/usip/Shell";
+import { LINKEDIN_STRIP } from "@/lib/pageStrips";
+import { EmptyState, PageHeader, Shell, SubNav } from "@/components/usip/Shell";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { ConfirmButton, Section, StatusPill, confirmAction, fmtDate } from "@/components/usip/Common";
 import { trpc } from "@/lib/trpc";
@@ -76,14 +77,15 @@ export default function Social() {
   };
 
   return (
-    <Shell title="LinkedIn Network">
+    <Shell title="LinkedIn">
       <PageHeader
-        title="LinkedIn Network"
+        title="LinkedIn"
         description="Your sent invitations, connections, and post engagement — powered by your connected LinkedIn account. Manage accounts in Settings › Social accounts."
         pageKey="social"
         icon={<Share2 className="size-5" />}
       />
       {/* What is holding sends right now, if anything (audit 2026-10-20, U1). */}
+      <SubNav items={LINKEDIN_STRIP} />
       <SendingStatusBar surface="social" />
 
       <div className="p-4 md:p-5 space-y-4">

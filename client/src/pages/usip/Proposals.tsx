@@ -1,4 +1,5 @@
-import { Shell, PageHeader, QueryError } from "@/components/usip/Shell";
+import { PROPOSALS_STRIP } from "@/lib/pageStrips";
+import { Shell, PageHeader, QueryError, SubNav } from "@/components/usip/Shell";
 import { useState, useMemo, useEffect } from "react";
 import { extendedExpiry } from "@/lib/localDay";
 import { zonedDayKey } from "@shared/availability";
@@ -670,6 +671,7 @@ export default function Proposals() {
           </Button>
         </div>
       </PageHeader>
+      <SubNav items={PROPOSALS_STRIP} />
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 px-4 sm:px-6 py-2.5 bg-teal-500/10 border-b border-teal-500/30 shrink-0">

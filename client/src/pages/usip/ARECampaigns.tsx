@@ -410,9 +410,9 @@ export default function ARECampaigns() {
   };
 
   return (
-    <Shell title="ARE Campaigns">
+    <Shell title="Campaigns">
       <PageHeader
-        title="Autonomous Campaigns" pageKey="are-campaigns"
+        title="Campaigns" pageKey="are-campaigns"
         description="Create and manage autonomous outbound campaigns that source, score, and sequence prospects. The AI handles enrichment, copywriting, and send scheduling end-to-end."
       
         icon={<Megaphone className="size-5" />}

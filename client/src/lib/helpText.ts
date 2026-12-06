@@ -39,7 +39,7 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/home?view=pipeline": { body: "The pipeline at a glance — revenue by period, win/loss, stage funnel, top reps and recent deals. The Pipeline view of Home.", article: "navigating-the-app" },
   "/are/campaigns": { body: "Every Revenue Engine campaign: targeting, copy, prospects, and how each step performed.", article: "are-tuning-campaign" },
   "/forecast": { body: "Projected revenue from the open pipeline, weighted by stage." },
-  "/v2/library": { body: "Every tool in the product, grouped and searchable. The sidebar shows only the daily loop — anything you can't find lives here (or press Ctrl+K)." },
+  "/v2/library": { body: "All tools: every page in the product, grouped as the sidebar is, with each page's tabs listed on its card. Or press Ctrl+K." },
   "/v2/ai-assistant": { body: "Ask questions about your own data in plain English — \"which deals slipped this month?\" — and have it propose actions (enroll, tasks, lists, enrich, pause/activate or create a campaign) that run only when you confirm.", article: "ai-assistant" },
   "/v2/inbox": { body: "Everything that came back, in one place: replies to your outreach with what to do next, your mailbox, LinkedIn and social messages, calls and notifications.", article: "conversations-autopilot" },
   "/calendar": { body: "Your meetings, including any the AI booked for you." },
@@ -54,7 +54,7 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   // navHelpFor matches EXACTLY, so the key must be the registry tool's href.
   "/v2/data-enrichment?tab=find-prospects": { body: "Search for new people who match your ideal customer, and add them to the queue.", article: "find-prospects-discovery" },
   "/v2/data-enrichment?tab=source-search": { body: "Search your connected data vendors one after another — free previews, and you see what a selection will spend before anyone is acquired.", article: "prospect-source-registry" },
-  "/v2/data-enrichment": { body: "Fill in missing details — company, job title, email — on contacts you already have.", article: "how-email-finding-works" },
+  "/v2/data-enrichment": { body: "Data tools: fill in missing details — company, job title, email — on contacts you already have, import a CSV, and check data health.", article: "how-email-finding-works" },
   "/data-health": { body: "What's missing or wrong across your data, and what that's costing you in reach." },
   // Re-keyed 2026-08-21: Import Contacts folded into Data Enrichment's tab.
   "/v2/data-enrichment?tab=import-contacts": { body: "Bring contacts in from a CSV file.", article: "import-prospects-csv" },
@@ -76,9 +76,9 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/landing-pages": { body: "Public pages you host to capture leads.", article: "landing-pages-web-forms" },
 
   // ── Autonomy ──
-  "/v2/workflows": { body: "One screen showing every autonomous feature and whether it's Off, asking your approval, or running on its own.", article: "autonomy-control-center" },
+  "/v2/workflows": { body: "Autopilots: every autonomous feature and whether it's Off, asking your approval, or running on its own.", article: "autonomy-control-center" },
   "/are": { body: "The Autonomous Revenue Engine: it sources prospects, writes to them and books meetings with minimal input.", article: "are-overview" },
-  "/are/performance": { body: "What's actually working — reply and meeting rates by sequence step and by prospect source.", article: "are-overview" },
+  "/are/performance": { body: "Campaign results: reply and meeting rates by sequence step and by prospect source.", article: "are-overview" },
 
   // ── Customers ──
   // NOTE ON KEYS: these must be the href the SIDEBAR renders, because
@@ -123,7 +123,7 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   // ── Support ──
   "/v2/deliverability": { body: "Whether your email is reaching inboxes rather than spam folders.", article: "mailbox-warmup" },
   "/help": { body: "Guides and walkthroughs. Start here if you're unsure where to begin.", article: "welcome-to-velocity" },
-  "/settings": { body: "Workspace setup: mailboxes, sending, branding, team and data sources. Most one-time configuration lives here." },
+  "/v2/settings/profile": { body: "Settings: your profile, the workspace, team, integrations, data sources and billing. Search the hub for any setting." },
 };
 
 /**

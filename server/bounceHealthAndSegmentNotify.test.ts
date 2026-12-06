@@ -180,17 +180,17 @@ function buildSegmentEnrollNotification(
 describe("segment enrollment notification — message formatting", () => {
   it("generates correct title for 1 contact (singular)", () => {
     const { title } = buildSegmentEnrollNotification(1, 1, 0);
-    expect(title).toBe("Segment Auto-Enroll: 1 contact enrolled");
+    expect(title).toBe("Auto-enroll rules: 1 contact enrolled");
   });
 
   it("generates correct title for multiple contacts (plural)", () => {
     const { title } = buildSegmentEnrollNotification(2, 15, 3);
-    expect(title).toBe("Segment Auto-Enroll: 15 contacts enrolled");
+    expect(title).toBe("Auto-enroll rules: 15 contacts enrolled");
   });
 
   it("generates correct title for 0 contacts (plural)", () => {
     const { title } = buildSegmentEnrollNotification(1, 0, 5);
-    expect(title).toBe("Segment Auto-Enroll: 0 contacts enrolled");
+    expect(title).toBe("Auto-enroll rules: 0 contacts enrolled");
   });
 
   it("includes workspace count in content", () => {

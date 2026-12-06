@@ -584,14 +584,14 @@ function SegmentIndex() {
         </Button>
       </PageHeader>
       <SubNav items={[
-        { href: "/segment-rules", label: "Auto-Enroll Rules", title: "Configure segment → sequence auto-enrollment rules" },
+        { href: "/segment-rules", label: "Auto-enroll rules", title: "Configure segment → sequence auto-enrollment rules" },
       ]} />
 
       <div className="p-4 md:p-6">
         {/* Said here as well as in the header, whose text an admin can replace (P21). */}
         <p className="text-xs text-muted-foreground mb-4">
           Segments read People (since 2026-11-07; they read CRM contacts before). Segments that moved kept their rules, and the
-          auto-enroll rules on them were switched off: check each rule's dry run on Auto-Enroll Rules, then turn it on again.
+          auto-enroll rules on them were switched off: check each rule's dry run on Auto-enroll rules, then turn it on again.
         </p>
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

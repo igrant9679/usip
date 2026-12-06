@@ -5,25 +5,33 @@
  * copies (that is how the app ended up with two nav systems and 44 rail
  * items nobody could hold in their head):
  *   - the sidebar rail (only entries flagged `primary`)
- *   - the Library page (everything, grouped, searchable)
+ *   - the All Tools page, /v2/library (one card per page, grouped, searchable)
  *   - the Cmd+K command palette (everything, fuzzy-searched)
  *
  * `primary` is a budget, not an honor: the rail exists for the daily loop
  * (what needs me → what did the machine do → the handful of places I act).
  * Everything else is one keystroke away in the palette and one click away
- * in the Library — demoted, not deleted.
+ * on All Tools — demoted, not deleted.
  *
- * GROUPS ARE THE PRODUCTS (owner, 2026-09-02). The previous groups were
- * feature types (Engage, Win deals, Autopilot & AI…), which is a large part
- * of why nothing felt like it belonged to anything. Velocity is seven
- * products — Prospecting, CRM, Outreach, Marketing, Proposals, Dialer,
- * Customer Success — plus Daily, Analytics and Configuration as the
- * cross-cutting groups. A page belongs to the product whose job it does,
- * not to the kind of widget it is.
+ * GROUPS ARE THE STEPS OF THE WORK (owner, 2026-12-06: "go ahead with step 1"
+ * of the layout review). Find → Capture → Engage → Close → Automate and
+ * measure, under the three daily links, then Settings and help. This replaces
+ * the 2026-09-02 grouping by product (Prospecting, CRM, Outreach, Proposals,
+ * Dialer, Customer Success), whose single-link sections and product names
+ * the review found harder to learn than steps named as verbs.
+ *
+ * ONE CARD PER PAGE. An entry with `tabOf` is a tab, a saved filter or a strip
+ * link of another page: All Tools lists it as a link on that page's card, not
+ * as a card of its own, and Ctrl+K still finds it by name. Ten cards used to
+ * open a page another card already opened.
+ *
+ * A LABEL IS WHAT THE PAGE IS HEADED. A card or rail row named one thing that
+ * opens a page headed another reads as a broken link; the headings were
+ * changed to match in the same step.
  */
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity, AlertTriangle, BarChart3, Bot, Building2, CalendarClock,
+  Activity, AlertTriangle, BarChart3, Bell, Bot, Building2, CalendarClock,
   CalendarDays, ClipboardCheck, ClipboardList, Database, FileText,
   Filter, GitFork, Globe, Heart, HelpCircle, Home, Inbox, KanbanSquare,
   LayoutDashboard, LayoutTemplate, Linkedin, ListChecks, Mail, MailOpen, MailWarning, Megaphone,
@@ -34,287 +42,290 @@ import {
 
 export type ToolGroup =
   | "Daily"
-  | "Prospecting"
-  | "CRM"
-  | "Outreach"
-  | "Marketing"
-  | "Proposals"
-  | "Dialer"
-  | "Customer Success"
-  | "Analytics"
-  | "Configuration";
+  | "Find"
+  | "Capture"
+  | "Engage"
+  | "Close"
+  | "Automate and measure"
+  | "Settings and help";
 
 export interface Tool {
   href: string;
   label: string;
   icon: LucideIcon;
   group: ToolGroup;
-  /** One-line answer to "when do I come here?" — shown on Library cards. */
+  /** One-line answer to "when do I come here?" — shown on All Tools cards. */
   description: string;
   /** Extra search terms for the palette (synonyms, old names). */
   keywords?: string[];
   adminOnly?: boolean;
   /** Appears in the sidebar rail. Keep this list SHORT — it is the budget. */
   primary?: boolean;
+  /**
+   * The href of the page this one is a tab, filter or strip link of. All Tools
+   * shows it as a link on that page's card; it has no card of its own.
+   */
+  tabOf?: string;
 }
 
 export const TOOL_GROUPS: ToolGroup[] = [
   "Daily",
-  "Prospecting",
-  "CRM",
-  "Outreach",
-  "Marketing",
-  "Proposals",
-  "Dialer",
-  "Customer Success",
-  "Analytics",
-  "Configuration",
+  "Find",
+  "Capture",
+  "Engage",
+  "Close",
+  "Automate and measure",
+  "Settings and help",
 ];
 
 export const TOOLS: Tool[] = [
-  /* ── Daily — the loop: what needs me, what the machine did, where I act ── */
+  /* ── Daily — the three links above the modules ─────────────────────────── */
   { href: "/v2/home", label: "Home", icon: Home, group: "Daily", primary: true,
     description: "What needs you, what the autopilots did, and today's numbers — or the pipeline dashboard, whichever you set as home." },
-  // Back on the rail (owner, 2026-09-04): the pipeline dashboard — revenue,
-  // win/loss, stage funnel, top reps — is a different question from Home's
-  // "what needs me", and it was the app's landing page before /v2/home.
-  // One home since 2026-11-08 (U33): the Dashboard is Home's Pipeline view.
-  { href: "/v2/home?view=pipeline", label: "Dashboard", icon: LayoutDashboard, group: "Daily", primary: true,
-    description: "Pipeline at a glance — revenue, win/loss, stage funnel, top reps, recent deals.", keywords: ["overview", "kpi", "home screen", "revenue"] },
-  // One helper since 2026-11-15: the page is Elsie's. "AI Assistant" stays a
-  // keyword so the palette still finds her by the old name.
-  { href: "/v2/ai-assistant", label: "Elsie", icon: Sparkles, group: "Daily", primary: true,
-    description: "Your guide and assistant: ask anything, get shown around a page, or have a job done after you confirm.", keywords: ["ai assistant", "assistant", "chat", "guide", "help"] },
+  // One home since 2026-11-08 (U33): the Dashboard is Home's Pipeline view. Off
+  // the rail since 2026-12-06 (layout step 1): Home opens it with one click.
+  { href: "/v2/home?view=pipeline", label: "Pipeline dashboard", icon: LayoutDashboard, group: "Daily", tabOf: "/v2/home",
+    description: "Pipeline at a glance — revenue, win/loss, stage funnel, top reps, recent deals. Home's Pipeline view.", keywords: ["dashboard", "overview", "kpi", "home screen", "revenue"] },
   // One reply workspace (audit 2026-10-20, F25): Inbox, My Mailbox,
   // Conversations and Unified Inbox were four entries for four pages; they
   // are tabs of this one now, and their old paths redirect to it.
   { href: "/v2/inbox", label: "Inbox", icon: Inbox, group: "Daily", primary: true,
     description: "Every reply and message: replies with what to do next, your mailbox, LinkedIn and social, calls and notifications.",
     keywords: ["notifications", "mailbox", "my mailbox", "email", "compose", "reply", "conversations", "replies", "unified inbox", "linkedin", "whatsapp", "multichannel"] },
-  { href: "/calendar", label: "My Calendar", icon: CalendarDays, group: "Daily", primary: true,
-    description: "Your schedule, synced with your calendar provider." },
-  { href: "/v2/workflows", label: "Autonomy Center", icon: Workflow, group: "Daily", primary: true,
-    description: "Every Off / Approve / Auto dial in one place.", keywords: ["autopilot", "autonomy"] },
+  // Tasks carry the Task Autopilot's proposals: a daily surface, so it sits
+  // with Home and Inbox (it was under CRM).
+  { href: "/v2/tasks", label: "Tasks", icon: ListChecks, group: "Daily", primary: true,
+    description: "Your to-dos, including AI-proposed drafts." },
+  // Elsie is the button in the top bar on every page (and Ctrl+J), so she has
+  // no rail row; this entry keeps her full page findable by name.
+  { href: "/v2/ai-assistant", label: "Elsie", icon: Sparkles, group: "Daily",
+    description: "Your guide and assistant: ask anything, get shown around a page, or have a job done after you confirm. Also the Elsie button in the top bar.", keywords: ["ai assistant", "assistant", "chat", "guide", "help"] },
 
-  /* ── Prospecting — find people, fill in what's missing, capture inbound ── */
-  // Research (owner plan 2026-10-14): the markets and sectors a workspace
-  // sells into. It absorbs Personas and the ICP page, which moved here from
-  // Configuration and sit on its Markets / Personas / ICP strip.
-  { href: "/research", label: "Research", icon: Telescope, group: "Prospecting", primary: true,
-    description: "The markets and sectors you sell into: who buys, what they need, how to talk to them.", keywords: ["markets", "sectors", "industries", "icp", "personas", "targeting"] },
-  { href: "/personas", label: "Personas", icon: Users, group: "Prospecting",
-    description: "The buyers you write to — a tab of Research.", keywords: ["ai", "buyers", "research"] },
-  { href: "/are/icp", label: "ICP Agent", icon: Target, group: "Prospecting",
-    description: "Your ideal customer profile, learned from won and lost deals — a tab of Research.", keywords: ["ai", "targeting", "research"] },
-  { href: "/v2/data-enrichment", label: "Data Enrichment", icon: Database, group: "Prospecting", primary: true,
-    description: "Fill in missing emails, titles, and companies.", keywords: ["quickenrich", "linkedin", "prospect"] },
-  { href: "/v2/data-enrichment?tab=find-prospects", label: "Find Prospects", icon: Radar, group: "Prospecting",
-    description: "Source new prospects — a tab of Data Enrichment.", keywords: ["apollo", "search", "discovery", "scraper"] },
+  /* ── Find — everyone you could talk to ─────────────────────────────────── */
+  // People and Leads stay two lists on purpose (audit X6.3, 2026-11-08): People
+  // is the person database, a lead an inbound enquiry still to qualify.
+  { href: "/v2/people", label: "People", icon: Users, group: "Find", primary: true,
+    description: "Every person record, imported or sourced — the database outreach draws on. Inbound enquiries are Leads.", keywords: ["contacts", "prospects", "find people"] },
+  // On the rail by name (layout step 1): finding NEW people was the second of
+  // seven tabs on a page named Data Enrichment. Step 2 folds it into People.
+  { href: "/v2/data-enrichment?tab=find-prospects", label: "Find prospects", icon: Radar, group: "Find", primary: true, tabOf: "/v2/data-enrichment",
+    description: "Search the prospect sources for people and companies you do not have yet.", keywords: ["apollo", "search", "discovery", "scraper", "net new", "source"] },
   // Prospect-source registry (2026-09-14): vendor search that walks your
   // connected data providers in order, previews for free, and shows what a
   // selection will spend before anything is acquired.
-  { href: "/v2/data-enrichment?tab=source-search", label: "Source Search", icon: Radar, group: "Prospecting",
+  { href: "/v2/data-enrichment?tab=source-search", label: "Source search", icon: Radar, group: "Find", tabOf: "/v2/data-enrichment",
     description: "Search your connected data vendors in order — free preview, pay only for net-new people.", keywords: ["warmysender", "quickenrich", "leadocean", "vendor", "leads", "waterfall", "budget"] },
-  // Folded into Data Enrichment (2026-08-21) — deliberately NOT primary, so
-  // the rail shows one entry for the merged surface; Ctrl+K and the Library
-  // still find "Import Contacts" by name and land on its tab.
-  { href: "/v2/data-enrichment?tab=import-contacts", label: "Import Contacts", icon: Upload, group: "Prospecting",
-    description: "Bring in a CSV of people or prospects.", keywords: ["csv", "upload"] },
-  // Was reachable only from a People menu (audit 2026-10-20, P96).
-  { href: "/v2/data-enrichment/linkedin", label: "LinkedIn Enrichment Import", icon: Linkedin, group: "Prospecting",
-    description: "Paste or upload LinkedIn profile URLs to enrich and match to People.", keywords: ["linkedin", "csv", "urls", "unipile", "enrich"] },
-  // Folded into Data Enrichment (phase 4, 2026-09-02): the standalone page
-  // read the same query as the Data-health tab. The route stays for the
-  // scheduled-jobs builder the tab links out to.
-  { href: "/v2/data-enrichment?tab=data-health-center", label: "Data Health", icon: BarChart3, group: "Prospecting",
-    description: "Duplicates, gaps, and import-mapping audits — a tab of Data Enrichment.", keywords: ["data quality", "duplicates"] },
+  { href: "/v2/companies", label: "Companies", icon: Building2, group: "Find", primary: true,
+    description: "Every company record with its people and activity.", keywords: ["accounts", "find companies"] },
+  { href: "/v2/lists", label: "Lists", icon: ListChecks, group: "Find", primary: true,
+    description: "Named sets of people or companies for targeting." },
   // Saved People / Saved Companies were the Lists page filtered by type —
   // same router, same detail page. Folded into Lists (phase 4); the old
   // routes redirect with the type preserved.
-  { href: "/v2/lists?type=people", label: "Saved People", icon: Users, group: "Prospecting",
+  { href: "/v2/lists?type=people", label: "Saved people", icon: Users, group: "Find", tabOf: "/v2/lists",
     description: "Your people lists — bookmarked while sourcing.", keywords: ["bookmarks", "lists"] },
-  { href: "/v2/lists?type=companies", label: "Saved Companies", icon: Building2, group: "Prospecting",
+  { href: "/v2/lists?type=companies", label: "Saved companies", icon: Building2, group: "Find", tabOf: "/v2/lists",
     description: "Your company lists — bookmarked while sourcing.", keywords: ["bookmarks", "lists"] },
-  // Inbound capture is prospecting too — a visitor, a form fill, a chat is a
-  // person arriving instead of a person found.
-  { href: "/v2/website-visitors", label: "Website Visitors", icon: Globe, group: "Prospecting",
-    description: "Companies identified on your site.", keywords: ["inbound"] },
-  { href: "/v2/forms", label: "Forms", icon: FileText, group: "Prospecting",
-    description: "Embeddable lead-capture forms.", keywords: ["inbound"] },
-  { href: "/v2/landing-pages", label: "Landing Pages", icon: LayoutTemplate, group: "Prospecting", adminOnly: true,
-    description: "Hosted pages with lead capture at /l/your-slug.", keywords: ["inbound"] },
-  { href: "/v2/chat", label: "Chat Agents", icon: MessageSquare, group: "Prospecting", adminOnly: true,
-    description: "AI chat widgets that qualify and book meetings.", keywords: ["inbound"] },
-
-  /* ── CRM — the records, and the spine Prospect → Lead → Opportunity ─── */
-  // People and Leads stay two lists on purpose (audit X6.3, 2026-11-08): People
-  // is the person database, a lead an inbound enquiry still to qualify. Each
-  // description says which, so they read as two jobs, not two copies.
-  { href: "/v2/people", label: "People", icon: Users, group: "CRM", primary: true,
-    description: "Every person record, imported or sourced — the database outreach draws on. Inbound enquiries are Leads.", keywords: ["contacts", "prospects"] },
-  { href: "/v2/companies", label: "Companies", icon: Building2, group: "CRM", primary: true,
-    description: "Every company record with its people and activity.", keywords: ["accounts"] },
-  { href: "/leads", label: "Leads", icon: Target, group: "CRM", primary: true,
-    description: "Inbound enquiries awaiting qualification — scored and routed. Not the person database: that is People." },
-  // Back on the rail (owner, 2026-09-20: "bring back the traditional Sales
-  // Pipeline page"). It was never deleted — it simply had no entry here, and
-  // the rail, Library and palette all render ONLY from this file, so it went
-  // invisible the moment /v2/deals took the CRM slot. Kept as its own tool
-  // rather than folded into Deals because it is the only place you can create
-  // an opportunity, run the weighted forecast, export the board, or switch
-  // between configured pipelines.
-  // THE deal board since 2026-11-08 (audit U13): /v2/deals ("Deals") folded
-  // in here and redirects, so this one entry carries both names.
-  { href: "/pipeline", label: "Sales Pipeline", icon: TrendingUp, group: "CRM", primary: true,
-    description: "Every deal by stage — the Deal Autopilot and at-risk alerts, the weighted forecast, owner and close-date filters, CSV export, and where you add an opportunity.",
-    keywords: ["deals", "forecast", "opportunities", "stages", "pipeline", "weighted", "export", "autopilot", "kanban", "board"] },
-  // Back on the rail (owner, 2026-09-04): both are daily working surfaces —
-  // Lists feed the Add-existing wizard and targeting, Tasks carry the
-  // Task Autopilot's proposals.
-  { href: "/v2/lists", label: "Lists", icon: ListChecks, group: "CRM", primary: true,
-    description: "Named sets of people or companies for targeting." },
-  { href: "/v2/tasks", label: "Tasks", icon: ListChecks, group: "CRM", primary: true,
-    description: "Your to-dos, including AI-proposed drafts." },
-  // The alerts strip on Deals shows the same rows (phase 4); the route stays
-  // for its in-page deal actions.
-  { href: "/pipeline#alerts", label: "Pipeline Alerts", icon: AlertTriangle, group: "CRM",
-    description: "Stuck-deal and at-risk warnings — the strip at the top of the deal board.", keywords: ["stuck", "at risk"] },
-
-  /* ── Outreach — 1:1, sequenced, per-person copy; replies and meetings ── */
-  { href: "/are", label: "Revenue Engine", icon: Bot, group: "Outreach", primary: true,
-    description: "The autonomous outbound engine: source → enrich → send → book.", keywords: ["are", "hub", "autonomous"] },
-  // Back on the rail (owner, 2026-09-04): the campaign list is where the
-  // owner lives — every campaign's targeting, copy, prospects and funnel.
-  // Labelled "Campaigns" here; the unfinished Marketing product is
-  // "Broadcasts" so the palette never shows two entries with one name.
-  { href: "/are/campaigns", label: "Campaigns", icon: Megaphone, group: "Outreach", primary: true,
-    description: "The engine's campaigns — targeting, copy, prospects, funnel.", keywords: ["are", "revenue engine", "sequences"] },
-  { href: "/v2/sequences", label: "Sequences", icon: Activity, group: "Outreach", primary: true,
-    description: "Multi-step outreach flows with one fixed message per step." },
-  { href: "/v2/emails", label: "Emails", icon: Mail, group: "Outreach", primary: true,
-    description: "Every email in and out — sent, drafted, queued, replied.", keywords: ["drafts", "approve"] },
-  { href: "/v2/meetings", label: "Meetings", icon: CalendarDays, group: "Outreach", primary: true,
-    description: "Booked and proposed meetings; approve AI proposals.", keywords: ["demo"] },
-  { href: "/social", label: "Social", icon: Share2, group: "Outreach", primary: true,
-    description: "LinkedIn outreach: invites, DMs, and replies.", keywords: ["linkedin", "multichannel"] },
-  // On the rail beside Social (owner ask 2026-09-22, the day LinkedIn paused
-  // search on the owner's account): the Paused switch and the per-account
-  // caps are controls a restricted account needs found in seconds, not via
-  // the palette. Only `primary` tools render on the rail, and only inside a
-  // product section — Configuration has none — so it lives in Outreach, the
-  // product it governs.
-  { href: "/settings/linkedin-limits", label: "LinkedIn Limits", icon: Linkedin, group: "Outreach", primary: true,
-    description: "Per-account caps, pacing, working hours and the Paused switch that keep LinkedIn accounts safe.",
-    keywords: ["throttle", "rate limit", "invites", "ban", "restriction", "warmup", "pause", "search"] },
-  // Both were views of the same drafts table as Emails (phase 4): they are
-  // now saved filters of it. The old routes stay for the per-draft editor
-  // tools (subject A/B, research context, regenerate) until those are
-  // ported into the Emails drawer, which links to them.
-  { href: "/v2/emails?status=awaiting&source=ai_draft", label: "AI Pipeline", icon: Sparkles, group: "Outreach",
-    description: "AI-written outreach waiting for your approval — a filter of Emails.", keywords: ["approve", "queue", "drafts"] },
-  { href: "/v2/emails?status=awaiting&source=sequence", label: "Email Drafts", icon: FileText, group: "Outreach",
-    description: "Sequence drafts waiting for review — a filter of Emails.", keywords: ["drafts", "review"] },
-
-  /* ── Marketing — one message to a segment ────────────────────────────── */
-  // Broadcasts was kept off the rail but in the palette while it was unfinished
-  // ("it comes back the day it sends"). It never sent, and the page is retired
-  // (phase 5 item 2, 2026-10-27), so the entry goes too — a palette row whose
-  // href only redirects is a promise of a page that is not there.
-  { href: "/segments", label: "Segments", icon: Filter, group: "Marketing",
-    description: "Saved audience filters for broadcasts and auto-enroll rules." },
+  // Renamed from Data Enrichment (layout step 1): finding people leaves it in
+  // step 2; what stays is enrich, import and data health.
+  { href: "/v2/data-enrichment", label: "Data tools", icon: Database, group: "Find", primary: true,
+    description: "Fill in missing emails, titles and companies, import a CSV, and check data health.", keywords: ["data enrichment", "enrich", "quickenrich", "linkedin", "prospect"] },
+  // Folded into Data Enrichment (2026-08-21); Ctrl+K still finds it by name.
+  { href: "/v2/data-enrichment?tab=import-contacts", label: "Import contacts", icon: Upload, group: "Find", tabOf: "/v2/data-enrichment",
+    description: "Bring in a CSV of people or prospects.", keywords: ["csv", "upload"] },
+  // Folded into Data Enrichment (phase 4, 2026-09-02): the standalone page
+  // read the same query as the Data-health tab. The route stays for the
+  // scheduled-jobs builder the tab links out to.
+  { href: "/v2/data-enrichment?tab=data-health-center", label: "Data health", icon: BarChart3, group: "Find", tabOf: "/v2/data-enrichment",
+    description: "Duplicates, gaps, and import-mapping audits.", keywords: ["data quality", "duplicates"] },
+  // Was reachable only from a People menu (audit 2026-10-20, P96).
+  { href: "/v2/data-enrichment/linkedin", label: "LinkedIn enrichment import", icon: Linkedin, group: "Find",
+    description: "Paste or upload LinkedIn profile URLs to enrich and match to People.", keywords: ["linkedin", "csv", "urls", "unipile", "enrich"] },
+  // A segment is a list that stays current; it sits with Lists (it was the only
+  // thing left in Marketing once Broadcasts retired on 2026-10-27).
+  { href: "/segments", label: "Segments", icon: Filter, group: "Find",
+    description: "Saved audience filters that stay current, used by auto-enroll rules.", keywords: ["audience", "marketing"] },
   // Live but unregistered until phase 4: the rules that auto-enroll matching
   // people into sequences — the one consumer Segments actually has today.
-  { href: "/segment-rules", label: "Segment Rules", icon: GitFork, group: "Marketing",
-    description: "Auto-enroll people who match a segment into a sequence.", keywords: ["auto-enroll", "automation"] },
-  // Email Builder and Snippets have no consumer outside their own pages
-  // (audit 2026-09-02): hidden from the registry, routes kept, until the
-  // Broadcasts product exists to use them.
+  { href: "/segment-rules", label: "Auto-enroll rules", icon: GitFork, group: "Find", tabOf: "/segments",
+    description: "Auto-enroll people who match a segment into a sequence.", keywords: ["segment rules", "auto-enroll", "automation"] },
 
-  /* ── Proposals — price it, propose it, get a yes ─────────────────────── */
-  // There is no electronic signing (audit 2026-10-20, R79): the client
-  // accepts from their portal link.
-  // Quotes folded into proposals as their versioned pricing section (audit
-  // 2026-10-20, F34); /quotes redirects here.
-  { href: "/proposals", label: "Proposals", icon: ClipboardList, group: "Proposals", primary: true,
-    description: "Client-facing proposals, with their versioned pricing, and portal links the client accepts from." },
-  { href: "/products", label: "Products", icon: Package, group: "Proposals",
-    description: "Your sellable catalog, used to price proposals." },
+  /* ── Capture — everyone who came to you ────────────────────────────────── */
+  // Inbound capture: a visitor, a form fill, a chat is a person arriving
+  // instead of a person found. On the rail since layout step 1; step 4 makes
+  // them one Inbound page with tabs.
+  { href: "/leads", label: "Leads", icon: Target, group: "Capture", primary: true,
+    description: "Inbound enquiries awaiting qualification — scored and routed. Not the person database: that is People." },
+  { href: "/v2/website-visitors", label: "Website visitors", icon: Globe, group: "Capture", primary: true,
+    description: "Companies identified on your site.", keywords: ["inbound"] },
+  { href: "/v2/forms", label: "Forms", icon: FileText, group: "Capture", primary: true,
+    description: "Embeddable lead-capture forms.", keywords: ["inbound"] },
+  { href: "/v2/landing-pages", label: "Landing pages", icon: LayoutTemplate, group: "Capture", primary: true, adminOnly: true,
+    description: "Hosted pages with lead capture at /l/your-slug.", keywords: ["inbound"] },
+  { href: "/v2/chat", label: "Chat agents", icon: MessageSquare, group: "Capture", primary: true, adminOnly: true,
+    description: "AI chat widgets that qualify and book meetings.", keywords: ["inbound"] },
 
-  /* ── Dialer — calls, human and AI ────────────────────────────────────── */
-  { href: "/v2/calls", label: "Calls", icon: Phone, group: "Dialer", primary: true,
+  /* ── Engage — everything you send ──────────────────────────────────────── */
+  // The campaign list is where the owner lives (2026-09-04). The engine's hub,
+  // approvals and settings are its strip, so they are links on its card.
+  { href: "/are/campaigns", label: "Campaigns", icon: Megaphone, group: "Engage", primary: true,
+    description: "Every campaign — targeting, copy, prospects, funnel — and the engine that runs them.", keywords: ["are", "revenue engine", "autonomous", "sequences"] },
+  { href: "/are", label: "Revenue Engine", icon: Bot, group: "Engage", tabOf: "/are/campaigns",
+    description: "The engine at a glance: funnel, agents, active campaigns, live signals, campaigns it proposes.", keywords: ["overview", "are", "hub", "autonomous", "command centre"] },
+  { href: "/are/approvals", label: "Approvals", icon: ClipboardCheck, group: "Engage", tabOf: "/are/campaigns",
+    description: "Every enriched prospect waiting for a decision, in every campaign.", keywords: ["approve", "review", "queue", "are"] },
+  { href: "/are/settings", label: "ARE Settings", icon: Wrench, group: "Engage", tabOf: "/are/campaigns",
+    description: "Defaults for new campaigns: scoring, the prospect sources and their order, automation.", keywords: ["campaign settings", "sources", "checking order", "scoring"] },
+  { href: "/v2/sequences", label: "Sequences", icon: Activity, group: "Engage", primary: true,
+    description: "Multi-step outreach flows with one fixed message per step." },
+  { href: "/v2/emails", label: "Emails", icon: Mail, group: "Engage", primary: true,
+    description: "Every email in and out — sent, drafted, queued, replied.", keywords: ["drafts", "approve"] },
+  // Both were views of the same drafts table as Emails (phase 4): they are
+  // saved filters of it now.
+  { href: "/v2/emails?status=awaiting&source=ai_draft", label: "AI drafts to approve", icon: Sparkles, group: "Engage", tabOf: "/v2/emails",
+    description: "AI-written outreach waiting for your approval.", keywords: ["ai pipeline", "approve", "queue", "drafts"] },
+  { href: "/v2/emails?status=awaiting&source=sequence", label: "Sequence drafts to review", icon: FileText, group: "Engage", tabOf: "/v2/emails",
+    description: "Sequence drafts waiting for review.", keywords: ["email drafts", "drafts", "review"] },
+  { href: "/v2/calls", label: "Calls", icon: Phone, group: "Engage", primary: true,
     description: "Call queue, outcomes, voice agents, and AI call summaries.", keywords: ["telemarketing", "dialer", "voice"] },
+  // Renamed from Social (layout step 1): it is LinkedIn only, and the page was
+  // headed "LinkedIn Network".
+  { href: "/social", label: "LinkedIn", icon: Share2, group: "Engage", primary: true,
+    description: "LinkedIn outreach: invites, DMs, and replies.", keywords: ["social", "linkedin network", "multichannel"] },
 
-  /* ── Customer Success — after the close ──────────────────────────────── */
-  { href: "/customers", label: "Customers", icon: Heart, group: "Customer Success", primary: true,
+  /* ── Close — everything after a yes ────────────────────────────────────── */
+  { href: "/v2/meetings", label: "Meetings", icon: CalendarDays, group: "Close", primary: true,
+    description: "Booked and proposed meetings; approve AI proposals.", keywords: ["demo"] },
+  // Off the rail since layout step 1: Meetings and My Calendar share a strip.
+  { href: "/calendar", label: "My Calendar", icon: CalendarDays, group: "Close", tabOf: "/v2/meetings",
+    description: "Your schedule, synced with your calendar provider.", keywords: ["calendar", "schedule"] },
+  // THE deal board since 2026-11-08 (audit U13): /v2/deals folded in here and
+  // redirects. The owner asked for it back on 2026-09-20 ("bring back the
+  // traditional Sales Pipeline page"); it is the only place you can create an
+  // opportunity, run the weighted forecast, export the board, or switch
+  // between configured pipelines. Labelled as its page is headed.
+  { href: "/pipeline", label: "Pipeline", icon: TrendingUp, group: "Close", primary: true,
+    description: "Every deal by stage — the Deal Autopilot and at-risk alerts, the weighted forecast, owner and close-date filters, CSV export, and where you add an opportunity.",
+    keywords: ["sales pipeline", "deals", "forecast", "opportunities", "stages", "pipeline", "weighted", "export", "autopilot", "kanban", "board"] },
+  // The alerts strip on the board shows the same rows (phase 4); the route
+  // stays for its in-page deal actions.
+  { href: "/pipeline#alerts", label: "Pipeline alerts", icon: AlertTriangle, group: "Close", tabOf: "/pipeline",
+    description: "Stuck-deal and at-risk warnings — the strip at the top of the deal board.", keywords: ["stuck", "at risk"] },
+  // There is no electronic signing (audit 2026-10-20, R79): the client
+  // accepts from their portal link. Quotes folded into proposals (F34).
+  { href: "/proposals", label: "Proposals", icon: ClipboardList, group: "Close", primary: true,
+    description: "Client-facing proposals, with their versioned pricing, and portal links the client accepts from.", keywords: ["quotes"] },
+  { href: "/products", label: "Product catalog", icon: Package, group: "Close", tabOf: "/proposals",
+    description: "Your sellable catalog, used to price proposals.", keywords: ["products", "sku", "price"] },
+  { href: "/customers", label: "Customers", icon: Heart, group: "Close", primary: true,
     description: "Won accounts — health, notes, and expansion.", keywords: ["customer success", "accounts"] },
-  { href: "/renewals", label: "Renewals", icon: CalendarClock, group: "Customer Success",
+  { href: "/renewals", label: "Renewals", icon: CalendarClock, group: "Close", tabOf: "/customers",
     description: "Renewal board — columns derived from the contract end date." },
-  { href: "/qbrs", label: "QBRs", icon: ClipboardCheck, group: "Customer Success",
-    description: "Quarterly business review prep and history." },
+  { href: "/qbrs", label: "QBRs", icon: ClipboardCheck, group: "Close", tabOf: "/customers",
+    description: "Quarterly business review prep and history.", keywords: ["quarterly business review"] },
 
-  /* ── Analytics — cross-cutting; a rail section again (owner, 2026-09-04) ── */
-  { href: "/v2/analytics", label: "Analytics", icon: BarChart3, group: "Analytics", primary: true,
-    description: "Cross-channel outreach and pipeline analytics — the one funnel." },
-  { href: "/reports", label: "Reports", icon: FileText, group: "Analytics", primary: true,
+  /* ── Automate and measure — what runs by itself, what the AI knows, results ── */
+  // Renamed from Autonomy Center (layout step 1) and put on the rail: every
+  // Off / Approve / Auto dial in one place, and it was reachable only by search.
+  { href: "/v2/workflows", label: "Autopilots", icon: Workflow, group: "Automate and measure", primary: true,
+    description: "Every Off / Approve / Auto dial in one place, with the workflow and auto-enroll rules.", keywords: ["autonomy center", "autopilot", "autonomy", "dials"] },
+  { href: "/workflows", label: "Workflow rules", icon: GitFork, group: "Automate and measure", tabOf: "/v2/workflows",
+    description: "If-this-then-that automations on CRM events.", keywords: ["workflow automation", "rules", "triggers"] },
+  // Research (owner plan 2026-10-14): the markets and sectors a workspace
+  // sells into, with Personas and the ICP on its strip.
+  { href: "/research", label: "Research", icon: Telescope, group: "Automate and measure", primary: true,
+    description: "The markets and sectors you sell into: who buys, what they need, how to talk to them.", keywords: ["markets", "sectors", "industries", "icp", "personas", "targeting"] },
+  { href: "/personas", label: "Personas", icon: Users, group: "Automate and measure", tabOf: "/research",
+    description: "The buyers you write to.", keywords: ["ai", "buyers", "research"] },
+  { href: "/are/icp", label: "ICP Agent", icon: Target, group: "Automate and measure", tabOf: "/research",
+    description: "Your ideal customer profile, learned from won and lost deals.", keywords: ["ai", "targeting", "research", "icp"] },
+  // One Analytics entry on the rail (layout step 1); its strip reaches the rest.
+  { href: "/v2/analytics", label: "Analytics", icon: BarChart3, group: "Automate and measure", primary: true,
+    description: "Cross-channel outreach and pipeline analytics — the one funnel, with reports, dashboards and campaign results on its strip." },
+  { href: "/reports", label: "Reports", icon: FileText, group: "Automate and measure", tabOf: "/v2/analytics",
     description: "Row-level reports over any object, exportable." },
-  { href: "/dashboards", label: "Dashboards", icon: PieChart, group: "Analytics", primary: true,
+  { href: "/dashboards", label: "Dashboards", icon: PieChart, group: "Automate and measure", tabOf: "/v2/analytics",
     description: "Build your own CRM metric dashboards." },
-  // Deliberately NOT on the rail: it reads email_drafts only, so campaign
-  // sends (the bulk of volume) are invisible to it and its rates understate
-  // reality (audit 2026-09-02). Analytics counts the execution queue.
-  { href: "/email-analytics", label: "Email Analytics", icon: Mail, group: "Analytics",
+  // The deal board has its own Forecast tab; this page is the fiscal-quarter
+  // view with quota pacing, so it sits on the Analytics strip.
+  { href: "/forecast", label: "Forecast", icon: BarChart3, group: "Automate and measure", tabOf: "/v2/analytics",
+    description: "Projected revenue by fiscal quarter: commit, best case and quota pacing.", keywords: ["quarter", "commit", "best case"] },
+  { href: "/quota", label: "Quota Management", icon: Target, group: "Automate and measure", tabOf: "/v2/analytics",
+    description: "Revenue, deal and activity quotas per rep and period, with attainment.", keywords: ["quota", "targets", "attainment"] },
+  // Renamed from Engine Performance (layout step 1): the page was headed
+  // "What's Working", and it is what the campaigns sent, booked and learned.
+  { href: "/are/performance", label: "Campaign results", icon: BarChart3, group: "Automate and measure", tabOf: "/v2/analytics",
+    description: "What the campaigns sent, booked, and learned.", keywords: ["engine performance", "what's working", "are"] },
+  // It reads email_drafts only, so campaign sends (the bulk of volume) are
+  // invisible to it and its rates understate reality (audit 2026-09-02).
+  { href: "/email-analytics", label: "Email analytics", icon: Mail, group: "Automate and measure", tabOf: "/v2/analytics",
     description: "Opens, clicks, replies, bounces by send — drafts only; use Analytics for campaign sends." },
-  { href: "/are/performance", label: "Engine Performance", icon: BarChart3, group: "Analytics", primary: true,
-    description: "What the engine sent, booked, and learned." },
-  { href: "/forecast", label: "Forecast", icon: BarChart3, group: "Analytics", primary: true,
-    description: "Projected revenue from the open pipeline." },
-  { href: "/mindmaps", label: "Mindmaps", icon: GitFork, group: "Analytics",
+  { href: "/mindmaps", label: "Mindmaps", icon: GitFork, group: "Automate and measure",
     description: "Freeform planning canvases." },
 
-  /* ── Configuration — cross-cutting ───────────────────────────────────── */
-  { href: "/v2/settings/profile", label: "Settings", icon: Settings, group: "Configuration",
-    description: "Profile, workspace, integrations, billing — everything.", keywords: ["preferences", "api keys"] },
-  // Email sending is ONE concern spread over four pages that SubNav-link
-  // each other (Sending Accounts → Sender Pools · Deliverability · Opt-Outs).
-  // One registry entry names the cluster; the others stay findable by name.
-  { href: "/sending-accounts", label: "Email Sending", icon: Mail, group: "Configuration",
-    description: "Sending accounts, sender pools, deliverability and suppressions — one cluster.", keywords: ["sendgrid", "smtp", "sending accounts", "sender pools", "deliverability", "suppressions", "opt-outs"] },
-  { href: "/sender-pools", label: "Sender Pools", icon: Network, group: "Configuration",
-    description: "Rotate campaign sends across multiple senders (part of Email Sending)." },
-  { href: "/v2/deliverability", label: "Deliverability", icon: MailWarning, group: "Configuration",
-    description: "Domain health, warmup, bounce and spam monitoring (part of Email Sending)." },
-  { href: "/email-suppressions", label: "Suppressions", icon: ShieldCheck, group: "Configuration",
-    description: "Unsubscribes and do-not-contact addresses (part of Email Sending)." },
-  { href: "/connected-accounts", label: "Connected Accounts", icon: Plug, group: "Configuration",
-    description: "OAuth links: mailboxes, calendars, LinkedIn." },
-  // Lead handling: scoring and routing are one router and one workflow; the
-  // two pages SubNav-link each other (phase 4).
-  { href: "/lead-scoring", label: "Lead Scoring", icon: Target, group: "Configuration",
-    description: "Tune the grade thresholds that rank leads (with Lead Routing beside it).", keywords: ["lead handling"] },
-  { href: "/lead-routing", label: "Lead Routing", icon: Sparkles, group: "Configuration",
-    description: "Assignment rules for new leads (with Lead Scoring beside it).", keywords: ["lead handling", "assignment"] },
-  // How the AI writes and decides — configuration, not a daily surface.
-  { href: "/brand-voice", label: "Brand Voice", icon: Mic2, group: "Configuration",
-    description: "Teach the AI how your company sounds.", keywords: ["ai"] },
-  { href: "/prompt-templates", label: "Prompt Templates", icon: FileText, group: "Configuration",
-    description: "A library of versioned prompts; no AI generator reads them yet.", keywords: ["ai"] },
-  { href: "/workflows", label: "Workflow Rules", icon: GitFork, group: "Configuration",
-    description: "If-this-then-that automations on CRM events." },
-  { href: "/custom-fields", label: "Custom Fields", icon: Database, group: "Configuration",
-    description: "Add your own fields to CRM records." },
-  { href: "/team", label: "Team", icon: Users, group: "Configuration",
-    description: "Members, roles, and invitations." },
-  { href: "/audit", label: "Audit Log", icon: Activity, group: "Configuration",
+  /* ── Settings and help ─────────────────────────────────────────────────── */
+  { href: "/v2/settings/profile", label: "Settings", icon: Settings, group: "Settings and help",
+    description: "Profile, workspace, integrations, data sources, billing — the Settings hub.", keywords: ["preferences", "api keys", "admin settings"] },
+  { href: "/notification-prefs", label: "Notification preferences", icon: Bell, group: "Settings and help",
+    description: "Mute any event per channel, for you only." , keywords: ["notifications", "mute", "email"] },
+  { href: "/team", label: "Workspace team", icon: Users, group: "Settings and help",
+    description: "Members, roles, invitations and activation links.", keywords: ["team", "members", "invite", "users"] },
+  { href: "/scim", label: "SCIM provisioning", icon: ShieldCheck, group: "Settings and help", tabOf: "/team", adminOnly: true,
+    description: "Sync users and groups from your identity provider.", keywords: ["okta", "azure", "sso", "provisioning"] },
+  { href: "/audit", label: "Audit log", icon: Activity, group: "Settings and help",
     description: "Who changed what, when." },
-  { href: "/engine-status", label: "Engine Status", icon: Activity, group: "Configuration", adminOnly: true,
+  // Email sending is ONE concern spread over pages that share a strip
+  // (Sending Accounts → Sender Pools · Deliverability · Connected Accounts ·
+  // Suppressions). One card names the cluster; the others are links on it.
+  { href: "/sending-accounts", label: "Sending accounts", icon: Mail, group: "Settings and help",
+    description: "Mailboxes that send, with sender pools, deliverability, connected accounts and suppressions beside them.", keywords: ["email sending", "sendgrid", "smtp", "mailboxes"] },
+  { href: "/sender-pools", label: "Sender pools", icon: Network, group: "Settings and help", tabOf: "/sending-accounts",
+    description: "Rotate campaign sends across multiple senders." },
+  { href: "/v2/deliverability", label: "Deliverability suite", icon: MailWarning, group: "Settings and help", tabOf: "/sending-accounts",
+    description: "Domain health, warmup, bounce and spam monitoring.", keywords: ["deliverability", "warmup", "dns"] },
+  { href: "/email-suppressions", label: "Suppressions", icon: ShieldCheck, group: "Settings and help", tabOf: "/sending-accounts",
+    description: "Unsubscribes and do-not-contact addresses.", keywords: ["opt-outs", "unsubscribe", "do not contact"] },
+  { href: "/connected-accounts", label: "Connected Accounts", icon: Plug, group: "Settings and help", tabOf: "/sending-accounts",
+    description: "OAuth links: mailboxes, calendars, LinkedIn." },
+  // A rail row from 2026-09-22 (the day LinkedIn paused search on the owner's
+  // account) until layout step 1: it is a settings page, and the LinkedIn
+  // page's strip now reaches it in one click.
+  { href: "/settings/linkedin-limits", label: "LinkedIn limits", icon: Linkedin, group: "Settings and help",
+    description: "Per-account caps, pacing, working hours and the Paused switch that keep LinkedIn accounts safe.",
+    keywords: ["throttle", "rate limit", "invites", "ban", "restriction", "warmup", "pause", "search"] },
+  // Lead handling: scoring, routing and territories share a strip.
+  { href: "/lead-scoring", label: "Lead scoring", icon: Target, group: "Settings and help",
+    description: "Tune the grade thresholds that rank leads, with routing and territories beside it.", keywords: ["lead handling"] },
+  { href: "/lead-routing", label: "Lead routing", icon: Sparkles, group: "Settings and help", tabOf: "/lead-scoring",
+    description: "Assignment rules for new leads.", keywords: ["lead handling", "assignment"] },
+  { href: "/territories", label: "Territories", icon: Globe, group: "Settings and help", tabOf: "/lead-scoring",
+    description: "Group accounts by region or segment for routing.", keywords: ["lead handling", "region"] },
+  { href: "/settings/pipelines", label: "Pipelines", icon: KanbanSquare, group: "Settings and help",
+    description: "The stages deals move through, per sales motion.", keywords: ["stages", "deal stages"] },
+  { href: "/custom-fields", label: "Custom Fields", icon: Database, group: "Settings and help",
+    description: "Add your own fields to CRM records." },
+  // How the AI writes and decides — configuration, not a daily surface.
+  { href: "/brand-voice", label: "Brand Voice", icon: Mic2, group: "Settings and help",
+    description: "Teach the AI how your company sounds.", keywords: ["ai"] },
+  { href: "/prompt-templates", label: "Prompt Templates", icon: FileText, group: "Settings and help", tabOf: "/brand-voice",
+    description: "A library of versioned prompts; no AI generator reads them yet.", keywords: ["ai"] },
+  { href: "/engine-status", label: "Engine status", icon: Activity, group: "Settings and help", adminOnly: true,
     description: "Is every engine running? Last runs, queues, browser errors and slow queries.",
     keywords: ["health", "monitoring", "errors", "cron", "queue"] },
-  { href: "/help", label: "Help Center", icon: HelpCircle, group: "Configuration",
-    description: "Guides, articles, and product tours.", keywords: ["support"] },
+  { href: "/help", label: "Help Center", icon: HelpCircle, group: "Settings and help",
+    description: "Guides, articles, and product tours.", keywords: ["support", "help"] },
 ];
 
 /** Rail entries, in registry order. */
 export const PRIMARY_TOOLS: Tool[] = TOOLS.filter((t) => t.primary);
+
+/** All Tools cards: one per page. A tab, filter or strip link is not a card. */
+export const CARD_TOOLS: Tool[] = TOOLS.filter((t) => !t.tabOf);
+
+/** The tabs, filters and strip links listed on one page's card, in registry order. */
+export function tabsOf(href: string): Tool[] {
+  return TOOLS.filter((t) => t.tabOf === href);
+}
 
 /** Palette/Library search: label, keywords, group, description all match. */
 export function searchTools(query: string, opts?: { isAdmin?: boolean }): Tool[] {

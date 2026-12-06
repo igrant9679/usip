@@ -52,7 +52,7 @@ export function performanceCsv(x: PerformanceCsvInput): string {
   const src = x.sourceLabel ?? ((s: string) => s);
   const rep = x.replyLabel ?? ((s: string) => s);
   const out: string[] = [
-    line(["What's Working", x.scopeLabel]),
+    line(["Campaign results", x.scopeLabel]),
     "",
     line(["Revenue Engine steps"]),
     line(["Campaign", "Step", "Sent", "Opened", "Open rate %", "Replied", "Reply rate %", "Meetings", "Meeting rate %"]),

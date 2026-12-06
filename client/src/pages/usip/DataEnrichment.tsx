@@ -222,14 +222,14 @@ export default function DataEnrichment() {
   };
 
   return (
-    <Shell title="Data enrichment">
+    <Shell title="Data tools">
       <div data-tour-id="data-enrichment-panel" className="flex flex-col h-full min-h-0">
         {/* header */}
         <div className="relative shrink-0 flex items-center gap-2 px-4 pt-2.5 border-b border-border bg-card/40">
           <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
           <div className="flex items-center gap-2 pb-2 w-full">
             <Database className="size-4" style={{ color: accent }} />
-            <h1 className="text-[15px] font-semibold tracking-tight">Data enrichment</h1>
+            <h1 className="text-[15px] font-semibold tracking-tight">Data tools</h1>
             <div className="flex-1" />
             {/* The scheduled enrichment Velocity has is the sweep. "View
                 scheduled jobs" showed a hard-coded 0 and opened Data Health,
@@ -250,7 +250,7 @@ export default function DataEnrichment() {
         </div>
 
         {/* tabs */}
-        <div {...tablistProps("Data enrichment")} className="shrink-0 border-b border-border px-4 flex items-center gap-1 bg-card/40 overflow-x-auto">
+        <div {...tablistProps("Data tools")} className="shrink-0 border-b border-border px-4 flex items-center gap-1 bg-card/40 overflow-x-auto">
           {DATA_ENRICHMENT_TABS.map((t) => (
             <button {...tabProps(tab === t)}
               key={t}

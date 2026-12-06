@@ -14,7 +14,8 @@ import { useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { Link } from "wouter";
 import { toast } from "sonner";
-import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { AUTOPILOTS_STRIP } from "@/lib/pageStrips";
+import { Shell, useAccentColor, SubNav } from "@/components/usip/Shell";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
 import { bulkAutopilotChanges, bulkNeedsConfirm, bulkOutcome, settleAll, MODE_NAME, type AutopilotMode } from "@/lib/autopilotBulk";
 import { trpc } from "@/lib/trpc";
@@ -298,15 +299,15 @@ export default function WorkflowsV2() {
   );
 
   return (
-    <Shell title="Workflows">
+    <Shell title="Autopilots">
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
       <div className="flex flex-col h-full min-h-0">
         <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
           <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
           <Workflow className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Workflows</h1>
-          <span className="text-[11px] text-muted-foreground hidden sm:inline">· Autonomy control center</span>
+          <h1 className="text-[15px] font-semibold tracking-tight">Autopilots</h1>
+          <span className="text-[11px] text-muted-foreground hidden sm:inline">· every Off / Approve / Auto dial</span>
           <div className="flex-1" />
           <span className="text-[11px] text-muted-foreground mr-1">{onCount}/{autopilots.length} autopilots on</span>
           <Select key={bulkPickKey} onValueChange={(v) => setAll(v)} disabled={bulkBusy}>
@@ -319,6 +320,7 @@ export default function WorkflowsV2() {
           </Select>
         </div>
 
+        <SubNav items={AUTOPILOTS_STRIP} />
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-6">
           {/* Hero */}
           <div className="rounded-xl border px-4 py-3 flex items-center gap-3 shadow-sm" style={{ background: `linear-gradient(135deg, ${accent}0d, transparent)` }}>

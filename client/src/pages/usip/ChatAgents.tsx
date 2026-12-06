@@ -134,7 +134,7 @@ export default function ChatAgents() {
 
   if (!isAdmin) {
     return (
-      <Shell title="Chat">
+      <Shell title="Chat agents">
         <div className="h-full flex items-center justify-center p-6 text-center">
           <div>
             <MessageSquare className="size-8 mx-auto text-muted-foreground opacity-50 mb-3" />
@@ -147,7 +147,7 @@ export default function ChatAgents() {
   }
 
   return (
-    <Shell title="Chat">
+    <Shell title="Chat agents">
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
       <div className="flex h-full min-h-0">

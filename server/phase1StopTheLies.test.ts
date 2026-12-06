@@ -12,40 +12,40 @@ import { join } from "node:path";
 const read = (...p: string[]) => readFileSync(join(__dirname, ...p), "utf8");
 const client = (...p: string[]) => read("..", "client", "src", ...p);
 
-describe("navigation tells the product story", () => {
+// 2026-12-06 (owner, "go ahead with step 1" of the layout review): the groups
+// are the steps of the work, named as verbs, replacing the seven products of
+// 2026-09-02. What these pins kept true then still holds: the groups are a
+// fixed list, the rail renders them in story order, and no group is a
+// one-link heading.
+describe("navigation tells the story of the work", () => {
   const registry = client("lib", "toolRegistry.ts");
   const shell = client("components", "usip", "Shell.tsx");
 
-  it("groups are the seven products plus the three cross-cutting groups", () => {
-    for (const g of ["Prospecting", "CRM", "Outreach", "Marketing", "Proposals", "Dialer", "Customer Success", "Daily", "Analytics", "Configuration"]) {
+  it("groups are the five modules between the daily links and Settings and help", () => {
+    for (const g of ["Daily", "Find", "Capture", "Engage", "Close", "Automate and measure", "Settings and help"]) {
       expect(registry).toContain(`"${g}",`);
     }
-    for (const dead of ['"Engage"', '"Win deals"', '"Autopilot & AI"', '"Customer success"', '"Analytics & reporting"', '"Inbound"']) {
-      expect(registry).not.toContain(dead);
+    for (const dead of ['"Prospecting"', '"CRM"', '"Outreach"', '"Marketing"', '"Dialer"', '"Customer Success"', '"Configuration"', '"Win deals"', '"Autopilot & AI"']) {
+      expect(registry).not.toContain(`group: ${dead}`);
     }
   });
 
-  // Broadcasts was the unfinished product this guarded: in the palette, off
-  // the rail, honestly described as not sending. It never sent and the page is
-  // retired (2026-10-27, phase 5 item 2), so there is no row to describe. That
-  // the registry no longer offers a retired path at all is pinned in
-  // server/phase5Retired.test.ts, which reads this same file.
-
-  it("Customer Success holds Customers, Renewals and QBRs; Help Center is configuration", () => {
+  it("Close holds Customers, Renewals and QBRs; Help Center is with Settings", () => {
     for (const href of ['"/customers"', '"/renewals"', '"/qbrs"']) {
       const row = registry.slice(registry.indexOf(`href: ${href}`), registry.indexOf("}", registry.indexOf(`href: ${href}`)));
-      expect(row, href).toContain('group: "Customer Success"');
+      expect(row, href).toContain('group: "Close"');
     }
     const help = registry.slice(registry.indexOf('href: "/help"'), registry.indexOf("}", registry.indexOf('href: "/help"')));
-    expect(help).toContain('group: "Configuration"');
+    expect(help).toContain('group: "Settings and help"');
   });
 
-  it("the rail renders the product sections, in story order, with no Marketing section", () => {
+  it("the rail renders the five modules, in the order the work happens", () => {
     const meta = shell.slice(shell.indexOf("const GROUP_META"), shell.indexOf("const EXTRA_GROUP_COLORS"));
-    const order = ["Prospecting", "CRM", "Outreach", "Proposals", "Dialer", "Customer Success"].map((g) => meta.indexOf(`group: "${g}"`));
+    const order = ["Find", "Capture", "Engage", "Close", "Automate and measure"].map((g) => meta.indexOf(`group: "${g}"`));
     expect(order.every((i) => i > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(meta).not.toContain('group: "Marketing"');
+    expect(meta).not.toContain('group: "Settings and help"');
+    expect(meta).not.toContain('group: "Daily"');
   });
 });
 

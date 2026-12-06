@@ -20,23 +20,37 @@ describe("folded pages point INTO their absorbing page (registry direction)", ()
   it("Email Drafts and AI Pipeline are filters of Emails", () => {
     // The feed's own filter vocabulary: "awaiting" = pending_review / ai_pending_review / approved,
     // and source narrows to sequence drafts vs AI-written drafts.
-    expect(hrefOf("Email Drafts")).toBe("/v2/emails?status=awaiting&source=sequence");
-    expect(hrefOf("AI Pipeline")).toBe("/v2/emails?status=awaiting&source=ai_draft");
+    // Renamed for what they hold (layout step 1, 2026-12-06); the old names
+    // stay as palette keywords, and both are links on the Emails card.
+    expect(hrefOf("Sequence drafts to review")).toBe("/v2/emails?status=awaiting&source=sequence");
+    expect(hrefOf("AI drafts to approve")).toBe("/v2/emails?status=awaiting&source=ai_draft");
+    for (const l of ["Sequence drafts to review", "AI drafts to approve"]) expect(TOOLS.find((t) => t.label === l)?.tabOf, l).toBe("/v2/emails");
   });
   it("Data Health is a tab of Data Enrichment; Saved People/Companies are Lists by type; Pipeline Alerts is the Deals strip", () => {
-    expect(hrefOf("Data Health")).toBe("/v2/data-enrichment?tab=data-health-center");
-    expect(hrefOf("Saved People")).toBe("/v2/lists?type=people");
-    expect(hrefOf("Saved Companies")).toBe("/v2/lists?type=companies");
+    // Labels in sentence case since layout step 1 (2026-12-06); each is a link
+    // on its absorbing page's card (tabOf), not a card of its own.
+    expect(hrefOf("Data health")).toBe("/v2/data-enrichment?tab=data-health-center");
+    expect(hrefOf("Saved people")).toBe("/v2/lists?type=people");
+    expect(hrefOf("Saved companies")).toBe("/v2/lists?type=companies");
     // 2026-11-08 (CONB, U13): the Deals board folded into /pipeline, strip and all.
-    expect(hrefOf("Pipeline Alerts")).toBe("/pipeline#alerts");
+    expect(hrefOf("Pipeline alerts")).toBe("/pipeline#alerts");
+    expect(TOOLS.find((t) => t.label === "Data health")?.tabOf).toBe("/v2/data-enrichment");
+    expect(TOOLS.find((t) => t.label === "Saved people")?.tabOf).toBe("/v2/lists");
+    expect(TOOLS.find((t) => t.label === "Pipeline alerts")?.tabOf).toBe("/pipeline");
   });
   it("consumer-less libraries left the registry; the live Segment Rules page joined it", () => {
     expect(hrefOf("Email Builder")).toBeUndefined();
     expect(hrefOf("Snippets")).toBeUndefined();
-    expect(hrefOf("Segment Rules")).toBe("/segment-rules");
+    // Labelled as its page is headed since layout step 1 (2026-12-06).
+    expect(hrefOf("Auto-enroll rules")).toBe("/segment-rules");
   });
-  it("Email Sending names the four-page cluster; none of the folded entries is on the rail", () => {
-    expect(hrefOf("Email Sending")).toBe("/sending-accounts");
+  it("Sending accounts names the cluster; none of the folded entries is on the rail", () => {
+    // "Email Sending" until layout step 1 (2026-12-06): the card is named as
+    // its page is headed, and the cluster's pages are links on it.
+    expect(hrefOf("Sending accounts")).toBe("/sending-accounts");
+    for (const h of ["/sender-pools", "/v2/deliverability", "/email-suppressions", "/connected-accounts"]) {
+      expect(TOOLS.find((t) => t.href === h)?.tabOf, h).toBe("/sending-accounts");
+    }
     const rail = new Set(PRIMARY_TOOLS.map((t) => t.href));
     for (const h of ["/email-drafts", "/ai-pipeline", "/data-health", "/pipeline-alerts", "/v2/saved-people", "/v2/saved-companies", "/sender-pools", "/v2/deliverability", "/email-suppressions"]) {
       expect(rail.has(h), h).toBe(false);

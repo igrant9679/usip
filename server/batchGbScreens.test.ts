@@ -97,10 +97,16 @@ describe("the app shell's loose ends (G66)", () => {
     expect(btn).toContain("md:hidden");
   });
 
-  it("only an admin gets the Admin Settings panel; anyone else gets Settings", () => {
-    const bottom = shell.slice(shell.indexOf("{BOTTOM_LINKS.map((l) =>"), shell.indexOf("renderNavLink(l)\n"));
-    expect(bottom).toMatch(/isAdminRole\(current\?\.role\) \? \(\s*<AdminSettingsMenu/);
-    expect(bottom).toContain('renderNavLink({ ...l, href: "/v2/settings/profile", label: "Settings", trailingChevron: false })');
+  // G66 was a non-admin offered Users and Teams, Audit Log, Security and
+  // Integrations, each refused on arrival. Since layout step 1 (2026-12-06)
+  // there is no admin menu at all: one Settings row opens the hub, which
+  // shows each person the sections their role allows.
+  it("no one is offered admin shortcuts: one Settings row, to the hub, for everyone", () => {
+    const bottom = shell.slice(shell.indexOf("const BOTTOM_LINKS"), shell.indexOf("// ── Route → accent colour maps"));
+    expect(bottom).toContain('{ href: "/v2/settings/profile", label: "Settings", icon: Settings');
+    expect(shell).not.toContain("AdminSettingsMenu");
+    expect(shell).not.toContain("ADMIN_MENU_ITEMS");
+    expect(shell).toContain("{BOTTOM_LINKS.map((l) => renderNavLink(l))}");
   });
 });
 

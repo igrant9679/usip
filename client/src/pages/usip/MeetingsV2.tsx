@@ -16,7 +16,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { Link } from "wouter";
 import { toast } from "sonner";
-import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { MEETINGS_STRIP } from "@/lib/pageStrips";
+import { Shell, useAccentColor, SubNav } from "@/components/usip/Shell";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
@@ -370,6 +371,7 @@ export default function MeetingsV2() {
           <Button size="sm" className="h-7 gap-1.5" onClick={() => setNewOpen(true)}><Plus className="size-3.5" /> New meeting</Button>
         </div>
 
+        <SubNav items={MEETINGS_STRIP} />
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-5">
           {/* Autopilot status strip */}
           <div className="rounded-lg border bg-card px-4 py-2.5 flex flex-wrap items-center gap-3 shadow-sm">

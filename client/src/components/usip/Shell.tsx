@@ -313,50 +313,39 @@ const _LEGACY_NAV: NavGroup[] = [
 type NavLink = { href: string; label: string; icon: any; badge?: string; trailingChevron?: boolean; color?: string; darkColor?: string; adminOnly?: boolean };
 type NavSection = { label: string; icon: any; items: NavLink[]; color: string; darkColor: string };
 
-// Top quick-links: home + assistant + the three personal surfaces (inbox,
-// mailbox, calendar). Uncoloured links inherit their legacy section hue.
+// Top quick-links: the three things opened every day (layout step 1,
+// owner 2026-12-06). Dashboard is Home's Pipeline view (a click on Home),
+// Elsie is the top-bar button on every page, and My Calendar shares a strip
+// with Meetings, so none of the three needs a row of its own any more.
 const TOP_LINKS: NavLink[] = [
   { href: "/v2/home", label: "Home", icon: Home, color: "#3B82F6", darkColor: "#93C5FD" },
-  // Back on the rail (owner, 2026-09-04): the pipeline dashboard. Since the two
-  // homes became one page (U33, 2026-11-08) it is that page's Pipeline view.
-  { href: "/v2/home?view=pipeline", label: "Dashboard", icon: LayoutDashboard, color: "#F59E0B", darkColor: "#FBBF24" },
-  { href: "/v2/ai-assistant", label: "Elsie", icon: Sparkles, color: "#9333EA", darkColor: "#D8B4FE" },
   // One reply workspace (F25): Inbox and My Mailbox are its tabs now.
   { href: "/v2/inbox", label: "Inbox", icon: Inbox, color: "#1D4ED8", darkColor: "#93C5FD" },
-  { href: "/calendar", label: "My Calendar", icon: CalendarDays },
+  { href: "/v2/tasks", label: "Tasks", icon: ListChecks, color: "#0891B2", darkColor: "#22D3EE" },
 ];
 
 // THE RAIL IS A BUDGET, NOT A CATALOG. It renders only the registry's
-// `primary` tools (lib/toolRegistry — the ONE list of every destination),
-// grouped into four workflow stages that mirror the daily loop. Everything
-// else is one keystroke away in the ⌘K palette and one click away in the
-// Library page (/v2/library); both render from the same registry, so the
-// three surfaces can never disagree about what exists. The previous rail
-// listed ~44 items across 8 architecture-named sections — a feature catalog
-// the owner told us they got lost in.
-// Rail sections ARE the products (owner, 2026-09-02): Prospecting → CRM →
-// Outreach → Proposals → Dialer → Customer Success reads as the story of the
-// app top to bottom. Marketing has no rail section on purpose — its one
-// product (Broadcasts) does not send yet and comes back to the rail the day
-// it does. Analytics came BACK as a section (owner, 2026-09-04: "add the
-// Dashboard and the other menus that are relevant and working back") — it
-// sits after the products, as the view across them. Configuration stays
-// cross-cutting: Library / palette / the Admin Settings panel.
+// `primary` tools (lib/toolRegistry — the ONE list of every destination).
+// Everything else is one keystroke away in the Ctrl+K palette and one click
+// away on All Tools (/v2/library); all three render from the same registry,
+// so they can never disagree about what exists.
+// Rail sections ARE THE STEPS OF THE WORK (owner, 2026-12-06, layout step 1):
+// Find → Capture → Engage → Close → Automate and measure, named as verbs in
+// the order the work happens. It replaces the sections named after products
+// (2026-09-02), three of which held a single link. Settings and help are the
+// rows under All tools, not a section.
 const GROUP_META: { group: ToolGroup; label: string; icon: any; color: string; darkColor: string }[] = [
-  { group: "Prospecting", label: "Prospecting", icon: Radar, color: "#EA580C", darkColor: "#FB923C" },
-  { group: "CRM", label: "CRM", icon: Database, color: "#0891B2", darkColor: "#22D3EE" },
-  { group: "Outreach", label: "Outreach", icon: Send, color: "#9333EA", darkColor: "#D8B4FE" },
-  { group: "Proposals", label: "Proposals", icon: DollarSign, color: "#10B981", darkColor: "#34D399" },
-  { group: "Dialer", label: "Dialer", icon: Phone, color: "#7C3AED", darkColor: "#A78BFA" },
-  { group: "Customer Success", label: "Customer Success", icon: Heart, color: "#DB2777", darkColor: "#F472B6" },
-  { group: "Analytics", label: "Analytics", icon: BarChart3, color: "#F59E0B", darkColor: "#FBBF24" },
+  { group: "Find", label: "Find", icon: Radar, color: "#EA580C", darkColor: "#FB923C" },
+  { group: "Capture", label: "Capture", icon: Globe, color: "#DB2777", darkColor: "#F472B6" },
+  { group: "Engage", label: "Engage", icon: Send, color: "#9333EA", darkColor: "#D8B4FE" },
+  { group: "Close", label: "Close", icon: DollarSign, color: "#10B981", darkColor: "#34D399" },
+  { group: "Automate and measure", label: "Automate and measure", icon: BarChart3, color: "#F59E0B", darkColor: "#FBBF24" },
 ];
 
 /** Accent hues for tools whose group has no rail section (Library reach). */
 const EXTRA_GROUP_COLORS: Partial<Record<ToolGroup, { c: string; d: string }>> = {
   "Daily": { c: "#3B82F6", d: "#93C5FD" },
-  "Marketing": { c: "#B45309", d: "#FCD34D" },
-  "Configuration": { c: "#64748B", d: "#94A3B8" },
+  "Settings and help": { c: "#64748B", d: "#94A3B8" },
 };
 
 const SECTIONS: NavSection[] = GROUP_META.map((m) => ({
@@ -374,7 +363,7 @@ const SECTIONS: NavSection[] = GROUP_META.map((m) => ({
 
 const LIBRARY_LINK: NavLink = {
   href: "/v2/library",
-  label: "Library — all tools",
+  label: "All tools",
   icon: LayoutGrid,
   color: "#F43F5E",
   darkColor: "#FB7185",
@@ -390,84 +379,14 @@ const LIBRARY_LINK: NavLink = {
  */
 const PALETTE_SHORTCUT = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
 
-/* ── Admin Settings popover (bottom-left) ─────────────────────────────────
- * Apollo-style settings panel anchored to the "Admin Settings" nav row.
- * Four deep links into the real admin surfaces; the row itself no longer
- * navigates — the panel is the navigation. Styled to match renderNavLink so
- * it reads as one of the rail's rows. */
-const ADMIN_MENU_ITEMS = [
-  // Both open inside the Settings hub now (U9, 2026-11-08): they are settings.
-  { label: "Users and Teams", icon: Users, href: "/v2/settings/users-teams" },
-  // Label matches the destination page's title ("Audit log"); it read as a
-  // broken link when it was called "System Activity" but opened /audit.
-  { label: "Audit Log", icon: Activity, href: "/v2/settings/system-activity" },
-  { label: "Security", icon: ShieldCheck, href: "/v2/settings/security" },
-  { label: "Integrations", icon: Plug, href: "/v2/settings/integrations" },
-];
-
-function AdminSettingsMenu({ color }: { color: string }) {
-  const [open, setOpen] = useState(false);
-  const [, navigate] = useLocation();
-  // The row highlights only while the panel is OPEN — at rest it matches the
-  // other rail rows (no route-based active state, unlike renderNavLink).
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className={cn(
-            "w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-[13px] transition-colors",
-            open ? "font-semibold" : "text-muted-foreground hover:text-foreground hover:bg-muted",
-          )}
-          style={open ? {
-            background: `linear-gradient(135deg, ${color}3d, ${color}1a)`,
-            color,
-            boxShadow: `0 2px 8px -2px ${color}80, inset 0 0 0 1px ${color}59`,
-          } : undefined}
-          aria-haspopup="menu"
-          aria-expanded={open}
-        >
-          <Settings className="size-4 shrink-0" style={{ color, opacity: open ? 1 : 0.95 }} />
-          <span className="flex-1 truncate text-left">Admin Settings</span>
-          <ChevronRight className={cn("size-4 shrink-0 opacity-60 transition-transform", open && "rotate-90")} />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        side="right"
-        align="end"
-        sideOffset={12}
-        collisionPadding={12}
-        className="w-60 rounded-xl border border-border bg-popover p-1.5 shadow-xl"
-      >
-        {ADMIN_MENU_ITEMS.map((it) => (
-          <button
-            key={it.href}
-            type="button"
-            onClick={() => { setOpen(false); navigate(it.href); }}
-            className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            <it.icon className="size-4 shrink-0 text-muted-foreground" />
-            {it.label}
-          </button>
-        ))}
-        <div className="my-1.5 border-t border-border" />
-        <button
-          type="button"
-          onClick={() => { setOpen(false); navigate("/v2/settings/profile"); }}
-          className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
-        >
-          <Settings className="size-4 shrink-0 text-muted-foreground" />
-          All settings
-        </button>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
+// One Settings (layout step 1): the row opens the Settings hub for everyone.
+// It was an "Admin Settings" menu of four shortcuts for admins and "Settings"
+// for everyone else; the hub has every one of those sections and a search
+// field. Deliverability suite left this list too: it is on the Sending
+// accounts strip and on All Tools.
 const BOTTOM_LINKS: NavLink[] = [
-  { href: "/v2/deliverability", label: "Deliverability suite", icon: Network, color: "#06B6D4", darkColor: "#22D3EE" },
   { href: "/help", label: "Help Center", icon: HelpCircle, color: "#8B5CF6", darkColor: "#C4B5FD" },
-  { href: "/settings", label: "Admin Settings", icon: Settings, trailingChevron: true, color: "#64748B", darkColor: "#94A3B8" },
+  { href: "/v2/settings/profile", label: "Settings", icon: Settings, color: "#64748B", darkColor: "#94A3B8" },
 ];
 
 // ── Route → accent colour maps ───────────────────────────────────────────────
@@ -634,9 +553,16 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
   const renderNavLink = (l: NavLink, opts?: { indented?: boolean; color?: string; darkColor?: string }) => {
     // A link to a view (/v2/home?view=pipeline) is active on that view only.
     const [hrefPath, hrefQuery] = l.href.split("?");
+    const params = currentSearch.split("&");
+    // A row for a page yields to a row for one of its tabs: on Data tools'
+    // Find prospects tab only "Find prospects" lights up, not both.
+    const tabRowActive = !hrefQuery && PRIMARY_TOOLS.some((t) => {
+      const [p, q] = t.href.split("?");
+      return p === l.href && !!q && location === p && params.includes(q);
+    });
     const active = hrefQuery
-      ? location === hrefPath && currentSearch.split("&").includes(hrefQuery)
-      : location === l.href || (l.href !== "/" && location.startsWith(l.href + "/"));
+      ? location === hrefPath && params.includes(hrefQuery)
+      : !tabRowActive && (location === l.href || (l.href !== "/" && location.startsWith(l.href + "/")));
     const Icon = l.icon;
     // Colour precedence: explicit link colour → the page's legacy section hue
     // (this is what gives every "More" item its own functional-area colour)
@@ -797,47 +723,19 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
 
           <div className="my-2 border-t border-border" />
 
-          {/* Sectioned rail — the four workflow stages */}
+          {/* Sectioned rail — the five modules, in the order the work happens */}
           {SECTIONS.map((s) => renderSection(s))}
 
           <div className="my-2 border-t border-border" />
 
-          {/* Everything else, grouped and searchable */}
+          {/* Every page, grouped the same way, with its tabs listed on its card */}
           {renderNavLink(LIBRARY_LINK)}
         </nav>
 
-        {/* Pinned bottom: deliverability + admin settings, then the user row */}
+        {/* Pinned bottom: Help Center and Settings, then the person's own menu */}
         <div className="border-t border-border px-2 py-2 space-y-0.5">
-          {BOTTOM_LINKS.map((l) =>
-            l.label === "Admin Settings" ? (
-              // A member who isn't an admin was offered Users and Teams, Audit
-              // Log, Security and Integrations, each refused on arrival (G66).
-              // They get their own settings instead.
-              isAdminRole(current?.role) ? (
-                <AdminSettingsMenu
-                  key="admin-settings"
-                  color={(isDark ? l.darkColor : l.color) ?? accentColor}
-                />
-              ) : (
-                renderNavLink({ ...l, href: "/v2/settings/profile", label: "Settings", trailingChevron: false })
-              )
-            ) : (
-              renderNavLink(l)
-            ),
-          )}
-          <div className="flex items-center gap-2 px-2 pt-2 mt-1 border-t border-border text-[12px] text-muted-foreground">
-            <div className="size-7 rounded-full bg-muted flex items-center justify-center text-foreground">{(user?.name ?? "?").slice(0, 1).toUpperCase()}</div>
-            <div className="flex-1 min-w-0">
-              <div className="text-foreground truncate text-[13px]">{user?.name ?? "Anonymous"}</div>
-              <div className="truncate">{current?.role ?? ""}</div>
-            </div>
-            <Link href="/help" className="hover:text-foreground shrink-0" title="Help Center">
-              <HelpCircle className="size-4" />
-            </Link>
-            <button onClick={() => logout()} className="hover:text-foreground shrink-0" title="Sign out">
-              <LogOut className="size-4" />
-            </button>
-          </div>
+          {BOTTOM_LINKS.map((l) => renderNavLink(l))}
+          <ProfileMenu name={user?.name ?? "Anonymous"} role={current?.role ?? ""} onSignOut={() => logout()} />
         </div>
       </aside>
 
@@ -946,19 +844,8 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
 
           {actions}
 
-          {/* Colour palette picker */}
-          <PalettePicker />
-
-          {/* Dark / light mode toggle */}
-          {toggleTheme && (
-            <button
-              onClick={toggleTheme}
-              className="p-2 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
-              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            >
-              {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
-            </button>
-          )}
+          {/* Colour theme and dark mode are in the person's own menu at the
+              foot of the sidebar (layout step 1), where Apollo keeps them. */}
 
           {/* Help Center — opens the contextual drawer (articles for this page,
               Ask AI, guided tours). Anchored in the topbar, NOT a floating FAB. */}
@@ -1004,9 +891,16 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
   );
 }
 
-/** Topbar colour-palette picker — swatch grid backed by ThemeContext (persisted). */
-function PalettePicker() {
-  const { palette, setPalette } = useTheme();
+/**
+ * The person's own menu: the name row at the foot of the sidebar (layout step
+ * 1). It holds what is about this person rather than the workspace — colour
+ * theme, dark mode, their profile and notification settings, and Sign out —
+ * which took two buttons in the top bar and a help icon beside the name.
+ */
+function ProfileMenu({ name, role, onSignOut }: { name: string; role: string; onSignOut: () => void }) {
+  const { theme, toggleTheme, palette, setPalette } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [, navigate] = useLocation();
   // Best-effort account sync: the swatch has already changed locally, so a
   // failed write costs this device's preference, not the interaction.
   const saveAppearance = trpc.profile.updateMyAppearance.useMutation({ meta: { silentError: true } });
@@ -1014,19 +908,27 @@ function PalettePicker() {
     setPalette(id);
     saveAppearance.mutate({ themePalette: id }); // best-effort account sync
   };
+  const go = (href: string) => { setOpen(false); navigate(href); };
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
-          className="p-2 rounded-md hover:bg-secondary transition-colors"
-          title="Colour theme"
-          style={{ color: "var(--primary)" }}
+          type="button"
+          className="w-full flex items-center gap-2 px-2 pt-2 mt-1 border-t border-border text-[12px] text-muted-foreground text-left rounded-md hover:bg-muted"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label="Your menu: colour theme, dark mode, profile and sign out"
         >
-          <Palette className="size-4" />
+          <span className="size-7 rounded-full bg-muted flex items-center justify-center text-foreground shrink-0">{name.slice(0, 1).toUpperCase()}</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-foreground truncate text-[13px]">{name}</span>
+            <span className="block truncate">{role}</span>
+          </span>
+          <ChevronsUpDown className="size-3.5 shrink-0 opacity-60" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 p-2">
-        <div className="text-[11px] uppercase tracking-wide text-muted-foreground px-1 pb-1.5">Colour theme</div>
+      <PopoverContent side="right" align="end" sideOffset={12} collisionPadding={12} className="w-60 p-1.5">
+        <div className="text-[11px] uppercase tracking-wide text-muted-foreground px-2 pt-1 pb-1.5">Colour theme</div>
         <div className="grid grid-cols-1 gap-0.5">
           {PALETTES.map((p) => (
             <button
@@ -1044,6 +946,30 @@ function PalettePicker() {
             </button>
           ))}
         </div>
+        <div className="my-1.5 border-t border-border" />
+        {toggleTheme && (
+          <button type="button" onClick={toggleTheme}
+            className="w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] hover:bg-muted text-left">
+            {theme === "dark" ? <Sun className="size-4 text-muted-foreground" /> : <Moon className="size-4 text-muted-foreground" />}
+            <span className="flex-1">{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+          </button>
+        )}
+        <button type="button" onClick={() => go("/v2/settings/profile")}
+          className="w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] hover:bg-muted text-left">
+          <Users className="size-4 text-muted-foreground" />
+          <span className="flex-1">Your profile</span>
+        </button>
+        <button type="button" onClick={() => go("/notification-prefs")}
+          className="w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] hover:bg-muted text-left">
+          <Bell className="size-4 text-muted-foreground" />
+          <span className="flex-1">Notification preferences</span>
+        </button>
+        <div className="my-1.5 border-t border-border" />
+        <button type="button" onClick={() => { setOpen(false); onSignOut(); }}
+          className="w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] hover:bg-muted text-left">
+          <LogOut className="size-4 text-muted-foreground" />
+          <span className="flex-1">Sign out</span>
+        </button>
       </PopoverContent>
     </Popover>
   );

@@ -423,22 +423,28 @@ describe("people searches pass the gate too", () => {
 });
 
 describe("the panel is reachable and honest", () => {
-  it("is registered in the one nav source, on the rail beside Social", () => {
+  it("is registered in the one nav source, one click from the LinkedIn rail row", () => {
     // A page missing from toolRegistry is invisible to the rail, the Library
     // and Cmd+K.
     const at = registry.indexOf('href: "/settings/linkedin-limits"');
     expect(at).toBeGreaterThan(-1);
-    // On the rail (owner ask 2026-09-22): only `primary` tools render there,
-    // and only inside a product section — Configuration has none — so the
-    // entry sits in Outreach, after Social.
+    // The owner asked for it on the rail (2026-09-22). Since layout step 1
+    // (2026-12-06) it is the second link of the strip under the LinkedIn
+    // page's header, and that strip shows on both pages, so it stays one
+    // click from the LinkedIn rail row.
     const row = registry.slice(at, registry.indexOf("}", at));
-    expect(row).toContain('group: "Outreach"');
-    expect(row).toContain("primary: true");
-    expect(at).toBeGreaterThan(registry.indexOf('href: "/social"'));
-    // Every rail link needs hover copy, and the assistant's page map lists
-    // rail tools under their section.
+    expect(row).toContain('label: "LinkedIn limits"');
+    expect(row).toContain('group: "Settings and help"');
+    const strips = readFileSync("client/src/lib/pageStrips.ts", "utf8");
+    const strip = strips.slice(strips.indexOf("export const LINKEDIN_STRIP"), strips.indexOf("];", strips.indexOf("export const LINKEDIN_STRIP")));
+    expect(strip).toContain('{ href: "/social", label: "LinkedIn"');
+    expect(strip).toContain('{ href: "/settings/linkedin-limits", label: "LinkedIn limits"');
+    for (const page of ["client/src/pages/usip/Social.tsx", "client/src/pages/usip/LinkedInLimits.tsx"]) {
+      expect(readFileSync(page, "utf8"), page).toContain("<SubNav items={LINKEDIN_STRIP} />");
+    }
+    // Hover copy stays, and the assistant's page map names it on the strip.
     expect(readFileSync("client/src/lib/helpText.ts", "utf8")).toContain('"/settings/linkedin-limits":');
-    expect(readFileSync("server/productKnowledge.ts", "utf8")).toContain("Social /social, LinkedIn Limits /settings/linkedin-limits");
+    expect(readFileSync("server/productKnowledge.ts", "utf8")).toContain("LinkedIn /social (strip: LinkedIn limits /settings/linkedin-limits)");
   });
 
   it("names the LinkedIn profile, not the user who pressed Connect", () => {

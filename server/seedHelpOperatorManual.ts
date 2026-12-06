@@ -51,15 +51,15 @@ Each is an independent engine. You do not need all five, and most teams should s
 
 | Engine | Where | Sends anything? | Best for |
 |---|---|---|---|
-| Website chat agent | Prospecting → Chat Agents | No | Inbound visitors, zero deliverability risk |
-| Booking links | Outreach → Meetings (/b/your-slug) | No | Anyone you are already talking to |
-| Sequences | Outreach → Sequences | Yes, fixed steps | People you already have |
-| Revenue Engine campaigns | Outreach → Campaigns | Yes, written per person | Net-new outbound at scale |
-| Meeting Autopilot | Autonomy Center | Yes, invites | Prospects who look ready |
+| Website chat agent | Capture → Chat agents | No | Inbound visitors, zero deliverability risk |
+| Booking links | Close → Meetings (/b/your-slug) | No | Anyone you are already talking to |
+| Sequences | Engage → Sequences | Yes, fixed steps | People you already have |
+| Revenue Engine campaigns | Engage → Campaigns | Yes, written per person | Net-new outbound at scale |
+| Meeting Autopilot | Automate and measure → Autopilots | Yes, invites | Prospects who look ready |
 
 ## 2. One dial everywhere: Off / Approve / Auto
 
-Every autonomous feature has the same three-way switch, and they all live on the **Autonomy Center**. It has no row in the sidebar sections: click **Search…** at the top of the sidebar (Ctrl+K) and type Autonomy, or open **Library — all tools** and find it under Daily.
+Every autonomous feature has the same three-way switch, and they all live on the **Autopilots** page: click **Autopilots** in the sidebar, under *Automate and measure*, or click **Search…** at the top of the sidebar (Ctrl+K) and type Autopilots.
 
 - **Off** — nothing happens.
 - **Approve** — the AI does the work and then stops. It arrives as a draft task, a draft email, a proposed meeting or a suggestion. Nothing reaches a prospect.
@@ -73,12 +73,12 @@ Approve is not a half-measure. It is a dry run on your real data. Learn on Appro
 
 ## 4. Separate the who from the deal
 
-A name enters as a **Person** (CRM → People). When it engages it becomes a **Lead** (CRM → Leads). Converting a lead creates an **Account** (company), a **Contact** (person on that account) and an **Opportunity** (the deal) in one step. Accounts and Contacts persist for years; only the Opportunity travels the pipeline and closes Won or Lost. Won turns the account into a **Customer** with health, renewals and QBRs.
+A name enters as a **Person** (Find → People). When it engages it becomes a **Lead** (Capture → Leads). Converting a lead creates an **Account** (company), a **Contact** (person on that account) and an **Opportunity** (the deal) in one step. Accounts and Contacts persist for years; only the Opportunity travels the pipeline and closes Won or Lost. Won turns the account into a **Customer** with health, renewals and QBRs.
 
 ## 5. Three things get called "sequences"
 
-- **Sequences** (Outreach → Sequences): fixed multi-step flows; the same steps go to everyone you enroll; a reply pauses that person.
-- **Revenue Engine campaigns** (Outreach → Campaigns): autonomous outbound that finds people, writes to each one from a dossier, sends, and works replies.
+- **Sequences** (Engage → Sequences): fixed multi-step flows; the same steps go to everyone you enroll; a reply pauses that person.
+- **Revenue Engine campaigns** (Engage → Campaigns): autonomous outbound that finds people, writes to each one from a dossier, sends, and works replies.
 - A campaign's **Sequences tab**: the written steps for that campaign's people.
 
 When someone says "add them to the sequence", ask which page they mean.
@@ -99,49 +99,45 @@ When someone says "add them to the sequence", ask which page they mean.
     readingTimeMinutes: 14,
     tags: ["operator-manual", "pages", "navigation", "reference"],
     pageKey: "library",
-    bodyMarkdown: `The sidebar shows the daily loop: quick links at the top, then the sections Prospecting, CRM, Outreach, Proposals, Dialer, Customer Success and Analytics. **Search…** (Ctrl+K) and **Library — all tools** list every page, including the ones with no sidebar row. The headings below follow the Library's groups. Hover any sidebar item for its one-line help; the **?** in the top bar opens the Help drawer for the page you are on. Pages marked *admin* are hidden from reps.
+    bodyMarkdown: `The sidebar shows the pages you work in: the quick links Home, Inbox and Tasks at the top, then five sections in the order the work happens: Find, Capture, Engage, Close, and Automate and measure. Below them, **All tools** (/v2/library) lists every page, one card each, with a page's tabs and strip links on its card, and **Search…** (Ctrl+K) finds any page or tab by name. At the bottom are **Help Center** and **Settings**, then your name, which opens a menu with the colour theme, dark or light mode, your profile, notification preferences and Sign out. The headings below follow the All tools groups. Hover any sidebar item for its one-line help; the **?** in the top bar opens the Help drawer for the page you are on. Pages marked *admin* are hidden from reps.
 
 ## Daily
 
 **Home** (/v2/home) — the attention panel (everything waiting on a human), the 24-hour digest, and what the autopilots did. Work it top to bottom; each row links to its queue.
 
-**Dashboard** (/v2/home?view=pipeline, the Pipeline view of Home) — pipeline at a glance: revenue by period, win/loss, stage funnel, top reps, recent deals. Read-only.
+**Home → Pipeline** (/v2/home?view=pipeline, the Pipeline view of Home; it was the Dashboard) — pipeline at a glance: revenue by period, win/loss, stage funnel, top reps, recent deals. Read-only.
 
-**Elsie** (/v2/ai-assistant, or the Elsie button in the top bar, or Ctrl+J) — the guide and assistant in one; she was called the AI Assistant before 2026-11-15. Chat over your own data. She also reads settings, usage, the team, key sharing and the sending mailboxes (never a key or password, and she changes none of them), knows which record you have open, and hands back a guided tour when asked to show something. It searches people and companies, lists sequences, lists and campaigns, reads the pipeline, runs read-only queries over every core table, looks up help, and hands you links. It can *propose* actions — enroll, tasks, add to list, enrich, pause or activate a campaign, draft a campaign, propose meetings, build a list from a filter, pin a company brand, update or archive prospects — which run only when you press Confirm. Admins can also confirm an Off / Approve / Auto dial change from chat; the card names the dial and says what Auto does unattended. Two things it will not do: fully unattended campaign autonomy (a human sets that on the campaign's Settings tab behind the acknowledgement), and composing mail — it can only send what an approval queue already holds (an approved draft, a proposed meeting, a chat follow-up), and the card says so.
+**Elsie** (/v2/ai-assistant, or the Elsie button in the top bar, or Ctrl+J; she has no sidebar row) — the guide and assistant in one; she was called the AI Assistant before 2026-11-15. Chat over your own data. She also reads settings, usage, the team, key sharing and the sending mailboxes (never a key or password, and she changes none of them), knows which record you have open, and hands back a guided tour when asked to show something. It searches people and companies, lists sequences, lists and campaigns, reads the pipeline, runs read-only queries over every core table, looks up help, and hands you links. It can *propose* actions — enroll, tasks, add to list, enrich, pause or activate a campaign, draft a campaign, propose meetings, build a list from a filter, pin a company brand, update or archive prospects — which run only when you press Confirm. Admins can also confirm an Off / Approve / Auto dial change from chat; the card names the dial and says what Auto does unattended. Two things it will not do: fully unattended campaign autonomy (a human sets that on the campaign's Settings tab behind the acknowledgement), and composing mail — it can only send what an approval queue already holds (an approved draft, a proposed meeting, a chat follow-up), and the card says so.
 
 **Inbox** (/v2/inbox) — everything that came back, in tabs. **Replies**: genuine replies to sequences and Revenue Engine campaigns, classified, each naming its sequence or campaign and the next thing to do; opening one marks it read, and Unread and Mine (your own mailbox) narrow the list. **Mailbox** (?tab=mailbox): your connected email account, with Reply, Reply all, Forward and Compose; a reply's "Open the thread in Mailbox" lands here. **LinkedIn & social** (?tab=social): replies to our outreach, and All chats to read and answer live. **Calls** (?tab=calls): the voice agents' calls. **Notifications** (?tab=notifications): mentions, tasks, deals, renewals, approvals, workflow and engine events. The old Inbox, My Mailbox, Conversations and Unified Inbox addresses open the matching tab.
 
-**My Calendar** (/calendar) — your schedule synced from your calendar provider, including meetings the AI booked.
+**Tasks** (/v2/tasks) — your queue, including AI-proposed draft tasks awaiting approval. Assign a task to a teammate when you create it (blank means you), see the owner on every queue row, and filter the queue by assignee; the assignee is notified when it is not you.
 
-**Autonomy Center** (/v2/workflows) — every Off / Approve / Auto dial on one screen, grouped by what each does (Sends to people, Spends credits, Changes records), plus AI-suggested workflow rules. Admin-only to change. It has no sidebar row: open it with Search (Ctrl+K) or from the Library.
-
-## Prospecting
-
-**Research** (/research) — the markets you sell into and the sectors inside them: buyers and pains, targeting and never-target words, messaging, market facts and sources, each with version history. Managers and admins edit; only this workspace sees it. Its tabs are **Personas** (/personas) and **ICP Agent** (/are/icp). See [Research: markets, sectors and personas](/help/articles/research-markets-sectors).
-
-**Data Enrichment** (/v2/data-enrichment) — the hub. *Enrich* fills missing emails, titles and companies (select people → Enrich ▾ → Enrich fully). *Find Prospects* searches new people by role and company shape. *Import Contacts* brings in a CSV with exact-match column mapping and per-destination required fields. *Data Health* shows three separate checks — duplicate People, duplicate contacts, and people split across People and Contacts (one human with a People row and a CRM contact that are not linked) — plus field gaps and import audits. **Duplicate People (merge)** is the People merge: two People rows holding one email collapsed into one, preview first, then confirm. **Merge all N shown** merges every group listed in one confirmed click; the confirm names how many rows will be deleted and every address the LinkedIn pass drops, and any group that changed since the list loaded is refused. The survivor is the row a contact already points at, otherwise the lowest id; it keeps every value it already has and fills its blanks from the rows being deleted, so a phone on one and a city on the other both survive; everything pointing at the deleted rows — contacts, enrolments, drafts, replies, campaign queues, saved lists, tasks, meetings, activity, scores and the LinkedIn dossier — is repointed first, and where only one row per person is allowed the rows are combined into that one rather than dropped. The confirm carries the ids the preview showed: if the rows change while the dialog is open (a new import row, or a contact linked from the section above), the cluster is refused rather than merged onto a different survivor. It is admin-only and **irreversible** — the losing People rows are deleted and only the audit log keeps a copy, which is written before anything is destroyed. **Duplicate People (same LinkedIn profile)** is the same merge run on a second key: it groups rows that name the same linkedin.com/in/ profile (ignoring www., capitals, a trailing slash and tracking parameters) and finds the duplicates the email pass cannot — two rows for one person whose addresses enrichment guessed from different patterns, e.g. tyler@richeymay.com and tyler.house@richeymay.com. Rows with no LinkedIn URL are never grouped, and neither are rows whose URL is a placeholder like /in/unknown or /in/N/A — one of those can be held by dozens of unrelated people. Because those rows hold different addresses the merge drops one: the survivor is the row a contact points at, otherwise the row whose address was verified valid (an invalid one is never preferred, and a row with no address at all never wins on a verdict), otherwise the lowest id — and the verdict stays with the address it describes, so a survivor keeping its own address is never relabelled valid or invalid by the row being deleted — and the dropped address is named in the preview before you confirm and written to the audit log, because Velocity has no second-address field on a person and this merge does not invent one. The **Enrichment sweep** and **Company backfill** cards run backlog email-finding and LinkedIn company backfill on their own dials and daily caps.
-
-**Website Visitors** (/v2/website-visitors) — visits to your site and the pages that show intent (pricing and demo pages are high); it does not identify companies, and it names a visitor only when they came through a link to your site in a Velocity email, which carries a signed id for the person it went to (while click tracking is on). **Forms** (/v2/forms) — embeddable capture forms; submissions create and route leads. **Landing Pages** (/v2/landing-pages, admin) — hosted pages at /l/your-slug with a capture form, optional booking button and the chat bubble. **Chat Agents** (/v2/chat, admin) — the website chat widget: persona, greeting, qualifying questions, what it knows, booking user, its own Off / Approve / Auto dial, and a follow-up dial for visitors who left an email without booking.
-
-## CRM
+## Find
 
 **People** (/v2/people) — the master person table. Filters for title, seniority, company, email status, confidence tier, verification, list and campaign membership; the **Add to ▾** menu adds to a list, enrolls in a sequence, adds to a campaign (the Add existing wizard), enriches, verifies, converts to a lead, creates a task or archives. The person drawer shows the dossier, the data-source chips (where each fact came from), memberships and the timeline. **Needs Review** is the verification filter.
 
+**Find prospects** (/v2/data-enrichment?tab=find-prospects) — its own sidebar row: it opens the Find prospects tab of Data tools, which searches for people and companies you do not have yet, by role and company shape.
+
 **Companies** (/v2/companies) — every company with its people, enrichment, brand identity (pin the right logo and domain; pins beat every provider), deals and activity.
+
+**Lists** (/v2/lists) — named static sets of people or companies for targeting and bulk actions. Rename or delete a list from its row's ⋯ menu or with Delete list on its own page; tick several rows to delete them together. Deleting a list is permanent, and the people and companies on it stay.
+
+**Data tools** (/v2/data-enrichment; called Data Enrichment until December 2026) — the hub. *Enrich* fills missing emails, titles and companies (select people → Enrich ▾ → Enrich fully). *Find prospects* searches new people by role and company shape (it is also its own sidebar row). *Import Contacts* brings in a CSV with exact-match column mapping and per-destination required fields. *Data Health* shows three separate checks — duplicate People, duplicate contacts, and people split across People and Contacts (one human with a People row and a CRM contact that are not linked) — plus field gaps and import audits. **Duplicate People (merge)** is the People merge: two People rows holding one email collapsed into one, preview first, then confirm. **Merge all N shown** merges every group listed in one confirmed click; the confirm names how many rows will be deleted and every address the LinkedIn pass drops, and any group that changed since the list loaded is refused. The survivor is the row a contact already points at, otherwise the lowest id; it keeps every value it already has and fills its blanks from the rows being deleted, so a phone on one and a city on the other both survive; everything pointing at the deleted rows — contacts, enrolments, drafts, replies, campaign queues, saved lists, tasks, meetings, activity, scores and the LinkedIn dossier — is repointed first, and where only one row per person is allowed the rows are combined into that one rather than dropped. The confirm carries the ids the preview showed: if the rows change while the dialog is open (a new import row, or a contact linked from the section above), the cluster is refused rather than merged onto a different survivor. It is admin-only and **irreversible** — the losing People rows are deleted and only the audit log keeps a copy, which is written before anything is destroyed. **Duplicate People (same LinkedIn profile)** is the same merge run on a second key: it groups rows that name the same linkedin.com/in/ profile (ignoring www., capitals, a trailing slash and tracking parameters) and finds the duplicates the email pass cannot — two rows for one person whose addresses enrichment guessed from different patterns, e.g. tyler@richeymay.com and tyler.house@richeymay.com. Rows with no LinkedIn URL are never grouped, and neither are rows whose URL is a placeholder like /in/unknown or /in/N/A — one of those can be held by dozens of unrelated people. Because those rows hold different addresses the merge drops one: the survivor is the row a contact points at, otherwise the row whose address was verified valid (an invalid one is never preferred, and a row with no address at all never wins on a verdict), otherwise the lowest id — and the verdict stays with the address it describes, so a survivor keeping its own address is never relabelled valid or invalid by the row being deleted — and the dropped address is named in the preview before you confirm and written to the audit log, because Velocity has no second-address field on a person and this merge does not invent one. The **Enrichment sweep** and **Company backfill** cards run backlog email-finding and LinkedIn company backfill on their own dials and daily caps.
+
+**Segments** (/segments) are saved audiences that stay current; **Auto-enroll rules** (/segment-rules, a link on the Segments card) enroll matches into a sequence. Segments are built from the people in People (they read Contacts until November 7, 2026); to put a lead into outreach use Add to… on the Leads page. (The Broadcasts page that prepared one message to a segment was retired on 2026-10-27; a fixed-copy Revenue Engine campaign does that job.)
+
+## Capture
 
 **Leads** (/leads) — inbound and engaged people awaiting qualification: score, owner, status new → working → qualified or unqualified → converted. **Convert** creates the account, contact and opportunity together.
 
-**Sales Pipeline** (/pipeline) — the one deal board: every opportunity by stage with value, win probability and next step. Drag a deal or use its **Move** menu (a move to a lost stage asks why); filter by **Owner** and **Close date**; fold the won and lost columns, and **Show more** pages past their latest 50. The **Deal Autopilot** dial (Off, Approve, Autonomous) and **Analyze with AI** sit in the header; the **Pipeline Alerts** strip lists stale, low-probability, no-champion and slipped deals.
+**Website visitors** (/v2/website-visitors) — visits to your site and the pages that show intent (pricing and demo pages are high); it does not identify companies, and it names a visitor only when they came through a link to your site in a Velocity email, which carries a signed id for the person it went to (while click tracking is on). **Forms** (/v2/forms) — embeddable capture forms; submissions create and route leads. **Landing pages** (/v2/landing-pages, admin) — hosted pages at /l/your-slug with a capture form, optional booking button and the chat bubble. **Chat agents** (/v2/chat, admin) — the website chat widget: persona, greeting, qualifying questions, what it knows, booking user, its own Off / Approve / Auto dial, and a follow-up dial for visitors who left an email without booking.
 
-The **Forecast** tab beside the board gives the weighted forecast with AI commentary; **New opportunity**, **Export CSV** and a switcher between your configured pipelines are in the header too.
+## Engage
 
-**Lists** (/v2/lists) — named static sets of people or companies for targeting and bulk actions. Rename or delete a list from its row's ⋯ menu or with Delete list on its own page; tick several rows to delete them together. Deleting a list is permanent, and the people and companies on it stay. **Tasks** (/v2/tasks) — your queue, including AI-proposed draft tasks awaiting approval. Assign a task to a teammate when you create it (blank means you), see the owner on every queue row, and filter the queue by assignee; the assignee is notified when it is not you.
+**Campaigns** (/are/campaigns) — the engine's campaigns. Its strip: **Hub**, **Campaigns**, **Approvals**, **Campaign results**, **ICP Agent** and **ARE Settings**. **Clone** copies a campaign's setup into a new draft; **Archive** takes it out of the list and keeps everything (the **Archived** button shows them, **Unarchive** brings one back). **Approvals** (/are/approvals, on that strip) is one queue of every campaign's waiting prospects. Detail tabs: Prospects (queue, approve, reject, restore, Add existing), Sequences (each person's written steps with a quality score), Step performance (sends, opens, replies and meetings per step, table and funnel), A/B (variants and winners), Signals (opens, clicks, replies, bounces), Rejections (auto-screened people with reasons), Sources, Logs, Settings. See [The Revenue Engine, end to end](/help/articles/om-revenue-engine-lifecycle).
 
-## Outreach
-
-**Revenue Engine** (/are) — the hub: funnel from discovered to meetings, per-campaign status, engine logs, ICP link, routing suggestions and campaign proposals.
-
-**Campaigns** (/are/campaigns) — the engine's campaigns. **Clone** copies a campaign's setup into a new draft; **Archive** takes it out of the list and keeps everything (the **Archived** button shows them, **Unarchive** brings one back). **Approvals** (/are/approvals, in the Revenue Engine's sub-nav) is one queue of every campaign's waiting prospects. Detail tabs: Prospects (queue, approve, reject, restore, Add existing), Sequences (each person's written steps with a quality score), Step performance (sends, opens, replies and meetings per step, table and funnel), A/B (variants and winners), Signals (opens, clicks, replies, bounces), Rejections (auto-screened people with reasons), Sources, Logs, Settings. See [The Revenue Engine, end to end](/help/articles/om-revenue-engine-lifecycle).
+**Revenue Engine** (/are, **Hub** on the campaign strip) — the hub: funnel from discovered to meetings, per-campaign status, engine logs, ICP link, routing suggestions and campaign proposals.
 
 **Sequences** (/v2/sequences) — fixed multi-step flows with merge tags, delays and subject tests; enroll people or lists; drafts land in Email Drafts when review is required.
 
@@ -149,31 +145,37 @@ The **Forecast** tab beside the board gives the weighted forecast with AI commen
 
 **Replies** (Inbox, /v2/inbox) — inbound replies that need a human, classified with sentiment and a suggested reply. Handling one stops the sequence for that person. The Social counters count replies to OUR outreach only (a DM from someone we messaged or invited first), so they will not match a raw DM count; strangers sit under the **Not our outreach** filter, unclassified and never auto-answered.
 
-**Meetings** (/v2/meetings) — proposed, invited, scheduled, completed, no-show. Confirm AI proposals here; a proposal whose offered times have all passed shows a **Regenerate** button (fresh future times, fresh invite — also swept automatically each autopilot tick, and "Regenerate outdated" does the whole queue, 10 per click). Offered times start between 9:00 and 16:00 in the workspace time zone; a proposal holding any time outside that window counts as outdated too. Your **booking link** lives here: set its timezone (it defaults to UTC).
-
-**Social** (/social) — LinkedIn invites, DMs and replies under the Social Autopilot and LinkedIn Limits. **LinkedIn Limits** (/settings/linkedin-limits) — per-account caps, pacing, working hours and the Active/Paused switch; people searches, invites, messages and profile lookups all pass this gate, so Paused stops the Revenue Engine's LinkedIn discovery too.
-
-## Marketing, Proposals, Dialer, Customer Success
-
-**Segments** (/segments) are saved audiences that stay current; **Segment Rules** auto-enroll matches into a sequence. Segments are built from the people in People (they read Contacts until November 7, 2026); to put a lead into outreach use Add to… on the Leads page. (The Broadcasts page that prepared one message to a segment was retired on 2026-10-27; a fixed-copy Revenue Engine campaign does that job.)
-
-**Proposals** (/proposals) are client-facing documents with sections, milestones, a portal link and an e-signature on accept; their **Pricing** section is a versioned quote priced from the **Products** (/products) catalog, and saving it can set the deal's value.
-
 **Calls** (/v2/calls) is the call queue and log, plus the AI voice agents: they answer calls to their numbers, and place the outbound calls a manager or admin approved under AI calls → To approve. Every call is logged with its transcript.
 
-**Customers** (/customers) are won accounts with health tiers; **Renewals** (/renewals) track contract stages from 90 days out; **QBRs** (/qbrs) hold AI-drafted prep and history.
+**LinkedIn** (/social; called Social until December 2026) — LinkedIn invites, DMs and replies under the Social Autopilot and LinkedIn limits. **LinkedIn limits** (/settings/linkedin-limits, on the LinkedIn page's strip) — per-account caps, pacing, working hours and the Active/Paused switch; people searches, invites, messages and profile lookups all pass this gate, so Paused stops the Revenue Engine's LinkedIn discovery too.
 
-## Analytics
+## Close
 
-**Analytics** (/v2/analytics) is the one cross-channel funnel: five bands over ONE population — the people the engine sourced — all time, every campaign, stated on the page. A campaign's Step performance tab answers a narrower question (one campaign's journeys, step by step) and is not expected to match band for band. **Reports** (/reports) is the row-level builder with schedules. **Dashboards** (/dashboards) hold custom boards, with a filter bar for date range, owner, stage and source. **Engine Performance** (/are/performance; the page is titled What's Working) shows what the engine sent, booked and learned, filtered by campaign and dates, with a CSV export. **Forecast** (/forecast) shows Closed, Commit, Best case and Pipeline for this quarter, next quarter or this year, on the workspace's fiscal quarters, with quota pacing; the Quota page holds the targets. **Mindmaps** (/mindmaps) are freeform planning canvases. **Email Analytics** (/email-analytics) shows sends, opens, clicks, replies and bounces, with sequence, CRM and AI-draft email and Revenue Engine campaign email counted apart, reply rates from matched replies only, and the same numbers as the Emails page. Campaign links are not click-tracked, so a campaign's clicks show as site visits from its links.
+**Meetings** (/v2/meetings) — proposed, invited, scheduled, completed, no-show. Confirm AI proposals here; a proposal whose offered times have all passed shows a **Regenerate** button (fresh future times, fresh invite — also swept automatically each autopilot tick, and "Regenerate outdated" does the whole queue, 10 per click). Offered times start between 9:00 and 16:00 in the workspace time zone; a proposal holding any time outside that window counts as outdated too. Your **booking link** lives here: set its timezone (it defaults to UTC). **My Calendar** (/calendar, on the Meetings strip) — your schedule synced from your calendar provider, including meetings the AI booked.
 
-## Configuration
+**Pipeline** (/pipeline) — the one deal board: every opportunity by stage with value, win probability and next step. Drag a deal or use its **Move** menu (a move to a lost stage asks why); filter by **Owner** and **Close date**; fold the won and lost columns, and **Show more** pages past their latest 50. The **Deal Autopilot** dial (Off, Approve, Autonomous) and **Analyze with AI** sit in the header; the **Pipeline Alerts** strip lists stale, low-probability, no-champion and slipped deals.
 
-**Settings** (/v2/settings/profile) — personal (profile with MFA, appearance, email signature, notifications, social accounts), workspace (overview, users and teams, mailboxes, voice agents and numbers, security, notification policy, integrations, knowledge base, data sources, email delivery, branding, proposals, billing and credits, audit log, tour builder, danger zone) and data management (custom fields, imports and exports, data enrichment, enrichment sweep). Users and teams, Audit log, Custom fields and Notifications open inside Settings. **Security** enforces two of its three controls: **session timeout** is the absolute age of a sign-in (not idle time) and applies at each member's next sign-in, and **Enforce 2FA** blocks members without an authenticator app from the workspace entirely — a super admin is never blocked, and an admin cannot switch it on before connecting their own. The **IP allowlist** stores a list and deliberately enforces nothing until a trusted-proxy hop count is configured; the page says so. An admin of two workspaces (with the Manage API keys permission) can share a key between them: on Integrations (Anthropic, OpenAI, Gemini), Voice agents and numbers (xAI) and Data sources (prospect-source keys, Reoon), under "Share keys with other workspaces", tick the workspace that should use this one's key. It is a live link, not a copy: the other workspace never sees the key, a change to the key applies there too, its own key always comes first, and it cannot pass the key on. Unticking stops the sharing at once, and the borrowing workspace can press Stop using. Plivo, SendGrid and mailboxes cannot be shared. See [Running multiple workspaces](/help/articles/multiple-workspaces).
+The **Forecast** tab beside the board gives the weighted forecast with AI commentary; **New opportunity**, **Export CSV** and a switcher between your configured pipelines are in the header too.
 
-**Email Sending** (/sending-accounts) with **Sender Pools**, **Deliverability** and **Suppressions** — set a display name on every sender; it is the From header and the signature.
+**Proposals** (/proposals) are client-facing documents with sections, milestones, a portal link and an e-signature on accept; their **Pricing** section is a versioned quote priced from the **Product catalog** (/products, on the Proposals strip), and saving it can set the deal's value.
 
-**Connected Accounts**, **LinkedIn Limits**, **Lead Scoring** (press **Recompute all** after enrichment waves), **Lead Routing**, **Brand Voice**, **Prompt Templates**, **Workflow Rules**, **Custom Fields**, **Team** (with **SCIM Provisioning** in its sub-nav), **Audit Log**, **Engine Status** (admin: is every engine running), **Territories** (in the Lead Scoring and Lead Routing sub-nav), **Help Center**.
+**Customers** (/customers) are won accounts with health tiers; on its strip, **Renewals** (/renewals) track contract stages from 90 days out; **QBRs** (/qbrs) hold AI-drafted prep and history.
+
+## Automate and measure
+
+**Autopilots** (/v2/workflows; called the Autonomy Center until December 2026) — every Off / Approve / Auto dial on one screen, grouped by what each does (Sends to people, Spends credits, Changes records), plus AI-suggested workflow rules. Admin-only to change. **Workflow rules** (/workflows) are on its strip.
+
+**Research** (/research) — the markets you sell into and the sectors inside them: buyers and pains, targeting and never-target words, messaging, market facts and sources, each with version history. Managers and admins edit; only this workspace sees it. Its tabs are **Personas** (/personas) and **ICP Agent** (/are/icp). See [Research: markets, sectors and personas](/help/articles/research-markets-sectors).
+
+**Analytics** (/v2/analytics) is the one cross-channel funnel, with **Reports**, **Dashboards**, **Forecast**, **Quota Management**, **Campaign results** and **Email analytics** on its strip: five bands over ONE population — the people the engine sourced — all time, every campaign, stated on the page. A campaign's Step performance tab answers a narrower question (one campaign's journeys, step by step) and is not expected to match band for band. **Reports** (/reports) is the row-level builder with schedules. **Dashboards** (/dashboards) hold custom boards, with a filter bar for date range, owner, stage and source. **Campaign results** (/are/performance; called Engine Performance and What's Working until December 2026) shows what the engine sent, booked and learned, filtered by campaign and dates, with a CSV export. **Forecast** (/forecast) shows Closed, Commit, Best case and Pipeline for this quarter, next quarter or this year, on the workspace's fiscal quarters, with quota pacing; the Quota page holds the targets. **Mindmaps** (/mindmaps) are freeform planning canvases. **Email analytics** (/email-analytics) shows sends, opens, clicks, replies and bounces, with sequence, CRM and AI-draft email and Revenue Engine campaign email counted apart, reply rates from matched replies only, and the same numbers as the Emails page. Campaign links are not click-tracked, so a campaign's clicks show as site visits from its links.
+
+## Settings and help
+
+**Settings** (/v2/settings/profile, the **Settings** row at the bottom of the sidebar, for everyone) — personal (profile with MFA, appearance, email signature, notifications, social accounts), workspace (overview, users and teams, mailboxes, voice agents and numbers, security, notification policy, integrations, knowledge base, data sources, email delivery, branding, proposals, billing and credits, audit log, tour builder, danger zone) and data management (custom fields, imports and exports, data enrichment, enrichment sweep). Users and teams, Audit log, Custom fields and Notifications open inside Settings. **Security** enforces two of its three controls: **session timeout** is the absolute age of a sign-in (not idle time) and applies at each member's next sign-in, and **Enforce 2FA** blocks members without an authenticator app from the workspace entirely — a super admin is never blocked, and an admin cannot switch it on before connecting their own. The **IP allowlist** stores a list and deliberately enforces nothing until a trusted-proxy hop count is configured; the page says so. An admin of two workspaces (with the Manage API keys permission) can share a key between them: on Integrations (Anthropic, OpenAI, Gemini), Voice agents and numbers (xAI) and Data sources (prospect-source keys, Reoon), under "Share keys with other workspaces", tick the workspace that should use this one's key. It is a live link, not a copy: the other workspace never sees the key, a change to the key applies there too, its own key always comes first, and it cannot pass the key on. Unticking stops the sharing at once, and the borrowing workspace can press Stop using. Plivo, SendGrid and mailboxes cannot be shared. See [Running multiple workspaces](/help/articles/multiple-workspaces).
+
+**Sending accounts** (/sending-accounts) with **Sender Pools**, **Deliverability** and **Suppressions** on its strip — set a display name on every sender; it is the From header and the signature.
+
+**Connected Accounts**, **LinkedIn limits**, **Lead Scoring** (press **Recompute all** after enrichment waves), **Lead Routing**, **Brand Voice**, **Prompt Templates**, **Custom Fields**, **Team** (with **SCIM Provisioning** in its sub-nav), **Audit Log**, **Engine Status** (admin: is every engine running), **Territories** (in the Lead Scoring and Lead Routing sub-nav), **Help Center**.
 
 ## Public pages
 
@@ -214,7 +216,7 @@ One human can be in several campaigns; each membership is its own row pointing b
 
 **Lead**: new → working → qualified or unqualified → converted.
 
-**Opportunity stage**: free text, defined per pipeline behind the **Configure pipelines** button on Sales Pipeline. The seeded default pipeline uses discovery → qualified → proposal → negotiation → won → lost, but any stage can be renamed or replaced. What decides revenue, losses and open forecast is the **Won** / **Lost** tickbox on the stage, not its name. Each deal has value, win probability, close date, days in stage and an AI next step.
+**Opportunity stage**: free text, defined per pipeline behind the **Configure pipelines** button on Pipeline. The seeded default pipeline uses discovery → qualified → proposal → negotiation → won → lost, but any stage can be renamed or replaced. What decides revenue, losses and open forecast is the **Won** / **Lost** tickbox on the stage, not its name. Each deal has value, win probability, close date, days in stage and an AI next step.
 
 **Customer**: tier enterprise / midmarket / smb; health healthy / watch / at risk / critical; renewal stage early → 90 days → 60 → 30 → past due → renewed or churned. The stage is **derived from the contract end date**, not set by hand: more than 90 days out is Early, then the 90 / 60 / 30 day buckets, and **past due** (stored as at_risk) means the end date has passed with no outcome recorded — it is a statement about the DATE, not about the health score beside it. **Renewed** and **churned** are outcomes, and the only thing that records one is a contract amendment (Customers → a customer → Add amendment, type renewal or termination); nothing derived ever overwrites them.
 
@@ -278,7 +280,7 @@ The Logs tab shows each phase per tick. A paused campaign runs none of this and 
 
 - **Discovery** as above.
 - **Add existing** (Prospects tab): a three-step wizard. *Select* from a table with search, filters and select-all, or from a list. *Verify* shows duplicates already in this campaign and where each person is in other campaigns and sequences. *Add* pushes in batches; pushed people are enriched one at a time in the background.
-- **Campaign routing** (Autonomy Center dial): every 30 minutes, people in no campaign are matched to the best-fit active campaign — suggested in Approve, enrolled in Auto, within a daily cap.
+- **Campaign routing** (a dial on Autopilots): every 30 minutes, people in no campaign are matched to the best-fit active campaign — suggested in Approve, enrolled in Auto, within a daily cap.
 - **Campaign proposals** (same dial): hourly, people no active campaign fits are clustered into proposed new campaigns with a name, targeting, a drafted brief and the people. Create (born as a draft with its people pending), redraft, or reject from the hub.
 - **Elsie** can draft a campaign or propose enrollments; both wait for your confirm.
 
@@ -330,7 +332,7 @@ See the process [Launch a Revenue Engine campaign](/help/articles/om-process-lau
     pageKey: "workflows",
     bodyMarkdown: `## The dials
 
-All on the **Autonomy Center** (open it with Search, Ctrl+K, or from the Library); admin-only. Everything defaults to Off except Optimisation, which defaults to Approve.
+All on the **Autopilots** page (sidebar: *Automate and measure → Autopilots*); admin-only. Everything defaults to Off except Optimisation, which defaults to Approve.
 
 | Dial | Approve produces | Auto does |
 |---|---|---|
@@ -374,13 +376,13 @@ Archived workspaces are excluded from every job.
 
 ## Workflow rules
 
-**Workflow Rules** (open the page with Search, Ctrl+K, or from the Library under Configuration) are deterministic if-this-then-that automations, separate from the AI dials. Triggers (six, and only six — *field equals* and *schedule* were retired; a saved rule on either is flagged "never fires"): record created and record updated, each scoped on the rule to leads, contacts, opportunities or any; stage changed (all five stage-writing paths, including an accepted proposal); task overdue; signal received (job change); deal stuck (nightly, and its conditions apply). Accounts are not a scope yet. The conditions a record rule offers are the fields that event carries and nothing else, so "why did my rule never fire?" is usually a condition on a field the payload does not have — a lead has no score yet when it is created (scoring runs afterwards), and a contact has no stage. Actions: webhook, Slack, Teams, create task, notify, update field, enroll in sequence, AI email draft. Bulk paths — imports, prospect imports, ARE bulk approval — never fire rules, and a burst of public form submissions is capped per minute. **Test (sends nothing)** lists what each action would do and runs none of them. The Autonomy Center also suggests rules from what it observes; adopt the ones that describe something you actually do.
+**Workflow rules** (open **Autopilots** and click **Workflow rules** on its strip, or search for it with Ctrl+K) are deterministic if-this-then-that automations, separate from the AI dials. Triggers (six, and only six — *field equals* and *schedule* were retired; a saved rule on either is flagged "never fires"): record created and record updated, each scoped on the rule to leads, contacts, opportunities or any; stage changed (all five stage-writing paths, including an accepted proposal); task overdue; signal received (job change); deal stuck (nightly, and its conditions apply). Accounts are not a scope yet. The conditions a record rule offers are the fields that event carries and nothing else, so "why did my rule never fire?" is usually a condition on a field the payload does not have — a lead has no score yet when it is created (scoring runs afterwards), and a contact has no stage. Actions: webhook, Slack, Teams, create task, notify, update field, enroll in sequence, AI email draft. Bulk paths — imports, prospect imports, ARE bulk approval — never fire rules, and a burst of public form submissions is capped per minute. **Test (sends nothing)** lists what each action would do and runs none of them. The Autopilots page also suggests rules from what it observes; adopt the ones that describe something you actually do.
 
 ## Budgets and caps
 
 - **Monthly AI budget** (Settings → Billing and credits): tokens; 0 means unlimited.
 - **Verification credits** (Reoon) and prospect-database email lookups: monthly cycles, no rollover; the sweep's daily cap tunes spend.
-- **LinkedIn**: about 100 lookups a day per connected account; invite caps on LinkedIn Limits.
+- **LinkedIn**: about 100 lookups a day per connected account; invite caps on LinkedIn limits (on the LinkedIn page's strip).
 - **Daily send caps** per campaign and per sender; sender pools spread load.
 - Interactive AI calls are rate-limited per user (about 30 a minute); background jobs are not.`,
   },
@@ -405,7 +407,7 @@ Archived workspaces are excluded from every job.
    - **Draft tasks** (Tasks): accept or dismiss the next-best actions.
    - **Routing suggestions and campaign proposals** (Revenue Engine hub): decide; the engine keeps proposing until you do.
 2. **Inbox → Notifications**: read the engine events. Anything red (bounce spike, failed send, expired credential) is fixed before noon.
-3. **Today's meetings** (Meetings or My Calendar): open each record for the prep note; afterwards set the disposition and log the activity.
+3. **Today's meetings** (Meetings, or My Calendar on its strip): open each record for the prep note; afterwards set the disposition and log the activity.
 4. **Tasks due today**: work them or reschedule with a reason.
 
 If the panel is empty, you are done with this block.
@@ -415,11 +417,11 @@ If the panel is empty, you are done with this block.
 1. **Needs Review** (People, verification filter): fix emails, verify, archive junk. 15 minutes.
 2. **Find Prospects** against today's ICP slice — one title, one industry, one region — into a named list. 15 minutes.
 3. **Enroll** the high-fit, valid-email people into the right sequence or campaign from People → Add to ▾. For campaigns use the Add existing wizard so duplicates and other memberships are visible before you commit. 10 minutes.
-4. **Social**: accepts and replies, within LinkedIn Limits. 5 minutes.
+4. **LinkedIn**: accepts and replies, within LinkedIn limits. 5 minutes.
 
 ## AE block (about 30 minutes)
 
-1. **Sales Pipeline**: every open deal has a dated next step and an owner; move stages honestly.
+1. **Pipeline**: every open deal has a dated next step and an owner; move stages honestly.
 2. **Pipeline Alerts**: clear each alert by acting or by acknowledging with a note.
 3. **Proposals**: anything sent more than five days ago without an open gets a call task.
 4. Log every touch on the record; it feeds the Deal Autopilot and the forecast.
@@ -455,15 +457,15 @@ If the panel is empty, you are done with this block.
     pageKey: "analytics",
     bodyMarkdown: `Same day every week, 30 to 60 minutes. Weekly is for trends: what to double down on and what to retire.
 
-1. **Engine Performance** (the What's Working page; filter it by campaign and by dates) and each active campaign's **Step performance**: which steps and variants get opens and replies. Retire losers, promote winners on the A/B tab. The optimisation dial tunes within limits; retiring a whole angle is your call.
+1. **Campaign results** (on the Analytics strip; filter it by campaign and by dates) and each active campaign's **Step performance**: which steps and variants get opens and replies. Retire losers, promote winners on the A/B tab. The optimisation dial tunes within limits; retiring a whole angle is your call.
 2. **Campaign health** (Campaigns): per campaign — working count against target, enrichment backlog, the quality-score spread (open two low-twenties sequences and read them), Rejections for false negatives (restore real fits), sources still what you intend, daily cap sane, status as expected — nothing active that should be paused.
 3. **Sequences**: enrollment counts, stuck steps, drafts sitting in Email Drafts.
 4. **Inbox → Replies**: classification quality. Correct anything misclassified. If "needs classify" grows, the classifier is starved or a mailbox is disconnected.
-5. **Data health** (Data Enrichment → Data Health, the sweep and backfill cards): what the sweeps found, credits spent, how many people still lack an email or a company. You are checking for a stall, not doing the work.
-6. **Pipeline** (Sales Pipeline and Forecast): stage by stage; slipped close dates; deals with no activity in 14 days; forecast against quota. Update win probabilities honestly.
+5. **Data health** (Data tools → Data health center, the sweep and backfill cards): what the sweeps found, credits spent, how many people still lack an email or a company. You are checking for a stall, not doing the work.
+6. **Pipeline** (the deal board and Forecast): stage by stage; slipped close dates; deals with no activity in 14 days; forecast against quota. Update win probabilities honestly.
 7. **Leads**: anything still new after two days is a routing problem (Lead Routing) or a capacity problem.
 8. **Inbound**: the high-intent visitor list, form submissions, three chat transcripts (promote the agent's dial if you approved everything unchanged), landing-page views against submits.
-9. **Autonomy Center**: adopt or dismiss the suggested workflow rules; confirm every dial is still where you meant it.
+9. **Autopilots**: adopt or dismiss the suggested workflow rules; confirm every dial is still where you meant it.
 10. **Reports**: run the saved weekly reports — open pipeline by stage, leads created, calls and meetings — and schedule them to email if the same people read them every week.
 11. **Managers**: per rep, replies handled, meetings held, tasks overdue; rebalance load.
 
@@ -583,9 +585,9 @@ Handling a reply marks it handled and stops the sequence for that person. Correc
     tags: ["operator-manual", "process", "pipeline", "forecast", "deals"],
     // 2026-11-15: was "deals", a page folded into /pipeline on 2026-11-08.
     pageKey: "pipeline",
-    bodyMarkdown: `1. **Sales Pipeline** by stage, sorted by days in stage. Every deal: a dated next step, a named champion, a realistic close date. Move stages honestly; stage history is kept.
+    bodyMarkdown: `1. **Pipeline** by stage, sorted by days in stage. Every deal: a dated next step, a named champion, a realistic close date. Move stages honestly; stage history is kept.
 2. **Pipeline Alerts** cleared; Deal Autopilot suggestions accepted or dismissed.
-3. **Forecast** (Analytics → Forecast): pick the fiscal quarter, set each deal's category (Commit, Best case, Pipeline or Omitted), read Commit against Best case and the quota pacing table; adjust win probabilities; note slips with reasons.
+3. **Forecast** (on the Analytics strip): pick the fiscal quarter, set each deal's category (Commit, Best case, Pipeline or Omitted), read Commit against Best case and the quota pacing table; adjust win probabilities; note slips with reasons.
 4. **Proposals**: follow up on anything sent more than five days ago; check portal opens.
 5. **Log** every call, meeting and note on the record; the autopilot and the forecast read them.
 
@@ -625,7 +627,7 @@ Managers: compare forecast to actuals at quarter end and adjust stage probabilit
 2. Flip one dial; write the date somewhere you will see it next month.
 3. Watch Home's digest and the feature's page for three days; revert if quality drops.
 
-Dials are admin-only wherever you change them: the Autonomy Center, the feature's own page, or by confirming a card from Elsie (the card names the dial and what Auto does). Three are Autonomy-Center-only and the assistant cannot touch them at all — Social Autopilot, Job-change Autopilot and Email AI auto-send. Fully autonomous Revenue Engine campaigns are set on the campaign's Settings tab behind the acknowledgement, never from chat.`,
+Dials are admin-only wherever you change them: the Autopilots page, the feature's own page, or by confirming a card from Elsie (the card names the dial and what Auto does). Three can be set only on the Autopilots page and the assistant cannot touch them at all — Social Autopilot, Job-change Autopilot and Email AI auto-send. Fully autonomous Revenue Engine campaigns are set on the campaign's Settings tab behind the acknowledgement, never from chat.`,
   },
   {
     slug: "om-glossary",
@@ -638,7 +640,7 @@ Dials are admin-only wherever you change them: the Autonomy Center, the feature'
 - **Add existing** — the campaign wizard that adds people you already have, with duplicate and membership checks.
 - **Approve mode** — the AI works and stops; drafts and proposals, nothing sent.
 - **ARE / Revenue Engine** — the autonomous outbound engine behind Campaigns.
-- **Autonomy Center** — the page holding every Off / Approve / Auto dial.
+- **Autopilots** — the page holding every Off / Approve / Auto dial (the Autonomy Center until December 2026).
 - **Batch approval** — a campaign mode where a human releases enriched batches before anything sends.
 - **Booking link** — your public /b/slug scheduling page.
 - **Brand pin** — a manual company logo or domain that overrides every enrichment provider.
@@ -699,8 +701,8 @@ Dials are admin-only wherever you change them: the Autonomy Center, the feature'
     tags: ["operator-manual", "troubleshooting", "support"],
     bodyMarkdown: `| Symptom | Likely cause | Fix |
 |---|---|---|
-| Nothing sends | no enabled sender, campaign paused or draft, daily cap hit, batch not approved, drafts not approved | Email Sending; campaign status; approve the batch; empty AI Pipeline and Email Drafts; read the Logs tab. If it is a MAILBOX cap, the Logs say "email steps held and re-scheduled" — nothing is lost, the steps go out as capacity returns; raise the mailbox's limit or add a sender to the pool if you want them sooner |
-| Blank signature or no sender name | the sender has no display name | Email Sending → set a display name on every sender |
+| Nothing sends | no enabled sender, campaign paused or draft, daily cap hit, batch not approved, drafts not approved | Sending accounts; campaign status; approve the batch; empty AI Pipeline and Email Drafts; read the Logs tab. If it is a MAILBOX cap, the Logs say "email steps held and re-scheduled" — nothing is lost, the steps go out as capacity returns; raise the mailbox's limit or add a sender to the pool if you want them sooner |
+| Blank signature or no sender name | the sender has no display name | Sending accounts → set a display name on every sender |
 | Replies not in Velocity | SendGrid has no inbox; Reply-To mailbox not connected; poller mailbox disconnected | Settings → Mailboxes: connect the Reply-To mailbox; Connected Accounts |
 | Booking link offers night-time slots | timezone defaults to UTC | Meetings → booking link → timezone |
 | Strangers appeared in a curated campaign | discovery ran because working count was below target and sources defaulted | set sources to existing-only (empty list = no discovery); reject the strangers; lower the target |
@@ -714,7 +716,7 @@ Dials are admin-only wherever you change them: the Autonomy Center, the feature'
 | Import put the wrong column in email | headers must match exactly; two columns cannot claim one field | fix headers and re-map |
 | Names carry PMP, MBA and the like | LinkedIn suffixes | the name cleaner runs on import and enrichment; fix legacy rows via Data Health |
 | Company shows the wrong brand | enrichment guessed from a mailbox domain or slug | pin the brand on the company |
-| LinkedIn actions fail | disconnected or caps reached | Connected Accounts; LinkedIn Limits |
+| LinkedIn actions fail | disconnected or caps reached | Connected Accounts; LinkedIn limits |
 | AI features stop mid-day | monthly AI budget exhausted, provider key missing, or the workspace that shared its key removed the key or stopped sharing | Billing and credits; Integrations |
 | A campaign is active that should be paused | someone resumed it | check the Audit Log; pause it; do not trust a note that says paused |
 

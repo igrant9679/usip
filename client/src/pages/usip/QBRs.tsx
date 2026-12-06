@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Field, fmtDateTime, FormDialog, Section, SelectField, TextareaField } from "@/components/usip/Common";
-import { EmptyState, PageHeader, QueryError, Shell, TableSkeleton } from "@/components/usip/Shell";
+import { CUSTOMERS_STRIP } from "@/lib/pageStrips";
+import { EmptyState, PageHeader, QueryError, Shell, TableSkeleton, SubNav } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { invalidateCustomerReads } from "@/lib/crmCache";
 import { CalendarCheck2, CalendarPlus, Plus, Sparkles, Presentation } from "lucide-react";
@@ -161,6 +162,7 @@ export default function QBRs() {
       >
         <Button onClick={() => setOpen(true)}><Plus className="size-4" /> Schedule QBR</Button>
       </PageHeader>
+      <SubNav items={CUSTOMERS_STRIP} />
       <div className="p-4 md:p-5 space-y-5">
         {error ? <QueryError message={error.message} onRetry={() => refetch()} /> : isLoading ? <TableSkeleton rows={5} /> : (data ?? []).length === 0 ? <EmptyState icon={CalendarCheck2} title="No QBRs scheduled" description="Quarterly business reviews you schedule for customers appear here — a good cadence for at-risk and high-value accounts." /> : (
           GROUPS.filter((g) => groups[g.key].length > 0 || g.key === "upcoming").map((g) => (

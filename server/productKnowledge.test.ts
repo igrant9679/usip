@@ -315,53 +315,51 @@ describe("assistant product knowledge digest", () => {
     expect(start).toBeGreaterThan(-1);
     const frame = PRODUCT_KNOWLEDGE.slice(start, PRODUCT_KNOWLEDGE.indexOf("Settings hub (each section", start));
     expect(frame).toContain("Settings is NOT in the top bar.");
-    expect(frame).toContain("Admin Settings at the bottom of the sidebar");
+    // Layout step 1 (owner, 2026-12-06): one Settings row for everyone, no
+    // admin menu, and the name row opens the person's own menu.
+    expect(frame).toContain("Everyone clicks Settings at the bottom of the sidebar");
     const shell = read("../client/src/components/usip/Shell.tsx");
-    // The bottom of the sidebar: these three rows, in this order.
+    // The bottom of the sidebar: these two rows, in this order.
     const bottom = shell.slice(shell.indexOf("const BOTTOM_LINKS"), shell.indexOf("// ── Route → accent colour maps"));
     const labels = Array.from(bottom.matchAll(/label: "([^"]+)"/g)).map((m) => m[1]);
-    expect(labels).toEqual(["Deliverability suite", "Help Center", "Admin Settings"]);
-    expect(frame).toContain("Deliverability suite, Help Center and Admin Settings");
-    // The Library row, by its own label and address, and the page exists.
-    expect(shell).toMatch(/const LIBRARY_LINK: NavLink = \{\s*href: "\/v2\/library",\s*label: "Library — all tools",/);
+    expect(labels).toEqual(["Help Center", "Settings"]);
+    expect(bottom).toContain('{ href: "/v2/settings/profile", label: "Settings"');
+    expect(frame).toContain("at the bottom Help Center and Settings");
+    expect(shell).not.toContain("AdminSettingsMenu");
+    // The All tools row, by its own label and address, and the page exists.
+    expect(shell).toMatch(/const LIBRARY_LINK: NavLink = \{\s*href: "\/v2\/library",\s*label: "All tools",/);
     expect(read("../client/src/App.tsx")).toContain('path="/v2/library"');
-    expect(frame).toContain("Library — all tools (/v2/library)");
-    // The admin menu: these rows, then All settings.
-    const menu = shell.slice(shell.indexOf("const ADMIN_MENU_ITEMS"), shell.indexOf("function AdminSettingsMenu("));
-    expect(Array.from(menu.matchAll(/label: "([^"]+)"/g)).map((m) => m[1])).toEqual(["Users and Teams", "Audit Log", "Security", "Integrations"]);
-    expect(shell).toContain("All settings");
-    expect(frame).toContain("Users and Teams, Audit Log, Security, Integrations and All settings");
-    // The same answer said "click your name at the bottom of the sidebar,
-    // then Settings". The name row has a help link and Sign out and nothing
-    // else, and the digest gives the clicks in so many words.
-    expect(frame).toContain("clicking the name opens nothing");
-    expect(frame).toContain("Admin Settings → All settings → the section in the hub's left list");
-    const rowStart = shell.indexOf('{(user?.name ?? "?").slice(0, 1).toUpperCase()}');
-    expect(rowStart).toBeGreaterThan(-1);
-    const userRow = shell.slice(rowStart, shell.indexOf("</aside>", rowStart));
-    expect(userRow).toContain('<Link href="/help"');
-    expect(userRow).toContain("logout()");
-    expect(userRow).not.toContain("/v2/settings");
-    // A member who is not an admin gets a plain Settings row there.
-    expect(shell).toContain('renderNavLink({ ...l, href: "/v2/settings/profile", label: "Settings", trailingChevron: false })');
-    // The top bar's controls, in the order the digest lists them.
-    const bar = ["<ElsieButton />", 'title="Colour theme"', 'aria-label="Open Help Center"', 'aria-label="Notifications"'].map((needle) => {
-      const at = shell.lastIndexOf(needle);
+    expect(frame).toContain("All tools (/v2/library)");
+    // The clicks to a setting, in so many words.
+    expect(frame).toContain("Settings → the section in the hub's left list");
+    // The name row is the person's menu, with these rows in this order.
+    const menu = shell.slice(shell.indexOf("function ProfileMenu("), shell.indexOf("export function PageHeader("));
+    const rows = ["Colour theme", '"Light mode" : "Dark mode"', "Your profile", "Notification preferences", "Sign out"].map((needle) => {
+      const at = menu.indexOf(needle);
       expect(at, needle).toBeGreaterThan(-1);
       return at;
     });
-    // 2026-11-16: the Assist button sits between Elsie's and Search.
-    const assistAt = shell.lastIndexOf("<ElsieAssistButton />");
-    expect(assistAt).toBeGreaterThan(bar[0]);
-    expect(assistAt).toBeLessThan(bar[2]);
-    const said = ["Elsie, Assist, Search", "colour theme", "? (help", "the bell"].map((needle) => {
+    expect(rows).toEqual([...rows].sort((a, b) => a - b));
+    expect(frame).toContain("the user's name, which opens their menu: Colour theme, Dark mode, Your profile, Notification preferences, Sign out");
+    expect(shell).toContain('<ProfileMenu name={user?.name ?? "Anonymous"} role={current?.role ?? ""} onSignOut={() => logout()} />');
+    // The top bar's controls, in the order the digest lists them; colour theme
+    // and dark mode are no longer among them.
+    const header = shell.slice(shell.indexOf("{/* Topbar */}"), shell.indexOf("</header>"));
+    expect(header).not.toContain("<PalettePicker");
+    expect(header).not.toContain("toggleTheme");
+    const bar = ["<CommunicationsHeaderButton />", "<ElsieButton />", "<ElsieAssistButton />", "onClick={openCommandPalette}", 'aria-label="Open Help Center"', 'aria-label="Notifications"'].map((needle) => {
+      const at = header.indexOf(needle);
+      expect(at, needle).toBeGreaterThan(-1);
+      return at;
+    });
+    expect(bar).toEqual([...bar].sort((a, b) => a - b));
+    const said = ["the communications switch, Elsie, Assist, Search", "? (help", "the bell"].map((needle) => {
       const at = frame.indexOf(needle);
       expect(at, needle).toBeGreaterThan(-1);
       return at;
     });
     expect(said).toEqual([...said].sort((a, b) => a - b));
-    // Colour theme is rendered by a component declared after the bar; the other three are in bar order.
-    expect([bar[0], bar[2], bar[3]]).toEqual([bar[0], bar[2], bar[3]].sort((a, b) => a - b));
+    expect(frame).not.toContain("colour theme, dark mode, ?");
   });
 
   it("is inside BOTH AI system prompts", () => {

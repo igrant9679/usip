@@ -30,6 +30,7 @@ import {
 } from "@/components/usip/DashboardFilterBar";
 import { WidgetDataRenderer } from "@/components/usip/DashboardWidgets";
 import { confirmAction, Field, FormDialog, Section, SelectField } from "@/components/usip/Common";
+import { ANALYTICS_STRIP } from "@/lib/pageStrips";
 import { EmptyState, PageHeader, Shell, SubNav } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -460,10 +461,8 @@ export default function Dashboards() {
       </PageHeader>
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
-      <SubNav items={[
-        { href: "/email-analytics", label: "Email Analytics", title: "Open / click / reply rates per sequence and per step" },
-        { href: "/quota", label: "Quota Management", title: "Set and track per-rep quotas" },
-      ]} />
+      {/* One Analytics (layout step 1): the strip names every analytics page. */}
+      <SubNav items={ANALYTICS_STRIP} />
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
         {/* Sidebar */}

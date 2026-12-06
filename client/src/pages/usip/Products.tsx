@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ConfirmButton, Field, fmt$, FormDialog, Section, SelectField, StatusPill, TextareaField } from "@/components/usip/Common";
-import { EmptyState, PageHeader, QueryError, Shell, TableSkeleton } from "@/components/usip/Shell";
+import { PROPOSALS_STRIP } from "@/lib/pageStrips";
+import { EmptyState, PageHeader, QueryError, Shell, TableSkeleton, SubNav } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { Archive, ArchiveRestore, Package, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -49,6 +50,7 @@ export default function Products() {
       >
         <Button onClick={() => setOpen(true)}><Plus className="size-4" /> New product</Button>
       </PageHeader>
+      <SubNav items={PROPOSALS_STRIP} />
       <div className="p-4 md:p-5">
         <Section title={`Products (${data?.length ?? 0})`}>
           {error ? <QueryError message={error.message} onRetry={() => refetch()} /> : isLoading ? <TableSkeleton rows={6} /> : (data ?? []).length === 0 ? <EmptyState icon={Package} title="No products yet" description="Add the products and services you sell. They power opportunity line items and quotes." /> : (

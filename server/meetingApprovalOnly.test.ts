@@ -99,7 +99,7 @@ describe("the dial is Off, Approve or Autonomous everywhere", () => {
 
   it("the assistant and the Help Center describe all three modes", () => {
     expect(catalog).toContain("auto = each NEW proposal's invite is sent unattended from the owner's calendar");
-    expect(help).toContain("(Autonomy Control Center, Off / Approve / Autonomous)");
+    expect(help).toContain("(Autopilots page, Off / Approve / Autonomous)");
     expect(help).not.toContain("It has no Autonomous mode");
   });
 });

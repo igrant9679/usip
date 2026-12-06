@@ -18,7 +18,8 @@ import { trpc } from "@/lib/trpc";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { tablistProps, tabProps } from "@/lib/tabs";
-import { Shell, PageHeader, StatCard, EmptyState, QueryError } from "@/components/usip/Shell";
+import { ANALYTICS_STRIP } from "@/lib/pageStrips";
+import { Shell, PageHeader, StatCard, EmptyState, QueryError, SubNav } from "@/components/usip/Shell";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -82,6 +83,7 @@ export default function Forecast() {
           ))}
         </div>
       </PageHeader>
+      <SubNav items={ANALYTICS_STRIP} />
       <div className="p-4 md:p-5 space-y-4">
         {/* The totals read the same query: when it fails they are not zeros (audit X1.6). */}
         <FailedLoadsBanner />

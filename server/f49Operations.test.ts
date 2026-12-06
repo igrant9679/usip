@@ -305,7 +305,7 @@ describe("the engine status page", () => {
     const app = read("client/src/App.tsx");
     expect(app).toContain('const EngineStatus = lazyChunk(() => import("@/pages/usip/EngineStatus"));');
     expect(app).toContain('<Route path="/engine-status"><AuthGate><EngineStatus /></AuthGate></Route>');
-    expect(read("client/src/lib/toolRegistry.ts")).toMatch(/\{ href: "\/engine-status", label: "Engine Status", icon: Activity, group: "Configuration", adminOnly: true,/);
+    expect(read("client/src/lib/toolRegistry.ts")).toMatch(/\{ href: "\/engine-status", label: "Engine status", icon: Activity, group: "Settings and help", adminOnly: true,/);
     const page = read("client/src/pages/usip/EngineStatus.tsx");
     expect(page).toContain("trpc.system.engineStatus.useQuery(");
     expect(page).toContain('{q.error && !data ? (\n          <QueryError what="engine status"');
