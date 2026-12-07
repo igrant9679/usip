@@ -47,23 +47,25 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   // ── Prospect and enrich ──
   "/v2/people": { body: "Saved: every person you've imported or sourced, the database the rest of the app draws on. Net new: people in your prospect sources who are not here yet. Inbound enquiries still to be qualified are Leads.", article: "leads-contacts-accounts" },
   "/v2/companies": { body: "The organisations behind your contacts, with the enrichment data found for each.", article: "leads-contacts-accounts" },
-  "/v2/lists": { body: "Hand-picked groups of contacts you want to work as a set." },
+  "/v2/lists": { body: "Who you target: hand-picked lists, segments that stay current, and auto-enroll rules that put a segment into a sequence, as tabs." },
   "/v2/saved-people": { body: "People you saved from a prospect search, before deciding whether to work them." },
   "/v2/saved-companies": { body: "Companies you saved from a search, ready to pull contacts from." },
   // Re-keyed 2026-12-06 (layout step 2): Find prospects and Source search are
   // People's Net new tab; navHelpFor matches EXACTLY, so the key is the
   // registry tool's href.
   "/v2/people?tab=net-new": { body: "People in your prospect sources who are not in the workspace yet: look one up by name, search your databases by role and place, or run web discovery. Looking is free where the source allows; a save that spends asks first.", article: "prospect-source-registry" },
-  "/v2/data-enrichment": { body: "Data tools: fill in missing details — company, job title, email — on contacts you already have, import a CSV, and check data health.", article: "how-email-finding-works" },
+  "/v2/data-enrichment": { body: "Data tools: fill in missing details — company, job title, email — on contacts you already have, import a CSV or LinkedIn profile URLs, and check data health.", article: "how-email-finding-works" },
   "/data-health": { body: "What's missing or wrong across your data, and what that's costing you in reach." },
   // Re-keyed 2026-08-21: Import Contacts folded into Data Enrichment's tab.
   "/v2/data-enrichment?tab=import-contacts": { body: "Bring contacts in from a CSV file.", article: "import-prospects-csv" },
+  "/v2/data-enrichment?tab=linkedin-import": { body: "Paste or upload LinkedIn profile URLs; each is enriched and matched to a person in People." },
   "/v2/inbound": { body: "Everyone who came to you, as tabs: Leads, Website visitors, Forms, and for admins Landing pages and Chat agents.", article: "landing-pages-web-forms" },
   "/v2/inbound/leads": { body: "Inbound people who haven't been qualified yet — from the chat agent, booking pages and forms. Not the person database: that is People.", article: "leads-contacts-accounts" },
 
   // ── Engage ──
   "/v2/sequences": { body: "Fixed multi-step email follow-ups — the same steps to everyone you enroll. Not the same as a Revenue Engine campaign, which writes per person and can source its own people.", article: "sequences-vs-campaigns" },
-  "/segments": { body: "Saved filters over your contacts that stay up to date as data changes." },
+  "/v2/lists/segments": { body: "Saved filters over the people in People that stay up to date as data changes. A tab of Lists." },
+  "/v2/lists/auto-enroll": { body: "Every hour, each rule that is on enrols the people its segment matches into its sequence. A tab of Lists." },
   "/v2/settings/sending-accounts": { body: "The mailboxes and services that actually send your email, with per-account daily limits.", article: "email-sending-preferences" },
   "/email-builder": { body: "Design reusable email templates and snippets.", article: "email-builder-templates" },
   "/v2/emails": { body: "Every email sitewide — campaign and sequence steps, CRM sends, Inbox mail, proposals, system notifications and inbound replies — with what it was part of and what came back.", article: "email-drafts-sending" },
@@ -117,7 +119,7 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/analytics/email": { body: "Opens, clicks, replies and bounces per send. It counts drafts sent from Emails; campaign sends are on Overview and Campaign results." },
   "/v2/analytics/quota": { body: "Set revenue, deal and activity quotas per rep and period, and see attainment as it stands." },
   "/v2/analytics/dashboards": { body: "Saved charts and numbers you want to check regularly." },
-  "/mindmaps": { body: "Visual account maps — who reports to whom inside a target company." },
+  "/mindmaps": { body: "Canvases for planning — an account, a buying committee, a campaign — with tasks and notes made from them. A tab of Research." },
 
   // ── Inbound ──
   "/v2/inbound/website-visitors": { body: "Companies that visited your site, identified where possible, before anyone fills a form." },

@@ -7,11 +7,12 @@
  * `dataHealth.getMetrics` query (contact email/phone completeness + freshness);
  * the other tabs are connect/upsell landings (no backend yet).
  */
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
-import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { Shell, ShellEmbedContext, useAccentColor } from "@/components/usip/Shell";
+import { lazyChunk } from "@/lib/lazyChunk";
 import { isAdminRole } from "@shared/roleRank";
 import { ImportContactsPanel } from "@/pages/usip/ImportContacts";
 import { DATA_ENRICHMENT_TABS, isNetNewSlug, netNewUrl, tabFromSlug, tabSlug, type DataEnrichmentTab } from "@/pages/usip/dataEnrichmentTabs";
@@ -50,6 +51,13 @@ import { useSourceNames } from "@/lib/sourceNames";
 
 /** Where the scheduled enrichment Velocity has — the sweep — is set up. */
 const SWEEP_SETTINGS = "/v2/settings/enrichment-sweep";
+
+/**
+ * The LinkedIn URL import, a tab here since 2026-12-07. It was a page of its
+ * own; it renders inside this one the way the module hubs embed theirs, so
+ * its own Shell steps aside.
+ */
+const LinkedInEnrichmentImport = lazyChunk(() => import("@/pages/usip/LinkedInEnrichmentImport"));
 
 /**
  * Credits left, per vendor (audit 2026-10-20, F10): the Reoon balance on the
@@ -237,7 +245,7 @@ export default function DataEnrichment() {
                 <DropdownMenuItem onClick={() => setLocation("/are")}><Sparkles className="size-4 mr-2" /> Auto-enrich with ARE</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setLocation(SWEEP_SETTINGS)}><Activity className="size-4 mr-2" /> Schedule the enrichment sweep</DropdownMenuItem>
                 {/* Was reachable only from a People menu (audit 2026-10-20, P96). */}
-                <DropdownMenuItem onClick={() => setLocation("/v2/data-enrichment/linkedin")}><Upload className="size-4 mr-2" /> Import LinkedIn URLs</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTab("LinkedIn import")}><Upload className="size-4 mr-2" /> Import LinkedIn URLs</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -340,27 +348,18 @@ export default function DataEnrichment() {
             </div>
           )}
 
-          {tab === "CRM" && (
-            <div className="max-w-3xl mx-auto text-center py-10">
-              <div className="mx-auto size-12 rounded-xl text-white flex items-center justify-center mb-4 shadow-sm" style={{ backgroundColor: accent }}><RefreshCw className="size-6" /></div>
-              {/* Salesforce and HubSpot sync don't exist; the connect buttons
-                  opened a settings page that has neither (audit 2026-10-20, P89). */}
-              <h2 className="text-lg font-semibold">Enrich the records Velocity holds</h2>
-              <p className="text-sm text-muted-foreground mt-1 max-w-xl mx-auto">
-                Syncing with an outside CRM such as Salesforce or HubSpot isn't available. Velocity enriches the People and
-                contacts it holds: import them, then let the enrichment sweep fill the gaps.
-              </p>
-              <div className="mt-5 flex items-center justify-center gap-2">
-                <Button className="gap-1.5" style={{ backgroundColor: accent }} onClick={() => setTab("Import contacts")}>Import contacts</Button>
-                <Button variant="outline" className="gap-1.5" onClick={() => setLocation(SWEEP_SETTINGS)}>Enrichment sweep</Button>
-              </div>
-            </div>
-          )}
-
           {/* The folded import wizard — replaces the old "CSV" tab, a mock
               upsell (fake sample table, invented accuracy claim) whose only
               CTAs navigated to the page now living right here. */}
           {tab === "Import contacts" && <ImportContactsPanel />}
+
+          {tab === "LinkedIn import" && (
+            <ShellEmbedContext.Provider value={true}>
+              <Suspense fallback={<div className="h-40 rounded-xl bg-muted/50 animate-pulse" />}>
+                <LinkedInEnrichmentImport />
+              </Suspense>
+            </ShellEmbedContext.Provider>
+          )}
 
           {tab === "Job change alerts" && (
             <div className="max-w-4xl mx-auto space-y-4">
@@ -412,7 +411,7 @@ export default function DataEnrichment() {
               ) : jobChangesQ.error && !jobChangesQ.data ? (
                 <QueryError what="job changes" message={jobChangesQ.error.message} onRetry={() => jobChangesQ.refetch()} />
               ) : jobChanges.length === 0 ? (
-                <JobChangeEmptyState accent={accent} onEnrich={() => setLocation("/v2/data-enrichment/linkedin")} />
+                <JobChangeEmptyState accent={accent} onEnrich={() => setTab("LinkedIn import")} />
               ) : (
                 <div className="rounded-xl border bg-card shadow-sm divide-y divide-border/60">
                   {jobChanges.map((jc) => {

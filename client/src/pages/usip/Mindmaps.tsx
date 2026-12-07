@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Shell, PageHeader } from "@/components/usip/Shell";
+import { ResearchSubNav } from "@/components/usip/research/ResearchFields";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { GitFork, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
@@ -84,6 +85,8 @@ export default function Mindmaps() {
           <Plus className="size-4 mr-1" /> New Mindmap
         </Button>
       </PageHeader>
+      {/* A tab of Research since 2026-12-07: it had no row in the sidebar. */}
+      <ResearchSubNav />
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
 

@@ -45,7 +45,9 @@ describe("P89: placeholder controls", () => {
     for (const gone of ["Create scheduled enrichment", "No enrichment activities yet", "Check your CRM data status", "Connect Salesforce", "Connect HubSpot", "Key benefits"]) {
       expect(code, gone).not.toContain(gone);
     }
-    expect(code).toContain("Syncing with an outside CRM such as Salesforce or HubSpot isn't available.");
+    // The CRM tab that said so was removed on 2026-12-07: a tab that only
+    // says a feature does not exist is not a tool.
+    expect(code).not.toContain('tab === "CRM"');
   });
 });
 

@@ -103,7 +103,8 @@ describe("Net new is one search and one table", () => {
 
 describe("the finding tabs left Data tools and the rail", () => {
   it("Data tools keeps five tabs", () => {
-    expect([...DATA_ENRICHMENT_TABS]).toEqual(["Data health center", "Import contacts", "CRM", "Job change alerts", "Form enrichment"]);
+    // 2026-12-07: LinkedIn import joined as a tab and the CRM placeholder left.
+    expect([...DATA_ENRICHMENT_TABS]).toEqual(["Data health center", "Import contacts", "LinkedIn import", "Job change alerts", "Form enrichment"]);
   });
 
   it("no rail row and no card is a finding tab; Net new is listed on People's card", () => {

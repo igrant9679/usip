@@ -1990,10 +1990,10 @@ export const TOURS: TourSeed[] = [
     type: "feature",
     estimatedMinutes: 2,
     pageKey: "segments",
-    route: "/segments",
+    route: "/v2/lists/segments",
     roleTags: ["sdr"],
     steps: [
-      { title: "A segment is a live rule", bodyMarkdown: "Define the conditions once and membership updates itself as records change. Membership is worked out over the people in People, and archived people are left out.", routeTo: "/segments", visualTreatment: "coach", advanceCondition: "next_button" },
+      { title: "A segment is a live rule", bodyMarkdown: "Define the conditions once and membership updates itself as records change. Membership is worked out over the people in People, and archived people are left out.", routeTo: "/v2/lists/segments", visualTreatment: "coach", advanceCondition: "next_button" },
       { title: "Auto-enroll", bodyMarkdown: "Point a segment at a sequence and anyone who enters it is enrolled automatically. That is the closest thing here to outbound that runs itself.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
   },

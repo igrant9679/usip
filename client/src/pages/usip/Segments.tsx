@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Shell, PageHeader, EmptyState, QueryError, SubNav } from "@/components/usip/Shell";
+import { Shell, PageHeader, EmptyState, QueryError } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -468,13 +468,13 @@ function SegmentMembers({ id }: { id: number }) {
   const pages = Math.max(1, Math.ceil(total / MEMBERS_PER_PAGE));
 
   if (!Number.isFinite(id) || (membersQ.error && isNotFoundError(membersQ.error)) || (segmentsQ.isFetched && !segmentsQ.error && !seg)) {
-    return <Shell title="Segment"><NotFoundState what="segment" backHref="/segments" backLabel="All segments" /></Shell>;
+    return <Shell title="Segment"><NotFoundState what="segment" backHref="/v2/lists/segments" backLabel="All segments" /></Shell>;
   }
 
   return (
     <Shell title={seg?.name ?? "Segment"}>
       <PageHeader title={seg?.name ?? "Segment"} description={seg?.description ?? undefined} icon={<Filter className="size-5" />}>
-        <Button asChild size="sm" variant="outline"><Link href="/segments">All segments</Link></Button>
+        <Button asChild size="sm" variant="outline"><Link href="/v2/lists/segments">All segments</Link></Button>
       </PageHeader>
       <div className="p-4 md:p-6 space-y-3">
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -583,9 +583,7 @@ function SegmentIndex() {
           New Segment
         </Button>
       </PageHeader>
-      <SubNav items={[
-        { href: "/segment-rules", label: "Auto-enroll rules", title: "Configure segment → sequence auto-enrollment rules" },
-      ]} />
+      {/* Auto-enroll rules is the tab beside this one on Lists (2026-12-07). */}
 
       <div className="p-4 md:p-6">
         {/* Said here as well as in the header, whose text an admin can replace (P21). */}

@@ -19,6 +19,14 @@
 export const ANALYTICS_HOME = "/v2/analytics";
 export const INBOUND_HOME = "/v2/inbound";
 export const MEETINGS_HOME = "/v2/meetings";
+/**
+ * Lists, Segments and Auto-enroll rules are one page with tabs (2026-12-07,
+ * owner: "incorporate/distribute the widgets in All tools that aren't in the
+ * various sections"). Segments was a card with no sidebar row; a segment is a
+ * list that stays current, and its rules enrol a segment into a sequence.
+ * A segment's own page keeps its address, /segments/:id.
+ */
+export const LISTS_HOME = "/v2/lists";
 
 /** Old page address → the tab that shows it now. */
 export const MODULE_MOVES: Readonly<Record<string, string>> = {
@@ -36,6 +44,9 @@ export const MODULE_MOVES: Readonly<Record<string, string>> = {
   "/v2/chat": `${INBOUND_HOME}/chat-agents`,
   // Meetings
   "/calendar": `${MEETINGS_HOME}/calendar`,
+  // Lists
+  "/segments": `${LISTS_HOME}/segments`,
+  "/segment-rules": `${LISTS_HOME}/auto-enroll`,
 };
 
 /** Where an old address goes now, with what it carried. Null for an address that did not move. */

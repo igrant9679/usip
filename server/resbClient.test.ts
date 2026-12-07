@@ -200,7 +200,7 @@ describe("verify People from the screen (F39) and the credits card (F10)", () =>
 
   it("the Data health center's credits card replaces the placeholder", () => {
     const de = read("client/src/pages/usip/DataEnrichment.tsx");
-    const center = block(de, '{tab === "Data health center" && (', '{tab === "CRM" && (');
+    const center = block(de, '{tab === "Data health center" && (', '{tab === "Import contacts" && <ImportContactsPanel />}');
     expect(center).toContain("<CreditsCard />");
     expect(center).not.toContain("What enrichment has cost");
     const card = block(de, "function CreditsCard() {", "/* ── inline donut chart ── */");

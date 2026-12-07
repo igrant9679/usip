@@ -42,7 +42,8 @@ describe("folded pages point INTO their absorbing page (registry direction)", ()
     expect(hrefOf("Email Builder")).toBeUndefined();
     expect(hrefOf("Snippets")).toBeUndefined();
     // Labelled as its page is headed since layout step 1 (2026-12-06).
-    expect(hrefOf("Auto-enroll rules")).toBe("/segment-rules");
+    // A tab of Lists since 2026-12-07; /segment-rules redirects to it.
+    expect(hrefOf("Auto-enroll rules")).toBe("/v2/lists/auto-enroll");
   });
   it("Sending accounts names the cluster; none of the folded entries is on the rail", () => {
     // "Email Sending" until layout step 1 (2026-12-06): the card is named as

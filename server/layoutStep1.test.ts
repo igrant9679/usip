@@ -157,7 +157,8 @@ describe("a rail row opens a page headed with the same words", () => {
 
   it("the strips that name those pages use the same words", () => {
     expect(client("components", "usip", "are", "AreSubNav.tsx")).toContain('label: "Campaign results"');
-    expect(client("pages", "usip", "Segments.tsx")).toContain('label: "Auto-enroll rules"');
+    // Segments' strip became the Auto-enroll rules tab of Lists (2026-12-07).
+    expect(client("pages", "usip", "ListsHub.tsx")).toContain('label: "Auto-enroll rules"');
     expect(client("pages", "usip", "SendingAccounts.tsx")).toContain('label: "Suppressions"');
   });
 });
