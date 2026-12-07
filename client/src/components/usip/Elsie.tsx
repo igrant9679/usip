@@ -160,7 +160,9 @@ const ROUTE_PAGE_KEYS: Array<[string, string]> = [
   ["/personas", "personas"],
   ["/v2/analytics/reports", "reports"],
   ["/v2/analytics/dashboards", "dashboards"],
+  // A tab of Companies (2026-12-07); a map's canvas keeps /mindmaps/:id.
   ["/mindmaps", "mindmaps"],
+  ["/v2/companies/mindmaps", "mindmaps"],
   // No "contacts" rows here, deliberately (2026-09-20). /contacts and
   // /accounts redirect away on mount, and nothing is filed under pageKey
   // "contacts" any more — not a tour, not an article. The four rows that used

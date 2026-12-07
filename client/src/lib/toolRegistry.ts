@@ -114,7 +114,12 @@ export const TOOLS: Tool[] = [
     description: "People in your prospect sources who are not in the workspace yet: by name, by role and place, or by web discovery. Looking is free where the source allows; a save that spends asks first.",
     keywords: ["find prospects", "source search", "look up by name", "prospect sources", "discovery", "scraper", "apollo", "warmysender", "quickenrich", "leadocean", "vendor", "waterfall", "linkedin search"] },
   { href: "/v2/companies", label: "Companies", icon: Building2, group: "Find", primary: true,
-    description: "Every company record with its people and activity.", keywords: ["accounts", "find companies"] },
+    description: "Every company record with its people and activity, and Mindmaps for account maps, as tabs.", keywords: ["accounts", "find companies", "mindmaps", "account maps"] },
+  // A card with no sidebar row until 2026-12-07, briefly a tab of Research the
+  // same day; a tab of Companies now (owner: "move Mindmaps to Companies
+  // instead"). /mindmaps redirects; a map's canvas keeps /mindmaps/:id.
+  { href: "/v2/companies/mindmaps", label: "Mindmaps", icon: GitFork, group: "Find", tabOf: "/v2/companies",
+    description: "Account maps: org charts, buying committees and deal plans, with tasks and notes made from them.", keywords: ["mind map", "canvas", "planning", "account map", "buying committee", "org chart"] },
   // Lists, Segments and Auto-enroll rules are one page with tabs (2026-12-07):
   // Segments was a card with no sidebar row (pages/usip/ListsHub).
   { href: "/v2/lists", label: "Lists", icon: ListChecks, group: "Find", primary: true,
@@ -241,7 +246,7 @@ export const TOOLS: Tool[] = [
   // Research (owner plan 2026-10-14): the markets and sectors a workspace
   // sells into, with Personas and the ICP on its strip.
   { href: "/research", label: "Research", icon: Telescope, group: "Automate and measure", primary: true,
-    description: "The markets and sectors you sell into: who buys, what they need, how to talk to them. Personas, the ICP and planning canvases are its tabs.", keywords: ["markets", "sectors", "industries", "icp", "personas", "targeting", "mindmaps"] },
+    description: "The markets and sectors you sell into: who buys, what they need, how to talk to them. Personas and the ICP are its tabs.", keywords: ["markets", "sectors", "industries", "icp", "personas", "targeting"] },
   { href: "/personas", label: "Personas", icon: Users, group: "Automate and measure", tabOf: "/research",
     description: "The buyers you write to.", keywords: ["ai", "buyers", "research"] },
   { href: "/are/icp", label: "ICP Agent", icon: Target, group: "Automate and measure", tabOf: "/research",
@@ -265,9 +270,6 @@ export const TOOLS: Tool[] = [
   // invisible to it and its rates understate reality (audit 2026-09-02).
   { href: "/v2/analytics/email", label: "Email", icon: Mail, group: "Automate and measure", tabOf: "/v2/analytics",
     description: "Opens, clicks, replies, bounces by send — drafts only; use Overview for campaign sends.", keywords: ["email analytics"] },
-  // A card with no sidebar row until 2026-12-07; a tab of Research now.
-  { href: "/mindmaps", label: "Mindmaps", icon: GitFork, group: "Automate and measure", tabOf: "/research",
-    description: "Canvases for planning: map an account, a buying committee or a campaign, and make tasks and notes from them.", keywords: ["mind map", "canvas", "planning", "account map"] },
 
   /* ── Settings and help ─────────────────────────────────────────────────── */
   { href: "/v2/settings", label: "Settings", icon: Settings, group: "Settings and help",

@@ -46,7 +46,8 @@ export const NAV_HELP: Record<string, HelpEntry> = {
 
   // ── Prospect and enrich ──
   "/v2/people": { body: "Saved: every person you've imported or sourced, the database the rest of the app draws on. Net new: people in your prospect sources who are not here yet. Inbound enquiries still to be qualified are Leads.", article: "leads-contacts-accounts" },
-  "/v2/companies": { body: "The organisations behind your contacts, with the enrichment data found for each.", article: "leads-contacts-accounts" },
+  "/v2/companies": { body: "The organisations behind your contacts, with the enrichment data found for each, and Mindmaps for account maps.", article: "leads-contacts-accounts" },
+  "/v2/companies/mindmaps": { body: "Account maps — org charts, buying committees, deal plans — with tasks and notes made from them. A tab of Companies." },
   "/v2/lists": { body: "Who you target: hand-picked lists, segments that stay current, and auto-enroll rules that put a segment into a sequence, as tabs." },
   "/v2/saved-people": { body: "People you saved from a prospect search, before deciding whether to work them." },
   "/v2/saved-companies": { body: "Companies you saved from a search, ready to pull contacts from." },
@@ -119,7 +120,6 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/analytics/email": { body: "Opens, clicks, replies and bounces per send. It counts drafts sent from Emails; campaign sends are on Overview and Campaign results." },
   "/v2/analytics/quota": { body: "Set revenue, deal and activity quotas per rep and period, and see attainment as it stands." },
   "/v2/analytics/dashboards": { body: "Saved charts and numbers you want to check regularly." },
-  "/mindmaps": { body: "Canvases for planning — an account, a buying committee, a campaign — with tasks and notes made from them. A tab of Research." },
 
   // ── Inbound ──
   "/v2/inbound/website-visitors": { body: "Companies that visited your site, identified where possible, before anyone fills a form." },

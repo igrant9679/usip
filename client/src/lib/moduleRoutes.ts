@@ -27,6 +27,12 @@ export const MEETINGS_HOME = "/v2/meetings";
  * A segment's own page keeps its address, /segments/:id.
  */
 export const LISTS_HOME = "/v2/lists";
+/**
+ * Companies and Mindmaps are one page with tabs (2026-12-07, owner: "move
+ * Mindmaps to Companies instead"): its maps are account maps. A company's
+ * own page keeps /v2/companies/:id and a map's canvas keeps /mindmaps/:id.
+ */
+export const COMPANIES_HOME = "/v2/companies";
 
 /** Old page address → the tab that shows it now. */
 export const MODULE_MOVES: Readonly<Record<string, string>> = {
@@ -47,6 +53,8 @@ export const MODULE_MOVES: Readonly<Record<string, string>> = {
   // Lists
   "/segments": `${LISTS_HOME}/segments`,
   "/segment-rules": `${LISTS_HOME}/auto-enroll`,
+  // Companies
+  "/mindmaps": `${COMPANIES_HOME}/mindmaps`,
 };
 
 /** Where an old address goes now, with what it carried. Null for an address that did not move. */
