@@ -86,6 +86,7 @@ import { discoveryRouter } from "./routers/discovery";
 import { scoringRouter } from "./routers/scoring";
 import { companiesRouter } from "./routers/companies";
 import { assistantRouter } from "./routers/assistant";
+import { setupRouter } from "./routers/setup";
 
 export const appRouter = router({
   system: systemRouter,
@@ -214,6 +215,7 @@ export const appRouter = router({
   quickenrich: quickenrichRouter,
   spend: spendRouter,
   prospectSources: prospectSourcesRouter,
+  setup: setupRouter,
   voiceAgents: voiceAgentsRouter,
   aiCalls: aiCallsRouter,
   knowledgeBase: knowledgeBaseRouter,

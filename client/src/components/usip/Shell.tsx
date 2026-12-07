@@ -94,6 +94,7 @@ import { useTheme, PALETTES } from "@/contexts/ThemeContext";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Moon, Sun, Pencil, Check as CheckIcon, X as XIcon, Palette } from "lucide-react";
 import { isAdminRole } from "@shared/roleRank";
+import { tuckedAway } from "@/lib/setupState";
 import { EmailVerificationBanner } from "@/components/usip/EmailVerificationBanner";
 // ── Accent colour context ────────────────────────────────────────────────────
 const AccentContext = createContext<string>("#1D4ED8");
@@ -483,6 +484,16 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
     // Post-sale + admin-ish groups start collapsed to keep the rail short.
     return new Set<string>(["Customer success", "Saved records"]);
   });
+  // "Not set up yet" (layout step 6): the rail rows whose page is not in use
+  // wait in one group at the foot of the sections, closed until opened.
+  const NAV_UNSET_OPEN_KEY = "velocity_nav_unset_open";
+  const [unsetOpen, setUnsetOpen] = useState<boolean>(() => {
+    try { return localStorage.getItem(NAV_UNSET_OPEN_KEY) === "1"; } catch { return false; }
+  });
+  const toggleUnset = () => setUnsetOpen((v) => {
+    try { localStorage.setItem(NAV_UNSET_OPEN_KEY, v ? "0" : "1"); } catch { /* ignore */ }
+    return !v;
+  });
   const toggleGroup = (label: string) => {
     setCollapsedGroups((prev) => {
       const next = new Set(prev);
@@ -538,6 +549,12 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
   // Same query key, so react-query serves both from one fetch.
   const brandingQ = trpc.workspace.getBranding.useQuery(undefined, { enabled: !!current, staleTime: 60_000 });
   const workspaceLogo = brandingQ.data?.logoUrl ?? null;
+
+  // What this workspace has in use (layout step 6, setup.status): Calls,
+  // LinkedIn, Customers and Inbound leave their sections for "Not set up yet"
+  // until they have something to show. Nothing moves until the answer loads.
+  const setupQ = trpc.setup.status.useQuery(undefined, { enabled: !!current, staleTime: 60_000 });
+  const tucked = tuckedAway(setupQ.data?.inUse);
 
   // "Set as home" is the person's now, read by the home page itself (U33,
   // hooks/useHomeView): the Home link opens whichever view they chose.
@@ -605,10 +622,14 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
     );
   };
 
+  const visibleItems = (s: NavSection) => s.items.filter((it) => !it.adminOnly || isAdminRole(current?.role));
   const renderSection = (s: NavSection) => {
     const collapsed = collapsedGroups.has(s.label);
     const SIcon = s.icon;
     const color = isDark ? s.darkColor : s.color;
+    const items = visibleItems(s).filter((it) => !tucked.has(it.href));
+    // A section whose every row waits under "Not set up yet" is not drawn.
+    if (items.length === 0) return null;
     return (
       <div key={s.label} className="pt-1">
         <button
@@ -626,7 +647,7 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
         </button>
         {!collapsed && (
           <div className="mt-0.5 ml-3 space-y-0.5 border-l-2 pl-1.5" style={{ borderColor: `${color}66` }}>
-            {s.items.filter((it) => !it.adminOnly || isAdminRole(current?.role)).map((it) => renderNavLink(it, { color: s.color, darkColor: s.darkColor }))}
+            {items.map((it) => renderNavLink(it, { color: s.color, darkColor: s.darkColor }))}
           </div>
         )}
       </div>
@@ -726,6 +747,35 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
 
           {/* Sectioned rail — the five modules, in the order the work happens */}
           {SECTIONS.map((s) => renderSection(s))}
+
+          {/* The rows not in use yet, each in its section's colour, in one
+              closed group (layout step 6). It opens by itself on one of their pages. */}
+          {(() => {
+            const unset = SECTIONS.flatMap((s) => visibleItems(s).filter((it) => tucked.has(it.href)).map((it) => ({ it, s })));
+            if (unset.length === 0) return null;
+            const onUnsetPage = unset.some(({ it }) => location === it.href || location.startsWith(it.href + "/"));
+            const open = unsetOpen || onUnsetPage;
+            return (
+              <div className="pt-1" data-nav-unset>
+                <button
+                  type="button"
+                  onClick={toggleUnset}
+                  aria-expanded={open}
+                  className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-[13px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                >
+                  <Plus className="size-4 shrink-0 opacity-80" />
+                  <span className="flex-1 text-left truncate">Not set up yet</span>
+                  <span className="text-[11px] tabular-nums">{unset.length}</span>
+                  <ChevronDown className={cn("size-4 shrink-0 transition-transform", !open && "-rotate-90")} />
+                </button>
+                {open && (
+                  <div className="mt-0.5 ml-3 space-y-0.5 border-l-2 border-border pl-1.5">
+                    {unset.map(({ it, s }) => renderNavLink(it, { color: s.color, darkColor: s.darkColor }))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <div className="my-2 border-t border-border" />
 

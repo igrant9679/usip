@@ -28,6 +28,7 @@ import { HOME_CHOICES, resolveHomeView } from "@/lib/homeChoice";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { AttentionPanel } from "@/components/usip/AttentionPanel";
+import { SetupChecklist } from "@/components/usip/SetupChecklist";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
@@ -345,6 +346,10 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
             <div className="max-w-4xl mx-auto space-y-4">
               {/* The daily question, answered first: what needs me, and what
                   did the autopilots do while I was away. Widgets come after. */}
+              {/* A new account's four setup steps, above everything until
+                  they are done (layout step 6). Admins only; renders nothing
+                  once all four are done or an admin hides it. */}
+              {!editing && <SetupChecklist />}
               {!editing && <AttentionPanel />}
               {current.length === 0 && (
                 <div className="text-center py-16 border border-dashed rounded-xl">
