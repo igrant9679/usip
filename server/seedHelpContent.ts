@@ -2168,10 +2168,10 @@ export const TOURS: TourSeed[] = [
     type: "feature",
     estimatedMinutes: 2,
     pageKey: "mindmaps",
-    route: "/mindmaps",
+    route: "/v2/companies/mindmaps",
     roleTags: ["sdr"],
     steps: [
-      { title: "Map the account", bodyMarkdown: "Sketch org charts, buying committees and deal strategy on a canvas, next to the records they refer to.", routeTo: "/mindmaps", targetDataTourId: "mindmaps-list", visualTreatment: "spotlight", advanceCondition: "next_button" },
+      { title: "Map the account", bodyMarkdown: "Sketch org charts, buying committees and deal strategy on a canvas, next to the records they refer to.", routeTo: "/v2/companies/mindmaps", targetDataTourId: "mindmaps-list", visualTreatment: "spotlight", advanceCondition: "next_button" },
     ],
   },
   // "Contacts and Accounts" lived here until 2026-09-20. It routed to

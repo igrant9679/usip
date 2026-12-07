@@ -11,13 +11,14 @@
  *   - The LinkedIn import is a tab of Data tools; its old address redirects
  *     with ?batch=. Data tools' CRM tab, which only said outside-CRM sync is
  *     not available, is gone.
- *   - Mindmaps is a tab of Research (same address).
+ *   - Mindmaps is a tab of Companies (owner, the same day: "move Mindmaps to
+ *     Companies instead"; it was a tab of Research for an afternoon).
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CARD_TOOLS, PRIMARY_TOOLS, TOOLS, tabsOf } from "../client/src/lib/toolRegistry";
-import { LISTS_HOME, MODULE_MOVES, movedModuleUrl, moduleTabHref, pickModuleTab } from "../client/src/lib/moduleRoutes";
+import { COMPANIES_HOME, LISTS_HOME, MODULE_MOVES, movedModuleUrl, moduleTabHref, pickModuleTab } from "../client/src/lib/moduleRoutes";
 import { DATA_ENRICHMENT_TABS, DEFAULT_TAB, tabFromSlug, tabRedirectUrl, tabSlug } from "../client/src/pages/usip/dataEnrichmentTabs";
 import { NAV_HELP } from "../client/src/lib/helpText";
 
@@ -57,11 +58,12 @@ describe("every All tools card has a place", () => {
     expect(tool("Lists")!.description).toContain("segments that stay current");
   });
 
-  it("the LinkedIn import is a tab of Data tools, and Mindmaps a tab of Research", () => {
+  it("the LinkedIn import is a tab of Data tools, and Mindmaps a tab of Companies", () => {
     expect(tool("LinkedIn import")).toMatchObject({ href: "/v2/data-enrichment?tab=linkedin-import", tabOf: "/v2/data-enrichment" });
     expect(tool("LinkedIn import")!.keywords).toContain("linkedin enrichment import");
     expect(tool("LinkedIn enrichment import")).toBeUndefined();
-    expect(tool("Mindmaps")).toMatchObject({ href: "/mindmaps", tabOf: "/research" });
+    expect(tool("Mindmaps")).toMatchObject({ href: "/v2/companies/mindmaps", tabOf: "/v2/companies", group: "Find" });
+    expect(tool("Research")!.description).not.toContain("canvases");
   });
 
   it("the sidebar is unchanged: none of the moved pages became a row", () => {
@@ -73,7 +75,7 @@ describe("every All tools card has a place", () => {
   });
 
   it("each moved tab has hover help", () => {
-    for (const href of ["/v2/lists/segments", "/v2/lists/auto-enroll", "/v2/data-enrichment?tab=linkedin-import", "/mindmaps"]) {
+    for (const href of ["/v2/lists/segments", "/v2/lists/auto-enroll", "/v2/data-enrichment?tab=linkedin-import", "/v2/companies/mindmaps"]) {
       expect(NAV_HELP[href]?.body, href).toBeTruthy();
     }
     expect(NAV_HELP["/segments"]).toBeUndefined();
@@ -187,13 +189,41 @@ describe("Data tools: LinkedIn import in, CRM out", () => {
   });
 });
 
-describe("Mindmaps is a tab of Research", () => {
-  it("is on Research's strip and draws it", () => {
+describe("Mindmaps is a tab of Companies", () => {
+  it("Companies draws Companies and Mindmaps with the module hub", () => {
+    const hub = read("client/src/pages/usip/CompaniesHub.tsx");
+    expect(hub).toContain('{ id: "companies", label: "Companies"');
+    expect(hub).toContain('{ id: "mindmaps", label: "Mindmaps"');
+    expect(hub).toContain('import("@/pages/usip/Companies")');
+    expect(hub).toContain('import("@/pages/usip/Mindmaps")');
+    expect(hub).toContain('<ModuleHub name="Companies" home={COMPANIES_HOME} tabs={COMPANIES_TABS} tab={tab} />');
+    expect(COMPANIES_HOME).toBe("/v2/companies");
+  });
+
+  it("the tab's route comes before a company's own page, which keeps /v2/companies/:id", () => {
+    const routes = between(app, '<Route path="/v2/companies/mindmaps">', '<Route path="/v2/companies"><AuthGate>');
+    expect(routes).toContain('<Route path="/v2/companies/mindmaps"><AuthGate><CompaniesHub tab="mindmaps" /></AuthGate></Route>');
+    expect(routes).toContain('<Route path="/v2/companies/:id"><AuthGate><CompanyProfile /></AuthGate></Route>');
+    expect(app).toContain('<Route path="/v2/companies"><AuthGate><CompaniesHub /></AuthGate></Route>');
+  });
+
+  it("/mindmaps redirects to the tab; a map's canvas keeps its address and links back to the tab", () => {
+    expect(MODULE_MOVES["/mindmaps"]).toBe("/v2/companies/mindmaps");
+    expect(movedModuleUrl("/mindmaps/3")).toBeNull();
+    expect(app).toContain('<Route path="/mindmaps"><MovedToTab from="/mindmaps" /></Route>');
+    expect(app).toContain('<Route path="/mindmaps/:id"><AuthGate><MindmapCanvas /></AuthGate></Route>');
+    const canvas = read("client/src/pages/usip/MindmapCanvas.tsx");
+    expect(canvas).toContain('<Link href="/v2/companies/mindmaps" className="text-sm underline text-muted-foreground">Back to mind maps</Link>');
+    expect(canvas).not.toContain('href="/mindmaps"');
+  });
+
+  it("is no longer on Research's strip, and Mindmaps draws no strip of its own", () => {
     const fields = read("client/src/components/usip/research/ResearchFields.tsx");
-    const tabs = between(fields, "export const RESEARCH_TABS = [", "];");
-    expect(tabs).toContain('{ href: "/mindmaps", label: "Mindmaps"');
+    expect(between(fields, "export const RESEARCH_TABS = [", "];")).not.toContain("/mindmaps");
     const mm = read("client/src/pages/usip/Mindmaps.tsx");
-    expect(mm).toContain('import { ResearchSubNav } from "@/components/usip/research/ResearchFields";');
-    expect(between(mm, "</PageHeader>", "<FailedLoadsBanner />")).toContain("<ResearchSubNav />");
+    expect(mm).not.toContain("ResearchSubNav");
+    const pk = read("server/productKnowledge.ts");
+    expect(pk).toContain("Companies /v2/companies (tab Mindmaps /v2/companies/mindmaps)");
+    expect(pk).toContain("Research /research (tabs /personas, /are/icp)");
   });
 });

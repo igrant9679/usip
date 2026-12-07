@@ -42,7 +42,7 @@ const Mailbox = lazyChunk(() => import("@/pages/usip/Mailbox"));
 // The one reply workspace (F25): the four pages above and below are its tabs.
 const InboxWorkspace = lazyChunk(() => import("@/pages/usip/InboxWorkspace"));
 const People = lazyChunk(() => import("@/pages/usip/People"));
-const Companies = lazyChunk(() => import("@/pages/usip/Companies"));
+const CompaniesHub = lazyChunk(() => import("@/pages/usip/CompaniesHub"));
 const CompanyProfile = lazyChunk(() => import("@/pages/usip/CompanyProfile"));
 const AIAssistant = lazyChunk(() => import("@/pages/usip/AIAssistant"));
 const Calls = lazyChunk(() => import("@/pages/usip/Calls"));
@@ -639,8 +639,10 @@ function Router() {
       <Route path="/v2/library"><AuthGate><Library /></AuthGate></Route>
       <Route path="/v2/ai-assistant"><AuthGate><AIAssistant /></AuthGate></Route>
       <Route path="/v2/people"><AuthGate><People /></AuthGate></Route>
+      {/* Companies' Mindmaps tab (2026-12-07) is named before a company's own page, which keeps /v2/companies/:id. */}
+      <Route path="/v2/companies/mindmaps"><AuthGate><CompaniesHub tab="mindmaps" /></AuthGate></Route>
       <Route path="/v2/companies/:id"><AuthGate><CompanyProfile /></AuthGate></Route>
-      <Route path="/v2/companies"><AuthGate><Companies /></AuthGate></Route>
+      <Route path="/v2/companies"><AuthGate><CompaniesHub /></AuthGate></Route>
       {/* Lists' tabs (2026-12-07) are named before a list's own page, which keeps /v2/lists/:id. */}
       <Route path="/v2/lists/segments"><AuthGate><ListsHub tab="segments" /></AuthGate></Route>
       <Route path="/v2/lists/auto-enroll"><AuthGate><ListsHub tab="auto-enroll" /></AuthGate></Route>
@@ -690,7 +692,8 @@ function Router() {
           was never registered, so all 39 articles 404'd. */}
       <Route path="/help/articles/:slug"><AuthGate><HelpArticle /></AuthGate></Route>
       <Route path="/tour-builder"><AuthGate><TourBuilder /></AuthGate></Route>
-      <Route path="/mindmaps"><AuthGate><Mindmaps /></AuthGate></Route>
+      {/* A tab of Companies since 2026-12-07; a map's canvas keeps /mindmaps/:id. */}
+      <Route path="/mindmaps"><MovedToTab from="/mindmaps" /></Route>
       <Route path="/mindmaps/:id"><AuthGate><MindmapCanvas /></AuthGate></Route>
       <Route path="/404"><NotFound /></Route>
       <Route><NotFound /></Route>

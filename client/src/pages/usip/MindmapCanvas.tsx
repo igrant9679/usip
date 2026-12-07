@@ -482,7 +482,7 @@ export default function MindmapCanvas() {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-3">
         <QueryError what="this mind map" message={canvasQuery.error.message} onRetry={() => { void canvasQuery.refetch(); }} />
-        <Link href="/mindmaps" className="text-sm underline text-muted-foreground">Back to mind maps</Link>
+        <Link href="/v2/companies/mindmaps" className="text-sm underline text-muted-foreground">Back to mind maps</Link>
       </div>
     );
   }
@@ -494,7 +494,7 @@ export default function MindmapCanvas() {
       {/* Top bar */}
       <div className="flex items-center justify-between px-4 py-2 border-b bg-background shrink-0 gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <Link href="/mindmaps">
+          <Link href="/v2/companies/mindmaps">
             <Button aria-label="Back" variant="ghost" size="icon" className="size-8">
               <ArrowLeft className="size-4" />
             </Button>
