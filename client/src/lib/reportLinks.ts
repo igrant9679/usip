@@ -5,9 +5,9 @@
 
 /** /reports?report=<saved id> or /reports?report=preset:<key>. */
 export function reportHref(r: { id?: number | null; preset?: string | null }): string {
-  if (r.id) return `/reports?report=${r.id}`;
-  if (r.preset) return `/reports?report=preset:${encodeURIComponent(r.preset)}`;
-  return "/reports";
+  if (r.id) return `/v2/analytics/reports?report=${r.id}`;
+  if (r.preset) return `/v2/analytics/reports?report=preset:${encodeURIComponent(r.preset)}`;
+  return "/v2/analytics/reports";
 }
 
 type Scheduled = {

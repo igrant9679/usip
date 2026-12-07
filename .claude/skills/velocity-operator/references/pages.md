@@ -72,19 +72,22 @@ Saved rule-based audiences that stay current (match all/any, rules over person a
 
 ## Capture
 
-### ★ Leads — `/leads`
+### ★ Inbound — `/v2/inbound`
+One page with tabs since layout step 4 (2026-12-06): Leads, Website visitors, Forms, and for admins Landing pages and Chat agents. It is the module's one sidebar row. Each tab is at `/v2/inbound/ID`; the old addresses (`/leads`, `/v2/website-visitors`, `/v2/forms`, `/v2/landing-pages`, `/v2/chat`) redirect to their tabs with the query kept. A lead's own page keeps `/leads/:id`.
+
+### Leads — `/v2/inbound/leads` (the first tab)
 Inbound and engaged people awaiting qualification. Score 0–100 (Lead Scoring), owner (Lead Routing), status new → working → qualified/unqualified → converted. **Convert** creates Account + Contact + Opportunity in one step. AI Pipeline nightly batch drafts outreach for leads above the score threshold.
 
-### ★ Website visitors — `/v2/website-visitors`
+### Website visitors — `/v2/inbound/website-visitors`
 Companies and known contacts identified on your site, with intent (high = pricing/demo pages). High-intent known visitors create tasks. Anonymous identification needs a paid provider and is not on.
 
-### ★ Forms — `/v2/forms`
+### Forms — `/v2/inbound/forms`
 Embeddable lead-capture forms; each submission creates a lead (auto-create) and routes it (auto-route). Submissions tab per form. The webform bridge can feed the CRM funnel directly.
 
-### ★ [admin] Landing pages — `/v2/landing-pages`
+### [admin] Landing pages — `/v2/inbound/landing-pages`
 Hosted pages at `/l/your-slug` with headline, sections, a capture form, optional booking CTA and the chat bubble. Submissions create leads. Publish/unpublish per page.
 
-### ★ [admin] Chat agents — `/v2/chat`
+### [admin] Chat agents — `/v2/inbound/chat-agents`
 Website chat widgets (`/c/your-slug` and hosted pages). Persona, greeting, qualifying questions with weights, qualify threshold, knowledge base ("What it knows" — the only facts it may state), booking user, mode Off/Approve/Auto, follow-up mode for visitors who left an email and did not book. Sessions list with transcript, score, intent, outcome. The only meeting source that sends nothing.
 
 ---
@@ -127,13 +130,13 @@ Renamed from Social on 2026-12-06 (the page was headed LinkedIn Network). Linked
 ## Close
 
 ### ★ Meetings — `/v2/meetings`
-Strip: Meetings · My Calendar. Proposed (AI candidate times to confirm), invited, scheduled, completed, no-show, cancelled. Confirm AI proposals here; a proposal whose offered times all passed shows **Regenerate** (fresh future times + fresh invite, same row), "Regenerate expired" does the backlog in one click, and the autopilot sweeps stale proposals automatically each tick (all 2026-09-20). Reminders send 1–24h before; a no-show creates a re-book task. Your booking link (`/b/your-slug`) is managed here: title, duration, window, **timezone (defaults to UTC — set it)**.
+Tabs: Meetings · Calendar (since layout step 4). Proposed (AI candidate times to confirm), invited, scheduled, completed, no-show, cancelled. Confirm AI proposals here; a proposal whose offered times all passed shows **Regenerate** (fresh future times + fresh invite, same row), "Regenerate expired" does the backlog in one click, and the autopilot sweeps stale proposals automatically each tick (all 2026-09-20). Reminders send 1–24h before; a no-show creates a re-book task. Your booking link (`/b/your-slug`) is managed here: title, duration, window, **timezone (defaults to UTC — set it)**.
 
-### My Calendar — `/calendar`
-On the Meetings strip; off the rail since 2026-12-06. Your schedule synced from your calendar provider (Microsoft 365 via Connected Accounts). Meetings the AI booked appear here. Prep notes live on the Meeting record, not the calendar event.
+### Calendar — `/v2/meetings/calendar`
+The Calendar tab of Meetings since layout step 4 (it was My Calendar, `/calendar`, which redirects). Your schedule synced from your calendar provider (Microsoft 365 via Connected Accounts). Meetings the AI booked appear here. Prep notes live on the Meeting record, not the calendar event.
 
 ### ★ Pipeline — `/pipeline` (the one deal board)
-Every opportunity by stage (2026-11-08, audit U13: the separate Deals board was folded in here and redirects, `#alerts` included). Drag between stages or use a card's **Move** menu; a move to a lost stage asks why. Filter by **Owner** and **Close date** (`?owner=`, `?close=`: passed, this month, this fiscal quarter, next 90 days, none); won and lost columns fold away, and **Show more** pages past their latest 50. Header: pipeline switcher, **Deal Autopilot** dial (Approve proposes next steps as draft tasks; Auto writes next step + win-prob onto the deal and opens follow-up tasks), **Analyze with AI** (asks first: up to 15 AI calls), **Export CSV**, **New opportunity**. **Pipeline Alerts** strip (`#alerts`): stale, low probability, no champion, slipped close date. The **Forecast** tab gives weighted projections by stage with AI commentary you can *generate*.
+Every opportunity by stage (2026-11-08, audit U13: the separate Deals board was folded in here and redirects, `#alerts` included). Drag between stages or use a card's **Move** menu; a move to a lost stage asks why. Filter by **Owner** and **Close date** (`?owner=`, `?close=`: passed, this month, this fiscal quarter, next 90 days, none); won and lost columns fold away, and **Show more** pages past their latest 50. Header: pipeline switcher, **Deal Autopilot** dial (Approve proposes next steps as draft tasks; Auto writes next step + win-prob onto the deal and opens follow-up tasks), **Analyze with AI** (asks first: up to 15 AI calls), **Export CSV**, **New opportunity**. **Pipeline Alerts** strip (`#alerts`): stale, low probability, no champion, slipped close date. The **Forecast** view gives weighted projections by stage with AI commentary you can *generate*. Strip: Pipeline · Forecast (the forecast call, `/forecast`).
 
 ### ★ Proposals — `/proposals`
 Client-facing proposals with sections, milestones, budget, requirements, a portal share link, an e-signature record on accept, Decline and Request changes on the portal, portal view counts, expiry with extension requests, score snapshots. Link to an opportunity. The **Pricing** tab is the quote: line items from the Products catalog, totals, discounts, notes and terms, saved as a new version on every change (earlier versions stay viewable), with the quote PDF and AI pricing advice; saving can set the deal's value after asking. The separate Quotes page was retired into it on 2026-11-07 and its old path now redirects to Proposals.
@@ -168,22 +171,22 @@ What the workspace knows about the markets it sells into. This is the "who THEY 
 - Research never crosses workspaces.
 
 ### ★ Analytics — `/v2/analytics`
-Its strip: Analytics · Reports · Dashboards · Forecast · Quota Management · Campaign results · Email analytics. The one cross-channel funnel: Sourced → Contacted → Replied → Meetings booked → Closed won, all five bands counting DISTINCT prospect_queue people (`are.metrics.revenueFunnel`), all time and across every campaign — the scope is printed under the heading. No filters and no date selector: a second scope is what made the old bands measure different populations. Beside it: pipeline by stage, win/loss (90 days, labelled), outreach performance ("Emails transmitted" = every email_log row, split out from the funnel's Contacted on purpose), top reps, and a LinkedIn/social funnel when there is social activity.
+Tabs since layout step 4: Overview · Campaign results · Email · Reports · Dashboards · Quota, each at `/v2/analytics/ID` (overview is `/v2/analytics`); the old addresses redirect to their tabs. Overview is the one cross-channel funnel: Sourced → Contacted → Replied → Meetings booked → Closed won, all five bands counting DISTINCT prospect_queue people (`are.metrics.revenueFunnel`), all time and across every campaign — the scope is printed under the heading. No filters and no date selector: a second scope is what made the old bands measure different populations. Beside it: pipeline by stage, win/loss (90 days, labelled), outreach performance ("Emails transmitted" = every email_log row, split out from the funnel's Contacted on purpose), top reps, and a LinkedIn/social funnel when there is social activity.
 
-### Reports — `/reports`
+### Reports — `/v2/analytics/reports`
 Row-level report builder over any object (columns, filters, group by, sort), CSV export, saved reports, schedules (daily/weekly/monthly email to recipients), presets.
 
-### Dashboards — `/dashboards`
+### Dashboards — `/v2/analytics/dashboards`
 Custom CRM metric boards with widgets. A filter bar above the widgets narrows them: date presets (Today, Last 7/30/90 days, Year to date, All time) or a custom range, Owner, Stage and lead Source; not saved with the dashboard. **Schedule** emails a dashboard daily, weekly or monthly. Strip: the Analytics strip, which includes **Quota Management** (`/quota`: per-rep revenue, deal and activity targets with attainment; managers set them).
 
-### Email analytics — `/email-analytics`
+### Email — `/v2/analytics/email`
 Opens, clicks, replies, bounces by send — drafts and CRM sends only; campaign sends are in Analytics and Campaign results.
 
-### Campaign results — `/are/performance`
-Headed **Campaign results** since 2026-12-06 (it was What's Working, and Engine Performance in the registry); on the Analytics strip and the campaign strip. What the engine sent, booked and learned: reply and meeting rates by step, by source, by A/B variant; promoted winners; optimisation proposals and their attribution verdicts. Filters (2026-11-07): **Campaign** (archived ones included) and **Dates** (All time, Last 7/30/90 days, Custom range), in the workspace's days; **Export CSV**. Sequence email is shown apart and takes the dates only.
+### Campaign results — `/v2/analytics/campaign-results`
+Headed **Campaign results** since 2026-12-06 (it was What's Working, and Engine Performance in the registry); a tab of Analytics and a link on the campaign strip. What the engine sent, booked and learned: reply and meeting rates by step, by source, by A/B variant; promoted winners; optimisation proposals and their attribution verdicts. Filters (2026-11-07): **Campaign** (archived ones included) and **Dates** (All time, Last 7/30/90 days, Custom range), in the workspace's days; **Export CSV**. Sequence email is shown apart and takes the dates only.
 
 ### Forecast — `/forecast`
-One fiscal period at a time (This quarter, Next quarter, This year; the fiscal year start and currency are set in Settings → Workspace overview): Closed, Commit, Best case, Pipeline, Omitted and No close date. Each open deal's category is set by its owner (or left on its win %: Commit at 90%+, Best case at 50%+); a manager can override, and the row says who, when and from what. **Quota pacing** compares closed and Commit with the targets on `/quota`. Reps see their own deals, managers the team. The weighted forecast with AI commentary is the Forecast view of Pipeline.
+On the Pipeline strip since layout step 4 (it was on the Analytics strip). One fiscal period at a time (This quarter, Next quarter, This year; the fiscal year start and currency are set in Settings → Workspace overview): Closed, Commit, Best case, Pipeline, Omitted and No close date. Each open deal's category is set by its owner (or left on its win %: Commit at 90%+, Best case at 50%+); a manager can override, and the row says who, when and from what. **Quota pacing** compares closed and Commit with the targets on `/quota`. Reps see their own deals, managers the team. The weighted forecast with AI commentary is the Forecast view of Pipeline.
 
 ### Mindmaps — `/mindmaps`
 Freeform planning canvases and account maps.

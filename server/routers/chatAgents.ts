@@ -325,7 +325,7 @@ export const chatAgentsRouter = router({
   /**
    * Resolve a transcript deep link to the agent + session it points at.
    *
-   * Every handoff task description carries `/v2/chat?session=<token>`; without
+   * Every handoff task description carries `/v2/inbound/chat-agents?session=<token>`; without
    * this the rep who opens that task lands on the builder with no agent selected
    * and no way to find the conversation they were handed.
    */
@@ -990,7 +990,7 @@ async function handoffToRep(
     await db.insert(tasks).values({
       workspaceId: agent.workspaceId,
       title: `${copy.title(who)}`.slice(0, 240),
-      description: `${summary ?? "Website chat."}\n\n${reachable}\nCompany: ${visitor.company ?? "—"}\nTranscript: ${appUrl(`/v2/chat?session=${token}`)}`,
+      description: `${summary ?? "Website chat."}\n\n${reachable}\nCompany: ${visitor.company ?? "—"}\nTranscript: ${appUrl(`/v2/inbound/chat-agents?session=${token}`)}`,
       type: "follow_up",
       priority: "high",
       status: "open",

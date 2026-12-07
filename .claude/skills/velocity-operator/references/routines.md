@@ -52,7 +52,7 @@ Contents: Daily (by role) · Weekly · Monthly · Quarterly · Repeatable proces
 
 ## Weekly (30–60 min, same day each week)
 
-1. **Engine Performance** (`/are/performance`) and each active campaign's **Step performance**: which steps and variants get opens and replies; kill or rewrite losers; promote winners (A/B tab). Retiring a whole angle is a human call; the optimisation dial only tunes within limits.
+1. **Campaign results** (`/v2/analytics/campaign-results`) and each active campaign's **Step performance**: which steps and variants get opens and replies; kill or rewrite losers; promote winners (A/B tab). Retiring a whole angle is a human call; the optimisation dial only tunes within limits.
 2. **Campaign health** (`/are/campaigns`): per campaign — working count vs target, enrichment backlog, sequence quality spread (open two low-twenties sequences and read them), rejections for false negatives (restore real fits), sources still what you intend, daily cap sane, status as expected (nothing "active" that should be paused).
 3. **Sequences** (`/v2/sequences`): enrollment counts, stuck steps, drafts sitting in Email Drafts.
 4. **Inbox → Replies**: classification quality — mark anything misclassified; if "needs classify" grows, the classifier is starved or the mailbox is disconnected.

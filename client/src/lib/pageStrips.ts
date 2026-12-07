@@ -9,23 +9,16 @@
  * click from the rail. Each strip renders on EVERY page it names
  * (server/layoutStep1.test.ts pins that), and each label is the label the
  * page has in lib/toolRegistry.
+ *
+ * Step 4 turned the Analytics and Meetings strips into tabs (ModuleHub), and
+ * gave Pipeline a strip to the forecast call, which stays with the deals.
  */
 export type StripItem = { href: string; label: string; title?: string };
 
-/** One Analytics: the strip step 4 turns into tabs. */
-export const ANALYTICS_STRIP: StripItem[] = [
-  { href: "/v2/analytics", label: "Analytics", title: "The one funnel: outreach and pipeline" },
-  { href: "/reports", label: "Reports", title: "Row-level reports over any object, exportable" },
-  { href: "/dashboards", label: "Dashboards", title: "Your own CRM metric dashboards" },
-  { href: "/forecast", label: "Forecast", title: "Projected revenue by fiscal quarter" },
-  { href: "/quota", label: "Quota Management", title: "Set and track per-rep quotas" },
-  { href: "/are/performance", label: "Campaign results", title: "What the campaigns sent, booked and learned" },
-  { href: "/email-analytics", label: "Email analytics", title: "Opens, clicks, replies and bounces per send" },
-];
-
-export const MEETINGS_STRIP: StripItem[] = [
-  { href: "/v2/meetings", label: "Meetings", title: "Booked and proposed meetings" },
-  { href: "/calendar", label: "My Calendar", title: "Your schedule, synced with your calendar provider" },
+/** The forecast call stays with the deals (layout step 4, owner 2026-12-06). */
+export const PIPELINE_STRIP: StripItem[] = [
+  { href: "/pipeline", label: "Pipeline", title: "Every deal by stage, with the weighted forecast" },
+  { href: "/forecast", label: "Forecast", title: "The forecast call by fiscal quarter, per rep" },
 ];
 
 export const PROPOSALS_STRIP: StripItem[] = [
@@ -51,14 +44,8 @@ export const AUTOPILOTS_STRIP: StripItem[] = [
 
 /** Which page renders which strip — the test walks this. */
 export const STRIP_PAGES: Record<string, { strip: StripItem[]; name: string }> = {
-  "pages/usip/AnalyticsV2.tsx": { strip: ANALYTICS_STRIP, name: "ANALYTICS_STRIP" },
-  "pages/usip/Reports.tsx": { strip: ANALYTICS_STRIP, name: "ANALYTICS_STRIP" },
-  "pages/usip/Dashboards.tsx": { strip: ANALYTICS_STRIP, name: "ANALYTICS_STRIP" },
-  "pages/usip/Forecast.tsx": { strip: ANALYTICS_STRIP, name: "ANALYTICS_STRIP" },
-  "pages/usip/Quota.tsx": { strip: ANALYTICS_STRIP, name: "ANALYTICS_STRIP" },
-  "pages/usip/EmailAnalytics.tsx": { strip: ANALYTICS_STRIP, name: "ANALYTICS_STRIP" },
-  "pages/usip/MeetingsV2.tsx": { strip: MEETINGS_STRIP, name: "MEETINGS_STRIP" },
-  "pages/usip/Calendar.tsx": { strip: MEETINGS_STRIP, name: "MEETINGS_STRIP" },
+  "pages/usip/Pipeline.tsx": { strip: PIPELINE_STRIP, name: "PIPELINE_STRIP" },
+  "pages/usip/Forecast.tsx": { strip: PIPELINE_STRIP, name: "PIPELINE_STRIP" },
   "pages/usip/Proposals.tsx": { strip: PROPOSALS_STRIP, name: "PROPOSALS_STRIP" },
   "pages/usip/Products.tsx": { strip: PROPOSALS_STRIP, name: "PROPOSALS_STRIP" },
   "pages/usip/Customers.tsx": { strip: CUSTOMERS_STRIP, name: "CUSTOMERS_STRIP" },

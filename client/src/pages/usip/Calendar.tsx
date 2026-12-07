@@ -12,8 +12,7 @@ import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import listPlugin from "@fullcalendar/list";
-import { MEETINGS_STRIP } from "@/lib/pageStrips";
-import { Shell, PageHeader, SubNav } from "@/components/usip/Shell";
+import { Shell, PageHeader } from "@/components/usip/Shell";
 import { NoCalendarConnected } from "@/components/usip/NoCalendarConnected";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -575,7 +574,6 @@ export default function CalendarPage() {
       <PageHeader title="My Calendar" description="Schedule and manage meetings, calls, and follow-ups across your entire pipeline. Connect Microsoft 365 / Outlook on Connected Accounts, or an Apple or CalDAV calendar here, to see and create calendar events." pageKey="calendar" 
         icon={<CalendarDays className="size-5" />}
       />
-      <SubNav items={MEETINGS_STRIP} />
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
       <div className="h-[calc(100vh-8.5rem)] flex overflow-hidden">

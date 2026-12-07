@@ -1183,7 +1183,8 @@ export function QueryError({ message, onRetry, what, compact }: { message?: stri
  *  section you're in while keeping a clear active/inactive hierarchy. Hover
  *  is tracked locally so the tint can deepen on the dynamic accent colour
  *  (which can't be expressed with a static Tailwind hover class). */
-function SubNavPill({ href, label, title, active, accent }: { href: string; label: string; title?: string; active: boolean; accent: string }) {
+/** One pill of a strip; ModuleHub draws its tabs with it too (layout step 4). */
+export function SubNavPill({ href, label, title, active, accent }: { href: string; label: string; title?: string; active: boolean; accent: string }) {
   const [hover, setHover] = useState(false);
   const bg = active ? `${accent}30` : hover ? `${accent}1f` : `${accent}12`;
   const border = active ? accent : hover ? `${accent}66` : `${accent}3a`;

@@ -29,7 +29,8 @@ describe("the rail is five modules between the daily links and Settings", () => 
     expect(rail("Daily")).toEqual(["Home", "Inbox", "Tasks"]);
     // Layout step 2 (2026-12-06) folded Find prospects into People's Net new tab.
     expect(rail("Find")).toEqual(["People", "Companies", "Lists", "Data tools"]);
-    expect(rail("Capture")).toEqual(["Leads", "Website visitors", "Forms", "Landing pages", "Chat agents"]);
+    // Layout step 4 (2026-12-06) made the five Capture rows one Inbound page with tabs.
+    expect(rail("Capture")).toEqual(["Inbound"]);
     expect(rail("Engage")).toEqual(["Campaigns", "Sequences", "Emails", "Calls", "LinkedIn"]);
     expect(rail("Close")).toEqual(["Meetings", "Pipeline", "Proposals", "Customers"]);
     expect(rail("Automate and measure")).toEqual(["Autopilots", "Research", "Analytics"]);
@@ -87,7 +88,7 @@ describe("All Tools is one card per page", () => {
   });
 
   it("pages that had no card have one", () => {
-    for (const href of ["/are/approvals", "/are/settings", "/v2/settings/pipelines", "/v2/settings/territories", "/quota", "/v2/settings/scim", "/v2/settings/notifications"]) {
+    for (const href of ["/are/approvals", "/are/settings", "/v2/settings/pipelines", "/v2/settings/territories", "/v2/analytics/quota", "/v2/settings/scim", "/v2/settings/notifications"]) {
       expect(byHref.has(href), href).toBe(true);
     }
   });
@@ -123,7 +124,7 @@ describe("nothing that left the rail is more than one click from it", () => {
   });
 
   it("every page that left the rail is a tab of a rail page, or on a strip, or in Settings and help", () => {
-    const left = ["/v2/home?view=pipeline", "/v2/ai-assistant", "/calendar", "/are", "/v2/settings/linkedin-limits", "/reports", "/dashboards", "/are/performance", "/forecast"];
+    const left = ["/v2/home?view=pipeline", "/v2/ai-assistant", "/v2/meetings/calendar", "/are", "/v2/settings/linkedin-limits", "/v2/analytics/reports", "/v2/analytics/dashboards", "/v2/analytics/campaign-results", "/forecast", "/v2/inbound/leads", "/v2/inbound/forms"];
     const stripped = new Set(Object.values(STRIP_PAGES).flatMap(({ strip }) => strip.map((i) => i.href)));
     for (const href of left) {
       const t = byHref.get(href)!;

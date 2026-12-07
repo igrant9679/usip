@@ -55,7 +55,7 @@ describe("People and Leads stay two lists, and each says which it is", () => {
     const people = read("client/src/pages/usip/People.tsx");
     const purpose = people.slice(people.indexOf('data-testid="people-purpose"'), people.indexOf("</p>", people.indexOf('data-testid="people-purpose"')));
     expect(purpose).toContain("Every person you have imported or sourced: the database outreach draws on.");
-    expect(purpose).toContain('setLocation("/leads")');
+    expect(purpose).toContain('setLocation("/v2/inbound/leads")');
     expect(TOOLS.find((t) => t.href === "/v2/people")?.description).toMatch(/Inbound enquiries are Leads/);
     expect(NAV_HELP["/v2/people"]?.body).toMatch(/Leads/);
   });
@@ -63,7 +63,7 @@ describe("People and Leads stay two lists, and each says which it is", () => {
     const leads = read("client/src/pages/usip/Leads.tsx");
     expect(leads).toContain('<PageHeader title="Leads" description="Inbound enquiries (chat, booking pages, forms) waiting to be qualified;');
     expect(leads).toContain("Every person you have imported or sourced is in People, the person database.");
-    expect(TOOLS.find((t) => t.href === "/leads")?.description).toMatch(/Not the person database: that is People/);
-    expect(NAV_HELP["/leads"]?.body).toMatch(/Not the person database/);
+    expect(TOOLS.find((t) => t.href === "/v2/inbound/leads")?.description).toMatch(/Not the person database: that is People/);
+    expect(NAV_HELP["/v2/inbound/leads"]?.body).toMatch(/Not the person database/);
   });
 });

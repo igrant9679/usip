@@ -37,6 +37,8 @@ const hubLinkRows = Array.from(hubSource.matchAll(/\{ id: "[a-z-]+", label: "([^
 function hrefResolves(href: string): boolean {
   // "/v2/settings/ID" in the digest is the pattern; a named section must be a real one.
   if (href === "/v2/settings/") return true;
+  // Layout step 4: "/v2/analytics/ID" and "/v2/inbound/ID" are the tab patterns.
+  if (href === "/v2/analytics/" || href === "/v2/inbound/") return true;
   if (href.startsWith("/v2/settings/") && hubSections.some((s) => s.id === href.slice("/v2/settings/".length))) return true;
   if (registryHrefs.has(href)) return true;
   const base = href.split("?")[0].split("#")[0];

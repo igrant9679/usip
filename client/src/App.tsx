@@ -23,6 +23,7 @@ import { initialAuthMode, returnPathFor } from "@/lib/authRedirect";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { lazyChunk } from "@/lib/lazyChunk";
 import { SETTINGS_HOME, movedSettingsUrl } from "@/lib/settingsRoutes";
+import { movedModuleUrl } from "@/lib/moduleRoutes";
 
 /*
  * Every page is its own chunk, loaded when its route first renders (audit
@@ -34,23 +35,17 @@ const ContactRedirect = lazyChunk(() => import("@/pages/usip/ContactRedirect"));
 const Customers = lazyChunk(() => import("@/pages/usip/Customers"));
 // Retired (U33, 2026-11-08): the Pipeline view of Home now; kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
 const Dashboard = lazyChunk(() => import("@/pages/usip/Dashboard"));
-const Dashboards = lazyChunk(() => import("@/pages/usip/Dashboards"));
-const Reports = lazyChunk(() => import("@/pages/usip/Reports"));
-const EmailAnalytics = lazyChunk(() => import("@/pages/usip/EmailAnalytics"));
 // Retired (F25, 2026-11-07): kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
 const Inbox = lazyChunk(() => import("@/pages/usip/Inbox"));
 // Retired (F25, 2026-11-07): kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
 const Mailbox = lazyChunk(() => import("@/pages/usip/Mailbox"));
 // The one reply workspace (F25): the four pages above and below are its tabs.
 const InboxWorkspace = lazyChunk(() => import("@/pages/usip/InboxWorkspace"));
-const CalendarPage = lazyChunk(() => import("@/pages/usip/Calendar"));
-const Leads = lazyChunk(() => import("@/pages/usip/Leads"));
 const People = lazyChunk(() => import("@/pages/usip/People"));
 const Companies = lazyChunk(() => import("@/pages/usip/Companies"));
 const CompanyProfile = lazyChunk(() => import("@/pages/usip/CompanyProfile"));
 const AIAssistant = lazyChunk(() => import("@/pages/usip/AIAssistant"));
 const Calls = lazyChunk(() => import("@/pages/usip/Calls"));
-const WebsiteVisitors = lazyChunk(() => import("@/pages/usip/WebsiteVisitors"));
 const Lists = lazyChunk(() => import("@/pages/usip/Lists"));
 const ListDetail = lazyChunk(() => import("@/pages/usip/ListDetail"));
 const DataEnrichment = lazyChunk(() => import("@/pages/usip/DataEnrichment"));
@@ -63,6 +58,10 @@ const ProspectDetail = lazyChunk(() => import("@/pages/usip/ProspectDetail"));
 const LeadDetail = lazyChunk(() => import("@/pages/usip/LeadDetail"));
 const OpportunityDetail = lazyChunk(() => import("@/pages/usip/OpportunityDetail"));
 const Forecast = lazyChunk(() => import("@/pages/usip/Forecast"));
+// Layout step 4: Analytics, Inbound and Meetings are pages with tabs.
+const AnalyticsHub = lazyChunk(() => import("@/pages/usip/AnalyticsHub"));
+const InboundHub = lazyChunk(() => import("@/pages/usip/InboundHub"));
+const MeetingsHub = lazyChunk(() => import("@/pages/usip/MeetingsHub"));
 const FindProspects = lazyChunk(() => import("@/pages/usip/FindProspects"));
 const Pipeline = lazyChunk(() => import("@/pages/usip/Pipeline"));
 const Products = lazyChunk(() => import("@/pages/usip/Products"));
@@ -79,17 +78,14 @@ const Social = lazyChunk(() => import("@/pages/usip/Social"));
 // Retired (R72, X6.3, 2026-11-08): kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
 const Tasks = lazyChunk(() => import("@/pages/usip/Tasks"));
 const TasksV2 = lazyChunk(() => import("@/pages/usip/TasksV2"));
-const MeetingsV2 = lazyChunk(() => import("@/pages/usip/MeetingsV2"));
 // Retired (F25, 2026-11-07): kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
 const ConversationsV2 = lazyChunk(() => import("@/pages/usip/ConversationsV2"));
 // Retired (U13, 2026-11-08): kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
 const DealsV2 = lazyChunk(() => import("@/pages/usip/DealsV2"));
 const WorkflowsV2 = lazyChunk(() => import("@/pages/usip/WorkflowsV2"));
-const AnalyticsV2 = lazyChunk(() => import("@/pages/usip/AnalyticsV2"));
 const EmailsV2 = lazyChunk(() => import("@/pages/usip/EmailsV2"));
 const SavedRedirect = lazyChunk(() => import("@/pages/usip/SavedRedirect"));
 const RetiredRedirect = lazyChunk(() => import("@/pages/usip/RetiredRedirect"));
-const FormsV2 = lazyChunk(() => import("@/pages/usip/FormsV2"));
 const PublicForm = lazyChunk(() => import("@/pages/PublicForm"));
 const BookingPage = lazyChunk(() => import("@/pages/BookingPage"));
 const MeetingPickPage = lazyChunk(() => import("@/pages/MeetingPickPage"));
@@ -98,14 +94,11 @@ const LandingPage = lazyChunk(() => import("@/pages/LandingPage"));
 const ResetPassword = lazyChunk(() => import("@/pages/ResetPassword"));
 const ConfirmEmail = lazyChunk(() => import("@/pages/ConfirmEmail"));
 const VerifyEmail = lazyChunk(() => import("@/pages/VerifyEmail"));
-const LandingPages = lazyChunk(() => import("@/pages/usip/LandingPages"));
 const ChatPage = lazyChunk(() => import("@/pages/ChatPage"));
-const ChatAgents = lazyChunk(() => import("@/pages/usip/ChatAgents"));
 const Workflows = lazyChunk(() => import("@/pages/usip/Workflows"));
 // Retired (U14, 2026-11-07): kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
 const SequenceCanvas = lazyChunk(() => import("@/pages/usip/SequenceCanvas"));
 const ResearchPipeline = lazyChunk(() => import("@/pages/usip/ResearchPipeline"));
-const Quota = lazyChunk(() => import("@/pages/usip/Quota"));
 const EmailBuilder = lazyChunk(() => import("@/pages/usip/EmailBuilder"));
 const Snippets = lazyChunk(() => import("@/pages/usip/Snippets"));
 const Personas = lazyChunk(() => import("@/pages/usip/Personas"));
@@ -128,7 +121,6 @@ const Proposals = lazyChunk(() => import("@/pages/usip/Proposals"));
 const ProposalDetail = lazyChunk(() => import("@/pages/usip/ProposalDetail"));
 const ProposalPortal = lazyChunk(() => import("@/pages/ProposalPortal"));
 const AREHub = lazyChunk(() => import("@/pages/usip/AREHub"));
-const AREPerformance = lazyChunk(() => import("@/pages/usip/AREPerformance"));
 const AREIcpAgent = lazyChunk(() => import("@/pages/usip/AREIcpAgent"));
 const ARECampaigns = lazyChunk(() => import("@/pages/usip/ARECampaigns"));
 const ARECampaignDetail = lazyChunk(() => import("@/pages/usip/ARECampaignDetail"));
@@ -458,6 +450,19 @@ function MovedToSettings({ from }: { from: string }) {
   return null;
 }
 
+/**
+ * An old address of a page that is a tab now (layout step 4): Analytics,
+ * Inbound or Meetings. Same contract as MovedToSettings: the query and the
+ * hash come along, and the hub gates sign-in.
+ */
+function MovedToTab({ from }: { from: string }) {
+  const [, navigate] = useLocation();
+  useEffect(() => {
+    navigate(movedModuleUrl(from, window.location.search, window.location.hash) ?? "/", { replace: true });
+  }, [from, navigate]);
+  return null;
+}
+
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) return <PageLoading />;
@@ -506,8 +511,8 @@ function Router() {
       <Route path="/dashboard"><AuthGate><RetiredRedirect from="/dashboard" /></AuthGate></Route>
       <Route path="/inbox"><AuthGate><RetiredRedirect from="/inbox" /></AuthGate></Route>
       <Route path="/mailbox"><AuthGate><RetiredRedirect from="/mailbox" /></AuthGate></Route>
-      <Route path="/calendar"><AuthGate><CalendarPage /></AuthGate></Route>
-      <Route path="/leads"><AuthGate><Leads /></AuthGate></Route>
+      <Route path="/calendar"><MovedToTab from="/calendar" /></Route>
+      <Route path="/leads"><MovedToTab from="/leads" /></Route>
       {/* The Prospects LIST is retired (phase 5 item 2, 2026-10-27): it and
           People both listed prospects.list, and People is the superset. The
           DETAIL page stays — every person deep link, ContactRedirect
@@ -533,7 +538,7 @@ function Router() {
       <Route path="/forecast"><AuthGate><Forecast /></AuthGate></Route>
       <Route path="/sequences"><AuthGate><RetiredRedirect from="/sequences" /></AuthGate></Route>
       <Route path="/sequences/:id/canvas"><AuthGate><RetiredRedirect from="/sequences/:id/canvas" /></AuthGate></Route>
-      <Route path="/email-analytics"><AuthGate><EmailAnalytics /></AuthGate></Route>
+      <Route path="/email-analytics"><MovedToTab from="/email-analytics" /></Route>
       <Route path="/email-suppressions"><MovedToSettings from="/email-suppressions" /></Route>
       <Route path="/sending-accounts"><MovedToSettings from="/sending-accounts" /></Route>
       <Route path="/sender-pools"><MovedToSettings from="/sender-pools" /></Route>
@@ -549,8 +554,8 @@ function Router() {
       {/* One task page (R72, X6.3; 2026-11-08): /tasks folded into /v2/tasks. See lib/retiredRoutes. */}
       <Route path="/tasks"><AuthGate><RetiredRedirect from="/tasks" /></AuthGate></Route>
       <Route path="/workflows"><AuthGate><Workflows /></AuthGate></Route>
-      <Route path="/dashboards"><AuthGate><Dashboards /></AuthGate></Route>
-      <Route path="/reports"><AuthGate><Reports /></AuthGate></Route>
+      <Route path="/dashboards"><MovedToTab from="/dashboards" /></Route>
+      <Route path="/reports"><MovedToTab from="/reports" /></Route>
       {/* "Home 2" was a second home page over workspace.summary; the v2 home
           at /v2/home replaces it (phase 5 item 2, 2026-10-27). */}
       <Route path="/dashboard-home2"><AuthGate><RetiredRedirect from="/dashboard-home2" /></AuthGate></Route>
@@ -566,7 +571,7 @@ function Router() {
       <Route path="/lead-routing"><MovedToSettings from="/lead-routing" /></Route>
       <Route path="/research-pipeline"><AuthGate><ResearchPipeline /></AuthGate></Route>
       <Route path="/pipeline-alerts"><AuthGate><PipelineAlerts /></AuthGate></Route>
-      <Route path="/quota"><AuthGate><Quota /></AuthGate></Route>
+      <Route path="/quota"><MovedToTab from="/quota" /></Route>
       <Route path="/custom-fields"><MovedToSettings from="/custom-fields" /></Route>
       <Route path="/email-builder"><AuthGate><EmailBuilder /></AuthGate></Route>
       <Route path="/email-builder/:id"><AuthGate><EmailBuilder /></AuthGate></Route>
@@ -595,7 +600,7 @@ function Router() {
       <Route path="/proposals"><AuthGate><Proposals /></AuthGate></Route>
       <Route path="/proposals/:id"><AuthGate><ProposalDetail /></AuthGate></Route>
       <Route path="/are"><AuthGate><AREHub /></AuthGate></Route>
-      <Route path="/are/performance"><AuthGate><AREPerformance /></AuthGate></Route>
+      <Route path="/are/performance"><MovedToTab from="/are/performance" /></Route>
       <Route path="/are/icp"><AuthGate><AREIcpAgent /></AuthGate></Route>
       <Route path="/are/campaigns"><AuthGate><ARECampaigns /></AuthGate></Route>
       <Route path="/are/campaigns/:id"><AuthGate><ARECampaignDetail /></AuthGate></Route>
@@ -630,15 +635,16 @@ function Router() {
       <Route path="/v2/emails"><AuthGate><EmailsV2 /></AuthGate></Route>
       <Route path="/v2/calls"><AuthGate><Calls /></AuthGate></Route>
       <Route path="/v2/tasks"><AuthGate><TasksV2 /></AuthGate></Route>
-      <Route path="/v2/meetings"><AuthGate><MeetingsV2 /></AuthGate></Route>
+      <Route path="/v2/meetings/:tab?"><AuthGate><MeetingsHub /></AuthGate></Route>
       <Route path="/v2/conversations"><AuthGate><RetiredRedirect from="/v2/conversations" /></AuthGate></Route>
       <Route path="/v2/inbox"><AuthGate><InboxWorkspace /></AuthGate></Route>
       {/* One deal board (U13, X6.3; 2026-11-08): /v2/deals folded into /pipeline. See lib/retiredRoutes. */}
       <Route path="/v2/deals"><AuthGate><RetiredRedirect from="/v2/deals" /></AuthGate></Route>
       <Route path="/v2/workflows"><AuthGate><WorkflowsV2 /></AuthGate></Route>
-      <Route path="/v2/analytics"><AuthGate><AnalyticsV2 /></AuthGate></Route>
-      <Route path="/v2/website-visitors"><AuthGate><WebsiteVisitors /></AuthGate></Route>
-      <Route path="/v2/forms"><AuthGate><FormsV2 /></AuthGate></Route>
+      <Route path="/v2/analytics/:tab?"><AuthGate><AnalyticsHub /></AuthGate></Route>
+      <Route path="/v2/inbound/:tab?"><AuthGate><InboundHub /></AuthGate></Route>
+      <Route path="/v2/website-visitors"><MovedToTab from="/v2/website-visitors" /></Route>
+      <Route path="/v2/forms"><MovedToTab from="/v2/forms" /></Route>
       <Route path="/f/:publicId"><PublicForm /></Route>
       <Route path="/b/:slug"><BookingPage /></Route>
       {/* A proposal email's time links (2026-10-06): public, books only on Confirm. */}
@@ -654,8 +660,8 @@ function Router() {
       {/* PUBLIC too: a new account's confirmation link (F1) may open where nobody is signed in. */}
       <Route path="/verify-email"><VerifyEmail /></Route>
       <Route path="/c/:slug"><ChatPage /></Route>
-      <Route path="/v2/landing-pages"><AuthGate><LandingPages /></AuthGate></Route>
-      <Route path="/v2/chat"><AuthGate><ChatAgents /></AuthGate></Route>
+      <Route path="/v2/landing-pages"><MovedToTab from="/v2/landing-pages" /></Route>
+      <Route path="/v2/chat"><MovedToTab from="/v2/chat" /></Route>
       {/* Saved People / Companies were Lists filtered by type — folded into Lists (phase 4, 2026-09-02); the type survives the redirect. */}
       <Route path="/v2/saved-people"><AuthGate><SavedRedirect entityType="people" /></AuthGate></Route>
       <Route path="/v2/saved-companies"><AuthGate><SavedRedirect entityType="companies" /></AuthGate></Route>

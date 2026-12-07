@@ -15,8 +15,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
-import { ANALYTICS_STRIP } from "@/lib/pageStrips";
-import { Shell, useAccentColor, SubNav } from "@/components/usip/Shell";
+import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { usePermissions } from "@/hooks/usePermissions";
 import { cn } from "@/lib/utils";
@@ -187,7 +186,7 @@ export default function Reports() {
     setSpec({ object, columns: [], filters: [], limit: 200 });
     setLoadedId(null); setLoadedName(""); setArmed(false);
     // A new report: the address no longer names the one that was open.
-    navigate("/reports", { replace: true });
+    navigate("/v2/analytics/reports", { replace: true });
   };
   const toggleColumn = (key: string) => {
     setSpec((s) => {
@@ -220,7 +219,7 @@ export default function Reports() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reportParam, presets.data, saved.data]);
   const copyLink = () => {
-    const href = loadedId ? reportHref({ id: loadedId }) : reportParam ? `/reports?report=${encodeURIComponent(reportParam)}` : null;
+    const href = loadedId ? reportHref({ id: loadedId }) : reportParam ? `/v2/analytics/reports?report=${encodeURIComponent(reportParam)}` : null;
     if (!href) return;
     void navigator.clipboard?.writeText(window.location.origin + href).then(() => toast.success("Link copied"), () => toast.error("Couldn't copy the link"));
   };
@@ -261,7 +260,6 @@ export default function Reports() {
             <Play className="size-3.5" /> Run
           </Button>
         </div>
-        <SubNav items={ANALYTICS_STRIP} />
 
         <div className="flex-1 min-h-0 flex">
           {/* ── builder panel ── */}

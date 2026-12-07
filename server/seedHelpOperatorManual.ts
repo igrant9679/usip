@@ -51,7 +51,7 @@ Each is an independent engine. You do not need all five, and most teams should s
 
 | Engine | Where | Sends anything? | Best for |
 |---|---|---|---|
-| Website chat agent | Capture → Chat agents | No | Inbound visitors, zero deliverability risk |
+| Website chat agent | Inbound → Chat agents | No | Inbound visitors, zero deliverability risk |
 | Booking links | Close → Meetings (/b/your-slug) | No | Anyone you are already talking to |
 | Sequences | Engage → Sequences | Yes, fixed steps | People you already have |
 | Revenue Engine campaigns | Engage → Campaigns | Yes, written per person | Net-new outbound at scale |
@@ -73,7 +73,7 @@ Approve is not a half-measure. It is a dry run on your real data. Learn on Appro
 
 ## 4. Separate the who from the deal
 
-A name enters as a **Person** (Find → People). When it engages it becomes a **Lead** (Capture → Leads). Converting a lead creates an **Account** (company), a **Contact** (person on that account) and an **Opportunity** (the deal) in one step. Accounts and Contacts persist for years; only the Opportunity travels the pipeline and closes Won or Lost. Won turns the account into a **Customer** with health, renewals and QBRs.
+A name enters as a **Person** (Find → People). When it engages it becomes a **Lead** (Inbound → Leads). Converting a lead creates an **Account** (company), a **Contact** (person on that account) and an **Opportunity** (the deal) in one step. Accounts and Contacts persist for years; only the Opportunity travels the pipeline and closes Won or Lost. Won turns the account into a **Customer** with health, renewals and QBRs.
 
 ## 5. Three things get called "sequences"
 
@@ -129,9 +129,9 @@ When someone says "add them to the sequence", ask which page they mean.
 
 ## Capture
 
-**Leads** (/leads) — inbound and engaged people awaiting qualification: score, owner, status new → working → qualified or unqualified → converted. **Convert** creates the account, contact and opportunity together.
+**Leads** (/v2/inbound/leads, the first tab of **Inbound**) — inbound and engaged people awaiting qualification: score, owner, status new → working → qualified or unqualified → converted. **Convert** creates the account, contact and opportunity together.
 
-**Website visitors** (/v2/website-visitors) — visits to your site and the pages that show intent (pricing and demo pages are high); it does not identify companies, and it names a visitor only when they came through a link to your site in a Velocity email, which carries a signed id for the person it went to (while click tracking is on). **Forms** (/v2/forms) — embeddable capture forms; submissions create and route leads. **Landing pages** (/v2/landing-pages, admin) — hosted pages at /l/your-slug with a capture form, optional booking button and the chat bubble. **Chat agents** (/v2/chat, admin) — the website chat widget: persona, greeting, qualifying questions, what it knows, booking user, its own Off / Approve / Auto dial, and a follow-up dial for visitors who left an email without booking.
+**Website visitors** (/v2/inbound/website-visitors) — visits to your site and the pages that show intent (pricing and demo pages are high); it does not identify companies, and it names a visitor only when they came through a link to your site in a Velocity email, which carries a signed id for the person it went to (while click tracking is on). **Forms** (/v2/forms) — embeddable capture forms; submissions create and route leads. **Landing pages** (/v2/landing-pages, admin) — hosted pages at /l/your-slug with a capture form, optional booking button and the chat bubble. **Chat agents** (/v2/chat, admin) — the website chat widget: persona, greeting, qualifying questions, what it knows, booking user, its own Off / Approve / Auto dial, and a follow-up dial for visitors who left an email without booking.
 
 ## Engage
 
@@ -151,7 +151,7 @@ When someone says "add them to the sequence", ask which page they mean.
 
 ## Close
 
-**Meetings** (/v2/meetings) — proposed, invited, scheduled, completed, no-show. Confirm AI proposals here; a proposal whose offered times have all passed shows a **Regenerate** button (fresh future times, fresh invite — also swept automatically each autopilot tick, and "Regenerate outdated" does the whole queue, 10 per click). Offered times start between 9:00 and 16:00 in the workspace time zone; a proposal holding any time outside that window counts as outdated too. Your **booking link** lives here: set its timezone (it defaults to UTC). **My Calendar** (/calendar, on the Meetings strip) — your schedule synced from your calendar provider, including meetings the AI booked.
+**Meetings** (/v2/meetings; its **Calendar** tab is your synced calendar) — proposed, invited, scheduled, completed, no-show. Confirm AI proposals here; a proposal whose offered times have all passed shows a **Regenerate** button (fresh future times, fresh invite — also swept automatically each autopilot tick, and "Regenerate outdated" does the whole queue, 10 per click). Offered times start between 9:00 and 16:00 in the workspace time zone; a proposal holding any time outside that window counts as outdated too. Your **booking link** lives here: set its timezone (it defaults to UTC). **My Calendar** (/calendar, on the Meetings strip) — your schedule synced from your calendar provider, including meetings the AI booked.
 
 **Pipeline** (/pipeline) — the one deal board: every opportunity by stage with value, win probability and next step. Drag a deal or use its **Move** menu (a move to a lost stage asks why); filter by **Owner** and **Close date**; fold the won and lost columns, and **Show more** pages past their latest 50. The **Deal Autopilot** dial (Off, Approve, Autonomous) and **Analyze with AI** sit in the header; the **Pipeline Alerts** strip lists stale, low-probability, no-champion and slipped deals.
 
@@ -167,7 +167,7 @@ The **Forecast** tab beside the board gives the weighted forecast with AI commen
 
 **Research** (/research) — the markets you sell into and the sectors inside them: buyers and pains, targeting and never-target words, messaging, market facts and sources, each with version history. Managers and admins edit; only this workspace sees it. Its tabs are **Personas** (/personas) and **ICP Agent** (/are/icp). See [Research: markets, sectors and personas](/help/articles/research-markets-sectors).
 
-**Analytics** (/v2/analytics) is the one cross-channel funnel, with **Reports**, **Dashboards**, **Forecast**, **Quota Management**, **Campaign results** and **Email analytics** on its strip: five bands over ONE population — the people the engine sourced — all time, every campaign, stated on the page. A campaign's Step performance tab answers a narrower question (one campaign's journeys, step by step) and is not expected to match band for band. **Reports** (/reports) is the row-level builder with schedules. **Dashboards** (/dashboards) hold custom boards, with a filter bar for date range, owner, stage and source. **Campaign results** (/are/performance; called Engine Performance and What's Working until December 2026) shows what the engine sent, booked and learned, filtered by campaign and dates, with a CSV export. **Forecast** (/forecast) shows Closed, Commit, Best case and Pipeline for this quarter, next quarter or this year, on the workspace's fiscal quarters, with quota pacing; the Quota page holds the targets. **Mindmaps** (/mindmaps) are freeform planning canvases. **Email analytics** (/email-analytics) shows sends, opens, clicks, replies and bounces, with sequence, CRM and AI-draft email and Revenue Engine campaign email counted apart, reply rates from matched replies only, and the same numbers as the Emails page. Campaign links are not click-tracked, so a campaign's clicks show as site visits from its links.
+**Analytics** (/v2/analytics) is one page with tabs: **Overview**, **Campaign results**, **Email**, **Reports**, **Dashboards** and **Quota**. Overview is the one cross-channel funnel: five bands over ONE population — the people the engine sourced — all time, every campaign, stated on the page. A campaign's Step performance tab answers a narrower question (one campaign's journeys, step by step) and is not expected to match band for band. **Reports** (/reports) is the row-level builder with schedules. **Dashboards** (/dashboards) hold custom boards, with a filter bar for date range, owner, stage and source. **Campaign results** (/are/performance; called Engine Performance and What's Working until December 2026) shows what the engine sent, booked and learned, filtered by campaign and dates, with a CSV export. **Forecast** (/forecast) shows Closed, Commit, Best case and Pipeline for this quarter, next quarter or this year, on the workspace's fiscal quarters, with quota pacing; the Quota page holds the targets. **Mindmaps** (/mindmaps) are freeform planning canvases. **Email analytics** (/email-analytics) shows sends, opens, clicks, replies and bounces, with sequence, CRM and AI-draft email and Revenue Engine campaign email counted apart, reply rates from matched replies only, and the same numbers as the Emails page. Campaign links are not click-tracked, so a campaign's clicks show as site visits from its links.
 
 ## Settings and help
 
@@ -405,7 +405,7 @@ Archived workspaces are excluded from every job.
    - **Draft tasks** (Tasks): accept or dismiss the next-best actions.
    - **Routing suggestions and campaign proposals** (Revenue Engine hub): decide; the engine keeps proposing until you do.
 2. **Inbox → Notifications**: read the engine events. Anything red (bounce spike, failed send, expired credential) is fixed before noon.
-3. **Today's meetings** (Meetings, or My Calendar on its strip): open each record for the prep note; afterwards set the disposition and log the activity.
+3. **Today's meetings** (Meetings, or its Calendar tab): open each record for the prep note; afterwards set the disposition and log the activity.
 4. **Tasks due today**: work them or reschedule with a reason.
 
 If the panel is empty, you are done with this block.
@@ -455,7 +455,7 @@ If the panel is empty, you are done with this block.
     pageKey: "analytics",
     bodyMarkdown: `Same day every week, 30 to 60 minutes. Weekly is for trends: what to double down on and what to retire.
 
-1. **Campaign results** (on the Analytics strip; filter it by campaign and by dates) and each active campaign's **Step performance**: which steps and variants get opens and replies. Retire losers, promote winners on the A/B tab. The optimisation dial tunes within limits; retiring a whole angle is your call.
+1. **Campaign results** (a tab of Analytics; filter it by campaign and by dates) and each active campaign's **Step performance**: which steps and variants get opens and replies. Retire losers, promote winners on the A/B tab. The optimisation dial tunes within limits; retiring a whole angle is your call.
 2. **Campaign health** (Campaigns): per campaign — working count against target, enrichment backlog, the quality-score spread (open two low-twenties sequences and read them), Rejections for false negatives (restore real fits), sources still what you intend, daily cap sane, status as expected — nothing active that should be paused.
 3. **Sequences**: enrollment counts, stuck steps, drafts sitting in Email Drafts.
 4. **Inbox → Replies**: classification quality. Correct anything misclassified. If "needs classify" grows, the classifier is starved or a mailbox is disconnected.
@@ -585,7 +585,7 @@ Handling a reply marks it handled and stops the sequence for that person. Correc
     pageKey: "pipeline",
     bodyMarkdown: `1. **Pipeline** by stage, sorted by days in stage. Every deal: a dated next step, a named champion, a realistic close date. Move stages honestly; stage history is kept.
 2. **Pipeline Alerts** cleared; Deal Autopilot suggestions accepted or dismissed.
-3. **Forecast** (on the Analytics strip): pick the fiscal quarter, set each deal's category (Commit, Best case, Pipeline or Omitted), read Commit against Best case and the quota pacing table; adjust win probabilities; note slips with reasons.
+3. **Forecast** (on the Pipeline strip): pick the fiscal quarter, set each deal's category (Commit, Best case, Pipeline or Omitted), read Commit against Best case and the quota pacing table; adjust win probabilities; note slips with reasons.
 4. **Proposals**: follow up on anything sent more than five days ago; check portal opens.
 5. **Log** every call, meeting and note on the record; the autopilot and the forecast read them.
 

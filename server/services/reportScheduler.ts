@@ -174,7 +174,7 @@ export function renderReportHtml(name: string, result: Awaited<ReturnType<typeof
     ${renderChartHtml(result, zone)}
     <table style="border-collapse:collapse;width:100%"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
     ${more}
-    <p style="margin-top:16px;font-size:12px"><a href="${appUrl("/reports")}" style="color:#4f46e5">Open Reports in Velocity →</a></p>
+    <p style="margin-top:16px;font-size:12px"><a href="${appUrl("/v2/analytics/reports")}" style="color:#4f46e5">Open Reports in Velocity →</a></p>
   </div>`;
 }
 

@@ -125,14 +125,15 @@ export function useElsieEnabled(): [boolean, (v: boolean) => void] {
 const ROUTE_PAGE_KEYS: Array<[string, string]> = [
   ["/v2/home", "dashboard"],
   ["/prospects", "prospects"],
-  ["/leads", "leads"],
+  ["/v2/inbound", "leads"],
+  ["/v2/inbound/leads", "leads"],
   ["/pipeline", "pipeline"],
   ["/v2/sequences", "sequences"],
   ["/social", "social"],
   ["/v2/ai-assistant", "ai-assistant"],
   // The one reply workspace (F25); its tours point at its tabs.
   ["/v2/inbox", "inbox"],
-  ["/calendar", "calendar"],
+  ["/v2/meetings/calendar", "calendar"],
   ["/v2/companies", "companies"],
   ["/v2/lists", "lists"],
   // "Every page, explained" and "Navigating the app" are filed under this key.
@@ -154,8 +155,8 @@ const ROUTE_PAGE_KEYS: Array<[string, string]> = [
   ["/renewals", "renewals"],
   ["/qbrs", "qbrs"],
   ["/personas", "personas"],
-  ["/reports", "reports"],
-  ["/dashboards", "dashboards"],
+  ["/v2/analytics/reports", "reports"],
+  ["/v2/analytics/dashboards", "dashboards"],
   ["/mindmaps", "mindmaps"],
   // No "contacts" rows here, deliberately (2026-09-20). /contacts and
   // /accounts redirect away on mount, and nothing is filed under pageKey
@@ -169,12 +170,12 @@ const ROUTE_PAGE_KEYS: Array<[string, string]> = [
   // on any duplicate prefix.
   ["/v2/meetings", "meetings"],
   ["/v2/tasks", "tasks"],
-  ["/v2/forms", "forms"],
-  ["/v2/landing-pages", "landing-pages"],
-  ["/v2/website-visitors", "website-visitors"],
+  ["/v2/inbound/forms", "forms"],
+  ["/v2/inbound/landing-pages", "landing-pages"],
+  ["/v2/inbound/website-visitors", "website-visitors"],
   ["/v2/people", "people"],
   ["/v2/analytics", "analytics"],
-  ["/v2/chat", "chat"],
+  ["/v2/inbound/chat-agents", "chat"],
   // Layout step 3: these pages are Settings sections now (their old addresses redirect).
   ["/v2/settings/connected-accounts", "connected-accounts"],
   ["/v2/settings/brand-voice", "brand-voice"],

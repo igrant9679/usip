@@ -91,10 +91,13 @@ describe("pages load on demand", () => {
     const eager = [...app.matchAll(/^import .* from "@\/pages\/([^"]+)";$/gm)].map((m) => m[1]);
     expect(eager).toEqual(["NotFound"]);
     // 110 until layout step 3 (2026-12-06) moved eighteen settings pages
-    // behind the Settings hub, which lazy-loads each of them itself.
-    expect((app.match(/= lazyChunk\(\(\) => import\("@\/pages\//g) ?? []).length).toBeGreaterThanOrEqual(90);
+    // behind the Settings hub, which lazy-loads each of them itself. Step 4
+    // did the same for the Analytics, Inbound and Meetings tabs.
+    expect((app.match(/= lazyChunk\(\(\) => import\("@\/pages\//g) ?? []).length).toBeGreaterThanOrEqual(85);
     const hub = read("client/src/pages/usip/SettingsHub.tsx");
     expect((hub.match(/= lazy\(\(\) => import\("@\/pages\//g) ?? []).length).toBeGreaterThanOrEqual(18);
+    const tabs = ["AnalyticsHub", "InboundHub", "MeetingsHub"].map((f) => read(`client/src/pages/usip/${f}.tsx`)).join("\n");
+    expect((tabs.match(/Page: lazyChunk\(\(\) => import\("@\/pages\//g) ?? []).length).toBe(13);
   });
 
   it("every route renders inside one Suspense boundary", () => {

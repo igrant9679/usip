@@ -42,7 +42,7 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/library": { body: "All tools: every page in the product, grouped as the sidebar is, with each page's tabs listed on its card. Or press Ctrl+K." },
   "/v2/ai-assistant": { body: "Ask questions about your own data in plain English — \"which deals slipped this month?\" — and have it propose actions (enroll, tasks, lists, enrich, pause/activate or create a campaign) that run only when you confirm.", article: "ai-assistant" },
   "/v2/inbox": { body: "Everything that came back, in one place: replies to your outreach with what to do next, your mailbox, LinkedIn and social messages, calls and notifications.", article: "conversations-autopilot" },
-  "/calendar": { body: "Your meetings, including any the AI booked for you." },
+  "/v2/meetings/calendar": { body: "Your meetings, including any the AI booked for you." },
 
   // ── Prospect and enrich ──
   "/v2/people": { body: "Saved: every person you've imported or sourced, the database the rest of the app draws on. Net new: people in your prospect sources who are not here yet. Inbound enquiries still to be qualified are Leads.", article: "leads-contacts-accounts" },
@@ -58,7 +58,8 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/data-health": { body: "What's missing or wrong across your data, and what that's costing you in reach." },
   // Re-keyed 2026-08-21: Import Contacts folded into Data Enrichment's tab.
   "/v2/data-enrichment?tab=import-contacts": { body: "Bring contacts in from a CSV file.", article: "import-prospects-csv" },
-  "/leads": { body: "Inbound people who haven't been qualified yet — from the chat agent, booking pages and forms. Not the person database: that is People.", article: "leads-contacts-accounts" },
+  "/v2/inbound": { body: "Everyone who came to you, as tabs: Leads, Website visitors, Forms, and for admins Landing pages and Chat agents.", article: "landing-pages-web-forms" },
+  "/v2/inbound/leads": { body: "Inbound people who haven't been qualified yet — from the chat agent, booking pages and forms. Not the person database: that is People.", article: "leads-contacts-accounts" },
 
   // ── Engage ──
   "/v2/sequences": { body: "Fixed multi-step email follow-ups — the same steps to everyone you enroll. Not the same as a Revenue Engine campaign, which writes per person and can source its own people.", article: "sequences-vs-campaigns" },
@@ -72,13 +73,13 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/settings/linkedin-limits": { body: "Per-account LinkedIn caps, pacing, working hours and the Paused switch. Searches, invites, messages and lookups all pass this gate.", article: "linkedin-social-outreach" },
 
   // ── Inbound (no outbound send required) ──
-  "/v2/chat": { body: "The AI chat agent on your website. It qualifies visitors and can book meetings on its own, with no email sent.", article: "website-chat-agent" },
-  "/v2/landing-pages": { body: "Public pages you host to capture leads.", article: "landing-pages-web-forms" },
+  "/v2/inbound/chat-agents": { body: "The AI chat agent on your website. It qualifies visitors and can book meetings on its own, with no email sent.", article: "website-chat-agent" },
+  "/v2/inbound/landing-pages": { body: "Public pages you host to capture leads.", article: "landing-pages-web-forms" },
 
   // ── Autonomy ──
   "/v2/workflows": { body: "Autopilots: every autonomous feature and whether it's Off, asking your approval, or running on its own.", article: "autonomy-control-center" },
   "/are": { body: "The Autonomous Revenue Engine: it sources prospects, writes to them and books meetings with minimal input.", article: "are-overview" },
-  "/are/performance": { body: "Campaign results: reply and meeting rates by sequence step and by prospect source.", article: "are-overview" },
+  "/v2/analytics/campaign-results": { body: "Campaign results: reply and meeting rates by sequence step and by prospect source.", article: "are-overview" },
 
   // ── Customers ──
   // NOTE ON KEYS: these must be the href the SIDEBAR renders, because
@@ -112,13 +113,15 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/settings/lead-scoring": { body: "The rules that decide a lead's 0-100 score, so the best ones surface first.", article: "understanding-scores-badges" },
   "/v2/settings/lead-routing": { body: "Who a new lead gets assigned to, and on what basis." },
   "/v2/analytics": { body: "The autonomous funnel — sourced through closed-won, all time, plus pipeline and outreach performance." },
-  "/reports": { body: "Build your own report over any records in the system.", article: "reports-builder" },
-  "/dashboards": { body: "Saved charts and numbers you want to check regularly." },
+  "/v2/analytics/reports": { body: "Build your own report over any records in the system.", article: "reports-builder" },
+  "/v2/analytics/email": { body: "Opens, clicks, replies and bounces per send. It counts drafts sent from Emails; campaign sends are on Overview and Campaign results." },
+  "/v2/analytics/quota": { body: "Set revenue, deal and activity quotas per rep and period, and see attainment as it stands." },
+  "/v2/analytics/dashboards": { body: "Saved charts and numbers you want to check regularly." },
   "/mindmaps": { body: "Visual account maps — who reports to whom inside a target company." },
 
   // ── Inbound ──
-  "/v2/website-visitors": { body: "Companies that visited your site, identified where possible, before anyone fills a form." },
-  "/v2/forms": { body: "Embeddable forms that create a lead when someone submits them.", article: "landing-pages-web-forms" },
+  "/v2/inbound/website-visitors": { body: "Companies that visited your site, identified where possible, before anyone fills a form." },
+  "/v2/inbound/forms": { body: "Embeddable forms that create a lead when someone submits them.", article: "landing-pages-web-forms" },
 
   // ── Support ──
   "/v2/settings/deliverability": { body: "Whether your email is reaching inboxes rather than spam folders.", article: "mailbox-warmup" },
