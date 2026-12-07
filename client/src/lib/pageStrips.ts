@@ -11,15 +11,10 @@
  * page has in lib/toolRegistry.
  *
  * Step 4 turned the Analytics and Meetings strips into tabs (ModuleHub), and
- * gave Pipeline a strip to the forecast call, which stays with the deals.
+ * gave Pipeline a strip to the forecast call. That strip went on 2026-12-07:
+ * the call is part of Pipeline's Forecast view now, so there is one forecast.
  */
 export type StripItem = { href: string; label: string; title?: string };
-
-/** The forecast call stays with the deals (layout step 4, owner 2026-12-06). */
-export const PIPELINE_STRIP: StripItem[] = [
-  { href: "/pipeline", label: "Pipeline", title: "Every deal by stage, with the weighted forecast" },
-  { href: "/forecast", label: "Forecast", title: "The forecast call by fiscal quarter, per rep" },
-];
 
 export const PROPOSALS_STRIP: StripItem[] = [
   { href: "/proposals", label: "Proposals", title: "Client-facing proposals and their pricing" },
@@ -44,8 +39,6 @@ export const AUTOPILOTS_STRIP: StripItem[] = [
 
 /** Which page renders which strip — the test walks this. */
 export const STRIP_PAGES: Record<string, { strip: StripItem[]; name: string }> = {
-  "pages/usip/Pipeline.tsx": { strip: PIPELINE_STRIP, name: "PIPELINE_STRIP" },
-  "pages/usip/Forecast.tsx": { strip: PIPELINE_STRIP, name: "PIPELINE_STRIP" },
   "pages/usip/Proposals.tsx": { strip: PROPOSALS_STRIP, name: "PROPOSALS_STRIP" },
   "pages/usip/Products.tsx": { strip: PROPOSALS_STRIP, name: "PROPOSALS_STRIP" },
   "pages/usip/Customers.tsx": { strip: CUSTOMERS_STRIP, name: "CUSTOMERS_STRIP" },

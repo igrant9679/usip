@@ -68,20 +68,21 @@ describe("O51: the pause copy says what happens to held sends", () => {
   });
 });
 
-describe("O45: prompt templates and snippets say they are a library", () => {
+describe("O45: snippets say they are a library; prompt templates are gone", () => {
   const files = sourceFiles("server", "client/src", "shared");
   const readers = (re: RegExp) => files.filter((f) => re.test(read(f)));
 
-  it("the behaviour it describes: nothing outside their own router and pages reads them", () => {
-    expect(readers(/\b(emailPromptTemplates|emailSnippets)\b/)).toEqual(["server/routers/emailBuilder.ts"]);
-    expect(readers(/trpc\.(snippets|promptTemplates)\./)).toEqual(["client/src/pages/usip/PromptTemplates.tsx", "client/src/pages/usip/Snippets.tsx"]);
+  it("the behaviour it describes: nothing outside their own router and page reads snippets", () => {
+    expect(readers(/\bemailSnippets\b/)).toEqual(["server/routers/emailBuilder.ts"]);
+    expect(readers(/trpc\.snippets\./)).toEqual(["client/src/pages/usip/Snippets.tsx"]);
+    // Prompt templates were removed 2026-12-07 (no AI feature read them): no
+    // code reads the table or calls a router; the rows stay in the database.
+    expect(readers(/\bemailPromptTemplates\b/)).toEqual([]);
+    expect(readers(/trpc\.promptTemplates\./)).toEqual([]);
   });
 
-  it("the pages no longer claim the composer uses them", () => {
-    const pt = read("client/src/pages/usip/PromptTemplates.tsx");
+  it("the page no longer claims the composer uses them", () => {
     const sn = read("client/src/pages/usip/Snippets.tsx");
-    expect(pt).not.toContain("used across the email composer");
-    expect(pt).toContain("No AI feature reads them yet");
     expect(sn).not.toContain("slash command in the email composer");
     expect(sn).toContain("no composer has a snippet menu or slash command yet");
     expect(read("client/src/lib/toolRegistry.ts")).not.toContain("Versioned prompts behind the AI generators.");

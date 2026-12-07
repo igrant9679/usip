@@ -20,7 +20,7 @@ import { customFieldsRouter } from "./routers/customFields";
 import { researchPipelineRouter } from "./routers/researchPipeline";
 import { opportunityIntelligenceRouter } from "./routers/opportunityIntelligence";
 import { optimizationRouter } from "./routers/optimization";
-import { emailTemplatesRouter, snippetsRouter, brandVoiceRouter, emailPromptTemplatesRouter } from "./routers/emailBuilder";
+import { emailTemplatesRouter, snippetsRouter, brandVoiceRouter } from "./routers/emailBuilder";
 import { emailAssistRouter } from "./routers/emailAssist";
 import { attentionRouter } from "./routers/attention";
 import { elsieAssistRouter } from "./routers/elsieAssist";
@@ -175,7 +175,6 @@ export const appRouter = router({
   emailTemplates: emailTemplatesRouter,
   snippets: snippetsRouter,
   brandVoice: brandVoiceRouter,
-  promptTemplates: emailPromptTemplatesRouter,
   savedSections: savedSectionsRouter,
   imports: importsRouter,
   emailVerification: emailVerificationRouter,

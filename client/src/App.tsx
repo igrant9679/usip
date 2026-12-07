@@ -57,7 +57,6 @@ const Library = lazyChunk(() => import("@/pages/usip/Library"));
 const ProspectDetail = lazyChunk(() => import("@/pages/usip/ProspectDetail"));
 const LeadDetail = lazyChunk(() => import("@/pages/usip/LeadDetail"));
 const OpportunityDetail = lazyChunk(() => import("@/pages/usip/OpportunityDetail"));
-const Forecast = lazyChunk(() => import("@/pages/usip/Forecast"));
 // Layout step 4: Analytics, Inbound and Meetings are pages with tabs.
 const AnalyticsHub = lazyChunk(() => import("@/pages/usip/AnalyticsHub"));
 const InboundHub = lazyChunk(() => import("@/pages/usip/InboundHub"));
@@ -579,7 +578,7 @@ function Router() {
       <Route path="/pipeline"><AuthGate><Pipeline /></AuthGate></Route>
       <Route path="/settings/pipelines"><MovedToSettings from="/settings/pipelines" /></Route>
       <Route path="/settings/linkedin-limits"><MovedToSettings from="/settings/linkedin-limits" /></Route>
-      <Route path="/forecast"><AuthGate><Forecast /></AuthGate></Route>
+      <Route path="/forecast"><AuthGate><RetiredRedirect from="/forecast" /></AuthGate></Route>
       <Route path="/sequences"><AuthGate><RetiredRedirect from="/sequences" /></AuthGate></Route>
       <Route path="/sequences/:id/canvas"><AuthGate><RetiredRedirect from="/sequences/:id/canvas" /></AuthGate></Route>
       <Route path="/email-analytics"><MovedToTab from="/email-analytics" /></Route>
@@ -692,6 +691,8 @@ function Router() {
       {/* One deal board (U13, X6.3; 2026-11-08): /v2/deals folded into /pipeline. See lib/retiredRoutes. */}
       <Route path="/v2/deals"><AuthGate><RetiredRedirect from="/v2/deals" /></AuthGate></Route>
       <Route path="/v2/workflows"><AuthGate><WorkflowsV2 /></AuthGate></Route>
+      {/* The Email tab is the Email section of Overview (2026-12-07). */}
+      <Route path="/v2/analytics/email"><MovedToTab from="/v2/analytics/email" /></Route>
       <Route path="/v2/analytics/:tab?"><AuthGate><AnalyticsHub /></AuthGate></Route>
       <Route path="/v2/inbound/:tab?"><AuthGate><InboundHub /></AuthGate></Route>
       <Route path="/v2/website-visitors"><MovedToTab from="/v2/website-visitors" /></Route>

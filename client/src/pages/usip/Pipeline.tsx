@@ -17,8 +17,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { fmt$ } from "@/components/usip/Common";
-import { PageHeader, Shell, SubNav } from "@/components/usip/Shell";
-import { PIPELINE_STRIP } from "@/lib/pageStrips";
+import { PageHeader, Shell } from "@/components/usip/Shell";
+import { ForecastCall } from "@/pages/usip/Forecast";
 import { RecordDrawer } from "@/components/usip/RecordDrawer";
 import { NewOpportunityDialog } from "@/components/usip/NewOpportunityDialog";
 import { useLostReasonPrompt } from "@/components/usip/LostReasonDialog";
@@ -297,7 +297,30 @@ function DealCard({
 }
 
 /* ─── Forecast View ─────────────────────────────────────────────────────── */
-function ForecastView({ scope, scopeLabel }: { scope: { pipelineId?: number; ownerUserId?: number; closeRange?: CloseRangeValue }; scopeLabel: string }) {
+/**
+ * Velocity's one forecast (2026-12-07, owner: "do the three redundant tools").
+ * There were two: the /forecast page (the call by fiscal period: Closed,
+ * Commit, Best case, quota pacing, each deal's category) and this view (open
+ * deals weighted by win %, by month and stage, with AI commentary). They are
+ * one view now, the call first; /forecast opens /pipeline?view=forecast.
+ */
+type ForecastScope = { pipelineId?: number; ownerUserId?: number; closeRange?: CloseRangeValue };
+function ForecastView({ scope, scopeLabel }: { scope: ForecastScope; scopeLabel: string }) {
+  return (
+    <div className="p-4 md:p-5 space-y-8">
+      <ForecastCall />
+      <section aria-labelledby="weighted-pipeline-heading" className="space-y-3 border-t pt-6">
+        <div>
+          <h2 id="weighted-pipeline-heading" className="text-sm font-semibold">Weighted pipeline</h2>
+          <p className="text-xs text-muted-foreground mt-1 max-w-3xl">Every open deal on the board's filters, weighted by its win %, by close month and stage, with AI commentary on demand.</p>
+        </div>
+        <WeightedPipeline scope={scope} scopeLabel={scopeLabel} />
+      </section>
+    </div>
+  );
+}
+
+function WeightedPipeline({ scope, scopeLabel }: { scope: ForecastScope; scopeLabel: string }) {
   const STAGES = useStagesFor(scope.pipelineId);
   const [selectedStages, setSelectedStages] = useState<string[]>([]);
   const [commentary, setCommentary] = useState<string | null>(null);
@@ -322,7 +345,7 @@ function ForecastView({ scope, scopeLabel }: { scope: { pipelineId?: number; own
 
   if (isLoading) {
     return (
-      <div className="p-4 md:p-5 space-y-6">
+      <div className="space-y-6">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-24 rounded-xl" />)}
         </div>
@@ -348,7 +371,7 @@ function ForecastView({ scope, scopeLabel }: { scope: { pipelineId?: number; own
   const stageLabel = (id: string) => STAGES.find((s) => s.id === id)?.label ?? id;
 
   return (
-    <div className="p-4 md:p-5 space-y-6">
+    <div className="space-y-6">
       <p className="text-xs text-muted-foreground">{scopeLabel}</p>
       {/* Stage filter toolbar */}
       {availableStages.length > 0 && (
@@ -789,8 +812,6 @@ export default function Pipeline() {
         )}
         <Button onClick={() => setAddOpen(true)} data-tour-id="pipeline-new-button"><Plus className="size-4" /> New opportunity</Button>
       </PageHeader>
-      {/* The forecast call stays with the deals (layout step 4). */}
-      <SubNav items={PIPELINE_STRIP} />
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
 

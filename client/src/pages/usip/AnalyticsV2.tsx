@@ -15,7 +15,7 @@
  * that keeps it fixed: nothing on this page may draw a conversion chevron
  * between two numbers it did not get from the same query.
  */
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { formatAmount } from "@shared/money";
@@ -25,6 +25,9 @@ import {
 } from "lucide-react";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { socialFunnelSteps, socialStepNote } from "@/lib/socialFunnel";
+
+/** The Email section (was the Email tab, 2026-12-07): its chart library loads with it, after the funnel. */
+const EmailSection = lazy(() => import("@/pages/usip/EmailAnalytics"));
 
 /**
  * `email_log.source` values that are OUTREACH. The rest — proposal,
@@ -324,6 +327,12 @@ export default function AnalyticsV2() {
               </div>
             </section>
           </div>
+
+          {/* Email: was the Email tab of Analytics (2026-12-07, "do the three
+              redundant tools"). /email-analytics opens here at #email. */}
+          <Suspense fallback={<div id="email" className="text-xs text-muted-foreground">Loading email…</div>}>
+            <EmailSection />
+          </Suspense>
         </div>
       </div>
     </Shell>

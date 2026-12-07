@@ -3,7 +3,7 @@
  */
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
-import { Shell, PageHeader, SubNav } from "@/components/usip/Shell";
+import { Shell, PageHeader } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -174,10 +174,6 @@ export default function BrandVoicePage() {
       </PageHeader>
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
-      <SubNav items={[
-        { href: "/v2/settings/prompt-templates", label: "Prompt Templates", title: "Edit the underlying AI prompt templates used by each feature" },
-      ]} />
-
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: config */}
         <div className="lg:col-span-2 space-y-6">

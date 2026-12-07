@@ -47,7 +47,8 @@ describe("copy says what is built (X6.4)", () => {
 
   it("prompt templates do not claim the composer, research or the ICP agent read them", () => {
     expect(offenders(/used across the email composer/i)).toEqual([]);
-    expect(read("client/src/pages/usip/PromptTemplates.tsx")).toContain("No AI feature reads them yet");
+    // The page itself was removed 2026-12-07 (no AI feature read them); its help article says so.
+    expect(read("server/seedHelpContent.ts")).toContain("**Prompt Templates was removed on 7 December 2026.**");
   });
 
   it("no page header calls a page real-time when it computes on load or on a sweep", () => {
@@ -134,7 +135,17 @@ describe("every page that reads data says when the read failed (X1.6)", () => {
 
   it("the audit's seven pages each have theirs", () => {
     expect(read("client/src/pages/usip/Dashboard.tsx")).toContain("<FailedLoadsBanner />");
-    expect(read("client/src/pages/usip/EmailAnalytics.tsx")).toContain("<FailedLoadsBanner />");
+    // Email is a section of Analytics Overview since 2026-12-07: Overview's
+    // banner counts its reads, and the chart and the send table each say
+    // their own read failed before any empty state.
+    expect(read("client/src/pages/usip/AnalyticsV2.tsx")).toContain("<FailedLoadsBanner />");
+    const email = read("client/src/pages/usip/EmailAnalytics.tsx");
+    const sends = email.indexOf('overviewQ.error && !overview ? (\n            <QueryError compact what="the sends"');
+    expect(sends).toBeGreaterThan(-1);
+    expect(email.slice(sends)).toContain('title="No sent emails"');
+    const chart = email.indexOf('seriesQ.error && !timeSeriesData ? (');
+    expect(chart).toBeGreaterThan(-1);
+    expect(email.slice(chart)).toContain("No tracking events");
     const deliv = read("client/src/pages/usip/Deliverability.tsx");
     expect(deliv).toContain('accountsQ.error && !accountsQ.data ? (\n                <QueryError what="sending accounts"');
     expect(deliv.indexOf("accountsQ.error && !accountsQ.data")).toBeLessThan(deliv.indexOf("No sending accounts connected"));

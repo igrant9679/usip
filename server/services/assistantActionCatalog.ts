@@ -207,7 +207,6 @@ export const READ_ONLY_PATHS: Record<string, string> = {
   "crmPipelines.list": "READ ONLY: the deal pipelines and their stages.",
   "territories.list": "READ ONLY: sales territories.",
   "crmTerritoryRules.list": "READ ONLY: territory assignment rules.",
-  "promptTemplates.list": "READ ONLY: the saved AI prompt templates.",
   "quota.list": "READ ONLY: quotas set per person and period.",
   "quota.teamSummary": "READ ONLY: the team's quota attainment.",
   "quota.myPacing": "READ ONLY: the caller's own quota pacing.",

@@ -345,7 +345,7 @@ describe("every send, spend, delete and bulk change asks first (U5, X1.8)", () =
   it("finds the destructive calls at all (guards the scanner)", () => {
     expect(calls.length).toBeGreaterThan(180);
     // Calls the 2026-10-20 audit named, found by the scanner.
-    for (const k of ["pages/usip/Calendar.tsx::calendar.deleteEvent", "pages/usip/Snippets.tsx::snippets.delete", "pages/usip/PromptTemplates.tsx::promptTemplates.delete", "components/usip/MicrosoftGraph.tsx::graph.removeFile"]) {
+    for (const k of ["pages/usip/Calendar.tsx::calendar.deleteEvent", "pages/usip/Snippets.tsx::snippets.delete", "components/usip/MicrosoftGraph.tsx::graph.removeFile"]) {
       expect(calls.map((c) => c.key), k).toContain(k);
     }
   });

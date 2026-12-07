@@ -3,7 +3,8 @@
  * - emailTemplatesRouter: CRUD + renderPreview for visual email templates
  * - snippetsRouter: CRUD for reusable content snippets
  * - brandVoiceRouter: get/save brand voice profile
- * - emailPromptTemplatesRouter: list/create/activate prompt template versions
+ * (The prompt templates router was removed 2026-12-07: no AI generator read
+ *  them. The email_prompt_templates table and its rows are kept.)
  */
 import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
@@ -11,7 +12,6 @@ import { TRPCError } from "@trpc/server";
 import { getDb } from "../db";
 import {
   brandVoiceProfiles,
-  emailPromptTemplates,
   emailSnippets,
   emailTemplates,
 } from "../../drizzle/schema";
@@ -865,153 +865,6 @@ export const brandVoiceRouter = router({
           })
           .where(eq(brandVoiceProfiles.workspaceId, ctx.workspace.id));
       }
-      return { ok: true };
-    }),
-});
-
-/* ─── emailPromptTemplatesRouter ─────────────────────────────────────────── */
-
-const GOALS = ["intro", "follow_up", "meeting_request", "value_prop", "breakup", "check_in"] as const;
-
-export const emailPromptTemplatesRouter = router({
-  list: workspaceProcedure
-    .input(z.object({ goal: z.enum(GOALS).optional() }))
-    .query(async ({ ctx, input }) => {
-      const db = await getDb();
-      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const rows = await db
-        .select()
-        .from(emailPromptTemplates)
-        .where(
-          input.goal
-            ? and(
-                eq(emailPromptTemplates.workspaceId, ctx.workspace.id),
-                eq(emailPromptTemplates.goal, input.goal),
-              )
-            : eq(emailPromptTemplates.workspaceId, ctx.workspace.id),
-        )
-        .orderBy(desc(emailPromptTemplates.createdAt));
-      return rows;
-    }),
-
-  create: managerProcedure
-    .input(
-      z.object({
-        name: z.string().min(1).max(200),
-        goal: z.enum(GOALS),
-        promptText: z.string().min(10),
-        abGroup: z.enum(["A", "B"]).default("A"),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      const db = await getDb();
-      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const [result] = await db.insert(emailPromptTemplates).values({
-        workspaceId: ctx.workspace.id,
-        name: input.name,
-        goal: input.goal,
-        promptText: input.promptText,
-        isActive: false,
-        abGroup: input.abGroup,
-        createdByUserId: ctx.user.id,
-      });
-      return { id: (result as any).insertId as number };
-    }),
-
-  update: managerProcedure
-    .input(
-      z.object({
-        id: z.number(),
-        name: z.string().min(1).max(200).optional(),
-        promptText: z.string().min(10).optional(),
-        abGroup: z.enum(["A", "B"]).optional(),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      const db = await getDb();
-      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const [existing] = await db
-        .select({ id: emailPromptTemplates.id })
-        .from(emailPromptTemplates)
-        .where(
-          and(
-            eq(emailPromptTemplates.id, input.id),
-            eq(emailPromptTemplates.workspaceId, ctx.workspace.id),
-          ),
-        )
-        .limit(1);
-      if (!existing) throw new TRPCError({ code: "NOT_FOUND" });
-      await db
-        .update(emailPromptTemplates)
-        .set({
-          ...(input.name !== undefined && { name: input.name }),
-          ...(input.promptText !== undefined && { promptText: input.promptText }),
-          ...(input.abGroup !== undefined && { abGroup: input.abGroup }),
-        })
-        .where(
-          and(
-            eq(emailPromptTemplates.id, input.id),
-            eq(emailPromptTemplates.workspaceId, ctx.workspace.id),
-          ),
-        );
-      return { ok: true };
-    }),
-
-  activate: managerProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      const db = await getDb();
-      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      // Get the goal of the template being activated
-      const [target] = await db
-        .select()
-        .from(emailPromptTemplates)
-        .where(
-          and(
-            eq(emailPromptTemplates.id, input.id),
-            eq(emailPromptTemplates.workspaceId, ctx.workspace.id),
-          ),
-        )
-        .limit(1);
-      if (!target) throw new TRPCError({ code: "NOT_FOUND" });
-
-      // Deactivate all others with the same goal
-      await db
-        .update(emailPromptTemplates)
-        .set({ isActive: false })
-        .where(
-          and(
-            eq(emailPromptTemplates.workspaceId, ctx.workspace.id),
-            eq(emailPromptTemplates.goal, target.goal),
-          ),
-        );
-
-      // Activate the target
-      await db
-        .update(emailPromptTemplates)
-        .set({ isActive: true })
-        .where(
-          and(
-            eq(emailPromptTemplates.id, input.id),
-            eq(emailPromptTemplates.workspaceId, ctx.workspace.id),
-          ),
-        );
-      return { ok: true };
-    }),
-
-  delete: adminWsProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      const db = await getDb();
-      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      await db
-        .delete(emailPromptTemplates)
-        .where(
-          and(
-            eq(emailPromptTemplates.id, input.id),
-            eq(emailPromptTemplates.workspaceId, ctx.workspace.id),
-          ),
-        );
       return { ok: true };
     }),
 });

@@ -75,7 +75,7 @@ Contents: Daily (by role) · Weekly · Monthly · Quarterly · Repeatable proces
 5. **Autonomy review**: any dial that spent a clean month on Approve with everything approved unchanged is a candidate for Auto. Promote one per month.
 6. **Deliverability month-end**: warmup graduations, suppression list growth, unsubscribes by campaign; retire any sender with rising bounces. Rates are a rolling 30-day per-recipient window and appear only once a mailbox has reached the recipient floor. (No domain-health panel exists on the page — SPF/DKIM/DMARC rows come from SendGrid domain auth, not `/v2/deliverability`.)
 7. **Brand voice and personas**: re-read; update avoid-words from what replies complained about; add personas for new segments that converted.
-8. **Prompt templates and campaign prompts**: fold the month's learnings (do-not lines) into the prompts; regenerate unsent steps if the change is material.
+8. **Brand voice and campaign prompts**: fold the month's learnings (do-not lines) into the prompts; regenerate unsent steps if the change is material.
 9. **Customer success**: health tiers reviewed; every card in the `ninety` column or nearer has a plan; anything `at_risk` (past due) either renews or gets recorded as churned via an amendment; QBRs scheduled for next month.
 10. **Data hygiene**: duplicates in Data Health; company brand pins/merges; departed contacts (job-change signals) re-routed.
 11. **Team and access**: roles right-sized; departed members deactivated and reassigned (Offboarding); MFA on for admins.

@@ -107,7 +107,6 @@ const PAGE_NAMES: Array<[string, string]> = [
   ["/v2/meetings/calendar", "Calendar"],
   ["/v2/analytics/reports", "Reports"],
   ["/v2/analytics/campaign-results", "Campaign results"],
-  ["/v2/analytics/email", "Email analytics"],
   ["/v2/analytics/quota", "Quota"],
   ["/v2/analytics/dashboards", "Dashboards"],
   ["/segments", "Segments"],

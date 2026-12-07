@@ -10,7 +10,8 @@
  * old address redirects to its tab with the query string and the hash kept,
  * so a bookmark, an email link or a notification still lands where it meant.
  *
- * Forecast is not here: it stays with Pipeline (a strip joins the two).
+ * Forecast is not here: since 2026-12-07 it is part of Pipeline's Forecast
+ * view, and /forecast is a retired route (lib/retiredRoutes).
  * The lead detail page keeps its own address, /leads/:id.
  *
  * Dependency-free so the redirect contract is testable without a DOM.
@@ -36,9 +37,11 @@ export const COMPANIES_HOME = "/v2/companies";
 
 /** Old page address → the tab that shows it now. */
 export const MODULE_MOVES: Readonly<Record<string, string>> = {
-  // Analytics
+  // Analytics. Email was a tab of its own; it is the Email section of
+  // Overview now (2026-12-07), opened at #email (MODULE_ANCHORS).
   "/are/performance": `${ANALYTICS_HOME}/campaign-results`,
-  "/email-analytics": `${ANALYTICS_HOME}/email`,
+  "/email-analytics": ANALYTICS_HOME,
+  "/v2/analytics/email": ANALYTICS_HOME,
   "/reports": `${ANALYTICS_HOME}/reports`,
   "/dashboards": `${ANALYTICS_HOME}/dashboards`,
   "/quota": `${ANALYTICS_HOME}/quota`,
@@ -57,12 +60,23 @@ export const MODULE_MOVES: Readonly<Record<string, string>> = {
   "/mindmaps": `${COMPANIES_HOME}/mindmaps`,
 };
 
+/**
+ * An old address that became a section of a page, not a tab: the anchor it
+ * opens at when the link brought no hash of its own.
+ */
+export const MODULE_ANCHORS: Readonly<Record<string, string>> = {
+  "/email-analytics": "email",
+  "/v2/analytics/email": "email",
+};
+
 /** Where an old address goes now, with what it carried. Null for an address that did not move. */
 export function movedModuleUrl(path: string, search = "", hash = ""): string | null {
-  const to = MODULE_MOVES[path.replace(/\/+$/, "") || "/"];
+  const key = path.replace(/\/+$/, "") || "/";
+  const to = MODULE_MOVES[key];
   if (!to) return null;
   const q = search && search !== "?" ? (search.startsWith("?") ? search : `?${search}`) : "";
-  const h = hash && hash !== "#" ? (hash.startsWith("#") ? hash : `#${hash}`) : "";
+  const anchor = MODULE_ANCHORS[key];
+  const h = hash && hash !== "#" ? (hash.startsWith("#") ? hash : `#${hash}`) : anchor ? `#${anchor}` : "";
   return `${to}${q}${h}`;
 }
 

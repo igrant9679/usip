@@ -217,10 +217,10 @@ export const TOOLS: Tool[] = [
     keywords: ["sales pipeline", "deals", "forecast", "opportunities", "stages", "pipeline", "weighted", "export", "autopilot", "kanban", "board"] },
   // The alerts strip on the board shows the same rows (phase 4); the route
   // stays for its in-page deal actions.
-  // The forecast call stays with the deals (layout step 4): a strip joins it
-  // to the board. The board's own Forecast view is the weighted pipeline.
-  { href: "/forecast", label: "Forecast", icon: BarChart3, group: "Close", tabOf: "/pipeline",
-    description: "The forecast call by fiscal quarter: commit, best case and quota pacing, per rep.", keywords: ["quarter", "commit", "best case", "forecast call"] },
+  // One forecast (2026-12-07): the board's Forecast view holds the call by
+  // fiscal period and the weighted pipeline. /forecast redirects to it.
+  { href: "/pipeline?view=forecast", label: "Forecast", icon: BarChart3, group: "Close", tabOf: "/pipeline",
+    description: "The forecast call by fiscal quarter (commit, best case, quota pacing per rep) and the weighted pipeline with AI commentary.", keywords: ["quarter", "commit", "best case", "forecast call", "weighted forecast"] },
   { href: "/pipeline#alerts", label: "Pipeline alerts", icon: AlertTriangle, group: "Close", tabOf: "/pipeline",
     description: "Stuck-deal and at-risk warnings — the strip at the top of the deal board.", keywords: ["stuck", "at risk"] },
   // There is no electronic signing (audit 2026-10-20, R79): the client
@@ -266,10 +266,9 @@ export const TOOLS: Tool[] = [
   // "What's Working", and it is what the campaigns sent, booked and learned.
   { href: "/v2/analytics/campaign-results", label: "Campaign results", icon: BarChart3, group: "Automate and measure", tabOf: "/v2/analytics",
     description: "What the campaigns sent, booked, and learned.", keywords: ["engine performance", "what's working", "are"] },
-  // It reads email_drafts only, so campaign sends (the bulk of volume) are
-  // invisible to it and its rates understate reality (audit 2026-09-02).
-  { href: "/v2/analytics/email", label: "Email", icon: Mail, group: "Automate and measure", tabOf: "/v2/analytics",
-    description: "Opens, clicks, replies, bounces by send — drafts only; use Overview for campaign sends.", keywords: ["email analytics"] },
+  // The Email tab became the Email section of Overview (2026-12-07).
+  { href: "/v2/analytics#email", label: "Email", icon: Mail, group: "Automate and measure", tabOf: "/v2/analytics",
+    description: "The Email section of Overview: sends, opens, clicks, replies and bounces, by send path and per send.", keywords: ["email analytics", "bounces", "opens"] },
 
   /* ── Settings and help ─────────────────────────────────────────────────── */
   { href: "/v2/settings", label: "Settings", icon: Settings, group: "Settings and help",
@@ -313,8 +312,6 @@ export const TOOLS: Tool[] = [
   // How the AI writes and decides — configuration, not a daily surface.
   { href: "/v2/settings/brand-voice", label: "Brand voice", icon: Mic2, group: "Settings and help", tabOf: "/v2/settings",
     description: "Teach the AI how your company sounds.", keywords: ["ai", "brand voice"] },
-  { href: "/v2/settings/prompt-templates", label: "Prompt templates", icon: FileText, group: "Settings and help", tabOf: "/v2/settings",
-    description: "A library of versioned prompts; no AI generator reads them yet.", keywords: ["ai", "prompt templates"] },
   { href: "/v2/settings/engine-status", label: "Engine status", icon: Activity, group: "Settings and help", tabOf: "/v2/settings", adminOnly: true,
     description: "Is every engine running? Last runs, queues, browser errors and slow queries.",
     keywords: ["health", "monitoring", "errors", "cron", "queue"] },
