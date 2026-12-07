@@ -354,7 +354,8 @@ describe("routes", () => {
     const hub = read("client/src/pages/usip/SettingsHub.tsx");
     const embedded = Array.from(hub.matchAll(/lazy\(\(\) => import\("@\/([^"]+)"\)/g)).map((m) => m[1]);
     expect(lazy.length).toBeGreaterThan(80);
-    expect(embedded.length).toBeGreaterThan(17);
+    // 17 since Prompt templates was removed (2026-12-07).
+    expect(embedded.length).toBeGreaterThan(16);
     for (const p of [...lazy, ...embedded]) expect(existsSync(join(ROOT, "client/src", `${p}.tsx`)), p).toBe(true);
   });
 });

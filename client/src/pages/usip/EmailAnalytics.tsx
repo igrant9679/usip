@@ -1,6 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import { EmptyState, PageHeader, Shell, useAccentColor } from "@/components/usip/Shell";
-import { FailedLoadsBanner } from "@/components/usip/QueryState";
+import { EmptyState, QueryError, useAccentColor } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import {
   AlertTriangle,
@@ -16,7 +15,7 @@ import {
   TrendingUp,
   XCircle,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import {
   AreaChart,
@@ -73,17 +72,25 @@ function KpiCard({
   );
 }
 
+/**
+ * The Email section of Analytics → Overview (2026-12-07, owner: "do the three
+ * redundant tools"). It was the Email tab of Analytics, and before that the
+ * /email-analytics page; Overview already gave the open and click rates, so the
+ * two were folded into one page. This section adds what Overview lacks: the
+ * split by send path, bounce health, the daily chart and the per-send table.
+ * /email-analytics and /v2/analytics/email open Overview at #email.
+ */
 export default function EmailAnalytics() {
   const { data: summary } = trpc.smtpConfig.getAnalyticsSummary.useQuery();
-  const { data: overview, isLoading: overviewLoading } =
-    trpc.smtpConfig.getTrackingOverview.useQuery({ limit: 100 });
+  const overviewQ = trpc.smtpConfig.getTrackingOverview.useQuery({ limit: 100 });
+  const { data: overview, isLoading: overviewLoading } = overviewQ;
   const { data: bounceStats } = trpc.smtpConfig.getBounceStats.useQuery();
 
   const accent = useAccentColor();
   // Time-series chart state
   const [chartDays, setChartDays] = useState(30);
-  const { data: timeSeriesData, isLoading: timeSeriesLoading } =
-    trpc.smtpConfig.getTrackingTimeSeries.useQuery({ days: chartDays });
+  const seriesQ = trpc.smtpConfig.getTrackingTimeSeries.useQuery({ days: chartDays });
+  const { data: timeSeriesData, isLoading: timeSeriesLoading } = seriesQ;
 
   // Table state
   const [sortField, setSortField] = useState<SortField>("sentAt");
@@ -149,21 +156,25 @@ export default function EmailAnalytics() {
 
   const bounceRateWarn = (bounceStats?.bounceRate ?? 0) >= 5;
 
+  // The section loads after the page, so the browser's own jump to #email
+  // finds nothing yet; an old Email address lands here with that hash.
+  useEffect(() => {
+    if (window.location.hash === "#email") document.getElementById("email")?.scrollIntoView({ block: "start" });
+  }, []);
+
   return (
-    <Shell title="Email Analytics">
-      <PageHeader
-        title="Email Analytics" pageKey="email-analytics"
-        description="What the mail this workspace sends does: sends, opens, clicks, replies and deliverability. Sequence, CRM and AI-draft email and Revenue Engine campaign email are counted apart, replies from matched replies only, days on the workspace's time zone. The Emails page shows the same numbers."
-      
-        icon={<BarChart2 className="size-5" />}
-      />
-      {/* A failed load says so instead of showing an empty page (audit X1.6). */}
-      <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
+    <section id="email" aria-labelledby="analytics-email-heading" className="scroll-mt-4">
+      <h2 id="analytics-email-heading" className="text-sm font-semibold flex items-center gap-2">
+        <BarChart2 className="size-4" style={{ color: accent }} /> Email
+      </h2>
+      <p className="text-xs text-muted-foreground mt-1 max-w-3xl">
+        What the mail this workspace sends does: sends, opens, clicks, replies and deliverability. Sequence, CRM and AI-draft email and Revenue Engine campaign email are counted apart, replies from matched replies only, days on the workspace's time zone. The Emails page shows the same numbers.
+      </p>
 
       {/* KPI Cards — the metrics module's numbers (audit 2026-10-20, F44/O42),
           the ones the Emails page shows. Draft-path and Revenue Engine mail are
           counted apart, each rate over the sends that can produce it. */}
-      <div className="px-6 pt-2 grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="pt-3 grid grid-cols-2 lg:grid-cols-5 gap-4">
         <KpiCard
           label="Emails Sent"
           value={summary?.totalSent ?? "—"}
@@ -201,7 +212,7 @@ export default function EmailAnalytics() {
       </div>
 
       {/* ── Bounce Health Card (Feature 55) ─────────────────────────────── */}
-      <div className="px-6 pt-4">
+      <div className="pt-4">
         <div
           className={`rounded-xl border bg-card p-5 ${bounceRateWarn ? "border-red-500/30" : ""}`}
         >
@@ -322,7 +333,7 @@ export default function EmailAnalytics() {
       </div>
 
       {/* Time-series chart */}
-      <div className="px-6 pt-4">
+      <div className="pt-4">
         <div className="rounded-xl border bg-card p-5">
           <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
             <div className="flex items-center gap-2">
@@ -355,6 +366,10 @@ export default function EmailAnalytics() {
             <div className="h-52 flex items-center justify-center text-sm text-muted-foreground">
               Loading chart data…
             </div>
+          ) : seriesQ.error && !timeSeriesData ? (
+            // A failed read is not "no events" (audit X1.6). Overview's banner
+            // counts it too; this says which part and retries just it.
+            <QueryError compact what="the email chart" message={seriesQ.error.message} onRetry={() => { void seriesQ.refetch(); }} />
           ) : !hasChartData ? (
             <div className="h-52 flex items-center justify-center text-sm text-muted-foreground">
               No tracking events in the last {chartDays} days. Send some emails to see
@@ -442,7 +457,7 @@ export default function EmailAnalytics() {
       </div>
 
       {/* Sent drafts table */}
-      <div className="px-6 pt-4 pb-8">
+      <div className="pt-4">
         <div className="rounded-xl border bg-card overflow-hidden">
           <div className="flex items-center gap-3 px-4 py-3 border-b bg-muted/30">
             <span className="text-sm font-medium flex-1">Sent Emails</span>
@@ -456,6 +471,8 @@ export default function EmailAnalytics() {
           </div>
           {overviewLoading ? (
             <div className="py-12 text-center text-sm text-muted-foreground">Loading…</div>
+          ) : overviewQ.error && !overview ? (
+            <QueryError compact what="the sends" message={overviewQ.error.message} onRetry={() => { void overviewQ.refetch(); }} />
           ) : sortedDrafts.length === 0 ? (
             <EmptyState
               icon={Mail}
@@ -563,6 +580,6 @@ export default function EmailAnalytics() {
           )}
         </div>
       </div>
-    </Shell>
+    </section>
   );
 }

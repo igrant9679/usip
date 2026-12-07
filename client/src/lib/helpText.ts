@@ -38,7 +38,7 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/home": { body: "Your starting point: what needs attention today (Today), or the pipeline numbers (Pipeline). Set as home picks which one Velocity opens on, on every device.", article: "navigating-the-app" },
   "/v2/home?view=pipeline": { body: "The pipeline at a glance — revenue by period, win/loss, stage funnel, top reps and recent deals. The Pipeline view of Home.", article: "navigating-the-app" },
   "/are/campaigns": { body: "Every Revenue Engine campaign: targeting, copy, prospects, and how each step performed.", article: "are-tuning-campaign" },
-  "/forecast": { body: "Projected revenue from the open pipeline, weighted by stage." },
+  "/pipeline?view=forecast": { body: "The forecast call for a fiscal period (Closed, Commit, Best case, quota pacing, each deal's category), then the open pipeline weighted by win %, with AI commentary." },
   "/v2/library": { body: "All tools: every page in the product, grouped as the sidebar is, with each page's tabs listed on its card. Or press Ctrl+K." },
   "/v2/ai-assistant": { body: "Ask questions about your own data in plain English — \"which deals slipped this month?\" — and have it propose actions (enroll, tasks, lists, enrich, pause/activate or create a campaign) that run only when you confirm.", article: "ai-assistant" },
   "/v2/inbox": { body: "Everything that came back, in one place: replies to your outreach with what to do next, your mailbox, LinkedIn and social messages, calls and notifications.", article: "conversations-autopilot" },
@@ -117,7 +117,7 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/settings/lead-routing": { body: "Who a new lead gets assigned to, and on what basis." },
   "/v2/analytics": { body: "The autonomous funnel — sourced through closed-won, all time, plus pipeline and outreach performance." },
   "/v2/analytics/reports": { body: "Build your own report over any records in the system.", article: "reports-builder" },
-  "/v2/analytics/email": { body: "Opens, clicks, replies and bounces per send. It counts drafts sent from Emails; campaign sends are on Overview and Campaign results." },
+  "/v2/analytics#email": { body: "The Email section of Overview: sends, opens, clicks, replies and bounces, with sequence and CRM email and Revenue Engine email counted apart, a daily chart and every send." },
   "/v2/analytics/quota": { body: "Set revenue, deal and activity quotas per rep and period, and see attainment as it stands." },
   "/v2/analytics/dashboards": { body: "Saved charts and numbers you want to check regularly." },
 

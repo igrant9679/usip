@@ -70,7 +70,8 @@ describe("the hub", () => {
   it("each section id is unique, and every embedded page has a section", () => {
     expect(new Set(hubIds).size).toBe(hubIds.length);
     const embedded = Array.from(hub.slice(hub.indexOf("const EMBEDDED_PAGES"), hub.indexOf("export const EMBEDDED_SECTION_IDS")).matchAll(/^  "([a-z-]+)": Embedded/gm)).map((m) => m[1]);
-    expect(embedded.length).toBe(18);
+    // 17 since Prompt templates was removed (2026-12-07).
+    expect(embedded.length).toBe(17);
     for (const id of embedded) expect(internalIds, id).toContain(id);
   });
 

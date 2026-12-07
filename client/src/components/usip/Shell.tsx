@@ -241,7 +241,7 @@ const _LEGACY_NAV: NavGroup[] = [
     //   - /snippets             → opens from /email-builder
     //   - /segment-rules        → opens from /segments
     //   - /email-drafts         → opens from /v2/sequences + /v2/inbox
-    //   - /email-analytics      → opens from /v2/sequences + /dashboards
+    //   - /email-analytics      → the Email section of Analytics → Overview
     // (/sequences itself is retired into /v2/sequences, U14 2026-11-07.)
     //   - /connected-accounts   → opens from /sending-accounts
     //   - /email-suppressions   → opens from /sending-accounts
@@ -301,7 +301,7 @@ const _LEGACY_NAV: NavGroup[] = [
     //   - /tour-builder     → opens from /settings (super-admin tool)
     //   - /audit            → opens from /settings
     //   - /scim             → opens from /team (identity provisioning)
-    //   - /prompt-templates → opens from /brand-voice (both customize AI)
+    //   - /prompt-templates → removed 2026-12-07; the address opens Brand voice
     items: [
       { href: "/team", label: "Team", icon: Users },
       { href: "/lead-scoring", label: "Lead Scoring", icon: Target },

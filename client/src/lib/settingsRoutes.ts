@@ -36,7 +36,7 @@ export const SETTINGS_MOVES: Readonly<Record<string, string>> = {
   "/custom-fields": "custom-fields",
   // AI
   "/brand-voice": "brand-voice",
-  "/prompt-templates": "prompt-templates",
+  "/prompt-templates": "brand-voice",
   // Workspace and team (these four had a hub section and a page of their own)
   "/team": "users-teams",
   "/scim": "scim",

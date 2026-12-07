@@ -124,7 +124,7 @@ describe("nothing that left the rail is more than one click from it", () => {
   });
 
   it("every page that left the rail is a tab of a rail page, or on a strip, or in Settings and help", () => {
-    const left = ["/v2/home?view=pipeline", "/v2/ai-assistant", "/v2/meetings/calendar", "/are", "/v2/settings/linkedin-limits", "/v2/analytics/reports", "/v2/analytics/dashboards", "/v2/analytics/campaign-results", "/forecast", "/v2/inbound/leads", "/v2/inbound/forms"];
+    const left = ["/v2/home?view=pipeline", "/v2/ai-assistant", "/v2/meetings/calendar", "/are", "/v2/settings/linkedin-limits", "/v2/analytics/reports", "/v2/analytics/dashboards", "/v2/analytics/campaign-results", "/pipeline?view=forecast", "/v2/inbound/leads", "/v2/inbound/forms"];
     const stripped = new Set(Object.values(STRIP_PAGES).flatMap(({ strip }) => strip.map((i) => i.href)));
     for (const href of left) {
       const t = byHref.get(href)!;

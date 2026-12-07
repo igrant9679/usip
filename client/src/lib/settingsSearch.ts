@@ -17,6 +17,9 @@ export type ProfileTabId = (typeof PROFILE_TAB_IDS)[number];
 export const HUB_SECTION_ALIASES: Record<string, string> = {
   // "Phone numbers" opened the call queue; numbers are set on Voice agents.
   "phone-numbers": "voice-agents",
+  // Prompt templates were removed (2026-12-07): no AI feature read them. What
+  // shapes AI-written email is Brand voice.
+  "prompt-templates": "brand-voice",
 };
 
 const norm = (v: string) => v.trim().toLowerCase().replace(/[\s_-]+/g, " ");

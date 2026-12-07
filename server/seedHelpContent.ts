@@ -886,7 +886,7 @@ You rarely create Accounts or Contacts by hand — they're produced by convertin
     readingTimeMinutes: 3,
     tags: ["playbook", "pipeline", "review"],
     pageKey: "pipeline",
-    bodyMarkdown: `Once a week, step back. Open **Pipeline** (sidebar: *Close*; switch from **Board** to **Forecast**), the **Forecast** page and **Email analytics** (both on the strip under **Analytics**): Which sequences/steps get opens and replies? Which stages are stalling (check the alerts strip above the deal board)? Re-rank your prospecting: double down on the ICP slices and sequences that produce meetings, and retire the ones that don't. Update your ARE campaign's fit gate/targeting based on what actually converted. Archive dead prospects so your lists stay clean. A 20-minute weekly review compounds.`,
+    bodyMarkdown: `Once a week, step back. Open **Pipeline** (sidebar: *Close*; switch from **Board** to **Forecast** for the forecast call and the weighted pipeline) and the **Email** section at the foot of **Analytics → Overview**: Which sequences/steps get opens and replies? Which stages are stalling (check the alerts strip above the deal board)? Re-rank your prospecting: double down on the ICP slices and sequences that produce meetings, and retire the ones that don't. Update your ARE campaign's fit gate/targeting based on what actually converted. Archive dead prospects so your lists stay clean. A 20-minute weekly review compounds.`,
   },
 
   /* ── Prospecting: LinkedIn enrichment + social outreach ─────────────────── */
@@ -1076,11 +1076,11 @@ The left rail groups everything:
 - **Workspace and team**: Workspace overview, Users and teams, SCIM provisioning (admins), Security, Notification policy, Branding, Audit log, Engine status (admins), Tour builder and the Danger zone.
 - **Sending**: Mailboxes, Sending accounts, Sender pools, Deliverability, Suppressions, Connected accounts, Email delivery, LinkedIn limits, and Voice agents and numbers.
 - **Data and sources**: Data sources, Enrichment sweep, Imports and exports, and Data enrichment.
-- **AI**: Integrations (AI provider keys, model tiers, messaging webhooks), Brand voice, Knowledge base and Prompt templates.
+- **AI**: Integrations (AI provider keys, model tiers, messaging webhooks), Brand voice and Knowledge base.
 - **Sales setup**: Pipelines, Lead scoring, Lead routing, Territories, Custom fields and Proposals.
 - **Billing and plan**: Billing and credits.
 
-**What opens inside Settings.** Every section opens inside the hub, including the pages that used to stand alone: Sending accounts, Sender pools, Deliverability, Suppressions, Connected accounts, LinkedIn limits, Pipelines, Lead scoring, Lead routing, Territories, Brand voice, Prompt templates, SCIM and Engine status (since 6 December 2026), and Users and teams, Audit log, Custom fields and Notifications (since 8 November). Three rows still take you to another page: **Tour builder**, **Imports and exports** and **Data enrichment** (which opens Data tools).
+**What opens inside Settings.** Every section opens inside the hub, including the pages that used to stand alone: Sending accounts, Sender pools, Deliverability, Suppressions, Connected accounts, LinkedIn limits, Pipelines, Lead scoring, Lead routing, Territories, Brand voice, SCIM and Engine status (since 6 December 2026), and Users and teams, Audit log, Custom fields and Notifications (since 8 November). Three rows still take you to another page: **Tour builder**, **Imports and exports** and **Data enrichment** (which opens Data tools).
 
 **Search.** The **Search settings** box at the top of the rail matches section names and common words such as "mfa", "smtp", "webhook" or "signature".
 
@@ -1442,23 +1442,19 @@ It is a library you copy from. No email composer has a snippet menu or a slash c
   {
     slug: "prompt-templates",
     categorySlug: "settings-account",
-    title: "Prompt Templates",
-    summary: "A library of AI prompts you can write and keep. No AI feature reads them yet.",
+    title: "Prompt Templates (removed)",
+    summary: "Prompt Templates was removed on 7 December 2026: no AI feature read them. Brand voice shapes how the AI writes.",
     readingTimeMinutes: 2,
     tags: ["prompt templates", "ai", "prompts", "library"],
     pageKey: "prompt-templates",
-    bodyMarkdown: `**Prompt Templates** is a library of AI prompts you write and keep. Open it from the **Prompt Templates** link under the header of Brand Voice, with **Search…** at the top of the sidebar, or on **All tools**, as a link on the Brand Voice card under Settings and help.
+    bodyMarkdown: `**Prompt Templates was removed on 7 December 2026.** It was a library of AI prompts you could write and keep, but no AI feature read them: the email writers, research and the ICP agent always used their own built-in prompts. The old address opens **Settings → Brand voice**. Templates you saved were not deleted; they are kept in your workspace's data.
 
-**What it does not do.** No AI feature reads these templates yet. The email writers, research and the ICP agent use their own built-in prompts. To change how the AI writes today, use **Brand Voice**, the **Knowledge base**, your **Research**, and each campaign's sequence prompt.
+**To change how the AI writes**, use:
 
-**Create a template.** Press **New Template** and fill in:
-
-- **Template Name**.
-- **A/B Group**: Group A or Group B.
-- **Goal**: Intro, Follow Up, Meeting Request, Value Prop, Break Up or Check In.
-- **Prompt Text**. The tags under the box insert placeholders such as {{firstName}}, {{company}}, {{goal}} and {{context}}.
-
-**Manage templates.** Templates are grouped by goal, and **All goals** filters the list. Each card shows the template's version number. The buttons on a card set it as the active template for its goal, edit it, duplicate it, or delete it after a confirm.`,
+- **Brand voice** (Settings → Brand voice): tone, style and the words to use or avoid. Every AI writer reads it.
+- **Knowledge base** (Settings → Knowledge base): product and pricing facts.
+- **Research**: markets, personas and the ICP the writers draw on.
+- Each campaign's **sequence prompt**: the voice and do-not list for that campaign.`,
   },
   {
     slug: "are-approvals-queue",
@@ -1664,19 +1660,19 @@ When a filter is on, a badge shows how many are active. The **x** beside it clea
 
 **Schedule an email.** With a dashboard open, press **Schedule**, choose **Daily**, **Weekly** or **Monthly**, and enter the recipients. The schedule is listed under **Scheduled exports**, where you can pause it or send it now.
 
-The strip under the page header opens the other analytics pages: Analytics, Reports, Forecast, Quota Management, Campaign results and Email analytics.`,
+Dashboards is a tab of **Analytics**, beside Overview, Campaign results, Reports and Quota. Email numbers are the Email section at the foot of Overview, and the forecast is on **Pipeline**, under **Forecast**.`,
   },
   {
     slug: "forecast-page",
     categorySlug: "crm-pipeline",
-    title: "The Forecast page",
-    summary: "Closed, Commit, Best case and Pipeline for one fiscal period, with quota pacing and the deals behind the numbers.",
+    title: "Forecast: the call and the weighted pipeline",
+    summary: "Pipeline's Forecast view: Closed, Commit, Best case and Pipeline for one fiscal period, with quota pacing and the deals behind the numbers, then the weighted pipeline.",
     readingTimeMinutes: 3,
     tags: ["forecast", "fiscal quarter", "commit", "best case", "quota", "pacing", "pipeline"],
     pageKey: "forecast",
-    bodyMarkdown: `**Forecast** (open **Pipeline** in the sidebar, then **Forecast** on its strip) shows what you expect to close in one fiscal period. Reps see their own deals. Managers and admins see the team.
+    bodyMarkdown: `**Forecast** (open **Pipeline** in the sidebar, then switch from **Board** to **Forecast**) shows what you expect to close. It is Velocity's one forecast: until 7 December 2026 there was a separate Forecast page as well, and its old address opens this view. At the top is the **Forecast call** for one fiscal period. Reps see their own deals. Managers and admins see the team.
 
-**Pick the period.** The switch at the top right has **This quarter**, **Next quarter** and **This year**. Quarters are your fiscal quarters. An admin sets the month the fiscal year starts in, and the currency, in Settings → Workspace overview under **Fiscal calendar & currency**. The page names the period and the currency above the numbers.
+**Pick the period.** The switch beside **Forecast call** has **This quarter**, **Next quarter** and **This year**. Quarters are your fiscal quarters. An admin sets the month the fiscal year starts in, and the currency, in Settings → Workspace overview under **Fiscal calendar & currency**. The period and the currency are named above the numbers.
 
 **The six numbers.**
 
@@ -1687,11 +1683,11 @@ The strip under the page header opens the other analytics pages: Analytics, Repo
 - **Omitted**: open deals called out of the period.
 - **No close date**: open deals that are not counted until they have a date.
 
-**Set a deal's category.** The deals behind the numbers are listed lower on the page. In the **Category** column choose **Pipeline**, **Best case**, **Commit** or **Omitted**. Leave it on **By win %** and the deal is placed by its win probability. A deal's owner sets their own call. A manager can change a rep's call, and the row then shows **Override**, who changed it, when, and what it was before.
+**Set a deal's category.** The deals behind the numbers are listed under the call. In the **Category** column choose **Pipeline**, **Best case**, **Commit** or **Omitted**. Leave it on **By win %** and the deal is placed by its win probability. A deal's owner sets their own call. A manager can change a rep's call, and the row then shows **Override**, who changed it, when, and what it was before.
 
 **Quota pacing.** For each rep with a target: the target, what is closed, closed plus Commit, and what was expected by now given how much of the period has gone. The status reads **Attained**, **Ahead of pace**, **On track with Commit**, **Behind** or **No target**. If there are no targets, the link **Set targets on Quota** opens the Quota page. See "Quota: targets and attainment".
 
-**The board's own forecast.** Pipeline has a **Forecast** view too. That one is the weighted forecast of the deals on the board. This page is the one that follows fiscal periods and categories.`,
+**The weighted pipeline.** Under the call, **Weighted pipeline** takes the deals on the board's filters (pipeline, owner, close date), weights each by its win probability, and shows the totals by close month and by stage. You can filter it by stage, and **Generate** writes AI commentary on it. The call above follows fiscal periods and categories; the weighted pipeline follows the board.`,
   },
   // The Operator's Manual (2026-09-08): every page, the data model, the engine,
   // the autopilots, and the daily / weekly / monthly routines, in their own

@@ -1,5 +1,9 @@
 /**
- * /forecast — the forecast call (audit 2026-10-20, F29 and R41).
+ * The forecast call (audit 2026-10-20, F29 and R41), at the top of Pipeline's
+ * Forecast view. It was the /forecast page until 2026-12-07 (owner: "do the
+ * three redundant tools"): Velocity had two forecasts, this one and Pipeline's
+ * weighted projection, and now has one view with both. /forecast opens
+ * /pipeline?view=forecast.
  *
  * One fiscal period at a time (this quarter, next quarter, this year — the
  * workspace's fiscal calendar, Settings → General): Closed, Commit, Best case,
@@ -18,9 +22,7 @@ import { trpc } from "@/lib/trpc";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { tablistProps, tabProps } from "@/lib/tabs";
-import { PIPELINE_STRIP } from "@/lib/pageStrips";
-import { Shell, PageHeader, StatCard, EmptyState, QueryError, SubNav } from "@/components/usip/Shell";
-import { FailedLoadsBanner } from "@/components/usip/QueryState";
+import { StatCard, EmptyState, QueryError } from "@/components/usip/Shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { TrendingUp, Target, BarChart3, AlertTriangle } from "lucide-react";
@@ -46,7 +48,7 @@ const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
   no_target: { label: "No target", cls: "bg-muted text-muted-foreground" },
 };
 
-export default function Forecast() {
+export function ForecastCall() {
   const { user } = useAuth();
   const [period, setPeriod] = useState<PeriodId>("quarter");
   const { data, isLoading, error, refetch } = trpc.opportunities.forecastCall.useQuery({ period });
@@ -72,8 +74,14 @@ export default function Forecast() {
   const t = data?.totals;
 
   return (
-    <Shell title="Forecast">
-      <PageHeader title="Forecast" description={FORECAST_DESCRIPTION} icon={<TrendingUp className="size-5" />}>
+    <section aria-labelledby="forecast-call-heading" className="space-y-4">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 id="forecast-call-heading" className="text-sm font-semibold flex items-center gap-2">
+            <TrendingUp className="size-4 text-muted-foreground" /> Forecast call
+          </h2>
+          <p className="text-xs text-muted-foreground mt-1 max-w-3xl">{FORECAST_DESCRIPTION}</p>
+        </div>
         <div {...tablistProps("Forecast period")} className="flex items-center border rounded-md overflow-hidden text-sm">
           {PERIODS.map((p) => (
             <button key={p.id} {...tabProps(period === p.id)} onClick={() => setPeriod(p.id)}
@@ -82,11 +90,10 @@ export default function Forecast() {
             </button>
           ))}
         </div>
-      </PageHeader>
-      <SubNav items={PIPELINE_STRIP} />
-      <div className="p-4 md:p-5 space-y-4">
-        {/* The totals read the same query: when it fails they are not zeros (audit X1.6). */}
-        <FailedLoadsBanner />
+      </div>
+      <div className="space-y-4">
+        {/* The totals read the same query: when it fails they are not zeros
+            (audit X1.6): the board's FailedLoadsBanner above names the failure. */}
         {data && <div className="text-sm text-muted-foreground">{data.period.label} · amounts in {data.currency}</div>}
         <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
           <StatCard label="Closed" value={money(t?.closed ?? 0)} hint="won in the period" tone="success" />
@@ -222,7 +229,7 @@ export default function Forecast() {
           </CardContent></Card>
         )}
       </div>
-    </Shell>
+    </section>
   );
 }
 

@@ -100,7 +100,7 @@ const NOT_YET_COVERED = [
   "sendingAccounts", "settings", "team", "workspace", "profile", "linkedinEnrichment", "discovery",
   "prospectSources", "research", "dataHealth", "dashboards", "chatAgents", "voiceAgents", "workflows",
   "emailTemplates", "emailSuppressions", "conversations", "mailbox", "unipile", "quotes", "products",
-  "landingPages", "forms", "scim", "personas", "promptTemplates", "snippets", "senderPools", "reports",
+  "landingPages", "forms", "scim", "personas", "snippets", "senderPools", "reports",
   "imports", "notifications", "optimization", "leadScoring", "quota",
 ];
 

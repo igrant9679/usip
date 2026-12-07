@@ -157,6 +157,12 @@
  *                            analysis and pipeline switcher. The hash rides
  *                            along, so /v2/deals#alerts still opens the alerts.
  *                            DealsV2.tsx is kept, unrouted.
+ *   /forecast  → /pipeline?view=forecast   One forecast (2026-12-07, owner:
+ *                            "do the three redundant tools"). The forecast
+ *                            call (Closed, Commit, Best case, quota pacing,
+ *                            each deal's category) is the top of Pipeline's
+ *                            Forecast view, above the weighted projection and
+ *                            its AI commentary. Forecast.tsx exports the call.
  *
  * Audit X6.3 listed "two or more versions of the same screen". With the
  * above, each is settled: one task page, one home, one deal board; one
@@ -192,6 +198,7 @@ export const RETIRED_ROUTES = {
   "/tasks": "/v2/tasks",
   "/dashboard": "/v2/home?view=pipeline",
   "/v2/deals": "/pipeline",
+  "/forecast": "/pipeline?view=forecast",
 } as const;
 
 export type RetiredRoute = keyof typeof RETIRED_ROUTES;

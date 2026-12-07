@@ -4,8 +4,8 @@
  * ONE SETTINGS (layout step 3, owner 2026-12-06: "go ahead"). Every
  * configuration page is a section here: sending accounts, sender pools,
  * deliverability, suppressions, connected accounts, LinkedIn limits,
- * pipelines, lead scoring and routing, territories, brand voice, prompt
- * templates, SCIM and engine status rendered on their own pages before; they
+ * pipelines, lead scoring and routing, territories, brand voice, SCIM and
+ * engine status rendered on their own pages before; they
  * render in the content panel now, and their old addresses redirect here
  * (lib/settingsRoutes.ts). The sections sit under seven headings named for
  * what they set up. With no section the hub opens on an overview of cards.
@@ -230,7 +230,6 @@ const GROUPS: HubGroup[] = [
       { id: "integrations", label: "Integrations", icon: Plug, internal: true, description: "AI provider keys and model tiers, webhooks, Slack and Teams.", keywords: ["webhook", "webhooks", "api key", "api keys", "ai providers", "model tiers", "openai", "anthropic", "gemini", "deepseek", "openrouter", "slack", "teams", "google maps", "sendgrid"] },
       { id: "brand-voice", label: "Brand voice", icon: Mic2, internal: true, description: "How the AI should sound when it writes for you.", keywords: ["brand voice", "tone", "writing style", "ai"] },
       { id: "knowledge", label: "Knowledge base", icon: BookOpen, internal: true, description: "Documents and answers the AI may use.", keywords: ["documents", "faq", "knowledge"] },
-      { id: "prompt-templates", label: "Prompt templates", icon: FileText, internal: true, description: "A library of versioned prompts; no AI feature reads them yet.", keywords: ["prompts", "templates", "ai"] },
     ],
   },
   {
@@ -274,7 +273,6 @@ const EmbeddedLeadScoring = lazy(() => import("@/pages/usip/LeadScoring"));
 const EmbeddedLeadRouting = lazy(() => import("@/pages/usip/LeadRouting"));
 const EmbeddedTerritories = lazy(() => import("@/pages/usip/Territories"));
 const EmbeddedBrandVoice = lazy(() => import("@/pages/usip/BrandVoice"));
-const EmbeddedPromptTemplates = lazy(() => import("@/pages/usip/PromptTemplates"));
 const EmbeddedScim = lazy(() => import("@/pages/usip/SCIM"));
 const EmbeddedEngineStatus = lazy(() => import("@/pages/usip/EngineStatus"));
 
@@ -295,7 +293,6 @@ const EMBEDDED_PAGES: Record<string, ComponentType> = {
   "lead-routing": EmbeddedLeadRouting,
   "territories": EmbeddedTerritories,
   "brand-voice": EmbeddedBrandVoice,
-  "prompt-templates": EmbeddedPromptTemplates,
   "scim": EmbeddedScim,
   "engine-status": EmbeddedEngineStatus,
 };

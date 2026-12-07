@@ -27,7 +27,6 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PRIMARY_TOOLS, TOOLS } from "../client/src/lib/toolRegistry";
-import { PIPELINE_STRIP } from "../client/src/lib/pageStrips";
 import { NAV_HELP } from "../client/src/lib/helpText";
 
 const client = (...p: string[]) => readFileSync(join(__dirname, "..", "client", "src", ...p), "utf8");
@@ -62,7 +61,8 @@ describe("what came back to the rail is still one click from it", () => {
   });
 
   // Since layout step 4 (2026-12-06) the working pages are Analytics' tabs
-  // (pages/usip/AnalyticsHub), and Forecast is on the Pipeline strip.
+  // (pages/usip/AnalyticsHub). Forecast was on a Pipeline strip; since
+  // 2026-12-07 it is the board's Forecast view, the one forecast.
   it("Analytics is on the rail, and its working pages are its tabs", () => {
     expect(primaryHrefs.has("/v2/analytics")).toBe(true);
     expect(tool("/v2/analytics").group).toBe("Automate and measure");
@@ -70,11 +70,8 @@ describe("what came back to the rail is still one click from it", () => {
       expect(tool(href).tabOf, href).toBe("/v2/analytics");
       expect(NAV_HELP[href]?.body, href).toBeTruthy();
     }
-    expect(PIPELINE_STRIP.map((i) => i.href)).toContain("/forecast");
-    expect(tool("/forecast").tabOf).toBe("/pipeline");
-    for (const page of ["Pipeline.tsx", "Forecast.tsx"]) {
-      expect(client("pages", "usip", page), page).toContain("<SubNav items={PIPELINE_STRIP} />");
-    }
+    expect(tool("/pipeline?view=forecast").tabOf).toBe("/pipeline");
+    expect(client("pages", "usip", "Pipeline.tsx")).toContain("<ForecastCall />");
   });
 
   it("Pipeline (the Sales Pipeline page): a rail row in Close with help copy, route and page intact", () => {
@@ -105,9 +102,12 @@ describe("what came back to the rail is still one click from it", () => {
 });
 
 describe("what stayed off, on purpose", () => {
-  it("Email Analytics stays off the rail — it reads drafts only and would understate campaigns", () => {
-    expect(primaryHrefs.has("/v2/analytics/email")).toBe(false);
-    expect(tool("/v2/analytics/email").description).toContain("drafts only");
+  // Email Analytics counts campaign email too since the metrics module
+  // (F44/O42); since 2026-12-07 it is a section of Analytics Overview.
+  it("Email Analytics stays off the rail: it is the Email section of Overview", () => {
+    expect(primaryHrefs.has("/v2/analytics#email")).toBe(false);
+    expect(tool("/v2/analytics#email").tabOf).toBe("/v2/analytics");
+    expect(tool("/v2/analytics#email").description).toContain("section of Overview");
   });
   it("Broadcasts is gone from the palette entirely, not merely off the rail", () => {
     expect(primaryHrefs.has("/campaigns")).toBe(false);

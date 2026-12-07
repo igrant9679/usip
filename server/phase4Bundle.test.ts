@@ -95,9 +95,11 @@ describe("pages load on demand", () => {
     // did the same for the Analytics, Inbound and Meetings tabs.
     expect((app.match(/= lazyChunk\(\(\) => import\("@\/pages\//g) ?? []).length).toBeGreaterThanOrEqual(85);
     const hub = read("client/src/pages/usip/SettingsHub.tsx");
-    expect((hub.match(/= lazy\(\(\) => import\("@\/pages\//g) ?? []).length).toBeGreaterThanOrEqual(18);
+    // 17 since Prompt templates was removed (2026-12-07).
+    expect((hub.match(/= lazy\(\(\) => import\("@\/pages\//g) ?? []).length).toBeGreaterThanOrEqual(17);
     const tabs = ["AnalyticsHub", "InboundHub", "MeetingsHub"].map((f) => read(`client/src/pages/usip/${f}.tsx`)).join("\n");
-    expect((tabs.match(/Page: lazyChunk\(\(\) => import\("@\/pages\//g) ?? []).length).toBe(13);
+    // 12 since Analytics' Email tab became a section of Overview (2026-12-07).
+    expect((tabs.match(/Page: lazyChunk\(\(\) => import\("@\/pages\//g) ?? []).length).toBe(12);
   });
 
   it("every route renders inside one Suspense boundary", () => {

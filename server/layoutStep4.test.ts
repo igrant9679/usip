@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { ANALYTICS_HOME, COMPANIES_HOME, INBOUND_HOME, LISTS_HOME, MEETINGS_HOME, MODULE_MOVES, moduleTabHref, movedModuleUrl, pickModuleTab } from "../client/src/lib/moduleRoutes";
 import { CARD_TOOLS, PRIMARY_TOOLS, TOOLS, tabsOf } from "../client/src/lib/toolRegistry";
-import { PIPELINE_STRIP, STRIP_PAGES } from "../client/src/lib/pageStrips";
+import { STRIP_PAGES } from "../client/src/lib/pageStrips";
 import { navHelpFor } from "../client/src/lib/helpText";
 import { describeScreen } from "../shared/assistantScreen";
 
@@ -36,6 +36,7 @@ describe("old addresses land on their tab, with what they carried", () => {
 
   it("an address that did not move is left alone, the lead page and Forecast included", () => {
     expect(movedModuleUrl("/leads/12")).toBeNull();
+    // /forecast is a retired route (lib/retiredRoutes), not a tab move.
     expect(movedModuleUrl("/forecast")).toBeNull();
     expect(movedModuleUrl("/v2/analytics")).toBeNull();
   });
@@ -53,9 +54,11 @@ describe("old addresses land on their tab, with what they carried", () => {
     expect(Object.keys(MODULE_MOVES).sort()).toEqual([
       "/are/performance", "/calendar", "/dashboards", "/email-analytics", "/leads", "/mindmaps", "/quota", "/reports",
       "/segment-rules", "/segments",
-      "/v2/chat", "/v2/forms", "/v2/landing-pages", "/v2/website-visitors",
+      "/v2/analytics/email", "/v2/chat", "/v2/forms", "/v2/landing-pages", "/v2/website-visitors",
     ]);
     for (const [from, to] of Object.entries(MODULE_MOVES)) {
+      // A hub's own address is its first tab (Email became a section of Overview).
+      if (tabs[to]) continue;
       const home = to.slice(0, to.lastIndexOf("/"));
       expect(tabs[home], from).toContain(to.slice(to.lastIndexOf("/") + 1));
     }
@@ -70,14 +73,17 @@ describe("old addresses land on their tab, with what they carried", () => {
     expect(app).toContain('<Route path="/v2/inbound/:tab?"><AuthGate><InboundHub /></AuthGate></Route>');
     expect(app).toContain('<Route path="/v2/meetings/:tab?"><AuthGate><MeetingsHub /></AuthGate></Route>');
     expect(app).toContain('<Route path="/leads/:id"><AuthGate><LeadDetail /></AuthGate></Route>');
-    expect(app).toContain('<Route path="/forecast"><AuthGate><Forecast /></AuthGate></Route>');
+    expect(app).toContain('<Route path="/forecast"><AuthGate><RetiredRedirect from="/forecast" /></AuthGate></Route>');
+    // The Email tab's address is matched before the hub's :tab route.
+    expect(app.indexOf('<Route path="/v2/analytics/email">')).toBeGreaterThan(-1);
+    expect(app.slice(app.indexOf('<Route path="/v2/analytics/email">'))).toContain('<Route path="/v2/analytics/:tab?">');
   });
 });
 
 describe("the hubs", () => {
   it("Analytics has the review's tabs, Overview first, and Quota with them", () => {
     expect(tabsIn("AnalyticsHub.tsx")).toEqual([
-      ["overview", "AnalyticsV2"], ["campaign-results", "AREPerformance"], ["email", "EmailAnalytics"],
+      ["overview", "AnalyticsV2"], ["campaign-results", "AREPerformance"],
       ["reports", "Reports"], ["dashboards", "Dashboards"], ["quota", "Quota"],
     ]);
   });
@@ -143,14 +149,14 @@ describe("the hubs", () => {
   });
 });
 
-describe("Forecast stays with Pipeline", () => {
-  it("one strip joins the board and the forecast call, drawn on both", () => {
-    expect(PIPELINE_STRIP.map((i) => i.href)).toEqual(["/pipeline", "/forecast"]);
-    expect(STRIP_PAGES["pages/usip/Pipeline.tsx"].name).toBe("PIPELINE_STRIP");
-    expect(STRIP_PAGES["pages/usip/Forecast.tsx"].name).toBe("PIPELINE_STRIP");
-    expect(read("client/src/pages/usip/Pipeline.tsx")).toContain("<SubNav items={PIPELINE_STRIP} />");
-    expect(read("client/src/pages/usip/Forecast.tsx")).toContain("<SubNav items={PIPELINE_STRIP} />");
-    expect(TOOLS.find((t) => t.href === "/forecast")?.tabOf).toBe("/pipeline");
+describe("Forecast is part of Pipeline", () => {
+  // Since 2026-12-07 the forecast call is the top of the board's Forecast
+  // view (server/redundantThree.test.ts); no strip is needed to join them.
+  it("no strip, and the registry points at the view", () => {
+    expect(STRIP_PAGES["pages/usip/Pipeline.tsx"]).toBeUndefined();
+    expect(STRIP_PAGES["pages/usip/Forecast.tsx"]).toBeUndefined();
+    expect(read("client/src/pages/usip/Pipeline.tsx")).not.toContain("SubNav");
+    expect(TOOLS.find((t) => t.href === "/pipeline?view=forecast")?.tabOf).toBe("/pipeline");
   });
 });
 
@@ -160,7 +166,7 @@ describe("every way in points at the tabs", () => {
     expect(tabsOf("/v2/inbound").map((t) => t.href)).toEqual([
       "/v2/inbound/leads", "/v2/inbound/website-visitors", "/v2/inbound/forms", "/v2/inbound/landing-pages", "/v2/inbound/chat-agents",
     ]);
-    for (const h of ["/v2/analytics/campaign-results", "/v2/analytics/email", "/v2/analytics/reports", "/v2/analytics/dashboards", "/v2/analytics/quota"]) {
+    for (const h of ["/v2/analytics/campaign-results", "/v2/analytics#email", "/v2/analytics/reports", "/v2/analytics/dashboards", "/v2/analytics/quota"]) {
       expect(tabsOf("/v2/analytics").map((t) => t.href), h).toContain(h);
     }
     expect(tabsOf("/v2/meetings").map((t) => t.href)).toEqual(["/v2/meetings/calendar"]);
@@ -189,7 +195,7 @@ describe("every way in points at the tabs", () => {
     expect(read("server/seedTours.ts")).not.toContain('routeTo: "/leads"');
     const { PRODUCT_KNOWLEDGE } = await import("./productKnowledge");
     expect(PRODUCT_KNOWLEDGE).toContain("Capture → Inbound /v2/inbound (tabs /v2/inbound/ID:");
-    expect(PRODUCT_KNOWLEDGE).toContain("Analytics /v2/analytics (tabs /v2/analytics/ID: overview, campaign-results, email, reports, dashboards, quota)");
+    expect(PRODUCT_KNOWLEDGE).toContain("Analytics /v2/analytics (tabs /v2/analytics/ID: overview, campaign-results, reports, dashboards, quota; Email section /v2/analytics#email on Overview)");
     expect(PRODUCT_KNOWLEDGE).toContain("tab Calendar /v2/meetings/calendar");
     for (const from of Object.keys(MODULE_MOVES)) expect(PRODUCT_KNOWLEDGE, from).not.toMatch(new RegExp(`[ (]${from.replace(/\//g, "\\/")}[ ,;).]`));
     expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(15900);

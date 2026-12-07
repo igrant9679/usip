@@ -2733,7 +2733,7 @@ export const opportunitiesRouter = router({
   /**
    * Per-rep forecast rollup: total open, weighted (value × winProb), commit,
    * best case (@shared/forecastCategory), won this calendar quarter.
-   * Powers the /forecast page.
+   * Powers the forecast call at the top of Pipeline's Forecast view.
    *
    * A rep sees their own row; managers and above see every rep's (audit
    * 2026-10-20, R41) — the rule Quota already keeps for the same numbers.
