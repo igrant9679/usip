@@ -188,9 +188,13 @@ describe("checkbox cells: the checkbox toggles, once (X5.3)", () => {
   it("Leads: the box has the change handler and a name; the cell only stops the row", () => {
     for (const f of ["client/src/pages/usip/Leads.tsx"]) {
       const s = read(f);
-      expect(s, f).toMatch(/type="checkbox"[\s\S]{0,120}aria-label=\{`Select \$\{\w\.firstName\} \$\{\w\.lastName\}`\}[\s\S]{0,200}onChange=\{\(\) => toggleOne\(\w\.id\)\}/);
+      // Layout step 5 (2026-12-06): the box is the list kit's tick cell.
+      expect(s, f).toMatch(/<ListTickCell label=\{`Select \$\{\w\.firstName\} \$\{\w\.lastName\}`\}[\s\S]{0,120}onChange=\{\(\) => toggleOne\(\w\.id\)\}/);
       expect(s, f).not.toMatch(/readOnly\s*className="rounded border-gray-300 cursor-pointer"/);
     }
+    // The tick cell: the box takes the change and has the name; the cell only stops the row.
+    const kit = read("client/src/components/usip/ListKit.tsx");
+    expect(kit).toContain('<td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>\n      <Checkbox aria-label={label} checked={checked} onCheckedChange={onChange} className="size-3.5" />');
   });
   it("campaign signals and Proposals no longer toggle twice from the box", () => {
     expect(read("client/src/pages/usip/ARECampaignDetail.tsx")).toContain(`<span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="mt-0.5 shrink-0">`);

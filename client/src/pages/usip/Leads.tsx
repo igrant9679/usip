@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState, PageHeader, QueryError, Shell, TableSkeleton } from "@/components/usip/Shell";
+import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { RecordDrawer } from "@/components/usip/RecordDrawer";
 import { RichTextEditor } from "@/components/usip/RichTextEditor";
 import { isEmptyEmailBody } from "@shared/emailBody";
@@ -15,7 +15,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import {
   Loader2, Plus, Sparkles, Target, UserCheck,
   MoreHorizontal, Pencil, Trash2, Send, Wand2, Download, UserPlus,
-  Phone, Mail, Linkedin, Clock
+  Phone, Mail, Linkedin, Clock, CircleDot, Gauge, Inbox, ListPlus, ChevronDown,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -32,6 +32,14 @@ import { invalidateLeadReads } from "@/lib/entityCache";
 import { HeaderActions } from "@/components/usip/HeaderActions";
 import { RecordCards } from "@/components/usip/RecordCards";
 import { useIsMobile } from "@/hooks/useMobile";
+import { urlParam, useUrlState } from "@/lib/urlState";
+import {
+  BulkBar, CheckRow, FacetList, FilterGroup, FilterRail, LIST_BODY, LIST_ROW, LIST_SECTION, LIST_TD, LIST_TH,
+  ListEmpty, ListError, ListHead, ListLoading, ListPage, ListPageHeader, ListPager, ListTable, ListTickCell, ListToolbar, SelectAllMatching,
+} from "@/components/usip/ListKit";
+import {
+  LEAD_GRADES, LEAD_STATUSES, LEAD_STATUS_LABEL, leadFilterCount, leadFilterFrom, leadGradeLabel, leadSourceLabel, type LeadStatus,
+} from "@shared/leadFilters";
 
 const NEUTRAL_TONE = "bg-slate-200 text-slate-700";
 /** leads.sendAdHocEmailBulk's cap (server/routers/crm.ts LEAD_BULK_SEND_MAX). */
@@ -150,7 +158,16 @@ function SendEmailModal({ open, onOpenChange, leadIds, onComplete }: { open: boo
 }
 
 /* ─── Main Leads page ───────────────────────────────────────────────────── */
+/**
+ * Leads on the list template People uses (layout step 5, 2026-12-06): the
+ * title row, filters on the left (status, grade, source, from leads.facets),
+ * one toolbar with the search, the bar of actions that appears when rows are
+ * ticked (it was buttons that appeared in the header), the table, and the
+ * pager under it. The filters live in the address (?status=new&grade=A), so
+ * a filtered list can be linked to.
+ */
 export default function Leads() {
+  const accent = useAccentColor();
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [drawer, setDrawer] = useState<{ id: number; name: string; subtitle: string } | null>(null);
@@ -162,22 +179,36 @@ export default function Leads() {
   // refuse. See the comment on reports.exportCsv.
   const { can } = usePermissions();
   const utils = trpc.useUtils();
+  const phone = useIsMobile();
+  const [hideFilters, setHideFilters] = useState(false);
+  const [filtersSheet, setFiltersSheet] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set(["status", "grade", "source"]));
+  const toggleGroup = (g: string) => setOpenGroups((p) => { const n = new Set(p); n.has(g) ? n.delete(g) : n.add(g); return n; });
+  const [statuses, setStatuses] = useUrlState("status", urlParam.set());
+  const [grades, setGrades] = useUrlState("grade", urlParam.set());
+  const [sources, setSources] = useUrlState("source", urlParam.set());
+  const toggleIn = (setter: (fn: (p: Set<string>) => Set<string>) => void, v: string) => setter((p) => { const n = new Set(p); n.has(v) ? n.delete(v) : n.add(v); return n; });
+  const facets = trpc.leads.facets.useQuery().data;
   // One page at a time, searched in SQL once typing pauses (R49).
   const [page, setPage] = useState(1);
   const query = useDebouncedValue(search.trim());
-  useClearOnChange({ query }, () => setPage(1));
-  const pageQ = trpc.leads.page.useQuery({ search: query || undefined, page, perPage: PAGE_SIZE }, { placeholderData: (prev) => prev });
-  const { isLoading, error, refetch } = pageQ;
+  const filter = leadFilterFrom(query, statuses, grades, sources);
+  const activeCount = leadFilterCount(filter);
+  useClearOnChange({ filter }, () => setPage(1));
+  const pageQ = trpc.leads.page.useQuery({ ...filter, page, perPage: PAGE_SIZE }, { placeholderData: (prev) => prev });
+  const { isLoading, isPlaceholderData, error, refetch } = pageQ;
   const data = pageQ.data?.rows;
+  const rows = data ?? [];
   const total = pageQ.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const clearAll = () => { setSearch(""); setStatuses(new Set()); setGrades(new Set()); setSources(new Set()); };
   const [exporting, setExporting] = useState(false);
-  // "Select all N matching" (audit 2026-10-20, F30): the search, acted on by
+  // "Select all N matching" (audit 2026-10-20, F30): the filter, acted on by
   // the server. Add to… gets the matching ids; Delete runs as a job.
   const [matchingAll, setMatchingAll] = useState(false);
   // Selection belongs to the rows it was made on (R4).
-  useClearOnChange({ query, page }, () => { setSelectedIds(new Set()); setMatchingAll(false); });
-  const matchQ = trpc.leads.matchingIds.useQuery({ search: query || undefined }, { enabled: matchingAll });
+  useClearOnChange({ filter, page }, () => { setSelectedIds(new Set()); setMatchingAll(false); });
+  const matchQ = trpc.leads.matchingIds.useQuery(filter, { enabled: matchingAll });
   const matchIds = (matchQ.data?.ids ?? []) as number[];
   const matchReady = !!matchQ.data && !matchQ.data.capped && matchQ.data.total === total;
   const [deleteJob, setDeleteJob] = useState<number | null>(null);
@@ -220,10 +251,11 @@ export default function Leads() {
     onError: (e: any) => toast.error(e.message),
   });
 
-  const allIds = (data ?? []).map((l) => l.id);
+  const allIds = rows.map((l) => l.id);
   const allSelected = allIds.length > 0 && allIds.every((id) => selectedIds.has(id));
   const someSelected = selectedIds.size > 0 || matchingAll;
   const selCount = matchingAll ? total : selectedIds.size;
+  const clearSelection = () => { setSelectedIds(new Set()); setMatchingAll(false); };
 
   function toggleAll() {
     setMatchingAll(false);
@@ -271,102 +303,146 @@ export default function Leads() {
       </DropdownMenu>
     </>
   );
-  const phone = useIsMobile();
+  const openLead = (l: NonNullable<typeof data>[number]) => setDrawer({ id: l.id, name: `${l.firstName} ${l.lastName}`, subtitle: `${l.title ?? ""} · ${l.company ?? ""}` });
 
   return (
     <Shell title="Leads">
-      <PageHeader title="Leads" description="Inbound enquiries (chat, booking pages, forms) waiting to be qualified; converting one creates the company, contact and deal. Every person you have imported or sourced is in People, the person database. Capture and qualify inbound leads before they enter the CRM pipeline. A new lead goes to a rep by your lead routing rules. A–D scores are worked out by the hourly re-score as leads engage or go stale, and at once when you click AI score. Leads are not enriched automatically." pageKey="leads"
-        icon={<UserPlus className="size-5" />}
-      >
-        {/* On a phone: the search and New lead stay, the rest fold into More (audit U8). */}
-        <HeaderActions keep={1} label="More lead actions"
-          pinned={<Button onClick={() => setCreateOpen(true)} data-tour-id="leads-new-button"><Plus className="size-4" /> New lead</Button>}>
-        <Input aria-label="Search leads" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} className="w-40 sm:w-56" />
-        {someSelected && (
-          <>
-            {/* At most LEAD_BULK_SEND_MAX per send (R5): not offered on all matching. */}
-            <Button variant="outline" onClick={() => setSendEmailOpen(true)} className="gap-2" disabled={matchingAll} title={matchingAll ? "Send to at most 50 leads at a time — add more to a sequence instead." : undefined}>
-              <Send className="h-4 w-4 text-blue-500" />Send Email ({selectedIds.size})
-            </Button>
-            {/* The ONE route from a lead into outreach: AddToMenu → ARE
-                campaign or sequence, which resolves leads to their People row
-                (services/crossEngineEnrollment.ts resolveToPeopleIds →
-                leadBridge). The old "Add to Campaign" / "Add to Segment"
-                buttons pushed LEAD ids through the contact-keyed
-                campaigns.addAudience / segments.addContacts inputs — both are
-                int[] so it typechecked, and a lead id silently resolved to
-                whatever CONTACT shared that integer. Removed 2026-09-20;
-                Broadcasts and Segments are contact-keyed products. */}
-            {matchingAll && !matchReady ? (
-              <Button variant="outline" disabled title={matchQ.data?.capped ? "Add to… takes at most 5,000 leads; narrow the search." : "Reading who matches…"}>Add to… ({selCount.toLocaleString()})</Button>
-            ) : (
-              <AddToMenu leadIds={matchingAll ? matchIds : Array.from(selectedIds)} label={`Add to… (${selCount.toLocaleString()})`} onDone={() => { setSelectedIds(new Set()); setMatchingAll(false); }} />
-            )}
-            <Button
-              variant="outline"
-              className="gap-2 text-destructive border-destructive/40 hover:bg-destructive/10"
-              onClick={() => {
-                if (matchingAll) {
-                  confirmAction({ title: `Delete all ${total.toLocaleString()} matching leads?`, count: { n: total, one: "lead" }, description: `Every lead the search matches: ${total.toLocaleString()}. This cannot be undone.`, confirmLabel: `Delete ${total.toLocaleString()}` }, () => {
-                    deleteMatching.mutate({ action: "delete", filter: { search: query || undefined }, expectedTotal: total });
-                  });
-                  return;
-                }
-                const ids = Array.from(selectedIds);
-                confirmAction({ title: `Delete ${ids.length} lead${ids.length === 1 ? "" : "s"}?`, count: { n: ids.length, one: "lead" }, consequence: { kind: "permanent" }, confirmLabel: "Delete" }, () => {
-                  bulkDeleteMut.mutate({ ids });
-                });
-              }}
-              disabled={bulkDeleteMut.isPending || deleteMatching.isPending || deleteJob != null}
-            >
-              <Trash2 className="h-4 w-4" />Delete ({selCount.toLocaleString()})
-            </Button>
-          </>
-        )}
-        {can("export_data") && (
-        <Button variant="outline" onClick={async () => {
-          // Every lead the search matches, not only this page.
-          setExporting(true);
-          const rows = await utils.leads.list.fetch({ search: query || undefined, limit: 5000 }).finally(() => setExporting(false));
-          if (!rows.length) return;
-          const cols = ["id", "firstName", "lastName", "email", "phone", "company", "title", "source", "score", "status", "createdAt"];
-          // One CSV cell rule (R63): quotes doubled, formulas neutralised.
-          const lines = [cols.join(","), ...rows.map((r: any) => cols.map((c) => csvCell(r[c])).join(","))];
-          const blob = new Blob([lines.join("\n")], { type: "text/csv" });
-          const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `leads-${Date.now()}.csv`; a.click();
-        }} disabled={!total || exporting}>
-          {exporting ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} Export CSV
-        </Button>
-        )}
-        </HeaderActions>
-      </PageHeader>
-      <div className="p-4 md:p-5">
-        {error ? (
-          <QueryError message={error.message} onRetry={() => refetch()} />
-        ) : isLoading ? (
-          <div className="rounded-lg border bg-card overflow-hidden"><TableSkeleton rows={8} /></div>
-        ) : (data ?? []).length === 0 ? (
-          <EmptyState icon={Target} title="No leads yet" description="Create one or wait for inbound." />
-        ) : (
-          <div className="rounded-lg border bg-card overflow-hidden">
-            {/* Select all N matching (audit 2026-10-20, F30). */}
-            {(matchingAll || (allSelected && total > allIds.length)) && (
-              <div className="border-b bg-muted/40 px-3 py-1.5 text-center text-xs" role="status">
-                {matchingAll ? (
-                  <>All <strong>{total.toLocaleString()}</strong> leads matching the search are selected.{" "}
-                    <button type="button" className="font-medium underline underline-offset-2" onClick={() => { setMatchingAll(false); setSelectedIds(new Set()); }}>Clear the selection</button></>
+      <ListPage accent={accent} tourId="leads-table">
+        <ListPageHeader
+          icon={UserPlus}
+          title="Leads"
+          accent={accent}
+          pageKey="leads"
+          purpose="Inbound enquiries (chat, booking pages, forms) waiting to be qualified; converting one creates the company, contact and deal. Every person you have imported or sourced is in People, the person database."
+        >
+          {/* On a phone New lead stays and Export folds into More (audit U8). */}
+          <HeaderActions keep={0} label="More lead actions"
+            pinned={<Button size="sm" className="h-7 gap-1.5" onClick={() => setCreateOpen(true)} data-tour-id="leads-new-button"><Plus className="size-3.5" /> New lead</Button>}>
+          {can("export_data") && (
+          <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={async () => {
+            // Every lead the filters match, not only this page.
+            setExporting(true);
+            const rows = await utils.leads.list.fetch({ ...filter, limit: 5000 }).finally(() => setExporting(false));
+            if (!rows.length) return;
+            const cols = ["id", "firstName", "lastName", "email", "phone", "company", "title", "source", "score", "status", "createdAt"];
+            // One CSV cell rule (R63): quotes doubled, formulas neutralised.
+            const lines = [cols.join(","), ...rows.map((r: any) => cols.map((c) => csvCell(r[c])).join(","))];
+            const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+            const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `leads-${Date.now()}.csv`; a.click();
+          }} disabled={!total || exporting}>
+            {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />} Export CSV
+          </Button>
+          )}
+          </HeaderActions>
+        </ListPageHeader>
+
+        <div className="flex flex-1 min-h-0">
+          {(phone || !hideFilters) && (
+            <FilterRail open={filtersSheet} onOpenChange={setFiltersSheet} activeCount={activeCount} onClearAll={clearAll}>
+              <FilterGroup id="status" label="Status" icon={CircleDot} count={statuses.size} open={openGroups.has("status")} onToggle={toggleGroup}>
+                {LEAD_STATUSES.map((s) => {
+                  const n = facets?.statuses.find(([v]) => v === s)?.[1];
+                  return <CheckRow key={s} checked={statuses.has(s)} onChange={() => toggleIn(setStatuses, s)} label={LEAD_STATUS_LABEL[s]} hint={n ? String(n) : undefined} />;
+                })}
+              </FilterGroup>
+              <FilterGroup id="grade" label="Score grade" icon={Gauge} count={grades.size} open={openGroups.has("grade")} onToggle={toggleGroup}>
+                {LEAD_GRADES.map((g) => {
+                  const n = facets?.grades.find(([v]) => v === g)?.[1];
+                  return <CheckRow key={g} checked={grades.has(g)} onChange={() => toggleIn(setGrades, g)} label={leadGradeLabel(g)} hint={n ? String(n) : undefined} />;
+                })}
+              </FilterGroup>
+              <FilterGroup id="source" label="Source" icon={Inbox} count={sources.size} open={openGroups.has("source")} onToggle={toggleGroup}>
+                <FacetList options={facets?.sources ?? []} selected={sources} onToggle={(v) => toggleIn(setSources, v)} empty="No sources recorded yet." labelOf={leadSourceLabel} />
+              </FilterGroup>
+            </FilterRail>
+          )}
+
+          <section className={LIST_SECTION}>
+            <ListToolbar
+              phone={phone}
+              filtersHidden={hideFilters}
+              onFilters={() => (phone ? setFiltersSheet(true) : setHideFilters((v) => !v))}
+              activeCount={activeCount}
+              search={search}
+              onSearch={setSearch}
+              searchLabel="Search leads"
+            />
+
+            {someSelected && (
+              <BulkBar count={selCount} onClear={clearSelection}>
+                {/* At most LEAD_BULK_SEND_MAX per send (R5): not offered on all matching. */}
+                <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => setSendEmailOpen(true)} disabled={matchingAll} title={matchingAll ? "Send to at most 50 leads at a time — add more to a sequence instead." : undefined}>
+                  <Send className="size-4" /> Send email
+                </Button>
+                {/* The ONE route from a lead into outreach: AddToMenu → ARE
+                    campaign or sequence, which resolves leads to their People row
+                    (services/crossEngineEnrollment.ts resolveToPeopleIds →
+                    leadBridge). The old "Add to Campaign" / "Add to Segment"
+                    buttons pushed LEAD ids through the contact-keyed
+                    campaigns.addAudience / segments.addContacts inputs — both are
+                    int[] so it typechecked, and a lead id silently resolved to
+                    whatever CONTACT shared that integer. Removed 2026-09-20;
+                    Broadcasts and Segments are contact-keyed products. */}
+                {matchingAll && !matchReady ? (
+                  <Button variant="ghost" size="sm" className="gap-1.5" disabled title={matchQ.data?.capped ? "Add to… takes at most 5,000 leads; narrow the filters." : "Reading who matches…"}><ListPlus className="size-4" /> Add to…</Button>
                 ) : (
-                  <>All {allIds.length} leads on this page are selected.{" "}
-                    <button type="button" className="font-medium underline underline-offset-2" onClick={() => setMatchingAll(true)}>Select all {total.toLocaleString()} matching</button></>
+                  <AddToMenu leadIds={matchingAll ? matchIds : Array.from(selectedIds)} label="Add to…" onDone={clearSelection}
+                    trigger={<Button variant="ghost" size="sm" className="gap-1.5"><ListPlus className="size-4" /> Add to… <ChevronDown className="size-3 opacity-60" /></Button>} />
                 )}
-              </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10"
+                  onClick={() => {
+                    if (matchingAll) {
+                      confirmAction({ title: `Delete all ${total.toLocaleString()} matching leads?`, count: { n: total, one: "lead" }, description: `Every lead the filters match: ${total.toLocaleString()}. This cannot be undone.`, confirmLabel: `Delete ${total.toLocaleString()}` }, () => {
+                        deleteMatching.mutate({ action: "delete", filter, expectedTotal: total });
+                      });
+                      return;
+                    }
+                    const ids = Array.from(selectedIds);
+                    confirmAction({ title: `Delete ${ids.length} lead${ids.length === 1 ? "" : "s"}?`, count: { n: ids.length, one: "lead" }, consequence: { kind: "permanent" }, confirmLabel: "Delete" }, () => {
+                      bulkDeleteMut.mutate({ ids });
+                    });
+                  }}
+                  disabled={bulkDeleteMut.isPending || deleteMatching.isPending || deleteJob != null}
+                >
+                  <Trash2 className="size-4" /> Delete
+                </Button>
+              </BulkBar>
             )}
-            {phone ? (
+            {/* Select all N matching (audit 2026-10-20, F30). */}
+            <SelectAllMatching
+              matchingAll={matchingAll}
+              pageAllTicked={allSelected}
+              pageCount={allIds.length}
+              total={total}
+              noun="leads"
+              scope={activeCount ? "these filters" : "the list"}
+              onSelectAll={() => setMatchingAll(true)}
+              onClear={clearSelection}
+            />
+
+            <div className={LIST_BODY}>
+              {error ? (
+                <ListError noun="leads" message={error.message} onRetry={() => refetch()} />
+              ) : isLoading ? (
+                <ListLoading />
+              ) : rows.length === 0 ? (
+                <ListEmpty
+                  icon={Target}
+                  title={activeCount ? "No leads match these filters" : "No leads yet"}
+                  body={activeCount ? "Try loosening the filters." : "Create one or wait for inbound."}
+                >
+                  {activeCount ? <Button variant="outline" size="sm" className="mt-3" onClick={clearAll}>Clear filters</Button> : null}
+                </ListEmpty>
+              ) : phone ? (
               // One card per lead on a phone, with the row's own actions (audit U8).
               <RecordCards
                 label="Leads"
-                rows={data!}
+                rows={rows}
                 rowKey={(l) => l.id}
+                busy={isPlaceholderData}
                 primary={(l) => <Link href={`/leads/${l.id}`} onClick={(e) => e.stopPropagation()} className="underline-offset-2 hover:underline">{l.firstName} {l.lastName}</Link>}
                 fields={[
                   { key: "title", label: "Title", render: (l) => [l.title, l.company].filter(Boolean).join(" · ") || "—" },
@@ -376,94 +452,81 @@ export default function Leads() {
                   { key: "status", label: "Status", render: (l) => l.status },
                 ]}
                 footer={renderLeadActions}
-                onOpen={(l) => setDrawer({ id: l.id, name: `${l.firstName} ${l.lastName}`, subtitle: `${l.title ?? ""} · ${l.company ?? ""}` })}
+                onOpen={openLead}
                 checked={(l) => matchingAll || selectedIds.has(l.id)}
                 onCheck={(l) => toggleOne(l.id)}
                 checkLabel="Select lead"
               />
-            ) : (
-            <div className="overflow-x-auto"><table className="w-full text-sm">
-              <thead className="bg-secondary/50 text-xs uppercase text-muted-foreground">
-                <tr>
-                  <th className="px-3 py-2 w-8">
-                    <input type="checkbox" checked={allSelected} onChange={toggleAll} className="rounded border-gray-300 cursor-pointer" title="Select all" />
-                  </th>
-                  <th className="text-left px-3 py-2">Name</th>
-                  <th className="text-left px-3 py-2">Title / Company</th>
-                  <th className="text-left px-3 py-2">Email</th>
-                  <th className="text-left px-3 py-2">Source</th>
-                  <th className="text-left px-3 py-2">Score</th>
-                  <th className="text-left px-3 py-2">Next Action</th>
-                  <th className="text-left px-3 py-2">Status</th>
-                  <th className="text-right px-3 py-2">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {data!.map((l) => (
-                  <tr key={l.id} className={`hover:bg-secondary/30 cursor-pointer ${selectedIds.has(l.id) ? "bg-primary/5" : ""}`}
-                    {...pressable(() => setDrawer({ id: l.id, name: `${l.firstName} ${l.lastName}`, subtitle: `${l.title ?? ""} · ${l.company ?? ""}` }), { row: true })}>
-                    <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                      <input type="checkbox" aria-label={`Select ${l.firstName} ${l.lastName}`} checked={matchingAll || selectedIds.has(l.id)} onChange={() => toggleOne(l.id)} className="rounded border-gray-300 cursor-pointer" />
-                    </td>
-                    <td className="px-3 py-2 font-medium" onClick={(e) => e.stopPropagation()}>
-                      <Link href={`/leads/${l.id}`} className="underline-offset-2 hover:underline">{l.firstName} {l.lastName}</Link>
-                    </td>
-                    <td className="px-3 py-2 text-muted-foreground">{l.title} · {l.company}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{l.email}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{l.source}</td>
-                    <td className="px-3 py-2">
-                      <span className="font-mono tabular-nums">{l.score}</span>
-                      {/* An unscored lead reads neutral in BOTH badges. It used
-                          to show "—" tinted as if it were a C, next to "Cold" —
-                          two different fabrications of a score nobody took. */}
-                      <span className={`ml-2 inline-block px-1.5 rounded text-xs ${l.grade ? GRADE_TONE[l.grade] ?? NEUTRAL_TONE : NEUTRAL_TONE}`}>{l.grade ?? "—"}</span>
-                      {(() => { const t = tierBadge(l.grade); return <span className={`ml-1 inline-block px-1.5 rounded text-xs ${t.cls}`}>{t.label}</span>; })()}
-                      {/* When this score was worked out (F41). */}
-                      <div className="text-[10px] text-muted-foreground" title={l.scoredAt ? new Date(l.scoredAt).toLocaleString() : undefined}>{scoredAgo(l.scoredAt)}</div>
-                    </td>
-                    <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                      {(l as any).aiNextAction ? (
-                        <span
-                          title={(l as any).aiNextActionNote ?? ""}
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium cursor-default ${
-                            (l as any).aiNextAction === "call" ? "bg-violet-100 text-violet-800" :
-                            (l as any).aiNextAction === "email" ? "bg-blue-100 text-blue-800" :
-                            (l as any).aiNextAction === "linkedin" ? "bg-sky-100 text-sky-800" :
-                            "bg-slate-100 text-slate-700"
-                          }`}
-                        >
-                          {(l as any).aiNextAction === "call" && <Phone className="size-3" />}
-                          {(l as any).aiNextAction === "email" && <Mail className="size-3" />}
-                          {(l as any).aiNextAction === "linkedin" && <Linkedin className="size-3" />}
-                          {(l as any).aiNextAction === "wait" && <Clock className="size-3" />}
-                          {(l as any).aiNextAction}
-                        </span>
-                      ) : (
-                        <Button size="sm" variant="ghost" className="h-6 text-xs px-2" onClick={() => suggestNextAction.mutate({ leadId: l.id })} disabled={suggestNextAction.isPending}>
-                          <Sparkles className="size-3" /> Suggest
-                        </Button>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-muted-foreground">{l.status}</td>
-                    <td className="px-3 py-2 text-right space-x-1" onClick={(e) => e.stopPropagation()}>
-                      {renderLeadActions(l)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table></div>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
-              <span>{(page - 1) * PAGE_SIZE + 1}–{(page - 1) * PAGE_SIZE + data!.length} of {total.toLocaleString()}</span>
-              <div className="flex items-center gap-1">
-                <Button size="sm" variant="outline" className="h-7" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
-                <span className="px-2">Page {page} of {pages}</span>
-                <Button size="sm" variant="outline" className="h-7" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Next</Button>
-              </div>
+              ) : (
+              <ListTable busy={isPlaceholderData}>
+                <ListHead allTicked={allSelected} onTickAll={toggleAll}>
+                  <th className={LIST_TH}>Name</th>
+                  <th className={LIST_TH}>Title / Company</th>
+                  <th className={LIST_TH}>Email</th>
+                  <th className={LIST_TH}>Source</th>
+                  <th className={LIST_TH}>Score</th>
+                  <th className={LIST_TH}>Next action</th>
+                  <th className={LIST_TH}>Status</th>
+                  <th className={`${LIST_TH} text-right`}>Actions</th>
+                </ListHead>
+                <tbody>
+                  {rows.map((l) => (
+                    <tr key={l.id} className={`${LIST_ROW} ${selectedIds.has(l.id) ? "bg-primary/5" : ""}`} {...pressable(() => openLead(l), { row: true })}>
+                      <ListTickCell label={`Select ${l.firstName} ${l.lastName}`} checked={matchingAll || selectedIds.has(l.id)} onChange={() => toggleOne(l.id)} />
+                      <td className={`${LIST_TD} font-medium`} onClick={(e) => e.stopPropagation()}>
+                        <Link href={`/leads/${l.id}`} className="underline-offset-2 hover:underline">{l.firstName} {l.lastName}</Link>
+                      </td>
+                      <td className={`${LIST_TD} text-muted-foreground`}><div className="max-w-[220px] truncate">{[l.title, l.company].filter(Boolean).join(" · ") || "—"}</div></td>
+                      <td className={`${LIST_TD} text-muted-foreground`}><div className="max-w-[200px] truncate">{l.email || "—"}</div></td>
+                      <td className={`${LIST_TD} text-muted-foreground`}>{l.source || "—"}</td>
+                      <td className={LIST_TD}>
+                        <span className="font-mono tabular-nums">{l.score}</span>
+                        {/* An unscored lead reads neutral in BOTH badges. It used
+                            to show "—" tinted as if it were a C, next to "Cold" —
+                            two different fabrications of a score nobody took. */}
+                        <span className={`ml-2 inline-block px-1.5 rounded text-xs ${l.grade ? GRADE_TONE[l.grade] ?? NEUTRAL_TONE : NEUTRAL_TONE}`}>{l.grade ?? "—"}</span>
+                        {(() => { const t = tierBadge(l.grade); return <span className={`ml-1 inline-block px-1.5 rounded text-xs ${t.cls}`}>{t.label}</span>; })()}
+                        {/* When this score was worked out (F41). */}
+                        <div className="text-[10px] text-muted-foreground" title={l.scoredAt ? new Date(l.scoredAt).toLocaleString() : undefined}>{scoredAgo(l.scoredAt)}</div>
+                      </td>
+                      <td className={LIST_TD} onClick={(e) => e.stopPropagation()}>
+                        {(l as any).aiNextAction ? (
+                          <span
+                            title={(l as any).aiNextActionNote ?? ""}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium cursor-default ${
+                              (l as any).aiNextAction === "call" ? "bg-violet-100 text-violet-800" :
+                              (l as any).aiNextAction === "email" ? "bg-blue-100 text-blue-800" :
+                              (l as any).aiNextAction === "linkedin" ? "bg-sky-100 text-sky-800" :
+                              "bg-slate-100 text-slate-700"
+                            }`}
+                          >
+                            {(l as any).aiNextAction === "call" && <Phone className="size-3" />}
+                            {(l as any).aiNextAction === "email" && <Mail className="size-3" />}
+                            {(l as any).aiNextAction === "linkedin" && <Linkedin className="size-3" />}
+                            {(l as any).aiNextAction === "wait" && <Clock className="size-3" />}
+                            {(l as any).aiNextAction}
+                          </span>
+                        ) : (
+                          <Button size="sm" variant="ghost" className="h-6 text-xs px-2" onClick={() => suggestNextAction.mutate({ leadId: l.id })} disabled={suggestNextAction.isPending}>
+                            <Sparkles className="size-3" /> Suggest
+                          </Button>
+                        )}
+                      </td>
+                      <td className={`${LIST_TD} text-muted-foreground`}>{LEAD_STATUS_LABEL[l.status as LeadStatus] ?? l.status}</td>
+                      <td className={`${LIST_TD} text-right space-x-1 whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
+                        {renderLeadActions(l)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </ListTable>
+              )}
             </div>
-          </div>
-        )}
-      </div>
+
+            <ListPager page={page} totalPages={pages} perPage={PAGE_SIZE} shown={rows.length} total={total} onPage={setPage} />
+          </section>
+        </div>
+      </ListPage>
 
       <CreateLeadDialog open={createOpen} onOpenChange={setCreateOpen} />
       <RecordDrawer open={!!drawer} onOpenChange={(v) => !v && setDrawer(null)} relatedType="lead" relatedId={drawer?.id ?? null} title={drawer?.name ?? ""} subtitle={drawer?.subtitle} />

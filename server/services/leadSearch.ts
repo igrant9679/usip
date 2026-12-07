@@ -9,11 +9,29 @@
  * search (services/company/searchService.ts) the page's ids are found first
  * and only those rows are read.
  */
-import { and, desc, eq, inArray, like, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, like, or, sql, type SQL } from "drizzle-orm";
 import { leads } from "../../drizzle/schema";
 import { getDb } from "../db";
+import { LEAD_GRADES, LEAD_STATUSES, NONE } from "@shared/leadFilters";
 
-export type LeadFilters = { status?: string; search?: string };
+/**
+ * What the Leads table filters by. `status` is the one-status filter callers
+ * have always sent; the filter column (layout step 5, 2026-12-06) sends sets:
+ * any of these statuses, any of these grades ("none" = not scored), any of
+ * these sources ("none" = no source recorded).
+ */
+export type LeadFilters = { status?: string; statuses?: string[]; grades?: string[]; sources?: string[]; search?: string };
+
+export { LEAD_GRADES, LEAD_STATUSES, NONE };
+
+/** Any of `values` in `col`, where NONE also matches no value recorded. */
+function anyOf(col: typeof leads.grade | typeof leads.source, values: string[]): SQL | null {
+  const real = values.filter((v) => v !== NONE);
+  const parts: SQL[] = [];
+  if (real.length) parts.push(inArray(col, real));
+  if (values.includes(NONE)) parts.push(isNull(col), eq(col, ""));
+  return parts.length ? or(...parts)! : null;
+}
 
 /** What a row of the Leads table and its CSV show. */
 export const LEAD_LIST_COLUMNS = {
@@ -35,6 +53,11 @@ const escapeLike = (v: string) => v.replace(/[\\%_]/g, (m) => `\\${m}`);
 export function leadWhere(ws: number, f: LeadFilters = {}): SQL {
   const conds: SQL[] = [eq(leads.workspaceId, ws)];
   if (f.status) conds.push(eq(leads.status, f.status as any));
+  if (f.statuses?.length) conds.push(inArray(leads.status, f.statuses as any));
+  for (const [col, vals] of [[leads.grade, f.grades], [leads.source, f.sources]] as const) {
+    const c = vals?.length ? anyOf(col, vals) : null;
+    if (c) conds.push(c);
+  }
   const words = (f.search ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
   for (const w of words) {
     const s = `%${escapeLike(w)}%`;
@@ -76,4 +99,33 @@ export async function matchingLeadIds(ws: number, f: LeadFilters, cap = 5000): P
     db.select({ total: sql<number>`count(*)` }).from(leads).where(where),
   ]);
   return { ids: rows.map((r) => r.id), total: Number(total) };
+}
+
+/**
+ * How many leads the workspace holds by status, grade and source, for the
+ * filter column's counts. Counted over every lead, not the current filter,
+ * so a ticked value never hides the others. Sources: the 50 most used.
+ */
+export async function leadFacets(ws: number): Promise<{ statuses: [string, number][]; grades: [string, number][]; sources: [string, number][] }> {
+  const db = await getDb();
+  if (!db) return { statuses: [], grades: [], sources: [] };
+  const mine = eq(leads.workspaceId, ws);
+  const n = sql<number>`count(*)`;
+  const [byStatus, byGrade, bySource] = await Promise.all([
+    db.select({ v: leads.status, n }).from(leads).where(mine).groupBy(leads.status),
+    db.select({ v: leads.grade, n }).from(leads).where(mine).groupBy(leads.grade),
+    db.select({ v: leads.source, n }).from(leads).where(mine).groupBy(leads.source).orderBy(desc(n)).limit(50),
+  ]);
+  const pairs = (rows: { v: string | null; n: number }[]) => {
+    const m = new Map<string, number>();
+    for (const r of rows) { const k = r.v ? String(r.v) : NONE; m.set(k, (m.get(k) ?? 0) + Number(r.n)); }
+    return Array.from(m.entries());
+  };
+  const order = (keys: readonly string[]) => (a: [string, number], b: [string, number]) => keys.indexOf(a[0]) - keys.indexOf(b[0]);
+  return {
+    statuses: pairs(byStatus).sort(order(LEAD_STATUSES)),
+    grades: pairs(byGrade).filter(([g]) => (LEAD_GRADES as readonly string[]).includes(g)).sort(order(LEAD_GRADES)),
+    // Most used first; No source last, whatever its count.
+    sources: pairs(bySource).sort((a, b) => Number(a[0] === NONE) - Number(b[0] === NONE) || b[1] - a[1] || a[0].localeCompare(b[0])),
+  };
 }

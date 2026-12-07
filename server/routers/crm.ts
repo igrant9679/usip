@@ -81,7 +81,7 @@ import { ACTIVE_ENROLLMENT_STATUSES } from "../services/crossEngineEnrollment";
 import { noteAmountChange } from "./pipelineAlerts";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { addVisitorIdsToEmail } from "../services/visitorLinks";
-import { LEAD_LIST_COLUMNS, LEAD_ORDER, leadWhere, searchLeads } from "../services/leadSearch";
+import { LEAD_GRADES, LEAD_LIST_COLUMNS, LEAD_ORDER, LEAD_STATUSES, leadWhere, searchLeads } from "../services/leadSearch";
 import { affectedRowsOf } from "../_core/claim";
 
 /** The ONE public origin — see server/appUrl.ts. */
@@ -1263,6 +1263,15 @@ Return a JSON object with ONLY the fields you can reasonably suggest from this i
 /** The most leads one "Send Email" may address (R5). */
 export const LEAD_BULK_SEND_MAX = 50;
 
+/** The Leads table's filter (services/leadSearch LeadFilters), checked. */
+const leadFilterInput = {
+  status: z.string().optional(),
+  statuses: z.array(z.enum(LEAD_STATUSES)).max(LEAD_STATUSES.length).optional(),
+  grades: z.array(z.enum(LEAD_GRADES)).max(LEAD_GRADES.length).optional(),
+  sources: z.array(z.string().max(60)).max(50).optional(),
+  search: z.string().max(200).optional(),
+};
+
 export const leadsRouter = router({
   /**
    * Leads for a picker or an export: filtered in SQL, highest score first,
@@ -1270,8 +1279,7 @@ export const leadsRouter = router({
    */
   list: workspaceProcedure
     .input(z.object({
-      status: z.string().optional(),
-      search: z.string().optional(),
+      ...leadFilterInput,
       limit: z.number().int().min(1).max(5000).default(500),
     }).optional())
     .query(async ({ ctx, input }) => {
@@ -1286,12 +1294,17 @@ export const leadsRouter = router({
   /** One page of the Leads table and how many match (R49). */
   page: workspaceProcedure
     .input(z.object({
-      status: z.string().optional(),
-      search: z.string().max(200).optional(),
+      ...leadFilterInput,
       page: z.number().int().min(1).default(1),
       perPage: z.number().int().min(10).max(200).default(50),
     }))
     .query(({ ctx, input }) => searchLeads(ctx.workspace.id, input)),
+
+  /** Counts by status, grade and source for the Leads filter column (layout step 5). */
+  facets: workspaceProcedure.query(async ({ ctx }) => {
+    const { leadFacets } = await import("../services/leadSearch");
+    return leadFacets(ctx.workspace.id);
+  }),
 
   /**
    * "Select all N matching" on Leads (audit 2026-10-20, F30): the ids of every
@@ -1299,7 +1312,7 @@ export const leadsRouter = router({
    * for Add to…, whose own procedures enrol them with every check.
    */
   matchingIds: workspaceProcedure
-    .input(z.object({ status: z.string().optional(), search: z.string().max(200).optional() }))
+    .input(z.object(leadFilterInput))
     .query(async ({ ctx, input }) => {
       const { matchingLeadIds } = await import("../services/leadSearch");
       const r = await matchingLeadIds(ctx.workspace.id, input);
@@ -1314,7 +1327,7 @@ export const leadsRouter = router({
   bulkByFilter: repProcedure
     .input(z.object({
       action: z.enum(["delete"]),
-      filter: z.object({ status: z.string().optional(), search: z.string().max(200).optional() }),
+      filter: z.object(leadFilterInput),
       expectedTotal: z.number().int().min(1),
     }))
     .mutation(async ({ ctx, input }) => {
