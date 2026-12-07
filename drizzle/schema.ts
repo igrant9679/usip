@@ -480,7 +480,7 @@ export const crmNotes = mysqlTable(
   {
     id: int("id").autoincrement().primaryKey(),
     workspaceId: int("workspaceId").notNull(),
-    entityType: varchar("entityType", { length: 30 }).notNull(), // account|contact|lead|opportunity
+    entityType: varchar("entityType", { length: 30 }).notNull(), // account|contact|lead|opportunity|customer|prospect
     entityId: int("entityId").notNull(),
     body: text("body").notNull(),
     pinned: boolean("pinned").default(false).notNull(),

@@ -1,10 +1,14 @@
 /**
  * CompanyProfile (/v2/companies/:id) — the full company/account profile.
  *
- * Header (logo, identity, firmographics, score, stage, last-enriched + actions),
- * a details card, the linked contacts table (prospects + contacts auto-linked
- * via the company association layer), enrichment history and the activity
- * timeline. Reads via the `companies` router; logo falls back to favicon/initials.
+ * The record layout (layout step 5 part 3, 2026-12-07), shared with the
+ * person page: the header (logo, identity, firmographics, score, stage +
+ * actions); on the left the facts (company details, customer health, custom
+ * fields); in the centre tabs opening on Activities — Activities, Notes,
+ * Files, People (prospects + contacts auto-linked via the company
+ * association layer), Deals, Tasks and Research (research, AI brief, brand
+ * identity, enrichment history). Reads via the `companies` router; logo falls
+ * back to favicon/initials.
  */
 import { useMemo, useState } from "react";
 import { useRoute, useLocation } from "wouter";
@@ -16,6 +20,8 @@ import { AddToMenu } from "@/components/usip/AddToMenu";
 // files live here now, so /accounts/:id can redirect to this profile.
 import { CustomFieldsPanel } from "@/components/usip/CustomFieldsPanel";
 import { EntityDetailTabs } from "@/components/usip/EntityDetail";
+import { DetailHeader, DetailSection, RecordLayout } from "@/components/usip/DetailShell";
+import { useUrlState, urlParam } from "@/lib/urlState";
 import { RelatedTasks } from "@/pages/usip/Tasks";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
@@ -45,6 +51,10 @@ const RATING_STYLE: Record<string, string> = {
   fair: "bg-amber-100 text-amber-800", not_a_fit: "bg-gray-100 text-gray-600",
 };
 
+/** The centre's tabs, kept in the address as ?tab= (layout step 5 part 3). */
+const COMPANY_TABS = ["activities", "notes", "files", "people", "deals", "tasks", "research"] as const;
+type CompanyTab = (typeof COMPANY_TABS)[number];
+
 // The shared compact format (R98); nothing shown for no amount.
 function fmtMoney(n?: number | null) {
   return n ? formatAmount(n, { compact: true }) : null;
@@ -68,7 +78,7 @@ export default function CompanyProfile() {
   const { data: companyOpps } = trpc.opportunities.list.useQuery({ accountId: id, limit: 1000 }, { enabled: Number.isFinite(id) && id > 0 });
   const opps = (companyOpps ?? []) as any[];
   const { data: history } = trpc.companies.enrichmentHistory.useQuery({ accountId: id }, { enabled: Number.isFinite(id) });
-  const { data: activity } = trpc.companies.activity.useQuery({ accountId: id }, { enabled: Number.isFinite(id) });
+  const [tab, setTab] = useUrlState("tab", urlParam.oneOf(COMPANY_TABS, "activities"));
 
   const enrich = trpc.companies.enrich.useMutation({
     onSuccess: (r) => { toast.success(`Enriched — ${r.fieldsUpdated.length} field(s) updated`); invalidateCompanyReads(utils); },
@@ -97,161 +107,160 @@ export default function CompanyProfile() {
   return (
     <Shell title={c.name}>
       <div className="flex flex-col h-full min-h-0" style={{ ["--co-accent" as any]: accent }}>
-        {/* header */}
-        <div className="relative shrink-0 border-b border-border bg-card/40 px-5 py-4">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <button onClick={() => setLocation("/v2/companies")} className="text-[12px] text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-3"><ArrowLeft className="size-3.5" /> Companies</button>
-          <div className="flex items-start gap-4">
-            <CompanyAvatar name={c.name} domain={c.domain} logoUrl={c.logo?.url} faviconUrl={c.logo?.faviconUrl} size="lg" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-xl font-semibold tracking-tight truncate">{c.name}</h1>
-                {score?.rating && <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${RATING_STYLE[score.rating] ?? RATING_STYLE.not_a_fit}`}>{score.value != null ? Math.round(score.value) : "–"} {score.rating.replace("_", " ")}</span>}
-                {c.accountStage && <Badge variant="outline" className="text-[11px]">{c.accountStage}</Badge>}
-                {c.dataStatus && <Badge variant="secondary" className="text-[11px] capitalize">{c.dataStatus}</Badge>}
-                {(c as any).archivedAt && <Badge variant="outline" className="text-[11px] border-amber-500/50 text-amber-700">Archived</Badge>}
+        {/* The shared detail header (layout step 5 part 3): the same markup
+            this page drew by hand, now the one the person page uses. */}
+        <DetailHeader
+          back={{ href: "/v2/companies", label: "Companies" }}
+          avatar={<CompanyAvatar name={c.name} domain={c.domain} logoUrl={c.logo?.url} faviconUrl={c.logo?.faviconUrl} size="lg" />}
+          title={c.name}
+          tourId="page-company-detail"
+          badges={<>
+            {score?.rating && <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${RATING_STYLE[score.rating] ?? RATING_STYLE.not_a_fit}`}>{score.value != null ? Math.round(score.value) : "–"} {score.rating.replace("_", " ")}</span>}
+            {c.accountStage && <Badge variant="outline" className="text-[11px]">{c.accountStage}</Badge>}
+            {c.dataStatus && <Badge variant="secondary" className="text-[11px] capitalize">{c.dataStatus}</Badge>}
+            {(c as any).archivedAt && <Badge variant="outline" className="text-[11px] border-amber-500/50 text-amber-700">Archived</Badge>}
+          </>}
+          meta={<>
+            {c.domain && <a href={`https://${c.domain}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline"><Globe className="size-3.5" />{c.domain}</a>}
+            {c.linkedinCompanyUrl && <a href={c.linkedinCompanyUrl.startsWith("http") ? c.linkedinCompanyUrl : `https://${c.linkedinCompanyUrl}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline"><Link2 className="size-3.5" />LinkedIn</a>}
+            {c.industry && <span className="inline-flex items-center gap-1"><Briefcase className="size-3.5" />{c.industry}</span>}
+            <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{c.contactCount} contact{c.contactCount === 1 ? "" : "s"}</span>
+          </>}
+          actions={<>
+            {canManage && <Button size="sm" className="gap-1.5" disabled={enrich.isPending} onClick={() => enrich.mutate({ accountId: id })}><RefreshCw className={`size-3.5 ${enrich.isPending ? "animate-spin" : ""}`} /> Enrich</Button>}
+            {/* Put this company's people into outreach from here (seams
+                audit, phase 2) — the profile could only "Find people" before,
+                which opened People unfiltered and enrolled no one. */}
+            {targets.count > 0 && (
+              <AddToMenu prospectIds={targets.prospectIds} contactIds={targets.contactIds} label={`Add ${targets.count} ${targets.count === 1 ? "person" : "people"} to…`} />
+            )}
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setLocation(`/v2/people?q=${encodeURIComponent(c.name ?? "")}`)}><Sparkles className="size-3.5" /> Find people</Button>
+            {isAdmin && ((c as any).archivedAt
+              ? <Button size="sm" variant="outline" className="gap-1.5" disabled={restore.isPending} onClick={() => restore.mutate({ accountId: id })}><ArchiveRestore className="size-3.5" /> Restore</Button>
+              : <Button aria-label="Archive company" size="sm" variant="outline" className="gap-1.5 text-red-600" onClick={() => { confirmAction({ title: `Archive ${c.name}?`, description: "The company is hidden from active views. You can restore it from Companies → Archived.", confirmLabel: "Archive", destructive: false }, () => { archive.mutate({ accountId: id }); }); }}><Archive className="size-3.5" /></Button>)}
+          </>}
+        />
+
+        {/* The record layout (layout step 5 part 3): facts on the left,
+            activity in the centre, the actions in the header above. */}
+        <RecordLayout
+          factsLabel={`About ${c.name}`}
+          facts={<>
+            <DetailSection title="Company details">
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <Detail icon={Briefcase} label="Industry" value={c.industry} />
+                <Detail icon={Users} label="Employees" value={c.employeeCount ? c.employeeCount.toLocaleString() : c.employeeBand} />
+                <Detail icon={DollarSign} label="Revenue" value={fmtMoney(c.revenue == null ? null : Number(c.revenue)) ?? c.revenueBand} />
+                <Detail icon={MapPin} label="Headquarters" value={hq} />
+                <Detail icon={Globe} label="Website" value={c.websiteUrl} />
+                <Detail icon={Building2} label="Founded" value={c.foundedYear ? String(c.foundedYear) : null} />
+                <Detail icon={Gauge} label="Company score" value={score?.value != null ? `${Math.round(score.value)} (${score.rating?.replace("_", " ")})` : null} />
+                <Detail icon={Calendar} label="Last enriched" value={c.lastEnrichedAt ? new Date(c.lastEnrichedAt).toLocaleDateString() : null} />
+                <Detail icon={Building2} label="Legal name" value={(c as any).legalName} />
               </div>
-              <div className="mt-1 flex items-center gap-3 text-[13px] text-muted-foreground flex-wrap">
-                {c.domain && <a href={`https://${c.domain}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline"><Globe className="size-3.5" />{c.domain}</a>}
-                {c.linkedinCompanyUrl && <a href={c.linkedinCompanyUrl.startsWith("http") ? c.linkedinCompanyUrl : `https://${c.linkedinCompanyUrl}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline"><Link2 className="size-3.5" />LinkedIn</a>}
-                {c.industry && <span className="inline-flex items-center gap-1"><Briefcase className="size-3.5" />{c.industry}</span>}
-                <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{c.contactCount} contact{c.contactCount === 1 ? "" : "s"}</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {canManage && <Button size="sm" className="gap-1.5" disabled={enrich.isPending} onClick={() => enrich.mutate({ accountId: id })}><RefreshCw className={`size-3.5 ${enrich.isPending ? "animate-spin" : ""}`} /> Enrich</Button>}
-              {/* Put this company's people into outreach from here (seams
-                  audit, phase 2) — the profile could only "Find people" before,
-                  which opened People unfiltered and enrolled no one. */}
-              {targets.count > 0 && (
-                <AddToMenu prospectIds={targets.prospectIds} contactIds={targets.contactIds} label={`Add ${targets.count} ${targets.count === 1 ? "person" : "people"} to…`} />
-              )}
-              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setLocation(`/v2/people?q=${encodeURIComponent(c.name ?? "")}`)}><Sparkles className="size-3.5" /> Find people</Button>
-              {isAdmin && ((c as any).archivedAt
-                ? <Button size="sm" variant="outline" className="gap-1.5" disabled={restore.isPending} onClick={() => restore.mutate({ accountId: id })}><ArchiveRestore className="size-3.5" /> Restore</Button>
-                : <Button aria-label="Archive company" size="sm" variant="outline" className="gap-1.5 text-red-600" onClick={() => { confirmAction({ title: `Archive ${c.name}?`, description: "The company is hidden from active views. You can restore it from Companies → Archived.", confirmLabel: "Archive", destructive: false }, () => { archive.mutate({ accountId: id }); }); }}><Archive className="size-3.5" /></Button>)}
-            </div>
-          </div>
-        </div>
+              {c.description && <p className="mt-3 text-[13px] text-muted-foreground whitespace-pre-wrap">{c.description}</p>}
+            </DetailSection>
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-5">
-          {/* details */}
-          <section className="rounded-lg border border-border p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">Company details</div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
-              <Detail icon={Briefcase} label="Industry" value={c.industry} />
-              <Detail icon={Users} label="Employees" value={c.employeeCount ? c.employeeCount.toLocaleString() : c.employeeBand} />
-              <Detail icon={DollarSign} label="Revenue" value={fmtMoney(c.revenue == null ? null : Number(c.revenue)) ?? c.revenueBand} />
-              <Detail icon={MapPin} label="Headquarters" value={hq} />
-              <Detail icon={Globe} label="Website" value={c.websiteUrl} />
-              <Detail icon={Building2} label="Founded" value={c.foundedYear ? String(c.foundedYear) : null} />
-              <Detail icon={Gauge} label="Company score" value={score?.value != null ? `${Math.round(score.value)} (${score.rating?.replace("_", " ")})` : null} />
-              <Detail icon={Calendar} label="Last enriched" value={c.lastEnrichedAt ? new Date(c.lastEnrichedAt).toLocaleDateString() : null} />
-              <Detail icon={Building2} label="Legal name" value={(c as any).legalName} />
-            </div>
-            {c.description && <p className="mt-3 text-[13px] text-muted-foreground whitespace-pre-wrap">{c.description}</p>}
-          </section>
+            {/* Customer health and ARR, as stored (U26), with the renewal or
+                churn recorded from here (F36). Nothing for a non-customer. */}
+            <CustomerHealthCard accountId={id} accountName={c.name} />
 
-          {/* Customer health and ARR, as stored (U26), with the renewal or
-              churn recorded from here (F36). Nothing for a non-customer. */}
-          <CustomerHealthCard accountId={id} accountName={c.name} />
-
-          {/* brand identity (company-enrichment stack) */}
-          <CompanyResearchCard account={c as any} />
-
-          <BrandIdentityCard accountId={id} account={c as any} isAdmin={isAdmin} />
-
-          {/* The AI Account Brief lived only in the drawer's retired account
-              view (R47). */}
-          <section className="rounded-lg border border-border p-4">
-            <AccountBriefPanel accountId={id} />
-          </section>
-
-          {/* contacts */}
-          <section className="rounded-lg border border-border">
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
-              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">People at this company ({contacts?.length ?? 0})</div>
-              {/* People filtered to this company, with every People filter and bulk action (audit 2026-10-20, F36). */}
-              <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setLocation(`/v2/people?companyId=${id}`)}>Open in People</Button>
-            </div>
-            {contacts && contacts.length > 0 ? (
-              <div className="overflow-x-auto"><table className="w-full text-sm">
-                <thead className="text-left text-[11px] uppercase tracking-wide text-muted-foreground border-b border-border/60">
-                  <tr><th className="px-4 py-1.5 font-medium">Name</th><th className="px-2 py-1.5 font-medium">Title</th><th className="px-2 py-1.5 font-medium">Email</th><th className="px-2 py-1.5 font-medium">Type</th></tr>
-                </thead>
-                <tbody>
-                  {contacts.map((p: any) => (
-                    <tr key={`${p.kind}-${p.id}`} className="border-b border-border/50 hover:bg-muted/40 cursor-pointer" {...pressable(() => setLocation(p.kind === "prospect" ? `/prospects/${p.id}` : `/contacts/${p.id}`), { row: true })}>
-                      <td className="px-4 py-1.5 font-medium">{p.firstName} {p.lastName}</td>
-                      <td className="px-2 py-1.5 text-muted-foreground max-w-[220px] truncate">{p.title || "—"}</td>
-                      <td className="px-2 py-1.5 text-muted-foreground">{p.email || "—"}</td>
-                      <td className="px-2 py-1.5"><Badge variant="outline" className="text-[10px] capitalize">{p.kind}</Badge></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table></div>
-            ) : <div className="px-4 py-6 text-[13px] text-muted-foreground">No linked people yet.</div>}
-          </section>
-
-          {/* deals (from the retired AccountDetail) */}
-          <section className="rounded-lg border border-border">
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
-              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Deals ({opps.length})</div>
-              <Button size="sm" variant="ghost" className="h-7 text-[12px]" onClick={() => setLocation("/pipeline")}>Open pipeline</Button>
-            </div>
-            {opps.length > 0 ? (
-              <ul className="divide-y divide-border">
-                {opps.map((o: any) => (
-                  <li key={o.id} className="px-4 py-2.5 flex items-center gap-3 text-sm">
-                    <div className="flex-1 min-w-0">
-                      <Link href={`/opportunities/${o.id}`} className="font-medium hover:underline truncate block">{o.name}</Link>
-                      <div className="text-[12px] text-muted-foreground">{o.stage} · ${Math.round(Number(o.value ?? 0)).toLocaleString()} · {o.winProb}%</div>
+            <CustomFieldsPanel entityType="account" entityId={id} />
+          </>}
+        >
+          {/* activities · notes · files — the shared CRM tabs — then the
+              company's own lists. */}
+          <EntityDetailTabs
+            entityType="account"
+            entityId={id}
+            value={tab}
+            onValueChange={(v) => setTab(v as CompanyTab)}
+            moreTabs={[
+              {
+                value: "people",
+                label: `People (${contacts?.length ?? 0})`,
+                content: (
+                  <section className="rounded-lg border border-border">
+                    <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">People at this company ({contacts?.length ?? 0})</div>
+                      {/* People filtered to this company, with every People filter and bulk action (audit 2026-10-20, F36). */}
+                      <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setLocation(`/v2/people?companyId=${id}`)}>Open in People</Button>
                     </div>
-                  </li>
-                ))}
-              </ul>
-            ) : <div className="px-4 py-6 text-[13px] text-muted-foreground">No deals for this company yet.</div>}
-          </section>
-
-          <CustomFieldsPanel entityType="account" entityId={id} />
-          <RelatedTasks entityType="account" entityId={id} />
-
-          {/* activities · notes · files — the shared CRM tabs */}
-          <section className="rounded-lg border border-border p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">Activity, notes &amp; files</div>
-            <EntityDetailTabs entityType="account" entityId={id} overview={<div className="text-[13px] text-muted-foreground">Everything about this company is on the sections above — use the tabs for the timeline, notes and files.</div>} />
-          </section>
-
-          {/* enrichment history + activity */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <section className="rounded-lg border border-border p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Enrichment history</div>
-              {history && history.length > 0 ? (
-                <div className="space-y-1.5">
-                  {history.map((h: any) => (
-                    <div key={h.id} className="flex items-center justify-between text-[12px]">
-                      <span className="text-muted-foreground">{h.sourceVendor} · {h.status}{Array.isArray(h.fieldsUpdated) && h.fieldsUpdated.length ? ` · ${h.fieldsUpdated.length} field(s)` : ""}</span>
-                      <span className="text-muted-foreground/60">{new Date(h.createdAt).toLocaleDateString()}</span>
+                    {contacts && contacts.length > 0 ? (
+                      <div className="overflow-x-auto"><table className="w-full text-sm">
+                        <thead className="text-left text-[11px] uppercase tracking-wide text-muted-foreground border-b border-border/60">
+                          <tr><th className="px-4 py-1.5 font-medium">Name</th><th className="px-2 py-1.5 font-medium">Title</th><th className="px-2 py-1.5 font-medium">Email</th><th className="px-2 py-1.5 font-medium">Type</th></tr>
+                        </thead>
+                        <tbody>
+                          {contacts.map((p: any) => (
+                            <tr key={`${p.kind}-${p.id}`} className="border-b border-border/50 hover:bg-muted/40 cursor-pointer" {...pressable(() => setLocation(p.kind === "prospect" ? `/prospects/${p.id}` : `/contacts/${p.id}`), { row: true })}>
+                              <td className="px-4 py-1.5 font-medium">{p.firstName} {p.lastName}</td>
+                              <td className="px-2 py-1.5 text-muted-foreground max-w-[220px] truncate">{p.title || "—"}</td>
+                              <td className="px-2 py-1.5 text-muted-foreground">{p.email || "—"}</td>
+                              <td className="px-2 py-1.5"><Badge variant="outline" className="text-[10px] capitalize">{p.kind}</Badge></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table></div>
+                    ) : <div className="px-4 py-6 text-[13px] text-muted-foreground">No linked people yet.</div>}
+                  </section>
+                ),
+              },
+              {
+                value: "deals",
+                label: `Deals (${opps.length})`,
+                content: (
+                  <section className="rounded-lg border border-border">
+                    <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Deals ({opps.length})</div>
+                      <Button size="sm" variant="ghost" className="h-7 text-[12px]" onClick={() => setLocation("/pipeline")}>Open pipeline</Button>
                     </div>
-                  ))}
-                </div>
-              ) : <p className="text-[13px] text-muted-foreground">Not enriched yet.</p>}
-            </section>
-            <section className="rounded-lg border border-border p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Activity</div>
-              {activity && activity.length > 0 ? (
-                <div className="space-y-1.5">
-                  {activity.map((a: any) => (
-                    <div key={a.id} className="flex items-center justify-between text-[12px]">
-                      <span className="text-foreground/80 truncate max-w-[220px]">{a.subject || a.type}</span>
-                      <span className="text-muted-foreground/60">{new Date(a.occurredAt).toLocaleDateString()}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : <p className="text-[13px] text-muted-foreground">No activity yet.</p>}
-            </section>
-          </div>
-        </div>
+                    {opps.length > 0 ? (
+                      <ul className="divide-y divide-border">
+                        {opps.map((o: any) => (
+                          <li key={o.id} className="px-4 py-2.5 flex items-center gap-3 text-sm">
+                            <div className="flex-1 min-w-0">
+                              <Link href={`/opportunities/${o.id}`} className="font-medium hover:underline truncate block">{o.name}</Link>
+                              <div className="text-[12px] text-muted-foreground">{o.stage} · ${Math.round(Number(o.value ?? 0)).toLocaleString()} · {o.winProb}%</div>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <div className="px-4 py-6 text-[13px] text-muted-foreground">No deals for this company yet.</div>}
+                  </section>
+                ),
+              },
+              { value: "tasks", label: "Tasks", content: <RelatedTasks entityType="account" entityId={id} /> },
+              {
+                value: "research",
+                label: "Research",
+                content: <>
+                  {/* brand identity (company-enrichment stack) */}
+                  <CompanyResearchCard account={c as any} />
+                  {/* The AI Account Brief lived only in the drawer's retired
+                      account view (R47). */}
+                  <section className="rounded-lg border border-border p-4">
+                    <AccountBriefPanel accountId={id} />
+                  </section>
+                  <BrandIdentityCard accountId={id} account={c as any} isAdmin={isAdmin} />
+                  <section className="rounded-lg border border-border p-4">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Enrichment history</div>
+                    {history && history.length > 0 ? (
+                      <div className="space-y-1.5">
+                        {history.map((h: any) => (
+                          <div key={h.id} className="flex items-center justify-between text-[12px]">
+                            <span className="text-muted-foreground">{h.sourceVendor} · {h.status}{Array.isArray(h.fieldsUpdated) && h.fieldsUpdated.length ? ` · ${h.fieldsUpdated.length} field(s)` : ""}</span>
+                            <span className="text-muted-foreground/60">{new Date(h.createdAt).toLocaleDateString()}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : <p className="text-[13px] text-muted-foreground">Not enriched yet.</p>}
+                  </section>
+                </>,
+              },
+            ]}
+          />
+        </RecordLayout>
       </div>
     </Shell>
   );
@@ -383,7 +392,7 @@ export function CustomerHealthCard({ accountId, accountName }: { accountId: numb
         <StatusPill tone={tone}>{cust.healthTier.replace("_", " ")}</StatusPill>
         <Link href="/customers" className="ml-auto text-[12px] text-blue-600 hover:underline">Open in Customers</Link>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-[13px]">
+      <div className="grid grid-cols-2 gap-3 text-[13px]">
         <Detail icon={Gauge} label="Health score" value={`${cust.healthScore} / 100`} />
         <Detail icon={DollarSign} label={churned ? "ARR (churned)" : "ARR"} value={churned ? `${formatAmount(Number(cust.arr ?? 0))} lost` : formatAmount(cust.activeArr)} />
         <Detail icon={Calendar} label="Contract ends" value={cust.contractEnd ? new Date(cust.contractEnd).toLocaleDateString() : null} />

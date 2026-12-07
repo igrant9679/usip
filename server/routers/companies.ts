@@ -46,7 +46,7 @@ function tally(values: Array<string | null | undefined>): [string, number][] {
   return Array.from(m.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 import {
-  getCompanyProfile, getCompanyContacts, getCompanyActivity, getCompanyEnrichmentHistory,
+  getCompanyProfile, getCompanyContacts, getCompanyEnrichmentHistory,
 } from "../services/company/profileService";
 import { associateUnlinkedProspects } from "../services/company/associationService";
 import { enrichCompany, bulkEnrichCompanies } from "../services/company/enrichmentService";
@@ -207,9 +207,8 @@ export const companiesRouter = router({
   contacts: workspaceProcedure
     .input(z.object({ accountId: z.number().int().positive() }))
     .query(async ({ ctx, input }) => getCompanyContacts(ctx.workspace.id, input.accountId)),
-  activity: workspaceProcedure
-    .input(z.object({ accountId: z.number().int().positive() }))
-    .query(async ({ ctx, input }) => getCompanyActivity(ctx.workspace.id, input.accountId)),
+  // `activity` is gone (layout step 5 part 3): it read the account's rows of
+  // activities.list, which the company page's Activities tab already shows.
   enrichmentHistory: workspaceProcedure
     .input(z.object({ accountId: z.number().int().positive() }))
     .query(async ({ ctx, input }) => getCompanyEnrichmentHistory(ctx.workspace.id, input.accountId)),

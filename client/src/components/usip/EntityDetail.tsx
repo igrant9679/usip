@@ -43,7 +43,18 @@ import {
 import { EmptyState } from "@/components/usip/Shell";
 import { confirmAction } from "@/components/usip/Common";
 
-export type CrmEntityType = "account" | "contact" | "lead" | "opportunity" | "customer";
+/** "prospect" is a person on People (layout step 5 part 3): the person page uses these tabs too. */
+export type CrmEntityType = "account" | "contact" | "lead" | "opportunity" | "customer" | "prospect";
+
+/**
+ * A second record whose activity, notes and files belong on the same page:
+ * a person's CRM contact (the contact pages are retired, R47), so what was
+ * logged there before still shows. New entries go to the page's own record.
+ */
+export type AlsoRecord = { entityType: CrmEntityType; entityId: number } | null | undefined;
+
+const byNewest = (at: (r: any) => unknown) => (a: any, b: any) =>
+  new Date(at(b) as any).getTime() - new Date(at(a) as any).getTime();
 
 function ActivityIcon({ type }: { type: string }) {
   if (type === "call") return <Phone className="size-3.5" />;
@@ -59,9 +70,14 @@ function fmt(t: any): string {
 }
 
 /* ─── Activities tab ────────────────────────────────────────────────── */
-function ActivitiesTab({ entityType, entityId }: { entityType: CrmEntityType; entityId: number }) {
+function ActivitiesTab({ entityType, entityId, also }: { entityType: CrmEntityType; entityId: number; also?: AlsoRecord }) {
   const utils = trpc.useUtils();
-  const { data, isLoading } = trpc.activities.list.useQuery({ relatedType: entityType, relatedId: entityId });
+  const { data: own, isLoading } = trpc.activities.list.useQuery({ relatedType: entityType, relatedId: entityId });
+  const { data: linked } = trpc.activities.list.useQuery(
+    { relatedType: also?.entityType ?? entityType, relatedId: also?.entityId ?? 0 },
+    { enabled: !!also },
+  );
+  const data = also && linked?.length ? [...(own ?? []), ...linked].sort(byNewest((a) => a.occurredAt ?? a.createdAt)) : own;
   const [callOpen, setCallOpen] = useState(false);
   const invalidate = () => utils.activities.list.invalidate({ relatedType: entityType, relatedId: entityId });
   const logCall = trpc.activities.logCall.useMutation({ onSuccess: () => { invalidate(); setCallOpen(false); toast.success("Call logged"); }, onError: (e) => toast.error(e.message) });
@@ -142,11 +158,22 @@ function CallLogForm({ onSubmit, isPending, onCancel }: {
 
 /* ─── Notes tab ─────────────────────────────────────────────────────── */
 /** Also the record drawer's notes, as RecordNotes: one notes store (R45). */
-function NotesTab({ entityType, entityId }: { entityType: CrmEntityType; entityId: number }) {
+function NotesTab({ entityType, entityId, also }: { entityType: CrmEntityType; entityId: number; also?: AlsoRecord }) {
   const utils = trpc.useUtils();
-  const { data, isLoading } = trpc.crmNotes.list.useQuery({ entityType, entityId });
+  const { data: own, isLoading } = trpc.crmNotes.list.useQuery({ entityType, entityId });
+  const { data: linked } = trpc.crmNotes.list.useQuery(
+    { entityType: also?.entityType ?? entityType, entityId: also?.entityId ?? 0 },
+    { enabled: !!also },
+  );
+  // Pinned first, then newest, across both records — the server's own order.
+  const data = also && linked?.length
+    ? [...(own ?? []), ...linked].sort((a, b) => Number(b.pinned) - Number(a.pinned) || byNewest((n) => n.createdAt)(a, b))
+    : own;
   const [draft, setDraft] = useState("");
-  const invalidate = () => utils.crmNotes.list.invalidate({ entityType, entityId });
+  const invalidate = () => {
+    void utils.crmNotes.list.invalidate({ entityType, entityId });
+    if (also) void utils.crmNotes.list.invalidate({ entityType: also.entityType, entityId: also.entityId });
+  };
   const create = trpc.crmNotes.create.useMutation({ onSuccess: () => { setDraft(""); invalidate(); }, onError: (e) => toast.error(e.message) });
   const update = trpc.crmNotes.update.useMutation({ onSuccess: invalidate, onError: (e) => toast.error(e.message) });
   const del = trpc.crmNotes.delete.useMutation({ onSuccess: invalidate, onError: (e) => toast.error(e.message) });
@@ -225,15 +252,23 @@ function NotesTab({ entityType, entityId }: { entityType: CrmEntityType; entityI
 
 /* ─── Files tab ─────────────────────────────────────────────────────── */
 /** Also the record drawer's Files, as RecordAttachments: one list (R46). */
-function FilesTab({ entityType, entityId }: { entityType: CrmEntityType; entityId: number }) {
+function FilesTab({ entityType, entityId, also }: { entityType: CrmEntityType; entityId: number; also?: AlsoRecord }) {
   const utils = trpc.useUtils();
-  const { data, isLoading } = trpc.attachments.list.useQuery({ relatedType: entityType, relatedId: entityId });
+  const { data: own, isLoading } = trpc.attachments.list.useQuery({ relatedType: entityType, relatedId: entityId });
+  const { data: linked } = trpc.attachments.list.useQuery(
+    { relatedType: also?.entityType ?? entityType, relatedId: also?.entityId ?? 0 },
+    { enabled: !!also },
+  );
+  const data = also && linked?.length ? [...(own ?? []), ...linked].sort(byNewest((f) => f.createdAt)) : own;
   const upload = trpc.attachments.upload.useMutation({
     onSuccess: () => { utils.attachments.list.invalidate({ relatedType: entityType, relatedId: entityId }); toast.success("Uploaded"); },
     onError: (e) => toast.error(e.message),
   });
   const del = trpc.attachments.delete.useMutation({
-    onSuccess: () => utils.attachments.list.invalidate({ relatedType: entityType, relatedId: entityId }),
+    onSuccess: () => {
+      void utils.attachments.list.invalidate({ relatedType: entityType, relatedId: entityId });
+      if (also) void utils.attachments.list.invalidate({ relatedType: also.entityType, relatedId: also.entityId });
+    },
     onError: (e) => toast.error(e.message),
   });
 
@@ -294,40 +329,71 @@ function FilesTab({ entityType, entityId }: { entityType: CrmEntityType; entityI
 export { NotesTab as RecordNotes, FilesTab as RecordAttachments };
 
 /* ─── Public component ──────────────────────────────────────────────── */
+type ExtraTab = { value: string; label: string; icon?: ReactNode; content: ReactNode };
+
+/**
+ * The CRM tabs. With an `overview` it opens on Overview, as the lead and deal
+ * pages always have. Without one it opens on Activities: the record layout
+ * (layout step 5 part 3) keeps the facts in its left column and puts the
+ * activity in the centre, so there is no Overview to show. `moreTabs` follow
+ * Files there: the record's own lists, such as a company's people and deals.
+ * `value` and `onValueChange` let the page keep the open tab in its address.
+ */
 export function EntityDetailTabs({
-  entityType, entityId, overview, related, extraTabs,
+  entityType, entityId, overview, related, extraTabs, moreTabs, also, value, onValueChange,
 }: {
   entityType: CrmEntityType;
   entityId: number;
-  overview: ReactNode;
+  overview?: ReactNode;
   related?: ReactNode;
   /** Optional extra tabs slotted between Overview and Activities (e.g. Stage history on opps). */
-  extraTabs?: { value: string; label: string; icon?: ReactNode; content: ReactNode }[];
+  extraTabs?: ExtraTab[];
+  /** Tabs after Files, for the record layout's own lists. */
+  moreTabs?: ExtraTab[];
+  /** A linked record whose activity, notes and files show here as well. */
+  also?: AlsoRecord;
+  value?: string;
+  onValueChange?: (v: string) => void;
 }) {
+  const first = overview ? "overview" : "activities";
+  const shown = [
+    ...(overview ? ["overview"] : []),
+    ...(extraTabs ?? []).map((t) => t.value),
+    "activities", "notes",
+    ...(related ? ["related"] : []),
+    "files",
+    ...(moreTabs ?? []).map((t) => t.value),
+  ];
+  // A tab named in the address that this record does not have opens the first.
+  const controlled = value !== undefined ? (shown.includes(value) ? value : first) : undefined;
   return (
-    <Tabs defaultValue="overview" className="w-full">
-      <TabsList>
-        <TabsTrigger value="overview">Overview</TabsTrigger>
+    <Tabs defaultValue={first} value={controlled} onValueChange={onValueChange} className="w-full">
+      <TabsList className="h-auto flex-wrap justify-start">
+        {overview ? <TabsTrigger value="overview">Overview</TabsTrigger> : null}
         {(extraTabs ?? []).map((t) => <TabsTrigger key={t.value} value={t.value}>{t.label}</TabsTrigger>)}
         <TabsTrigger value="activities"><Activity className="size-3.5 mr-1" /> Activities</TabsTrigger>
         <TabsTrigger value="notes"><StickyNote className="size-3.5 mr-1" /> Notes</TabsTrigger>
         {related ? <TabsTrigger value="related"><LinkIcon className="size-3.5 mr-1" /> Related</TabsTrigger> : null}
         <TabsTrigger value="files"><FileText className="size-3.5 mr-1" /> Files</TabsTrigger>
+        {(moreTabs ?? []).map((t) => <TabsTrigger key={t.value} value={t.value}>{t.icon ? <span className="mr-1 inline-flex [&_svg]:size-3.5">{t.icon}</span> : null}{t.label}</TabsTrigger>)}
       </TabsList>
-      <TabsContent value="overview" className="pt-4">{overview}</TabsContent>
+      {overview ? <TabsContent value="overview" className="pt-4">{overview}</TabsContent> : null}
       {(extraTabs ?? []).map((t) => (
         <TabsContent key={t.value} value={t.value} className="pt-4">{t.content}</TabsContent>
       ))}
       <TabsContent value="activities" className="pt-4">
-        <ActivitiesTab entityType={entityType} entityId={entityId} />
+        <ActivitiesTab entityType={entityType} entityId={entityId} also={also} />
       </TabsContent>
       <TabsContent value="notes" className="pt-4">
-        <NotesTab entityType={entityType} entityId={entityId} />
+        <NotesTab entityType={entityType} entityId={entityId} also={also} />
       </TabsContent>
       {related ? <TabsContent value="related" className="pt-4">{related}</TabsContent> : null}
       <TabsContent value="files" className="pt-4">
-        <FilesTab entityType={entityType} entityId={entityId} />
+        <FilesTab entityType={entityType} entityId={entityId} also={also} />
       </TabsContent>
+      {(moreTabs ?? []).map((t) => (
+        <TabsContent key={t.value} value={t.value} className="pt-4 space-y-5">{t.content}</TabsContent>
+      ))}
     </Tabs>
   );
 }

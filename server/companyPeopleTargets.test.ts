@@ -57,7 +57,11 @@ vi.mock("@/components/usip/AddToMenu", () => ({
   AddToMenu: (props: any) => { h.addTo.push(props); return createElement("span", { "data-addto": props.label }); },
 }));
 vi.mock("@/components/usip/CustomFieldsPanel", () => ({ CustomFieldsPanel: () => null }));
-vi.mock("@/components/usip/EntityDetail", () => ({ EntityDetailTabs: () => null }));
+// The record layout's tabs (layout step 5 part 3): each extra tab's content
+// rendered under its name, so a test can say which tab a panel is in.
+vi.mock("@/components/usip/EntityDetail", () => ({
+  EntityDetailTabs: (p: any) => createElement("div", null, ...(p.moreTabs ?? []).map((t: any) => createElement("div", { key: t.value, "data-tab": t.value }, t.content))),
+}));
 vi.mock("@/pages/usip/Tasks", () => ({ RelatedTasks: () => null }));
 vi.mock("@/components/usip/company/CompanyAvatar", () => ({ CompanyAvatar: () => null }));
 vi.mock("@/components/usip/company/CompanyResearchCard", () => ({ CompanyResearchCard: () => null }));
@@ -305,6 +309,11 @@ describe("R47 · the AI Account Brief is on the company profile", () => {
   it("renders for the company", () => {
     h.data["companies.get"] = { id: ACCT, name: "Acme", contactCount: 0, score: null };
     h.data["companies.contacts"] = [];
-    expect(profile()).toContain(`data-brief="${ACCT}"`);
+    const html = profile();
+    expect(html).toContain(`data-brief="${ACCT}"`);
+    // In the Research tab of the record layout (layout step 5 part 3).
+    const research = html.slice(html.indexOf('data-tab="research"'));
+    expect(html).toContain('data-tab="research"');
+    expect(research).toContain(`data-brief="${ACCT}"`);
   });
 });

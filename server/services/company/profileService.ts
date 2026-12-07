@@ -6,7 +6,7 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "../../db";
 import {
-  accounts, contacts, prospects, contactAccountLinks, activities,
+  accounts, contacts, prospects, contactAccountLinks,
   organizationEnrichmentEvents,
   scoreResults, priorityScoreResults,
 } from "../../../drizzle/schema";
@@ -88,14 +88,6 @@ export async function getCompanyContacts(ws: number, accountId: number) {
     for (const c of rows) out.push({ kind: "contact", id: c.id, firstName: c.firstName, lastName: c.lastName, title: c.title, email: c.email, emailStatus: c.emailVerificationStatus, linkedinUrl: c.linkedinUrl, seniority: c.seniority });
   }
   return out;
-}
-
-export async function getCompanyActivity(ws: number, accountId: number, limit = 50) {
-  const db = await getDb();
-  if (!db) return [];
-  return db.select().from(activities)
-    .where(and(eq(activities.workspaceId, ws), eq(activities.relatedType, "account"), eq(activities.relatedId, accountId)))
-    .orderBy(desc(activities.occurredAt)).limit(limit);
 }
 
 export async function getCompanyEnrichmentHistory(ws: number, accountId: number) {
