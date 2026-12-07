@@ -155,6 +155,19 @@ export function membershipSiteUrl(env: Record<string, string | undefined>): stri
   }
 }
 
+/** Where the sign-in page's "Join through MeYouSocial" link goes when MEMBERSHIP_SITE_URL is unset. */
+export const DEFAULT_MEMBERSHIP_SITE_URL = "https://www.meyousocial.com/membership/";
+
+/**
+ * What the signed-out sign-in page needs (GET /api/auth/options): whether the
+ * app's own sign-up is open, and where memberships are bought. LevelUp and
+ * Producer Studio show the same "join on the website" link on their sign-in
+ * pages. No secret and nothing about any account.
+ */
+export function signInOptions(env: Record<string, string | undefined>): { appSignUp: SelfServeMode; membershipUrl: string } {
+  return { appSignUp: selfServeMode(env), membershipUrl: membershipSiteUrl(env) ?? DEFAULT_MEMBERSHIP_SITE_URL };
+}
+
 /** Why the app will not make this person a workspace, or null when it will. */
 export type SelfServeBlock = "closed" | "has_workspace" | "email_unconfirmed";
 export function selfServeBlock(a: { mode: SelfServeMode; hasWorkspace: boolean; emailConfirmed: boolean }): SelfServeBlock | null {

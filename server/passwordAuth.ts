@@ -44,6 +44,7 @@ import {
   resetTokenExpiry,
 } from "./services/passwordReset";
 import { affectedRowsOf } from "./_core/claim";
+import { signInOptions } from "@shared/membership";
 
 /**
  * What an unknown email is compared against, so its answer takes as long as a
@@ -361,6 +362,18 @@ export async function claimableInvite(
 }
 
 export function registerPasswordAuthRoutes(app: Express) {
+  /**
+   * GET /api/auth/options — for the signed-out sign-in page: whether the app's
+   * own sign-up is open (SELF_SERVE_SIGNUP) and the membership site's address
+   * (MEMBERSHIP_SITE_URL, else meyousocial.com), so the page offers "Join
+   * through MeYouSocial" as LevelUp and Producer Studio do. Public; carries no
+   * secret and nothing about any account.
+   */
+  app.get("/api/auth/options", (_req: Request, res: Response) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(signInOptions(process.env));
+  });
+
   /**
    * POST /api/auth/forgot-password  { email }
    *

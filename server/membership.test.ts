@@ -63,7 +63,7 @@ import {
 import {
   ACTIVATION_LINK_DAYS, MEMBERSHIP_ENDED_RESTORE_MESSAGE, MEMBERSHIP_SECRET_MIN_LENGTH, SELF_SERVE_BLOCK_MESSAGE,
   defaultWorkspaceName, membershipSigningPayload, membershipSiteUrl, parseExternalId, parseProvision, parseUpdate,
-  publicPlans, selfServeBlock, selfServeMode, trialOfferLine,
+  publicPlans, selfServeBlock, selfServeMode, trialOfferLine, signInOptions, DEFAULT_MEMBERSHIP_SITE_URL,
 } from "@shared/membership";
 import { MEMBERSHIP_PLANS, PLAN_MONTHLY_LIMIT } from "@shared/prospectAllowance";
 import { membershipLinks } from "../drizzle/schema";
@@ -206,6 +206,19 @@ describe("the contract", () => {
     expect(selfServeBlock({ mode: "trial", hasWorkspace: true, emailConfirmed: true })).toBe("has_workspace");
     expect(selfServeBlock({ mode: "trial", hasWorkspace: false, emailConfirmed: false })).toBe("email_unconfirmed");
     expect(selfServeBlock({ mode: "trial", hasWorkspace: false, emailConfirmed: true })).toBeNull();
+  });
+
+  it("the sign-in page's options: join through the website, and Create one only while the app's sign-up is open", () => {
+    expect(signInOptions({})).toEqual({ appSignUp: "off", membershipUrl: DEFAULT_MEMBERSHIP_SITE_URL });
+    expect(DEFAULT_MEMBERSHIP_SITE_URL).toBe("https://www.meyousocial.com/membership/");
+    expect(signInOptions({ SELF_SERVE_SIGNUP: "trial", MEMBERSHIP_SITE_URL: "https://join.example.com/m/" })).toEqual({ appSignUp: "trial", membershipUrl: "https://join.example.com/m/" });
+    expect(signInOptions({ MEMBERSHIP_SITE_URL: "http://insecure.example.com/" }).membershipUrl).toBe(DEFAULT_MEMBERSHIP_SITE_URL);
+    const src = readFileSync(join(__dirname, "..", "client", "src", "App.tsx"), "utf8");
+    expect(src).toContain('fetch("/api/auth/options"');
+    expect(src).toContain("Join through MeYouSocial");
+    expect(src).toContain('signUp.appSignUp === "trial"');   // "Create one" only when the app's own sign-up is open
+    const auth = readFileSync(join(__dirname, "passwordAuth.ts"), "utf8");
+    expect(auth).toContain('app.get("/api/auth/options"');
   });
 
   it("links to the membership site only when it is an https address", () => {

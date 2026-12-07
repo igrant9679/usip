@@ -19,6 +19,7 @@ import { WorkspaceCurrencySync } from "@/components/usip/WorkspaceCurrencySync";
 import { MfaRequiredGate } from "@/components/usip/MfaRequiredGate";
 import { ConfirmProvider } from "@/components/usip/Common";
 import { safeReturnPath } from "@shared/returnPath";
+import { DEFAULT_MEMBERSHIP_SITE_URL } from "@shared/membership";
 import { initialAuthMode, returnPathFor } from "@/lib/authRedirect";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { lazyChunk } from "@/lib/lazyChunk";
@@ -158,6 +159,22 @@ function Landing() {
   const [totpCode, setTotpCode] = useState("");
   // A one-time backup code in place of the authenticator code (G15).
   const [useBackup, setUseBackup] = useState(false);
+  // Signing up happens on the membership website (meyousocial.com), as on
+  // LevelUp and Producer Studio. "Create one" (the app's own sign-up) is
+  // offered only while SELF_SERVE_SIGNUP opens it: GET /api/auth/options.
+  const [signUp, setSignUp] = useState<{ appSignUp: "off" | "trial"; membershipUrl: string }>({ appSignUp: "off", membershipUrl: DEFAULT_MEMBERSHIP_SITE_URL });
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/auth/options", { headers: { Accept: "application/json" }, credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((o) => {
+        if (!alive || !o) return;
+        const url = typeof o.membershipUrl === "string" && /^https:\/\//i.test(o.membershipUrl) ? o.membershipUrl : DEFAULT_MEMBERSHIP_SITE_URL;
+        setSignUp({ appSignUp: o.appSignUp === "trial" ? "trial" : "off", membershipUrl: url });
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -402,7 +419,7 @@ function Landing() {
                 Back to sign in
               </button>
             </>
-          ) : mode === "signin" ? (
+          ) : mode === "signin" && signUp.appSignUp === "trial" ? (
             <>
               Don't have an account?{" "}
               <button
@@ -412,6 +429,19 @@ function Landing() {
               >
                 Create one
               </button>
+              <span className="block mt-2">
+                Or{" "}
+                <a href={signUp.membershipUrl} className="text-[#14B89A] hover:underline font-medium" data-testid="join-meyousocial">
+                  join through MeYouSocial
+                </a>
+              </span>
+            </>
+          ) : mode === "signin" ? (
+            <>
+              Don't have an account?{" "}
+              <a href={signUp.membershipUrl} className="text-[#14B89A] hover:underline font-medium" data-testid="join-meyousocial">
+                Join through MeYouSocial
+              </a>
             </>
           ) : (
             <>
