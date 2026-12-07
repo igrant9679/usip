@@ -144,7 +144,7 @@ describe("a rail row opens a page headed with the same words", () => {
     ["DataEnrichment.tsx", '<h1 className="text-[15px] font-semibold tracking-tight">Data tools</h1>'],
     ["WorkflowsV2.tsx", '<h1 className="text-[15px] font-semibold tracking-tight">Autopilots</h1>'],
     ["Social.tsx", '        title="LinkedIn"'],
-    ["ARECampaigns.tsx", 'title="Campaigns" pageKey="are-campaigns"'],
+    ["ARECampaigns.tsx", '          title="Campaigns"\n          accent={accent}\n          pageKey="are-campaigns"'],
     ["Pipeline.tsx", '<PageHeader title="Pipeline"'],
     ["AREPerformance.tsx", '        title="Campaign results"'],
     ["Workflows.tsx", '<PageHeader title="Workflow rules"'],

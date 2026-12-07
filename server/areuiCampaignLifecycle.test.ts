@@ -260,8 +260,8 @@ describe("the screens", () => {
   const page = read("client/src/pages/usip/ARECampaignDetail.tsx");
 
   it("the list has an Archived view, Archive, Unarchive and Clone, and Delete for admins", () => {
-    expect(list).toContain("{ limit: CAMPAIGN_PAGE, offset: (listPage - 1) * CAMPAIGN_PAGE, archived: showArchived }");
-    expect(list).toContain("trpc.are.campaigns.count.useQuery({ archived: showArchived })");
+    expect(list).toContain("{ limit: CAMPAIGN_PAGE, offset: (listPage - 1) * CAMPAIGN_PAGE, archived: showArchived, ");
+    expect(list).toContain("trpc.are.campaigns.count.useQuery({ archived: showArchived, ...(statusFilter ? { status: statusFilter } : {}) })");
     expect(list).toContain("onClick={() => clone.mutate({ id: c.id })}");
     expect(list).toContain("onClick={() => unarchive.mutate({ id: c.id })}");
     expect(list).toContain("}, () => archive.mutate({ id: c.id }))}");

@@ -130,6 +130,8 @@ describe("N drafts awaiting review, on each sequence (U15)", () => {
     const emails = read("client/src/pages/usip/EmailsV2.tsx");
     expect(emails).toContain('const n = Number(initial.get("sequence"));');
     expect(emails).toContain("...(sequenceFilter ? { sequenceId: sequenceFilter } : {})");
-    expect(emails).toContain('aria-label="Show every sequence\'s mail"');
+    // Layout step 5 part 2 (2026-12-07): the sequence is a ticked row in the
+    // filter rail; unticking it shows every sequence's mail.
+    expect(emails).toContain("<CheckRow checked onChange={() => setFilter(() => setSequenceFilter(null))}");
   });
 });

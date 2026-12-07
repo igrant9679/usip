@@ -132,8 +132,9 @@ describe("the Meetings page asks before an Autonomous send", () => {
   const find = page.slice(page.indexOf("const findMeetings = async () => {"), page.indexOf("const approveSend = trpc.meetings.approveAndSend"));
 
   it("both Find meetings buttons run the preview first, not the send", () => {
-    // The header button and the empty state's.
-    expect(page.split("onClick={findMeetings}").length - 1).toBe(2);
+    // The header button and the two empty states' (Upcoming, and Proposals
+    // since layout step 5 part 2).
+    expect(page.split("onClick={findMeetings}").length - 1).toBe(3);
     expect(page).not.toContain("onClick={() => generate.mutate(");
     // Word-bounded: regenerate.mutate( is another button.
     expect(page.match(/\bgenerate\.mutate\(/g)?.length).toBe(2);
