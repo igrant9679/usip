@@ -3172,7 +3172,10 @@ export const crmTerritoryRulesRouter = router({
 /* CRM Notes — pinnable freeform notes on any entity                         */
 /* ──────────────────────────────────────────────────────────────────────── */
 
-const VALID_NOTE_ENTITIES = ["account", "contact", "lead", "opportunity", "customer"] as const;
+// "prospect": a person on People, whose page carries Notes since layout step 5
+// part 3 (2026-12-07). assertRecordInWorkspace checks the person is this
+// workspace's, as for every other kind.
+const VALID_NOTE_ENTITIES = ["account", "contact", "lead", "opportunity", "customer", "prospect"] as const;
 
 export const crmNotesRouter = router({
   list: workspaceProcedure

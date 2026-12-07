@@ -1,23 +1,26 @@
 /**
  * /prospects/:id — full profile page for a single saved prospect.
  *
- * Sections:
- *   - Header     : name + confidence chip + verification + quick actions
- *                  (Re-enrich, Edit, Archive, back to list)
- *   - Profile    : every persisted field, editable inline via a dialog
- *   - Evidence   : every sourceUrl the discovery pipeline collected,
- *                  each one a clickable external link with its source
- *                  type. Plus the per-source LinkedIn URL if present.
- *   - Verification: the human-readable verificationNotes, score
- *                  breakdown, and the discovery run that last touched
- *                  the row.
+ * The record layout (layout step 5 part 3, 2026-12-07), shared with the
+ * company page:
+ *   - Header : name + confidence chip + verification + quick actions
+ *              (Add to, Re-enrich, Edit, Approve, Archive, back to list)
+ *   - Left   : the facts — contact details, work, custom fields, the
+ *              priority score and the discovery run that found them
+ *   - Centre : tabs, opening on Activities — Activities, Notes, Files (the
+ *              person's own and their CRM contact's), Tasks, LinkedIn,
+ *              Campaigns (one dossier per campaign) and Sources (every
+ *              source URL, and the verification notes)
  */
 import { useState } from "react";
 import { useParams, Link, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { QueryError, Shell } from "@/components/usip/Shell";
 import { isNotFoundError } from "@/components/usip/QueryState";
-import { DetailHeader, DetailSection, DetailBody, LifecycleStepper } from "@/components/usip/DetailShell";
+import { DetailHeader, DetailSection, RecordLayout, LifecycleStepper } from "@/components/usip/DetailShell";
+import { EntityDetailTabs } from "@/components/usip/EntityDetail";
+import { RelatedTasks } from "@/pages/usip/Tasks";
+import { useUrlState, urlParam } from "@/lib/urlState";
 import { AddToMenu } from "@/components/usip/AddToMenu";
 import { ProfileImageUploader, ProfileImageSourceBadge } from "@/components/usip/ProspectAvatar";
 import { LinkedInEnrichmentFullPanel } from "@/components/usip/people/LinkedInEnrichment";
@@ -56,6 +59,10 @@ import {
   Calendar,
 } from "lucide-react";
 import { invalidatePeopleReads } from "@/lib/entityCache";
+
+/** The centre's tabs, kept in the address as ?tab= (layout step 5 part 3). */
+const PERSON_TABS = ["activities", "notes", "files", "tasks", "linkedin", "campaigns", "sources"] as const;
+type PersonTab = (typeof PERSON_TABS)[number];
 
 function tierStyle(tier: string | null) {
   if (tier === "high") return { c: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400", Icon: CheckCircle2 };
@@ -137,6 +144,7 @@ export default function ProspectDetail() {
   });
 
   const [editing, setEditing] = useState<EditDraft | null>(null);
+  const [tab, setTab] = useUrlState("tab", urlParam.oneOf(PERSON_TABS, "activities"));
 
   // A failed load and a missing person are different facts (audit X1.6).
   if (error && !p && !isNotFoundError(error)) {
@@ -151,6 +159,9 @@ export default function ProspectDetail() {
 
   const sourceUrls = (p.sourceUrls as string[] | null) ?? [];
   const fullName = `${p.firstName} ${p.lastName}`.trim();
+  // The company record this person is linked to, for the Company fact's link.
+  const accountId = (p as { accountId?: number | null }).accountId ?? null;
+  const campaigns = (enrollments?.[id]?.campaigns ?? []) as any[];
   const { c: tierClass, Icon: TierIcon } = tierStyle(p.confidenceTier);
 
   const startEdit = () => setEditing({
@@ -234,108 +245,142 @@ export default function ProspectDetail() {
         </>}
       />
 
-      <DetailBody className="max-w-5xl w-full mx-auto">
-        {/* Profile fields */}
-        <DetailSection title="Profile">
-          <div className="grid gap-3 sm:grid-cols-2 text-sm">
-            <ProfileField icon={Building2} label="Title">{p.title || <Muted />}</ProfileField>
-            <ProfileField icon={Building2} label="Company">{p.company || <Muted />}</ProfileField>
-            <ProfileField icon={Globe} label="Company domain">
-              {p.companyDomain ? <ExtLink href={p.companyDomain.startsWith("http") ? p.companyDomain : `https://${p.companyDomain}`}>{p.companyDomain}</ExtLink> : <Muted />}
-            </ProfileField>
-            <ProfileField icon={Building2} label="Industry">{p.industry || <Muted />}</ProfileField>
-            <ProfileField icon={Mail} label="Email">
-              {p.email ? (
-                <span className="inline-flex items-center gap-2 flex-wrap">
-                  <a className="hover:underline" href={`mailto:${p.email}`}>{p.email}</a>
-                  <Badge variant="outline" className="text-[10px] font-normal">{p.emailStatus ? p.emailStatus.replace(/_/g, " ") : "unverified"}</Badge>
-                  {isManager && (
-                    <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[11px] gap-1" disabled={verify.isPending} onClick={() => confirmPaidLookup({ title: `Verify ${p.email}?`, vendor: "Reoon", count: 1, unit: "daily credit", allowance: budgets.data?.reoon.allowance ?? null, note: "The verdict is saved on this person; an invalid address is reported, never removed.", confirmLabel: "Verify" }, () => verify.mutate({ prospectId: id }))}>
-                      {verify.isPending ? <Loader2 className="size-3 animate-spin" /> : <ShieldCheck className="size-3" />} Verify
-                    </Button>
-                  )}
-                </span>
-              ) : <Muted />}
-            </ProfileField>
-            <ProfileField icon={Phone} label="Phone">
-              {p.phone ? <a className="hover:underline" href={`tel:${p.phone}`}>{p.phone}</a> : <Muted />}
-            </ProfileField>
-            <ProfileField icon={Linkedin} label="LinkedIn">
-              {p.linkedinUrl ? <ExtLink href={p.linkedinUrl}>{p.linkedinUrl}</ExtLink> : <Muted />}
-            </ProfileField>
-            <ProfileField icon={MapPin} label="Location">
-              {[p.city, p.state, p.country].filter(Boolean).join(", ") || <Muted />}
-            </ProfileField>
-          </div>
-        </DetailSection>
-
-        {/* The CRM contact's custom fields, shown nowhere since the contact
-            pages were retired (R47). Renders nothing when none are defined. */}
-        {p.linkedContactId ? <CustomFieldsPanel entityType="contact" entityId={p.linkedContactId} /> : null}
-
-        {/* LinkedIn enrichment (Unipile) — optional metadata, daily-checked */}
-        <LinkedInEnrichmentFullPanel prospectId={id} />
-
-        {/* Velocity Priority Score — explainable fit + priority breakdown */}
-        <DetailSection title="Velocity priority score">
-          <ProspectScoringPanel objectType="person" objectId={id} />
-        </DetailSection>
-
-        {/* Campaign intelligence — the enrichment dossier(s) this person's
-            campaign membership produced (owner ask 2026-09-20). The dossier
-            is keyed per campaign queue row (a person can be in one campaign
-            at a time, but history can leave several), so one section renders
-            per enrolled campaign. */}
-        {(enrollments?.[id]?.campaigns ?? []).map((c: any) => (
-          <DetailSection key={c.queueId} title={`Campaign intelligence — ${c.campaignName}`}
-            tag="the AI's enrichment dossier for this person in this campaign: hooks, trigger events, pain signals and the written sequence">
-            <div className="flex items-center justify-between mb-2">
-              <Badge variant="outline" className="text-[10px] capitalize">{String(c.sequenceStatus ?? "").replace(/_/g, " ")}</Badge>
-              <Link href={`/are/campaigns/${c.campaignId}`} className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
-                Open campaign <ExternalLink className="size-3" />
-              </Link>
+      {/* The record layout (layout step 5 part 3): facts on the left,
+          activity in the centre, the actions in the header above. */}
+      <RecordLayout
+        factsLabel={`About ${fullName}`}
+        facts={<>
+          <DetailSection title="Contact">
+            <div className="space-y-3 text-sm">
+              <ProfileField icon={Mail} label="Email">
+                {p.email ? (
+                  <span className="inline-flex items-center gap-2 flex-wrap">
+                    <a className="hover:underline break-all" href={`mailto:${p.email}`}>{p.email}</a>
+                    <Badge variant="outline" className="text-[10px] font-normal">{p.emailStatus ? p.emailStatus.replace(/_/g, " ") : "unverified"}</Badge>
+                    {isManager && (
+                      <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[11px] gap-1" disabled={verify.isPending} onClick={() => confirmPaidLookup({ title: `Verify ${p.email}?`, vendor: "Reoon", count: 1, unit: "daily credit", allowance: budgets.data?.reoon.allowance ?? null, note: "The verdict is saved on this person; an invalid address is reported, never removed.", confirmLabel: "Verify" }, () => verify.mutate({ prospectId: id }))}>
+                        {verify.isPending ? <Loader2 className="size-3 animate-spin" /> : <ShieldCheck className="size-3" />} Verify
+                      </Button>
+                    )}
+                  </span>
+                ) : <Muted />}
+              </ProfileField>
+              <ProfileField icon={Phone} label="Phone">
+                {p.phone ? <a className="hover:underline" href={`tel:${p.phone}`}>{p.phone}</a> : <Muted />}
+              </ProfileField>
+              <ProfileField icon={Linkedin} label="LinkedIn">
+                {p.linkedinUrl ? <ExtLink href={p.linkedinUrl}>{p.linkedinUrl}</ExtLink> : <Muted />}
+              </ProfileField>
+              <ProfileField icon={MapPin} label="Location">
+                {[p.city, p.state, p.country].filter(Boolean).join(", ") || <Muted />}
+              </ProfileField>
             </div>
-            <IntelligenceDossier prospect={{ id: c.queueId }} />
           </DetailSection>
-        ))}
 
-        {/* Evidence panel */}
-        <DetailSection title="Evidence — every source URL" tag="the public pages the discovery pipeline pulled this person's data from; open any to verify the claim">
-          <div>
-            {sourceUrls.length === 0 ? (
-              <div className="text-xs text-muted-foreground italic">No source URLs recorded — this prospect predates Discovery v2 or was created manually.</div>
-            ) : (
-              <ul className="space-y-1.5">
-                {sourceUrls.map((u, i) => (
-                  <li key={u + i} className="flex items-center gap-2 text-xs">
-                    <span className="text-muted-foreground tabular-nums w-6 shrink-0">{i + 1}.</span>
-                    <ExternalLink className="size-3 text-muted-foreground shrink-0" />
-                    <ExtLink href={u} className="truncate">{u}</ExtLink>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </DetailSection>
-
-        {/* Verification notes */}
-        {p.verificationNotes && (
-          <DetailSection title="Verification notes" tag={<span className="inline-flex items-center gap-1"><AlertTriangle className="size-3 text-amber-500" /> why the pipeline flagged this person</span>}>
-            <div className="text-xs whitespace-pre-wrap bg-muted/40 rounded p-3 font-mono leading-relaxed">{p.verificationNotes}</div>
+          <DetailSection title="Work">
+            <div className="space-y-3 text-sm">
+              <ProfileField icon={Building2} label="Title">{p.title || <Muted />}</ProfileField>
+              {/* The company's own page when the person is linked to one. */}
+              <ProfileField icon={Building2} label="Company">
+                {p.company
+                  ? (accountId ? <Link href={`/v2/companies/${accountId}`} className="hover:underline">{p.company}</Link> : p.company)
+                  : <Muted />}
+              </ProfileField>
+              <ProfileField icon={Globe} label="Company domain">
+                {p.companyDomain ? <ExtLink href={p.companyDomain.startsWith("http") ? p.companyDomain : `https://${p.companyDomain}`}>{p.companyDomain}</ExtLink> : <Muted />}
+              </ProfileField>
+              <ProfileField icon={Building2} label="Industry">{p.industry || <Muted />}</ProfileField>
+            </div>
           </DetailSection>
-        )}
 
-        {/* Discovery run trail */}
-        {p.lastDiscoveryRunId && (
-          <DetailSection title="Discovery run" tag="the pipeline run that last touched this person">
-            <Link href={`/v2/people?tab=net-new&runId=${p.lastDiscoveryRunId}`}>
-              <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-                Run #{p.lastDiscoveryRunId} <ExternalLink className="size-3" />
-              </Button>
-            </Link>
+          {/* The CRM contact's custom fields, shown nowhere since the contact
+              pages were retired (R47). Renders nothing when none are defined. */}
+          {p.linkedContactId ? <CustomFieldsPanel entityType="contact" entityId={p.linkedContactId} /> : null}
+
+          {/* Velocity Priority Score — explainable fit + priority breakdown */}
+          <DetailSection title="Velocity priority score">
+            <ProspectScoringPanel objectType="person" objectId={id} />
           </DetailSection>
-        )}
-      </DetailBody>
+
+          {/* Discovery run trail */}
+          {p.lastDiscoveryRunId && (
+            <DetailSection title="Discovery run" tag="the pipeline run that last touched this person">
+              <Link href={`/v2/people?tab=net-new&runId=${p.lastDiscoveryRunId}`}>
+                <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+                  Run #{p.lastDiscoveryRunId} <ExternalLink className="size-3" />
+                </Button>
+              </Link>
+            </DetailSection>
+          )}
+        </>}
+      >
+        {/* Activities, Notes and Files are the person's own, and what was
+            logged on their CRM contact before the contact pages retired. */}
+        <EntityDetailTabs
+          entityType="prospect"
+          entityId={id}
+          also={p.linkedContactId ? { entityType: "contact", entityId: p.linkedContactId } : null}
+          value={tab}
+          onValueChange={(v) => setTab(v as PersonTab)}
+          moreTabs={[
+            { value: "tasks", label: "Tasks", content: <RelatedTasks entityType="prospect" entityId={id} /> },
+            // LinkedIn enrichment (Unipile) — optional metadata, daily-checked
+            { value: "linkedin", label: "LinkedIn", content: <LinkedInEnrichmentFullPanel prospectId={id} /> },
+            /* Campaign intelligence — the enrichment dossier(s) this person's
+               campaign membership produced (owner ask 2026-09-20). The dossier
+               is keyed per campaign queue row (a person can be in one campaign
+               at a time, but history can leave several), so one section renders
+               per enrolled campaign. */
+            ...(campaigns.length > 0 ? [{
+              value: "campaigns",
+              label: `Campaigns (${campaigns.length})`,
+              content: campaigns.map((c: any) => (
+                <DetailSection key={c.queueId} title={`Campaign intelligence — ${c.campaignName}`}
+                  tag="the AI's enrichment dossier for this person in this campaign: hooks, trigger events, pain signals and the written sequence">
+                  <div className="flex items-center justify-between mb-2">
+                    <Badge variant="outline" className="text-[10px] capitalize">{String(c.sequenceStatus ?? "").replace(/_/g, " ")}</Badge>
+                    <Link href={`/are/campaigns/${c.campaignId}`} className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+                      Open campaign <ExternalLink className="size-3" />
+                    </Link>
+                  </div>
+                  <IntelligenceDossier prospect={{ id: c.queueId }} />
+                </DetailSection>
+              )),
+            }] : []),
+            {
+              value: "sources",
+              label: "Sources",
+              content: <>
+                {/* Evidence panel */}
+                <DetailSection title="Evidence — every source URL" tag="the public pages the discovery pipeline pulled this person's data from; open any to verify the claim">
+                  <div>
+                    {sourceUrls.length === 0 ? (
+                      <div className="text-xs text-muted-foreground italic">No source URLs recorded — this prospect predates Discovery v2 or was created manually.</div>
+                    ) : (
+                      <ul className="space-y-1.5">
+                        {sourceUrls.map((u, i) => (
+                          <li key={u + i} className="flex items-center gap-2 text-xs">
+                            <span className="text-muted-foreground tabular-nums w-6 shrink-0">{i + 1}.</span>
+                            <ExternalLink className="size-3 text-muted-foreground shrink-0" />
+                            <ExtLink href={u} className="truncate">{u}</ExtLink>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </DetailSection>
+
+                {/* Verification notes */}
+                {p.verificationNotes && (
+                  <DetailSection title="Verification notes" tag={<span className="inline-flex items-center gap-1"><AlertTriangle className="size-3 text-amber-500" /> why the pipeline flagged this person</span>}>
+                    <div className="text-xs whitespace-pre-wrap bg-muted/40 rounded p-3 font-mono leading-relaxed">{p.verificationNotes}</div>
+                  </DetailSection>
+                )}
+              </>,
+            },
+          ]}
+        />
+      </RecordLayout>
       </div>
 
       {/* Edit dialog */}

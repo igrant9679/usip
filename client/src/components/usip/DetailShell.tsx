@@ -118,6 +118,31 @@ export function LifecycleStepper({ stage, hrefs }: { stage: LifecycleStage; href
   );
 }
 
+/**
+ * The record layout (layout step 5 part 3, 2026-12-07): one arrangement for
+ * a person and a company. The facts sit in a column on the left, the
+ * activity fills the centre, and the actions stay in the DetailHeader above.
+ * On a wide screen each column scrolls on its own; narrower, the facts stack
+ * above the activity and the page scrolls as one.
+ *
+ *   <DetailHeader … actions={…} />
+ *   <RecordLayout factsLabel="About Ada" facts={<DetailSection title="Contact">…</DetailSection>}>
+ *     <EntityDetailTabs … />
+ *   </RecordLayout>
+ */
+export function RecordLayout({ facts, factsLabel, children }: { facts: ReactNode; factsLabel: string; children: ReactNode }) {
+  return (
+    <div data-record-layout className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden lg:grid lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+      <aside aria-label={factsLabel} data-record-facts className="space-y-4 p-4 border-b border-border lg:border-b-0 lg:border-r lg:overflow-y-auto lg:min-h-0">
+        {facts}
+      </aside>
+      <div data-record-main className="min-w-0 p-5 lg:overflow-y-auto lg:min-h-0">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /** The scrolling body under a DetailHeader. */
 export function DetailBody({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("flex-1 min-h-0 overflow-y-auto p-5 space-y-5", className)}>{children}</div>;

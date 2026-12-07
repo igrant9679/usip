@@ -53,7 +53,9 @@ describe("one company page", () => {
   });
   it("CompanyProfile absorbed AccountDetail's panels: deals, custom fields, tasks, activity/notes/files", () => {
     const src = client("pages", "usip", "CompanyProfile.tsx");
-    for (const e of ["Deals ({opps.length})", '<CustomFieldsPanel entityType="account"', '<RelatedTasks entityType="account"', '<EntityDetailTabs entityType="account"']) expect(src).toContain(e);
+    for (const e of ["Deals ({opps.length})", '<CustomFieldsPanel entityType="account"', '<RelatedTasks entityType="account"']) expect(src).toContain(e);
+    // Multi-line since the record layout (layout step 5 part 3).
+    expect(src).toMatch(/<EntityDetailTabs\s+entityType="account"/);
   });
   it("the retired pages and the dead button are gone", () => {
     expect(gone("pages", "usip", "AccountDetail.tsx")).toBe(true);
