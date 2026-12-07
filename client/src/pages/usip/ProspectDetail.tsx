@@ -426,9 +426,14 @@ function ProfileField({ icon: Icon, label, children }: { icon: any; label: strin
 function Muted() {
   return <span className="text-muted-foreground italic font-normal">—</span>;
 }
+/**
+ * Capped at its container (max-w-full min-w-0), so a long address ends in an
+ * ellipsis: in the record layout's facts column a LinkedIn URL ran past the
+ * column's edge (seen live 2026-12-07).
+ */
 function ExtLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 hover:underline ${className ?? ""}`}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={`inline-flex max-w-full min-w-0 items-center gap-1 hover:underline ${className ?? ""}`}>
       <span className="truncate">{children}</span>
     </a>
   );

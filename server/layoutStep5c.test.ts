@@ -209,6 +209,8 @@ describe("the person and company pages use the record layout", () => {
     expect(facts).not.toContain("<IntelligenceDossier");
     // The Company fact opens the company's record when there is one.
     expect(facts).toContain("<Link href={`/v2/companies/${accountId}`}");
+    // A long address ends in an ellipsis instead of running past the column.
+    expect(person).toContain('className={`inline-flex max-w-full min-w-0 items-center gap-1 hover:underline ${className ?? ""}`}');
   });
 
   it("the company's tabs are People, Deals, Tasks and Research after the CRM ones, kept in ?tab=", () => {
