@@ -164,7 +164,7 @@ A time the prospect picked themselves through your **booking link** is booked st
 - Campaign mail carries the sender's name; campaigns can add existing people in bulk; the engine proposes new campaigns for people no campaign fits; approval screens have **Approve all**.
 
 **Workspace and settings**
-- **Every Settings section has a workspace switcher**, so you can edit another workspace without leaving the page. See "The Settings hub".
+- **Every Settings section shows the workspace switcher** (the top bar's, since Settings opens inside the app), so you can edit another workspace without leaving the page. See "The Settings hub".
 - The old Settings page folded into the **Settings hub**; draft editors moved into the Emails drawer.
 - **Elsie is one helper now.** The guide who offered tours and the AI Assistant are the same Elsie: one button in the top bar (or Ctrl+J). She answers, hands back a guided tour when you ask to be shown something, and proposes actions you confirm. She can also read settings, usage, the team and key sharing (never a key itself), and she knows which record you are looking at. See "Elsie, your guide and assistant".
 - The **Operator's Manual** in the Help Center explains the whole product end to end.`,
@@ -1064,23 +1064,27 @@ You rarely create Accounts or Contacts by hand — they're produced by convertin
     slug: "settings-hub",
     categorySlug: "settings-account",
     title: "The Settings hub",
-    summary: "Profile, appearance, mailboxes, voice agents, and workspace admin in one place.",
+    summary: "Every setting in one place, in seven groups, opening on an overview.",
     readingTimeMinutes: 2,
     tags: ["settings", "profile", "account"],
     pageKey: "admin-setup",
-    bodyMarkdown: `All configuration lives in the **Settings hub**. Click **Settings** at the bottom of the sidebar: it opens the hub for everyone, and its left list and search box reach every section, including **Users and teams**, **Audit log**, **Security** and **Integrations**. The old standalone Settings page is gone, and old \`/settings\` links land on the matching section.
+    bodyMarkdown: `All configuration lives in the **Settings hub**. Click **Settings** at the bottom of the sidebar: it opens for everyone, on an **overview** with one card per group, and its left list and search box reach every section. Since 6 December 2026 the hub stays inside the app, with the sidebar and top bar around it, and every configuration page that used to stand on its own is a section here; old links to those pages, and old \`/settings\` links, land on the matching section.
 
 The left rail groups everything:
 
-- **Personal settings**: **Profile** (name, title, change email or password, multi-factor authentication, email settings), **Appearance** (theme and colour palette), **Email signature**, **Notifications** (your own bell and email switches) and **Social accounts** (LinkedIn and other social connections).
-- **Workspace settings** (admins): Workspace overview, Users and teams, Mailboxes, Voice agents and numbers, Security, Notification policy, Integrations (AI provider keys, messaging webhooks), Knowledge base, Data sources, Email delivery, Branding, Proposals, Billing and credits, Audit log, Tour builder and the Danger zone.
-- **Data management**: Custom fields, Imports and exports, Data enrichment and Enrichment sweep.
+- **You**: **Profile** (name, title, change email or password, multi-factor authentication, email settings), **Appearance** (theme and colour palette), **Email signature**, **Notifications** (your own bell and email switches) and **Social accounts** (LinkedIn and other social connections).
+- **Workspace and team**: Workspace overview, Users and teams, SCIM provisioning (admins), Security, Notification policy, Branding, Audit log, Engine status (admins), Tour builder and the Danger zone.
+- **Sending**: Mailboxes, Sending accounts, Sender pools, Deliverability, Suppressions, Connected accounts, Email delivery, LinkedIn limits, and Voice agents and numbers.
+- **Data and sources**: Data sources, Enrichment sweep, Imports and exports, and Data enrichment.
+- **AI**: Integrations (AI provider keys, model tiers, messaging webhooks), Brand voice, Knowledge base and Prompt templates.
+- **Sales setup**: Pipelines, Lead scoring, Lead routing, Territories, Custom fields and Proposals.
+- **Billing and plan**: Billing and credits.
 
-**What opens inside Settings.** Since November 8, 2026, **Users and teams**, **Audit log**, **Custom fields** and **Notifications** open inside the hub, like every other section. They used to open as separate pages; their old links still work. Three rows still take you to another page: **Tour builder**, **Imports and exports** and **Data enrichment** (which opens Data tools).
+**What opens inside Settings.** Every section opens inside the hub, including the pages that used to stand alone: Sending accounts, Sender pools, Deliverability, Suppressions, Connected accounts, LinkedIn limits, Pipelines, Lead scoring, Lead routing, Territories, Brand voice, Prompt templates, SCIM and Engine status (since 6 December 2026), and Users and teams, Audit log, Custom fields and Notifications (since 8 November). Three rows still take you to another page: **Tour builder**, **Imports and exports** and **Data enrichment** (which opens Data tools).
 
 **Search.** The **Search settings** box at the top of the rail matches section names and common words such as "mfa", "smtp", "webhook" or "signature".
 
-**Switching workspace.** The workspace switcher at the top of the rail lets an admin of several workspaces change another workspace's settings without leaving the page. The section reloads for the workspace you pick.
+**Switching workspace.** The workspace switcher in the top bar works in Settings as on every page: an admin of several workspaces changes another workspace's settings without leaving the section, which reloads for the workspace you pick.
 
 **Model tiers.** Under **Integrations**, below the AI provider keys, **Model tiers** decides which AI model does which kind of work. There are three tiers: **Fast** (the cheapest model you trust for sorting, scoring and short suggestions), **Standard** (Elsie's chat, help answers, research on a record) and **Deep** (what a prospect reads, and who a campaign targets). For each tier an admin picks a provider that has a key (Anthropic, OpenAI, Google Gemini, DeepSeek or OpenRouter) and types the model's name exactly as the provider lists it (for OpenRouter, the picker beside the box fills it from OpenRouter's list), then presses that tier's own **Save**; **Test** sends that model a one-word request. Below the tiers, every kind of work has a row showing the tier it runs on and the model that means right now; change the tier there and it is saved as soon as you pick it, with no Save button, and applies to the next AI call of that kind; **Reset** puts it back on its default. A tier left blank uses the default provider's model, so a workspace that sets nothing behaves as it always has. Two things move a request up one tier when a stronger tier is set: Elsie's answer after she has looked things up, and a reply that had to be structured data and came back as plain text.
 
@@ -2089,10 +2093,10 @@ export const TOURS: TourSeed[] = [
     type: "onboarding",
     estimatedMinutes: 2,
     pageKey: "brand-voice",
-    route: "/brand-voice",
+    route: "/v2/settings/brand-voice",
     roleTags: ["admin"],
     steps: [
-      { title: "Why this matters more than it looks", bodyMarkdown: "Every AI-written email, chat reply and proposal reads from this. Set it once and everything downstream stops sounding generic.", routeTo: "/brand-voice", visualTreatment: "coach", advanceCondition: "next_button" },
+      { title: "Why this matters more than it looks", bodyMarkdown: "Every AI-written email, chat reply and proposal reads from this. Set it once and everything downstream stops sounding generic.", routeTo: "/v2/settings/brand-voice", visualTreatment: "coach", advanceCondition: "next_button" },
       { title: "Be specific and be negative", bodyMarkdown: "What you tell it NOT to do carries more weight than adjectives. No exclamation marks, never claim ROI numbers, do not use the word synergy.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
   },
@@ -2114,10 +2118,10 @@ export const TOURS: TourSeed[] = [
     type: "feature",
     estimatedMinutes: 2,
     pageKey: "lead-scoring",
-    route: "/lead-scoring",
+    route: "/v2/settings/lead-scoring",
     roleTags: ["admin"],
     steps: [
-      { title: "The model behind the grade", bodyMarkdown: "Scoring turns attributes and behaviour into an A-D grade, so reps work a ranked list rather than argue about priorities.", routeTo: "/lead-scoring", targetDataTourId: "page-lead-scoring", visualTreatment: "spotlight", advanceCondition: "next_button" },
+      { title: "The model behind the grade", bodyMarkdown: "Scoring turns attributes and behaviour into an A-D grade, so reps work a ranked list rather than argue about priorities.", routeTo: "/v2/settings/lead-scoring", targetDataTourId: "page-lead-scoring", visualTreatment: "spotlight", advanceCondition: "next_button" },
       { title: "Grades are relative", bodyMarkdown: "A grade means better than the rest of your leads, not good in absolute terms. If everything is an A, the model has stopped saying anything.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
   },
@@ -2127,10 +2131,10 @@ export const TOURS: TourSeed[] = [
     type: "feature",
     estimatedMinutes: 2,
     pageKey: "lead-routing",
-    route: "/lead-routing",
+    route: "/v2/settings/lead-routing",
     roleTags: ["admin"],
     steps: [
-      { title: "Rules, evaluated in order", bodyMarkdown: "Route by territory, size, industry or source. The first matching rule wins, so order is the setting people forget.", routeTo: "/lead-routing", targetDataTourId: "page-lead-routing", visualTreatment: "spotlight", advanceCondition: "next_button" },
+      { title: "Rules, evaluated in order", bodyMarkdown: "Route by territory, size, industry or source. The first matching rule wins, so order is the setting people forget.", routeTo: "/v2/settings/lead-routing", targetDataTourId: "page-lead-routing", visualTreatment: "spotlight", advanceCondition: "next_button" },
       { title: "Speed is the whole point", bodyMarkdown: "Inbound leads decay in minutes. Routing exists so nobody has to notice a lead arrived before it gets an owner.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
   },
@@ -2304,10 +2308,10 @@ export const TOURS: TourSeed[] = [
     type: "onboarding",
     estimatedMinutes: 3,
     pageKey: "deliverability",
-    route: "/v2/deliverability",
+    route: "/v2/settings/deliverability",
     roleTags: ["admin"],
     steps: [
-      { title: "Why this page exists", bodyMarkdown: "You can write a perfect sequence and still land in spam. This is where you check that the machinery underneath is healthy before you scale volume.", routeTo: "/v2/deliverability", targetDataTourId: "deliverability-overview", visualTreatment: "spotlight", advanceCondition: "next_button" },
+      { title: "Why this page exists", bodyMarkdown: "You can write a perfect sequence and still land in spam. This is where you check that the machinery underneath is healthy before you scale volume.", routeTo: "/v2/settings/deliverability", targetDataTourId: "deliverability-overview", visualTreatment: "spotlight", advanceCondition: "next_button" },
       { title: "Warm up before you scale", bodyMarkdown: "A new sending domain needs its volume raised gradually. Jumping straight to hundreds a day is the fastest way to burn a domain you cannot un-burn.", visualTreatment: "coach", advanceCondition: "next_button" },
       { title: "Watch the bounces", bodyMarkdown: "Rising bounces mean your list quality slipped, not that your copy got worse. Verify addresses before sending rather than after. The rate is a rolling 30-day window counted per recipient, and a mailbox that has not reached enough recipients shows a dash instead of a number — that is \"no evidence yet\", not a clean bill of health.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],

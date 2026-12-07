@@ -87,7 +87,7 @@ describe("All Tools is one card per page", () => {
   });
 
   it("pages that had no card have one", () => {
-    for (const href of ["/are/approvals", "/are/settings", "/settings/pipelines", "/territories", "/quota", "/scim", "/notification-prefs"]) {
+    for (const href of ["/are/approvals", "/are/settings", "/v2/settings/pipelines", "/v2/settings/territories", "/quota", "/v2/settings/scim", "/v2/settings/notifications"]) {
       expect(byHref.has(href), href).toBe(true);
     }
   });
@@ -123,7 +123,7 @@ describe("nothing that left the rail is more than one click from it", () => {
   });
 
   it("every page that left the rail is a tab of a rail page, or on a strip, or in Settings and help", () => {
-    const left = ["/v2/home?view=pipeline", "/v2/ai-assistant", "/calendar", "/are", "/settings/linkedin-limits", "/reports", "/dashboards", "/are/performance", "/forecast"];
+    const left = ["/v2/home?view=pipeline", "/v2/ai-assistant", "/calendar", "/are", "/v2/settings/linkedin-limits", "/reports", "/dashboards", "/are/performance", "/forecast"];
     const stripped = new Set(Object.values(STRIP_PAGES).flatMap(({ strip }) => strip.map((i) => i.href)));
     for (const href of left) {
       const t = byHref.get(href)!;

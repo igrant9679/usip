@@ -59,7 +59,7 @@ Companies mirror this: `accounts` (CRM company; page Companies) hold `contacts`;
 `new` → `working` → `qualified` | `unqualified` → `converted` (conversion creates Account + Contact + Opportunity in one step and marks the lead converted).
 
 ### Pipelines and stages (`crm_pipelines`, `crm_pipeline_stages`)
-A workspace has one or more named pipelines, exactly one flagged `isDefault`. Each pipeline owns an ordered list of stages: `key` (what `opportunities.stage` stores), `label`, `sortOrder`, `defaultWinProb`, and two booleans — **`isWon`** and **`isLost`**. Editable at any time at `/settings/pipelines`; a new pipeline can clone another's stages.
+A workspace has one or more named pipelines, exactly one flagged `isDefault`. Each pipeline owns an ordered list of stages: `key` (what `opportunities.stage` stores), `label`, `sortOrder`, `defaultWinProb`, and two booleans — **`isWon`** and **`isLost`**. Editable at any time at `/v2/settings/pipelines`; a new pipeline can clone another's stages.
 
 🔴 `isWon` / `isLost` — NOT the key — decide the revenue math. Closed-won totals, win rate, the open forecast, the Closed Won → Customer step, the closed-lost win-back task and the `is_won`/`is_lost`/`is_open` report filters all read the flags. A workspace can rename `won` to `signed` and everything keeps working. A key nothing configures falls back to name defaults (`won`/`closed_won` = won, `lost`/`closed_lost` = lost, `closed` = closed but neither), and an unrecognised key counts as OPEN — which is what a deleted stage leaves behind.
 

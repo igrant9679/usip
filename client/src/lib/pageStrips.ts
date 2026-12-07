@@ -41,7 +41,7 @@ export const CUSTOMERS_STRIP: StripItem[] = [
 
 export const LINKEDIN_STRIP: StripItem[] = [
   { href: "/social", label: "LinkedIn", title: "Invites, messages and replies" },
-  { href: "/settings/linkedin-limits", label: "LinkedIn limits", title: "Per-account caps, pacing and the Paused switch" },
+  { href: "/v2/settings/linkedin-limits", label: "LinkedIn limits", title: "Per-account caps, pacing and the Paused switch" },
 ];
 
 export const AUTOPILOTS_STRIP: StripItem[] = [

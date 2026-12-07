@@ -23,7 +23,7 @@ export function NoMailboxConnected({ viewingRep }: { viewingRep: boolean }) {
         (Connect Account → Outlook); once it is connected it is listed here and Compose turns on.
       </p>
       <p>Mailboxes added under Sending Accounts send campaign and sequence mail; they are not listed here.</p>
-      <Link href="/connected-accounts" className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2">
+      <Link href="/v2/settings/connected-accounts" className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2">
         Connect a mailbox
       </Link>
     </div>

@@ -63,13 +63,13 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   // ── Engage ──
   "/v2/sequences": { body: "Fixed multi-step email follow-ups — the same steps to everyone you enroll. Not the same as a Revenue Engine campaign, which writes per person and can source its own people.", article: "sequences-vs-campaigns" },
   "/segments": { body: "Saved filters over your contacts that stay up to date as data changes." },
-  "/sending-accounts": { body: "The mailboxes and services that actually send your email, with per-account daily limits.", article: "email-sending-preferences" },
+  "/v2/settings/sending-accounts": { body: "The mailboxes and services that actually send your email, with per-account daily limits.", article: "email-sending-preferences" },
   "/email-builder": { body: "Design reusable email templates and snippets.", article: "email-builder-templates" },
   "/v2/emails": { body: "Every email sitewide — campaign and sequence steps, CRM sends, Inbox mail, proposals, system notifications and inbound replies — with what it was part of and what came back.", article: "email-drafts-sending" },
   "/v2/calls": { body: "Call logs and outcomes, including AI voice-agent calls.", article: "calls-page" },
   "/v2/tasks": { body: "Your to-do queue. AI-proposed tasks land here for approval before they become real work.", article: "autonomy-control-center" },
   "/social": { body: "LinkedIn outreach — connection requests, messages and replies.", article: "linkedin-social-outreach" },
-  "/settings/linkedin-limits": { body: "Per-account LinkedIn caps, pacing, working hours and the Paused switch. Searches, invites, messages and lookups all pass this gate.", article: "linkedin-social-outreach" },
+  "/v2/settings/linkedin-limits": { body: "Per-account LinkedIn caps, pacing, working hours and the Paused switch. Searches, invites, messages and lookups all pass this gate.", article: "linkedin-social-outreach" },
 
   // ── Inbound (no outbound send required) ──
   "/v2/chat": { body: "The AI chat agent on your website. It qualifies visitors and can book meetings on its own, with no email sent.", article: "website-chat-agent" },
@@ -105,12 +105,12 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/products": { body: "Your product and pricing catalogue, used when building a quote." },
 
   // ── Automation and analytics ──
-  "/brand-voice": { body: "How the AI should sound when it writes as you. Every AI-written email and chat reply reads from this." },
+  "/v2/settings/brand-voice": { body: "How the AI should sound when it writes as you. Every AI-written email and chat reply reads from this." },
   "/personas": { body: "The buyers you sell to: who to find, and what they care about, their pains, objections and the angle that works. A tab of Research." },
   "/research": { body: "The markets you sell into and the sectors inside them: who buys, their pains, targeting, messaging and sources. Only this workspace sees its research.", article: "research-markets-sectors" },
   "/workflows": { body: "If-this-then-that rules over CRM events — e.g. when a lead comes in from the web form, assign it. Record rules are scoped to leads, contacts or opportunities, and the conditions offered are the fields that event carries.", article: "workflow-rules" },
-  "/lead-scoring": { body: "The rules that decide a lead's 0-100 score, so the best ones surface first.", article: "understanding-scores-badges" },
-  "/lead-routing": { body: "Who a new lead gets assigned to, and on what basis." },
+  "/v2/settings/lead-scoring": { body: "The rules that decide a lead's 0-100 score, so the best ones surface first.", article: "understanding-scores-badges" },
+  "/v2/settings/lead-routing": { body: "Who a new lead gets assigned to, and on what basis." },
   "/v2/analytics": { body: "The autonomous funnel — sourced through closed-won, all time, plus pipeline and outreach performance." },
   "/reports": { body: "Build your own report over any records in the system.", article: "reports-builder" },
   "/dashboards": { body: "Saved charts and numbers you want to check regularly." },
@@ -121,9 +121,9 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/forms": { body: "Embeddable forms that create a lead when someone submits them.", article: "landing-pages-web-forms" },
 
   // ── Support ──
-  "/v2/deliverability": { body: "Whether your email is reaching inboxes rather than spam folders.", article: "mailbox-warmup" },
+  "/v2/settings/deliverability": { body: "Whether your email is reaching inboxes rather than spam folders.", article: "mailbox-warmup" },
   "/help": { body: "Guides and walkthroughs. Start here if you're unsure where to begin.", article: "welcome-to-velocity" },
-  "/v2/settings/profile": { body: "Settings: your profile, the workspace, team, integrations, data sources and billing. Search the hub for any setting." },
+  "/v2/settings": { body: "Settings, in seven groups: you, workspace and team, sending, data and sources, AI, sales setup, and billing. Opens on an overview; search the hub for any setting." },
 };
 
 /**

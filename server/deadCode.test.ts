@@ -349,8 +349,13 @@ describe("routes", () => {
 
   it("every route's page is a file that exists", () => {
     const lazy = Array.from(app.matchAll(/lazyChunk\(\(\) => import\("@\/([^"]+)"\)/g)).map((m) => m[1]);
-    expect(lazy.length).toBeGreaterThan(100);
-    for (const p of lazy) expect(existsSync(join(ROOT, "client/src", `${p}.tsx`)), p).toBe(true);
+    // Layout step 3 (2026-12-06) moved eighteen settings pages behind the
+    // Settings hub, which lazy-loads them itself; they count here too.
+    const hub = read("client/src/pages/usip/SettingsHub.tsx");
+    const embedded = Array.from(hub.matchAll(/lazy\(\(\) => import\("@\/([^"]+)"\)/g)).map((m) => m[1]);
+    expect(lazy.length).toBeGreaterThan(80);
+    expect(embedded.length).toBeGreaterThan(17);
+    for (const p of [...lazy, ...embedded]) expect(existsSync(join(ROOT, "client/src", `${p}.tsx`)), p).toBe(true);
   });
 });
 

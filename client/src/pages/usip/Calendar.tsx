@@ -128,7 +128,7 @@ function ConnectCalendarDialog({ open, onClose }: { open: boolean; onClose: () =
             <>
               <div className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground space-y-1">
                 <p>
-                  Easier: connect Microsoft 365 on <a href="/connected-accounts" className="underline font-medium text-foreground">Connected Accounts</a> —
+                  Easier: connect Microsoft 365 on <a href="/v2/settings/connected-accounts" className="underline font-medium text-foreground">Connected Accounts</a> —
                   no tokens, and your calendar appears here. Use this form only if you manage your own tokens.
                 </p>
                 <p>Obtain tokens from the <strong>Microsoft Azure Portal</strong> (portal.azure.com) or Microsoft OAuth 2.0 Playground. Required scope: <code>Calendars.ReadWrite offline_access</code></p>

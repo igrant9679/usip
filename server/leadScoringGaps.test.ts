@@ -518,7 +518,7 @@ describe("the Lead Scoring page (P35, P44, P116, P121, P123)", () => {
       expect(read(`client/src/pages/usip/${page}`), page).toContain("<SubNav items={LEAD_ASSIGNMENT_NAV} />");
     }
     const nav = read("client/src/lib/leadAssignmentNav.ts");
-    for (const href of ['"/lead-scoring"', '"/lead-routing"', '"/territories"']) expect(nav).toContain(href);
+    for (const href of ['"/v2/settings/lead-scoring"', '"/v2/settings/lead-routing"', '"/v2/settings/territories"']) expect(nav).toContain(href);
   });
 
   it("the preview's picker searches a few leads instead of loading 500 (P44)", () => {

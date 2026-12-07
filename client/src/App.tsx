@@ -9,7 +9,7 @@ import { TourEngineProvider } from "@/components/usip/TourEngine";
 import { ElsieController } from "@/components/usip/Elsie";
 import { Loader2, Eye, EyeOff, LogIn } from "lucide-react";
 import { Route, Switch, useLocation } from "wouter";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -22,6 +22,7 @@ import { safeReturnPath } from "@shared/returnPath";
 import { initialAuthMode, returnPathFor } from "@/lib/authRedirect";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { lazyChunk } from "@/lib/lazyChunk";
+import { SETTINGS_HOME, movedSettingsUrl } from "@/lib/settingsRoutes";
 
 /*
  * Every page is its own chunk, loaded when its route first renders (audit
@@ -29,7 +30,6 @@ import { lazyChunk } from "@/lib/lazyChunk";
  * page alone downloaded the whole app. See lib/lazyChunk.ts.
  */
 const AccountRedirect = lazyChunk(() => import("@/pages/usip/AccountRedirect"));
-const Audit = lazyChunk(() => import("@/pages/usip/Audit"));
 const ContactRedirect = lazyChunk(() => import("@/pages/usip/ContactRedirect"));
 const Customers = lazyChunk(() => import("@/pages/usip/Customers"));
 // Retired (U33, 2026-11-08): the Pipeline view of Home now; kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
@@ -37,9 +37,6 @@ const Dashboard = lazyChunk(() => import("@/pages/usip/Dashboard"));
 const Dashboards = lazyChunk(() => import("@/pages/usip/Dashboards"));
 const Reports = lazyChunk(() => import("@/pages/usip/Reports"));
 const EmailAnalytics = lazyChunk(() => import("@/pages/usip/EmailAnalytics"));
-const EmailSuppressions = lazyChunk(() => import("@/pages/usip/EmailSuppressions").then((m) => ({ default: m.EmailSuppressions })));
-const SendingAccounts = lazyChunk(() => import("@/pages/usip/SendingAccounts"));
-const SenderPools = lazyChunk(() => import("@/pages/usip/SenderPools"));
 // Retired (F25, 2026-11-07): kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
 const Inbox = lazyChunk(() => import("@/pages/usip/Inbox"));
 // Retired (F25, 2026-11-07): kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
@@ -52,7 +49,6 @@ const People = lazyChunk(() => import("@/pages/usip/People"));
 const Companies = lazyChunk(() => import("@/pages/usip/Companies"));
 const CompanyProfile = lazyChunk(() => import("@/pages/usip/CompanyProfile"));
 const AIAssistant = lazyChunk(() => import("@/pages/usip/AIAssistant"));
-const Deliverability = lazyChunk(() => import("@/pages/usip/Deliverability"));
 const Calls = lazyChunk(() => import("@/pages/usip/Calls"));
 const WebsiteVisitors = lazyChunk(() => import("@/pages/usip/WebsiteVisitors"));
 const Lists = lazyChunk(() => import("@/pages/usip/Lists"));
@@ -66,8 +62,6 @@ const Library = lazyChunk(() => import("@/pages/usip/Library"));
 const ProspectDetail = lazyChunk(() => import("@/pages/usip/ProspectDetail"));
 const LeadDetail = lazyChunk(() => import("@/pages/usip/LeadDetail"));
 const OpportunityDetail = lazyChunk(() => import("@/pages/usip/OpportunityDetail"));
-const SettingsPipelines = lazyChunk(() => import("@/pages/usip/SettingsPipelines"));
-const LinkedInLimits = lazyChunk(() => import("@/pages/usip/LinkedInLimits"));
 const Forecast = lazyChunk(() => import("@/pages/usip/Forecast"));
 const FindProspects = lazyChunk(() => import("@/pages/usip/FindProspects"));
 const Pipeline = lazyChunk(() => import("@/pages/usip/Pipeline"));
@@ -77,7 +71,6 @@ const Products = lazyChunk(() => import("@/pages/usip/Products"));
 const Quotes = lazyChunk(() => import("@/pages/usip/Quotes"));
 const QBRs = lazyChunk(() => import("@/pages/usip/QBRs"));
 const Renewals = lazyChunk(() => import("@/pages/usip/Renewals"));
-const SCIM = lazyChunk(() => import("@/pages/usip/SCIM"));
 // Retired (U14, 2026-11-07): kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
 const Sequences = lazyChunk(() => import("@/pages/usip/Sequences"));
 const Settings = lazyChunk(() => import("@/pages/usip/Settings"));
@@ -108,20 +101,13 @@ const VerifyEmail = lazyChunk(() => import("@/pages/VerifyEmail"));
 const LandingPages = lazyChunk(() => import("@/pages/usip/LandingPages"));
 const ChatPage = lazyChunk(() => import("@/pages/ChatPage"));
 const ChatAgents = lazyChunk(() => import("@/pages/usip/ChatAgents"));
-const Team = lazyChunk(() => import("@/pages/usip/Team"));
-const Territories = lazyChunk(() => import("@/pages/usip/Territories"));
 const Workflows = lazyChunk(() => import("@/pages/usip/Workflows"));
-const NotificationPrefs = lazyChunk(() => import("@/pages/usip/NotificationPrefs"));
-const LeadScoring = lazyChunk(() => import("@/pages/usip/LeadScoring"));
-const LeadRouting = lazyChunk(() => import("@/pages/usip/LeadRouting"));
 // Retired (U14, 2026-11-07): kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
 const SequenceCanvas = lazyChunk(() => import("@/pages/usip/SequenceCanvas"));
 const ResearchPipeline = lazyChunk(() => import("@/pages/usip/ResearchPipeline"));
 const Quota = lazyChunk(() => import("@/pages/usip/Quota"));
-const CustomFields = lazyChunk(() => import("@/pages/usip/CustomFields"));
 const EmailBuilder = lazyChunk(() => import("@/pages/usip/EmailBuilder"));
 const Snippets = lazyChunk(() => import("@/pages/usip/Snippets"));
-const BrandVoice = lazyChunk(() => import("@/pages/usip/BrandVoice"));
 const Personas = lazyChunk(() => import("@/pages/usip/Personas"));
 const ResearchHome = lazyChunk(() => import("@/pages/usip/research/ResearchHome"));
 const ResearchMarket = lazyChunk(() => import("@/pages/usip/research/ResearchMarket"));
@@ -129,13 +115,11 @@ const ResearchSector = lazyChunk(() => import("@/pages/usip/research/ResearchSec
 const ResearchRun = lazyChunk(() => import("@/pages/usip/research/ResearchRun"));
 const ResearchReport = lazyChunk(() => import("@/pages/usip/research/ResearchReport"));
 const ResearchSectorReport = lazyChunk(() => import("@/pages/usip/research/ResearchSectorReport"));
-const PromptTemplates = lazyChunk(() => import("@/pages/usip/PromptTemplates"));
 const ImportContacts = lazyChunk(() => import("@/pages/usip/ImportContacts"));
 const DataHealth = lazyChunk(() => import("@/pages/usip/DataHealth"));
 const Segments = lazyChunk(() => import("@/pages/usip/Segments"));
 const PipelineAlerts = lazyChunk(() => import("@/pages/usip/PipelineAlerts"));
 const SegmentRules = lazyChunk(() => import("@/pages/usip/SegmentRules"));
-const ConnectedAccounts = lazyChunk(() => import("@/pages/usip/ConnectedAccounts"));
 // Retired (F25, 2026-11-07): kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
 const UnifiedInbox = lazyChunk(() => import("@/pages/usip/UnifiedInbox"));
 const InviteAccept = lazyChunk(() => import("@/pages/InviteAccept"));
@@ -156,7 +140,6 @@ const HelpArticle = lazyChunk(() => import("@/pages/usip/HelpArticle"));
 const TourBuilder = lazyChunk(() => import("@/pages/usip/TourBuilder"));
 const Mindmaps = lazyChunk(() => import("@/pages/usip/Mindmaps"));
 const MindmapCanvas = lazyChunk(() => import("@/pages/usip/MindmapCanvas"));
-const EngineStatus = lazyChunk(() => import("@/pages/usip/EngineStatus"));
 // Only for a page's error state (G37): the Shell is in every page's chunk, not the entry.
 const LazyShell = lazyChunk(() => import("@/components/usip/Shell").then((m) => ({ default: m.Shell })));
 
@@ -462,6 +445,19 @@ function Landing() {
 // sessionStorage key nothing wrote. InviteAccept carries its own return path
 // through password-login.
 
+/**
+ * A settings page's old address (layout step 3): it renders inside the
+ * Settings hub now, so the address goes to that section, keeping its query
+ * and hash (an OAuth return carries its result there). The hub gates sign-in.
+ */
+function MovedToSettings({ from }: { from: string }) {
+  const [, navigate] = useLocation();
+  useEffect(() => {
+    navigate(movedSettingsUrl(from, window.location.search, window.location.hash) ?? SETTINGS_HOME, { replace: true });
+  }, [from, navigate]);
+  return null;
+}
+
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) return <PageLoading />;
@@ -532,15 +528,15 @@ function Router() {
       <Route path="/leads/:id"><AuthGate><LeadDetail /></AuthGate></Route>
       <Route path="/opportunities/:id"><AuthGate><OpportunityDetail /></AuthGate></Route>
       <Route path="/pipeline"><AuthGate><Pipeline /></AuthGate></Route>
-      <Route path="/settings/pipelines"><AuthGate><SettingsPipelines /></AuthGate></Route>
-      <Route path="/settings/linkedin-limits"><AuthGate><LinkedInLimits /></AuthGate></Route>
+      <Route path="/settings/pipelines"><MovedToSettings from="/settings/pipelines" /></Route>
+      <Route path="/settings/linkedin-limits"><MovedToSettings from="/settings/linkedin-limits" /></Route>
       <Route path="/forecast"><AuthGate><Forecast /></AuthGate></Route>
       <Route path="/sequences"><AuthGate><RetiredRedirect from="/sequences" /></AuthGate></Route>
       <Route path="/sequences/:id/canvas"><AuthGate><RetiredRedirect from="/sequences/:id/canvas" /></AuthGate></Route>
       <Route path="/email-analytics"><AuthGate><EmailAnalytics /></AuthGate></Route>
-      <Route path="/email-suppressions"><AuthGate><EmailSuppressions /></AuthGate></Route>
-      <Route path="/sending-accounts"><AuthGate><SendingAccounts /></AuthGate></Route>
-      <Route path="/sender-pools"><AuthGate><SenderPools /></AuthGate></Route>
+      <Route path="/email-suppressions"><MovedToSettings from="/email-suppressions" /></Route>
+      <Route path="/sending-accounts"><MovedToSettings from="/sending-accounts" /></Route>
+      <Route path="/sender-pools"><MovedToSettings from="/sender-pools" /></Route>
       <Route path="/social"><AuthGate><Social /></AuthGate></Route>
       {/* The legacy Broadcasts page is retired (phase 5 item 2, 2026-10-27).
           It never sent — Launch only ticked a checklist — and it had no detail
@@ -560,22 +556,22 @@ function Router() {
       <Route path="/dashboard-home2"><AuthGate><RetiredRedirect from="/dashboard-home2" /></AuthGate></Route>
       <Route path="/products"><AuthGate><Products /></AuthGate></Route>
       <Route path="/quotes"><AuthGate><RetiredRedirect from="/quotes" /></AuthGate></Route>
-      <Route path="/territories"><AuthGate><Territories /></AuthGate></Route>
-      <Route path="/team"><AuthGate><Team /></AuthGate></Route>
-      <Route path="/audit"><AuthGate><Audit /></AuthGate></Route>
+      <Route path="/territories"><MovedToSettings from="/territories" /></Route>
+      <Route path="/team"><MovedToSettings from="/team" /></Route>
+      <Route path="/audit"><MovedToSettings from="/audit" /></Route>
       {/* Engines, queues, browser errors and slow queries, for admins (F49). */}
-      <Route path="/engine-status"><AuthGate><EngineStatus /></AuthGate></Route>
-      <Route path="/scim"><AuthGate><SCIM /></AuthGate></Route>
-      <Route path="/lead-scoring"><AuthGate><LeadScoring /></AuthGate></Route>
-      <Route path="/lead-routing"><AuthGate><LeadRouting /></AuthGate></Route>
+      <Route path="/engine-status"><MovedToSettings from="/engine-status" /></Route>
+      <Route path="/scim"><MovedToSettings from="/scim" /></Route>
+      <Route path="/lead-scoring"><MovedToSettings from="/lead-scoring" /></Route>
+      <Route path="/lead-routing"><MovedToSettings from="/lead-routing" /></Route>
       <Route path="/research-pipeline"><AuthGate><ResearchPipeline /></AuthGate></Route>
       <Route path="/pipeline-alerts"><AuthGate><PipelineAlerts /></AuthGate></Route>
       <Route path="/quota"><AuthGate><Quota /></AuthGate></Route>
-      <Route path="/custom-fields"><AuthGate><CustomFields /></AuthGate></Route>
+      <Route path="/custom-fields"><MovedToSettings from="/custom-fields" /></Route>
       <Route path="/email-builder"><AuthGate><EmailBuilder /></AuthGate></Route>
       <Route path="/email-builder/:id"><AuthGate><EmailBuilder /></AuthGate></Route>
       <Route path="/snippets"><AuthGate><Snippets /></AuthGate></Route>
-      <Route path="/brand-voice"><AuthGate><BrandVoice /></AuthGate></Route>
+      <Route path="/brand-voice"><MovedToSettings from="/brand-voice" /></Route>
       <Route path="/personas"><AuthGate><Personas /></AuthGate></Route>
       {/* Research (phase 1, 2026-10-14): markets, then sectors. */}
       <Route path="/research"><AuthGate><ResearchHome /></AuthGate></Route>
@@ -585,9 +581,9 @@ function Router() {
       <Route path="/research/markets/:id"><AuthGate><ResearchMarket /></AuthGate></Route>
       <Route path="/research/sectors/:id"><AuthGate><ResearchSector /></AuthGate></Route>
       <Route path="/research/runs/:id"><AuthGate><ResearchRun /></AuthGate></Route>
-      <Route path="/prompt-templates"><AuthGate><PromptTemplates /></AuthGate></Route>
+      <Route path="/prompt-templates"><MovedToSettings from="/prompt-templates" /></Route>
       <Route path="/import"><AuthGate><ImportContacts /></AuthGate></Route>
-      <Route path="/connected-accounts"><AuthGate><ConnectedAccounts /></AuthGate></Route>
+      <Route path="/connected-accounts"><MovedToSettings from="/connected-accounts" /></Route>
       <Route path="/unified-inbox"><AuthGate><RetiredRedirect from="/unified-inbox" /></AuthGate></Route>
       <Route path="/data-health"><AuthGate><DataHealth /></AuthGate></Route>
       <Route path="/segments"><AuthGate><Segments /></AuthGate></Route>
@@ -595,7 +591,7 @@ function Router() {
       <Route path="/segment-rules"><AuthGate><SegmentRules /></AuthGate></Route>
       <Route path="/settings"><AuthGate><Settings /></AuthGate></Route>
       <Route path="/v2/settings/:section?"><AuthGate><SettingsHub /></AuthGate></Route>
-      <Route path="/notification-prefs"><AuthGate><NotificationPrefs /></AuthGate></Route>
+      <Route path="/notification-prefs"><MovedToSettings from="/notification-prefs" /></Route>
       <Route path="/proposals"><AuthGate><Proposals /></AuthGate></Route>
       <Route path="/proposals/:id"><AuthGate><ProposalDetail /></AuthGate></Route>
       <Route path="/are"><AuthGate><AREHub /></AuthGate></Route>
@@ -663,7 +659,7 @@ function Router() {
       {/* Saved People / Companies were Lists filtered by type — folded into Lists (phase 4, 2026-09-02); the type survives the redirect. */}
       <Route path="/v2/saved-people"><AuthGate><SavedRedirect entityType="people" /></AuthGate></Route>
       <Route path="/v2/saved-companies"><AuthGate><SavedRedirect entityType="companies" /></AuthGate></Route>
-      <Route path="/v2/deliverability"><AuthGate><Deliverability /></AuthGate></Route>
+      <Route path="/v2/deliverability"><MovedToSettings from="/v2/deliverability" /></Route>
       <Route path="/help"><AuthGate><HelpCenter /></AuthGate></Route>
       {/* Article cards in the Help Center have always linked here; the route
           was never registered, so all 39 articles 404'd. */}

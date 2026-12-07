@@ -349,7 +349,7 @@ export default function LinkedInEnrichmentImport() {
           </p>
         </div>
 
-        <HealthBanner onConnect={() => setLocation("/connected-accounts")} />
+        <HealthBanner onConnect={() => setLocation("/v2/settings/connected-accounts")} />
         <DailyCheckCard isAdmin={isAdmin} />
         <ReviewPanel />
 

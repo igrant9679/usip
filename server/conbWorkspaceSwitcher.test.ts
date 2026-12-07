@@ -112,9 +112,12 @@ describe("the switcher finds a workspace, and badges an archived one", () => {
     expect(asOwner).not.toContain('disabled=""');
     expect(asOwner).toContain("Archived");
   });
-  it("both switchers render the one list", () => {
+  // Layout step 3 (2026-12-06): Settings sits inside the Shell, so the top
+  // bar's switcher is the only one; the hub's own copy was removed.
+  it("the one switcher renders the list, and Settings has no second copy", () => {
     expect(read("client/src/components/usip/Shell.tsx")).toContain("<WorkspaceSwitchList\n                  detailed");
-    expect(read("client/src/pages/usip/SettingsHub.tsx")).toContain("<WorkspaceSwitchList");
+    expect(read("client/src/pages/usip/SettingsHub.tsx")).not.toContain("<WorkspaceSwitchList");
+    expect(read("client/src/pages/usip/SettingsHub.tsx")).toContain('<Shell title="Settings">');
   });
 });
 

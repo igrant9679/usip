@@ -47,9 +47,11 @@ describe("folded pages point INTO their absorbing page (registry direction)", ()
   it("Sending accounts names the cluster; none of the folded entries is on the rail", () => {
     // "Email Sending" until layout step 1 (2026-12-06): the card is named as
     // its page is headed, and the cluster's pages are links on it.
-    expect(hrefOf("Sending accounts")).toBe("/sending-accounts");
-    for (const h of ["/sender-pools", "/v2/deliverability", "/email-suppressions", "/connected-accounts"]) {
-      expect(TOOLS.find((t) => t.href === h)?.tabOf, h).toBe("/sending-accounts");
+    // Since layout step 3 (2026-12-06) the cluster is the Sending group of
+    // Settings: each page is a hub section, listed on the Settings card.
+    expect(hrefOf("Sending accounts")).toBe("/v2/settings/sending-accounts");
+    for (const h of ["/v2/settings/sending-accounts", "/v2/settings/sender-pools", "/v2/settings/deliverability", "/v2/settings/suppressions", "/v2/settings/connected-accounts"]) {
+      expect(TOOLS.find((t) => t.href === h)?.tabOf, h).toBe("/v2/settings");
     }
     const rail = new Set(PRIMARY_TOOLS.map((t) => t.href));
     for (const h of ["/email-drafts", "/ai-pipeline", "/data-health", "/pipeline-alerts", "/v2/saved-people", "/v2/saved-companies", "/sender-pools", "/v2/deliverability", "/email-suppressions"]) {
@@ -99,12 +101,12 @@ describe("old links survive the move (URL direction)", () => {
 describe("clusters link to themselves", () => {
   it("Sending Accounts' SubNav reaches all four email-sending pages", () => {
     const sa = client("pages", "usip", "SendingAccounts.tsx");
-    for (const h of ['"/sender-pools"', '"/v2/deliverability"', '"/email-suppressions"']) expect(sa).toContain(h);
+    for (const h of ['"/v2/settings/sender-pools"', '"/v2/settings/deliverability"', '"/v2/settings/suppressions"']) expect(sa).toContain(h);
   });
   it("Lead Routing's SubNav reaches Lead Scoring", () => {
     // 2026-11-06 (audit P123): the cluster's items moved to one list that Lead
     // Scoring renders too, so the two pages can't differ again.
-    expect(client("lib", "leadAssignmentNav.ts")).toContain('{ href: "/lead-scoring", label: "Lead Scoring"');
+    expect(client("lib", "leadAssignmentNav.ts")).toContain('{ href: "/v2/settings/lead-scoring", label: "Lead Scoring"');
     expect(client("pages", "usip", "LeadRouting.tsx")).toContain("<SubNav items={LEAD_ASSIGNMENT_NAV} />");
   });
 });

@@ -90,7 +90,11 @@ describe("pages load on demand", () => {
   it("App.tsx imports no page up front but the 404", () => {
     const eager = [...app.matchAll(/^import .* from "@\/pages\/([^"]+)";$/gm)].map((m) => m[1]);
     expect(eager).toEqual(["NotFound"]);
-    expect((app.match(/= lazyChunk\(\(\) => import\("@\/pages\//g) ?? []).length).toBeGreaterThanOrEqual(110);
+    // 110 until layout step 3 (2026-12-06) moved eighteen settings pages
+    // behind the Settings hub, which lazy-loads each of them itself.
+    expect((app.match(/= lazyChunk\(\(\) => import\("@\/pages\//g) ?? []).length).toBeGreaterThanOrEqual(90);
+    const hub = read("client/src/pages/usip/SettingsHub.tsx");
+    expect((hub.match(/= lazy\(\(\) => import\("@\/pages\//g) ?? []).length).toBeGreaterThanOrEqual(18);
   });
 
   it("every route renders inside one Suspense boundary", () => {

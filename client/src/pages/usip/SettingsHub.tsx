@@ -1,6 +1,19 @@
 /**
  * SettingsHub — the master Settings area (/v2/settings/:section?).
  *
+ * ONE SETTINGS (layout step 3, owner 2026-12-06: "go ahead"). Every
+ * configuration page is a section here: sending accounts, sender pools,
+ * deliverability, suppressions, connected accounts, LinkedIn limits,
+ * pipelines, lead scoring and routing, territories, brand voice, prompt
+ * templates, SCIM and engine status rendered on their own pages before; they
+ * render in the content panel now, and their old addresses redirect here
+ * (lib/settingsRoutes.ts). The sections sit under seven headings named for
+ * what they set up. With no section the hub opens on an overview of cards.
+ * The hub renders inside the app's Shell, so the sidebar, the top bar and
+ * its workspace switcher stay on screen; it used to replace the whole frame.
+ *
+ * Before step 3:
+ *
  * Apollo-style full-screen settings shell: a dedicated left rail ("← Settings"
  * back link, search, grouped navigation, pinned Add Teammates) with a main
  * content panel. Sections come in two kinds:
@@ -19,17 +32,16 @@
  *   Email settings — sending prefs, sequence opt-out, mailbox links
  *   Conversations  — per-user notification routing (team.getNotifPrefs)
  */
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { useLocation, useParams, useSearch } from "wouter";
 import { usePageTitle } from "@/lib/usePageTitle";
-import { ShellEmbedContext } from "@/components/usip/Shell";
+import { Shell, ShellEmbedContext } from "@/components/usip/Shell";
 import { SignatureSection } from "@/components/usip/settings/SignatureSection";
 import { HUB_SECTION_ALIASES, PROFILE_TAB_IDS, profileTabFrom, settingsMatches, type ProfileTabId } from "@/lib/settingsSearch";
 import { trpc } from "@/lib/trpc";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
-import { WorkspaceSwitchList } from "@/components/usip/WorkspaceSwitchList";
-import { Building2 as WsIcon, ChevronsUpDown as WsChevrons } from "lucide-react";
+import { settingsPath } from "@/lib/settingsRoutes";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -65,7 +77,6 @@ import { SocialAccountsSection } from "@/components/usip/settings/SocialAccounts
 import { LegacySettingsSection } from "@/pages/usip/Settings";
 import { ResponsiveRail } from "@/components/usip/ResponsiveRail";
 import {
-  ArrowLeft,
   Menu,
   Search,
   User,
@@ -98,6 +109,18 @@ import {
   AlertTriangle,
   ListChecks,
   PenLine,
+  AtSign,
+  Network,
+  MailWarning,
+  Ban,
+  Linkedin,
+  KanbanSquare,
+  Target,
+  Globe,
+  Mic2,
+  Gauge,
+  LayoutGrid,
+  ChevronRight,
 } from "lucide-react";
 import { BackupCodesPanel } from "@/components/usip/settings/BackupCodesPanel";
 import { confirmAction } from "@/components/usip/Common";
@@ -120,8 +143,12 @@ type HubItem = {
    * nothing. Lower case.
    */
   keywords?: string[];
+  /** One line on the overview card: what this section sets up. */
+  description?: string;
+  /** Shown to workspace admins only (the page itself refuses anyone else as well). */
+  adminOnly?: boolean;
 };
-type HubGroup = { label: string; items: HubItem[] };
+type HubGroup = { label: string; description: string; items: HubItem[] };
 
 /*
  * The structure (audit 2026-10-20, G51 and U9; batch CONB, 2026-11-08; the
@@ -143,45 +170,86 @@ type HubGroup = { label: string; items: HubItem[] };
  */
 const GROUPS: HubGroup[] = [
   {
-    label: "Personal settings",
+    label: "You",
+    description: "Your own profile, sign-in, signature, alerts and accounts.",
     items: [
-      { id: "profile", label: "Profile", icon: User, internal: true, keywords: ["name", "title", "login email", "password", "quota", "annual quota", "linkedin", "mfa", "2fa", "two-factor", "authenticator", "backup codes", "sessions", "sign out everywhere"] },
-      { id: "appearance", label: "Appearance", icon: Monitor, internal: true, keywords: ["theme", "dark mode", "light mode", "colour", "color", "palette"] },
-      { id: "signature", label: "Email signature", icon: PenLine, internal: true, keywords: ["signature", "email signature", "sign-off", "sign off", "footer"] },
-      { id: "notifications", label: "Notifications", icon: Bell, internal: true, keywords: ["alerts", "email notifications", "in-app", "bell", "mute"] },
-      { id: "social-accounts", label: "Social accounts", icon: Link2, internal: true, keywords: ["linkedin", "unipile", "whatsapp", "instagram", "social"] },
+      { id: "profile", label: "Profile", icon: User, internal: true, description: "Name, title, quota, password, two-factor and where you are signed in.", keywords: ["name", "title", "login email", "password", "quota", "annual quota", "linkedin", "mfa", "2fa", "two-factor", "authenticator", "backup codes", "sessions", "sign out everywhere"] },
+      { id: "appearance", label: "Appearance", icon: Monitor, internal: true, description: "Colour theme and dark mode.", keywords: ["theme", "dark mode", "light mode", "colour", "color", "palette"] },
+      { id: "signature", label: "Email signature", icon: PenLine, internal: true, description: "The signature on the email you send.", keywords: ["signature", "email signature", "sign-off", "sign off", "footer"] },
+      { id: "notifications", label: "Notifications", icon: Bell, internal: true, description: "Mute any alert, per channel, for you only.", keywords: ["alerts", "email notifications", "in-app", "bell", "mute", "notification preferences"] },
+      { id: "social-accounts", label: "Social accounts", icon: Link2, internal: true, description: "Your LinkedIn and other social accounts.", keywords: ["linkedin", "unipile", "whatsapp", "instagram", "social"] },
     ],
   },
   {
-    label: "Workspace settings",
+    label: "Workspace and team",
+    description: "The workspace itself, who is in it, and how it is secured.",
     items: [
-      { id: "workspace", label: "Workspace overview", icon: Building2, internal: true, keywords: ["workspace name", "slug", "plan", "time zone", "timezone", "fiscal year", "currency", "general"] },
-      { id: "users-teams", label: "Users and teams", icon: Users, internal: true, keywords: ["team", "users", "members", "invite", "invitations", "roles", "permissions", "seats", "deactivate"] },
-      { id: "mailboxes", label: "Mailboxes", icon: Mail, internal: true, keywords: ["mailbox", "sending accounts", "smtp", "imap", "gmail", "google", "outlook", "warmup", "sending limits", "opt-out"] },
-      { id: "voice-agents", label: "Voice agents and numbers", icon: AudioLines, internal: true, keywords: ["voice", "phone", "phone numbers", "calls", "dialer", "plivo", "xai"] },
-      { id: "security", label: "Security", icon: ShieldCheck, internal: true, keywords: ["mfa", "2fa", "two-factor", "require 2fa", "sso", "ip allowlist", "session timeout", "password"] },
-      { id: "notification-policy", label: "Notification policy", icon: Bell, internal: true, keywords: ["notifications", "notify", "policy"] },
-      { id: "integrations", label: "Integrations", icon: Plug, internal: true, keywords: ["webhook", "webhooks", "api key", "api keys", "ai providers", "openai", "anthropic", "gemini", "deepseek", "openrouter", "slack", "teams", "google maps", "sendgrid"] },
-      { id: "knowledge", label: "Knowledge base", icon: BookOpen, internal: true, keywords: ["documents", "faq", "knowledge"] },
-      { id: "data-sources", label: "Data sources", icon: Database, internal: true, keywords: ["apollo", "reoon", "quickenrich", "warmysender", "leadocean", "vendors", "api key", "api keys", "verification", "providers", "primary source", "fallback", "source order"] },
-      { id: "email-delivery", label: "Email delivery", icon: Send, internal: true, keywords: ["smtp", "from name", "sender", "deliverability", "email identity", "system email"] },
-      { id: "branding", label: "Branding", icon: Palette, internal: true, keywords: ["brand", "logo", "colours", "colors", "brand voice"] },
-      { id: "proposals", label: "Proposals", icon: FileText, internal: true, keywords: ["quote", "quotes", "e-signature", "portal", "expiry"] },
-      { id: "billing", label: "Billing and credits", icon: CreditCard, internal: true, keywords: ["billing", "credits", "plan", "usage", "spend", "cost", "invoice", "caps"] },
+      { id: "workspace", label: "Workspace overview", icon: Building2, internal: true, description: "Name, time zone, fiscal year and currency.", keywords: ["workspace name", "slug", "plan", "time zone", "timezone", "fiscal year", "currency", "general"] },
+      { id: "users-teams", label: "Users and teams", icon: Users, internal: true, description: "Members, roles, invitations and activation links.", keywords: ["team", "workspace team", "users", "members", "invite", "invitations", "roles", "permissions", "seats", "deactivate"] },
+      { id: "scim", label: "SCIM provisioning", icon: ShieldCheck, internal: true, adminOnly: true, description: "Sync users and groups from your identity provider.", keywords: ["scim", "okta", "azure", "sso", "provisioning", "identity provider"] },
+      { id: "security", label: "Security", icon: ShieldCheck, internal: true, description: "Require two-factor, sign-in rules and session timeout.", keywords: ["mfa", "2fa", "two-factor", "require 2fa", "sso", "ip allowlist", "session timeout", "password"] },
+      { id: "notification-policy", label: "Notification policy", icon: Bell, internal: true, description: "Which alerts the workspace sends, and to whom.", keywords: ["notifications", "notify", "policy"] },
+      { id: "branding", label: "Branding", icon: Palette, internal: true, description: "Logo and colours.", keywords: ["brand", "logo", "colours", "colors"] },
       // "Audit log", the page's own title: as "System activity" it read as a
       // different page (the Shell's admin menu made the same fix) (G51).
-      { id: "system-activity", label: "Audit log", icon: Activity, internal: true, keywords: ["audit", "history", "activity log", "who changed"] },
-      { id: "tour-builder", label: "Tour builder", icon: Zap, href: "/tour-builder", keywords: ["tours", "onboarding", "guide"] },
-      { id: "danger", label: "Danger zone", icon: AlertTriangle, internal: true, keywords: ["delete workspace", "archive", "danger"] },
+      { id: "system-activity", label: "Audit log", icon: Activity, internal: true, description: "Who changed what, and when.", keywords: ["audit", "history", "activity log", "who changed", "system activity"] },
+      { id: "engine-status", label: "Engine status", icon: Gauge, internal: true, adminOnly: true, description: "Is every engine running: last runs, queues and errors.", keywords: ["health", "monitoring", "errors", "cron", "queue", "engines"] },
+      { id: "tour-builder", label: "Tour builder", icon: Zap, href: "/tour-builder", description: "Write the guided tours (opens its own editor).", keywords: ["tours", "onboarding", "guide"] },
+      { id: "danger", label: "Danger zone", icon: AlertTriangle, internal: true, description: "Archive or delete the workspace.", keywords: ["delete workspace", "archive", "danger"] },
     ],
   },
   {
-    label: "Data management",
+    label: "Sending",
+    description: "Everything that sends: mailboxes, the rules around them, LinkedIn and phone.",
     items: [
-      { id: "custom-fields", label: "Custom fields", icon: Tag, internal: true, keywords: ["fields", "properties", "custom"] },
-      { id: "imports", label: "Imports and exports", icon: Upload, href: "/v2/data-enrichment?tab=import-contacts", keywords: ["import", "export", "csv", "upload"] },
-      { id: "enrichment", label: "Data enrichment", icon: Sparkles, href: "/v2/data-enrichment", keywords: ["enrich", "enrichment"] },
-      { id: "enrichment-sweep", label: "Enrichment sweep", icon: Database, internal: true, keywords: ["sweep", "enrichment schedule"] },
+      { id: "mailboxes", label: "Mailboxes", icon: Mail, internal: true, description: "Link Google and Microsoft mailboxes, with warmup and daily limits.", keywords: ["mailbox", "smtp", "imap", "gmail", "google", "outlook", "warmup", "sending limits", "opt-out"] },
+      { id: "sending-accounts", label: "Sending accounts", icon: AtSign, internal: true, description: "Every account that sends, from any provider, with a connection test.", keywords: ["sending accounts", "email sending", "sendgrid", "smtp", "providers", "health"] },
+      { id: "sender-pools", label: "Sender pools", icon: Network, internal: true, description: "Spread a campaign's sends across several senders.", keywords: ["pools", "rotation", "rotate senders"] },
+      { id: "deliverability", label: "Deliverability", icon: MailWarning, internal: true, description: "Domain health, warmup, bounces and spam.", keywords: ["deliverability", "deliverability suite", "warmup", "dns", "spf", "dkim", "dmarc", "bounce", "spam"] },
+      { id: "suppressions", label: "Suppressions", icon: Ban, internal: true, description: "Unsubscribes and addresses never to contact.", keywords: ["opt-outs", "opt outs", "unsubscribe", "do not contact", "email suppressions"] },
+      { id: "connected-accounts", label: "Connected accounts", icon: Plug, internal: true, description: "Sign-in links for mailboxes, calendars and Microsoft.", keywords: ["oauth", "calendar", "microsoft", "graph", "google calendar", "connected accounts"] },
+      { id: "email-delivery", label: "Email delivery", icon: Send, internal: true, description: "The address system email comes from.", keywords: ["smtp", "from name", "sender", "email identity", "system email"] },
+      { id: "linkedin-limits", label: "LinkedIn limits", icon: Linkedin, internal: true, description: "Caps, pacing, working hours and the Paused switch per LinkedIn account.", keywords: ["linkedin", "throttle", "rate limit", "invites", "ban", "restriction", "pause", "search"] },
+      { id: "voice-agents", label: "Voice agents and numbers", icon: AudioLines, internal: true, description: "AI voice agents and the numbers they call from.", keywords: ["voice", "phone", "phone numbers", "calls", "dialer", "plivo", "xai"] },
+    ],
+  },
+  {
+    label: "Data and sources",
+    description: "Where prospect data comes from, and how records are kept full.",
+    items: [
+      { id: "data-sources", label: "Data sources", icon: Database, internal: true, description: "Prospect sources, their keys, the order they are tried and email checking.", keywords: ["apollo", "reoon", "quickenrich", "warmysender", "leadocean", "vendors", "api key", "api keys", "verification", "providers", "primary source", "fallback", "source order"] },
+      { id: "enrichment-sweep", label: "Enrichment sweep", icon: Database, internal: true, description: "When missing details are filled in on their own.", keywords: ["sweep", "enrichment schedule"] },
+      { id: "imports", label: "Imports and exports", icon: Upload, href: "/v2/data-enrichment?tab=import-contacts", description: "Bring contacts in from a CSV (opens Data tools).", keywords: ["import", "export", "csv", "upload"] },
+      { id: "enrichment", label: "Data enrichment", icon: Sparkles, href: "/v2/data-enrichment", description: "Fill in missing details on records (opens Data tools).", keywords: ["enrich", "enrichment", "data tools"] },
+    ],
+  },
+  {
+    label: "AI",
+    description: "The AI's keys and models, and what it knows about you.",
+    items: [
+      { id: "integrations", label: "Integrations", icon: Plug, internal: true, description: "AI provider keys and model tiers, webhooks, Slack and Teams.", keywords: ["webhook", "webhooks", "api key", "api keys", "ai providers", "model tiers", "openai", "anthropic", "gemini", "deepseek", "openrouter", "slack", "teams", "google maps", "sendgrid"] },
+      { id: "brand-voice", label: "Brand voice", icon: Mic2, internal: true, description: "How the AI should sound when it writes for you.", keywords: ["brand voice", "tone", "writing style", "ai"] },
+      { id: "knowledge", label: "Knowledge base", icon: BookOpen, internal: true, description: "Documents and answers the AI may use.", keywords: ["documents", "faq", "knowledge"] },
+      { id: "prompt-templates", label: "Prompt templates", icon: FileText, internal: true, description: "A library of versioned prompts; no AI feature reads them yet.", keywords: ["prompts", "templates", "ai"] },
+    ],
+  },
+  {
+    label: "Sales setup",
+    description: "How deals move, how leads are ranked and assigned, and your own fields.",
+    items: [
+      { id: "pipelines", label: "Pipelines", icon: KanbanSquare, internal: true, description: "The stages deals move through, per sales motion.", keywords: ["stages", "deal stages", "won", "lost"] },
+      { id: "lead-scoring", label: "Lead scoring", icon: Target, internal: true, description: "The grade thresholds that rank leads.", keywords: ["lead handling", "grades", "score"] },
+      { id: "lead-routing", label: "Lead routing", icon: Sparkles, internal: true, description: "Rules that assign each new lead to a rep.", keywords: ["lead handling", "assignment", "round robin"] },
+      { id: "territories", label: "Territories", icon: Globe, internal: true, description: "Regions and segments that routing uses.", keywords: ["lead handling", "region", "territory"] },
+      { id: "custom-fields", label: "Custom fields", icon: Tag, internal: true, description: "Your own fields on records.", keywords: ["fields", "properties", "custom"] },
+      { id: "proposals", label: "Proposals", icon: FileText, internal: true, description: "Quotes, e-signature, the client portal and expiry.", keywords: ["quote", "quotes", "e-signature", "portal", "expiry"] },
+    ],
+  },
+  {
+    label: "Billing and plan",
+    description: "What the workspace pays for and what it has used.",
+    items: [
+      { id: "billing", label: "Billing and credits", icon: CreditCard, internal: true, description: "Plan, usage, credits and spending caps.", keywords: ["billing", "credits", "plan", "usage", "spend", "cost", "invoice", "caps"] },
     ],
   },
 ];
@@ -194,6 +262,45 @@ const EmbeddedTeam = lazy(() => import("@/pages/usip/Team"));
 const EmbeddedAudit = lazy(() => import("@/pages/usip/Audit"));
 const EmbeddedCustomFields = lazy(() => import("@/pages/usip/CustomFields"));
 const EmbeddedNotificationPrefs = lazy(() => import("@/pages/usip/NotificationPrefs"));
+// Layout step 3: the pages that lived outside the hub.
+const EmbeddedSendingAccounts = lazy(() => import("@/pages/usip/SendingAccounts"));
+const EmbeddedSenderPools = lazy(() => import("@/pages/usip/SenderPools"));
+const EmbeddedDeliverability = lazy(() => import("@/pages/usip/Deliverability"));
+const EmbeddedSuppressions = lazy(() => import("@/pages/usip/EmailSuppressions").then((m) => ({ default: m.EmailSuppressions })));
+const EmbeddedConnectedAccounts = lazy(() => import("@/pages/usip/ConnectedAccounts"));
+const EmbeddedLinkedInLimits = lazy(() => import("@/pages/usip/LinkedInLimits"));
+const EmbeddedPipelines = lazy(() => import("@/pages/usip/SettingsPipelines"));
+const EmbeddedLeadScoring = lazy(() => import("@/pages/usip/LeadScoring"));
+const EmbeddedLeadRouting = lazy(() => import("@/pages/usip/LeadRouting"));
+const EmbeddedTerritories = lazy(() => import("@/pages/usip/Territories"));
+const EmbeddedBrandVoice = lazy(() => import("@/pages/usip/BrandVoice"));
+const EmbeddedPromptTemplates = lazy(() => import("@/pages/usip/PromptTemplates"));
+const EmbeddedScim = lazy(() => import("@/pages/usip/SCIM"));
+const EmbeddedEngineStatus = lazy(() => import("@/pages/usip/EngineStatus"));
+
+/** The page rendered for a section that embeds a whole page. */
+const EMBEDDED_PAGES: Record<string, ComponentType> = {
+  "users-teams": EmbeddedTeam,
+  "system-activity": EmbeddedAudit,
+  "custom-fields": EmbeddedCustomFields,
+  "notifications": EmbeddedNotificationPrefs,
+  "sending-accounts": EmbeddedSendingAccounts,
+  "sender-pools": EmbeddedSenderPools,
+  "deliverability": EmbeddedDeliverability,
+  "suppressions": EmbeddedSuppressions,
+  "connected-accounts": EmbeddedConnectedAccounts,
+  "linkedin-limits": EmbeddedLinkedInLimits,
+  "pipelines": EmbeddedPipelines,
+  "lead-scoring": EmbeddedLeadScoring,
+  "lead-routing": EmbeddedLeadRouting,
+  "territories": EmbeddedTerritories,
+  "brand-voice": EmbeddedBrandVoice,
+  "prompt-templates": EmbeddedPromptTemplates,
+  "scim": EmbeddedScim,
+  "engine-status": EmbeddedEngineStatus,
+};
+/** The sections that show a whole page, for the tests. */
+export const EMBEDDED_SECTION_IDS = Object.keys(EMBEDDED_PAGES);
 
 /** A whole page, shown in the hub's content panel without its own frame. */
 function Embedded({ children }: { children: ReactNode }) {
@@ -213,42 +320,49 @@ export default function SettingsHub() {
   const [, navigate] = useLocation();
   const [query, setQuery] = useState("");
 
-  // Absent section → Profile (the default landing subpage). A row that links
-  // out, reached by its id, goes where the rail would send it; an id that is no
-  // section says so. Both used to show Profile as if it had been asked for (G51).
-  // An id a row used to have still lands (phone-numbers → voice-agents).
+  // Absent section → the overview (layout step 3; it was Profile). A row that
+  // links out, reached by its id, goes where the rail would send it; an id that
+  // is no section says so (G51). An id a row used to have still lands
+  // (phone-numbers → voice-agents).
   const askedId = params.section ? (HUB_SECTION_ALIASES[params.section] ?? params.section) : undefined;
   const askedItem = askedId ? GROUPS.flatMap((g) => g.items).find((i) => i.id === askedId) : undefined;
   const unknownSection = !!params.section && !askedItem ? params.section : null;
   useEffect(() => {
     if (askedItem && !askedItem.internal && askedItem.href) navigate(askedItem.href, { replace: true });
-    else if (askedItem && params.section && askedItem.id !== params.section) navigate(`/v2/settings/${askedItem.id}`, { replace: true });
+    else if (askedItem && params.section && askedItem.id !== params.section) navigate(`/v2/settings/${askedItem.id}${window.location.search}`, { replace: true });
   }, [askedItem, navigate, params.section]);
-  const section = askedItem?.internal ? askedItem.id : "profile";
+  const section = askedItem?.internal ? askedItem.id : "overview";
 
   // "Billing and credits" is the one section behind a per-member permission
   // (access_billing). Granted by default — only an explicit deny row on the
   // Team page removes it — so for almost every member this filter is a no-op.
+  // SCIM and Engine status are for admins; their pages refuse anyone else too.
   const { can } = usePermissions();
   const canBilling = can("access_billing");
   const { current: currentWorkspace } = useWorkspace();
+  const isAdmin = isAdminRole(currentWorkspace?.role);
 
+  const visibleGroups = useMemo(
+    () => GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (i.id !== "billing" || canBilling) && (!i.adminOnly || isAdmin)) }))
+      .filter((g) => g.items.length > 0),
+    [canBilling, isAdmin],
+  );
   const filteredGroups = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const visible = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.id !== "billing" || canBilling) }));
-    if (!q) return visible.filter((g) => g.items.length > 0);
+    if (!q) return visibleGroups;
     // Labels and keywords (U9): "mfa", "smtp", "webhook", "signature".
-    return visible.map((g) => ({ ...g, items: g.items.filter((i) => settingsMatches(q, i.label, i.keywords)) }))
+    return visibleGroups.map((g) => ({ ...g, items: g.items.filter((i) => settingsMatches(q, i.label, i.keywords)) }))
       .filter((g) => g.items.length > 0);
-  }, [query, canBilling]);
+  }, [query, visibleGroups]);
 
-  // Below md the rail is a sheet, opened from the top bar (G27).
+  // Below md the rail is a sheet, opened from the bar above the content (G27).
   const [navOpen, setNavOpen] = useState(false);
-  const sectionLabel = GROUPS.flatMap((g) => g.items).find((i) => i.id === section)?.label ?? "Profile";
+  const sectionLabel = section === "overview" ? "Overview" : (GROUPS.flatMap((g) => g.items).find((i) => i.id === section)?.label ?? "Overview");
   // The tab says which section is open (the workspace name rides along: U10).
-  usePageTitle(unknownSection ? "Settings" : `${sectionLabel} · Settings`);
+  usePageTitle(unknownSection || section === "overview" ? "Settings" : `${sectionLabel} · Settings`);
   // The Profile tab a search result or a link asked for (?tab=, U9).
   const search = useSearch();
+  const Page = EMBEDDED_PAGES[section];
 
   const go = (it: HubItem) => {
     setNavOpen(false);
@@ -256,8 +370,11 @@ export default function SettingsHub() {
     else if (it.href) navigate(it.href);
   };
 
+  // Inside the app's Shell (layout step 3): the sidebar, the top bar and its
+  // workspace switcher stay on screen, and the way back is the sidebar.
   return (
-    <div className="h-screen flex bg-background text-foreground">
+    <Shell title="Settings">
+    <div className="flex-1 min-h-0 flex bg-background text-foreground" data-settings-hub>
       {/* ── settings rail ── */}
       <ResponsiveRail
         title="Settings sections"
@@ -268,14 +385,12 @@ export default function SettingsHub() {
         <div className="shrink-0 px-3 pt-4 pb-2">
           <button
             type="button"
-            onClick={() => navigate("/")}
-            className="flex items-center gap-2 rounded-md px-2 py-1 text-[15px] font-semibold hover:bg-muted transition-colors"
+            onClick={() => { setNavOpen(false); navigate("/v2/settings"); }}
+            className={cn("w-full flex items-center gap-2 rounded-md px-2 py-1 text-left text-[15px] font-semibold hover:bg-muted transition-colors", section === "overview" && "bg-primary/15")}
+            aria-current={section === "overview" ? "page" : undefined}
           >
-            <ArrowLeft className="size-4" /> Settings
+            <LayoutGrid className="size-4" /> Settings
           </button>
-        </div>
-        <div className="shrink-0 px-3 pb-2">
-          <SettingsWorkspaceSwitcher />
         </div>
         <div className="shrink-0 px-3 pb-2">
           <div className="flex h-8 items-center gap-2 rounded-md border border-border bg-background px-2">
@@ -302,6 +417,7 @@ export default function SettingsHub() {
                       key={it.id}
                       type="button"
                       onClick={() => (tabHit ? (setNavOpen(false), navigate(`/v2/settings/profile?tab=${tabHit}`)) : go(it))}
+                      aria-current={active ? "page" : undefined}
                       className={cn(
                         "w-full flex items-center gap-2.5 rounded-md px-3 py-1.5 text-left text-[13px] transition-colors",
                         active
@@ -332,12 +448,9 @@ export default function SettingsHub() {
       {/* Keyed by workspace: switching remounts every section, so a form
           half-edited in one workspace can never be saved into the next one
           (several sections copy their query data into local state once). */}
-      <main key={currentWorkspace?.id ?? 0} className="flex-1 min-w-0 flex flex-col min-h-0">
-        {/* mobile top bar (rail is a sheet below md, opened from here) */}
+      <main key={currentWorkspace?.id ?? 0} className="flex-1 min-w-0 flex flex-col min-h-0 overflow-y-auto">
+        {/* mobile bar (the rail is a sheet below md, opened from here) */}
         <div className="md:hidden shrink-0 flex items-center gap-2 border-b border-border px-3 h-12">
-          <button type="button" onClick={() => navigate("/")} aria-label="Leave settings" className="shrink-0 rounded-md p-1 hover:bg-muted">
-            <ArrowLeft className="size-4" />
-          </button>
           <Button
             variant="outline"
             size="sm"
@@ -349,24 +462,20 @@ export default function SettingsHub() {
             <Menu className="size-3.5 shrink-0" />
             <span className="truncate">{sectionLabel}</span>
           </Button>
-          <div className="ml-auto w-36 min-w-0 shrink">
-            <SettingsWorkspaceSwitcher />
-          </div>
         </div>
         {unknownSection ? (
-          <div role="alert" className="max-w-xl rounded-xl border bg-card p-5">
+          <div role="alert" className="m-4 max-w-xl rounded-xl border bg-card p-5">
             <div className="text-sm font-semibold">There is no settings section called “{unknownSection}”</div>
-            <p className="mt-1 text-sm text-muted-foreground">The link may be out of date. Pick a section on the left, or go to your profile.</p>
-            <button type="button" onClick={() => navigate("/v2/settings/profile", { replace: true })} className="mt-3 text-sm font-medium text-primary hover:underline">
-              Go to Profile
+            <p className="mt-1 text-sm text-muted-foreground">The link may be out of date. Pick a section on the left, or open the overview.</p>
+            <button type="button" onClick={() => navigate("/v2/settings", { replace: true })} className="mt-3 text-sm font-medium text-primary hover:underline">
+              Open the Settings overview
             </button>
           </div>
-        ) : section === "profile" && <ProfileSection tabParam={new URLSearchParams(search).get("tab")} />}
+        ) : section === "overview" ? <SettingsOverview groups={visibleGroups} onOpen={go} />
+          : section === "profile" && <ProfileSection tabParam={new URLSearchParams(search).get("tab")} />}
+        {/* A whole page, shown here without its own frame. */}
+        {!unknownSection && Page && <Embedded><Page /></Embedded>}
         {section === "signature" && <SignatureSectionForMe />}
-        {section === "users-teams" && <Embedded><EmbeddedTeam /></Embedded>}
-        {section === "system-activity" && <Embedded><EmbeddedAudit /></Embedded>}
-        {section === "custom-fields" && <Embedded><EmbeddedCustomFields /></Embedded>}
-        {section === "notifications" && <Embedded><EmbeddedNotificationPrefs /></Embedded>}
         {section === "mailboxes" && <MailboxesSection />}
         {section === "voice-agents" && <VoiceAgentsSection />}
         {section === "knowledge" && <KnowledgeSection />}
@@ -405,6 +514,49 @@ export default function SettingsHub() {
         {section === "enrichment-sweep" && <LegacySettingsSection tab="enrichment" title="Enrichment sweep" />}
         {section === "danger" && <LegacySettingsSection tab="danger" title="Danger zone" />}
       </main>
+    </div>
+    </Shell>
+  );
+}
+
+/**
+ * The hub's landing page (layout step 3): one card per heading, with its
+ * sections as links, so a setting can be found by what it is about without
+ * knowing its name. Search in the rail finds one by name.
+ */
+function SettingsOverview({ groups, onOpen }: { groups: HubGroup[]; onOpen: (it: HubItem) => void }) {
+  return (
+    <div className="p-4 md:p-6" data-settings-overview>
+      <div className="max-w-6xl space-y-5">
+        <div>
+          <h1 className="text-[18px] font-semibold tracking-tight">Settings</h1>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">Everything this workspace is set up with, in seven groups. Search on the left finds a setting by name.</p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {groups.map((g) => (
+            <section key={g.label} aria-labelledby={`settings-group-${g.label}`} className="rounded-xl border border-border/70 bg-card p-4 space-y-2" data-settings-group={g.label}>
+              <div>
+                <h2 id={`settings-group-${g.label}`} className="text-[14px] font-semibold">{g.label}</h2>
+                <p className="text-[12px] text-muted-foreground">{g.description}</p>
+              </div>
+              <ul className="divide-y divide-border/50">
+                {g.items.map((it) => (
+                  <li key={it.id}>
+                    <button type="button" onClick={() => onOpen(it)} className="group w-full flex items-start gap-2.5 py-2 text-left">
+                      <it.icon className="size-3.5 mt-0.5 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-medium group-hover:text-primary">{it.label}</span>
+                        {it.description ? <span className="block text-[11.5px] text-muted-foreground">{it.description}</span> : null}
+                      </span>
+                      <ChevronRight className="size-3.5 mt-0.5 shrink-0 text-muted-foreground" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -729,7 +881,7 @@ function GeneralTab(props: {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate("/connected-accounts")}>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate(settingsPath("connected-accounts"))}>
             <Plug className="size-3.5" /> {li ? "Manage connection" : "Connect LinkedIn"}
           </Button>
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate("/v2/people?tab=net-new")}>
@@ -1323,72 +1475,3 @@ function ChangeEmailDialog({ open, onClose, hasPassword, currentEmail }: { open:
   );
 }
 
-/**
- * Which workspace these settings belong to, and a way to change it without
- * leaving Settings (owner ask 2026-09-24: "most, if not all settings should
- * have a workspace switcher"). The hub renders outside the main Shell, so it
- * had no switcher and never said which workspace it was showing: an admin of
- * several workspaces edited whichever one they last picked elsewhere. The
- * switch itself is the shared one (WorkspaceContext.switchTo), which
- * invalidates every query; the hub's content is keyed by workspace id so
- * local form state resets with it.
- */
-function SettingsWorkspaceSwitcher() {
-  const { workspaces, current, switchTo, isLoading } = useWorkspace();
-  const [open, setOpenState] = useState(false);
-  // Search, once the list is long (U10); cleared when the panel closes.
-  const [query, setQuery] = useState("");
-  const setOpen = (v: boolean | ((o: boolean) => boolean)) => setOpenState((o) => {
-    const next = typeof v === "function" ? v(o) : v;
-    if (!next) setQuery("");
-    return next;
-  });
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  // Hand-rolled disclosure, so the semantics Radix supplies for free have to be
-  // written out (a11y 2026-10-28): the trigger says it opens a popup and
-  // whether it is open, and Escape closes the panel and puts focus back on the
-  // trigger rather than leaving it stranded. Same keydown shape as
-  // ChatLauncher/HelpDrawer; same aria pair as Shell's AdminSettingsMenu.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      triggerRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-  return (
-    <div className="relative min-w-0">
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-label="Switch workspace"
-        title="Which workspace these settings belong to"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        disabled={isLoading || !current}
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full min-w-0 items-center gap-2 rounded-md border border-border bg-background px-2 py-1.5 text-[13px] hover:bg-muted"
-      >
-        <WsIcon className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate text-left font-medium">{current?.name ?? "Loading…"}</span>
-        <WsChevrons className="size-3.5 shrink-0 text-muted-foreground" />
-      </button>
-      {open && (
-        <div className="absolute left-0 right-0 top-full z-40 mt-1 rounded-md border bg-popover p-1 shadow-lg">
-          {/* Archived: badged, and open to super admins only (G36); a search
-              box once the list is long (U10). The same list as the Shell's. */}
-          <WorkspaceSwitchList
-            workspaces={workspaces}
-            currentId={current?.id}
-            query={query}
-            onQuery={setQuery}
-            onPick={(id) => { setOpen(false); if (id !== current?.id) switchTo(id); }}
-          />
-        </div>
-      )}
-    </div>
-  );
-}

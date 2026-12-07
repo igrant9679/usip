@@ -303,9 +303,13 @@ describe("the engine status page", () => {
 
   it("it is a lazy route, listed for admins in the one registry, with an error branch", () => {
     const app = read("client/src/App.tsx");
-    expect(app).toContain('const EngineStatus = lazyChunk(() => import("@/pages/usip/EngineStatus"));');
-    expect(app).toContain('<Route path="/engine-status"><AuthGate><EngineStatus /></AuthGate></Route>');
-    expect(read("client/src/lib/toolRegistry.ts")).toMatch(/\{ href: "\/engine-status", label: "Engine status", icon: Activity, group: "Settings and help", adminOnly: true,/);
+    // Layout step 3 (2026-12-06): a Settings section for admins, lazy-loaded
+    // by the hub; the old address redirects there.
+    const hub = read("client/src/pages/usip/SettingsHub.tsx");
+    expect(hub).toContain('const EmbeddedEngineStatus = lazy(() => import("@/pages/usip/EngineStatus"));');
+    expect(hub).toMatch(/\{ id: "engine-status", [^\n]*adminOnly: true/);
+    expect(app).toContain('<Route path="/engine-status"><MovedToSettings from="/engine-status" /></Route>');
+    expect(read("client/src/lib/toolRegistry.ts")).toMatch(/\{ href: "\/v2\/settings\/engine-status", label: "Engine status", icon: Activity, group: "Settings and help", (tabOf: "\/v2\/settings", )?adminOnly: true,/);
     const page = read("client/src/pages/usip/EngineStatus.tsx");
     expect(page).toContain("trpc.system.engineStatus.useQuery(");
     expect(page).toContain('{q.error && !data ? (\n          <QueryError what="engine status"');

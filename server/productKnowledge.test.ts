@@ -323,7 +323,7 @@ describe("assistant product knowledge digest", () => {
     const bottom = shell.slice(shell.indexOf("const BOTTOM_LINKS"), shell.indexOf("// ── Route → accent colour maps"));
     const labels = Array.from(bottom.matchAll(/label: "([^"]+)"/g)).map((m) => m[1]);
     expect(labels).toEqual(["Help Center", "Settings"]);
-    expect(bottom).toContain('{ href: "/v2/settings/profile", label: "Settings"');
+    expect(bottom).toContain('{ href: "/v2/settings", label: "Settings"');
     expect(frame).toContain("at the bottom Help Center and Settings");
     expect(shell).not.toContain("AdminSettingsMenu");
     // The All tools row, by its own label and address, and the page exists.

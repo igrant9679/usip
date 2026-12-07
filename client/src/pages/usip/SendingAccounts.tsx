@@ -957,10 +957,10 @@ export default function SendingAccounts() {
           </Button>
         </PageHeader>
         <SubNav items={[
-          { href: "/sender-pools", label: "Sender Pools", title: "Group sending accounts into pools for sequence load-balancing" },
-          { href: "/v2/deliverability", label: "Deliverability", title: "Domain health, warmup, bounce and spam monitoring across these accounts" },
-          { href: "/connected-accounts", label: "Connected Accounts", title: "Connected mailboxes and calendars used for sync (read-side)" },
-          { href: "/email-suppressions", label: "Suppressions", title: "Opt-outs and global suppression list — required for compliance" },
+          { href: "/v2/settings/sender-pools", label: "Sender Pools", title: "Group sending accounts into pools for sequence load-balancing" },
+          { href: "/v2/settings/deliverability", label: "Deliverability", title: "Domain health, warmup, bounce and spam monitoring across these accounts" },
+          { href: "/v2/settings/connected-accounts", label: "Connected Accounts", title: "Connected mailboxes and calendars used for sync (read-side)" },
+          { href: "/v2/settings/suppressions", label: "Suppressions", title: "Opt-outs and global suppression list — required for compliance" },
           { href: "/v2/settings/social-accounts", label: "Social Accounts", title: "Connect LinkedIn and messaging accounts for prospecting and DMs" },
         ]} />
 
@@ -1040,7 +1040,7 @@ export default function SendingAccounts() {
                 </p>
               </div>
               <Button variant="outline" size="sm" className="gap-1 flex-shrink-0" asChild>
-                <a href="/sender-pools">
+                <a href="/v2/settings/sender-pools">
                   Manage pools <ChevronRight className="w-3.5 h-3.5" />
                 </a>
               </Button>

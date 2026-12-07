@@ -80,7 +80,7 @@ export default function InboxWorkspace() {
           <Link href="/v2/emails?status=awaiting&source=sequence" className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" title="Drafts waiting for review">
             <FileText className="size-3.5" /> Drafts
           </Link>
-          <Link href="/connected-accounts" className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" title="Connect a mailbox or LinkedIn">
+          <Link href="/v2/settings/connected-accounts" className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" title="Connect a mailbox or LinkedIn">
             <Plug className="size-3.5" /> Accounts
           </Link>
         </div>

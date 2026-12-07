@@ -726,7 +726,7 @@ export default function Pipeline() {
             ))}
           </select>
         )}
-        <Button variant="ghost" size="sm" onClick={() => navigate("/settings/pipelines")} title="Configure pipelines">
+        <Button variant="ghost" size="sm" onClick={() => navigate("/v2/settings/pipelines")} title="Configure pipelines">
           Configure
         </Button>
         {/* The Deal Autopilot dial, from /v2/deals (U13). */}

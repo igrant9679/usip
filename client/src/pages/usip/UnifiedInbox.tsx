@@ -206,7 +206,7 @@ export default function UnifiedInbox() {
         pageKey="unified-inbox"
         icon={<Inbox className="size-5" />}
       >
-        <Link href="/connected-accounts">
+        <Link href="/v2/settings/connected-accounts">
           <Button variant="outline" size="sm">
             <Plug className="h-4 w-4 mr-2" />
             Manage Accounts
@@ -326,7 +326,7 @@ export function SocialChatsPanel({ className }: { className?: string }) {
               Connect your LinkedIn, email, or messaging accounts to see your unified inbox.
             </p>
           </div>
-          <Link href="/connected-accounts">
+          <Link href="/v2/settings/connected-accounts">
             <Button className="bg-violet-600 hover:bg-violet-700 text-white">
               <Plug className="h-4 w-4 mr-2" />
               Connect Accounts

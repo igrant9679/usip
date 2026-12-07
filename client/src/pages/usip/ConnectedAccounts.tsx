@@ -210,7 +210,7 @@ export default function ConnectedAccounts() {
     if (!g) return;
     if (g === "connected") toast.success("Microsoft 365 connected — OneNote & OneDrive are live");
     else toast.error(`Microsoft connection failed: ${p.get("reason") ?? "unknown error"}`);
-    window.history.replaceState({}, "", "/connected-accounts");
+    window.history.replaceState({}, "", "/v2/settings/connected-accounts");
   }, []);
   // True while the user has the Unipile auth tab open (cleared after 5 min or on ?connected=1)
   const [isConnecting, setIsConnecting] = useState(false);

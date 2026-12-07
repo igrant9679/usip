@@ -386,7 +386,7 @@ const PALETTE_SHORTCUT = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.t
 // accounts strip and on All Tools.
 const BOTTOM_LINKS: NavLink[] = [
   { href: "/help", label: "Help Center", icon: HelpCircle, color: "#8B5CF6", darkColor: "#C4B5FD" },
-  { href: "/v2/settings/profile", label: "Settings", icon: Settings, color: "#64748B", darkColor: "#94A3B8" },
+  { href: "/v2/settings", label: "Settings", icon: Settings, color: "#64748B", darkColor: "#94A3B8" },
 ];
 
 // ── Route → accent colour maps ───────────────────────────────────────────────
@@ -787,8 +787,8 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
                 <PendingInvitations onAccepted={() => openSwitcher(false)} className="mb-1 border-b border-border pb-1" />
                 {/* An archived workspace is badged, and only a super admin may
                     open it: everyone else is refused inside (audit 2026-10-20,
-                    G36). A search box once the list is long (U10). The list is
-                    shared with the Settings hub's switcher. */}
+                    G36). A search box once the list is long (U10). Since layout
+                    step 3 this is the app's only switcher, Settings included. */}
                 <WorkspaceSwitchList
                   detailed
                   workspaces={workspaces}
@@ -1213,6 +1213,10 @@ function SubNavPill({ href, label, title, active, accent }: { href: string; labe
 export function SubNav({ items }: { items: Array<{ href: string; label: string; title?: string }> }) {
   const [loc] = useLocation();
   const accent = useAccentColor();
+  // Inside the Settings hub its rail is the navigation (layout step 3): a
+  // page's strip there would be a second list of the same sections.
+  const embedded = useContext(ShellEmbedContext);
+  if (embedded) return null;
   return (
     <nav className="flex items-center gap-2 px-4 md:px-6 py-3.5 flex-wrap shrink-0" aria-label="Section navigation">
       {items.map((it) => (

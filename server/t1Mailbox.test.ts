@@ -210,7 +210,7 @@ describe("with no mailbox, the page says what to connect and where (tracker 1, 5
   it("names Microsoft 365 / Outlook and links to Connected Accounts", () => {
     const html = empty(false);
     expect(html).toContain("Microsoft 365 / Outlook");
-    expect(html).toContain('href="/connected-accounts"');
+    expect(html).toContain('href="/v2/settings/connected-accounts"');
     expect(html).not.toContain("Configure IMAP in Sending Accounts");
   });
 

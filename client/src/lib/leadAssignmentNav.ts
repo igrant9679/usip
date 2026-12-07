@@ -4,7 +4,7 @@
  * Every page in the cluster renders the same list, its own entry included.
  */
 export const LEAD_ASSIGNMENT_NAV = [
-  { href: "/lead-scoring", label: "Lead Scoring", title: "The grade thresholds that rank leads — one workflow with routing" },
-  { href: "/lead-routing", label: "Lead Routing", title: "Rules that assign each new lead to a rep" },
-  { href: "/territories", label: "Territories", title: "Define territories used by routing rules (geo / industry / vertical)" },
+  { href: "/v2/settings/lead-scoring", label: "Lead Scoring", title: "The grade thresholds that rank leads — one workflow with routing" },
+  { href: "/v2/settings/lead-routing", label: "Lead Routing", title: "Rules that assign each new lead to a rep" },
+  { href: "/v2/settings/territories", label: "Territories", title: "Define territories used by routing rules (geo / industry / vertical)" },
 ];
