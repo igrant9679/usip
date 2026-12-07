@@ -103,7 +103,7 @@ describe("the app shell's loose ends (G66)", () => {
   // shows each person the sections their role allows.
   it("no one is offered admin shortcuts: one Settings row, to the hub, for everyone", () => {
     const bottom = shell.slice(shell.indexOf("const BOTTOM_LINKS"), shell.indexOf("// ── Route → accent colour maps"));
-    expect(bottom).toContain('{ href: "/v2/settings/profile", label: "Settings", icon: Settings');
+    expect(bottom).toContain('{ href: "/v2/settings", label: "Settings", icon: Settings');
     expect(shell).not.toContain("AdminSettingsMenu");
     expect(shell).not.toContain("ADMIN_MENU_ITEMS");
     expect(shell).toContain("{BOTTOM_LINKS.map((l) => renderNavLink(l))}");
@@ -135,7 +135,8 @@ describe("the settings hub says where you are (G51)", () => {
     expect(hub).not.toContain('.some((i) => i.internal && i.id === params.section)');
     expect(hub).toContain("const unknownSection = !!params.section && !askedItem ? params.section : null;");
     expect(hub).toContain("There is no settings section called “{unknownSection}”");
-    expect(hub).toContain('const section = askedItem?.internal ? askedItem.id : "profile";');
+    // Layout step 3: with no section the hub opens its overview, not Profile.
+    expect(hub).toContain('const section = askedItem?.internal ? askedItem.id : "overview";');
   });
 
   it("a link-out row reached by its id goes where the rail sends it", () => {

@@ -81,15 +81,14 @@
  *
  * Two related things are deliberately NOT retired:
  *
- *  - `/settings/pipelines` and `/settings/linkedin-limits` are separate pages
- *    that merely share the prefix. Same trap as `/prospects/:id`: the parent
- *    stopped being a page, the children did not.
+ *  - `/settings/pipelines` and `/settings/linkedin-limits` are not retired
+ *    either: since layout step 3 (2026-12-06) they redirect into the Settings
+ *    hub (lib/settingsRoutes.ts) with every other page that moved there.
  *  - The Settings hub had seven rows that navigated to standalone pages.
  *    Since 2026-11-08 (audit U9, batch CONB) the four that are settings —
- *    Users and teams (`/team`), Audit log (`/audit`), Custom fields
- *    (`/custom-fields`) and Notifications (`/notification-prefs`) — render
+ *    Users and teams, Audit log, Custom fields and Notifications — render
  *    inside the hub (Shell's ShellEmbedContext drops the page's own frame),
- *    and their routes stay for links and bookmarks; "Phone numbers", which
+ *    and since layout step 3 their old routes redirect there; "Phone numbers", which
  *    opened the call queue (`/v2/calls`), is the hub's Voice agents section,
  *    where numbers are set. Three still link out on purpose: Tour builder (a
  *    full-screen authoring tool for super admins, not a setting) and Imports

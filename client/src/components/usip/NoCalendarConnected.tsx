@@ -34,7 +34,7 @@ export function NoCalendarConnected({ viewingRep, onConnect }: { viewingRep: boo
       </div>
       <div className="flex shrink-0 gap-2">
         <Button asChild size="sm" variant="outline">
-          <Link href="/connected-accounts">Connected Accounts</Link>
+          <Link href="/v2/settings/connected-accounts">Connected Accounts</Link>
         </Button>
         <Button size="sm" onClick={onConnect}>
           <Plus className="size-3.5 mr-1" /> Connect calendar

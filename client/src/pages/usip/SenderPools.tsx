@@ -492,7 +492,7 @@ export default function SenderPools() {
                 <p className="text-sm font-medium text-amber-800">At least 2 sending accounts required</p>
                 <p className="text-xs text-amber-700 mt-0.5">
                   Connect more accounts on the{" "}
-                  <a href="/sending-accounts" className="underline">Sending Accounts</a> page first.
+                  <a href="/v2/settings/sending-accounts" className="underline">Sending Accounts</a> page first.
                 </p>
               </div>
             </CardContent>

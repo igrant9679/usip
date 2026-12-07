@@ -71,7 +71,7 @@ describe("My Calendar with nothing connected says where to connect and still sho
   it("names the real options and links to Connected Accounts", () => {
     const html = inRouter(createElement(NoCalendarConnected, { viewingRep: false, onConnect: () => {} }));
     expect(html).toContain("Microsoft 365 / Outlook on Connected Accounts");
-    expect(html).toContain('href="/connected-accounts"');
+    expect(html).toContain('href="/v2/settings/connected-accounts"');
     expect(html).toContain("CalDAV");
     expect(html).toContain("Google Calendar can&#x27;t be connected yet");
     expect(html).toContain("Your Velocity meetings are shown below");
@@ -102,7 +102,7 @@ describe("LinkedIn search with no LinkedIn account says where to connect one (tr
   it("names Connected Accounts and links there", () => {
     const html = inRouter(createElement(NoLinkedInConnected));
     expect(html).toContain("Connect your LinkedIn account to search");
-    expect(html).toContain('href="/connected-accounts"');
+    expect(html).toContain('href="/v2/settings/connected-accounts"');
   });
 
   it("the card shows it before a search and keeps Search off until one is connected", () => {

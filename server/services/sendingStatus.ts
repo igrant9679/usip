@@ -107,7 +107,7 @@ export async function sendingStatus(workspaceId: number, now: Date = new Date())
           key: "linkedin", label: LINKEDIN_LABEL[firstBlock.reason], tone: firstBlock.reason === "disabled" ? "stop" : "wait",
           surfaces: ["sequences", "social", "are"],
           detail: `${firstBlock.message}${accounts.length > 1 ? ` (every one of ${accounts.length} accounts is held)` : ""} LinkedIn steps wait until an account may act.`,
-          href: "/settings/linkedin-limits",
+          href: "/v2/settings/linkedin-limits",
         });
       }
     }

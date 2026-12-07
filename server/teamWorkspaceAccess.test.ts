@@ -697,9 +697,10 @@ describe("G36: archived workspaces are badged, and their public pages stop", () 
     // 2026-11-08 (CONB, U10): both switchers render one shared list, which
     // carries the rule; each switcher is pinned to render it.
     expect(read("client/src/components/usip/WorkspaceSwitchList.tsx")).toContain("disabled={!canOpenWorkspace(w)}");
-    for (const f of ["client/src/components/usip/Shell.tsx", "client/src/pages/usip/SettingsHub.tsx"]) {
-      expect(read(f), f).toContain("<WorkspaceSwitchList");
-    }
+    // Since layout step 3 (2026-12-06) Settings sits inside the Shell, so the
+    // top bar's switcher is the only one.
+    expect(read("client/src/components/usip/Shell.tsx")).toContain("<WorkspaceSwitchList");
+    expect(read("client/src/pages/usip/SettingsHub.tsx")).not.toContain("<WorkspaceSwitchList");
   });
 
   it("forms, landing pages, booking links and chat agents stop serving and taking submissions", async () => {

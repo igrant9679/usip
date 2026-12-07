@@ -306,7 +306,7 @@ export default function EmailAnalytics() {
                 <div className="text-xs text-muted-foreground">
                   <span className="font-medium">{bounceStats.suppressedEmails}</span> email
                   {bounceStats.suppressedEmails !== 1 ? "s" : ""} on suppression list.{" "}
-                  <a href="/email-suppressions" className="underline text-primary">
+                  <a href="/v2/settings/suppressions" className="underline text-primary">
                     Manage
                   </a>
                 </div>

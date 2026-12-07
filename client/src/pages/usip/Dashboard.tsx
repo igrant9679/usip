@@ -705,7 +705,7 @@ export function DashboardOverview() {
           <div className="px-5 py-4 border-b flex items-center gap-2">
             <Link2 className="size-4" style={{ color: "#0A66C2" }} />
             <span className="text-base font-semibold">Multichannel Outreach</span>
-            <Link href="/connected-accounts" className="ml-2 text-xs flex items-center gap-1" style={{ color: accent }}>
+            <Link href="/v2/settings/connected-accounts" className="ml-2 text-xs flex items-center gap-1" style={{ color: accent }}>
               Manage <ArrowRight className="size-3" />
             </Link>
           </div>
@@ -758,7 +758,7 @@ export function DashboardOverview() {
             {/* Provider breakdown bar chart */}
             {(unipileMetrics?.byProvider ?? []).length === 0 ? (
               <div className="text-sm text-muted-foreground text-center py-2">
-                No outbound messages yet. <Link href="/connected-accounts" className="underline" style={{ color: accent }}>Connect a channel</Link> to start.
+                No outbound messages yet. <Link href="/v2/settings/connected-accounts" className="underline" style={{ color: accent }}>Connect a channel</Link> to start.
               </div>
             ) : (
               <div className="space-y-2">

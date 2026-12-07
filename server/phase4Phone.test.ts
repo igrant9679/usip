@@ -164,11 +164,12 @@ describe("Settings can switch section on a phone (G27)", () => {
     expect(src).toMatch(/<ResponsiveRail\s+title="Settings sections"\s+open=\{navOpen\}\s+onOpenChange=\{setNavOpen\}/);
   });
   it("the phone's top bar names the section and opens the rail", () => {
-    const bar = src.slice(src.indexOf("mobile top bar"), src.indexOf("{section === \"profile\""));
+    const bar = src.slice(src.indexOf("{/* mobile bar"), src.indexOf("{unknownSection ? ("));
+    expect(bar.length, "the mobile bar").toBeGreaterThan(100);
     expect(bar).toContain('className="md:hidden');
     expect(bar).toMatch(/aria-expanded=\{navOpen\}\s+onClick=\{\(\) => setNavOpen\(true\)\}/);
     expect(bar).toContain("{sectionLabel}");
-    expect(src).toMatch(/const sectionLabel = GROUPS\.flatMap\(\(g\) => g\.items\)\.find\(\(i\) => i\.id === section\)\?\.label/);
+    expect(src).toMatch(/const sectionLabel = section === "overview" \? "Overview" : \(GROUPS\.flatMap\(\(g\) => g\.items\)\.find\(\(i\) => i\.id === section\)\?\.label/);
   });
   it("picking a section closes the rail", () => {
     expect(src).toMatch(/const go = \(it: HubItem\) => \{\n\s+setNavOpen\(false\);/);

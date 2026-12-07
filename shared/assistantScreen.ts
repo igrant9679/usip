@@ -73,8 +73,11 @@ const PANEL_RECORDS: Array<[string, string, string, string, string]> = [
 /** Longest prefix first. A page with no entry is described by its address alone. */
 const PAGE_NAMES: Array<[string, string]> = [
   ["/v2/settings/data-sources", "Settings: Data sources"],
+  ["/v2/settings/sending-accounts", "Settings: Sending accounts"],
+  ["/v2/settings/deliverability", "Settings: Deliverability"],
+  ["/v2/settings/linkedin-limits", "Settings: LinkedIn limits"],
   ["/v2/settings", "Settings"],
-  ["/v2/data-enrichment", "Data Enrichment (Find Prospects)"],
+  ["/v2/data-enrichment", "Data tools"],
   ["/v2/ai-assistant", "Elsie's full page"],
   ["/v2/home", "Home"],
   ["/v2/inbox", "Inbox"],
@@ -90,7 +93,6 @@ const PAGE_NAMES: Array<[string, string]> = [
   ["/v2/forms", "Forms"],
   ["/v2/landing-pages", "Landing pages"],
   ["/v2/website-visitors", "Website visitors"],
-  ["/v2/deliverability", "Deliverability"],
   ["/v2/analytics", "Analytics"],
   ["/v2/workflows", "Autonomy Center"],
   ["/are/approvals", "Revenue Engine approvals"],
@@ -105,7 +107,6 @@ const PAGE_NAMES: Array<[string, string]> = [
   ["/reports", "Reports"],
   ["/dashboards", "Dashboards"],
   ["/segments", "Segments"],
-  ["/sending-accounts", "Sending accounts"],
   ["/social", "Social (LinkedIn)"],
   ["/customers", "Customers"],
   ["/renewals", "Renewals"],

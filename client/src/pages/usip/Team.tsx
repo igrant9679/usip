@@ -506,7 +506,7 @@ export default function Team() {
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
       <SubNav items={[
-        { href: "/scim", label: "SCIM Provisioning", title: "Automated user provisioning via SCIM (Okta, Azure AD, etc.)" },
+        { href: "/v2/settings/scim", label: "SCIM Provisioning", title: "Automated user provisioning via SCIM (Okta, Azure AD, etc.)" },
       ]} />
 
       {/* Tab bar */}

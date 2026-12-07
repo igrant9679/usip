@@ -147,7 +147,7 @@ export default function Deliverability() {
           <Network className="size-4" style={{ color: accent }} />
           <h1 className="text-[15px] font-semibold tracking-tight">Deliverability suite</h1>
           <div className="flex-1" />
-          <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => setLocation("/sending-accounts")}>
+          <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => setLocation("/v2/settings/sending-accounts")}>
             <Settings2 className="size-3.5" /> Manage accounts
           </Button>
         </div>
@@ -167,7 +167,7 @@ export default function Deliverability() {
           <section>
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-sm font-semibold flex items-center gap-2"><Mail className="size-4" style={{ color: accent }} /> Sending accounts</h2>
-              <Button variant="ghost" size="sm" className="h-7 gap-1" onClick={() => setLocation("/sending-accounts")}>Open <ExternalLink className="size-3.5" /></Button>
+              <Button variant="ghost" size="sm" className="h-7 gap-1" onClick={() => setLocation("/v2/settings/sending-accounts")}>Open <ExternalLink className="size-3.5" /></Button>
             </div>
             <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
               {isLoading ? (
@@ -179,7 +179,7 @@ export default function Deliverability() {
                   <Mail className="size-7 mx-auto text-muted-foreground opacity-50 mb-2" />
                   <div className="text-sm font-medium">No sending accounts connected</div>
                   <p className="text-xs text-muted-foreground mt-1">Connect a mailbox or SMTP account to send sequences and campaigns.</p>
-                  <Button size="sm" className="mt-3" onClick={() => setLocation("/sending-accounts")}>Connect an account</Button>
+                  <Button size="sm" className="mt-3" onClick={() => setLocation("/v2/settings/sending-accounts")}>Connect an account</Button>
                 </div>
               ) : (
                 <div className="overflow-x-auto"><table className="w-full text-sm">
@@ -242,7 +242,7 @@ export default function Deliverability() {
             <section>
               <div className="flex items-center justify-between mb-2">
                 <h2 className="text-sm font-semibold flex items-center gap-2"><Ban className="size-4" style={{ color: accent }} /> Suppressions</h2>
-                <Button variant="ghost" size="sm" className="h-7 gap-1" onClick={() => setLocation("/email-suppressions")}>Open <ExternalLink className="size-3.5" /></Button>
+                <Button variant="ghost" size="sm" className="h-7 gap-1" onClick={() => setLocation("/v2/settings/suppressions")}>Open <ExternalLink className="size-3.5" /></Button>
               </div>
               <div className="rounded-xl border bg-card p-4 shadow-sm">
                 <div className="text-2xl font-semibold tabular-nums" style={{ color: accent }}>{suppr?.total ?? 0}</div>
@@ -267,7 +267,7 @@ export default function Deliverability() {
             <section>
               <div className="flex items-center justify-between mb-2">
                 <h2 className="text-sm font-semibold flex items-center gap-2"><Layers className="size-4" style={{ color: accent }} /> Sender pools</h2>
-                <Button variant="ghost" size="sm" className="h-7 gap-1" onClick={() => setLocation("/sending-accounts")}>Manage <ExternalLink className="size-3.5" /></Button>
+                <Button variant="ghost" size="sm" className="h-7 gap-1" onClick={() => setLocation("/v2/settings/sending-accounts")}>Manage <ExternalLink className="size-3.5" /></Button>
               </div>
               <div className="rounded-xl border bg-card p-2 shadow-sm">
                 {pools.length === 0 ? (

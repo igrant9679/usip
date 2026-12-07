@@ -7,7 +7,7 @@
  * with ?code&state. The state signature — not a session cookie — is what
  * authenticates the landing, so the flow survives any cookie policy the
  * redirect chain applies. On success the refresh token is encrypted at rest
- * and the browser is bounced to /connected-accounts with a status flag the
+ * and the browser is bounced to /v2/settings/connected-accounts with a status flag the
  * card reads for its toast.
  */
 import type { Express, Request, Response } from "express";
@@ -28,7 +28,7 @@ import {
 export function registerGraphOAuthRoutes(app: Express): void {
   app.get("/api/graph/callback", async (req: Request, res: Response) => {
     const fail = (reason: string) =>
-      res.redirect(302, `/connected-accounts?graph=error&reason=${encodeURIComponent(reason.slice(0, 200))}`);
+      res.redirect(302, `/v2/settings/connected-accounts?graph=error&reason=${encodeURIComponent(reason.slice(0, 200))}`);
 
     try {
       if (!graphEnvConfigured()) return fail("MS_GRAPH_CLIENT_ID / MS_GRAPH_CLIENT_SECRET are not set");
@@ -81,7 +81,7 @@ export function registerGraphOAuthRoutes(app: Express): void {
         /* cosmetic */
       }
 
-      return res.redirect(302, "/connected-accounts?graph=connected");
+      return res.redirect(302, "/v2/settings/connected-accounts?graph=connected");
     } catch (e) {
       return fail(e instanceof Error ? e.message : String(e));
     }

@@ -96,7 +96,7 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
         : email
           ? "The campaign owner has no LinkedIn account connected, so LinkedIn steps hold with that reason; email steps still go."
           : "The campaign owner has no LinkedIn account connected, and LinkedIn is this campaign's only channel, so nothing could be sent.",
-      href: "/connected-accounts",
+      href: "/v2/settings/connected-accounts",
     });
   }
 

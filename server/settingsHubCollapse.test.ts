@@ -14,7 +14,8 @@
  *      link-out (`href:`) rows all produce a deep link that looks like it
  *      works and quietly shows the wrong page. No error, no 404.
  *   2. `/settings/pipelines` and `/settings/linkedin-limits` are separate
- *      pages that happen to live under the same prefix. This is the same trap
+ *      addresses that happen to live under the same prefix (pages until
+ *      layout step 3, 2026-12-06; redirects to their hub sections since). This is the same trap
  *      `/prospects/:id` was in phase 5 item 2 — retire or reroute the parent
  *      and every deep link to the children goes with it.
  *
@@ -117,11 +118,14 @@ describe("the legacy Settings page stays collapsed into the hub (2026-09-15, pin
     expect(internalSectionIds()).toContain("branding");
   });
 
-  it("the two pages under /settings/ are their own routes, not swallowed by the shim", () => {
+  it("the two addresses under /settings/ are their own routes, not swallowed by the shim", () => {
     // Same shape as /prospects/:id in item 2: the parent stopped being a page,
-    // the children did not.
-    expect(app).toContain('<Route path="/settings/pipelines"><AuthGate><SettingsPipelines /></AuthGate></Route>');
-    expect(app).toContain('<Route path="/settings/linkedin-limits"><AuthGate><LinkedInLimits /></AuthGate></Route>');
+    // the children did not. Since layout step 3 each redirects to its own hub
+    // section, which only works while it keeps a route of its own.
+    expect(app).toContain('<Route path="/settings/pipelines"><MovedToSettings from="/settings/pipelines" /></Route>');
+    expect(app).toContain('<Route path="/settings/linkedin-limits"><MovedToSettings from="/settings/linkedin-limits" /></Route>');
+    // Both come before the shim's exact route.
+    expect(app.indexOf('<Route path="/settings/pipelines">')).toBeLessThan(app.indexOf('<Route path="/settings">'));
     // Neither is a retired route, so neither redirects anywhere. Read the MAP,
     // not the file: the module's header discusses both paths in prose, and a
     // first version of this check matched that prose and failed on it.

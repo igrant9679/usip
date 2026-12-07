@@ -149,7 +149,7 @@ export const unipileRouter = router({
       ).replace(/\/$/, "");
       const notifyUrl = `${appBase}/api/unipile/account-webhook?userId=${ctx.user.id}&workspaceId=${ctx.workspace.id}`;
       const returnPath =
-        input.returnTo === "settings" ? "/v2/settings/social-accounts" : "/connected-accounts";
+        input.returnTo === "settings" ? "/v2/settings/social-accounts" : "/v2/settings/connected-accounts";
       const successRedirectUrl = `${appBase}${returnPath}?connected=1`;
       const expiresOn = new Date(Date.now() + 30 * 60 * 1000).toISOString(); // 30 min
 

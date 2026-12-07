@@ -22,7 +22,7 @@ export function NoLinkedInConnected() {
           Searches run through your own LinkedIn account. Connect it on Connected Accounts (Connect Account →
           LinkedIn); a Sales Navigator subscription on it adds the location, industry and tenure filters.
         </p>
-        <Link href="/connected-accounts" className="inline-block font-medium text-[#0A66C2] underline underline-offset-2">
+        <Link href="/v2/settings/connected-accounts" className="inline-block font-medium text-[#0A66C2] underline underline-offset-2">
           Go to Connected Accounts
         </Link>
       </div>

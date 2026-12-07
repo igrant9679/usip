@@ -279,7 +279,7 @@ export function RecordFiles({
 
       {!connected && (
         <p className="text-[11px] text-muted-foreground">
-          Connect Microsoft 365 on <a href="/connected-accounts" className="underline">Connected Accounts</a> to
+          Connect Microsoft 365 on <a href="/v2/settings/connected-accounts" className="underline">Connected Accounts</a> to
           attach OneDrive files here.
         </p>
       )}

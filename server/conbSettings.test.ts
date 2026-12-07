@@ -47,7 +47,7 @@ vi.mock("wouter", async () => {
 });
 vi.mock("@/components/usip/Shell", async () => {
   const { createContext, createElement: el } = await import("react");
-  return { ShellEmbedContext: createContext(false), QueryError: ({ what }: any) => el("div", null, `Couldn't load ${what}`) };
+  return { ShellEmbedContext: createContext(false), Shell: ({ children }: any) => el("div", null, children), QueryError: ({ what }: any) => el("div", null, `Couldn't load ${what}`) };
 });
 vi.mock("@/contexts/WorkspaceContext", () => ({ useWorkspace: () => ({ workspaces: [], current: { id: 2, name: "LSI", role: h.role }, switchTo: () => {}, isLoading: false }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ can: () => true }) }));
@@ -146,7 +146,9 @@ describe("U9: the settings pages render inside the hub", () => {
       expect(it.href, id).toBeUndefined();
     }
     const hub = read("client/src/pages/usip/SettingsHub.tsx");
-    expect(hub).toContain('{section === "users-teams" && <Embedded><EmbeddedTeam /></Embedded>}');
+    // Layout step 3: one map of embedded pages, keyed by section id.
+    expect(hub).toContain('"users-teams": EmbeddedTeam,');
+    expect(hub).toContain("{!unknownSection && Page && <Embedded><Page /></Embedded>}");
     expect(hub).toContain('const EmbeddedTeam = lazy(() => import("@/pages/usip/Team"));');
     expect(hub).toContain("<ShellEmbedContext.Provider value={true}>");
   });
@@ -172,7 +174,7 @@ describe("U9: the settings pages render inside the hub", () => {
   // Audit log.
   it("the sidebar's Settings row and Add Teammates open the hub's sections", () => {
     const shell = read("client/src/components/usip/Shell.tsx");
-    expect(shell).toContain('{ href: "/v2/settings/profile", label: "Settings", icon: Settings');
+    expect(shell).toContain('{ href: "/v2/settings", label: "Settings", icon: Settings');
     expect(shell).not.toContain("ADMIN_MENU_ITEMS");
     expect(items().some((i) => i.id === "users-teams")).toBe(true);
     expect(items().some((i) => i.id === "system-activity")).toBe(true);
@@ -182,9 +184,11 @@ describe("U9: the settings pages render inside the hub", () => {
 
 describe("G51: workspace settings are under Workspace", () => {
   it("Personal holds only what is yours; Mailboxes moved to Workspace", () => {
-    expect(group("Personal settings")).toEqual(["profile", "appearance", "signature", "notifications", "social-accounts"]);
-    expect(group("Workspace settings")).toContain("mailboxes");
-    expect(group("Workspace settings")).toContain("voice-agents");
+    // Layout step 3 renamed the groups: Personal is "You", and mailboxes and
+    // voice agents sit under "Sending".
+    expect(group("You")).toEqual(["profile", "appearance", "signature", "notifications", "social-accounts"]);
+    expect(group("Sending")).toContain("mailboxes");
+    expect(group("Sending")).toContain("voice-agents");
     expect(items().some((i) => i.id === "phone-numbers")).toBe(false);
   });
   it("an old link to Phone numbers lands on Voice agents, where numbers are set", () => {
@@ -192,7 +196,7 @@ describe("G51: workspace settings are under Workspace", () => {
     const html = render("phone-numbers");
     expect(html).toContain("VOICE-AGENTS");
     // And the address is corrected to the section it now is (an effect, so read from the source).
-    expect(read("client/src/pages/usip/SettingsHub.tsx")).toContain("else if (askedItem && params.section && askedItem.id !== params.section) navigate(`/v2/settings/${askedItem.id}`, { replace: true });");
+    expect(read("client/src/pages/usip/SettingsHub.tsx")).toContain("else if (askedItem && params.section && askedItem.id !== params.section) navigate(`/v2/settings/${askedItem.id}${window.location.search}`, { replace: true });");
   });
   it("an unknown section says so instead of showing Profile", () => {
     const html = render("no-such-thing");
@@ -254,6 +258,6 @@ describe("G51: a switch that granted nothing is removed", () => {
 
 describe("the hub names its section in the tab title", () => {
   it("uses the page-title hook", () => {
-    expect(read("client/src/pages/usip/SettingsHub.tsx")).toContain('usePageTitle(unknownSection ? "Settings" : `${sectionLabel} · Settings`);');
+    expect(read("client/src/pages/usip/SettingsHub.tsx")).toContain('usePageTitle(unknownSection || section === "overview" ? "Settings" : `${sectionLabel} · Settings`);');
   });
 });

@@ -1008,7 +1008,7 @@ const PROVIDER_META: Record<string, { name: string; hint: string; builtIn?: bool
   scim: {
     name: "SCIM 2.0",
     hint: "Provision users + groups from Okta, Entra ID, or any SCIM-compatible IdP.",
-    docsUrl: "/scim",
+    docsUrl: "/v2/settings/scim",
     configFields: [{ key: "bearerToken", label: "Bearer token (auto-generated)", type: "password" }],
   },
   stripe: {

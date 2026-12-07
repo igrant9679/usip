@@ -607,7 +607,7 @@ export default function ARESettings() {
               disables branding for all of them, ARE included — copy is then written with no voice
               instructions at all.
             </p>
-            <Link href="/brand-voice">
+            <Link href="/v2/settings/brand-voice">
               <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5">
                 <Mic2 className="size-3.5" /> Edit Brand Voice
               </Button>

@@ -175,7 +175,7 @@ export default function BrandVoicePage() {
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
       <SubNav items={[
-        { href: "/prompt-templates", label: "Prompt Templates", title: "Edit the underlying AI prompt templates used by each feature" },
+        { href: "/v2/settings/prompt-templates", label: "Prompt Templates", title: "Edit the underlying AI prompt templates used by each feature" },
       ]} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
