@@ -209,15 +209,17 @@ describe("Social accounts and the sequence canvas fit a phone (X5.4)", () => {
 
 describe("the audit's screens each use the fix (O58, R78, G65, P45, P59, A65)", () => {
   it("People, Companies, Sequences: the filter rail is a sheet the Filters button opens", () => {
-    for (const f of ["client/src/pages/usip/People.tsx", "client/src/pages/usip/SequencesV2.tsx"]) {
+    for (const f of ["client/src/pages/usip/People.tsx"]) {
       const s = read(f);
       expect(s, f).toMatch(/\{\(phone \|\| !hideFilters\) && \(\s+<ResponsiveRail\s+title="Filters"\s+open=\{filtersSheet\}\s+onOpenChange=\{setFiltersSheet\}/);
       expect(s, f).toContain("onClick={() => (phone ? setFiltersSheet(true) : setHideFilters((v) => !v))}");
     }
-    // Layout step 5 (2026-12-06): Companies and Leads draw the list kit's
-    // FilterRail, which is the same ResponsiveRail titled Filters, and its
-    // toolbar's Filters button, wired the same way.
-    for (const f of ["client/src/pages/usip/Companies.tsx", "client/src/pages/usip/Leads.tsx"]) {
+    // Layout step 5 (2026-12-06, 12-07): Companies, Leads, Sequences, Emails,
+    // Campaigns and the call queue draw the list kit's FilterRail, which is the
+    // same ResponsiveRail titled Filters, and its toolbar's Filters button,
+    // wired the same way.
+    for (const p of ["Companies", "Leads", "SequencesV2", "EmailsV2", "ARECampaigns", "Calls"]) {
+      const f = `client/src/pages/usip/${p}.tsx`;
       const s = read(f);
       expect(s, f).toMatch(/\{\(phone \|\| !hideFilters\) && \(\s+<FilterRail\s+open=\{filtersSheet\}\s+onOpenChange=\{setFiltersSheet\}/);
       expect(s, f).toContain("onFilters={() => (phone ? setFiltersSheet(true) : setHideFilters((v) => !v))}");
@@ -263,16 +265,21 @@ describe("the audit's screens each use the fix (O58, R78, G65, P45, P59, A65)", 
   });
 
   it("title rows wrap instead of running off the screen (O58, R78) — 17 pages", () => {
-    // Companies (and Leads) draw the list kit's title row since layout step 5,
-    // which is pinned after the loop.
-    const pages = ["AIAssistant", "AnalyticsV2", "Calls", "ConversationsV2", "DealsV2", "Deliverability", "EmailsV2", "FormsV2", "LinkedInLimits", "Lists", "MeetingsV2", "People", "Reports", "TasksV2", "WebsiteVisitors", "WorkflowsV2"];
+    // Companies, Leads, Calls, Emails and Meetings (and Sequences and
+    // Campaigns) draw the list kit's title row since layout step 5, which is
+    // pinned after the loop.
+    const pages = ["AIAssistant", "AnalyticsV2", "ConversationsV2", "DealsV2", "Deliverability", "FormsV2", "LinkedInLimits", "Lists", "People", "Reports", "TasksV2", "WebsiteVisitors", "WorkflowsV2"];
     for (const p of pages) {
       const s = read(`client/src/pages/usip/${p}.tsx`);
       expect(s, p).toContain("shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5");
       expect(s, p).not.toContain("shrink-0 flex items-center gap-2 px-4 h-11");
     }
     expect(read("client/src/components/usip/ListKit.tsx")).toContain("shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5");
-    for (const p of ["Companies", "Leads"]) expect(read(`client/src/pages/usip/${p}.tsx`), p).toContain("<ListPageHeader");
+    for (const p of ["Companies", "Leads", "Calls", "EmailsV2", "MeetingsV2", "SequencesV2", "ARECampaigns"]) {
+      const s = read(`client/src/pages/usip/${p}.tsx`);
+      expect(s, p).toContain("<ListPageHeader");
+      expect(s, p).not.toContain("shrink-0 flex items-center gap-2 px-4 h-11");
+    }
   });
 
   it("List detail's header and segment rules wrap (P59)", () => {

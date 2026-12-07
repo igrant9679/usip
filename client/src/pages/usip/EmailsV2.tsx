@@ -27,22 +27,23 @@ import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
-  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
-} from "@/components/ui/select";
-import {
   Mail, Send, Check, X, Bot, Zap, MailOpen, MousePointerClick, AlertTriangle, Clock,
-  Search, Inbox, Megaphone, ListOrdered, User, FileText, Bell, CornerUpLeft, CalendarClock,
-  ExternalLink, Ban,
+  Inbox, Megaphone, ListOrdered, User, FileText, Bell, CornerUpLeft, CalendarClock,
+  ExternalLink, Ban, ArrowLeftRight, Activity, Layers,
 } from "lucide-react";
 import { EMAIL_SOURCES, emailSourceLabel, type EmailFeedRow } from "@shared/emailActivity";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
 import { AiComposeDialog, DraftEditorTools } from "@/components/usip/emails/DraftEditorTools";
 import { pressable } from "@/lib/pressable";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
+import { useIsMobile } from "@/hooks/useMobile";
+import {
+  CheckRow, ChoiceRows, FilterGroup, FilterRail, LIST_BODY, LIST_SECTION,
+  ListEmpty, ListError, ListLoading, ListPage, ListPageHeader, ListPagerMore, ListToolbar,
+} from "@/components/usip/ListKit";
 
 /* ─── vocabulary ───────────────────────────────────────────────────────────── */
 
@@ -372,6 +373,15 @@ export default function EmailsV2() {
   const awaitingScoped = source === "all" ? (st?.awaiting ?? 0) : (sourceCounts.get(source) ?? 0);
 
   const setFilter = (fn: () => void) => { fn(); setPage(0); };
+  // The list template's filter column (layout step 5, 2026-12-06): what the
+  // header's two dropdowns and the source chips above the log were.
+  const phone = useIsMobile();
+  const [hideFilters, setHideFilters] = useState(false);
+  const [filtersSheet, setFiltersSheet] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set(["direction", "status", "source"]));
+  const toggleGroup = (g: string) => setOpenGroups((p) => { const n = new Set(p); n.has(g) ? n.delete(g) : n.add(g); return n; });
+  const activeCount = (direction !== "all" ? 1 : 0) + (status !== "all" ? 1 : 0) + (source !== "all" ? 1 : 0) + (sequenceFilter ? 1 : 0) + (search.trim() ? 1 : 0);
+  const clearAll = () => setFilter(() => { setDirection("all"); setStatus("all"); setSource("all"); setSequenceFilter(null); setSearch(""); });
 
   const toggleAutoSend = (enabled: boolean) => {
     updateSettings.mutate({
@@ -408,14 +418,10 @@ export default function EmailsV2() {
 
   return (
     <Shell title="Emails">
-      <div data-tour-id="emails-list" className="flex flex-col h-full min-h-0">
+      <ListPage accent={accent} tourId="emails-list">
         {/* What is holding sends right now, if anything (audit 2026-10-20, U1). */}
         <SendingStatusBar surface="emails" className="shrink-0" />
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <Mail className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Emails</h1>
-          <div className="flex-1" />
+        <ListPageHeader icon={Mail} title="Emails" accent={accent}>
           <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs" onClick={() => setComposeOpen(true)}>
             <Bot className="size-3.5" /> AI compose
           </Button>
@@ -429,140 +435,110 @@ export default function EmailsV2() {
               <Send className="size-3.5" /> Send approved
             </ConfirmButton>
           )}
-          <Select value={direction} onValueChange={(v) => setFilter(() => setDirection(v))}>
-            <SelectTrigger className="h-7 w-[120px] text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent>{DIRECTIONS.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent>
-          </Select>
-          <Select value={status} onValueChange={(v) => setFilter(() => setStatus(v))}>
-            <SelectTrigger className="h-7 w-[150px] text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent>{STATUSES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent>
-          </Select>
-        </div>
+        </ListPageHeader>
 
-        <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-5">
-          {/* AI auto-send control */}
-          <div className="rounded-lg border bg-card px-4 py-3 flex items-center gap-3 shadow-sm">
-            <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: s?.aiAutoSendEnabled ? "#7c3aed1f" : "hsl(var(--muted))", color: s?.aiAutoSendEnabled ? "#7c3aed" : undefined }}>
-              {s?.aiAutoSendEnabled ? <Zap className="size-4" /> : <Bot className="size-4" />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium">Autonomous AI auto-send</div>
-              <div className="text-[12px] text-muted-foreground">
-                {/* What autoSendForAllWorkspaces does (audit 2026-10-20, O25): sequence
-                    drafts still awaiting review, scored by lead score or contact
-                    relationship strength; prospects have no score. */}
-                {s?.aiAutoSendEnabled
-                  ? `On — sequence drafts still awaiting review send on their own, inside the send window, when the recipient's score is at least ${s?.aiAutoSendScoreMin ?? 70} (a lead's score, or a contact's relationship strength). ${s?.aiAutoSendAllowUnscored ? "Recipients with no score, prospects among them, send too." : "Drafts to prospects have no score, so they wait for you."} Approving a draft takes it out of auto-send: it then goes when someone presses Send.`
-                  : "Off — no draft sends until someone presses Send."}
-              </div>
-            </div>
-            <Switch aria-label="AI auto-send" checked={!!s?.aiAutoSendEnabled} onCheckedChange={toggleAutoSend} disabled={updateSettings.isPending || !settings.data} />
-          </div>
-
-          {/* Stats — every one of them clickable into the matching filter. */}
-          {/* Sent, open, click and reply are the metrics module's numbers
-              (audit 2026-10-20, F44/O42): Email Analytics shows the same. */}
-          <div className="grid grid-cols-2 lg:grid-cols-7 gap-3">
-            <StatCard label="Sent" value={(st?.sent ?? 0).toLocaleString()} tone="good" sub="Every send path" onClick={() => setFilter(() => { setStatus("sent"); setDirection("outbound"); })} />
-            <StatCard label="Open rate" value={`${st?.openRate ?? 0}%`} sub="Of tracked sends" onClick={() => setFilter(() => { setStatus("engaged"); setDirection("outbound"); })} />
-            <StatCard label="Click rate" value={`${st?.clickRate ?? 0}%`} sub="Sequence & CRM email" />
-            <StatCard label="Reply rate" value={`${st?.draftReplyRate ?? 0}%`} sub={`Sequence & CRM · Revenue Engine ${st?.campaignReplyRate ?? 0}% of people`} />
-            <StatCard label="Needs review" value={st?.awaiting ?? 0} tone={st?.awaiting ? "warn" : undefined} onClick={() => setFilter(() => setStatus("awaiting"))} />
-            <StatCard label="Scheduled" value={(st?.scheduled ?? 0).toLocaleString()} onClick={() => setFilter(() => setStatus("scheduled"))} />
-            <StatCard label="Failed / bounced" value={(st?.failed ?? 0) + (st?.bounced ?? 0)} tone={(st?.failed ?? 0) + (st?.bounced ?? 0) ? "danger" : undefined} onClick={() => setFilter(() => setStatus("failed"))} />
-          </div>
-
-          {/* Approve all — the Emails page is where the rail's AI Pipeline and
-              Email Drafts links land, so the queue-wide approval lives here too.
-              Server-scoped: the feed is paged with no total, so the button
-              cannot honestly count from the rows on screen. */}
-          {status === "awaiting" && awaitingScoped > 0 && (
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2">
-              <span className="text-xs text-muted-foreground">
-                {awaitingScoped} email{awaitingScoped === 1 ? "" : "s"} awaiting review{approveAllSource !== "all" ? ` — showing ${approveAllSource === "ai_draft" ? "AI Pipeline" : "sequence"} drafts` : ""}.
-              </span>
-              <ConfirmButton size="sm" variant="outline" destructive={false} className="h-7 gap-1.5" disabled={approveAll.isPending}
-                title={`Approve all ${approveAllSource === "ai_draft" ? "AI Pipeline" : approveAllSource === "sequence" ? "sequence" : "awaiting"} drafts?`}
-                count={{ n: awaitingScoped, one: "draft" }}
-                description={`Every draft still waiting for review in this workspace is marked approved — not only the rows on this page. This step emails nobody, and auto-send does not pick up approved drafts: each goes when someone presses its Send${isAdmin ? " or Send approved" : " (or an admin presses Send approved)"}.`}
-                confirmLabel="Approve all" onConfirm={() => approveAll.mutate({ source: approveAllSource })}>
-                <Check className="size-3.5 text-emerald-500" /> Approve all
-              </ConfirmButton>
-            </div>
+        <div className="flex flex-1 min-h-0">
+          {/* The filters are query input on the server, never a filter over the rows already read. */}
+          {(phone || !hideFilters) && (
+            <FilterRail open={filtersSheet} onOpenChange={setFiltersSheet} activeCount={activeCount} onClearAll={clearAll}>
+              <FilterGroup id="direction" label="Direction" icon={ArrowLeftRight} count={direction !== "all" ? 1 : 0} open={openGroups.has("direction")} onToggle={toggleGroup}>
+                <ChoiceRows value={direction} options={DIRECTIONS.map((t) => [t.value, t.label] as const)} onChange={(v) => setFilter(() => setDirection(v))} />
+              </FilterGroup>
+              <FilterGroup id="status" label="Status" icon={Activity} count={status !== "all" ? 1 : 0} open={openGroups.has("status")} onToggle={toggleGroup}>
+                <ChoiceRows value={status} options={STATUSES.map((t) => [t.value, t.label] as const)} onChange={(v) => setFilter(() => setStatus(v))} />
+              </FilterGroup>
+              <FilterGroup id="source" label="Source" icon={Layers} count={source !== "all" ? 1 : 0} open={openGroups.has("source")} onToggle={toggleGroup}>
+                <CheckRow checked={source === "all"} onChange={() => setFilter(() => setSource("all"))} label="Everything" />
+                {EMAIL_SOURCES.filter((src) => (sourceCounts.get(src.id) ?? 0) > 0 || source === src.id).map((src) => (
+                  <CheckRow key={src.id} checked={source === src.id} onChange={() => setFilter(() => setSource(source === src.id ? "all" : src.id))} label={src.label} hint={(sourceCounts.get(src.id) ?? 0).toLocaleString()} />
+                ))}
+              </FilterGroup>
+              {sequenceFilter ? (
+                <FilterGroup id="sequence" label="Sequence" icon={ListOrdered} count={1} open onToggle={() => setFilter(() => setSequenceFilter(null))}>
+                  {/* One sequence's mail, from the banner on its page (audit 2026-10-20, U15). */}
+                  <CheckRow checked onChange={() => setFilter(() => setSequenceFilter(null))} label={(filteredSeq.data as { name?: string } | undefined)?.name ?? `Sequence #${sequenceFilter}`} />
+                </FilterGroup>
+              ) : null}
+            </FilterRail>
           )}
 
-          {/* Source chips + search. Both are server-side query input. */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setFilter(() => setSource("all"))}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2.5 h-7 text-[11px] font-medium transition-colors",
-                source === "all" ? "border-primary/50 bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground",
-              )}
-            >
-              Everything
-            </button>
-            {EMAIL_SOURCES.filter((src) => (sourceCounts.get(src.id) ?? 0) > 0).map((src) => {
-              const Icon = SOURCE_ICON[src.id] ?? Mail;
-              const active = source === src.id;
-              return (
-                <button
-                  key={src.id}
-                  type="button"
-                  title={src.hint}
-                  onClick={() => setFilter(() => setSource(active ? "all" : src.id))}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 h-7 text-[11px] font-medium transition-colors",
-                    active ? "border-primary/50 bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground hover:border-primary/30",
-                  )}
-                >
-                  <Icon className="size-3" />
-                  {src.label}
-                  <span className="tabular-nums opacity-70">{(sourceCounts.get(src.id) ?? 0).toLocaleString()}</span>
-                </button>
-              );
-            })}
-            {sequenceFilter ? (
-              <span className="inline-flex items-center gap-1 rounded-full border bg-card px-2.5 py-1 text-[11.5px] font-medium">
-                <ListOrdered className="size-3" />
-                {(filteredSeq.data as { name?: string } | undefined)?.name ?? `Sequence #${sequenceFilter}`}
-                <button type="button" aria-label="Show every sequence's mail" className="ml-0.5 rounded p-0.5 text-muted-foreground hover:text-foreground" onClick={() => setFilter(() => setSequenceFilter(null))}>
-                  <X className="size-3" />
-                </button>
-              </span>
-            ) : null}
-            <div className="flex-1 min-w-[140px]" />
-            <div className="relative w-full sm:w-72">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
-              <Input aria-label="Search emails"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search subject, recipient or body…"
-                className="h-8 pl-8 text-xs"
-              />
-            </div>
-          </div>
+          <section className={LIST_SECTION}>
+            <ListToolbar
+              phone={phone}
+              filtersHidden={hideFilters}
+              onFilters={() => (phone ? setFiltersSheet(true) : setHideFilters((v) => !v))}
+              activeCount={activeCount}
+              search={search}
+              onSearch={setSearch}
+              searchLabel="Search emails"
+            />
 
-          {/* The log */}
-          <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
-            {feed.isLoading ? (
-              <div className="p-3 space-y-2">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-12 rounded bg-muted/50 animate-pulse" />)}</div>
-            ) : feed.error ? (
-              <div className="text-center py-12 px-4">
-                <p className="text-sm text-muted-foreground">Couldn’t load emails. {feed.error.message}</p>
-                <Button variant="outline" size="sm" className="mt-3" onClick={() => feed.refetch()}>Retry</Button>
+            <div className={LIST_BODY}>
+              <div className="p-4 space-y-4 border-b border-border">
+              {/* AI auto-send control */}
+              <div className="rounded-lg border bg-card px-4 py-3 flex items-center gap-3 shadow-sm">
+                <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: s?.aiAutoSendEnabled ? "#7c3aed1f" : "hsl(var(--muted))", color: s?.aiAutoSendEnabled ? "#7c3aed" : undefined }}>
+                  {s?.aiAutoSendEnabled ? <Zap className="size-4" /> : <Bot className="size-4" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-medium">Autonomous AI auto-send</div>
+                  <div className="text-[12px] text-muted-foreground">
+                    {/* What autoSendForAllWorkspaces does (audit 2026-10-20, O25): sequence
+                        drafts still awaiting review, scored by lead score or contact
+                        relationship strength; prospects have no score. */}
+                    {s?.aiAutoSendEnabled
+                      ? `On — sequence drafts still awaiting review send on their own, inside the send window, when the recipient's score is at least ${s?.aiAutoSendScoreMin ?? 70} (a lead's score, or a contact's relationship strength). ${s?.aiAutoSendAllowUnscored ? "Recipients with no score, prospects among them, send too." : "Drafts to prospects have no score, so they wait for you."} Approving a draft takes it out of auto-send: it then goes when someone presses Send.`
+                      : "Off — no draft sends until someone presses Send."}
+                  </div>
+                </div>
+                <Switch aria-label="AI auto-send" checked={!!s?.aiAutoSendEnabled} onCheckedChange={toggleAutoSend} disabled={updateSettings.isPending || !settings.data} />
               </div>
-            ) : rows.length === 0 ? (
-              <div className="text-center py-14 px-4">
-                <Mail className="size-8 mx-auto text-muted-foreground opacity-50 mb-2" />
-                <div className="text-sm font-medium">No emails here</div>
-                <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-                  Campaign steps, sequence steps, CRM sends, Inbox mail, proposals, system notifications and inbound
-                  replies all appear in this log. Try clearing the filters.
-                </p>
+
+              {/* Stats — every one of them clickable into the matching filter. */}
+              {/* Sent, open, click and reply are the metrics module's numbers
+                  (audit 2026-10-20, F44/O42): Email Analytics shows the same. */}
+              <div className="grid grid-cols-2 lg:grid-cols-7 gap-3">
+                <StatCard label="Sent" value={(st?.sent ?? 0).toLocaleString()} tone="good" sub="Every send path" onClick={() => setFilter(() => { setStatus("sent"); setDirection("outbound"); })} />
+                <StatCard label="Open rate" value={`${st?.openRate ?? 0}%`} sub="Of tracked sends" onClick={() => setFilter(() => { setStatus("engaged"); setDirection("outbound"); })} />
+                <StatCard label="Click rate" value={`${st?.clickRate ?? 0}%`} sub="Sequence & CRM email" />
+                <StatCard label="Reply rate" value={`${st?.draftReplyRate ?? 0}%`} sub={`Sequence & CRM · Revenue Engine ${st?.campaignReplyRate ?? 0}% of people`} />
+                <StatCard label="Needs review" value={st?.awaiting ?? 0} tone={st?.awaiting ? "warn" : undefined} onClick={() => setFilter(() => setStatus("awaiting"))} />
+                <StatCard label="Scheduled" value={(st?.scheduled ?? 0).toLocaleString()} onClick={() => setFilter(() => setStatus("scheduled"))} />
+                <StatCard label="Failed / bounced" value={(st?.failed ?? 0) + (st?.bounced ?? 0)} tone={(st?.failed ?? 0) + (st?.bounced ?? 0) ? "danger" : undefined} onClick={() => setFilter(() => setStatus("failed"))} />
               </div>
-            ) : (
+
+              {/* Approve all — the Emails page is where the rail's AI Pipeline and
+                  Email Drafts links land, so the queue-wide approval lives here too.
+                  Server-scoped: the feed is paged with no total, so the button
+                  cannot honestly count from the rows on screen. */}
+              {status === "awaiting" && awaitingScoped > 0 && (
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2">
+                  <span className="text-xs text-muted-foreground">
+                    {awaitingScoped} email{awaitingScoped === 1 ? "" : "s"} awaiting review{approveAllSource !== "all" ? ` — showing ${approveAllSource === "ai_draft" ? "AI Pipeline" : "sequence"} drafts` : ""}.
+                  </span>
+                  <ConfirmButton size="sm" variant="outline" destructive={false} className="h-7 gap-1.5" disabled={approveAll.isPending}
+                    title={`Approve all ${approveAllSource === "ai_draft" ? "AI Pipeline" : approveAllSource === "sequence" ? "sequence" : "awaiting"} drafts?`}
+                    count={{ n: awaitingScoped, one: "draft" }}
+                    description={`Every draft still waiting for review in this workspace is marked approved — not only the rows on this page. This step emails nobody, and auto-send does not pick up approved drafts: each goes when someone presses its Send${isAdmin ? " or Send approved" : " (or an admin presses Send approved)"}.`}
+                    confirmLabel="Approve all" onConfirm={() => approveAll.mutate({ source: approveAllSource })}>
+                    <Check className="size-3.5 text-emerald-500" /> Approve all
+                  </ConfirmButton>
+                </div>
+              )}
+              </div>
+              {feed.isLoading ? (
+                <ListLoading />
+              ) : feed.error ? (
+                <ListError noun="emails" message={feed.error.message} onRetry={() => feed.refetch()} />
+              ) : rows.length === 0 ? (
+                <ListEmpty
+                  icon={Mail}
+                  title="No emails here"
+                  body="Campaign steps, sequence steps, CRM sends, Inbox mail, proposals, system notifications and inbound replies all appear in this log. Try clearing the filters."
+                >
+                  {activeCount > 0 && <Button variant="outline" size="sm" className="mt-3" onClick={clearAll}>Clear filters</Button>}
+                </ListEmpty>
+              ) : (
               rows.map((row) => {
                 const Icon = SOURCE_ICON[row.source] ?? Mail;
                 const pending = row.status === "pending_review" || row.status === "ai_pending_review";
@@ -629,22 +605,12 @@ export default function EmailsV2() {
                   </div>
                 );
               })
-            )}
-          </div>
-
-          {(page > 0 || feed.data?.hasMore) && (
-            <div className="flex items-center justify-between">
-              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
-                Previous
-              </Button>
-              <span className="text-[11px] text-muted-foreground">Page {page + 1}</span>
-              <Button variant="outline" size="sm" disabled={!feed.data?.hasMore} onClick={() => setPage((p) => p + 1)}>
-                Next
-              </Button>
+              )}
             </div>
-          )}
+            <ListPagerMore page={page + 1} hasMore={!!feed.data?.hasMore} shown={rows.length} onPage={(p) => setPage(p - 1)} />
+          </section>
         </div>
-      </div>
+      </ListPage>
 
       <EmailDetail row={selected} onClose={() => setSelected(null)} />
       <AiComposeDialog open={composeOpen} onClose={() => setComposeOpen(false)} />

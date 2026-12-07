@@ -11,13 +11,18 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
+import {
+  ListPage, ListPageHeader, ListViews, FilterRail, FilterGroup, CheckRow, ChoiceRows, ListToolbar,
+  ListLoading, ListError, ListEmpty, LIST_SECTION, LIST_BODY,
+} from "@/components/usip/ListKit";
+import { useIsMobile } from "@/hooks/useMobile";
+import { urlParam, useUrlState } from "@/lib/urlState";
 import { AiCallQueue } from "@/components/usip/calls/AiCallQueue";
 import { formatPhone } from "@shared/phoneFormat";
 import { agentNumbers } from "@shared/voiceCapacity";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import {
   Phone, Check, Link as LinkIcon, CalendarClock, AlertTriangle, PhoneOff,
@@ -201,10 +206,20 @@ function VoiceAgentsPanel({ accent }: { accent: string }) {
   );
 }
 
+/** The call queue's views (layout step 5, part 2): the human queue, what's done, and the AI's calls. */
+const CALL_VIEWS = ["queue", "completed", "ai"] as const;
+type CallView = (typeof CALL_VIEWS)[number];
+
+/** Due-date filter on the loaded queue. Overdue is "before now", which needs no day boundary. */
+const DUE_CHOICES = [["", "Any"], ["overdue", "Overdue"], ["scheduled", "Has a due date"], ["none", "No due date"]] as const;
+type DueFilter = (typeof DUE_CHOICES)[number][0];
+const PRIORITIES = ["urgent", "high", "normal", "low"] as const;
+
 export default function Calls() {
   const [, setLocation] = useLocation();
   const accent = useAccentColor();
   const utils = trpc.useUtils();
+  const phone = useIsMobile();
 
   // Call tasks only, filtered, ordered and bounded on the server (audit
   // 2026-10-20, O41): this read every task in the workspace to keep the call
@@ -220,25 +235,38 @@ export default function Calls() {
     onError: (e) => toast.error(e.message),
   });
 
+  const [view, setView] = useUrlState("view", urlParam.oneOf(CALL_VIEWS, "queue"));
+  const [due, setDue] = useUrlState("due", urlParam.oneOf(DUE_CHOICES.map(([v]) => v), "" as DueFilter));
+  const [priorities, setPriorities] = useUrlState("priority", urlParam.set());
+  const [hideFilters, setHideFilters] = useState(false);
+  const [filtersSheet, setFiltersSheet] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(["due", "priority"]));
+  const toggleGroup = (id: string) => setOpenGroups((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+
   const open = useMemo(() => (data ?? []) as Task[], [data]);
   const done = useMemo(() => (doneData ?? []) as Task[], [doneData]);
   // Open or in progress, as the Tasks page counts it.
   const openCount = counts?.open ?? open.length;
+  const completedCount = counts?.completed ?? done.length;
   const now = new Date().getTime();
 
-  // open queue sorted by due date (nulls last)
+  // open queue sorted by due date (nulls last), then the rail's filters
   const queue = [...open].sort((a, b) => {
     const ta = a.dueAt ? new Date(a.dueAt).getTime() : Infinity;
     const tb = b.dueAt ? new Date(b.dueAt).getTime() : Infinity;
     return ta - tb;
+  }).filter((t) => {
+    const at = t.dueAt ? new Date(t.dueAt).getTime() : null;
+    if (due === "overdue" && !(at != null && at < now)) return false;
+    if (due === "scheduled" && at == null) return false;
+    if (due === "none" && at != null) return false;
+    if (priorities.size && !priorities.has(t.priority ?? "normal")) return false;
+    return true;
   });
-
-  const stat = (label: string, value: number, tone?: "danger" | "warning") => (
-    <div className="rounded-lg border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${tone === "danger" ? "#e11d48" : tone === "warning" ? "#d97706" : accent}` }}>
-      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color: tone === "danger" ? "#e11d48" : tone === "warning" ? "#d97706" : accent }}>{value}</div>
-    </div>
-  );
+  const activeCount = (due ? 1 : 0) + priorities.size;
+  const clearAll = () => { setDue(""); setPriorities(new Set()); };
+  const togglePriority = (p: string) => setPriorities((s) => { const n = new Set(s); n.has(p) ? n.delete(p) : n.add(p); return n; });
+  const priorityCount = (p: string) => open.filter((t) => (t.priority ?? "normal") === p).length;
 
   const Row = ({ c }: { c: Task }) => {
     const href = recordHref(c);
@@ -248,6 +276,7 @@ export default function Calls() {
         <button
           onClick={() => setStatus.mutate({ id: c.id, status: c.status === "done" ? "open" : "done" })}
           title={c.status === "done" ? "Mark as open" : "Mark as done"}
+          aria-label={c.status === "done" ? `Mark ${c.title} as open` : `Mark ${c.title} as done`}
           className={cn("shrink-0 size-5 rounded-full border flex items-center justify-center transition-colors", c.status === "done" ? "text-white" : "hover:bg-muted")}
           style={c.status === "done" ? { backgroundColor: accent, borderColor: accent } : undefined}
         >
@@ -272,62 +301,97 @@ export default function Calls() {
 
   return (
     <Shell title="Calls">
-      <div data-tour-id="calls-list" className="flex flex-col h-full min-h-0">
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <Phone className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Calls</h1>
-          <div className="flex-1" />
+      <ListPage accent={accent} tourId="calls-list">
+        <ListPageHeader icon={Phone} title="Calls" accent={accent} purpose="Your call queue: call tasks from your records, soonest due first, and the AI calls waiting for approval.">
           <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => setLocation("/v2/people")}>Find someone to call</Button>
-        </div>
+        </ListPageHeader>
+        <ListViews<CallView>
+          label="Which calls"
+          accent={accent}
+          value={view}
+          onChange={setView}
+          views={[
+            { id: "queue", label: "Queue", count: openCount, hint: "Open call tasks, soonest due first" },
+            { id: "completed", label: "Completed", count: completedCount, hint: "Call tasks marked done" },
+            { id: "ai", label: "AI calls", hint: "AI calls to approve, and the voice agents' call log" },
+          ]}
+        />
 
-        <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-5">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {stat("Open calls", openCount)}
-            {stat("Due today", counts?.dueToday ?? 0, counts?.dueToday ? "warning" : undefined)}
-            {stat("Overdue", counts?.overdue ?? 0, counts?.overdue ? "danger" : undefined)}
-            {stat("Completed", counts?.completed ?? done.length)}
+        {view === "ai" ? (
+          <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-5" data-call-view="ai">
+            <AiCallQueue accent={accent} />
+            <VoiceAgentsPanel accent={accent} />
           </div>
-
-          <AiCallQueue accent={accent} />
-          <VoiceAgentsPanel accent={accent} />
-
-          <section>
-            <h2 className="text-sm font-semibold mb-2 flex items-center gap-2"><CalendarClock className="size-4" style={{ color: accent }} /> Call queue</h2>
-            <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
-              {isLoading ? (
-                <div className="p-3 space-y-2">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-10 rounded bg-muted/50 animate-pulse" />)}</div>
-              ) : error ? (
-                <div className="text-center py-12 px-4">
-                  <p className="text-sm text-muted-foreground">Couldn’t load calls. {error.message}</p>
-                  <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>Retry</Button>
-                </div>
-              ) : queue.length === 0 ? (
-                <div className="text-center py-14 px-4">
-                  <PhoneOff className="size-8 mx-auto text-muted-foreground opacity-50 mb-2" />
-                  <div className="text-sm font-medium">No calls scheduled</div>
-                  <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">Schedule a call task on a contact, lead or account and it'll show up here. Outcomes you log are saved to that record's timeline.</p>
-                  <Button size="sm" className="mt-3" onClick={() => setLocation("/v2/people")}>Go to People</Button>
-                </div>
-              ) : (
-                queue.map((c) => <Row key={c.id} c={c} />)
-              )}
-            </div>
-            {open.length >= CALL_QUEUE_LIMIT ? (
-              <p className="mt-2 text-[11px] text-muted-foreground">Showing the first {CALL_QUEUE_LIMIT} open calls, soonest due first.</p>
-            ) : null}
-          </section>
-
-          {done.length > 0 && (
-            <section>
-              <h2 className="text-sm font-semibold mb-2 flex items-center gap-2 text-muted-foreground"><Check className="size-4" /> Completed ({counts?.completed ?? done.length}{(counts?.completed ?? 0) > done.length ? `, latest ${done.length}` : ""})</h2>
-              <div className="rounded-xl border bg-card overflow-hidden shadow-sm opacity-80">
+        ) : view === "completed" ? (
+          <div className={LIST_BODY} data-call-view="completed">
+            {done.length === 0 ? (
+              <ListEmpty icon={Check} title="No completed calls yet" body="Calls you mark done in the queue are listed here." />
+            ) : (
+              <>
                 {done.map((c) => <Row key={c.id} c={c} />)}
+                {completedCount > done.length ? (
+                  <p className="px-3 py-2 text-[11px] text-muted-foreground">The latest {done.length} of {completedCount.toLocaleString()} completed calls.</p>
+                ) : null}
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-1 min-h-0" data-call-view="queue">
+            {(phone || !hideFilters) && (
+              <FilterRail
+                open={filtersSheet}
+                onOpenChange={setFiltersSheet}
+                accent={accent}
+                activeCount={activeCount}
+                onClearAll={clearAll}
+                stats={[
+                  { label: "Open", value: openCount },
+                  { label: "Due today", value: counts?.dueToday ?? 0 },
+                  { label: "Overdue", value: counts?.overdue ?? 0 },
+                  { label: "Completed", value: completedCount },
+                ]}
+              >
+                <FilterGroup id="due" label="Due" icon={CalendarClock} count={due ? 1 : 0} open={openGroups.has("due")} onToggle={toggleGroup}>
+                  <ChoiceRows value={due} options={DUE_CHOICES} onChange={setDue} />
+                </FilterGroup>
+                <FilterGroup id="priority" label="Priority" icon={AlertTriangle} count={priorities.size} open={openGroups.has("priority")} onToggle={toggleGroup}>
+                  {PRIORITIES.map((p) => (
+                    <CheckRow key={p} checked={priorities.has(p)} onChange={() => togglePriority(p)} label={p[0].toUpperCase() + p.slice(1)} hint={String(priorityCount(p))} />
+                  ))}
+                </FilterGroup>
+              </FilterRail>
+            )}
+            <section className={LIST_SECTION}>
+              <ListToolbar
+                phone={phone}
+                filtersHidden={hideFilters}
+                onFilters={() => (phone ? setFiltersSheet(true) : setHideFilters((v) => !v))}
+                activeCount={activeCount}
+              />
+              <div className={LIST_BODY}>
+                {isLoading ? (
+                  <ListLoading />
+                ) : error ? (
+                  <ListError noun="calls" message={error.message} onRetry={() => refetch()} />
+                ) : open.length === 0 ? (
+                  <ListEmpty icon={PhoneOff} title="No calls scheduled" body="Schedule a call task on a contact, lead or account and it'll show up here. Outcomes you log are saved to that record's timeline.">
+                    <Button size="sm" className="mt-3" onClick={() => setLocation("/v2/people")}>Go to People</Button>
+                  </ListEmpty>
+                ) : queue.length === 0 ? (
+                  <ListEmpty icon={PhoneOff} title="No calls match these filters">
+                    <Button variant="outline" size="sm" className="mt-3" onClick={clearAll}>Clear filters</Button>
+                  </ListEmpty>
+                ) : (
+                  queue.map((c) => <Row key={c.id} c={c} />)
+                )}
+                {open.length >= CALL_QUEUE_LIMIT ? (
+                  <p className="px-3 py-2 text-[11px] text-muted-foreground">Showing the first {CALL_QUEUE_LIMIT} open calls, soonest due first.</p>
+                ) : null}
               </div>
             </section>
-          )}
-        </div>
-      </div>
+          </div>
+        )}
+      </ListPage>
     </Shell>
   );
 }

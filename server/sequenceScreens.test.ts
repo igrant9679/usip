@@ -210,7 +210,8 @@ describe("the sequences list shows only controls that do something (O55)", () =>
       expect(src, dead).not.toContain(dead);
     }
     // What works stays.
-    for (const live of ['label="Owned by"', 'label="Status"', 'aria-label="Search sequences"', "Sort by"]) expect(src, live).toContain(live);
+    // The search box is the list kit's toolbar's, labelled with searchLabel (layout step 5 part 2).
+    for (const live of ['label="Owned by"', 'label="Status"', 'searchLabel="Search sequences"', "Sort by"]) expect(src, live).toContain(live);
   });
 });
 

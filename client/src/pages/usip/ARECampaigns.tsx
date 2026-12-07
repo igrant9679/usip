@@ -1,7 +1,7 @@
 /**
  * ARE Campaigns — list and create autonomous prospecting campaigns
  */
-import { Shell, PageHeader } from "@/components/usip/Shell";
+import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { OutreachExplainer } from "@/components/usip/OutreachExplainer";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +33,7 @@ import {
   X,
   Zap,
   Megaphone,
+  Activity,
   Sparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -50,8 +51,18 @@ import { EMPLOYEE_BANDS, employeeRangeOf, personaToTargeting, wizardDefaults, ty
 import { AreSubNav } from "@/components/usip/are/AreSubNav";
 import { areAutonomyLabel, areStatusLabel } from "@shared/areCampaignLabels";
 import { invalidateCampaignReads } from "@/lib/entityCache";
+import { pressable } from "@/lib/pressable";
+import { useIsMobile } from "@/hooks/useMobile";
+import {
+  ChoiceRows, FilterGroup, FilterRail, LIST_BODY, LIST_ROW, LIST_SECTION, LIST_TD, LIST_TH,
+  ListEmpty, ListHead, ListLoading, ListPage, ListPageHeader, ListPager, ListTable, ListToolbar, ListViews,
+} from "@/components/usip/ListKit";
 
 const CAMPAIGN_PAGE = 50;
+
+/** The status filter on the list (layout step 5): are.campaigns.list takes one status. */
+type CampaignStatusFilter = "" | "draft" | "active" | "paused" | "completed";
+const CAMPAIGN_STATUS_CHOICES = [["", "Any status"], ["active", "Active"], ["paused", "Paused"], ["draft", "Draft"], ["completed", "Completed"]] as const;
 
 const STATUS_COLOR: Record<string, string> = {
   draft: "#94A3B8",
@@ -177,12 +188,19 @@ export default function ARECampaigns() {
   const [listPage, setListPage] = useState(1);
   // Archived campaigns (F15) have their own view; the list shows the rest.
   const [showArchived, setShowArchived] = useState(false);
-  useEffect(() => setListPage(1), [showArchived]);
-  const { data: campaigns, isLoading } = trpc.are.campaigns.list.useQuery(
-    { limit: CAMPAIGN_PAGE, offset: (listPage - 1) * CAMPAIGN_PAGE, archived: showArchived },
+  // Layout step 5 (2026-12-06): the list template's filter column and views.
+  const accent = useAccentColor();
+  const phone = useIsMobile();
+  const [hideFilters, setHideFilters] = useState(false);
+  const [filtersSheet, setFiltersSheet] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<CampaignStatusFilter>("");
+  const [statusOpen, setStatusOpen] = useState(true);
+  useEffect(() => setListPage(1), [showArchived, statusFilter]);
+  const { data: campaigns, isLoading, isPlaceholderData } = trpc.are.campaigns.list.useQuery(
+    { limit: CAMPAIGN_PAGE, offset: (listPage - 1) * CAMPAIGN_PAGE, archived: showArchived, ...(statusFilter ? { status: statusFilter } : {}) },
     { placeholderData: (prev) => prev },
   );
-  const { data: campaignCount } = trpc.are.campaigns.count.useQuery({ archived: showArchived });
+  const { data: campaignCount } = trpc.are.campaigns.count.useQuery({ archived: showArchived, ...(statusFilter ? { status: statusFilter } : {}) });
   const listPages = Math.max(1, Math.ceil((campaignCount?.total ?? 0) / CAMPAIGN_PAGE));
   // ?new=1 (the hub's New Campaign, A76) opens the wizard, once.
   const [showCreate, setShowCreate] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("new") === "1");
@@ -411,65 +429,97 @@ export default function ARECampaigns() {
 
   return (
     <Shell title="Campaigns">
-      <PageHeader
-        title="Campaigns" pageKey="are-campaigns"
-        description="Create and manage autonomous outbound campaigns that source, score, and sequence prospects. The AI handles enrichment, copywriting, and send scheduling end-to-end."
-      
-        icon={<Megaphone className="size-5" />}
-      >
-        <Button onClick={() => setShowCreate(true)} className="gap-2">
-          <Plus className="size-4" /> New Campaign
-        </Button>
-      </PageHeader>
-      <AreSubNav />
-      {/* What is holding sends right now, if anything (audit 2026-10-20, U1). */}
-      <SendingStatusBar surface="are" />
-
-      <div className="p-4 md:p-6 space-y-4 max-w-5xl">
-        {/* Which is which: sequences vs campaigns vs a campaign's sequences (owner ask 2026-09-04). */}
-        <OutreachExplainer current="campaigns" />
-        <div className="flex items-center gap-1" role="group" aria-label="Which campaigns">
-          <Button size="sm" variant={showArchived ? "outline" : "default"} className="h-7 text-xs" aria-pressed={!showArchived} onClick={() => setShowArchived(false)}>Campaigns</Button>
-          <Button size="sm" variant={showArchived ? "default" : "outline"} className="h-7 text-xs gap-1" aria-pressed={showArchived} onClick={() => setShowArchived(true)}>
-            <Archive className="size-3" /> Archived
+      <ListPage accent={accent}>
+        <ListPageHeader
+          icon={Megaphone}
+          title="Campaigns"
+          accent={accent}
+          pageKey="are-campaigns"
+          purpose="Create and manage autonomous outbound campaigns that source, score, and sequence prospects. The AI handles enrichment, copywriting, and send scheduling end-to-end."
+        >
+          <Button size="sm" onClick={() => setShowCreate(true)} className="h-7 gap-1.5">
+            <Plus className="size-3.5" /> New Campaign
           </Button>
-        </div>
-        {/* Campaign list */}
-        {isLoading ? (
-          <div className="flex items-center gap-2 text-muted-foreground py-12 justify-center">
-            <Loader2 className="size-5 animate-spin" /> Loading campaigns…
-          </div>
-        ) : !campaigns || campaigns.length === 0 ? (
-          showArchived ? (
-          <div className="rounded-xl border border-dashed p-12 text-center">
-            <Archive className="size-10 text-muted-foreground/40 mx-auto mb-3" />
-            <p className="text-sm text-muted-foreground">No archived campaigns. Archive one from its row or its page to put it away without deleting it.</p>
-          </div>
-          ) : (
-          <div className="rounded-xl border border-dashed p-12 text-center">
-            <Bot className="size-10 text-muted-foreground/40 mx-auto mb-3" />
-            <p className="text-sm text-muted-foreground mb-4">No campaigns yet. Create your first autonomous prospecting campaign.</p>
-            <Button onClick={() => setShowCreate(true)} className="gap-2">
-              <Plus className="size-4" /> Create Campaign
-            </Button>
-          </div>
-          )
-        ) : (
-          <div className="space-y-2">
-            {campaigns.map((c) => (
-              <div key={c.id} className="rounded-xl border bg-card p-4 flex items-center gap-4 hover:bg-muted/30 transition-colors">
-                <div className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: STATUS_COLOR[c.status] ?? "#94A3B8" }} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-                    <span className="text-sm font-medium text-foreground truncate">{c.name}</span>
-                    <Badge variant="outline" className="text-[10px]">{areStatusLabel(c.status)}</Badge>
-                    <Badge variant="secondary" className="text-[10px]">{areAutonomyLabel(c.autonomyMode)}</Badge>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {c.prospectsDiscovered} discovered · {c.prospectsEnriched} enriched · {c.prospectsContacted} contacted · {c.prospectsReplied} replied · {c.meetingsBooked} meetings
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
+        </ListPageHeader>
+        <AreSubNav />
+        {/* What is holding sends right now, if anything (audit 2026-10-20, U1). */}
+        <SendingStatusBar surface="are" />
+        {/* Which is which: sequences vs campaigns vs a campaign's sequences (owner ask 2026-09-04). */}
+        <div className="shrink-0 px-4 py-3"><OutreachExplainer current="campaigns" /></div>
+        {/* Archived campaigns (F15) have their own view. */}
+        <ListViews
+          label="Which campaigns"
+          accent={accent}
+          value={showArchived ? "archived" : "campaigns"}
+          onChange={(v) => setShowArchived(v === "archived")}
+          views={[
+            { id: "campaigns", label: "Campaigns", hint: "Every campaign that is not archived", count: showArchived ? undefined : campaignCount?.total },
+            { id: "archived", label: "Archived", hint: "Campaigns put away without deleting them", count: showArchived ? campaignCount?.total : undefined },
+          ]}
+        />
+
+        <div className="flex flex-1 min-h-0">
+          {(phone || !hideFilters) && (
+            <FilterRail open={filtersSheet} onOpenChange={setFiltersSheet} activeCount={statusFilter ? 1 : 0} onClearAll={() => setStatusFilter("")}>
+              <FilterGroup id="status" label="Status" icon={Activity} count={statusFilter ? 1 : 0} open={statusOpen} onToggle={() => setStatusOpen((o) => !o)}>
+                <ChoiceRows value={statusFilter} options={CAMPAIGN_STATUS_CHOICES} onChange={setStatusFilter} />
+              </FilterGroup>
+            </FilterRail>
+          )}
+
+          <section className={LIST_SECTION}>
+            <ListToolbar
+              phone={phone}
+              filtersHidden={hideFilters}
+              onFilters={() => (phone ? setFiltersSheet(true) : setHideFilters((v) => !v))}
+              activeCount={statusFilter ? 1 : 0}
+            />
+            <div className={LIST_BODY}>
+              {isLoading ? (
+                <ListLoading />
+              ) : !campaigns || campaigns.length === 0 ? (
+                statusFilter ? (
+                  <ListEmpty icon={Megaphone} title="No campaigns match this filter" body="Try another status.">
+                    <Button variant="outline" size="sm" className="mt-3" onClick={() => setStatusFilter("")}>Clear filter</Button>
+                  </ListEmpty>
+                ) : showArchived ? (
+                  <ListEmpty icon={Archive} title="No archived campaigns" body="Archive one from its row or its page to put it away without deleting it." />
+                ) : (
+                  <ListEmpty icon={Bot} title="No campaigns yet" body="Create your first autonomous prospecting campaign.">
+                    <Button onClick={() => setShowCreate(true)} size="sm" className="mt-3 gap-1.5">
+                      <Plus className="size-4" /> Create Campaign
+                    </Button>
+                  </ListEmpty>
+                )
+              ) : (
+                <ListTable busy={isPlaceholderData}>
+                  <ListHead>
+                    <th className={`${LIST_TH} pl-3`}>Campaign</th>
+                    <th className={`${LIST_TH} text-right`}>Discovered</th>
+                    <th className={`${LIST_TH} text-right`}>Enriched</th>
+                    <th className={`${LIST_TH} text-right`}>Contacted</th>
+                    <th className={`${LIST_TH} text-right`}>Replied</th>
+                    <th className={`${LIST_TH} text-right`}>Meetings</th>
+                    <th className={`${LIST_TH} text-right`}>Actions</th>
+                  </ListHead>
+                  <tbody>
+                    {campaigns.map((c) => (
+                      <tr key={c.id} className={LIST_ROW} {...pressable(() => navigate(`/are/campaigns/${c.id}`), { row: true })}>
+                        <td className="px-3 py-1.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: STATUS_COLOR[c.status] ?? "#94A3B8" }} />
+                            <span className="font-medium text-foreground truncate max-w-[260px]" title={c.name}>{c.name}</span>
+                            <Badge variant="outline" className="text-[10px]">{areStatusLabel(c.status)}</Badge>
+                            <Badge variant="secondary" className="text-[10px]">{areAutonomyLabel(c.autonomyMode)}</Badge>
+                          </div>
+                        </td>
+                        <td className={`${LIST_TD} text-right tabular-nums`}>{c.prospectsDiscovered}</td>
+                        <td className={`${LIST_TD} text-right tabular-nums`}>{c.prospectsEnriched}</td>
+                        <td className={`${LIST_TD} text-right tabular-nums`}>{c.prospectsContacted}</td>
+                        <td className={`${LIST_TD} text-right tabular-nums`}>{c.prospectsReplied}</td>
+                        <td className={`${LIST_TD} text-right tabular-nums`}>{c.meetingsBooked}</td>
+                        <td className={`${LIST_TD} text-right`} onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-end gap-1 shrink-0">
                   {c.status === "active" ? (
                     <Button
                       size="sm"
@@ -536,20 +586,17 @@ export default function ARECampaigns() {
                     </Button>
                   </Link>
                 </div>
-              </div>
-            ))}
-            {listPages > 1 && (
-              <div className="flex items-center justify-between pt-2 text-xs text-muted-foreground">
-                <span>{campaignCount?.total ?? 0} campaigns · page {listPage} of {listPages}</span>
-                <div className="flex gap-1">
-                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={listPage <= 1} onClick={() => setListPage((n) => n - 1)}>Previous</Button>
-                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={listPage >= listPages} onClick={() => setListPage((n) => n + 1)}>Next</Button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </ListTable>
+              )}
+            </div>
+            <ListPager page={listPage} totalPages={listPages} perPage={CAMPAIGN_PAGE} shown={campaigns?.length ?? 0} total={campaignCount?.total ?? 0} onPage={setListPage} />
+          </section>
+        </div>
+      </ListPage>
 
       {/* Create Campaign — multi-step wizard */}
       <Dialog open={showCreate} onOpenChange={setShowCreate}>

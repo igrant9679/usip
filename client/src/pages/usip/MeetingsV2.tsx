@@ -17,6 +17,8 @@ import { forbiddenMessage } from "@/lib/forbidden";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { ListPage, ListPageHeader, ListViews, ListEmpty } from "@/components/usip/ListKit";
+import { urlParam, useUrlState } from "@/lib/urlState";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
@@ -43,6 +45,9 @@ import { invalidateMeetingReads } from "@/lib/entityCache";
 
 /** How many past meetings the page lists. */
 const PAST_SHOWN = 15;
+/** The list's views (layout step 5, part 2); "" opens Proposals when there are any, else Upcoming. */
+const MEETING_VIEWS = ["", "upcoming", "proposals", "past"] as const;
+type MeetingView = Exclude<(typeof MEETING_VIEWS)[number], "">;
 
 /** A member who can own a proposal, and the calendar its invite would send from. */
 type ProposalOwner = { userId: number; name: string; calendar: "teams" | "no_teams" | "none" };
@@ -318,6 +323,8 @@ export default function MeetingsV2() {
       .filter((m) => m.status === "completed" || m.status === "no_show" || m.status === "cancelled" || ((m.status === "scheduled" || m.status === "rescheduled") && m.scheduledAt && new Date(m.scheduledAt).getTime() < now - 3600_000))
       .slice(0, PAST_SHOWN),
     [meetings, now]);
+  const [viewPick, setView] = useUrlState("view", urlParam.oneOf(MEETING_VIEWS, ""));
+  const view: MeetingView = viewPick || (proposals.length > 0 ? "proposals" : "upcoming");
 
   const StatCard = ({ label, value, tone }: { label: string; value: number; tone?: "danger" | "ai" | "good" }) => {
     const color = tone === "danger" ? "#e11d48" : tone === "ai" ? "#7c3aed" : tone === "good" ? "#059669" : accent;
@@ -343,15 +350,10 @@ export default function MeetingsV2() {
 
   return (
     <Shell title="Meetings">
-      <div data-tour-id="meetings-list" className="flex flex-col h-full min-h-0">
+      <ListPage accent={accent} tourId="meetings-list">
         {/* What is holding sends right now, if anything (audit 2026-10-20, U1). */}
         <SendingStatusBar surface="meetings" className="shrink-0" />
-        {/* Header */}
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <CalendarClock className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Meetings</h1>
-          <div className="flex-1" />
+        <ListPageHeader icon={CalendarClock} title="Meetings" accent={accent} purpose="Meetings booked, proposed by the AI for your review, and held.">
           <div className="flex items-center gap-1.5">
             <Bot className="size-3.5 text-muted-foreground" />
             {/* Off, Approve or Autonomous (Autonomous restored 2026-09-24). */}
@@ -368,7 +370,18 @@ export default function MeetingsV2() {
             <Sparkles className="size-3.5" /> {generate.isPending || finding ? "Finding…" : "Find meetings with AI"}
           </Button>
           <Button size="sm" className="h-7 gap-1.5" onClick={() => setNewOpen(true)}><Plus className="size-3.5" /> New meeting</Button>
-        </div>
+        </ListPageHeader>
+        <ListViews<MeetingView>
+          label="Which meetings"
+          accent={accent}
+          value={view}
+          onChange={setView}
+          views={[
+            { id: "upcoming", label: "Upcoming", count: upcoming.length, hint: "Booked, and invites waiting for an answer" },
+            { id: "proposals", label: "Proposals", badge: proposals.length, hint: "Meetings the AI proposed, for you to review and send" },
+            { id: "past", label: "Past", hint: `Held, missed or cancelled: the latest ${PAST_SHOWN}` },
+          ]}
+        />
 
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-5">
           {/* Autopilot status strip */}
@@ -438,8 +451,13 @@ export default function MeetingsV2() {
           </div>
 
           {/* AI proposals to review */}
-          {proposals.length > 0 && (
-            <section>
+          {view === "proposals" && proposals.length === 0 && (
+            <ListEmpty icon={Sparkles} title="No proposals to review" body="When the autopilot or Find meetings with AI proposes a meeting, it waits here for you to approve and send.">
+              <Button size="sm" variant="outline" className="mt-3 gap-1.5" disabled={generate.isPending || finding} onClick={findMeetings}><Sparkles className="size-3.5" /> Find meetings with AI</Button>
+            </ListEmpty>
+          )}
+          {view === "proposals" && proposals.length > 0 && (
+            <section data-meeting-view="proposals">
               <div className="flex items-center justify-between mb-2 gap-2">
                 <h2 className="text-sm font-semibold flex items-center gap-2"><Sparkles className="size-4" style={{ color: "#7c3aed" }} /> AI meeting proposals ({proposals.length})</h2>
                 <ConfirmButton size="sm" variant="outline" destructive={false} className="h-7 gap-1.5" disabled={approveAllProposed.isPending || approveSend.isPending}
@@ -543,7 +561,8 @@ export default function MeetingsV2() {
           )}
 
           {/* Upcoming */}
-          <section>
+          {view === "upcoming" && (
+          <section data-meeting-view="upcoming">
             <h2 className="text-sm font-semibold mb-2 flex items-center gap-2"><CalendarCheck className="size-4" style={{ color: accent }} /> Upcoming</h2>
             <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
               {all.isLoading ? (
@@ -621,10 +640,14 @@ export default function MeetingsV2() {
               )}
             </div>
           </section>
+          )}
 
           {/* Past */}
-          {past.length > 0 && (
-            <section>
+          {view === "past" && past.length === 0 && (
+            <ListEmpty icon={CalendarX} title="No past meetings yet" body="Meetings that were held, missed or cancelled are listed here." />
+          )}
+          {view === "past" && past.length > 0 && (
+            <section data-meeting-view="past">
               <h2 className="text-sm font-semibold mb-2 flex items-center gap-2 text-muted-foreground"><CalendarX className="size-4" /> Past</h2>
               <div className="rounded-xl border bg-card overflow-hidden shadow-sm opacity-80">
                 {past.map((m) => (
@@ -638,7 +661,7 @@ export default function MeetingsV2() {
             </section>
           )}
         </div>
-      </div>
+      </ListPage>
 
       <NewMeetingDialog open={newOpen} onOpenChange={setNewOpen} onCreate={(v) => create.mutate(v)} pending={create.isPending} />
     </Shell>

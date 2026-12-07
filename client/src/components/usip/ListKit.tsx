@@ -11,6 +11,7 @@
  *
  *   <ListPage accent={accent}>
  *     <ListPageHeader icon={Users} title="People" accent={accent} purpose="…">buttons</ListPageHeader>
+ *     <ListViews …/>   (where the page has views: Saved | Net new, Campaigns | Archived)
  *     <div className="flex flex-1 min-h-0">
  *       <FilterRail …><FilterGroup …><CheckRow …/></FilterGroup></FilterRail>
  *       <section className={LIST_SECTION}>
@@ -33,6 +34,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { ResponsiveRail } from "@/components/usip/ResponsiveRail";
 import { pageRange } from "@/lib/listPaging";
+import { tabProps, tablistProps } from "@/lib/tabs";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 
@@ -89,6 +91,39 @@ export function ListPageHeader({ icon: Icon, title, accent, purpose, pageKey, pu
   );
 }
 
+/**
+ * The view switcher under the title row, People's Saved | Net new: one row
+ * of tabs, the chosen one in the accent with a rule under it, and a count
+ * beside a label when there is one. `badge` is a count that wants attention
+ * (waiting for review), drawn as a filled pill.
+ */
+export function ListViews<V extends string>({ label, views, value, onChange, accent }: {
+  label: string;
+  views: readonly { id: V; label: string; hint?: string; count?: number; badge?: number }[];
+  value: V;
+  onChange: (v: V) => void;
+  accent: string;
+}) {
+  return (
+    <div {...tablistProps(label)} className="shrink-0 border-b border-border px-4 flex items-center gap-1 bg-card/40 overflow-x-auto" data-list-views={label}>
+      {views.map((t) => (
+        <button {...tabProps(value === t.id)} key={t.id} type="button" title={t.hint} onClick={() => onChange(t.id)}
+          className={cn("relative px-3 py-2 text-[13px] whitespace-nowrap transition-colors", value === t.id ? "font-semibold" : "text-muted-foreground hover:text-foreground")}
+          style={value === t.id ? { color: accent } : undefined}>
+          <span className="inline-flex items-center gap-1.5">
+            {t.label}
+            {t.count != null && t.count > 0 && <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{t.count.toLocaleString()}</span>}
+            {t.badge != null && t.badge > 0 && (
+              <span className="text-[9px] font-semibold px-1 py-0.5 rounded-full text-white tabular-nums" style={{ backgroundColor: accent }}>{t.badge}</span>
+            )}
+          </span>
+          {value === t.id && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full" style={{ backgroundColor: accent }} />}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /* ─────────────────────────── filter rail ──────────────────────────────── */
 
 /**
@@ -108,7 +143,7 @@ export function FilterRail({ open, onOpenChange, stats, accent, activeCount, onC
   return (
     <ResponsiveRail title="Filters" open={open} onOpenChange={onOpenChange} className="w-72 shrink-0 border-r border-border flex-col min-h-0 bg-card/30">
       {stats && stats.length > 0 && (
-        <div className="grid gap-px bg-border/60 shrink-0" style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }} data-list-stats>
+        <div className="grid gap-px bg-border/60 shrink-0" style={{ gridTemplateColumns: `repeat(${stats.length <= 3 ? stats.length : 2}, minmax(0, 1fr))` }} data-list-stats>
           {stats.map((s) => (
             <div key={s.label} className="bg-card px-2 py-1.5 text-center" style={accent ? { backgroundImage: `linear-gradient(180deg, ${accent}1f, transparent)` } : undefined}>
               <div className="text-[13px] font-bold tabular-nums" style={{ color: accent ?? ACCENT }}>{s.value}</div>
@@ -261,9 +296,10 @@ export function ListToolbar({ phone, filtersHidden, onFilters, activeCount, sear
   filtersHidden: boolean;
   onFilters: () => void;
   activeCount: number;
-  search: string;
-  onSearch: (v: string) => void;
-  searchLabel: string;
+  /** Left out where the list has no search on the server. */
+  search?: string;
+  onSearch?: (v: string) => void;
+  searchLabel?: string;
   children?: ReactNode;
 }) {
   return (
@@ -271,11 +307,13 @@ export function ListToolbar({ phone, filtersHidden, onFilters, activeCount, sear
       <Button variant="ghost" size="sm" className="gap-1.5" onClick={onFilters}>
         <Filter className="size-4" /> {phone ? "Filters" : `${filtersHidden ? "Show" : "Hide"} filters`}{activeCount ? ` (${activeCount})` : ""}
       </Button>
-      <div className="flex items-center gap-2 px-2.5 h-7 rounded-md border bg-background text-sm min-w-0 flex-1 max-w-xs">
-        <Search className="size-4 text-muted-foreground shrink-0" />
-        <input aria-label={searchLabel} value={search} onChange={(e) => onSearch(e.target.value)} className="bg-transparent outline-none flex-1 min-w-0 text-[13px]" placeholder={searchLabel} />
-        {search && <button type="button" aria-label="Clear search" onClick={() => onSearch("")}><X className="size-3.5 text-muted-foreground" /></button>}
-      </div>
+      {onSearch && (
+        <div className="flex items-center gap-2 px-2.5 h-7 rounded-md border bg-background text-sm min-w-0 flex-1 max-w-xs">
+          <Search className="size-4 text-muted-foreground shrink-0" />
+          <input aria-label={searchLabel} value={search ?? ""} onChange={(e) => onSearch(e.target.value)} className="bg-transparent outline-none flex-1 min-w-0 text-[13px]" placeholder={searchLabel} />
+          {search && <button type="button" aria-label="Clear search" onClick={() => onSearch("")}><X className="size-3.5 text-muted-foreground" /></button>}
+        </div>
+      )}
       <div className="flex-1" />
       {children}
     </div>
@@ -374,12 +412,12 @@ export function ListTable({ busy, children }: { busy?: boolean; children: ReactN
   );
 }
 
-/** The sticky header row, with the tick-all box first. */
-export function ListHead({ allTicked, onTickAll, children }: { allTicked: boolean; onTickAll: () => void; children: ReactNode }) {
+/** The sticky header row, with the tick-all box first on a list whose rows can be ticked. */
+export function ListHead({ allTicked, onTickAll, children }: { allTicked?: boolean; onTickAll?: () => void; children: ReactNode }) {
   return (
     <thead className="sticky top-0 z-10 bg-card border-b border-border">
       <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-        <th className="w-10 px-3 py-1.5"><Checkbox aria-label="Select all on this page" checked={allTicked} onCheckedChange={onTickAll} className="size-3.5" /></th>
+        {onTickAll && <th className="w-10 px-3 py-1.5"><Checkbox aria-label="Select all on this page" checked={!!allTicked} onCheckedChange={onTickAll} className="size-3.5" /></th>}
         {children}
       </tr>
     </thead>
@@ -400,6 +438,27 @@ export function ListTickCell({ label, checked, onChange }: { label: string; chec
 }
 
 /* ─────────────────────────────── pager ────────────────────────────────── */
+
+/**
+ * For a list read a page at a time with no count (the email log): Prev ·
+ * Page N · Next, shown once there is more than one page.
+ */
+export function ListPagerMore({ page, hasMore, shown, onPage }: { page: number; hasMore: boolean; shown: number; onPage: (page: number) => void }) {
+  if (page <= 1 && !hasMore) return null;
+  return (
+    <div className="shrink-0 flex h-10 items-center justify-between border-t border-border bg-card/40 px-3 text-[12px]" data-list-pager>
+      <span className="text-muted-foreground tabular-nums">Page {page} · {shown} shown</span>
+      <div className="flex items-center gap-1">
+        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" disabled={page <= 1} onClick={() => onPage(Math.max(1, page - 1))}>
+          <ChevronLeft className="size-3.5" /> Prev
+        </Button>
+        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" disabled={!hasMore} onClick={() => onPage(page + 1)}>
+          Next <ChevronRight className="size-3.5" />
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 /** Count on the left, Prev · page / pages · Next on the right, stuck under the table. */
 export function ListPager({ page, totalPages, perPage, shown, total, onPage, note }: {
