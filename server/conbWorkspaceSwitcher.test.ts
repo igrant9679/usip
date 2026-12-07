@@ -74,7 +74,8 @@ describe("the tab names the workspace", () => {
     const src = read("client/src/lib/usePageTitle.ts");
     expect(src).toContain("const { current } = useWorkspace();");
     expect(src).toContain("document.title = pageTitleFor(title, workspaceName);");
-    expect(src).toContain("}, [title, workspaceName]);");
+    // `enabled` since 2026-12-07: a page inside another page's tab sets no title.
+    expect(src).toContain("}, [title, workspaceName, enabled]);");
   });
 });
 

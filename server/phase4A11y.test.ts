@@ -270,7 +270,8 @@ describe("public pages and the shell (L13, G70, X5.6)", () => {
     expect(app).toContain('<h1 className="text-3xl font-bold tracking-tight text-white">Velocity</h1>');
   });
   it("every app page's title is its Shell title", () => {
-    expect(read("client/src/components/usip/Shell.tsx")).toMatch(/export function Shell\(\{ children, title, actions \}[^\n]*\n  const \[location\] = useLocation\(\);\n  usePageTitle\(title\);/);
+    // Unless the page around it names the tab (ShellTitleOwnedContext, 2026-12-07).
+    expect(read("client/src/components/usip/Shell.tsx")).toMatch(/export function Shell\(\{ children, title, actions \}[^\n]*\n  const \[location\] = useLocation\(\);\n  const titleOwned = useContext\(ShellTitleOwnedContext\);\n  usePageTitle\(title, !titleOwned\);/);
   });
   it("the chat transcript is announced", () => {
     expect(read("client/src/pages/ChatPage.tsx")).toContain('role="log" aria-live="polite" aria-label="Conversation"');
