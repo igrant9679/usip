@@ -120,8 +120,9 @@ describe("the page (P91 mapping, P96)", () => {
     expect(page).toContain("A manager runs enrichment.");
   });
 
-  it("is reachable from Data enrichment and from the tool library", () => {
-    expect(read("client/src/pages/usip/DataEnrichment.tsx")).toContain('setLocation("/v2/data-enrichment/linkedin")}><Upload className="size-4 mr-2" /> Import LinkedIn URLs');
-    expect(read("client/src/lib/toolRegistry.ts")).toContain('{ href: "/v2/data-enrichment/linkedin", label: "LinkedIn enrichment import"');
+  it("is a tab of Data tools, reachable from its menu and listed on its card", () => {
+    // A page of its own until 2026-12-07; the tab of Data tools now.
+    expect(read("client/src/pages/usip/DataEnrichment.tsx")).toContain('setTab("LinkedIn import")}><Upload className="size-4 mr-2" /> Import LinkedIn URLs');
+    expect(read("client/src/lib/toolRegistry.ts")).toContain('{ href: "/v2/data-enrichment?tab=linkedin-import", label: "LinkedIn import", icon: Linkedin, group: "Find", tabOf: "/v2/data-enrichment"');
   });
 });

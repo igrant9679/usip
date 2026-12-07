@@ -140,7 +140,7 @@ describe("the empty state says what is checked, and the button goes to LinkedIn 
 
   it("the page's button opens LinkedIn enrichment, not prospect discovery", () => {
     const src = read("client/src/pages/usip/DataEnrichment.tsx");
-    expect(src).toContain('<JobChangeEmptyState accent={accent} onEnrich={() => setLocation("/v2/data-enrichment/linkedin")} />');
+    expect(src).toContain('<JobChangeEmptyState accent={accent} onEnrich={() => setTab("LinkedIn import")} />');
     expect(src).not.toContain("Velocity monitors your enriched prospects");
   });
 });

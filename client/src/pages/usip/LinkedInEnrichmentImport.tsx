@@ -1,5 +1,9 @@
 /**
- * LinkedIn Enrichment Import (/v2/data-enrichment/linkedin).
+ * LinkedIn import — the LinkedIn import tab of Data tools
+ * (/v2/data-enrichment?tab=linkedin-import). A page of its own at
+ * /v2/data-enrichment/linkedin until 2026-12-07; that address redirects to the
+ * tab with its ?batch=. Data tools draws the heading and the tabs, so this
+ * draws neither a back link nor a title.
  *
  * The batch-import workflow over the compliant Unipile enrichment backend:
  *   1. Integration-health banner gates the page (connect a LinkedIn account).
@@ -29,7 +33,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import {
   Link2, Upload, FileUp, Loader2, CheckCircle2, AlertTriangle, ArrowRight,
-  RefreshCw, Clock, Plug, ChevronLeft, Users,
+  RefreshCw, Clock, Plug, Users,
 } from "lucide-react";
 import {
   LINKEDIN_IMPORT_FIELDS, MAX_BATCH_ROWS, columnNames, columnSamples, findHeaderRow, guessMapping, mappingPreview, parseCsvRecords, rowsFromMapping,
@@ -333,19 +337,14 @@ export default function LinkedInEnrichmentImport() {
 
   return (
     <Shell title="LinkedIn enrichment">
-      <div className="max-w-4xl mx-auto w-full p-4 space-y-4">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" className="h-7 gap-1.5 -ml-2" onClick={() => setLocation("/v2/data-enrichment")}>
-            <ChevronLeft className="size-4" /> Data enrichment
-          </Button>
-        </div>
+      <div className="max-w-4xl mx-auto w-full space-y-4">
         <div>
-          <h1 className="text-[18px] font-semibold tracking-tight inline-flex items-center gap-2">
-            <Link2 className="size-4 text-sky-600" /> LinkedIn enrichment import
-          </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
+          <p className="text-sm text-muted-foreground inline-flex items-start gap-2">
+            <Link2 className="size-4 mt-0.5 shrink-0 text-sky-600" />
+            <span>
             Paste or upload LinkedIn profile URLs. Velocity retrieves permitted data through Unipile, matches each to a
             prospect, and checks daily for changes. No scraping — vendor API only.
+            </span>
           </p>
         </div>
 

@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { ANALYTICS_HOME, INBOUND_HOME, MEETINGS_HOME, MODULE_MOVES, moduleTabHref, movedModuleUrl, pickModuleTab } from "../client/src/lib/moduleRoutes";
+import { ANALYTICS_HOME, INBOUND_HOME, LISTS_HOME, MEETINGS_HOME, MODULE_MOVES, moduleTabHref, movedModuleUrl, pickModuleTab } from "../client/src/lib/moduleRoutes";
 import { CARD_TOOLS, PRIMARY_TOOLS, TOOLS, tabsOf } from "../client/src/lib/toolRegistry";
 import { PIPELINE_STRIP, STRIP_PAGES } from "../client/src/lib/pageStrips";
 import { navHelpFor } from "../client/src/lib/helpText";
@@ -45,9 +45,12 @@ describe("old addresses land on their tab, with what they carried", () => {
       [ANALYTICS_HOME]: tabsIn("AnalyticsHub.tsx").map(([id]) => id),
       [INBOUND_HOME]: tabsIn("InboundHub.tsx").map(([id]) => id),
       [MEETINGS_HOME]: tabsIn("MeetingsHub.tsx").map(([id]) => id),
+      // Lists joined on 2026-12-07 (Segments and Auto-enroll rules).
+      [LISTS_HOME]: tabsIn("ListsHub.tsx").map(([id]) => id),
     };
     expect(Object.keys(MODULE_MOVES).sort()).toEqual([
       "/are/performance", "/calendar", "/dashboards", "/email-analytics", "/leads", "/quota", "/reports",
+      "/segment-rules", "/segments",
       "/v2/chat", "/v2/forms", "/v2/landing-pages", "/v2/website-visitors",
     ]);
     for (const [from, to] of Object.entries(MODULE_MOVES)) {

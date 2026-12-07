@@ -42,16 +42,22 @@ function ModuleTabBar({ name, home, tabs, current }: { name: string; home: strin
   );
 }
 
-export function ModuleHub({ name, home, tabs }: { name: string; home: string; tabs: readonly ModuleTab[] }) {
+/**
+ * `tab` names the tab when the route cannot carry it as a :tab segment: Lists
+ * (2026-12-07) keeps /v2/lists/:id for a list's own page, so each of its tabs
+ * has a route of its own that says which tab it is.
+ */
+export function ModuleHub({ name, home, tabs, tab: fixedTab }: { name: string; home: string; tabs: readonly ModuleTab[]; tab?: string }) {
   const params = useParams<{ tab?: string }>();
+  const asked = fixedTab ?? params.tab;
   const [, navigate] = useLocation();
   const { current: currentWorkspace } = useWorkspace();
   const isAdmin = isAdminRole(currentWorkspace?.role);
-  const tab = pickModuleTab(tabs, params.tab, isAdmin);
+  const tab = pickModuleTab(tabs, asked, isAdmin);
   // A name that is no tab (or an admin tab asked for by a member) goes to the
   // module's own address, keeping the query string. Wait for the workspace
   // before judging, or an admin's link would bounce while their role loads.
-  const unknown = !tab && !!params.tab;
+  const unknown = !tab && !!asked;
   useEffect(() => {
     if (!unknown || !currentWorkspace) return;
     navigate(`${home}${window.location.search}`, { replace: true });

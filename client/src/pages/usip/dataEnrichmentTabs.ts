@@ -11,10 +11,18 @@
  * the default tab with the params ignored.
  */
 
+/**
+ * 2026-12-07 (owner: "combine tools and/or eliminate redundant functions"):
+ * the LinkedIn URL import, a card of its own on All tools at
+ * /v2/data-enrichment/linkedin, is a tab here; its old address redirects with
+ * its ?batch=. The CRM tab is gone: it only said that syncing with an outside
+ * CRM is not available and linked to Import contacts and the sweep, both
+ * already one click away. An old ?tab=crm opens the first tab.
+ */
 export const DATA_ENRICHMENT_TABS = [
   "Data health center",
   "Import contacts",
-  "CRM",
+  "LinkedIn import",
   "Job change alerts",
   "Form enrichment",
 ] as const;

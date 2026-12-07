@@ -46,10 +46,9 @@ const Companies = lazyChunk(() => import("@/pages/usip/Companies"));
 const CompanyProfile = lazyChunk(() => import("@/pages/usip/CompanyProfile"));
 const AIAssistant = lazyChunk(() => import("@/pages/usip/AIAssistant"));
 const Calls = lazyChunk(() => import("@/pages/usip/Calls"));
-const Lists = lazyChunk(() => import("@/pages/usip/Lists"));
+const ListsHub = lazyChunk(() => import("@/pages/usip/ListsHub"));
 const ListDetail = lazyChunk(() => import("@/pages/usip/ListDetail"));
 const DataEnrichment = lazyChunk(() => import("@/pages/usip/DataEnrichment"));
-const LinkedInEnrichmentImport = lazyChunk(() => import("@/pages/usip/LinkedInEnrichmentImport"));
 const SequencesV2 = lazyChunk(() => import("@/pages/usip/SequencesV2"));
 const SequenceEditor = lazyChunk(() => import("@/pages/usip/SequenceEditor"));
 const Home = lazyChunk(() => import("@/pages/usip/Home"));
@@ -112,7 +111,6 @@ const ImportContacts = lazyChunk(() => import("@/pages/usip/ImportContacts"));
 const DataHealth = lazyChunk(() => import("@/pages/usip/DataHealth"));
 const Segments = lazyChunk(() => import("@/pages/usip/Segments"));
 const PipelineAlerts = lazyChunk(() => import("@/pages/usip/PipelineAlerts"));
-const SegmentRules = lazyChunk(() => import("@/pages/usip/SegmentRules"));
 // Retired (F25, 2026-11-07): kept so the redirect can be undone in one line; see @/lib/retiredRoutes.
 const UnifiedInbox = lazyChunk(() => import("@/pages/usip/UnifiedInbox"));
 const InviteAccept = lazyChunk(() => import("@/pages/InviteAccept"));
@@ -463,6 +461,22 @@ function MovedToTab({ from }: { from: string }) {
   return null;
 }
 
+/**
+ * The LinkedIn import's old address (2026-12-07): it is a tab of Data tools
+ * now. The batch on screen (?batch=) and anything else in the query come along.
+ * The URL is built here, not with dataEnrichmentTabs' tabRedirectUrl: App
+ * imports no page module up front (the slug is pinned against that helper).
+ */
+function LinkedInImportRedirect() {
+  const [, navigate] = useLocation();
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    sp.set("tab", "linkedin-import");
+    navigate(`/v2/data-enrichment?${sp.toString()}`, { replace: true });
+  }, [navigate]);
+  return null;
+}
+
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) return <PageLoading />;
@@ -591,9 +605,10 @@ function Router() {
       <Route path="/connected-accounts"><MovedToSettings from="/connected-accounts" /></Route>
       <Route path="/unified-inbox"><AuthGate><RetiredRedirect from="/unified-inbox" /></AuthGate></Route>
       <Route path="/data-health"><AuthGate><DataHealth /></AuthGate></Route>
-      <Route path="/segments"><AuthGate><Segments /></AuthGate></Route>
+      {/* Segments and Auto-enroll rules are tabs of Lists (2026-12-07); a segment's own page keeps its address. */}
+      <Route path="/segments"><MovedToTab from="/segments" /></Route>
       <Route path="/segments/:id"><AuthGate><Segments /></AuthGate></Route>
-      <Route path="/segment-rules"><AuthGate><SegmentRules /></AuthGate></Route>
+      <Route path="/segment-rules"><MovedToTab from="/segment-rules" /></Route>
       <Route path="/settings"><AuthGate><Settings /></AuthGate></Route>
       <Route path="/v2/settings/:section?"><AuthGate><SettingsHub /></AuthGate></Route>
       <Route path="/notification-prefs"><MovedToSettings from="/notification-prefs" /></Route>
@@ -626,9 +641,13 @@ function Router() {
       <Route path="/v2/people"><AuthGate><People /></AuthGate></Route>
       <Route path="/v2/companies/:id"><AuthGate><CompanyProfile /></AuthGate></Route>
       <Route path="/v2/companies"><AuthGate><Companies /></AuthGate></Route>
+      {/* Lists' tabs (2026-12-07) are named before a list's own page, which keeps /v2/lists/:id. */}
+      <Route path="/v2/lists/segments"><AuthGate><ListsHub tab="segments" /></AuthGate></Route>
+      <Route path="/v2/lists/auto-enroll"><AuthGate><ListsHub tab="auto-enroll" /></AuthGate></Route>
       <Route path="/v2/lists/:id"><AuthGate><ListDetail /></AuthGate></Route>
-      <Route path="/v2/lists"><AuthGate><Lists /></AuthGate></Route>
-      <Route path="/v2/data-enrichment/linkedin"><AuthGate><LinkedInEnrichmentImport /></AuthGate></Route>
+      <Route path="/v2/lists"><AuthGate><ListsHub /></AuthGate></Route>
+      {/* The LinkedIn import is a tab of Data tools (2026-12-07); its ?batch= comes along. */}
+      <Route path="/v2/data-enrichment/linkedin"><AuthGate><LinkedInImportRedirect /></AuthGate></Route>
       <Route path="/v2/data-enrichment"><AuthGate><DataEnrichment /></AuthGate></Route>
       <Route path="/v2/sequences/:id"><AuthGate><SequenceEditor /></AuthGate></Route>
       <Route path="/v2/sequences"><AuthGate><SequencesV2 /></AuthGate></Route>

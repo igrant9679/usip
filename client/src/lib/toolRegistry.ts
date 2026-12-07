@@ -115,8 +115,10 @@ export const TOOLS: Tool[] = [
     keywords: ["find prospects", "source search", "look up by name", "prospect sources", "discovery", "scraper", "apollo", "warmysender", "quickenrich", "leadocean", "vendor", "waterfall", "linkedin search"] },
   { href: "/v2/companies", label: "Companies", icon: Building2, group: "Find", primary: true,
     description: "Every company record with its people and activity.", keywords: ["accounts", "find companies"] },
+  // Lists, Segments and Auto-enroll rules are one page with tabs (2026-12-07):
+  // Segments was a card with no sidebar row (pages/usip/ListsHub).
   { href: "/v2/lists", label: "Lists", icon: ListChecks, group: "Find", primary: true,
-    description: "Named sets of people or companies for targeting." },
+    description: "Who you target: lists you keep by hand, segments that stay current, and the rules that enrol a segment into a sequence, as tabs.", keywords: ["segments", "audience"] },
   // Saved People / Saved Companies were the Lists page filtered by type —
   // same router, same detail page. Folded into Lists (phase 4); the old
   // routes redirect with the type preserved.
@@ -127,7 +129,7 @@ export const TOOLS: Tool[] = [
   // Renamed from Data Enrichment (layout step 1): finding people leaves it in
   // step 2; what stays is enrich, import and data health.
   { href: "/v2/data-enrichment", label: "Data tools", icon: Database, group: "Find", primary: true,
-    description: "Fill in missing emails, titles and companies, import a CSV, and check data health.", keywords: ["data enrichment", "enrich", "quickenrich", "linkedin", "prospect"] },
+    description: "Fill in missing emails, titles and companies, import a CSV or LinkedIn profile URLs, and check data health.", keywords: ["data enrichment", "enrich", "quickenrich", "linkedin", "prospect"] },
   // Folded into Data Enrichment (2026-08-21); Ctrl+K still finds it by name.
   { href: "/v2/data-enrichment?tab=import-contacts", label: "Import contacts", icon: Upload, group: "Find", tabOf: "/v2/data-enrichment",
     description: "Bring in a CSV of people or prospects.", keywords: ["csv", "upload"] },
@@ -136,17 +138,17 @@ export const TOOLS: Tool[] = [
   // scheduled-jobs builder the tab links out to.
   { href: "/v2/data-enrichment?tab=data-health-center", label: "Data health", icon: BarChart3, group: "Find", tabOf: "/v2/data-enrichment",
     description: "Duplicates, gaps, and import-mapping audits.", keywords: ["data quality", "duplicates"] },
-  // Was reachable only from a People menu (audit 2026-10-20, P96).
-  { href: "/v2/data-enrichment/linkedin", label: "LinkedIn enrichment import", icon: Linkedin, group: "Find",
-    description: "Paste or upload LinkedIn profile URLs to enrich and match to People.", keywords: ["linkedin", "csv", "urls", "unipile", "enrich"] },
-  // A segment is a list that stays current; it sits with Lists (it was the only
-  // thing left in Marketing once Broadcasts retired on 2026-10-27).
-  { href: "/segments", label: "Segments", icon: Filter, group: "Find",
-    description: "Saved audience filters that stay current, used by auto-enroll rules.", keywords: ["audience", "marketing"] },
-  // Live but unregistered until phase 4: the rules that auto-enroll matching
-  // people into sequences — the one consumer Segments actually has today.
-  { href: "/segment-rules", label: "Auto-enroll rules", icon: GitFork, group: "Find", tabOf: "/segments",
-    description: "Auto-enroll people who match a segment into a sequence.", keywords: ["segment rules", "auto-enroll", "automation"] },
+  // A card of its own at /v2/data-enrichment/linkedin until 2026-12-07; a tab
+  // of Data tools now, and the old address redirects to it.
+  { href: "/v2/data-enrichment?tab=linkedin-import", label: "LinkedIn import", icon: Linkedin, group: "Find", tabOf: "/v2/data-enrichment",
+    description: "Paste or upload LinkedIn profile URLs to enrich and match to People.", keywords: ["linkedin enrichment import", "linkedin", "csv", "urls", "unipile", "enrich"] },
+  // A segment is a list that stays current, and its auto-enroll rules are the
+  // one thing that reads it: both are tabs of Lists since 2026-12-07 (Segments
+  // was a card with no sidebar row). /segments and /segment-rules redirect.
+  { href: "/v2/lists/segments", label: "Segments", icon: Filter, group: "Find", tabOf: "/v2/lists",
+    description: "Rules that pick people from People and stay current, used by auto-enroll rules.", keywords: ["audience", "marketing", "saved filters"] },
+  { href: "/v2/lists/auto-enroll", label: "Auto-enroll rules", icon: GitFork, group: "Find", tabOf: "/v2/lists",
+    description: "Enrol the people a segment matches into a sequence, every hour.", keywords: ["segment rules", "auto-enroll", "automation"] },
 
   /* ── Capture — everyone who came to you ────────────────────────────────── */
   // Inbound capture: a visitor, a form fill, a chat is a person arriving
@@ -239,7 +241,7 @@ export const TOOLS: Tool[] = [
   // Research (owner plan 2026-10-14): the markets and sectors a workspace
   // sells into, with Personas and the ICP on its strip.
   { href: "/research", label: "Research", icon: Telescope, group: "Automate and measure", primary: true,
-    description: "The markets and sectors you sell into: who buys, what they need, how to talk to them.", keywords: ["markets", "sectors", "industries", "icp", "personas", "targeting"] },
+    description: "The markets and sectors you sell into: who buys, what they need, how to talk to them. Personas, the ICP and planning canvases are its tabs.", keywords: ["markets", "sectors", "industries", "icp", "personas", "targeting", "mindmaps"] },
   { href: "/personas", label: "Personas", icon: Users, group: "Automate and measure", tabOf: "/research",
     description: "The buyers you write to.", keywords: ["ai", "buyers", "research"] },
   { href: "/are/icp", label: "ICP Agent", icon: Target, group: "Automate and measure", tabOf: "/research",
@@ -263,8 +265,9 @@ export const TOOLS: Tool[] = [
   // invisible to it and its rates understate reality (audit 2026-09-02).
   { href: "/v2/analytics/email", label: "Email", icon: Mail, group: "Automate and measure", tabOf: "/v2/analytics",
     description: "Opens, clicks, replies, bounces by send — drafts only; use Overview for campaign sends.", keywords: ["email analytics"] },
-  { href: "/mindmaps", label: "Mindmaps", icon: GitFork, group: "Automate and measure",
-    description: "Freeform planning canvases." },
+  // A card with no sidebar row until 2026-12-07; a tab of Research now.
+  { href: "/mindmaps", label: "Mindmaps", icon: GitFork, group: "Automate and measure", tabOf: "/research",
+    description: "Canvases for planning: map an account, a buying committee or a campaign, and make tasks and notes from them.", keywords: ["mind map", "canvas", "planning", "account map"] },
 
   /* ── Settings and help ─────────────────────────────────────────────────── */
   { href: "/v2/settings", label: "Settings", icon: Settings, group: "Settings and help",

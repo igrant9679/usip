@@ -56,20 +56,22 @@ Old addresses `/find-prospects`, `/v2/data-enrichment?tab=find-prospects` and `?
 ### ★ Companies — `/v2/companies`
 Every company with its people, enrichment (industry, size, revenue, HQ, tech), brand identity (logo/domain with pin/merge), account stage, score, deals and activity. Brand pins override every enrichment provider. A company's page (`/v2/companies/:id`) has the record layout since layout step 5 part 3 (2026-12-07): the actions in the header (**Enrich** for a manager, **Add N people to…**, **Find people**, Archive / Restore for an admin); on the left **Company details**, the **Customer** card (health, ARR, contract end, renewal, Record renewal or churn; customers only) and custom fields; in the centre tabs kept in the address as `?tab=`, opening on **Activities**: Activities, Notes, Files, **People** (with Open in People), **Deals**, **Tasks** and **Research** (the research card, the AI Account Brief, brand identity with Resolve brand / Pin, and the enrichment history). The page's separate Activity list is gone: it read the same rows as the Activities tab.
 
-### ★ Lists — `/v2/lists`
+### ★ Lists — `/v2/lists` (tabs: Lists · Segments `/v2/lists/segments` · Auto-enroll rules `/v2/lists/auto-enroll`)
+One page with three tabs since 2026-12-07 (owner: incorporate the All tools cards that had no sidebar row). The Lists tab:
 Named static sets of people or companies. Create from a filter (AI Assistant or People bulk action), add/remove members, use as the source in the Add existing wizard, bulk enroll, export. Rename or delete a list from its row's ⋯ menu or from the list's own page (Delete list); tick several rows to delete them together (up to 200). Deleting removes the list for good; the people and companies on it stay. The AI Assistant does not delete lists.
 
 ### Saved People / Saved Companies — `/v2/lists?type=people|companies`
 Bookmarks from sourcing, before deciding whether to work them. Same page as Lists with a filter.
 
 ### ★ Data tools — `/v2/data-enrichment`
-Renamed from Data Enrichment on 2026-12-06 (same address; the page is headed Data tools). Tabs: Data health center, Import contacts, CRM, Job change alerts, Form enrichment. **Find prospects** and **Source search** moved to People → Net new in layout step 2 (2026-12-06); their old `?tab=` links redirect there. What the hub holds:
+Renamed from Data Enrichment on 2026-12-06 (same address; the page is headed Data tools). Tabs: Data health center, Import contacts, LinkedIn import, Job change alerts, Form enrichment. **LinkedIn import** (`?tab=linkedin-import`, 2026-12-07) is the LinkedIn profile-URL import that was its own page at `/v2/data-enrichment/linkedin`, which redirects with its `?batch=`. The **CRM** tab was removed the same day: it only said outside-CRM sync is not available; an old `?tab=crm` opens the first tab. **Find prospects** and **Source search** moved to People → Net new in layout step 2 (2026-12-06); their old `?tab=` links redirect there. What the hub holds:
 - **Enrich** — fill missing emails, titles, companies on people you have. Select on People → **Enrich ▾ → Enrich fully (all sources)**. Sources reconcile field by field with a provenance ledger.
 - **Import Contacts** (`?tab=import-contacts`) — CSV in. Mapping is exact-match on headers, refuses two columns to one field, enforces required fields per destination (People / Leads / Contacts). Bad files fail at mapping time.
 - **Data Health** (`?tab=data-health-center`) — duplicates, gaps, import-mapping audits, what missing data costs in reach. Three duplicate surfaces, each naming its table: **Duplicate People** (the KPI card), **Duplicate contacts** (mergeable — the loser row is deleted), and **Split across People & Contacts** (2026-09-20): one human with a People row and a CRM contact that are not linked, or linked to the wrong People row. The repair LINKS — **Link** / **Re-link** per row, **Link all unlinked** for the batch — and also merges the contact’s own values onto the People record. It never deletes a row and never merges two People rows, so pairs marked *Needs a merge* (two People rows holding one address) stay until someone edits them by hand. Re-linking an already-linked contact needs manager.
 - The **Enrichment sweep** and **Company backfill** cards: backlog email-finding (Reoon credits) and LinkedIn company backfill (~100 lookups/day), each with its own dial and daily cap.
 
-### Segments — `/segments` · Auto-enroll rules — `/segment-rules`
+### Segments — `/v2/lists/segments` · Auto-enroll rules — `/v2/lists/auto-enroll`
+Tabs of Lists since 2026-12-07; `/segments` and `/segment-rules` redirect to them, and a segment's own page keeps `/segments/:id`. Autopilots still shows the auto-enroll rules with their switches.
 Saved rule-based audiences that stay current (match all/any, rules over person and company fields); Auto-enroll rules (headed so since 2026-12-06; Segment Rules / Segment Auto-Enroll before) enroll matching people into a sequence hourly.
 
 ---
@@ -164,7 +166,7 @@ Renamed from the Autonomy Center on 2026-12-06 and put on the rail (the page is 
 ### Workflow rules — `/workflows`
 On the Autopilots strip; headed Workflow rules (it was Workflow Automation). If-this-then-that on CRM events: triggers record created, stage changed, signal received (job change), deal stuck, task overdue; actions webhook, Slack, Teams, create task, notify. **Test fire** runs the real path.
 
-### ★ Research — `/research` (tabs: Markets · Personas `/personas` · ICP `/are/icp`)
+### ★ Research — `/research` (tabs: Markets · Personas `/personas` · ICP `/are/icp` · Mindmaps `/mindmaps`)
 What the workspace knows about the markets it sells into. This is the "who THEY are" input to every AI writer; brand voice and the knowledge base are "who WE are".
 - **Markets** hold **sectors**. A sector has buyers and pains, targeting (titles, industries, never-target words), messaging (lead with, **never say**, vocabulary, a sample opening) and optional market facts. Typed by hand, drafted by an **AI research run** (a manager starts it; nothing is saved until a person accepts the parts), or imported from Downstream by an admin.
 - **Only a Researched or Verified sector reaches a writer.** A Draft reaches nothing.
@@ -193,7 +195,7 @@ Headed **Campaign results** since 2026-12-06 (it was What's Working, and Engine 
 On the Pipeline strip since layout step 4 (it was on the Analytics strip). One fiscal period at a time (This quarter, Next quarter, This year; the fiscal year start and currency are set in Settings → Workspace overview): Closed, Commit, Best case, Pipeline, Omitted and No close date. Each open deal's category is set by its owner (or left on its win %: Commit at 90%+, Best case at 50%+); a manager can override, and the row says who, when and from what. **Quota pacing** compares closed and Commit with the targets on `/quota`. Reps see their own deals, managers the team. The weighted forecast with AI commentary is the Forecast view of Pipeline.
 
 ### Mindmaps — `/mindmaps`
-Freeform planning canvases and account maps.
+A tab of Research since 2026-12-07 (it was a card with no sidebar row; same address). Freeform planning canvases and account maps, with tasks and notes made from a node.
 
 ---
 

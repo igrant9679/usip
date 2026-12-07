@@ -147,7 +147,10 @@ const ROUTE_PAGE_KEYS: Array<[string, string]> = [
   ["/v2/emails", "emails"],
   ["/v2/calls", "calls"],
   ["/email-builder", "email-builder"],
+  // Segments is a tab of Lists (2026-12-07); a segment's own page keeps /segments/:id.
   ["/segments", "segments"],
+  ["/v2/lists/segments", "segments"],
+  ["/v2/lists/auto-enroll", "segment-rules"],
   ["/pipeline-alerts", "pipeline-alerts"],
   ["/proposals", "proposals"],
   ["/products", "products"],

@@ -26,11 +26,17 @@ import { draftPartChanges, mergeDraftParts, RESEARCH_PART_LABEL, RESEARCH_STATUS
 
 /* ── Navigation and roles ───────────────────────────────────────────────── */
 
-/** Research absorbs Personas and the ICP page (owner decision 2026-10-14). */
+/**
+ * Research absorbs Personas and the ICP page (owner decision 2026-10-14), and
+ * Mindmaps (2026-12-07): the planning canvases were a card on All tools with
+ * no row in the sidebar, and mapping a market, an account or a buying
+ * committee is planning who to sell to. Mindmaps keeps its address.
+ */
 export const RESEARCH_TABS = [
   { href: "/research", label: "Markets", title: "Markets and the sectors inside them" },
   { href: "/personas", label: "Personas", title: "The buyers you write to" },
   { href: "/are/icp", label: "ICP", title: "Your ideal customer profile, learned from won and lost deals" },
+  { href: "/mindmaps", label: "Mindmaps", title: "Canvases for planning: map an account, a buying committee or a campaign, and make tasks and notes from them" },
 ];
 
 export function ResearchSubNav() {
