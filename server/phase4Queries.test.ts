@@ -139,8 +139,10 @@ describe("the Leads list pages in SQL (R49)", () => {
     expect((await caller().leads.page({ page: 2, perPage: 10 })).rows).toHaveLength(2);
     const ui = read("client/src/pages/usip/Leads.tsx");
     expect(ui).toContain("const query = useDebouncedValue(search.trim());");
-    expect(ui).toContain("trpc.leads.page.useQuery({ search: query || undefined, page, perPage: PAGE_SIZE }");
-    expect(ui).toContain("utils.leads.list.fetch({ search: query || undefined, limit: 5000 })");
+    // Layout step 5 (2026-12-06): the search and the filter column are one filter.
+    expect(ui).toContain("const filter = leadFilterFrom(query, statuses, grades, sources);");
+    expect(ui).toContain("trpc.leads.page.useQuery({ ...filter, page, perPage: PAGE_SIZE }");
+    expect(ui).toContain("utils.leads.list.fetch({ ...filter, limit: 5000 })");
     expect(read("server/routers/crm.ts")).not.toMatch(/db\.select\(\)\.from\(leads\)\.where\(eq\(leads\.workspaceId, ctx\.workspace\.id\)\)\.orderBy/);
   });
 });

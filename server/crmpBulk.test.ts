@@ -200,7 +200,9 @@ describe("Companies and Leads take all matching too (F30)", () => {
     const companies = read("client/src/pages/usip/Companies.tsx");
     expect(companies).toContain("enrichMatching.mutate({ action: \"enrich\", filters, expectedTotal: total })");
     const leads = read("client/src/pages/usip/Leads.tsx");
-    expect(leads).toContain("deleteMatching.mutate({ action: \"delete\", filter: { search: query || undefined }, expectedTotal: total });");
+    // Layout step 5: the filter is the search and the filter column's sets.
+    expect(leads).toContain("deleteMatching.mutate({ action: \"delete\", filter, expectedTotal: total });");
+    expect(leads).toContain("const matchQ = trpc.leads.matchingIds.useQuery(filter, { enabled: matchingAll });");
     expect(leads).toContain("leadIds={matchingAll ? matchIds : Array.from(selectedIds)}");
   });
 

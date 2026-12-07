@@ -61,7 +61,8 @@ describe("People and Leads stay two lists, and each says which it is", () => {
   });
   it("Leads says it is inbound enquiries to qualify, not the person database", () => {
     const leads = read("client/src/pages/usip/Leads.tsx");
-    expect(leads).toContain('<PageHeader title="Leads" description="Inbound enquiries (chat, booking pages, forms) waiting to be qualified;');
+    // Layout step 5 (2026-12-06): Leads draws the list template's title row.
+    expect(leads).toMatch(/<ListPageHeader\s+icon=\{UserPlus\}\s+title="Leads"[\s\S]{0,120}purpose="Inbound enquiries \(chat, booking pages, forms\) waiting to be qualified;/);
     expect(leads).toContain("Every person you have imported or sourced is in People, the person database.");
     expect(TOOLS.find((t) => t.href === "/v2/inbound/leads")?.description).toMatch(/Not the person database: that is People/);
     expect(NAV_HELP["/v2/inbound/leads"]?.body).toMatch(/Not the person database/);

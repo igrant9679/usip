@@ -148,7 +148,7 @@ describe("the main list pages use them on a phone (U8)", () => {
     const companies = read("client/src/pages/usip/Companies.tsx");
     expect(companies).toContain(") : phone ? (\n                // One card per company on a phone (audit U8): the same columns, stacked.\n                <RecordCards");
     const leads = read("client/src/pages/usip/Leads.tsx");
-    expect(leads).toContain("{phone ? (\n              // One card per lead on a phone, with the row's own actions (audit U8).\n              <RecordCards");
+    expect(leads).toContain(") : phone ? (\n              // One card per lead on a phone, with the row's own actions (audit U8).\n              <RecordCards");
     // One set of row actions, used by the table and the card.
     expect(leads).toContain("{renderLeadActions(l)}");
     expect(leads).toContain("footer={renderLeadActions}");
@@ -159,8 +159,10 @@ describe("the main list pages use them on a phone (U8)", () => {
     expect(read("client/src/pages/usip/People.tsx")).toContain('<HeaderActions bare keep={0} label="More people actions">');
     expect(read("client/src/pages/usip/Companies.tsx")).toContain('<HeaderActions keep={0} label="More company actions">');
     const leads = read("client/src/pages/usip/Leads.tsx");
-    expect(leads).toContain('<HeaderActions keep={1} label="More lead actions"');
-    expect(leads).toContain('pinned={<Button onClick={() => setCreateOpen(true)} data-tour-id="leads-new-button">');
+    // Layout step 5 (2026-12-06): the search moved to the toolbar and the bulk
+    // buttons to the bar under it, so only Export is left to fold; New lead stays.
+    expect(leads).toContain('<HeaderActions keep={0} label="More lead actions"');
+    expect(leads).toContain('pinned={<Button size="sm" className="h-7 gap-1.5" onClick={() => setCreateOpen(true)} data-tour-id="leads-new-button">');
     // The status button keeps its place, first, from md up.
     expect(read("client/src/pages/usip/ARECampaignDetail.tsx")).toContain('<HeaderActions keep={0} label="More campaign actions" pinnedAt="start" pinned={campaign.status === "active" ? (');
   });

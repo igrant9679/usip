@@ -13,10 +13,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
@@ -25,15 +23,18 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { CompanyAvatar } from "@/components/usip/company/CompanyAvatar";
 import {
-  Search, Upload, ChevronDown, Filter, X, Building2, Globe, Link2, Users, Briefcase,
-  MapPin, DollarSign, BarChart3, ArrowUpDown, RefreshCw, GitMerge, ListPlus, Sparkles, Gauge, Telescope, Archive, Loader2,
+  Search, Upload, Building2, Globe, Link2, Users, Briefcase,
+  MapPin, ArrowUpDown, RefreshCw, GitMerge, ListPlus, Sparkles, Gauge, Telescope, Archive, Loader2,
 } from "lucide-react";
 import { confirmAction } from "@/components/usip/Common";
 import { isAdminRole } from "@shared/roleRank";
 import { companySourceLabel, isResearchSource } from "@shared/researchSource";
 import { useClearOnChange } from "@/hooks/useClearOnChange";
 import { pressable } from "@/lib/pressable";
-import { ResponsiveRail } from "@/components/usip/ResponsiveRail";
+import {
+  BulkBar, CheckRow, ChoiceRows, FacetList, FilterGroup, FilterRail, LIST_BODY, LIST_ROW, LIST_SECTION, LIST_TH,
+  ListEmpty, ListError, ListHead, ListLoading, ListPage, ListPageHeader, ListPager, ListTable, ListTickCell, ListToolbar, SelectAllMatching,
+} from "@/components/usip/ListKit";
 import { useIsMobile } from "@/hooks/useMobile";
 import { urlParam, useUrlState } from "@/lib/urlState";
 import { HeaderActions } from "@/components/usip/HeaderActions";
@@ -48,41 +49,6 @@ function fmtNum(n: number) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
   return String(n);
-}
-function FilterGroup({ label, icon: Icon, count, open, onToggle, children }: {
-  label: string; icon: any; count?: number; open: boolean; onToggle: () => void; children?: React.ReactNode;
-}) {
-  return (
-    <div className="border-b border-border/60">
-      <button type="button" onClick={onToggle} className="flex w-full items-center gap-2 px-3 py-1.5 text-[13px] font-medium">
-        <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="flex-1 text-left truncate">{label}</span>
-        {count ? <span className="inline-flex items-center justify-center rounded-full text-white text-[10px] font-semibold size-4" style={{ backgroundColor: "var(--co-accent)" }}>{count}</span> : null}
-        <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", !open && "-rotate-90")} />
-      </button>
-      {open && children && <div className="px-3 pb-2 space-y-1.5">{children}</div>}
-    </div>
-  );
-}
-function FacetList({ options, selected, onToggle, empty, labelOf }: { options: [string, number][]; selected: Set<string>; onToggle: (v: string) => void; empty: string; labelOf?: (v: string) => string }) {
-  const [q, setQ] = useState("");
-  if (!options.length) return <p className="text-[12px] text-muted-foreground">{empty}</p>;
-  const label = (v: string) => (labelOf ? labelOf(v) : v);
-  const filtered = q ? options.filter(([v]) => label(v).toLowerCase().includes(q.toLowerCase())) : options;
-  return (
-    <div className="space-y-1.5">
-      {options.length > 6 && <Input aria-label="Filter options" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter…" className="h-7 text-[13px]" />}
-      <div className="max-h-44 overflow-y-auto space-y-0.5 pr-0.5">
-        {filtered.map(([v, c]) => (
-          <label key={v} className="flex items-center gap-2 cursor-pointer text-[13px] py-0.5">
-            <Checkbox checked={selected.has(v)} onCheckedChange={() => onToggle(v)} className="size-3.5" />
-            <span className="flex-1 truncate" title={label(v)}>{label(v)}</span>
-            {c > 0 && <span className="text-[11px] text-muted-foreground tabular-nums">{c}</span>}
-          </label>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 /**
@@ -382,12 +348,8 @@ export default function Companies() {
 
   return (
     <Shell title="Companies">
-      <div data-tour-id="companies-table" className="flex flex-col h-full min-h-0" style={{ ["--co-accent" as any]: accent }}>
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <Building2 className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Find companies</h1>
-          <div className="flex-1" />
+      <ListPage accent={accent} tourId="companies-table">
+        <ListPageHeader icon={Building2} title="Find companies" accent={accent}>
           {/* On a phone these fold into a More menu (audit U8). */}
           <HeaderActions keep={0} label="More company actions">
           <DuplicateReview />
@@ -401,96 +363,74 @@ export default function Companies() {
           )}
           <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => setLocation("/v2/data-enrichment?tab=import-contacts")}><Upload className="size-3.5" /> Import</Button>
           </HeaderActions>
-        </div>
+        </ListPageHeader>
 
         <div className="flex flex-1 min-h-0">
           {(phone || !hideFilters) && (
-            <ResponsiveRail
-              title="Filters"
+            <FilterRail
               open={filtersSheet}
               onOpenChange={setFiltersSheet}
-              className="w-72 shrink-0 border-r border-border flex-col min-h-0 bg-card/30"
+              accent={accent}
+              // `rows` is the CURRENT PAGE — next to a workspace-wide Total, an
+              // unqualified "With contacts" read as workspace-wide too and the
+              // pair quietly disagreed (audit 2026-09-20).
+              stats={[{ label: "Total", value: fmtNum(total) }, { label: "With contacts (page)", value: fmtNum(rows.filter((r) => r.contactCount > 0).length) }]}
+              activeCount={activeCount}
+              onClearAll={clearAll}
             >
-              <div className="grid grid-cols-2 gap-px bg-border/60 shrink-0">
-                {/* `rows` is the CURRENT PAGE — next to a workspace-wide
-                    Total, an unqualified "With contacts" read as workspace-
-                    wide too and the pair quietly disagreed (audit 2026-09-20). */}
-                {[{ l: "Total", v: fmtNum(total) }, { l: "With contacts (page)", v: fmtNum(rows.filter((r) => r.contactCount > 0).length) }].map((s) => (
-                  <div key={s.l} className="bg-card px-2 py-1.5 text-center" style={{ backgroundImage: `linear-gradient(180deg, ${accent}1f, transparent)` }}>
-                    <div className="text-[13px] font-bold tabular-nums" style={{ color: accent }}>{s.v}</div>
-                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{s.l}</div>
+              <FilterGroup label="Quick search" icon={Search} id="quick" open={openGroups.has("quick")} onToggle={toggleGroup}>
+                <Input aria-label="Company name or domain" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Company name or domain…" className="h-7 text-[13px]" />
+              </FilterGroup>
+              <FilterGroup label="Industry" icon={Briefcase} id="industry" count={industries.size} open={openGroups.has("industry")} onToggle={toggleGroup}>
+                <FacetList options={industryFacet} selected={industries} onToggle={(v) => toggleIn(industries, setIndustries, v)} empty="No industries yet." />
+              </FilterGroup>
+              <FilterGroup label="Location" icon={MapPin} id="location" count={locations.size} open={openGroups.has("location")} onToggle={toggleGroup}>
+                <FacetList options={locationFacet} selected={locations} onToggle={(v) => toggleIn(locations, setLocations, v)} empty="No locations yet." />
+              </FilterGroup>
+              <FilterGroup label="Score" icon={Gauge} id="score" count={minRating ? 1 : 0} open={openGroups.has("score")} onToggle={toggleGroup}>
+                <ChoiceRows value={minRating} options={[["", "Any rating"], ["fair", "Fair or better"], ["good", "Good or better"], ["excellent", "Excellent only"]] as const} onChange={(v) => { setMinRating(v); setPage(1); }} />
+              </FilterGroup>
+              <FilterGroup label="# Employees" icon={Users} id="emp" count={(empMin ? 1 : 0) + (empMax ? 1 : 0)} open={openGroups.has("emp")} onToggle={toggleGroup}>
+                <div className="flex items-center gap-2">
+                  <Input aria-label="Minimum employees" value={empMin} onChange={(e) => { setEmpMin(e.target.value.replace(/[^0-9]/g, "")); setPage(1); }} placeholder="Min" inputMode="numeric" className="h-7 text-[13px]" />
+                  <span className="text-muted-foreground text-xs">–</span>
+                  <Input aria-label="Maximum employees" value={empMax} onChange={(e) => { setEmpMax(e.target.value.replace(/[^0-9]/g, "")); setPage(1); }} placeholder="Max" inputMode="numeric" className="h-7 text-[13px]" />
+                </div>
+              </FilterGroup>
+              <FilterGroup label="Research" icon={Telescope} id="research" count={(research ? 1 : 0) + researchSectors.size} open={openGroups.has("research")} onToggle={toggleGroup}>
+                <ChoiceRows value={research} options={[["", "Any company"], ["sourced", "Sourced by Research"], ["in_sector", "In a research sector"]] as const} onChange={(v) => { setResearch(v); setPage(1); }} />
+                {(sectorOptions ?? []).length > 0 && (
+                  <div className="mt-1.5 pt-1.5 border-t border-border/60">
+                    <div className="text-[11px] text-muted-foreground mb-0.5">Research sector</div>
+                    <FacetList
+                      options={(sectorOptions ?? []).map((s) => [String(s.id), 0] as [string, number])}
+                      selected={researchSectors}
+                      onToggle={(v) => toggleIn(researchSectors, setResearchSectors, v)}
+                      empty="No research sectors yet."
+                      labelOf={(v) => sectorName.get(Number(v)) ?? v}
+                    />
                   </div>
-                ))}
-              </div>
-              <div className="flex-1 min-h-0 overflow-y-auto">
-                <FilterGroup label="Quick search" icon={Search} open={openGroups.has("quick")} onToggle={() => toggleGroup("quick")}>
-                  <Input aria-label="Company name or domain" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Company name or domain…" className="h-7 text-[13px]" />
-                </FilterGroup>
-                <FilterGroup label="Industry" icon={Briefcase} count={industries.size} open={openGroups.has("industry")} onToggle={() => toggleGroup("industry")}>
-                  <FacetList options={industryFacet} selected={industries} onToggle={(v) => toggleIn(industries, setIndustries, v)} empty="No industries yet." />
-                </FilterGroup>
-                <FilterGroup label="Location" icon={MapPin} count={locations.size} open={openGroups.has("location")} onToggle={() => toggleGroup("location")}>
-                  <FacetList options={locationFacet} selected={locations} onToggle={(v) => toggleIn(locations, setLocations, v)} empty="No locations yet." />
-                </FilterGroup>
-                <FilterGroup label="Score" icon={Gauge} count={minRating ? 1 : 0} open={openGroups.has("score")} onToggle={() => toggleGroup("score")}>
-                  {([["", "Any rating"], ["fair", "Fair or better"], ["good", "Good or better"], ["excellent", "Excellent only"]] as const).map(([v, l]) => (
-                    <label key={v} className="flex items-center gap-2 cursor-pointer text-[13px] py-0.5">
-                      <Checkbox checked={minRating === v} onCheckedChange={() => { setMinRating(v); setPage(1); }} className="size-3.5" /><span>{l}</span>
-                    </label>
-                  ))}
-                </FilterGroup>
-                <FilterGroup label="# Employees" icon={Users} count={(empMin ? 1 : 0) + (empMax ? 1 : 0)} open={openGroups.has("emp")} onToggle={() => toggleGroup("emp")}>
-                  <div className="flex items-center gap-2">
-                    <Input aria-label="Minimum employees" value={empMin} onChange={(e) => { setEmpMin(e.target.value.replace(/[^0-9]/g, "")); setPage(1); }} placeholder="Min" inputMode="numeric" className="h-7 text-[13px]" />
-                    <span className="text-muted-foreground text-xs">–</span>
-                    <Input aria-label="Maximum employees" value={empMax} onChange={(e) => { setEmpMax(e.target.value.replace(/[^0-9]/g, "")); setPage(1); }} placeholder="Max" inputMode="numeric" className="h-7 text-[13px]" />
-                  </div>
-                </FilterGroup>
-                <FilterGroup label="Research" icon={Telescope} count={(research ? 1 : 0) + researchSectors.size} open={openGroups.has("research")} onToggle={() => toggleGroup("research")}>
-                  {([["", "Any company"], ["sourced", "Sourced by Research"], ["in_sector", "In a research sector"]] as const).map(([v, l]) => (
-                    <label key={v} className="flex items-center gap-2 cursor-pointer text-[13px] py-0.5">
-                      <Checkbox checked={research === v} onCheckedChange={() => { setResearch(v); setPage(1); }} className="size-3.5" /><span>{l}</span>
-                    </label>
-                  ))}
-                  {(sectorOptions ?? []).length > 0 && (
-                    <div className="mt-1.5 pt-1.5 border-t border-border/60">
-                      <div className="text-[11px] text-muted-foreground mb-0.5">Research sector</div>
-                      <FacetList
-                        options={(sectorOptions ?? []).map((s) => [String(s.id), 0] as [string, number])}
-                        selected={researchSectors}
-                        onToggle={(v) => toggleIn(researchSectors, setResearchSectors, v)}
-                        empty="No research sectors yet."
-                        labelOf={(v) => sectorName.get(Number(v)) ?? v}
-                      />
-                    </div>
-                  )}
-                </FilterGroup>
-                <FilterGroup label="Has contacts" icon={Users} count={hasContacts ? 1 : 0} open={openGroups.has("hasc")} onToggle={() => toggleGroup("hasc")}>
-                  <label className="flex items-center gap-2 cursor-pointer text-[13px] py-0.5">
-                    <Checkbox checked={hasContacts} onCheckedChange={() => { setHasContacts(!hasContacts); setPage(1); }} className="size-3.5" /><span>Only companies with linked people</span>
-                  </label>
-                </FilterGroup>
-                <FilterGroup label="Archived" icon={Archive} count={archivedOnly ? 1 : 0} open={openGroups.has("archived")} onToggle={() => toggleGroup("archived")}>
-                  <label className="flex items-center gap-2 cursor-pointer text-[13px] py-0.5">
-                    <Checkbox checked={archivedOnly} onCheckedChange={() => { setArchivedOnly(!archivedOnly); setPage(1); }} className="size-3.5" /><span>Only archived companies</span>
-                  </label>
-                </FilterGroup>
-              </div>
-              <div className="shrink-0 border-t border-border flex items-center px-3 py-2 bg-card">
-                <button type="button" onClick={clearAll} disabled={!activeCount} className="text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-40 inline-flex items-center gap-1"><X className="size-3.5" /> Clear all{activeCount ? ` (${activeCount})` : ""}</button>
-              </div>
-            </ResponsiveRail>
+                )}
+              </FilterGroup>
+              <FilterGroup label="Has contacts" icon={Users} id="hasc" count={hasContacts ? 1 : 0} open={openGroups.has("hasc")} onToggle={toggleGroup}>
+                <CheckRow checked={hasContacts} onChange={() => { setHasContacts(!hasContacts); setPage(1); }} label="Only companies with linked people" />
+              </FilterGroup>
+              <FilterGroup label="Archived" icon={Archive} id="archived" count={archivedOnly ? 1 : 0} open={openGroups.has("archived")} onToggle={toggleGroup}>
+                <CheckRow checked={archivedOnly} onChange={() => { setArchivedOnly(!archivedOnly); setPage(1); }} label="Only archived companies" />
+              </FilterGroup>
+            </FilterRail>
           )}
 
-          <section className="flex-1 min-w-0 flex flex-col min-h-0">
-            <div className="shrink-0 border-b border-border px-3 py-1.5 flex items-center gap-1.5 flex-wrap bg-card/40 [&_button]:h-7">
-              <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => (phone ? setFiltersSheet(true) : setHideFilters((v) => !v))}><Filter className="size-4" /> {phone ? "Filters" : `${hideFilters ? "Show" : "Hide"} filters`}{activeCount ? ` (${activeCount})` : ""}</Button>
-              <div className="flex items-center gap-2 px-2.5 h-7 rounded-md border bg-background text-sm min-w-0 flex-1 max-w-xs">
-                <Search className="size-4 text-muted-foreground shrink-0" />
-                <input aria-label="Search companies" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} className="bg-transparent outline-none flex-1 min-w-0 text-[13px]" placeholder="Search companies" />
-                {searchInput && <button aria-label="Clear search" onClick={() => setSearchInput("")}><X className="size-3.5 text-muted-foreground" /></button>}
-              </div>
-              <div className="flex-1" />
+          <section className={LIST_SECTION}>
+            <ListToolbar
+              phone={phone}
+              filtersHidden={hideFilters}
+              onFilters={() => (phone ? setFiltersSheet(true) : setHideFilters((v) => !v))}
+              activeCount={activeCount}
+              search={searchInput}
+              onSearch={setSearchInput}
+              searchLabel="Search companies"
+            >
               <DropdownMenu>
                 <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" className="gap-1.5"><ArrowUpDown className="size-4" /> Sort</Button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -505,50 +445,47 @@ export default function Companies() {
                   </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </div>
+            </ListToolbar>
 
             {(checked.size > 0 || matchingAll) && (
-              <div className="shrink-0 border-b border-border px-3 py-1.5 flex items-center gap-2 text-white text-[13px]" style={{ backgroundColor: accent }}>
-                <span className="font-medium">{matchingAll ? `All ${total.toLocaleString()} matching` : checked.size} selected</span>
-                <Button variant="secondary" size="sm" className="h-7 gap-1" disabled={bulkEnrich.isPending || enrichMatching.isPending || matchingJob != null}
+              <BulkBar count={matchingAll ? total : checked.size} onClear={() => { setChecked(new Set()); setMatchingAll(false); }}>
+                <Button variant="ghost" size="sm" className="gap-1.5" disabled={bulkEnrich.isPending || enrichMatching.isPending || matchingJob != null}
                   onClick={() => (matchingAll
                     ? confirmAction({ title: `Enrich ${total.toLocaleString()} companies?`, count: { n: total, one: "company", many: "companies" }, description: `Everyone matching the filters: ${total.toLocaleString()} ${total === 1 ? "company" : "companies"}. Enrichment reads the evidence already on file and calls no paid source. It runs on the server in the background.`, confirmLabel: `Enrich ${total.toLocaleString()}` },
                       () => enrichMatching.mutate({ action: "enrich", filters, expectedTotal: total }))
                     : bulkEnrich.mutate({ accountIds: [...checked] }))}>
-                  {matchingJob != null ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} Enrich
+                  {matchingJob != null ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Enrich
                 </Button>
-                <Button variant="secondary" size="sm" className="h-7 gap-1" onClick={() => setLocation("/v2/lists")}><ListPlus className="size-3.5" /> Add to list</Button>
-                <Button variant="secondary" size="sm" className="h-7 gap-1" disabled={matchingAll || checked.size !== 2} onClick={doMerge}><GitMerge className="size-3.5" /> Merge</Button>
-                <div className="flex-1" />
-                <button onClick={() => { setChecked(new Set()); setMatchingAll(false); }} className="opacity-80 hover:opacity-100 inline-flex items-center gap-1"><X className="size-3.5" /> Clear</button>
-              </div>
+                <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => setLocation("/v2/lists")}><ListPlus className="size-4" /> Add to list</Button>
+                <Button variant="ghost" size="sm" className="gap-1.5" disabled={matchingAll || checked.size !== 2} onClick={doMerge} title={checked.size !== 2 ? "Tick exactly two companies to merge them" : undefined}><GitMerge className="size-4" /> Merge</Button>
+              </BulkBar>
             )}
             {/* Select all N matching (audit 2026-10-20, F30). */}
-            {(matchingAll || (allChecked && total > rows.length)) && (
-              <div className="shrink-0 border-b border-border bg-muted/40 px-3 py-1.5 text-center text-[12px]" role="status">
-                {matchingAll ? (
-                  <>All <strong>{total.toLocaleString()}</strong> companies matching these filters are selected.{" "}
-                    <button type="button" className="font-medium underline underline-offset-2" onClick={() => { setMatchingAll(false); setChecked(new Set()); }}>Clear the selection</button></>
-                ) : (
-                  <>All {rows.length} companies on this page are selected.{" "}
-                    <button type="button" className="font-medium underline underline-offset-2" onClick={() => setMatchingAll(true)}>Select all {total.toLocaleString()} matching</button></>
-                )}
-              </div>
-            )}
+            <SelectAllMatching
+              matchingAll={matchingAll}
+              pageAllTicked={allChecked}
+              pageCount={rows.length}
+              total={total}
+              noun="companies"
+              scope="these filters"
+              onSelectAll={() => setMatchingAll(true)}
+              onClear={() => { setMatchingAll(false); setChecked(new Set()); }}
+            />
 
-            <div className="flex-1 min-h-0 overflow-auto">
+            <div className={LIST_BODY}>
               {isLoading ? (
-                <div className="p-3 space-y-2">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-12 rounded-md bg-muted/50 animate-pulse" />)}</div>
+                <ListLoading />
               ) : error ? (
-                <div className="text-center py-20"><p className="text-sm text-muted-foreground">Couldn’t load companies. {error.message}</p><Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>Retry</Button></div>
+                <ListError noun="companies" message={error.message} onRetry={() => refetch()} />
               ) : total === 0 ? (
-                <div className="text-center py-20 px-4">
-                  <div className="mx-auto size-12 rounded-full bg-secondary flex items-center justify-center mb-3"><Building2 className="size-5 text-muted-foreground" /></div>
-                  <h3 className="text-sm font-semibold">{activeCount ? "No companies match these filters" : "No companies yet"}</h3>
-                  <p className="text-sm text-muted-foreground mt-1">{activeCount ? "Try loosening the filters." : "Companies are created automatically from your uploaded prospects."}</p>
+                <ListEmpty
+                  icon={Building2}
+                  title={activeCount ? "No companies match these filters" : "No companies yet"}
+                  body={activeCount ? "Try loosening the filters." : "Companies are created automatically from your uploaded prospects."}
+                >
                   {activeCount ? <Button variant="outline" size="sm" className="mt-3" onClick={clearAll}>Clear filters</Button>
                     : <Button size="sm" className="mt-3 gap-1.5" disabled={backfill.isPending} onClick={() => backfill.mutate({})}><Sparkles className="size-4" /> Sync companies from prospects</Button>}
-                </div>
+                </ListEmpty>
               ) : phone ? (
                 // One card per company on a phone (audit U8): the same columns, stacked.
                 <RecordCards
@@ -584,27 +521,22 @@ export default function Companies() {
                   checkLabel="Select company"
                 />
               ) : (
-                <table className={cn("w-full text-sm transition-opacity", isPlaceholderData && "opacity-60")} aria-busy={isPlaceholderData}>
-                  <thead className="sticky top-0 z-10 bg-card border-b border-border">
-                    <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                      <th className="w-10 px-3 py-1.5"><Checkbox aria-label="Select all on this page" checked={allChecked} onCheckedChange={toggleAll} className="size-3.5" /></th>
-                      <th className="px-2 py-1.5 font-medium">Company</th>
-                      <th className="px-2 py-1.5 font-medium">Links</th>
-                      <th className="px-2 py-1.5 font-medium text-right">Contacts</th>
-                      <th className="px-2 py-1.5 font-medium text-right">Employees</th>
-                      <th className="px-2 py-1.5 font-medium">Score</th>
-                      <th className="px-2 py-1.5 font-medium">Industry</th>
-                      <th className="px-2 py-1.5 font-medium">Location</th>
-                    </tr>
-                  </thead>
+                <ListTable busy={isPlaceholderData}>
+                  <ListHead allTicked={allChecked} onTickAll={toggleAll}>
+                    <th className={LIST_TH}>Company</th>
+                    <th className={LIST_TH}>Links</th>
+                    <th className={`${LIST_TH} text-right`}>Contacts</th>
+                    <th className={`${LIST_TH} text-right`}>Employees</th>
+                    <th className={LIST_TH}>Score</th>
+                    <th className={LIST_TH}>Industry</th>
+                    <th className={LIST_TH}>Location</th>
+                  </ListHead>
                   <tbody>
                     {rows.map((a) => {
                       const loc = [a.hqCity, a.hqState, a.hqCountry].filter(Boolean).join(", ") || a.region;
                       return (
-                        <tr key={a.id} className="border-b border-border/60 hover:bg-muted/50 cursor-pointer" {...pressable(() => setLocation(`/v2/companies/${a.id}`), { row: true })}>
-                          <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
-                            <Checkbox aria-label={`Select ${a.name}`} checked={checked.has(a.id)} onCheckedChange={() => setChecked((p) => { const n = new Set(p); n.has(a.id) ? n.delete(a.id) : n.add(a.id); return n; })} className="size-3.5" />
-                          </td>
+                        <tr key={a.id} className={LIST_ROW} {...pressable(() => setLocation(`/v2/companies/${a.id}`), { row: true })}>
+                          <ListTickCell label={`Select ${a.name}`} checked={checked.has(a.id)} onChange={() => setChecked((p) => { const n = new Set(p); n.has(a.id) ? n.delete(a.id) : n.add(a.id); return n; })} />
                           <td className="px-2 py-1.5">
                             <div className="flex items-center gap-2 min-w-0">
                               <CompanyAvatar name={a.name} domain={a.domain} logoUrl={a.logo?.url} faviconUrl={a.logo?.faviconUrl} size="md" />
@@ -637,23 +569,14 @@ export default function Companies() {
                       );
                     })}
                   </tbody>
-                </table>
+                </ListTable>
               )}
             </div>
 
-            {total > 0 && (
-              <div className="shrink-0 border-t border-border px-3 py-2 flex items-center justify-between text-[13px] bg-card/40">
-                <span className="text-muted-foreground tabular-nums">{(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {fmtNum(total)}</span>
-                <div className="flex items-center gap-1">
-                  <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => { setPage((p) => Math.max(1, p - 1)); setChecked(new Set()); }}>Prev</Button>
-                  <span className="px-2 text-muted-foreground tabular-nums">{page} / {totalPages}</span>
-                  <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => { setPage((p) => Math.min(totalPages, p + 1)); setChecked(new Set()); }}>Next</Button>
-                </div>
-              </div>
-            )}
+            <ListPager page={page} totalPages={totalPages} perPage={perPage} shown={rows.length} total={total} onPage={(p) => { setPage(p); setChecked(new Set()); }} />
           </section>
         </div>
-      </div>
+      </ListPage>
       <Dialog open={!!mergePair} onOpenChange={(o) => { if (!o) setMergePair(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>Merge two companies</DialogTitle></DialogHeader>
