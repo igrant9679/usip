@@ -254,8 +254,8 @@ describe("a scheduled report keeps its last send's outcome (F45)", () => {
 
 describe("?report= opens a report, and the page shows totals and pages (F45)", () => {
   it("links name a saved report by id, a preset by key", () => {
-    expect(reportHref({ id: 12 })).toBe("/reports?report=12");
-    expect(reportHref({ preset: "won-deals" })).toBe("/reports?report=preset:won-deals");
+    expect(reportHref({ id: 12 })).toBe("/v2/analytics/reports?report=12");
+    expect(reportHref({ preset: "won-deals" })).toBe("/v2/analytics/reports?report=preset:won-deals");
   });
 
   it("the page reads ?report=, writes it when a report opens, and offers the link", () => {

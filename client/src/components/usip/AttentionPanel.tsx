@@ -194,7 +194,7 @@ export function AttentionPanel() {
         )}
         {(s.optimizationRecs?.count ?? 0) > 0 && (
           <QueueCard icon={<ListChecks className="size-4" />} tint="#10B981" title="Optimisation recommendations"
-            count={s.optimizationRecs.count} cta="Review" href="/are/performance" />
+            count={s.optimizationRecs.count} cta="Review" href="/v2/analytics/campaign-results" />
         )}
         {(s.chatFollowUps?.count ?? 0) > 0 && (
           <QueueCard icon={<ListChecks className="size-4" />} tint="#14B8A6" title="Chat follow-ups to approve"

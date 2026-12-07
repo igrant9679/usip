@@ -962,7 +962,7 @@ export default function People() {
               be qualified. Said here so the two read as different jobs. */}
           <p className="hidden lg:block min-w-0 truncate text-[12px] text-muted-foreground" data-testid="people-purpose">
             Every person you have imported or sourced: the database outreach draws on. Inbound enquiries waiting to be qualified are on{" "}
-            <button type="button" className="underline hover:text-foreground" onClick={() => setLocation("/leads")}>Leads</button>.
+            <button type="button" className="underline hover:text-foreground" onClick={() => setLocation("/v2/inbound/leads")}>Leads</button>.
           </p>
           <div className="flex-1" />
           {/* The name search is the first thing on the Net new tab (layout step 2). */}

@@ -27,7 +27,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PRIMARY_TOOLS, TOOLS } from "../client/src/lib/toolRegistry";
-import { ANALYTICS_STRIP } from "../client/src/lib/pageStrips";
+import { PIPELINE_STRIP } from "../client/src/lib/pageStrips";
 import { NAV_HELP } from "../client/src/lib/helpText";
 
 const client = (...p: string[]) => readFileSync(join(__dirname, "..", "client", "src", ...p), "utf8");
@@ -61,17 +61,19 @@ describe("what came back to the rail is still one click from it", () => {
     expect(TOOLS.filter((t) => t.label === "Campaigns")).toHaveLength(1);
   });
 
-  it("Analytics is on the rail, and its working pages are its strip, both ways", () => {
+  // Since layout step 4 (2026-12-06) the working pages are Analytics' tabs
+  // (pages/usip/AnalyticsHub), and Forecast is on the Pipeline strip.
+  it("Analytics is on the rail, and its working pages are its tabs", () => {
     expect(primaryHrefs.has("/v2/analytics")).toBe(true);
     expect(tool("/v2/analytics").group).toBe("Automate and measure");
-    const strip = ANALYTICS_STRIP.map((i) => i.href);
-    for (const href of ["/v2/analytics", "/reports", "/dashboards", "/are/performance", "/forecast"]) {
-      expect(strip, href).toContain(href);
-      if (href !== "/v2/analytics") expect(tool(href).tabOf, href).toBe("/v2/analytics");
+    for (const href of ["/v2/analytics/reports", "/v2/analytics/dashboards", "/v2/analytics/campaign-results"]) {
+      expect(tool(href).tabOf, href).toBe("/v2/analytics");
       expect(NAV_HELP[href]?.body, href).toBeTruthy();
     }
-    for (const page of ["AnalyticsV2.tsx", "Reports.tsx", "Dashboards.tsx", "Forecast.tsx"]) {
-      expect(client("pages", "usip", page), page).toContain("<SubNav items={ANALYTICS_STRIP} />");
+    expect(PIPELINE_STRIP.map((i) => i.href)).toContain("/forecast");
+    expect(tool("/forecast").tabOf).toBe("/pipeline");
+    for (const page of ["Pipeline.tsx", "Forecast.tsx"]) {
+      expect(client("pages", "usip", page), page).toContain("<SubNav items={PIPELINE_STRIP} />");
     }
   });
 
@@ -104,8 +106,8 @@ describe("what came back to the rail is still one click from it", () => {
 
 describe("what stayed off, on purpose", () => {
   it("Email Analytics stays off the rail — it reads drafts only and would understate campaigns", () => {
-    expect(primaryHrefs.has("/email-analytics")).toBe(false);
-    expect(tool("/email-analytics").description).toContain("drafts only");
+    expect(primaryHrefs.has("/v2/analytics/email")).toBe(false);
+    expect(tool("/v2/analytics/email").description).toContain("drafts only");
   });
   it("Broadcasts is gone from the palette entirely, not merely off the rail", () => {
     expect(primaryHrefs.has("/campaigns")).toBe(false);

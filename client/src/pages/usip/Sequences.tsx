@@ -1195,7 +1195,7 @@ export default function Sequences() {
       </PageHeader>
       <SubNav items={[
         { href: "/v2/emails?status=awaiting&source=sequence", label: "Email Drafts", title: "Review and edit drafts created by sequence steps" },
-        { href: "/email-analytics", label: "Email Analytics", title: "Open / click / reply rates per sequence and per step" },
+        { href: "/v2/analytics/email", label: "Email Analytics", title: "Open / click / reply rates per sequence and per step" },
       ]} />
       <div className="px-4 md:px-5 pt-4"><SequenceDraftsNote /></div>
       <div className="p-4 md:p-5 grid grid-cols-1 lg:grid-cols-3 gap-4">

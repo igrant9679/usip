@@ -81,7 +81,7 @@ export default function ChatAgents() {
   }, [detail.data]);
 
   /**
-   * Transcript deep link. Every handoff task says `/v2/chat?session=<token>`;
+   * Transcript deep link. Every handoff task says `/v2/inbound/chat-agents?session=<token>`;
    * a rep opening that task needs the conversation they were handed, not an
    * empty builder. Resolves the token to its agent, selects it, and expands the
    * transcript.

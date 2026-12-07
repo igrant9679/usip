@@ -8,7 +8,7 @@
  * (seams audit, cause 5). This file is the ONE definition of a v2 detail
  * page's header and sections; CompanyProfile is its reference design.
  *
- *   <DetailHeader back={{ href: "/leads", label: "Leads" }} icon={…}
+ *   <DetailHeader back={{ href: "/v2/inbound/leads", label: "Leads" }} icon={…}
  *     title="Ada Lovelace" badges={…} meta={…} actions={…} />
  *   <DetailSection title="Profile">…</DetailSection>
  */

@@ -267,7 +267,7 @@ See "Research: markets, sectors and personas".
     tourName: "Your Website Chat Agent",
     bodyMarkdown: `The chat agent is the only meeting source in Velocity that sends nothing at all. A visitor lands on a page carrying the widget, the agent talks to them, and if they are a fit it captures a routed lead and — in **Autonomous** mode — offers your real calendar slots and books one.
 
-**Set it up** at *Capture → Chat agents* in the sidebar (admin only). Give it a display name, an opening line, and the questions it should work into the conversation. The **extra instructions** field is where guardrails go: never quote a price, never promise a savings figure, do not claim named clients. Those are read on every turn.\n\n**Visitors you already know.** Anyone can type any email, so until a visitor proves an address is theirs the agent is told nothing about them, and behaves the same whether or not the address is in your CRM: otherwise the chat would tell a stranger who your customers are. If they ask about their account or earlier conversations, it offers to verify their email. A 6-digit code goes from your workspace's own mailbox (Settings → Email delivery) only to an address your CRM knows; the visitor is told a code is on its way if the address is in your records, either way. Once they type it back the agent has what your team knows about them (emails, deals, meetings, research) and can discuss it with them. Codes expire after 10 minutes and allow 5 tries, with at most 3 per chat and 5 per address a day. A visitor who reloads the page keeps the same conversation for a week, and someone who chats again within 30 days is the same lead.
+**Set it up** at *Inbound → Chat agents* in the sidebar (admin only). Give it a display name, an opening line, and the questions it should work into the conversation. The **extra instructions** field is where guardrails go: never quote a price, never promise a savings figure, do not claim named clients. Those are read on every turn.\n\n**Visitors you already know.** Anyone can type any email, so until a visitor proves an address is theirs the agent is told nothing about them, and behaves the same whether or not the address is in your CRM: otherwise the chat would tell a stranger who your customers are. If they ask about their account or earlier conversations, it offers to verify their email. A 6-digit code goes from your workspace's own mailbox (Settings → Email delivery) only to an address your CRM knows; the visitor is told a code is on its way if the address is in your records, either way. Once they type it back the agent has what your team knows about them (emails, deals, meetings, research) and can discuss it with them. Codes expire after 10 minutes and allow 5 tries, with at most 3 per chat and 5 per address a day. A visitor who reloads the page keeps the same conversation for a week, and someone who chats again within 30 days is the same lead.
 
 **Autonomy.** *Off* means the widget refuses to serve. *Approve* means it chats and captures the lead, but a qualified visitor becomes a high-priority task for a human instead of a booking. *Autonomous* means it shows genuine availability and books unattended. Start on Approve and read a few transcripts.
 
@@ -532,7 +532,7 @@ Every engine has the same three-way switch, and they all live on one screen: the
 
 1. **Connect a mailbox** — *Settings → Mailboxes*. Without one, nothing can send.
 2. **Turn everything to Approve** — Autopilots, "All: Approve". Now the AI starts showing its work.
-3. **Set up the chat agent** — *Capture → Chat agents* (admins). Give it a persona, add a few facts under **What it knows**, publish it, and switch on "Show on my Velocity-hosted pages". You now have a meeting source that costs nothing to run.
+3. **Set up the chat agent** — *Inbound → Chat agents* (admins). Give it a persona, add a few facts under **What it knows**, publish it, and switch on "Show on my Velocity-hosted pages". You now have a meeting source that costs nothing to run.
 4. **Import or find some contacts** — *Find → Data tools*: the **Import contacts** tab for a CSV, or *Find → People*, the **Net new** tab, to search for people who are not in the workspace yet.
 5. **Leave campaigns off** until you have watched the rest for a few days.
 
@@ -549,7 +549,7 @@ Every engine has the same three-way switch, and they all live on one screen: the
     tags: ["getting-started", "navigation"],
     // 2026-11-15: the Library page. Like om-page-directory, this matches only once /v2/library has a ROUTE_PAGE_KEYS entry; today that route falls back to the key v2.
     pageKey: "library",
-    bodyMarkdown: `The **sidebar** is your map, and it has three parts.\n\n- **Top:** **Search…** (Ctrl+K, or ⌘K on a Mac): type a person's name, a company or an email address and it lists the people, companies and leads in this workspace that match, each with what is on file (title, company, email and its status, phone, location), with pages underneath. Click a match to open its record. When nobody matches, press **Look up … as a person** or **Look up the company …**: Velocity asks LinkedIn and your connected prospect databases, and each row it brings back has **Create record**, which saves it and opens it. Looking is free; a row that spends a source's credits says how many, and is pressed twice. The long form of the same lookup is **Find a person or a company by name**, at the top of the search on People's **Net new** tab, which **Look up by name** on People opens: it searches your records first, and if they are not there, you are asked before your prospect sources are. A company comes back with the people who work there, and several can be ticked and saved at once. Then the quick links **Home**, **Inbox** and **Tasks**.\n- **Middle:** five sections, in the order the work happens: **Find** (People, Companies, Lists, Data tools; People has a **Saved** tab for everyone already in the workspace and a **Net new** tab for finding people who are not), **Capture** (Leads, Website visitors, Forms, and for admins Landing pages and Chat agents), **Engage** (Campaigns, Sequences, Emails, Calls, LinkedIn), **Close** (Meetings, Pipeline, Proposals, Customers) and **Automate and measure** (Autopilots, Research, Analytics). Click a section name to fold or unfold it. Below them, **All tools** lists every page, one card each, grouped and searchable; a page's tabs and related pages are listed on its card. Pages that have no row in a section, such as Segments, Workflow rules and Lead Scoring, are found there or through Search.\n- **Bottom:** **Help Center** and **Settings**, then your name: click it for the colour theme, dark or light mode, your profile, notification preferences and **Sign out**.\n\nThe sidebar remembers your scroll position between pages. **Search** also jumps to any page by name. Page headers carry the primary action button on the right, and some have a **sub-nav strip** beneath for related pages (for example Lead Scoring, Lead Routing and Territories). The **? button in the top bar** opens the Help drawer — articles for the page you're on, Ask AI, and guided tours — and **Help Center** at the foot of the sidebar opens the full Help Center. Personal and workspace configuration lives in the **Settings hub** — click **Settings** at the bottom of the sidebar, or head to /v2/settings. Pick a **colour theme** from the menu under your name; it syncs to your account. Tip: most list pages support inline filters and CSV export from the header.`,
+    bodyMarkdown: `The **sidebar** is your map, and it has three parts.\n\n- **Top:** **Search…** (Ctrl+K, or ⌘K on a Mac): type a person's name, a company or an email address and it lists the people, companies and leads in this workspace that match, each with what is on file (title, company, email and its status, phone, location), with pages underneath. Click a match to open its record. When nobody matches, press **Look up … as a person** or **Look up the company …**: Velocity asks LinkedIn and your connected prospect databases, and each row it brings back has **Create record**, which saves it and opens it. Looking is free; a row that spends a source's credits says how many, and is pressed twice. The long form of the same lookup is **Find a person or a company by name**, at the top of the search on People's **Net new** tab, which **Look up by name** on People opens: it searches your records first, and if they are not there, you are asked before your prospect sources are. A company comes back with the people who work there, and several can be ticked and saved at once. Then the quick links **Home**, **Inbox** and **Tasks**.\n- **Middle:** five sections, in the order the work happens: **Find** (People, Companies, Lists, Data tools; People has a **Saved** tab for everyone already in the workspace and a **Net new** tab for finding people who are not), **Capture** (**Inbound**, one page whose tabs are Leads, Website visitors, Forms, and for admins Landing pages and Chat agents), **Engage** (Campaigns, Sequences, Emails, Calls, LinkedIn), **Close** (Meetings, Pipeline, Proposals, Customers) and **Automate and measure** (Autopilots, Research, Analytics). Click a section name to fold or unfold it. Below them, **All tools** lists every page, one card each, grouped and searchable; a page's tabs and related pages are listed on its card. Pages that have no row in a section, such as Segments, Workflow rules and Lead Scoring, are found there or through Search.\n- **Bottom:** **Help Center** and **Settings**, then your name: click it for the colour theme, dark or light mode, your profile, notification preferences and **Sign out**.\n\nThe sidebar remembers your scroll position between pages. **Search** also jumps to any page by name. Page headers carry the primary action button on the right, and some have a **sub-nav strip** beneath for related pages (for example Lead Scoring, Lead Routing and Territories). The **? button in the top bar** opens the Help drawer — articles for the page you're on, Ask AI, and guided tours — and **Help Center** at the foot of the sidebar opens the full Help Center. Personal and workspace configuration lives in the **Settings hub** — click **Settings** at the bottom of the sidebar, or head to /v2/settings. Pick a **colour theme** from the menu under your name; it syncs to your account. Tip: most list pages support inline filters and CSV export from the header.`,
   },
   {
     slug: "connect-email-linkedin",
@@ -1046,7 +1046,7 @@ You rarely create Accounts or Contacts by hand — they're produced by convertin
     readingTimeMinutes: 3,
     tags: ["reports", "analytics", "export", "csv"],
     pageKey: "reports",
-    bodyMarkdown: `**Reports** (open **Analytics** in the sidebar, then **Reports** on its strip) is the custom report builder.\n\n1. **Pick an object** — Deals, Leads, Prospects, Contacts, or Activities.\n2. **Choose columns** — check the fields you want; owners resolve to real names.\n3. **Stack filters** — equals / contains / greater-less / empty checks, combined with AND. On Deals, **is won / is lost / is open** read your pipeline's Won/Lost flags instead of a stage name, so the report keeps meaning the right thing after you rename a stage.\n4. **Group (optional)** — group by any column with a row **count**, or a **sum**/**average** of a numeric field (e.g. *deals by stage, sum of value* = your pipeline by stage in one click).\n5. **Sort & cap**, then **Run**.\n\n**Save** keeps the whole spec per workspace (everyone can reuse it; "Save as new" forks a loaded report). **Export CSV** downloads up to 1,000 rows of the current result, and honours the per-member **Export data** permission — off by default for reps and managers, so the button shows for admins and for anyone an admin has granted it. The same permission governs emailing a report (**Send now** and schedules below), because that is the same rows leaving the app. **Run** is deliberately not gated: reading your own numbers on screen stays open to everyone.\n\n**Preset reports** — thirteen ready-made reports (pipeline by stage, deal value by owner, upcoming closes, won/lost deals, lead funnel, lead quality by source, prospects by email status, sendable prospects, activity volume, emails by source, recent campaign emails, failed sends) sit at the top of the rail: one click loads and runs, then customize and save your own variant.\n\n**Charts** — grouped reports render stat tiles (groups, total, top group + share) and a chart above the table: switch between **Bar, Line, Area, Donut, Pie, and Funnel**; your chart choice saves with the report. Flat reports show row/sum tiles and an automatic **rows-per-day trend** whenever a date column is included.\n\n**Email schedules** — the clock icon on any saved report sets a **daily, weekly (Monday), or monthly** email to any recipients. Reports arrive from your workspace's **system sender** (the same address as team invites and notifications) with a chart and the data table inline; **Send now** fires one immediately.\n\nHow it fits with the rest of reporting: **Analytics** is the fixed autonomous-funnel overview, **Dashboards** is widget/chart canvases you arrange — **Reports** is where you answer ad-hoc questions in table form and hand the CSV to whoever asked.`,
+    bodyMarkdown: `**Reports** (open **Analytics** in the sidebar, then its **Reports** tab) is the custom report builder.\n\n1. **Pick an object** — Deals, Leads, Prospects, Contacts, or Activities.\n2. **Choose columns** — check the fields you want; owners resolve to real names.\n3. **Stack filters** — equals / contains / greater-less / empty checks, combined with AND. On Deals, **is won / is lost / is open** read your pipeline's Won/Lost flags instead of a stage name, so the report keeps meaning the right thing after you rename a stage.\n4. **Group (optional)** — group by any column with a row **count**, or a **sum**/**average** of a numeric field (e.g. *deals by stage, sum of value* = your pipeline by stage in one click).\n5. **Sort & cap**, then **Run**.\n\n**Save** keeps the whole spec per workspace (everyone can reuse it; "Save as new" forks a loaded report). **Export CSV** downloads up to 1,000 rows of the current result, and honours the per-member **Export data** permission — off by default for reps and managers, so the button shows for admins and for anyone an admin has granted it. The same permission governs emailing a report (**Send now** and schedules below), because that is the same rows leaving the app. **Run** is deliberately not gated: reading your own numbers on screen stays open to everyone.\n\n**Preset reports** — thirteen ready-made reports (pipeline by stage, deal value by owner, upcoming closes, won/lost deals, lead funnel, lead quality by source, prospects by email status, sendable prospects, activity volume, emails by source, recent campaign emails, failed sends) sit at the top of the rail: one click loads and runs, then customize and save your own variant.\n\n**Charts** — grouped reports render stat tiles (groups, total, top group + share) and a chart above the table: switch between **Bar, Line, Area, Donut, Pie, and Funnel**; your chart choice saves with the report. Flat reports show row/sum tiles and an automatic **rows-per-day trend** whenever a date column is included.\n\n**Email schedules** — the clock icon on any saved report sets a **daily, weekly (Monday), or monthly** email to any recipients. Reports arrive from your workspace's **system sender** (the same address as team invites and notifications) with a chart and the data table inline; **Send now** fires one immediately.\n\nHow it fits with the rest of reporting: **Analytics** is the fixed autonomous-funnel overview, **Dashboards** is widget/chart canvases you arrange — **Reports** is where you answer ad-hoc questions in table form and hand the CSV to whoever asked.`,
   },
 
   /* ── Settings & Account ──────────────────────────────────────────────────── */
@@ -1281,8 +1281,8 @@ A sane starting posture: everything that only *does work* (tasks, deals, enrichm
 ## 6. Open the inbound doors
 
 - **Your booking link** (*Close → Meetings*) — check the timezone before sharing it; it defaults to UTC.
-- **The chat agent** (*Capture → Chat agents*, admin) — write down what it is allowed to know, start it on Approve, read transcripts, then promote it.
-- **Landing pages** (*Capture → Landing pages*, admin) — capture forms feed straight into leads and the CRM bridge.
+- **The chat agent** (*Inbound → Chat agents*, admin) — write down what it is allowed to know, start it on Approve, read transcripts, then promote it.
+- **Landing pages** (*Inbound → Landing pages*, admin) — capture forms feed straight into leads and the CRM bridge.
 
 ## 7. Learn the two habits
 
@@ -1312,7 +1312,7 @@ If the panel is empty, you are done. That is the system working, not something y
 
 ## Weekly — about thirty minutes
 
-- **Performance** (**Campaign results**, on the Analytics strip): which subject lines and hooks are winning, which A/B variants got promoted, reply and meeting rates per campaign. Kill or rewrite what is losing; the optimisation autopilot tunes within limits, but retiring a whole angle is a human call.
+- **Performance** (the **Campaign results** tab of Analytics): which subject lines and hooks are winning, which A/B variants got promoted, reply and meeting rates per campaign. Kill or rewrite what is losing; the optimisation autopilot tunes within limits, but retiring a whole angle is a human call.
 - **Sequences** (*Engage → Sequences*): enrollment counts and stuck steps.
 - **Data health** (*Find → Data tools* and the sweep card): what the last sweeps found, credits spent, how many prospects still lack an email or a company. The People list self-heals blanks as you browse it, and the backfills run on their own schedule — what you are checking for is a stall, not doing the work yourself.
 - **Pipeline** (*Close → Pipeline*): stage-by-stage review; the Deal Autopilot advances what it can and flags what it cannot.
@@ -1492,7 +1492,7 @@ You can still approve inside one campaign, on its Prospects tab. This page saves
     readingTimeMinutes: 2,
     tags: ["are", "performance", "whats working", "analytics", "filters", "export"],
     pageKey: "are",
-    bodyMarkdown: `**Campaign results** (called What's Working until December 2026) reports the measured results of the Revenue Engine: which campaign steps, sources and replies produce meetings. Open **Analytics** in the sidebar and click **Campaign results** on its strip, or use the **Campaign results** link under the header of any Revenue Engine page.
+    bodyMarkdown: `**Campaign results** (called What's Working until December 2026) reports the measured results of the Revenue Engine: which campaign steps, sources and replies produce meetings. Open **Analytics** in the sidebar and click its **Campaign results** tab, or use the **Campaign results** link under the header of any Revenue Engine page.
 
 The numbers are reported as measured. Nothing is estimated or projected, so an empty page means nothing has happened yet.
 
@@ -1647,7 +1647,7 @@ For enrichment from a single person or a People selection, and for job-change al
     readingTimeMinutes: 3,
     tags: ["dashboards", "filters", "widgets", "date range", "owner", "stage", "source", "schedule"],
     pageKey: "dashboards",
-    bodyMarkdown: `**Dashboards** (open **Analytics** in the sidebar, then **Dashboards** on its strip) are boards of widgets you arrange yourself. This is a different page from Home's **Pipeline** view, which used to be called the Dashboard.
+    bodyMarkdown: `**Dashboards** (open **Analytics** in the sidebar, then its **Dashboards** tab) are boards of widgets you arrange yourself. This is a different page from Home's **Pipeline** view, which used to be called the Dashboard.
 
 **Build one.** Press the **+** beside **Dashboards** in the list on the left to create a dashboard, then press **Add widget**. Give the widget a title and pick its type: a chart (line, bar, area, pie, donut, funnel and more) or a widget such as a KPI card, leaderboard, activity feed, goal progress bar or pipeline stage breakdown. Press **Customize** to drag widgets, resize them, rename or remove them, and rename or delete the dashboard. Press **Done editing** when you finish. The numbers are worked out each time the dashboard loads.
 
@@ -1674,7 +1674,7 @@ The strip under the page header opens the other analytics pages: Analytics, Repo
     readingTimeMinutes: 3,
     tags: ["forecast", "fiscal quarter", "commit", "best case", "quota", "pacing", "pipeline"],
     pageKey: "forecast",
-    bodyMarkdown: `**Forecast** (open **Analytics** in the sidebar, then **Forecast** on its strip) shows what you expect to close in one fiscal period. Reps see their own deals. Managers and admins see the team.
+    bodyMarkdown: `**Forecast** (open **Pipeline** in the sidebar, then **Forecast** on its strip) shows what you expect to close in one fiscal period. Reps see their own deals. Managers and admins see the team.
 
 **Pick the period.** The switch at the top right has **This quarter**, **Next quarter** and **This year**. Quarters are your fiscal quarters. An admin sets the month the fiscal year starts in, and the currency, in Settings → Workspace overview under **Fiscal calendar & currency**. The page names the period and the currency above the numbers.
 
@@ -1783,13 +1783,13 @@ export const TOURS: TourSeed[] = [
     type: "feature",
     estimatedMinutes: 3,
     pageKey: "inbound-meetings",
-    route: "/v2/chat",
+    route: "/v2/inbound/chat-agents",
     roleTags: ["sdr", "admin"],
     steps: [
-      { title: "Outbound is not the only path", bodyMarkdown: "Every meeting source here works while your campaigns are paused, because none of them send anything.", routeTo: "/v2/chat", visualTreatment: "coach", advanceCondition: "next_button" },
+      { title: "Outbound is not the only path", bodyMarkdown: "Every meeting source here works while your campaigns are paused, because none of them send anything.", routeTo: "/v2/inbound/chat-agents", visualTreatment: "coach", advanceCondition: "next_button" },
       { title: "The chat agent", bodyMarkdown: "It qualifies a website visitor, captures a routed lead, and in Autonomous mode offers your real calendar slots and books one.", targetDataTourId: "chat-autonomy", visualTreatment: "spotlight", advanceCondition: "next_button" },
       { title: "Your booking link", bodyMarkdown: "A shareable page showing genuine availability. Drop it into an email with the bookingLink merge variable and a prospect books without a single reply.", visualTreatment: "coach", advanceCondition: "next_button" },
-      { title: "Landing pages and forms", bodyMarkdown: "Both create a routed lead on submit, and a landing page can show a booking button so a visitor skips straight to picking a time.", routeTo: "/v2/landing-pages", visualTreatment: "coach", advanceCondition: "next_button" },
+      { title: "Landing pages and forms", bodyMarkdown: "Both create a routed lead on submit, and a landing page can show a booking button so a visitor skips straight to picking a time.", routeTo: "/v2/inbound/landing-pages", visualTreatment: "coach", advanceCondition: "next_button" },
       { title: "Where they all land", bodyMarkdown: "However a meeting arrives, it appears on Meetings and on your real calendar. There is no separate inbox to remember to check.", routeTo: "/v2/meetings", targetDataTourId: "meetings-list", visualTreatment: "spotlight", advanceCondition: "next_button" },
     ],
   },
@@ -1859,10 +1859,10 @@ export const TOURS: TourSeed[] = [
     type: "feature",
     estimatedMinutes: 2,
     pageKey: "calendar",
-    route: "/calendar",
+    route: "/v2/meetings/calendar",
     roleTags: ["sdr"],
     steps: [
-      { title: "Synced, not separate", bodyMarkdown: "This mirrors your real calendar. Meetings booked through your link or by the chat agent are written to the provider, so they appear on your phone too.", routeTo: "/calendar", targetDataTourId: "page-calendar", visualTreatment: "spotlight", advanceCondition: "next_button" },
+      { title: "Synced, not separate", bodyMarkdown: "This mirrors your real calendar. Meetings booked through your link or by the chat agent are written to the provider, so they appear on your phone too.", routeTo: "/v2/meetings/calendar", targetDataTourId: "page-calendar", visualTreatment: "spotlight", advanceCondition: "next_button" },
       { title: "It drives availability", bodyMarkdown: "Your open booking slots are computed from this. A busy calendar is what stops a prospect booking over your existing commitments.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
   },
@@ -2144,10 +2144,10 @@ export const TOURS: TourSeed[] = [
     type: "feature",
     estimatedMinutes: 2,
     pageKey: "reports",
-    route: "/reports",
+    route: "/v2/analytics/reports",
     roleTags: ["sdr", "admin"],
     steps: [
-      { title: "Build and schedule", bodyMarkdown: "Reports go deeper than the dashboards and can be scheduled, so the weekly number arrives without anyone assembling it.", routeTo: "/reports", targetDataTourId: "reports-list", visualTreatment: "spotlight", advanceCondition: "next_button" },
+      { title: "Build and schedule", bodyMarkdown: "Reports go deeper than the dashboards and can be scheduled, so the weekly number arrives without anyone assembling it.", routeTo: "/v2/analytics/reports", targetDataTourId: "reports-list", visualTreatment: "spotlight", advanceCondition: "next_button" },
     ],
   },
   {
@@ -2156,10 +2156,10 @@ export const TOURS: TourSeed[] = [
     type: "feature",
     estimatedMinutes: 2,
     pageKey: "dashboards",
-    route: "/dashboards",
+    route: "/v2/analytics/dashboards",
     roleTags: ["sdr", "admin"],
     steps: [
-      { title: "Build your own view", bodyMarkdown: "Add the widgets your team actually looks at. Everything reads from the same metrics layer, so a number here always matches the same number elsewhere.", routeTo: "/dashboards", targetDataTourId: "page-dashboards", visualTreatment: "spotlight", advanceCondition: "next_button" },
+      { title: "Build your own view", bodyMarkdown: "Add the widgets your team actually looks at. Everything reads from the same metrics layer, so a number here always matches the same number elsewhere.", routeTo: "/v2/analytics/dashboards", targetDataTourId: "page-dashboards", visualTreatment: "spotlight", advanceCondition: "next_button" },
     ],
   },
   {
@@ -2191,10 +2191,10 @@ export const TOURS: TourSeed[] = [
     type: "feature",
     estimatedMinutes: 2,
     pageKey: "leads",
-    route: "/leads",
+    route: "/v2/inbound/leads",
     roleTags: ["sdr"],
     steps: [
-      { title: "Leads are pre-CRM", bodyMarkdown: "A lead is someone who showed interest but has not been qualified yet. They are scored A-D and routed to an owner automatically, so your job here is to work the top of the list, not to sort it.", routeTo: "/leads", visualTreatment: "coach", advanceCondition: "next_button" },
+      { title: "Leads are pre-CRM", bodyMarkdown: "A lead is someone who showed interest but has not been qualified yet. They are scored A-D and routed to an owner automatically, so your job here is to work the top of the list, not to sort it.", routeTo: "/v2/inbound/leads", visualTreatment: "coach", advanceCondition: "next_button" },
       { title: "Add one by hand", bodyMarkdown: "Most leads arrive from forms, landing pages, the chat agent or a reply. Use this when someone reaches you another way: a referral, an event, a phone call.", targetDataTourId: "leads-new-button", visualTreatment: "spotlight", advanceCondition: "next_button" },
       { title: "What happens next", bodyMarkdown: "Qualifying a lead and converting it creates the Account, Contact and Opportunity together, and moves it into the pipeline. Nothing is retyped.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
@@ -2248,10 +2248,10 @@ export const TOURS: TourSeed[] = [
     type: "feature",
     estimatedMinutes: 2,
     pageKey: "forms",
-    route: "/v2/forms",
+    route: "/v2/inbound/forms",
     roleTags: ["admin"],
     steps: [
-      { title: "Forms are inbound plumbing", bodyMarkdown: "Build a form, publish it, and every submission becomes a routed lead with no manual step in between.", routeTo: "/v2/forms", targetDataTourId: "forms-list", visualTreatment: "spotlight", advanceCondition: "next_button" },
+      { title: "Forms are inbound plumbing", bodyMarkdown: "Build a form, publish it, and every submission becomes a routed lead with no manual step in between.", routeTo: "/v2/inbound/forms", targetDataTourId: "forms-list", visualTreatment: "spotlight", advanceCondition: "next_button" },
       { title: "Where the lead goes", bodyMarkdown: "A submission can create the lead, route it to an owner by your rules, and enroll it into a sequence, all without anyone watching.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
   },
@@ -2261,10 +2261,10 @@ export const TOURS: TourSeed[] = [
     type: "feature",
     estimatedMinutes: 2,
     pageKey: "landing-pages",
-    route: "/v2/landing-pages",
+    route: "/v2/inbound/landing-pages",
     roleTags: ["admin"],
     steps: [
-      { title: "Author, publish, share", bodyMarkdown: "A landing page is hosted for you at its own public URL. Edit the hero and sections, choose the fields you want, publish, and share the link.", routeTo: "/v2/landing-pages", targetDataTourId: "landing-pages-list", visualTreatment: "spotlight", advanceCondition: "next_button" },
+      { title: "Author, publish, share", bodyMarkdown: "A landing page is hosted for you at its own public URL. Edit the hero and sections, choose the fields you want, publish, and share the link.", routeTo: "/v2/inbound/landing-pages", targetDataTourId: "landing-pages-list", visualTreatment: "spotlight", advanceCondition: "next_button" },
       { title: "It feeds the same pipeline", bodyMarkdown: "Submissions create routed leads exactly like forms do, and can auto-enroll into a sequence. Turn on the booking CTA and a visitor can skip straight to picking a time.", visualTreatment: "coach", advanceCondition: "next_button" },
       { title: "Admin only", bodyMarkdown: "Landing pages are workspace-level marketing assets, so authoring is restricted to admins.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
@@ -2275,14 +2275,14 @@ export const TOURS: TourSeed[] = [
     type: "feature",
     estimatedMinutes: 2,
     pageKey: "website-visitors",
-    route: "/v2/website-visitors",
+    route: "/v2/inbound/website-visitors",
     roleTags: ["sdr", "admin"],
     steps: [
       // Honest scope (audit 2026-10-20, P88, F40): a visit is matched to a
       // person only through a link Velocity signed and added to its own email.
       // Anonymous visitor→company resolution needs a paid data provider
       // Velocity doesn't ship with. This tour must not promise it.
-      { title: "Visits and intent", bodyMarkdown: "The snippet counts visits and unique visitors and flags the pages that show buying intent, such as pricing, demo and contact. Visitors whose browser asks not to be tracked are not tracked, and visits are kept for 180 days.", routeTo: "/v2/website-visitors", targetDataTourId: "visitors-list", visualTreatment: "spotlight", advanceCondition: "next_button" },
+      { title: "Visits and intent", bodyMarkdown: "The snippet counts visits and unique visitors and flags the pages that show buying intent, such as pricing, demo and contact. Visitors whose browser asks not to be tracked are not tracked, and visits are kept for 180 days.", routeTo: "/v2/inbound/website-visitors", targetDataTourId: "visitors-list", visualTreatment: "spotlight", advanceCondition: "next_button" },
       { title: "Who, when they came from your email", bodyMarkdown: "Links to your own site in Velocity's emails carry a signed id for the person they went to, so a visit through one is theirs and shows as verified. Anyone else is anonymous, and an id that was not signed is shown as a claim. Pair the page with the chat agent so a visitor can book a call while they are still on your site.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
   },
@@ -2342,10 +2342,10 @@ export const TOURS: TourSeed[] = [
     type: "feature",
     estimatedMinutes: 3,
     pageKey: "chat",
-    route: "/v2/chat",
+    route: "/v2/inbound/chat-agents",
     roleTags: ["sdr", "admin"],
     steps: [
-      { title: "Meetings with no outbound", bodyMarkdown: "This is the one meeting source that sends nothing at all. A visitor lands on your site, the agent qualifies them, and books straight onto your calendar — no email volume, no deliverability risk, no enrichment credits.", routeTo: "/v2/chat", visualTreatment: "coach", advanceCondition: "next_button" },
+      { title: "Meetings with no outbound", bodyMarkdown: "This is the one meeting source that sends nothing at all. A visitor lands on your site, the agent qualifies them, and books straight onto your calendar — no email volume, no deliverability risk, no enrichment credits.", routeTo: "/v2/inbound/chat-agents", visualTreatment: "coach", advanceCondition: "next_button" },
       { title: "Your agents", bodyMarkdown: "Each agent is a separate widget with its own persona and autonomy. The counters show conversations, leads captured, and meetings booked. Click **New** to create one.", targetDataTourId: "chat-agent-list", visualTreatment: "spotlight", advanceCondition: "next_button" },
       { title: "Decide how far it goes", bodyMarkdown: "**Off** — the widget refuses to serve. **Approve** — it chats and captures the lead, but a qualified visitor becomes a task for a human. **Autonomous** — it shows your real open calendar slots and books the meeting itself. Start on Approve and read a few transcripts before going autonomous.", targetDataTourId: "chat-autonomy", visualTreatment: "spotlight", advanceCondition: "next_button" },
       { title: "Teach it who is a fit", bodyMarkdown: "Your qualifying questions get worked into the conversation naturally — one at a time, never as an interrogation. The threshold is the score at which a visitor counts as qualified. Someone who explicitly asks for a meeting is offered one from 40 regardless.", targetDataTourId: "chat-qualification", visualTreatment: "spotlight", advanceCondition: "next_button" },

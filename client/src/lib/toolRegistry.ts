@@ -33,7 +33,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity, AlertTriangle, BarChart3, Bell, Bot, Building2, CalendarClock,
   CalendarDays, ClipboardCheck, ClipboardList, Database, FileText,
-  Filter, GitFork, Globe, Heart, HelpCircle, Home, Inbox, KanbanSquare,
+  Filter, GitFork, Globe, Heart, HelpCircle, Home, Inbox, KanbanSquare, Magnet,
   LayoutDashboard, LayoutTemplate, Linkedin, ListChecks, Mail, MailOpen, MailWarning, Megaphone,
   MessageSquare, Mic2, Network, Package, PenLine, Phone, PieChart, Plug,
   Radar, Search, Send, Settings, Share2, ShieldCheck, Sparkles, Target,
@@ -150,17 +150,20 @@ export const TOOLS: Tool[] = [
 
   /* ── Capture — everyone who came to you ────────────────────────────────── */
   // Inbound capture: a visitor, a form fill, a chat is a person arriving
-  // instead of a person found. On the rail since layout step 1; step 4 makes
-  // them one Inbound page with tabs.
-  { href: "/leads", label: "Leads", icon: Target, group: "Capture", primary: true,
+  // instead of a person found. Five rail rows in layout step 1; one Inbound
+  // page with tabs since step 4 (pages/usip/InboundHub), and the old
+  // addresses redirect to the tabs (lib/moduleRoutes).
+  { href: "/v2/inbound", label: "Inbound", icon: Magnet, group: "Capture", primary: true,
+    description: "Everyone who came to you: leads, website visitors, forms, landing pages and chat agents, as tabs.", keywords: ["capture", "inbound"] },
+  { href: "/v2/inbound/leads", label: "Leads", icon: Target, group: "Capture", tabOf: "/v2/inbound",
     description: "Inbound enquiries awaiting qualification — scored and routed. Not the person database: that is People." },
-  { href: "/v2/website-visitors", label: "Website visitors", icon: Globe, group: "Capture", primary: true,
+  { href: "/v2/inbound/website-visitors", label: "Website visitors", icon: Globe, group: "Capture", tabOf: "/v2/inbound",
     description: "Companies identified on your site.", keywords: ["inbound"] },
-  { href: "/v2/forms", label: "Forms", icon: FileText, group: "Capture", primary: true,
+  { href: "/v2/inbound/forms", label: "Forms", icon: FileText, group: "Capture", tabOf: "/v2/inbound",
     description: "Embeddable lead-capture forms.", keywords: ["inbound"] },
-  { href: "/v2/landing-pages", label: "Landing pages", icon: LayoutTemplate, group: "Capture", primary: true, adminOnly: true,
+  { href: "/v2/inbound/landing-pages", label: "Landing pages", icon: LayoutTemplate, group: "Capture", tabOf: "/v2/inbound", adminOnly: true,
     description: "Hosted pages with lead capture at /l/your-slug.", keywords: ["inbound"] },
-  { href: "/v2/chat", label: "Chat agents", icon: MessageSquare, group: "Capture", primary: true, adminOnly: true,
+  { href: "/v2/inbound/chat-agents", label: "Chat agents", icon: MessageSquare, group: "Capture", tabOf: "/v2/inbound", adminOnly: true,
     description: "AI chat widgets that qualify and book meetings.", keywords: ["inbound"] },
 
   /* ── Engage — everything you send ──────────────────────────────────────── */
@@ -194,9 +197,9 @@ export const TOOLS: Tool[] = [
   /* ── Close — everything after a yes ────────────────────────────────────── */
   { href: "/v2/meetings", label: "Meetings", icon: CalendarDays, group: "Close", primary: true,
     description: "Booked and proposed meetings; approve AI proposals.", keywords: ["demo"] },
-  // Off the rail since layout step 1: Meetings and My Calendar share a strip.
-  { href: "/calendar", label: "My Calendar", icon: CalendarDays, group: "Close", tabOf: "/v2/meetings",
-    description: "Your schedule, synced with your calendar provider.", keywords: ["calendar", "schedule"] },
+  // Off the rail since layout step 1; the Calendar tab of Meetings since step 4.
+  { href: "/v2/meetings/calendar", label: "Calendar", icon: CalendarDays, group: "Close", tabOf: "/v2/meetings",
+    description: "Your schedule, synced with your calendar provider.", keywords: ["my calendar", "calendar", "schedule"] },
   // THE deal board since 2026-11-08 (audit U13): /v2/deals folded in here and
   // redirects. The owner asked for it back on 2026-09-20 ("bring back the
   // traditional Sales Pipeline page"); it is the only place you can create an
@@ -207,6 +210,10 @@ export const TOOLS: Tool[] = [
     keywords: ["sales pipeline", "deals", "forecast", "opportunities", "stages", "pipeline", "weighted", "export", "autopilot", "kanban", "board"] },
   // The alerts strip on the board shows the same rows (phase 4); the route
   // stays for its in-page deal actions.
+  // The forecast call stays with the deals (layout step 4): a strip joins it
+  // to the board. The board's own Forecast view is the weighted pipeline.
+  { href: "/forecast", label: "Forecast", icon: BarChart3, group: "Close", tabOf: "/pipeline",
+    description: "The forecast call by fiscal quarter: commit, best case and quota pacing, per rep.", keywords: ["quarter", "commit", "best case", "forecast call"] },
   { href: "/pipeline#alerts", label: "Pipeline alerts", icon: AlertTriangle, group: "Close", tabOf: "/pipeline",
     description: "Stuck-deal and at-risk warnings — the strip at the top of the deal board.", keywords: ["stuck", "at risk"] },
   // There is no electronic signing (audit 2026-10-20, R79): the client
@@ -237,27 +244,25 @@ export const TOOLS: Tool[] = [
     description: "The buyers you write to.", keywords: ["ai", "buyers", "research"] },
   { href: "/are/icp", label: "ICP Agent", icon: Target, group: "Automate and measure", tabOf: "/research",
     description: "Your ideal customer profile, learned from won and lost deals.", keywords: ["ai", "targeting", "research", "icp"] },
-  // One Analytics entry on the rail (layout step 1); its strip reaches the rest.
+  // One Analytics page with tabs since layout step 4 (pages/usip/AnalyticsHub):
+  // Overview, Campaign results, Email, Reports, Dashboards and Quota. The old
+  // addresses redirect to the tabs (lib/moduleRoutes).
   { href: "/v2/analytics", label: "Analytics", icon: BarChart3, group: "Automate and measure", primary: true,
-    description: "Cross-channel outreach and pipeline analytics — the one funnel, with reports, dashboards and campaign results on its strip." },
-  { href: "/reports", label: "Reports", icon: FileText, group: "Automate and measure", tabOf: "/v2/analytics",
+    description: "Cross-channel outreach and pipeline analytics: the one funnel, with campaign results, email, reports, dashboards and quota as tabs." },
+  { href: "/v2/analytics/reports", label: "Reports", icon: FileText, group: "Automate and measure", tabOf: "/v2/analytics",
     description: "Row-level reports over any object, exportable." },
-  { href: "/dashboards", label: "Dashboards", icon: PieChart, group: "Automate and measure", tabOf: "/v2/analytics",
+  { href: "/v2/analytics/dashboards", label: "Dashboards", icon: PieChart, group: "Automate and measure", tabOf: "/v2/analytics",
     description: "Build your own CRM metric dashboards." },
-  // The deal board has its own Forecast tab; this page is the fiscal-quarter
-  // view with quota pacing, so it sits on the Analytics strip.
-  { href: "/forecast", label: "Forecast", icon: BarChart3, group: "Automate and measure", tabOf: "/v2/analytics",
-    description: "Projected revenue by fiscal quarter: commit, best case and quota pacing.", keywords: ["quarter", "commit", "best case"] },
-  { href: "/quota", label: "Quota Management", icon: Target, group: "Automate and measure", tabOf: "/v2/analytics",
-    description: "Revenue, deal and activity quotas per rep and period, with attainment.", keywords: ["quota", "targets", "attainment"] },
+  { href: "/v2/analytics/quota", label: "Quota", icon: Target, group: "Automate and measure", tabOf: "/v2/analytics",
+    description: "Revenue, deal and activity quotas per rep and period, with attainment.", keywords: ["quota management", "quota", "targets", "attainment"] },
   // Renamed from Engine Performance (layout step 1): the page was headed
   // "What's Working", and it is what the campaigns sent, booked and learned.
-  { href: "/are/performance", label: "Campaign results", icon: BarChart3, group: "Automate and measure", tabOf: "/v2/analytics",
+  { href: "/v2/analytics/campaign-results", label: "Campaign results", icon: BarChart3, group: "Automate and measure", tabOf: "/v2/analytics",
     description: "What the campaigns sent, booked, and learned.", keywords: ["engine performance", "what's working", "are"] },
   // It reads email_drafts only, so campaign sends (the bulk of volume) are
   // invisible to it and its rates understate reality (audit 2026-09-02).
-  { href: "/email-analytics", label: "Email analytics", icon: Mail, group: "Automate and measure", tabOf: "/v2/analytics",
-    description: "Opens, clicks, replies, bounces by send — drafts only; use Analytics for campaign sends." },
+  { href: "/v2/analytics/email", label: "Email", icon: Mail, group: "Automate and measure", tabOf: "/v2/analytics",
+    description: "Opens, clicks, replies, bounces by send — drafts only; use Overview for campaign sends.", keywords: ["email analytics"] },
   { href: "/mindmaps", label: "Mindmaps", icon: GitFork, group: "Automate and measure",
     description: "Freeform planning canvases." },
 

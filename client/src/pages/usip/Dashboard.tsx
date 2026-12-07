@@ -406,7 +406,7 @@ export function DashboardOverview() {
           <div className="flex flex-wrap items-center gap-2">
             {[
               { label: "Prospects", href: "/v2/people", count: prospectsTotal },
-              { label: "Active leads", href: "/leads", count: stats?.activeLeads ?? 0 },
+              { label: "Active leads", href: "/v2/inbound/leads", count: stats?.activeLeads ?? 0 },
               { label: "Open opportunities", href: "/pipeline", count: stats?.openOppsCount ?? 0 },
               { label: "Customers", href: "/customers", count: stats?.customerCount ?? 0 },
             ].map((s, i, arr) => (
@@ -460,7 +460,7 @@ export function DashboardOverview() {
               onGoalChange={handleGoalChange}
             />
           </Link>
-          <Link href="/leads">
+          <Link href="/v2/inbound/leads">
             <MBStatCard
               label="Active Leads"
               value={(stats?.activeLeads ?? 0).toLocaleString()}

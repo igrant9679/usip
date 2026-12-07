@@ -16,8 +16,7 @@
  * between two numbers it did not get from the same query.
  */
 import { useMemo } from "react";
-import { ANALYTICS_STRIP } from "@/lib/pageStrips";
-import { Shell, useAccentColor, SubNav } from "@/components/usip/Shell";
+import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { formatAmount } from "@shared/money";
 import { cn } from "@/lib/utils";
@@ -153,7 +152,6 @@ export default function AnalyticsV2() {
           <span className="text-[11px] text-muted-foreground hidden sm:inline">· how the autonomous pipeline is performing</span>
         </div>
 
-        <SubNav items={ANALYTICS_STRIP} />
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-6" tabIndex={0} role="region" aria-label="Analytics">
           <FailedLoadsBanner />
           {/* Headline stats */}

@@ -21,7 +21,7 @@ describe("the detail pages speak the v2 vocabulary", () => {
     expect(shell).toContain("text-xs font-semibold uppercase tracking-wide text-muted-foreground");
   });
   for (const [label, file, back] of [
-    ["Lead", "LeadDetail.tsx", '{ href: "/leads", label: "Leads" }'],
+    ["Lead", "LeadDetail.tsx", '{ href: "/v2/inbound/leads", label: "Leads" }'],
     // 2026-11-08 (CONB, U13): the deal board is /pipeline; /v2/deals redirects there.
     ["Opportunity", "OpportunityDetail.tsx", '{ href: "/pipeline", label: "Deals" }'],
     ["Prospect", "ProspectDetail.tsx", '{ href: "/v2/people", label: "People" }'],

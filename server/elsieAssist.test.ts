@@ -263,7 +263,7 @@ describe("every suggestion the rules can make", () => {
         const section = path.startsWith("/v2/settings/") ? path.slice("/v2/settings/".length) : null;
         const routed = section
           ? app.includes('path="/v2/settings/:section?"') && read("client/src/pages/usip/SettingsHub.tsx").includes(`{ id: "${section}", label: `)
-          : app.includes(`path="${path}"`);
+          : app.includes(`path="${path}"`) || app.includes(`path="${path}/:tab?"`);
         expect(routed, `${c.id} → ${path}`).toBe(true);
       } else {
         expect(c.action.prompt.length, c.id).toBeGreaterThan(15);

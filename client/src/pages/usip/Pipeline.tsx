@@ -17,7 +17,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { fmt$ } from "@/components/usip/Common";
-import { PageHeader, Shell } from "@/components/usip/Shell";
+import { PageHeader, Shell, SubNav } from "@/components/usip/Shell";
+import { PIPELINE_STRIP } from "@/lib/pageStrips";
 import { RecordDrawer } from "@/components/usip/RecordDrawer";
 import { NewOpportunityDialog } from "@/components/usip/NewOpportunityDialog";
 import { useLostReasonPrompt } from "@/components/usip/LostReasonDialog";
@@ -788,6 +789,8 @@ export default function Pipeline() {
         )}
         <Button onClick={() => setAddOpen(true)} data-tour-id="pipeline-new-button"><Plus className="size-4" /> New opportunity</Button>
       </PageHeader>
+      {/* The forecast call stays with the deals (layout step 4). */}
+      <SubNav items={PIPELINE_STRIP} />
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
 

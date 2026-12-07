@@ -18,7 +18,7 @@ import { trpc } from "@/lib/trpc";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { tablistProps, tabProps } from "@/lib/tabs";
-import { ANALYTICS_STRIP } from "@/lib/pageStrips";
+import { PIPELINE_STRIP } from "@/lib/pageStrips";
 import { Shell, PageHeader, StatCard, EmptyState, QueryError, SubNav } from "@/components/usip/Shell";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { Card, CardContent } from "@/components/ui/card";
@@ -83,7 +83,7 @@ export default function Forecast() {
           ))}
         </div>
       </PageHeader>
-      <SubNav items={ANALYTICS_STRIP} />
+      <SubNav items={PIPELINE_STRIP} />
       <div className="p-4 md:p-5 space-y-4">
         {/* The totals read the same query: when it fails they are not zeros (audit X1.6). */}
         <FailedLoadsBanner />
@@ -105,7 +105,7 @@ export default function Forecast() {
             {pacing && <div className="ml-auto text-xs text-muted-foreground">{pacing.team.elapsedPct}% of the period gone</div>}
           </div>
           {!pacing ? <div className="text-sm text-muted-foreground">Loading…</div> : pacing.rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No targets for this period. <Link href="/quota" className="underline">Set targets on Quota</Link>.</p>
+            <p className="text-sm text-muted-foreground">No targets for this period. <Link href="/v2/analytics/quota" className="underline">Set targets on Quota</Link>.</p>
           ) : (
             <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead className="text-xs text-muted-foreground border-b"><tr>

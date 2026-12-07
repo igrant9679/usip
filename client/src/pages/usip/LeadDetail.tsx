@@ -41,10 +41,10 @@ export default function LeadDetail() {
   };
 
   // A failed load and a missing lead are different facts (audit X1.6): both read "Lead not found".
-  if (!validId) return <Shell title="Lead"><NotFoundState what="lead" backHref="/leads" backLabel="Back to leads" /></Shell>;
+  if (!validId) return <Shell title="Lead"><NotFoundState what="lead" backHref="/v2/inbound/leads" backLabel="Back to leads" /></Shell>;
   if (error && !lead && !isNotFoundError(error)) return <Shell title="Lead"><QueryError what="this lead" message={error.message} onRetry={() => { void refetch(); }} /></Shell>;
   if (isLoading) return <Shell title="Lead"><div className="p-6 space-y-3">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-16 rounded-lg bg-muted/50 animate-pulse" />)}</div></Shell>;
-  if (!lead) return <Shell title="Lead"><NotFoundState what="lead" backHref="/leads" backLabel="Back to leads" /></Shell>;
+  if (!lead) return <Shell title="Lead"><NotFoundState what="lead" backHref="/v2/inbound/leads" backLabel="Back to leads" /></Shell>;
 
   const converted = lead.status === "converted";
   const name = `${lead.firstName} ${lead.lastName}`.trim();
@@ -94,7 +94,7 @@ export default function LeadDetail() {
     <Shell title={name}>
       <div className="flex flex-col h-full min-h-0">
         <DetailHeader
-          back={{ href: "/leads", label: "Leads" }}
+          back={{ href: "/v2/inbound/leads", label: "Leads" }}
           icon={<Target />}
           title={name}
           tourId="page-lead-detail"
