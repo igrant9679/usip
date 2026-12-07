@@ -108,6 +108,15 @@ const AccentContext = createContext<string>("#1D4ED8");
  */
 export const ShellEmbedContext = createContext(false);
 /**
+ * True when the page around this one names the browser tab (2026-12-07): a
+ * module hub (Lists, Inbound, Analytics, Meetings) and Data tools' LinkedIn
+ * import tab. The embedded page's Shell then sets no title. Without it the
+ * page that loaded last won, so Data tools' tab read "LinkedIn enrichment",
+ * and leaving a tab put the default title back. The Settings hub does not
+ * set it: it has no Shell, so its sections name the tab.
+ */
+export const ShellTitleOwnedContext = createContext(false);
+/**
  * The page accent. Defaults to the active section's colour (published by
  * Shell's provider) — but when the user picks a non-default colour theme, the
  * palette swatch wins. The override lives HERE (not on the provider) because
@@ -443,7 +452,8 @@ function resolveAccent(loc: string, isDark: boolean): string {
 
 export function Shell({ children, title, actions }: { children: ReactNode; title?: string; actions?: ReactNode }) {
   const [location] = useLocation();
-  usePageTitle(title);
+  const titleOwned = useContext(ShellTitleOwnedContext);
+  usePageTitle(title, !titleOwned);
   const currentSearch = useSearch().replace(/^\?/, "");
   const embedded = useContext(ShellEmbedContext);
   // Elsie is told "the page the user came from" with each turn, query included

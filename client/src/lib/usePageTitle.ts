@@ -25,11 +25,14 @@ export function pageTitleFor(title: string | null | undefined, workspaceName?: s
  * Signed-in pages add the current workspace's name (U10); outside the
  * workspace provider the context answers "none", so public pages are as before.
  */
-export function usePageTitle(title: string | null | undefined) {
+export function usePageTitle(title: string | null | undefined, enabled = true) {
   const { current } = useWorkspace();
   const workspaceName = current?.name ?? null;
   useEffect(() => {
+    // A page inside another page's tab (enabled false) leaves the title to
+    // the page around it: see ShellTitleOwnedContext in components/usip/Shell.
+    if (!enabled) return;
     document.title = pageTitleFor(title, workspaceName);
     return () => { document.title = DEFAULT_TITLE; };
-  }, [title, workspaceName]);
+  }, [title, workspaceName, enabled]);
 }

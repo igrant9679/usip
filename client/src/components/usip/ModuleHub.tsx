@@ -16,7 +16,7 @@
  */
 import { Suspense, useEffect, type ComponentType } from "react";
 import { useLocation, useParams } from "wouter";
-import { Shell, ShellEmbedContext, SubNavPill, useAccentColor } from "@/components/usip/Shell";
+import { Shell, ShellEmbedContext, ShellTitleOwnedContext, SubNavPill, useAccentColor } from "@/components/usip/Shell";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { isAdminRole } from "@shared/roleRank";
 import { moduleTabHref, pickModuleTab } from "@/lib/moduleRoutes";
@@ -70,12 +70,15 @@ export function ModuleHub({ name, home, tabs, tab: fixedTab }: { name: string; h
       <div className="flex-1 min-h-0 flex flex-col" data-module-hub={name}>
         {shown && <ModuleTabBar name={name} home={home} tabs={visible} current={shown} />}
         {shown && (
+          // The hub names the browser tab: the module's name, as on the rail.
           <ShellEmbedContext.Provider value={true}>
-            <Suspense fallback={<div className="p-6"><div className="h-40 rounded-xl bg-muted/50 animate-pulse" /></div>}>
-              <div key={`${currentWorkspace?.id ?? 0}:${shown.id}`} className="flex-1 min-h-0 flex flex-col">
-                <shown.Page />
-              </div>
-            </Suspense>
+            <ShellTitleOwnedContext.Provider value={true}>
+              <Suspense fallback={<div className="p-6"><div className="h-40 rounded-xl bg-muted/50 animate-pulse" /></div>}>
+                <div key={`${currentWorkspace?.id ?? 0}:${shown.id}`} className="flex-1 min-h-0 flex flex-col">
+                  <shown.Page />
+                </div>
+              </Suspense>
+            </ShellTitleOwnedContext.Provider>
           </ShellEmbedContext.Provider>
         )}
       </div>

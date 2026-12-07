@@ -11,7 +11,7 @@ import { Suspense, useEffect, useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
-import { Shell, ShellEmbedContext, useAccentColor } from "@/components/usip/Shell";
+import { Shell, ShellEmbedContext, ShellTitleOwnedContext, useAccentColor } from "@/components/usip/Shell";
 import { lazyChunk } from "@/lib/lazyChunk";
 import { isAdminRole } from "@shared/roleRank";
 import { ImportContactsPanel } from "@/pages/usip/ImportContacts";
@@ -355,9 +355,12 @@ export default function DataEnrichment() {
 
           {tab === "LinkedIn import" && (
             <ShellEmbedContext.Provider value={true}>
-              <Suspense fallback={<div className="h-40 rounded-xl bg-muted/50 animate-pulse" />}>
-                <LinkedInEnrichmentImport />
-              </Suspense>
+              {/* Data tools names the browser tab, not the import page (2026-12-07). */}
+              <ShellTitleOwnedContext.Provider value={true}>
+                <Suspense fallback={<div className="h-40 rounded-xl bg-muted/50 animate-pulse" />}>
+                  <LinkedInEnrichmentImport />
+                </Suspense>
+              </ShellTitleOwnedContext.Provider>
             </ShellEmbedContext.Provider>
           )}
 
