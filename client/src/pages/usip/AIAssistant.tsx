@@ -14,6 +14,7 @@
  * those cards say so.
  */
 import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { pageKeyForRoute } from "@/components/usip/Elsie";
 import { lastPageBeforeAssistant, pathOf } from "@/lib/lastPage";
 import { ELSIE_NAME } from "@/components/usip/Elsie";
@@ -32,16 +33,11 @@ export default function AIAssistant() {
   return (
     <Shell title={ELSIE_NAME}>
       <div data-tour-id="ai-assistant-panel" className="flex flex-col h-full min-h-0">
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <Compass className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">{ELSIE_NAME}</h1>
-          <span className="text-[11px] text-muted-foreground hidden sm:inline">· your guide and assistant: looks things up, shows you around, recommends, and runs actions only when you confirm · Ctrl+J anywhere</span>
-          <div className="flex-1" />
+        <ListPageHeader icon={Compass} title={ELSIE_NAME} accent={accent} purpose="Your guide and assistant: looks things up, shows you around, recommends, and runs actions only when you confirm · Ctrl+J anywhere">
           {messages.length > 0 && (
             <Button variant="ghost" size="sm" className="h-7 gap-1.5" onClick={() => assistantStore.reset()}><RotateCcw className="size-3.5" /> New chat</Button>
           )}
-        </div>
+        </ListPageHeader>
         <div className="flex-1 min-h-0">
           <AssistantChat pageKey={pageKey} pagePath={cameFrom || undefined} />
         </div>

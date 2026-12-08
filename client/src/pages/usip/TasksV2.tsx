@@ -27,6 +27,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { toast } from "sonner";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { trpc, type RouterInputs } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -513,11 +514,7 @@ export default function TasksV2() {
     <Shell title="Tasks">
       <div data-tour-id="tasks-list" className="flex flex-col h-full min-h-0">
         {/* Header */}
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <ListTodo className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Tasks</h1>
-          <div className="flex-1" />
+        <ListPageHeader icon={ListTodo} title="Tasks" accent={accent}>
           {/* On a phone the autopilot dial and Generate fold into More; New task stays (audit U8). */}
           <HeaderActions keep={0} label="More task actions"
             pinned={<Button size="sm" className="h-7 gap-1.5" onClick={() => setNewOpen(true)}><Plus className="size-3.5" /> New task</Button>}>
@@ -536,7 +533,7 @@ export default function TasksV2() {
             <Sparkles className="size-3.5" /> {generate.isPending ? "Generating…" : "Generate with AI"}
           </Button>
           </HeaderActions>
-        </div>
+        </ListPageHeader>
 
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-5">
           {/* Autopilot status strip */}

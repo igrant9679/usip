@@ -33,6 +33,7 @@ import { useSourceNames } from "@/lib/sourceNames";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { ProspectAvatar } from "@/components/usip/ProspectAvatar";
 import { CompanyLogo } from "@/components/usip/company/CompanyLogo";
 import { BatchPhotoUpload } from "@/components/usip/BatchPhotoUpload";
@@ -953,18 +954,19 @@ export default function People() {
     <Shell title="People">
       <div data-tour-id="people-table" className="flex flex-col h-full min-h-0" style={{ ["--people-accent" as any]: accent }}>
         {/* Compact title row */}
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <Users className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">People</h1>
-          {/* People and Leads stay two lists by design (audit X6.3, 2026-11-08):
-              this is the person database; a lead is an inbound enquiry still to
-              be qualified. Said here so the two read as different jobs. */}
-          <p className="hidden lg:block min-w-0 truncate text-[12px] text-muted-foreground" data-testid="people-purpose">
+        {/* People and Leads stay two lists by design (audit X6.3, 2026-11-08):
+            this is the person database; a lead is an inbound enquiry still to
+            be qualified. Said here so the two read as different jobs. */}
+        <ListPageHeader
+          icon={Users}
+          title="People"
+          accent={accent}
+          purposeTestId="people-purpose"
+          purpose={<>
             Every person you have imported or sourced: the database outreach draws on. Inbound enquiries waiting to be qualified are on{" "}
             <button type="button" className="underline hover:text-foreground" onClick={() => setLocation("/v2/inbound/leads")}>Leads</button>.
-          </p>
-          <div className="flex-1" />
+          </>}
+        >
           {/* The name search is the first thing on the Net new tab (layout step 2). */}
           <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => setTab("net-new")} data-people-name-lookup>
             <Search className="size-3.5" /> Look up by name
@@ -985,7 +987,7 @@ export default function People() {
               <DropdownMenuItem onClick={() => setLocation("/are")}><Sparkles className="size-4 mr-2" /> Auto-discover (ARE)</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
+        </ListPageHeader>
 
         {/* Saved | Net new (layout step 2). */}
         <div {...tablistProps("People")} className="shrink-0 border-b border-border px-4 flex items-center gap-1 bg-card/40" data-people-tabs>

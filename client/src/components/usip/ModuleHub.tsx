@@ -13,8 +13,14 @@
  * own address opens its first tab. A tab for admins is listed only for them;
  * asked for by anyone else, or asked for by a name that is no tab, the hub
  * goes to its first tab instead of showing an empty panel.
+ *
+ * The tabs sit under the page's title row (owner, 2026-12-08: one page-header
+ * pattern, title and action, a line on what the page is for, then tabs). The
+ * hub offers its tab row through HeaderTabsContext and the embedded page's
+ * header draws it; a page with no header leaves it to the hub, at the top.
  */
-import { Suspense, useEffect, type ComponentType } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
+import { HeaderTabsContext, type HeaderTabsOffer } from "@/components/usip/HeaderTabs";
 import { useLocation, useParams } from "wouter";
 import { Shell, ShellEmbedContext, ShellTitleOwnedContext, SubNavPill, useAccentColor } from "@/components/usip/Shell";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -31,10 +37,15 @@ export type ModuleTab = {
   adminOnly?: boolean;
 };
 
-function ModuleTabBar({ name, home, tabs, current }: { name: string; home: string; tabs: readonly ModuleTab[]; current: ModuleTab }) {
+function ModuleTabBar({ name, home, tabs, current, inHeader }: { name: string; home: string; tabs: readonly ModuleTab[]; current: ModuleTab; inHeader?: boolean }) {
   const accent = useAccentColor();
   return (
-    <nav className="flex items-center gap-2 px-4 md:px-6 pt-3.5 pb-1 flex-wrap shrink-0" aria-label={`${name} tabs`} data-module-tabs={name}>
+    <nav
+      className={inHeader ? "flex items-center gap-2 px-4 pt-0.5 pb-2 flex-wrap" : "flex items-center gap-2 px-4 md:px-6 pt-3.5 pb-1 flex-wrap shrink-0"}
+      aria-label={`${name} tabs`}
+      data-module-tabs={name}
+      data-module-tabs-in={inHeader ? "header" : "hub"}
+    >
       {tabs.map((t) => (
         <SubNavPill key={t.id} href={moduleTabHref(home, tabs, t)} label={t.label} title={t.title} active={t.id === current.id} accent={accent} />
       ))}
@@ -65,19 +76,34 @@ export function ModuleHub({ name, home, tabs, tab: fixedTab }: { name: string; h
 
   const visible = tabs.filter((t) => !t.adminOnly || isAdmin);
   const shown = tab ?? visible[0];
+
+  // How many page headers are drawing the tab row right now (0 or 1).
+  const [claims, setClaims] = useState(0);
+  const claim = useCallback(() => {
+    setClaims((c) => c + 1);
+    return () => setClaims((c) => c - 1);
+  }, []);
+  const offer = useMemo<HeaderTabsOffer | null>(
+    () => (shown ? { tabs: <ModuleTabBar name={name} home={home} tabs={visible} current={shown} inHeader />, claim } : null),
+    // `visible` and `shown` follow from tabs, the tab asked for and the role.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [name, home, tabs, shown, isAdmin, claim],
+  );
   return (
     <Shell title={name}>
       <div className="flex-1 min-h-0 flex flex-col" data-module-hub={name}>
-        {shown && <ModuleTabBar name={name} home={home} tabs={visible} current={shown} />}
+        {shown && claims === 0 && <ModuleTabBar name={name} home={home} tabs={visible} current={shown} />}
         {shown && (
           // The hub names the browser tab: the module's name, as on the rail.
           <ShellEmbedContext.Provider value={true}>
             <ShellTitleOwnedContext.Provider value={true}>
-              <Suspense fallback={<div className="p-6"><div className="h-40 rounded-xl bg-muted/50 animate-pulse" /></div>}>
-                <div key={`${currentWorkspace?.id ?? 0}:${shown.id}`} className="flex-1 min-h-0 flex flex-col">
-                  <shown.Page />
-                </div>
-              </Suspense>
+              <HeaderTabsContext.Provider value={offer}>
+                <Suspense fallback={<div className="p-6"><div className="h-40 rounded-xl bg-muted/50 animate-pulse" /></div>}>
+                  <div key={`${currentWorkspace?.id ?? 0}:${shown.id}`} className="flex-1 min-h-0 flex flex-col">
+                    <shown.Page />
+                  </div>
+                </Suspense>
+              </HeaderTabsContext.Provider>
             </ShellTitleOwnedContext.Provider>
           </ShellEmbedContext.Provider>
         )}

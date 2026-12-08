@@ -39,7 +39,7 @@ describe("People has two tabs, in the address", () => {
   });
 
   it("the heading is the sidebar row's word", () => {
-    expect(people).toContain('<h1 className="text-[15px] font-semibold tracking-tight">People</h1>');
+    expect(people).toMatch(/<ListPageHeader\s+icon=\{Users\}\s+title="People"/);
     expect(people).not.toContain(">Find people</h1>");
   });
 });

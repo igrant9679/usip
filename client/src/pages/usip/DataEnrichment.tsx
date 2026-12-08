@@ -45,6 +45,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { QueryError } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { JobChangeAction, JobChangeEmptyState } from "@/components/usip/JobChangeAlerts";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { useSourceNames } from "@/lib/sourceNames";
@@ -226,13 +227,7 @@ export default function DataEnrichment() {
   return (
     <Shell title="Data tools">
       <div data-tour-id="data-enrichment-panel" className="flex flex-col h-full min-h-0">
-        {/* header */}
-        <div className="relative shrink-0 flex items-center gap-2 px-4 pt-2.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <div className="flex items-center gap-2 pb-2 w-full">
-            <Database className="size-4" style={{ color: accent }} />
-            <h1 className="text-[15px] font-semibold tracking-tight">Data tools</h1>
-            <div className="flex-1" />
+        <ListPageHeader icon={Database} title="Data tools" accent={accent}>
             {/* The scheduled enrichment Velocity has is the sweep. "View
                 scheduled jobs" showed a hard-coded 0 and opened Data Health,
                 and "Schedule enrichment job" opened a builder that saves
@@ -248,8 +243,7 @@ export default function DataEnrichment() {
                 <DropdownMenuItem onClick={() => setTab("LinkedIn import")}><Upload className="size-4 mr-2" /> Import LinkedIn URLs</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-        </div>
+        </ListPageHeader>
 
         {/* tabs */}
         <div {...tablistProps("Data tools")} className="shrink-0 border-b border-border px-4 flex items-center gap-1 bg-card/40 overflow-x-auto">

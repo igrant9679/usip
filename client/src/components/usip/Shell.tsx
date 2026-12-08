@@ -92,10 +92,11 @@ import { CommunicationsHeaderButton } from "@/components/usip/CommunicationsSwit
 import { assistantStore } from "@/lib/assistantStore";
 import { useTheme, PALETTES } from "@/contexts/ThemeContext";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Moon, Sun, Pencil, Check as CheckIcon, X as XIcon, Palette } from "lucide-react";
+import { Moon, Sun, Check as CheckIcon, Palette } from "lucide-react";
 import { isAdminRole } from "@shared/roleRank";
 import { tuckedAway } from "@/lib/setupState";
 import { EmailVerificationBanner } from "@/components/usip/EmailVerificationBanner";
+import { PageTitleRow } from "@/components/usip/PageTitleRow";
 // ── Accent colour context ────────────────────────────────────────────────────
 const AccentContext = createContext<string>("#1D4ED8");
 
@@ -1036,110 +1037,17 @@ function ProfileMenu({ name, role, onSignOut }: { name: string; role: string; on
   );
 }
 
-export function PageHeader({ title, description: defaultDescription, pageKey, icon, children, className, style }: { title: string; description?: string; pageKey?: string; icon?: ReactNode; children?: ReactNode; className?: string; style?: React.CSSProperties }) {
+/**
+ * The page header. Since 2026-12-08 every page draws the same one
+ * (PageTitleRow): icon, title, a line on what the page is for, the actions on
+ * the right, then tabs. Kept under this name for the pages that call it.
+ */
+export function PageHeader({ title, description, pageKey, icon, children, className, style, tabs }: { title: string; description?: string; pageKey?: string; icon?: ReactNode; children?: ReactNode; className?: string; style?: React.CSSProperties; tabs?: ReactNode }) {
   const accent = useAccentColor();
-  const { user } = useAuth();
-  // users.role is a global "user" | "admin" enum — workspace-level
-  // super_admin lives on workspace_members.role, accessed via useWorkspace().
-  const isAdmin = user?.role === "admin";
-
-  // Load DB description if pageKey provided
-  const { data: dbDesc } = trpc.pageDescriptions.get.useQuery(
-    { pageKey: pageKey ?? "" },
-    { enabled: !!pageKey }
-  );
-  const updateDesc = trpc.pageDescriptions.update.useMutation({ onError: (e) => toast.error(e.message) });
-
-  const resolvedDescription = dbDesc?.description ?? defaultDescription;
-
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (editing) {
-      setDraft(resolvedDescription ?? "");
-      setTimeout(() => inputRef.current?.focus(), 0);
-    }
-  }, [editing]);
-
-  const handleSave = async () => {
-    if (!pageKey) return;
-    await updateDesc.mutateAsync({ pageKey, description: draft.trim() });
-    setEditing(false);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") handleSave();
-    if (e.key === "Escape") setEditing(false);
-  };
-
   return (
-    <div
-      // Gives every PageHeader page a tour anchor for free, derived from the
-      // pageKey it already declares — 69 pages, one definition, and no chance
-      // of an anchor drifting away from the page it belongs to.
-      data-tour-id={pageKey ? `page-${pageKey}` : undefined}
-      className={`relative shrink-0 px-4 md:px-6 py-2.5 border-b border-border bg-card/40 flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-2 sm:gap-3${className ? ` ${className}` : ""}`}
-      style={{
-        // Subtle section-accent wash — colourful wayfinding without shouting.
-        backgroundImage: `linear-gradient(105deg, ${accent}14 0%, ${accent}05 38%, transparent 65%)`,
-        ...style,
-      }}
-    >
-      {/* Thin accent rule along the top — section wayfinding without the old heavy box */}
-      <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-      <div className="flex-1 min-w-0 sm:min-w-[14rem]">
-        <div className="flex items-center gap-3">
-          {icon && (
-            <span
-              className="shrink-0 size-8 rounded-lg flex items-center justify-center [&_svg]:size-4"
-              style={{ backgroundColor: `${accent}1f`, color: accent }}
-            >
-              {icon}
-            </span>
-          )}
-          <h1 className="text-base md:text-lg font-semibold tracking-tight line-clamp-1" title={title}>{title}</h1>
-        </div>
-        <div className="flex items-center gap-1.5 mt-0.5 group/desc">
-          {editing ? (
-            <>
-              <input aria-label="Page description"
-                ref={inputRef}
-                value={draft}
-                onChange={e => setDraft(e.target.value)}
-                onKeyDown={handleKeyDown}
-                maxLength={500}
-                className="flex-1 text-sm bg-transparent border-b border-muted-foreground/40 focus:border-foreground outline-none text-muted-foreground py-0.5 min-w-0"
-                placeholder="Add a page description…"
-              />
-              <button onClick={handleSave} className="shrink-0 p-0.5 rounded hover:bg-secondary text-emerald-600" title="Save">
-                <CheckIcon className="size-3.5" />
-              </button>
-              <button onClick={() => setEditing(false)} className="shrink-0 p-0.5 rounded hover:bg-secondary text-muted-foreground" title="Cancel">
-                <XIcon className="size-3.5" />
-              </button>
-            </>
-          ) : (
-            <>
-              {resolvedDescription && (
-                <p className="text-[12px] text-muted-foreground line-clamp-1" title={resolvedDescription}>{resolvedDescription}</p>
-              )}
-              {isAdmin && pageKey && (
-                <button
-                  onClick={() => setEditing(true)}
-                  className="shrink-0 p-0.5 rounded opacity-0 group-hover/desc:opacity-100 hover:bg-secondary text-muted-foreground transition-opacity"
-                  title="Edit description"
-                >
-                  <Pencil className="size-3" />
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-      {children && <div className="flex items-center gap-2 flex-wrap">{children}</div>}
-    </div>
+    <PageTitleRow title={title} description={description} pageKey={pageKey} icon={icon} accent={accent} tabs={tabs} className={className} style={style}>
+      {children}
+    </PageTitleRow>
   );
 }
 

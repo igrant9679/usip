@@ -265,16 +265,21 @@ describe("the audit's screens each use the fix (O58, R78, G65, P45, P59, A65)", 
   });
 
   it("title rows wrap instead of running off the screen (O58, R78) — 17 pages", () => {
-    // Companies, Leads, Calls, Emails and Meetings (and Sequences and
-    // Campaigns) draw the list kit's title row since layout step 5, which is
-    // pinned after the loop.
+    // Since 2026-12-08 every page draws one header (PageTitleRow, through
+    // PageHeader or ListPageHeader). The row wraps below lg, where the
+    // description is hidden, and holds one line from lg up.
+    const row = read("client/src/components/usip/PageTitleRow.tsx");
+    expect(row).toContain('export const PAGE_TITLE_ROW = "flex flex-wrap lg:flex-nowrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5";');
+    expect(row).toContain("<div className={PAGE_TITLE_ROW}>");
+    expect(row).toContain('<div className="flex flex-wrap lg:flex-nowrap items-center gap-2 lg:shrink-0" data-page-actions>');
+    expect(read("client/src/components/usip/ListKit.tsx")).toContain("<PageTitleRow icon={<Icon className=\"size-4\" />}");
     const pages = ["AIAssistant", "AnalyticsV2", "ConversationsV2", "DealsV2", "Deliverability", "FormsV2", "LinkedInLimits", "Lists", "People", "Reports", "TasksV2", "WebsiteVisitors", "WorkflowsV2"];
     for (const p of pages) {
       const s = read(`client/src/pages/usip/${p}.tsx`);
-      expect(s, p).toContain("shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5");
+      expect(s, p).toContain("<ListPageHeader");
+      expect(s, p).not.toContain("gap-y-1.5 px-4 min-h-11 py-1.5");
       expect(s, p).not.toContain("shrink-0 flex items-center gap-2 px-4 h-11");
     }
-    expect(read("client/src/components/usip/ListKit.tsx")).toContain("shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5");
     for (const p of ["Companies", "Leads", "Calls", "EmailsV2", "MeetingsV2", "SequencesV2", "ARECampaigns"]) {
       const s = read(`client/src/pages/usip/${p}.tsx`);
       expect(s, p).toContain("<ListPageHeader");

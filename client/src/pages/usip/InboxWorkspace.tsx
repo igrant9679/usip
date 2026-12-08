@@ -23,6 +23,7 @@
 import { Link, useLocation, useSearch } from "wouter";
 import { Inbox as InboxIcon, FileText, Plug } from "lucide-react";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
@@ -56,34 +57,38 @@ export default function InboxWorkspace() {
         <div className="shrink-0 px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
         {/* What is holding sends right now, if anything (audit 2026-10-20, U1): the mailbox's holds, or LinkedIn's on the Social tab. */}
         {tab === "social" ? <SendingStatusBar surface="social" className="shrink-0" /> : <SendingStatusBar surface="mailbox" className="shrink-0" />}
-        <div data-tour-id="page-inbox" className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <InboxIcon className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Inbox</h1>
-          <div {...tablistProps("Inbox sections")} className="ml-2 flex flex-wrap items-center gap-0.5">
-            {INBOX_TABS.map((t) => (
-              <button
-                {...tabProps(tab === t.key)}
-                key={t.key}
-                onClick={() => go(t.key)}
-                className={cn("h-7 rounded-md px-2.5 text-[12.5px] font-medium inline-flex items-center gap-1.5", tab === t.key ? "text-white" : "text-muted-foreground hover:text-foreground hover:bg-muted/60")}
-                style={tab === t.key ? { backgroundColor: accent } : undefined}
-              >
-                {t.label}
-                {(badge[t.key] ?? 0) > 0 && (
-                  <span className={cn("rounded-full px-1.5 text-[10px] font-semibold tabular-nums", tab === t.key ? "bg-white/25" : "bg-muted text-foreground")}>{badge[t.key]}</span>
-                )}
-              </button>
-            ))}
-          </div>
-          <div className="flex-1" />
+        {/* The one page header (2026-12-08): the sections are its tab row. */}
+        <ListPageHeader
+          icon={InboxIcon}
+          title="Inbox"
+          accent={accent}
+          pageKey="inbox"
+          tabs={
+            <div {...tablistProps("Inbox sections")} className="flex flex-wrap items-center gap-0.5 px-4 pt-0.5 pb-2">
+              {INBOX_TABS.map((t) => (
+                <button
+                  {...tabProps(tab === t.key)}
+                  key={t.key}
+                  onClick={() => go(t.key)}
+                  className={cn("h-7 rounded-md px-2.5 text-[12.5px] font-medium inline-flex items-center gap-1.5", tab === t.key ? "text-white" : "text-muted-foreground hover:text-foreground hover:bg-muted/60")}
+                  style={tab === t.key ? { backgroundColor: accent } : undefined}
+                >
+                  {t.label}
+                  {(badge[t.key] ?? 0) > 0 && (
+                    <span className={cn("rounded-full px-1.5 text-[10px] font-semibold tabular-nums", tab === t.key ? "bg-white/25" : "bg-muted text-foreground")}>{badge[t.key]}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          }
+        >
           <Link href="/v2/emails?status=awaiting&source=sequence" className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" title="Drafts waiting for review">
             <FileText className="size-3.5" /> Drafts
           </Link>
           <Link href="/v2/settings/connected-accounts" className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" title="Connect a mailbox or LinkedIn">
             <Plug className="size-3.5" /> Accounts
           </Link>
-        </div>
+        </ListPageHeader>
 
         <div className="flex-1 min-h-0 flex flex-col">
           {tab === "replies" && (

@@ -17,6 +17,7 @@
  */
 import { lazy, Suspense, useMemo } from "react";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { trpc } from "@/lib/trpc";
 import { formatAmount } from "@shared/money";
 import { cn } from "@/lib/utils";
@@ -148,12 +149,7 @@ export default function AnalyticsV2() {
   return (
     <Shell title="Analytics">
       <div data-tour-id="analytics-overview" className="flex flex-col h-full min-h-0">
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <BarChart3 className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Analytics</h1>
-          <span className="text-[11px] text-muted-foreground hidden sm:inline">· how the autonomous pipeline is performing</span>
-        </div>
+        <ListPageHeader icon={BarChart3} title="Analytics" accent={accent} purpose="How the autonomous pipeline is performing" />
 
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-6" tabIndex={0} role="region" aria-label="Analytics">
           <FailedLoadsBanner />

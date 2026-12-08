@@ -53,7 +53,8 @@ describe("People and Leads stay two lists, and each says which it is", () => {
   });
   it("People says it is the person database and points at Leads", () => {
     const people = read("client/src/pages/usip/People.tsx");
-    const purpose = people.slice(people.indexOf('data-testid="people-purpose"'), people.indexOf("</p>", people.indexOf('data-testid="people-purpose"')));
+    // The line is the header's description since 2026-12-08.
+    const purpose = people.slice(people.indexOf('purposeTestId="people-purpose"'), people.indexOf("</>}", people.indexOf('purposeTestId="people-purpose"')));
     expect(purpose).toContain("Every person you have imported or sourced: the database outreach draws on.");
     expect(purpose).toContain('setLocation("/v2/inbound/leads")');
     expect(TOOLS.find((t) => t.href === "/v2/people")?.description).toMatch(/Inbound enquiries are Leads/);

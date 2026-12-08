@@ -183,10 +183,16 @@ describe("tour anchors — the scanner itself", () => {
      * resolution check green for the wrong reason: the harvest reads
      * pageKey="…" off the PAGES, and the pages would still have it.
      */
-    const shell = read(join(CLIENT, "components/usip/Shell.tsx"));
-    expect(shell, "PageHeader stopped synthesizing page-* anchors").toContain(
+    // Since 2026-12-08 PageHeader and ListPageHeader both draw PageTitleRow,
+    // which is where the binding lives; both must still hand it the pageKey.
+    const row = read(join(CLIENT, "components/usip/PageTitleRow.tsx"));
+    expect(row, "PageTitleRow stopped synthesizing page-* anchors").toContain(
       "data-tour-id={pageKey ? `page-${pageKey}` : undefined}",
     );
+    const shell = read(join(CLIENT, "components/usip/Shell.tsx"));
+    expect(shell, "PageHeader stopped passing its pageKey on").toContain("<PageTitleRow title={title} description={description} pageKey={pageKey}");
+    const kit = read(join(CLIENT, "components/usip/ListKit.tsx"));
+    expect(kit, "ListPageHeader stopped passing its pageKey on").toContain("description={purpose} pageKey={pageKey}");
     const chat = read(join(CLIENT, "pages/usip/ChatAgents.tsx"));
     expect(chat, "Section stopped passing tourId through as an anchor").toContain("data-tour-id={tourId}");
   });

@@ -13,6 +13,7 @@ import { formatAmount } from "@shared/money";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { ColorAvatar } from "@/components/usip/ColorAvatar";
 import { trpc } from "@/lib/trpc";
 import { invalidateDealReads } from "@/lib/crmCache";
@@ -270,11 +271,7 @@ export default function DealsV2() {
     <Shell title="Deals">
       <div data-tour-id="deals-board" className="flex flex-col h-full min-h-0">
         {/* Header */}
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <KanbanSquare className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Deals</h1>
-          <div className="flex-1" />
+        <ListPageHeader icon={KanbanSquare} title="Deals" accent={accent}>
           {(pipelines.data?.length ?? 0) > 1 && (
             <Select value={String(pipelineId ?? "")} onValueChange={(v) => setSelectedPipelineId(Number(v))}>
               <SelectTrigger className="h-7 w-[160px] text-xs" title="Pipeline"><SelectValue /></SelectTrigger>
@@ -303,7 +300,7 @@ export default function DealsV2() {
           <Button size="sm" className="h-7 gap-1.5" onClick={() => setAddOpen(true)}>
             <Plus className="size-3.5" /> New deal
           </Button>
-        </div>
+        </ListPageHeader>
 
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-5">
           {/* Autopilot status strip */}
