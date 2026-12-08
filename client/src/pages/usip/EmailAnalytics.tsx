@@ -56,10 +56,10 @@ function KpiCard({
     <div
       className={`rounded-xl border bg-card p-5 flex items-start gap-4 ${warn ? "border-red-500/40" : ""}`}
     >
-      <div className={`rounded-lg p-2.5 ${accent ?? "bg-primary/10"}`}>
+      <div className={`shrink-0 rounded-lg p-2.5 ${accent ?? "bg-primary/10"}`}>
         <Icon className={`size-5 ${warn ? "text-red-500" : "text-primary"}`} />
       </div>
-      <div>
+      <div className="min-w-0">
         <div
           className={`text-2xl font-bold tracking-tight ${warn ? "text-red-500" : ""}`}
         >
@@ -174,7 +174,11 @@ export default function EmailAnalytics() {
       {/* KPI Cards — the metrics module's numbers (audit 2026-10-20, F44/O42),
           the ones the Emails page shows. Draft-path and Revenue Engine mail are
           counted apart, each rate over the sends that can produce it. */}
-      <div className="pt-3 grid grid-cols-2 lg:grid-cols-5 gap-4">
+      {/* As many cards to a row as the section has room for, at least 14rem
+          each. A window-width breakpoint (five columns from lg) put five in a row at a
+          1024px window, where the section beside the sidebar is ~745px wide
+          and each card's text had ~40px (2026-12-08). */}
+      <div className="pt-3 grid gap-4 grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
         <KpiCard
           label="Emails Sent"
           value={summary?.totalSent ?? "—"}
