@@ -15,7 +15,7 @@
 import { useEffect } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { Compass, Maximize2 } from "lucide-react";
-import { ELSIE_NAME, pageKeyForRoute, useElsieTourOffers } from "@/components/usip/Elsie";
+import { ELSIE_NAME, ElsiePageTour, pageKeyForRoute, useElsieTourOffers } from "@/components/usip/Elsie";
 import { addressOf } from "@/lib/lastPage";
 import { AssistantChat } from "@/components/usip/AssistantChat";
 import { assistantStore, useAssistantStore } from "@/lib/assistantStore";
@@ -74,6 +74,7 @@ export function AssistantDrawer() {
             <button type="button" onClick={() => assistantStore.close()} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground" aria-label="Close assistant">✕</button>
           </div>
         </div>
+        <ElsiePageTour pageKey={pageKey} />
         <div className="flex-1 min-h-0">
           <AssistantChat pageKey={pageKey} pagePath={addressOf(location, search)} compact />
         </div>

@@ -355,7 +355,7 @@ describe("one Elsie", () => {
     expect(drawer).toContain('role="switch"');
     expect(drawer).toContain("aria-checked={offers}");
     // The controller still obeys it: off means no unprompted card and no query.
-    expect(elsie).toContain("const canAsk = !!user && enabled && !!pageKey && !activeTour && !dismissed && !offered.current.has(pageKey);");
+    expect(elsie).toContain("const canAsk = !!user && enabled && !!pageKey && !activeTour && !dismissed && (showing === pageKey || !offered.current.has(pageKey));");
   });
 
   it("she is called Elsie wherever she is named", () => {
