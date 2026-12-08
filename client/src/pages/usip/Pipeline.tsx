@@ -152,7 +152,7 @@ function DealCard({
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); }
       }}
-      className="bg-card border rounded-lg p-3 cursor-pointer hover:shadow-md hover:border-[#14B89A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#14B89A] transition-all group"
+      className="bg-card border rounded-lg p-3 cursor-pointer hover:shadow-md hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all group"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -387,8 +387,8 @@ function WeightedPipeline({ scope, scopeLabel }: { scope: ForecastScope; scopeLa
                 onClick={() => toggleStage(stage)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-all ${
                   active
-                    ? "bg-[#14B89A] text-white border-[#14B89A]"
-                    : "bg-background border-border text-muted-foreground hover:border-[#14B89A] hover:text-foreground"
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-background border-border text-muted-foreground hover:border-primary hover:text-foreground"
                 }`}
               >
                 <span
@@ -465,7 +465,7 @@ function WeightedPipeline({ scope, scopeLabel }: { scope: ForecastScope; scopeLa
                   <span className="w-28 text-xs text-muted-foreground shrink-0 font-mono">{fmtMonth(m.month)}</span>
                   <div className="flex-1 bg-muted rounded-full h-3 overflow-hidden">
                     <div
-                      className="h-3 rounded-full bg-[#14B89A] transition-all"
+                      className="h-3 rounded-full bg-primary transition-all"
                       style={{ width: `${barPct}%` }}
                     />
                   </div>
@@ -801,7 +801,7 @@ export default function Pipeline() {
               onClick={() => setView(v)}
               className={`px-3 py-1.5 capitalize transition-colors ${
                 view === v
-                  ? "bg-[#14B89A] text-white font-semibold"
+                  ? "bg-primary text-primary-foreground font-semibold"
                   : "text-muted-foreground hover:bg-muted"
               }`}
             >

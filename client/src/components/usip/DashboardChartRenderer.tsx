@@ -356,7 +356,7 @@ function GaugeWidget({ data }: { data: any }) {
   // so. It drew three quarters full for every such value (G55).
   const pct = format === "percent" ? Math.max(0, Math.min(100, value)) : 0;
   const gaugeData = [
-    { name: "Value", value: pct, fill: "#14B89A" },
+    { name: "Value", value: pct, fill: "var(--primary)" },
     { name: "Remaining", value: 100 - pct, fill: "hsl(var(--secondary))" },
   ];
   return (

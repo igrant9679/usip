@@ -136,7 +136,7 @@ export function OpportunityOverview({
               <button
                 type="button"
                 onClick={() => onAccountClick?.(account.id)}
-                className="inline-flex items-center gap-1 text-[12px] text-[#14B89A] hover:underline mt-0.5"
+                className="inline-flex items-center gap-1 text-[12px] text-primary hover:underline mt-0.5"
               >
                 <Building2 className="size-3" />
                 {account.name}
@@ -204,12 +204,12 @@ export function OpportunityOverview({
           collapsible={false}
           fields={[
             { label: "NAME", value: (
-              <button type="button" onClick={() => onAccountClick?.(account.id)} className="text-[#14B89A] hover:underline text-left">
+              <button type="button" onClick={() => onAccountClick?.(account.id)} className="text-primary hover:underline text-left">
                 {account.name}
               </button>
             )},
             { label: "DOMAIN", value: account.domain ? (
-              <a href={`https://${account.domain}`} target="_blank" rel="noreferrer" className="text-[#14B89A] hover:underline inline-flex items-center gap-1">
+              <a href={`https://${account.domain}`} target="_blank" rel="noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
                 {account.domain} <ExternalLink className="size-2.5" />
               </a>
             ) : null, hideIfEmpty: true },

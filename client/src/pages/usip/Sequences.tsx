@@ -126,7 +126,7 @@ function EnrollmentStatsPanel({ sequenceId, steps }: { sequenceId: number; steps
                   <span className="w-16 text-xs text-muted-foreground font-mono shrink-0">Step {i + 1}</span>
                   <span className="w-14 text-xs capitalize text-muted-foreground shrink-0">{step.type}</span>
                   <div className="flex-1 bg-muted rounded-full h-2">
-                    <div className="h-2 rounded-full bg-[#14B89A] transition-all" style={{ width: `${pct}%` }} />
+                    <div className="h-2 rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
                   </div>
                   <span className="text-xs tabular-nums w-8 text-right">{count}</span>
                 </div>
@@ -621,7 +621,7 @@ function SequenceEditDialog({ seq, open, onClose }: { seq: any; open: boolean; o
         <div {...tablistProps("Sequence sections")} className="flex border-b shrink-0">
           {(["settings", "steps"] as const).map((t) => (
             <button {...tabProps(tab === t)} key={t} onClick={() => setTab(t)}
-              className={`px-4 py-2 text-sm capitalize ${tab === t ? "border-b-2 border-[#14B89A] font-semibold" : "text-muted-foreground"}`}>
+              className={`px-4 py-2 text-sm capitalize ${tab === t ? "border-b-2 border-primary font-semibold" : "text-muted-foreground"}`}>
               {t}
             </button>
           ))}
@@ -983,7 +983,7 @@ function SequencePerformancePanel({ sequenceId }: { sequenceId: number }) {
             type="date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-[#14B89A]"
+            className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
           />
         </div>
         <div className="flex flex-col gap-1">
@@ -992,19 +992,19 @@ function SequencePerformancePanel({ sequenceId }: { sequenceId: number }) {
             type="date"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-[#14B89A]"
+            className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
           />
         </div>
         {hasDateFilter && (
           <button
             onClick={() => { setDateFrom(""); setDateTo(""); }}
-            className="h-8 px-3 rounded-md text-xs border border-border text-muted-foreground hover:text-foreground hover:border-[#14B89A] transition-colors"
+            className="h-8 px-3 rounded-md text-xs border border-border text-muted-foreground hover:text-foreground hover:border-primary transition-colors"
           >
             Clear filter
           </button>
         )}
         {hasDateFilter && (
-          <span className="text-xs text-[#14B89A] font-medium self-end pb-1">
+          <span className="text-xs text-primary font-medium self-end pb-1">
             Filtered: {dateFrom || "…"} → {dateTo || "…"}
           </span>
         )}
@@ -1029,7 +1029,7 @@ function SequencePerformancePanel({ sequenceId }: { sequenceId: number }) {
               <div key={label} className="flex items-center gap-3 text-sm">
                 <span className="w-28 text-xs text-muted-foreground shrink-0">{label}</span>
                 <div className="flex-1 bg-muted rounded-full h-2">
-                  <div className="h-2 rounded-full bg-[#14B89A] transition-all" style={{ width: `${pct}%` }} />
+                  <div className="h-2 rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
                 </div>
                 <span className="text-xs tabular-nums w-10 text-right font-mono">{value}</span>
                 <span className="text-[11px] text-muted-foreground w-8 text-right">{pct}%</span>
@@ -1051,7 +1051,7 @@ function SequencePerformancePanel({ sequenceId }: { sequenceId: number }) {
               <div key={label} className="flex items-center gap-3 text-sm">
                 <span className="w-32 text-xs text-muted-foreground shrink-0">{label}</span>
                 <div className="flex-1 bg-muted rounded-full h-2">
-                  <div className="h-2 rounded-full bg-[#14B89A] transition-all" style={{ width: `${pct}%` }} />
+                  <div className="h-2 rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
                 </div>
                 <span className="text-xs tabular-nums w-10 text-right font-mono">{value}</span>
                 <span className="text-[11px] text-muted-foreground w-8 text-right">{pct}%</span>
@@ -1276,7 +1276,7 @@ export default function Sequences() {
                   ].map(({ k, label, icon: Icon }) => (
                     <button {...tabProps(activeTab === k)} key={k}
                       onClick={() => setActiveTab(k as any)}
-                      className={`flex items-center gap-1.5 px-3 py-2 text-sm ${activeTab === k ? "border-b-2 border-[#14B89A] font-semibold" : "text-muted-foreground"}`}>
+                      className={`flex items-center gap-1.5 px-3 py-2 text-sm ${activeTab === k ? "border-b-2 border-primary font-semibold" : "text-muted-foreground"}`}>
                       <Icon className="h-3.5 w-3.5" />
                       {label}
                     </button>

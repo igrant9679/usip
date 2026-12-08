@@ -569,7 +569,7 @@ function AIGenerateDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles size={16} className="text-[#14B89A]" /> AI Generate Template
+            <Sparkles size={16} className="text-primary" /> AI Generate Template
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
@@ -660,7 +660,7 @@ function TemplateList({ onOpen }: { onOpen: (id: number) => void }) {
         <Button
           size="sm"
           variant="outline"
-          className="h-7 w-full text-xs text-[#14B89A] border-[#14B89A]/40 hover:bg-[#14B89A]/10"
+          className="h-7 w-full text-xs text-primary border-primary/40 hover:bg-primary/10"
           onClick={() => setShowAIGenerate(true)}
         >
           <Sparkles size={11} className="mr-1" /> AI Generate

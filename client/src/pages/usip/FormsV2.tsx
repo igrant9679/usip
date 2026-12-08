@@ -256,7 +256,7 @@ function CreateFormDialog({ open, onOpenChange, sequences, onCreate, pending, ed
               {FIELD_PALETTE.map((f) => (
                 <button key={f.key} type="button" aria-pressed={!!selected[f.key]} onClick={() => setSelected((s) => ({ ...s, [f.key]: !s[f.key] }))}
                   className={cn("rounded-full border px-2.5 py-1 text-[11px] transition-colors", selected[f.key] ? "text-white border-transparent" : "hover:bg-muted")}
-                  style={selected[f.key] ? { backgroundColor: "var(--primary, #14B89A)" } : undefined}>
+                  style={selected[f.key] ? { backgroundColor: "var(--primary)" } : undefined}>
                   {f.label}{required[f.key] && selected[f.key] ? " *" : ""}
                 </button>
               ))}

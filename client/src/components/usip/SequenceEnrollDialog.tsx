@@ -185,7 +185,7 @@ export function SequenceEnrollDialog({ sequenceId, open, onClose, onEnrolled }: 
             { k: "prospects", label: "Prospects", count: prospectTotal },
           ] as const).map((t) => (
             <button {...tabProps(tab === t.k)} key={t.k} onClick={() => setTab(t.k)}
-              className={`px-4 py-2 text-sm ${tab === t.k ? "border-b-2 border-[#14B89A] font-semibold" : "text-muted-foreground"}`}>
+              className={`px-4 py-2 text-sm ${tab === t.k ? "border-b-2 border-primary font-semibold" : "text-muted-foreground"}`}>
               {t.label} <span className="text-xs text-muted-foreground">({t.count})</span>
             </button>
           ))}

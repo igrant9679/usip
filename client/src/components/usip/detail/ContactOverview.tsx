@@ -68,7 +68,7 @@ function Initials({ name }: { name: string }) {
       ? `${parts[0]![0]}${parts[parts.length - 1]![0]}`
       : name.slice(0, 2);
   return (
-    <div className="size-14 rounded-full bg-gradient-to-br from-[#14B89A] to-[#0e8a72] flex items-center justify-center shrink-0">
+    <div className="size-14 rounded-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center shrink-0">
       <span className="text-lg font-bold text-white uppercase">{letters}</span>
     </div>
   );
@@ -100,7 +100,7 @@ export function ContactOverview({ contact, account, isLoading, onAccountClick }:
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-[16px] font-semibold text-foreground leading-tight">{fullName}</h2>
               {contact.isPrimary && (
-                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#14B89A]/15 text-[#14B89A]">
+                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-primary/15 text-primary">
                   Primary
                 </span>
               )}
@@ -112,7 +112,7 @@ export function ContactOverview({ contact, account, isLoading, onAccountClick }:
               <button
                 type="button"
                 onClick={() => onAccountClick?.(account.id)}
-                className="inline-flex items-center gap-1 text-[12px] text-[#14B89A] hover:underline mt-0.5"
+                className="inline-flex items-center gap-1 text-[12px] text-primary hover:underline mt-0.5"
               >
                 <Building2 className="size-3" />
                 {account.name}
@@ -174,7 +174,7 @@ export function ContactOverview({ contact, account, isLoading, onAccountClick }:
           fields={[
             { label: "COMPANY", value: account.name },
             { label: "DOMAIN", value: account.domain ? (
-              <a href={`https://${account.domain}`} target="_blank" rel="noreferrer" className="text-[#14B89A] hover:underline inline-flex items-center gap-1">
+              <a href={`https://${account.domain}`} target="_blank" rel="noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
                 {account.domain} <ExternalLink className="size-2.5" />
               </a>
             ) : null, hideIfEmpty: true },

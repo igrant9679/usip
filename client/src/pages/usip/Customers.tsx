@@ -285,7 +285,7 @@ function NpsSparkline({ history, current }: { history: Array<{ month: number; sc
           left part and was cut off on narrow panels. */}
       <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="w-full">
         <line x1={0} y1={h / 2} x2={w} y2={h / 2} stroke="#e5e7eb" strokeDasharray="2 2" />
-        <polyline fill="none" stroke="#14B89A" strokeWidth={2} points={pts} />
+        <polyline fill="none" stroke="var(--primary)" strokeWidth={2} points={pts} />
       </svg>
     </div>
   );

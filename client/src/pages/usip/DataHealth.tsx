@@ -155,7 +155,7 @@ function MergeDialog({
       <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <GitMerge className="size-4 text-[#14B89A]" />
+            <GitMerge className="size-4 text-primary" />
             Merge {records.length || group.count} duplicate contacts
           </DialogTitle>
         </DialogHeader>
@@ -234,8 +234,8 @@ function MergeDialog({
                                 onClick={() => setPicks((p) => ({ ...p, [key]: r.id }))}
                                 className={`text-left break-all rounded px-1.5 py-0.5 border transition-colors ${
                                   kept
-                                    ? "border-[#14B89A] bg-[#14B89A]/10 font-medium"
-                                    : "border-transparent text-muted-foreground hover:border-[#14B89A]"
+                                    ? "border-primary bg-primary/10 font-medium"
+                                    : "border-transparent text-muted-foreground hover:border-primary"
                                 }`}
                               >
                                 {String(v)}
@@ -262,7 +262,7 @@ function MergeDialog({
           <Button
             onClick={() => void run()}
             disabled={busy || isLoading || records.length < 2}
-            className="bg-[#14B89A] hover:bg-[#12a589] text-white"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground"
           >
             {busy
               ? <><Loader2 className="size-3 animate-spin mr-1" /> Merging {Math.min(progress!.done + 1, progress!.total)} of {progress!.total}…</>
