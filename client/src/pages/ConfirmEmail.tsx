@@ -36,10 +36,10 @@ export default function ConfirmEmail() {
           </p>
         ) : done ? (
           <div className="space-y-4">
-            <p className="text-sm text-white/80 bg-[#14B89A]/10 border border-[#14B89A]/30 rounded-md px-3 py-2">
+            <p className="text-sm text-white/80 bg-primary/10 border border-primary/30 rounded-md px-3 py-2">
               Done. Sign in with {done} from now on.
             </p>
-            <Button className="w-full bg-[#14B89A] hover:bg-[#0FA086] text-black font-semibold" onClick={() => { window.location.href = "/"; }}>
+            <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold" onClick={() => { window.location.href = "/"; }}>
               Go to Velocity
             </Button>
           </div>
@@ -49,7 +49,7 @@ export default function ConfirmEmail() {
               <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-md px-3 py-2">{error}</p>
             )}
             <Button
-              className="w-full bg-[#14B89A] hover:bg-[#0FA086] text-black font-semibold"
+              className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
               disabled={confirm.isPending}
               onClick={() => { setError(null); confirm.mutate({ token }); }}
             >

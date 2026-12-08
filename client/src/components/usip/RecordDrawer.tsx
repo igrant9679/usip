@@ -179,7 +179,7 @@ function OppIntelligencePanel({ opportunityId }: { opportunityId: number }) {
         ].map((s) => (
           <button key={s.k} onClick={() => setSection(s.k as any)}
             className={`px-2.5 py-1 rounded-full border text-xs transition-colors ${
-              section === s.k ? "bg-[#14B89A] text-white border-[#14B89A]" : "text-muted-foreground hover:text-foreground"
+              section === s.k ? "bg-primary text-primary-foreground border-primary" : "text-muted-foreground hover:text-foreground"
             }`}>
             {s.label}
           </button>
@@ -237,7 +237,7 @@ function OppIntelligencePanel({ opportunityId }: { opportunityId: number }) {
             <div className="text-xs text-muted-foreground mb-1">Email Effectiveness Score</div>
             <div className="text-3xl font-mono tabular-nums">{Number(intel?.emailEffectivenessScore ?? 0).toFixed(0)}<span className="text-sm text-muted-foreground">/100</span></div>
             <div className="h-2 bg-muted rounded mt-2 overflow-hidden">
-              <div className="h-full bg-[#14B89A]" style={{ width: `${Number(intel?.emailEffectivenessScore ?? 0)}%` }} />
+              <div className="h-full bg-primary" style={{ width: `${Number(intel?.emailEffectivenessScore ?? 0)}%` }} />
             </div>
           </div>
           {altSubjects.length > 0 && (
@@ -266,7 +266,7 @@ function OppIntelligencePanel({ opportunityId }: { opportunityId: number }) {
           {history.length === 0 && <p className="text-sm text-muted-foreground">No stage changes recorded yet.</p>}
           {(history as any[]).map((h: any, i: number) => (
             <div key={i} className="flex items-start gap-2 text-xs">
-              <div className="mt-1 size-2 rounded-full bg-[#14B89A] shrink-0" />
+              <div className="mt-1 size-2 rounded-full bg-primary shrink-0" />
               <div>
                 <span className="font-medium capitalize">{h.fromStage ?? "created"}</span>
                 <span className="text-muted-foreground"> → </span>
@@ -476,7 +476,7 @@ function ContactEnrichPanel({ contactId, onEnriched }: { contactId: number; onEn
               destructive: false,
             }, () => enrich.mutate({ id: contactId }))}
             disabled={enrich.isPending}
-            className="bg-[#14B89A] hover:bg-[#12a589] text-white shrink-0"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground shrink-0"
           >
             {enrich.isPending ? <><Loader2 className="size-3 animate-spin mr-1" /> Enriching…</> : <><Sparkles className="size-3 mr-1" /> AI Enrich</>}
           </Button>
@@ -717,7 +717,7 @@ function RecordDrawerForRecord({
             <button {...tabProps(tab === t.k)}
               key={t.k}
               onClick={() => setTab(t.k as any)}
-              className={`px-3 py-2 ${tab === t.k ? "border-b-2 border-[#14B89A] font-semibold" : "text-muted-foreground"}`}
+              className={`px-3 py-2 ${tab === t.k ? "border-b-2 border-primary font-semibold" : "text-muted-foreground"}`}
             >{t.label}</button>
           ))}
         </div>

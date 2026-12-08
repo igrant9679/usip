@@ -164,7 +164,7 @@ function KindIcon({ kind, provider }: { kind: string; provider?: string | null }
 
   // Standard CRM activity types with optional provider badge
   const baseIcon = (() => {
-    if (kind === "call") return <Phone className="size-3.5 text-[#14B89A]" />;
+    if (kind === "call") return <Phone className="size-3.5 text-primary" />;
     if (kind === "meeting") return <Calendar className="size-3.5 text-blue-500" />;
     if (kind === "note") return <MessageSquare className="size-3.5 text-amber-500" />;
     if (kind === "email") return <Mail className="size-3.5 text-slate-500" />;

@@ -296,7 +296,7 @@ function Landing() {
                 value={name}
                 onChange={(e) => { setName(e.target.value); setError(null); }}
                 autoComplete="name"
-                className="bg-white/10 border-white/20 text-white placeholder:text-white/30 focus:border-[#14B89A]"
+                className="bg-white/10 border-white/20 text-white placeholder:text-white/30 focus:border-primary"
                 disabled={loading}
               />
             </div>
@@ -310,7 +310,7 @@ function Landing() {
               value={email}
               onChange={(e) => { setEmail(e.target.value); setError(null); }}
               autoComplete="email"
-              className="bg-white/10 border-white/20 text-white placeholder:text-white/30 focus:border-[#14B89A]"
+              className="bg-white/10 border-white/20 text-white placeholder:text-white/30 focus:border-primary"
               disabled={loading}
             />
           </div>
@@ -325,7 +325,7 @@ function Landing() {
                 value={password}
                 onChange={(e) => { setPassword(e.target.value); setError(null); }}
                 autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                className="bg-white/10 border-white/20 text-white placeholder:text-white/30 focus:border-[#14B89A] pr-10"
+                className="bg-white/10 border-white/20 text-white placeholder:text-white/30 focus:border-primary pr-10"
                 disabled={loading}
               />
               <button aria-label={showPassword ? "Hide password" : "Show password"}
@@ -340,7 +340,7 @@ function Landing() {
               <div className="text-right">
                 <button
                   type="button"
-                  className="text-xs text-white/50 hover:text-[#14B89A] hover:underline"
+                  className="text-xs text-white/50 hover:text-primary hover:underline"
                   onClick={() => { setMode("forgot"); setError(null); setResetSent(false); setPassword(""); }}
                 >
                   Forgot password?
@@ -355,7 +355,7 @@ function Landing() {
             </p>
           )}
           {mode === "forgot" && resetSent && (
-            <p className="text-sm text-white/80 bg-[#14B89A]/10 border border-[#14B89A]/30 rounded-md px-3 py-2">
+            <p className="text-sm text-white/80 bg-primary/10 border border-primary/30 rounded-md px-3 py-2">
               If an account exists for <strong>{email.trim().toLowerCase()}</strong>, a reset link is on its way. Check your inbox and spam folder.
             </p>
           )}
@@ -369,7 +369,7 @@ function Landing() {
                 placeholder={useBackup ? "xxxxx-xxxxx" : "6-digit code"}
                 value={totpCode}
                 onChange={(e) => { setTotpCode(useBackup ? e.target.value.replace(/[^A-Za-z0-9\s-]/g, "") : e.target.value.replace(/[^\d\s]/g, "")); setError(null); }}
-                className="bg-white/10 border-white/20 text-white placeholder:text-white/30 focus:border-[#14B89A] tracking-widest"
+                className="bg-white/10 border-white/20 text-white placeholder:text-white/30 focus:border-primary tracking-widest"
                 disabled={loading}
                 autoFocus
               />
@@ -380,7 +380,7 @@ function Landing() {
               </p>
               <button
                 type="button"
-                className="text-xs text-white/50 hover:text-[#14B89A] hover:underline"
+                className="text-xs text-white/50 hover:text-primary hover:underline"
                 onClick={() => { setUseBackup((v) => !v); setTotpCode(""); setError(null); }}
               >
                 {useBackup ? "Use my authenticator app instead" : "Lost your phone? Use a backup code"}
@@ -395,7 +395,7 @@ function Landing() {
           {!(mode === "forgot" && resetSent) && (
           <Button
             type="submit"
-            className="w-full bg-[#14B89A] hover:bg-[#0FA086] text-black font-semibold"
+            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
             disabled={loading}
           >
             {loading ? (
@@ -413,7 +413,7 @@ function Landing() {
               Remembered it?{" "}
               <button
                 type="button"
-                className="text-[#14B89A] hover:underline font-medium"
+                className="text-primary hover:underline font-medium"
                 onClick={() => { setMode("signin"); setError(null); setResetSent(false); }}
               >
                 Back to sign in
@@ -424,14 +424,14 @@ function Landing() {
               Don't have an account?{" "}
               <button
                 type="button"
-                className="text-[#14B89A] hover:underline font-medium"
+                className="text-primary hover:underline font-medium"
                 onClick={() => { setMode("signup"); setError(null); setMfaStep(false); setTotpCode(""); setUseBackup(false); }}
               >
                 Create one
               </button>
               <span className="block mt-2">
                 Or{" "}
-                <a href={signUp.membershipUrl} className="text-[#14B89A] hover:underline font-medium" data-testid="join-meyousocial">
+                <a href={signUp.membershipUrl} className="text-primary hover:underline font-medium" data-testid="join-meyousocial">
                   join through MeYouSocial
                 </a>
               </span>
@@ -439,7 +439,7 @@ function Landing() {
           ) : mode === "signin" ? (
             <>
               Don't have an account?{" "}
-              <a href={signUp.membershipUrl} className="text-[#14B89A] hover:underline font-medium" data-testid="join-meyousocial">
+              <a href={signUp.membershipUrl} className="text-primary hover:underline font-medium" data-testid="join-meyousocial">
                 Join through MeYouSocial
               </a>
             </>
@@ -448,7 +448,7 @@ function Landing() {
               Already have an account?{" "}
               <button
                 type="button"
-                className="text-[#14B89A] hover:underline font-medium"
+                className="text-primary hover:underline font-medium"
                 onClick={() => { setMode("signin"); setError(null); setMfaStep(false); setTotpCode(""); setUseBackup(false); }}
               >
                 Sign in

@@ -86,7 +86,7 @@ export function AccountOverview({ account, contacts, isLoading, onContactClick }
                 href={`https://${account.domain}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[12px] text-[#14B89A] hover:underline mt-0.5"
+                className="inline-flex items-center gap-1 text-[12px] text-primary hover:underline mt-0.5"
               >
                 <Globe className="size-3" />
                 {account.domain}
@@ -107,7 +107,7 @@ export function AccountOverview({ account, contacts, isLoading, onContactClick }
         title="Account information"
         fields={[
           { label: "DOMAIN", value: account.domain ? (
-            <a href={`https://${account.domain}`} target="_blank" rel="noreferrer" className="text-[#14B89A] hover:underline inline-flex items-center gap-1">
+            <a href={`https://${account.domain}`} target="_blank" rel="noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
               {account.domain} <ExternalLink className="size-2.5" />
             </a>
           ) : null, hideIfEmpty: true },

@@ -41,7 +41,7 @@ export function DrawerTimeline({ rows, onDelete }: { rows: ActivityRow[]; onDele
         return (
           <div key={a.id} className="border rounded-md p-3 bg-card group">
             <div className="flex items-center gap-2 text-xs">
-              {v.kind === "call" && <Phone className="size-3 text-[#14B89A]" />}
+              {v.kind === "call" && <Phone className="size-3 text-primary" />}
               {v.kind === "meeting" && <Calendar className="size-3 text-blue-600" />}
               {v.kind === "note" && <MessageSquare className="size-3 text-amber-600" />}
               <span className="font-semibold uppercase tracking-wide">{v.kind}</span>

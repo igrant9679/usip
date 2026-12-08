@@ -76,11 +76,11 @@ export default function ResetPassword() {
           </p>
         ) : done ? (
           <div className="space-y-4">
-            <p className="text-sm text-white/80 bg-[#14B89A]/10 border border-[#14B89A]/30 rounded-md px-3 py-2">
+            <p className="text-sm text-white/80 bg-primary/10 border border-primary/30 rounded-md px-3 py-2">
               Your password has been changed. Sign in with it now.
             </p>
             <Button
-              className="w-full bg-[#14B89A] hover:bg-[#0FA086] text-black font-semibold"
+              className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
               onClick={() => { window.location.href = "/"; }}
             >
               Go to sign in
@@ -98,7 +98,7 @@ export default function ResetPassword() {
                   value={password}
                   onChange={(e) => { setPassword(e.target.value); setError(null); }}
                   autoComplete="new-password"
-                  className="bg-white/10 border-white/20 text-white placeholder:text-white/30 focus:border-[#14B89A] pr-10"
+                  className="bg-white/10 border-white/20 text-white placeholder:text-white/30 focus:border-primary pr-10"
                   disabled={loading}
                   autoFocus
                 />
@@ -120,7 +120,7 @@ export default function ResetPassword() {
                 value={confirm}
                 onChange={(e) => { setConfirm(e.target.value); setError(null); }}
                 autoComplete="new-password"
-                className="bg-white/10 border-white/20 text-white placeholder:text-white/30 focus:border-[#14B89A]"
+                className="bg-white/10 border-white/20 text-white placeholder:text-white/30 focus:border-primary"
                 disabled={loading}
               />
             </div>
@@ -131,7 +131,7 @@ export default function ResetPassword() {
             )}
             <Button
               type="submit"
-              className="w-full bg-[#14B89A] hover:bg-[#0FA086] text-black font-semibold"
+              className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
               disabled={loading}
             >
               {loading

@@ -1798,7 +1798,7 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
       <div className="p-4 space-y-4">
         {/* API status card */}
         <div className="flex items-center gap-3 p-3 border rounded-lg bg-muted/30">
-          <ShieldCheck className="size-5 text-[#14B89A] shrink-0" />
+          <ShieldCheck className="size-5 text-primary shrink-0" />
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">Reoon Email Verifier</div>
             <div className="text-xs text-muted-foreground">API key configured via environment variable REOON_API_KEY</div>
@@ -1897,7 +1897,7 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
           </div>
 
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="inline-block size-1.5 rounded-full bg-[#14B89A] shrink-0" />
+            <span className="inline-block size-1.5 rounded-full bg-primary shrink-0" />
             {nextRunLabel}
           </div>
         </div>

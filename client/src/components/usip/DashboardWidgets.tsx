@@ -237,7 +237,7 @@ export function PipelineStageWidget({ data }: { data: any }) {
           <div className="flex-1 h-2.5 bg-secondary rounded-full overflow-hidden">
             <div
               className="h-full rounded-full transition-all"
-              style={{ width: `${(s.value / maxValue) * 100}%`, background: STAGE_COLORS[s.stage] ?? "#14B89A" }}
+              style={{ width: `${(s.value / maxValue) * 100}%`, background: STAGE_COLORS[s.stage] ?? "var(--primary)" }}
             />
           </div>
           <span className="font-mono tabular-nums w-14 text-right">{fmtCurrency(s.value)}</span>
