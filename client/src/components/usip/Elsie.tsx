@@ -40,10 +40,12 @@ import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useTourEngine, type Tour } from "./TourEngine";
-import { Compass, X } from "lucide-react";
+import { Compass, Loader2, PlayCircle, X } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { assistantStore, useAssistantStore } from "@/lib/assistantStore";
 import { useAssistPane } from "@/lib/assistPaneStore";
+import { loadOfferedPages, markPageOffered } from "@/lib/tourOffers";
 
 /** Her name, in one place, so renaming her is a one-line change. */
 export const ELSIE_NAME = "Elsie";
@@ -255,6 +257,9 @@ export function ElsieButton() {
 
 /* ─── Controller ─────────────────────────────────────────────────────────── */
 
+/** Each page's card is shown once; this says where its tour is after that. */
+export const LATER_HINT = `Shown once per page. Later, it is under ${ELSIE_NAME} in the top bar.`;
+
 /**
  * Watches the route while Elsie is on and offers the tour for that page.
  * Renders nothing when off, and runs no query either — turning her off has to
@@ -272,11 +277,26 @@ export function ElsieController() {
 
   const pageKey = useMemo(() => pageKeyForRoute(location), [location]);
   const [dismissed, setDismissed] = useState(false);
-  /** Pages already offered this session — never ask twice for the same one. */
+  const { user } = useAuth();
+  const userId = (user as { id?: number } | null | undefined)?.id;
+  /**
+   * Pages already offered: never ask twice for the same one. Kept in the
+   * browser per account since 2026-12-08 (lib/tourOffers). A ref alone forgot
+   * on every reload, so every page asked again and the card sat over People's
+   * Next button and the Home and Analytics cards. After its one showing a
+   * page's tour is in her drawer (ElsiePageTour) and the Help drawer.
+   */
   const offered = useRef<Set<string>>(new Set());
+  const loadedFor = useRef<number | undefined>(undefined);
+  if (userId !== undefined && loadedFor.current !== userId) {
+    offered.current = loadOfferedPages(userId);
+    loadedFor.current = userId;
+  }
+  /** The page whose card is on screen now: marked offered, still answerable. */
+  const [showing, setShowing] = useState<string | null>(null);
 
   // A fresh page is a fresh offer; the same page is not.
-  useEffect(() => { setDismissed(false); }, [pageKey]);
+  useEffect(() => { setDismissed(false); setShowing(null); }, [pageKey]);
 
   /**
    * Elsie renders OUTSIDE AuthGate, so it also mounts on the sign-in page —
@@ -289,8 +309,7 @@ export function ElsieController() {
    * this stops the pointless 401 on every signed-out page load as well. There
    * are no tours to recommend to someone with no session.
    */
-  const { user } = useAuth();
-  const canAsk = !!user && enabled && !!pageKey && !activeTour && !dismissed && !offered.current.has(pageKey);
+  const canAsk = !!user && enabled && !!pageKey && !activeTour && !dismissed && (showing === pageKey || !offered.current.has(pageKey));
 
   const rec = trpc.tours.getRecommended.useQuery(
     { pageKey: pageKey ?? undefined },
@@ -304,17 +323,32 @@ export function ElsieController() {
 
   const suggestion = (rec.data as any)?.[0] as { id: number; name: string; estimatedMinutes?: number } | undefined;
 
+  const remember = useCallback((key: string) => {
+    offered.current = userId !== undefined ? markPageOffered(userId, key) : new Set(offered.current).add(key);
+  }, [userId]);
+
+  // Offered the moment it is seen, not when it is answered: a card left
+  // unanswered, then a reload, must not bring it back.
+  const visible = canAsk && !!suggestion && !drawerOpen;
+  useEffect(() => {
+    if (!visible || !pageKey) return;
+    setShowing(pageKey);
+    remember(pageKey);
+  }, [visible, pageKey, remember]);
+
   const begin = useCallback(() => {
     const tour = full.data as Tour | undefined;
     if (!tour) return;
-    if (pageKey) offered.current.add(pageKey);
+    if (pageKey) remember(pageKey);
+    // Answered: the card must not come back when the tour ends.
+    setDismissed(true);
     startTour(tour);
-  }, [full.data, pageKey, startTour]);
+  }, [full.data, pageKey, remember, startTour]);
 
   const dismiss = useCallback(() => {
-    if (pageKey) offered.current.add(pageKey);
+    if (pageKey) remember(pageKey);
     setDismissed(true);
-  }, [pageKey]);
+  }, [pageKey, remember]);
 
   if (!canAsk || !suggestion || drawerOpen) return null;
 
@@ -343,6 +377,7 @@ export function ElsieController() {
             Not now
           </button>
         </div>
+        <p className="text-[11px] text-muted-foreground mt-2">{LATER_HINT}</p>
       </div>,
       tourSlot,
     );
@@ -380,11 +415,70 @@ export function ElsieController() {
               Not now
             </button>
           </div>
+          <p className="text-[11px] text-muted-foreground mt-2">{LATER_HINT}</p>
         </div>
         <button onClick={dismiss} aria-label="Dismiss" className="text-muted-foreground hover:text-foreground shrink-0">
           <X className="size-3.5" />
         </button>
       </div>
+    </div>
+  );
+}
+
+/* ─── The page's tour, in her drawer ─────────────────────────────────────── */
+
+/**
+ * Where a page's walkthrough lives once its card has been shown (owner,
+ * 2026-12-08: offer it once, then fold it into the Elsie button). A strip at
+ * the top of her drawer, only on a page that has a tour, whether or not "Tour
+ * offers" is on: asking for it is never unprompted. The same query as the
+ * card's, so it is usually already cached.
+ */
+export function ElsiePageTour({ pageKey }: { pageKey?: string }) {
+  const { user } = useAuth();
+  const { startTour, activeTour } = useTourEngine();
+  const utils = trpc.useUtils();
+  const [busy, setBusy] = useState(false);
+  const rec = trpc.tours.getRecommended.useQuery(
+    { pageKey },
+    { enabled: !!user && !!pageKey, retry: false, staleTime: 5 * 60_000 },
+  );
+  const tour = (rec.data as any)?.[0] as { id: number; name: string; estimatedMinutes?: number } | undefined;
+  // No tour for this page, or the lookup failed: the strip is simply absent.
+  if (!tour || activeTour) return null;
+
+  const begin = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const full = await utils.tours.get.fetch({ id: tour.id });
+      // Her drawer covers the right of the page, where a spotlight often lands.
+      assistantStore.close();
+      startTour(full as unknown as Tour);
+    } catch (e: any) {
+      toast.error(e?.message ?? "That tour could not be started");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div data-elsie-page-tour className="flex items-center gap-2 px-4 py-2 border-b border-border bg-violet-50/70 dark:bg-violet-500/10 shrink-0">
+      <PlayCircle className="size-3.5 text-violet-600 dark:text-violet-300 shrink-0" />
+      <p className="flex-1 min-w-0 truncate text-[12px]">
+        <span className="text-muted-foreground">Tour of this page: </span>
+        <span className="font-medium">{tour.name}</span>
+        {tour.estimatedMinutes ? <span className="text-muted-foreground"> · about {tour.estimatedMinutes} min</span> : null}
+      </p>
+      <button
+        type="button"
+        onClick={begin}
+        disabled={busy}
+        className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-medium text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-60 rounded-lg whitespace-nowrap shrink-0"
+      >
+        {busy ? <Loader2 className="size-3 animate-spin" /> : null}
+        Show me
+      </button>
     </div>
   );
 }
