@@ -156,7 +156,7 @@ describe("the main list pages use them on a phone (U8)", () => {
   });
 
   it("header actions fold on People, Companies, Leads and a campaign", () => {
-    expect(read("client/src/pages/usip/People.tsx")).toContain('<HeaderActions bare keep={0} label="More people actions">');
+    expect(read("client/src/pages/usip/People.tsx")).toContain('<HeaderActions bare keep={0} desktopKeep={2} label="More people actions">');
     expect(read("client/src/pages/usip/Companies.tsx")).toContain('<HeaderActions keep={0} label="More company actions">');
     const leads = read("client/src/pages/usip/Leads.tsx");
     // Layout step 5 (2026-12-06): the search moved to the toolbar and the bulk

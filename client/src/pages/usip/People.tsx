@@ -1108,12 +1108,14 @@ export default function People() {
 
               <div className="flex-1" />
 
-              {/* On a phone these fold into one More menu (audit U8). */}
-              <HeaderActions bare keep={0} label="More people actions">
+              {/* On a phone these fold into one More menu (audit U8). From md up
+                  Sort and Research with AI stay and the rest fold (2026-12-08):
+                  five actions beside the search ran off the right edge. */}
+              <HeaderActions bare keep={0} desktopKeep={2} label="More people actions">
+                <SortMenu current={{ field: sortField, dir: sortDir }} onApply={(field, dir) => { setSortField(field); setSortDir(dir); }} />
                 <ResearchAiMenu />
                 <CreateWorkflowMenu />
                 <Button variant="outline" size="sm" onClick={() => setSettings({ open: true, mode: "create" })}>Save as new search</Button>
-                <SortMenu current={{ field: sortField, dir: sortDir }} onApply={(field, dir) => { setSortField(field); setSortDir(dir); }} />
                 <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setSettings({ open: true, mode: "settings" })}>
                   <Settings2 className="size-4" /> Search settings
                 </Button>
