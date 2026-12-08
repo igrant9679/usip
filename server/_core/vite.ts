@@ -74,10 +74,15 @@ export function serveStatic(app: Express) {
     );
   }
 
-  app.use(express.static(distPath));
+  // index.html is never served from a cache (2026-12-08): it names the build's
+  // entry script, so a stale copy starts a tab on the previous build, and the
+  // update bar (client/src/components/UpdateBar) compares against it. The
+  // hashed files under /assets keep express's default caching.
+  app.use(express.static(distPath, { index: false }));
 
   // fall through to index.html if the file doesn't exist
   app.use("*", (_req, res) => {
+    res.setHeader("Cache-Control", "no-cache");
     res.sendFile(path.resolve(distPath, "index.html"));
   });
 }
