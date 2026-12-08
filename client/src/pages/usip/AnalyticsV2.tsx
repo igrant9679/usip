@@ -16,7 +16,11 @@
  * between two numbers it did not get from the same query.
  */
 import { lazy, Suspense, useMemo } from "react";
-import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { Shell, StatCard, useAccentColor } from "@/components/usip/Shell";
+
+/** The figures that have a colour of their own: wins and meetings, and AI work. */
+const GOOD = "#059669";
+const AI = "#7c3aed";
 import { ListPageHeader } from "@/components/usip/ListKit";
 import { trpc } from "@/lib/trpc";
 import { formatAmount } from "@shared/money";
@@ -135,16 +139,6 @@ export default function AnalyticsV2() {
   const stageMax = Math.max(1, ...stages.map((s) => Number(s.value ?? 0)));
   const reps = (topReps.data as any[]) ?? [];
 
-  const Stat = ({ label, value, sub, tone }: { label: string; value: string | number; sub?: string; tone?: "good" | "ai" }) => {
-    const color = tone === "good" ? "#059669" : tone === "ai" ? "#7c3aed" : accent;
-    return (
-      <div className="rounded-lg border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${color}` }}>
-        <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
-        <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color }}>{value}</div>
-        {sub && <div className="text-[11px] text-muted-foreground mt-0.5">{sub}</div>}
-      </div>
-    );
-  };
 
   return (
     <Shell title="Analytics">
@@ -155,10 +149,10 @@ export default function AnalyticsV2() {
           <FailedLoadsBanner />
           {/* Headline stats */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Stat label="Pipeline value" value={money(d.pipelineValue)} sub={`${d.openOppsCount ?? 0} open deals`} />
-            <Stat label="Closed-won (mo)" value={d.closedWonCount ?? 0} sub={money(d.totalWonValue) + " total"} tone="good" />
-            <Stat label="Meetings booked" value={wsMeetings} sub={`${meet.upcoming ?? 0} upcoming · every source`} tone="good" />
-            <Stat label="AI-interested replies" value={conv.willingToMeet ?? 0} sub={`of ${conv.total ?? 0} replies`} tone="ai" />
+            <StatCard size="sm" label="Pipeline value" value={money(d.pipelineValue)} hint={`${d.openOppsCount ?? 0} open deals`} />
+            <StatCard size="sm" label="Closed-won (mo)" value={d.closedWonCount ?? 0} hint={money(d.totalWonValue) + " total"} color={GOOD} />
+            <StatCard size="sm" label="Meetings booked" value={wsMeetings} hint={`${meet.upcoming ?? 0} upcoming · every source`} color={GOOD} />
+            <StatCard size="sm" label="AI-interested replies" value={conv.willingToMeet ?? 0} hint={`of ${conv.total ?? 0} replies`} color={AI} />
           </div>
 
           {/* Autonomous funnel */}
@@ -296,14 +290,14 @@ export default function AnalyticsV2() {
                     was two to three times larger, because it counts every
                     email the workspace transmits. Named and split, so the gap
                     reads as two different questions instead of a contradiction. */}
-                <Stat label="Emails transmitted" value={outreach.sent} sub={`${outreach.outreachSent.toLocaleString()} outreach · rest notifications, proposals, tests`} />
-                <Stat label="Open rate" value={`${outreach.openRate}%`} />
-                <Stat label="Click rate" value={`${outreach.clickRate}%`} />
+                <StatCard size="sm" label="Emails transmitted" value={outreach.sent} hint={`${outreach.outreachSent.toLocaleString()} outreach · rest notifications, proposals, tests`} />
+                <StatCard size="sm" label="Open rate" value={`${outreach.openRate}%`} />
+                <StatCard size="sm" label="Click rate" value={`${outreach.clickRate}%`} />
               </div>
               <div className="mt-3 grid grid-cols-3 gap-3">
-                <Stat label="Enrolled (sequences)" value={outreach.enrolled} />
-                <Stat label="AI tasks open" value={(taskStats.data as any)?.aiOpen ?? 0} tone="ai" />
-                <Stat label="Replies to handle" value={(convStats.data as any)?.unhandled ?? 0} tone="ai" />
+                <StatCard size="sm" label="Enrolled (sequences)" value={outreach.enrolled} />
+                <StatCard size="sm" label="AI tasks open" value={(taskStats.data as any)?.aiOpen ?? 0} color={AI} />
+                <StatCard size="sm" label="Replies to handle" value={(convStats.data as any)?.unhandled ?? 0} color={AI} />
               </div>
             </section>
 

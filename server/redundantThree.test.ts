@@ -98,7 +98,7 @@ describe("2. Analytics' Email tab is the Email section of Overview", () => {
     expect(em).toContain("Bounce Health");
     // The cards fit the section's width, not the window's (2026-12-08): five
     // to a row at a 1024px window left each card's text ~40px wide.
-    const cards = block(em, '<KpiCard\n          label="Emails Sent"', "Bounce Health Card");
+    const cards = block(em, '<StatCard\n          label="Emails Sent"', "Bounce Health Card");
     expect(em.slice(em.indexOf("grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]"))).toContain(cards);
     expect(em).not.toMatch(/lg:grid-cols-5/);
     expect(em).toContain('window.location.hash === "#email"');

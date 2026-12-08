@@ -13,6 +13,7 @@ import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ProspectAvatar } from "@/components/usip/ProspectAvatar";
+import { StatCard } from "@/components/usip/Shell";
 import { sanitizeEmailHtml } from "@/lib/sanitizeHtml";
 import { isHtmlBody } from "@shared/emailBody";
 import {
@@ -45,16 +46,8 @@ function Stat({ icon: Icon, label, value, hint, tone }: {
   icon: React.ElementType; label: string; value: string | number; hint?: string;
   tone?: "good" | "muted";
 }) {
-  return (
-    <div className="rounded-lg border bg-card px-3 py-2" title={hint}>
-      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">
-        <Icon className="size-3" /> {label}
-      </div>
-      <div className={`text-lg font-semibold tabular-nums mt-0.5 ${tone === "good" ? "text-emerald-600 dark:text-emerald-400" : tone === "muted" ? "text-muted-foreground" : ""}`}>
-        {value}
-      </div>
-    </div>
-  );
+  // The one number card, small (2026-12-08).
+  return <StatCard size="sm" label={label} value={value} hint={hint} icon={Icon as any} color={tone === "good" ? "#059669" : tone === "muted" ? "#94a3b8" : undefined} />;
 }
 
 export function AreMessageDialog({

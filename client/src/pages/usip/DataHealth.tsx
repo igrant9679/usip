@@ -1,4 +1,4 @@
-import { Shell, PageHeader, useAccentColor } from "@/components/usip/Shell";
+import { Shell, PageHeader, StatCard, useAccentColor } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { isAdminRole, rankOf, ROLE_RANK } from "@shared/roleRank";
 import { CONTACT_MERGE_FIELDS, hasValue, planContactMerge, type ContactMergeField } from "@/lib/contactMergePlan";
@@ -47,48 +47,30 @@ function MetricCard({
   fixLabel?: string;
 }) {
   const [, setLocation] = useLocation();
-  const toneRing =
-    tone === "success"
-      ? "border-emerald-200 bg-emerald-50/60"
-      : tone === "warning"
-      ? "border-amber-200 bg-amber-50/60"
-      : tone === "danger"
-      ? "border-rose-200 bg-rose-50/60"
-      : "border-border bg-card";
-  const iconCls =
-    tone === "success"
-      ? "text-emerald-600"
-      : tone === "warning"
-      ? "text-amber-600"
-      : tone === "danger"
-      ? "text-rose-600"
-      : "text-muted-foreground";
-
+  // The one number card (2026-12-08); the share and the fix are its footer.
   return (
-    <div className={`rounded-xl border p-4 flex flex-col gap-2 ${toneRing}`}>
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
-        <Icon className={`size-4 ${iconCls}`} />
-      </div>
-      <div className="text-2xl font-bold tabular-nums">{value.toLocaleString()}</div>
-      {pct !== undefined && (
+    <StatCard
+      label={label}
+      value={value.toLocaleString()}
+      icon={Icon}
+      tone={tone}
+      footer={(pct !== undefined || (fixHref && fixLabel)) ? (
         <div className="space-y-1">
-          <Progress value={pct} className="h-1.5" />
-          <div className="text-xs text-muted-foreground">{pct}% of contacts</div>
+          {pct !== undefined && (
+            <>
+              <Progress value={pct} className="h-1.5" />
+              <div className="text-xs text-muted-foreground">{pct}% of contacts</div>
+            </>
+          )}
+          {fixHref && fixLabel && (
+            <Button variant="ghost" size="sm" className="h-7 text-xs px-2 -ml-2" onClick={() => setLocation(fixHref)}>
+              <ExternalLink className="size-3 mr-1" />
+              {fixLabel}
+            </Button>
+          )}
         </div>
-      )}
-      {fixHref && fixLabel && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="mt-1 h-7 text-xs px-2 self-start"
-          onClick={() => setLocation(fixHref)}
-        >
-          <ExternalLink className="size-3 mr-1" />
-          {fixLabel}
-        </Button>
-      )}
-    </div>
+      ) : undefined}
+    />
   );
 }
 

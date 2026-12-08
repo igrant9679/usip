@@ -13,7 +13,7 @@
  * there (lib/retiredRoutes.ts). The page wrapper below is kept, unrouted, so
  * the redirect can be undone in one line.
  */
-import { PageHeader, Shell, useAccentColor } from "@/components/usip/Shell";
+import { PageHeader, Shell, StatCard, useAccentColor } from "@/components/usip/Shell";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { trpc } from "@/lib/trpc";
 import {
@@ -243,50 +243,40 @@ function MBStatCard({
 }: StatProps) {
   // null: something now where there was nothing to compare with, which is up.
   const trend = delta === null ? "up" : delta === undefined ? "flat" : delta > 0 ? "up" : delta < 0 ? "down" : "flat";
+  // The one number card (2026-12-08). The line under the figure is the hint;
+  // the change and the goal are its footer, so neither wraps into the other.
   return (
-    <div
-      className="rounded-xl border bg-card p-5 flex flex-col gap-2 hover:shadow-md transition-shadow"
-      style={{ borderLeftWidth: 3, borderLeftColor: iconColor }}
-    >
-      <div className="flex items-center justify-between">
-        <span className="text-sm text-muted-foreground font-medium">{label}</span>
-        <div className="rounded-lg p-2" style={{ background: `${iconColor}22` }}>
-          <Icon className="size-4" style={{ color: iconColor }} />
-        </div>
-      </div>
-      {loading ? (
-        <div className="h-8 flex items-center"><Loader2 className="size-4 animate-spin text-muted-foreground" /></div>
-      ) : (
-        <div className="text-2xl font-bold font-mono tabular-nums" style={{ color: iconColor }}>
-          {value}
-        </div>
-      )}
-      <div className="flex items-center gap-1.5 text-xs">
-        {trend === "up"   && <ArrowUp   className="size-3 text-emerald-500" />}
-        {trend === "down" && <ArrowDown className="size-3 text-red-500" />}
-        {trend === "flat" && <Minus     className="size-3 text-muted-foreground" />}
+    <StatCard
+      label={label}
+      value={value}
+      hint={hint}
+      icon={Icon as any}
+      color={iconColor}
+      loading={loading}
+      className="h-full hover:shadow-md transition-shadow"
+      footer={<>
         {delta !== undefined && (
-          <span className={
-            trend === "up" ? "text-emerald-600 font-semibold" :
-            trend === "down" ? "text-red-500 font-semibold" :
-            "text-muted-foreground"
-          }>
-            {delta === null ? `up from none ${deltaLabel}` : `${delta > 0 ? "+" : ""}${delta}% ${deltaLabel}`}
-          </span>
+          <div className="flex items-center gap-1 text-[11px] min-w-0">
+            {trend === "up"   && <ArrowUp   className="size-3 shrink-0 text-emerald-500" />}
+            {trend === "down" && <ArrowDown className="size-3 shrink-0 text-red-500" />}
+            {trend === "flat" && <Minus     className="size-3 shrink-0 text-muted-foreground" />}
+            <span className={"truncate " + (trend === "up" ? "text-emerald-600 font-semibold" : trend === "down" ? "text-red-500 font-semibold" : "text-muted-foreground")}>
+              {delta === null ? `up from none ${deltaLabel}` : `${delta > 0 ? "+" : ""}${delta}% ${deltaLabel}`}
+            </span>
+          </div>
         )}
-        {hint && <span className="text-muted-foreground ml-1">· {hint}</span>}
-      </div>
-      {!loading && (
-        <GoalBar
-          goalKey={goalKey}
-          current={rawValue}
-          goals={goals}
-          onGoalChange={onGoalChange}
-          isMoney={isMoney}
-          lowerIsBetter={lowerIsBetter}
-        />
-      )}
-    </div>
+        {!loading && (
+          <GoalBar
+            goalKey={goalKey}
+            current={rawValue}
+            goals={goals}
+            onGoalChange={onGoalChange}
+            isMoney={isMoney}
+            lowerIsBetter={lowerIsBetter}
+          />
+        )}
+      </>}
+    />
   );
 }
 
@@ -411,11 +401,8 @@ export function DashboardOverview() {
               { label: "Customers", href: "/customers", count: stats?.customerCount ?? 0 },
             ].map((s, i, arr) => (
               <div key={s.label} className="flex items-center gap-2 flex-1 min-w-[130px]">
-                <Link href={s.href} className="flex-1">
-                  <div className="rounded-lg border px-3 py-2 hover:bg-secondary transition-colors">
-                    <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{s.label}</div>
-                    <div className="text-xl font-semibold">{(s.count ?? 0).toLocaleString()}</div>
-                  </div>
+                <Link href={s.href} className="flex-1 min-w-0 rounded-lg hover:opacity-90 transition-opacity">
+                  <StatCard size="sm" label={s.label} value={(s.count ?? 0).toLocaleString()} />
                 </Link>
                 {i < arr.length - 1 && (
                   <span aria-hidden className="text-muted-foreground shrink-0">→</span>
