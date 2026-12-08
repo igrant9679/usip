@@ -1,4 +1,5 @@
 import { Toaster } from "@/components/ui/sonner";
+import { UpdateBar } from "@/components/UpdateBar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -751,6 +752,8 @@ function App() {
             {/* Backs useConfirm() — the in-app replacement for native confirm() */}
             <ConfirmProvider>
               <Toaster />
+              {/* "Velocity was updated": a tab on an older build offers Reload (2026-12-08). */}
+              <UpdateBar />
               <Router />
               {/* Inside TourEngineProvider — Elsie hands tours to it. */}
               <ElsieController />
