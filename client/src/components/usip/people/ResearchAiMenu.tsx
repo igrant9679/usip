@@ -28,11 +28,17 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { Sparkles, ChevronDown, Sigma, Bot, LayoutTemplate } from "lucide-react";
+import { TB_LABEL } from "./toolbarLabel";
 
 const PURPLE =
   "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 hover:text-violet-800 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300 dark:hover:bg-violet-900/40";
 
-export function ResearchAiMenu({ compact = false }: { compact?: boolean }) {
+/**
+ * `narrowLabel`: the label shows only when the toolbar (container `tb`) is at
+ * least 42rem wide; narrower, the button is its icon (People with the filter
+ * panel open at 1024, owner 2026-12-08: toolbars that fit).
+ */
+export function ResearchAiMenu({ compact = false, narrowLabel = false }: { compact?: boolean; narrowLabel?: boolean }) {
   const [, setLocation] = useLocation();
   const [modal, setModal] = useState<string | null>(null);
 
@@ -47,8 +53,8 @@ export function ResearchAiMenu({ compact = false }: { compact?: boolean }) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className={cn("gap-1.5", PURPLE)}>
-            <Sparkles className="size-4" /> Research with AI <ChevronDown className="size-3.5 opacity-70" />
+          <Button variant="outline" size="sm" className={cn("gap-1.5", PURPLE)} aria-label="Research with AI" title="Research with AI">
+            <Sparkles className="size-4" /> <span className={narrowLabel ? TB_LABEL : undefined}>Research with AI</span> <ChevronDown className="size-3.5 opacity-70" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align={compact ? "start" : "end"} className="w-56">

@@ -253,7 +253,7 @@ describe("R96 · Number of employees sorts by headcount, and the sort in effect 
     const { sortLabel } = await import("../client/src/components/usip/people/SortMenu");
     expect(sortLabel({ field: "employees", dir: "desc" })).toBe("Sort: Company · Number of employees ↓");
     expect(sortLabel({ field: "name", dir: "asc" })).toBe("Sort: Name ↑");
-    expect(read("client/src/pages/usip/People.tsx")).toContain("<SortMenu current={{ field: sortField, dir: sortDir }}");
+    expect(read("client/src/pages/usip/People.tsx")).toContain("<SortMenu narrowLabel current={{ field: sortField, dir: sortDir }}");
   }, 30_000); // the first import of the menu's UI modules is slow under load
 });
 
