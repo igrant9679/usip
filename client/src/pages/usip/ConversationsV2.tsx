@@ -19,6 +19,7 @@ import { forbiddenMessage } from "@/lib/forbidden";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { ColorAvatar } from "@/components/usip/ColorAvatar";
 import { trpc } from "@/lib/trpc";
 import { formatPhone } from "@shared/phoneFormat";
@@ -163,10 +164,7 @@ export default function ConversationsV2() {
     <Shell title="Conversations">
       <div data-tour-id="conversations-list" className="flex flex-col h-full min-h-0">
         {/* Header */}
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <MessageSquare className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Conversations</h1>
+        <ListPageHeader icon={MessageSquare} title="Conversations" accent={accent}>
           <div className="ml-2 inline-flex rounded-md border bg-card p-0.5">
             {(["email", "social", "calls"] as const).map((c) => (
               <button key={c} onClick={() => setChannel(c)}
@@ -176,7 +174,7 @@ export default function ConversationsV2() {
               </button>
             ))}
           </div>
-        </div>
+        </ListPageHeader>
         <ConversationsPanel key={channel} channel={channel} />
       </div>
     </Shell>

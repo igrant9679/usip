@@ -10,6 +10,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { QueryError, Shell, useAccentColor } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -283,15 +284,11 @@ export default function Lists() {
   return (
     <Shell title="Lists">
       <div data-tour-id="lists-panel" className="flex flex-col h-full min-h-0">
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <ListChecks className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Lists</h1>
-          <div className="flex-1" />
+        <ListPageHeader icon={ListChecks} title="Lists" accent={accent}>
           <Button size="sm" className="h-7 gap-1.5" style={{ backgroundColor: accent }} onClick={() => openCreate("People")}>
             <Plus className="size-3.5" /> Create a list
           </Button>
-        </div>
+        </ListPageHeader>
 
         <div className="shrink-0 border-b border-border px-3 py-1.5 flex items-center gap-1.5 flex-wrap bg-card/40 [&_button]:h-7">
           {/* "Show filters" and "View settings" sat here with no onClick and

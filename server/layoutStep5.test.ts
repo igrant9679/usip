@@ -178,9 +178,11 @@ describe("the Leads page draws the template", () => {
   it("keeps the saved page description and the tour anchors", () => {
     expect(leadsPage).toContain('pageKey="leads"');
     expect(leadsPage).toContain('data-tour-id="leads-new-button"');
-    const kit = read("client/src/components/usip/ListKit.tsx");
-    expect(kit).toContain('data-tour-id={pageKey ? `page-${pageKey}` : undefined}');
-    expect(kit).toContain("const line = saved?.description || purpose;");
+    // The list header draws the one page header (2026-12-08), which keeps both.
+    expect(read("client/src/components/usip/ListKit.tsx")).toContain("description={purpose} pageKey={pageKey}");
+    const row = read("client/src/components/usip/PageTitleRow.tsx");
+    expect(row).toContain('data-tour-id={pageKey ? `page-${pageKey}` : undefined}');
+    expect(row).toContain("const line: ReactNode = saved?.description || description;");
   });
 });
 

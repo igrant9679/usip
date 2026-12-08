@@ -17,6 +17,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
@@ -89,11 +90,7 @@ export default function WebsiteVisitors() {
   return (
     <Shell title="Website visitors">
       <div data-tour-id="visitors-list" className="flex flex-col h-full min-h-0">
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <Globe className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Website visitors</h1>
-          <div className="flex-1" />
+        <ListPageHeader icon={Globe} title="Website visitors" accent={accent}>
           {statsFailed ? (
             <span className="text-[11px] inline-flex items-center gap-1 text-muted-foreground">
               <span className="size-2 rounded-full bg-amber-500" /> Status unknown
@@ -103,7 +100,7 @@ export default function WebsiteVisitors() {
               <span className={cn("size-2 rounded-full", connected ? "bg-emerald-500" : "bg-muted-foreground/40")} /> {connected ? "Receiving traffic" : "Not connected"}
             </span>
           )}
-        </div>
+        </ListPageHeader>
 
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-6">
           {statsFailed ? (

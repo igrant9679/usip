@@ -15,6 +15,7 @@ import { forbiddenMessage } from "@/lib/forbidden";
 import { toast } from "sonner";
 import { LINKEDIN_STRIP } from "@/lib/pageStrips";
 import { Shell, useAccentColor, EmptyState, SubNav } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { trpc } from "@/lib/trpc";
 import { confirmAction } from "@/components/usip/Common";
 import { cn } from "@/lib/utils";
@@ -333,11 +334,7 @@ export default function LinkedInLimits() {
   return (
     <Shell title="LinkedIn limits">
       <div className="flex flex-col h-full min-h-0">
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <Linkedin className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">LinkedIn limits</h1>
-        </div>
+        <ListPageHeader icon={Linkedin} title="LinkedIn limits" accent={accent} />
         <SubNav items={LINKEDIN_STRIP} />
 
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-5">

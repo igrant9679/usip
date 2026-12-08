@@ -33,9 +33,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { ResponsiveRail } from "@/components/usip/ResponsiveRail";
+import { PageTitleRow } from "@/components/usip/PageTitleRow";
 import { pageRange } from "@/lib/listPaging";
 import { tabProps, tablistProps } from "@/lib/tabs";
-import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 
 const ACCENT = "var(--list-accent, var(--people-accent, hsl(var(--foreground))))";
@@ -55,39 +55,26 @@ export function ListPage({ accent, tourId, children }: { accent: string; tourId?
 }
 
 /**
- * The compact title row: accent rule, icon, name, one line on what the page
- * is for, and the page's own buttons on the right. With a pageKey the line
- * is the description an admin saved for the page, when there is one, and
- * the row is the page's tour anchor (page-<key>), as PageHeader made it.
+ * The page header, as every page draws it since 2026-12-08 (PageTitleRow):
+ * accent rule, icon, name, one line on what the page is for, the page's own
+ * buttons on the right, and tabs under it when there are any. With a pageKey
+ * the line is the description an admin saved for the page, when there is
+ * one, and the header is the page's tour anchor (page-<key>).
  */
-export function ListPageHeader({ icon: Icon, title, accent, purpose, pageKey, purposeTestId, children }: {
+export function ListPageHeader({ icon: Icon, title, accent, purpose, pageKey, purposeTestId, tabs, children }: {
   icon: React.ComponentType<{ className?: string; style?: CSSProperties }>;
   title: string;
   accent: string;
   purpose?: ReactNode;
   pageKey?: string;
   purposeTestId?: string;
+  tabs?: ReactNode;
   children?: ReactNode;
 }) {
-  const { data: saved } = trpc.pageDescriptions.get.useQuery({ pageKey: pageKey ?? "" }, { enabled: !!pageKey });
-  const line = saved?.description || purpose;
   return (
-    <div
-      data-tour-id={pageKey ? `page-${pageKey}` : undefined}
-      data-list-header={title}
-      className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40"
-    >
-      <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-      <Icon className="size-4" style={{ color: accent }} />
-      <h1 className="text-[15px] font-semibold tracking-tight">{title}</h1>
-      {line && (
-        <p className="hidden lg:block min-w-0 truncate text-[12px] text-muted-foreground" data-testid={purposeTestId} title={typeof line === "string" ? line : undefined}>
-          {line}
-        </p>
-      )}
-      <div className="flex-1" />
+    <PageTitleRow icon={<Icon className="size-4" />} title={title} accent={accent} description={purpose} pageKey={pageKey} descriptionTestId={purposeTestId} tabs={tabs}>
       {children}
-    </div>
+    </PageTitleRow>
   );
 }
 

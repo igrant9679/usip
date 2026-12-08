@@ -140,9 +140,10 @@ describe("nothing that left the rail is more than one click from it", () => {
 
 describe("a rail row opens a page headed with the same words", () => {
   it.each([
-    ["Home.tsx", '<h1 className="text-[17px] font-semibold tracking-tight">Home</h1>'],
-    ["DataEnrichment.tsx", '<h1 className="text-[15px] font-semibold tracking-tight">Data tools</h1>'],
-    ["WorkflowsV2.tsx", '<h1 className="text-[15px] font-semibold tracking-tight">Autopilots</h1>'],
+    // Since 2026-12-08 the heading is drawn by the one page header.
+    ["Home.tsx", '<PageTitleRow title="Home" accent={accent} tabs={viewBar} />'],
+    ["DataEnrichment.tsx", '<ListPageHeader icon={Database} title="Data tools" accent={accent}>'],
+    ["WorkflowsV2.tsx", '<ListPageHeader icon={Workflow} title="Autopilots" accent={accent}'],
     ["Social.tsx", '        title="LinkedIn"'],
     ["ARECampaigns.tsx", '          title="Campaigns"\n          accent={accent}\n          pageKey="are-campaigns"'],
     ["Pipeline.tsx", '<PageHeader title="Pipeline"'],
@@ -150,7 +151,7 @@ describe("a rail row opens a page headed with the same words", () => {
     ["Workflows.tsx", '<PageHeader title="Workflow rules"'],
     ["SegmentRules.tsx", '<PageHeader title="Auto-enroll rules"'],
     ["EmailSuppressions.tsx", '<PageHeader title="Suppressions"'],
-    ["LinkedInLimits.tsx", '<h1 className="text-[15px] font-semibold tracking-tight">LinkedIn limits</h1>'],
+    ["LinkedInLimits.tsx", '<ListPageHeader icon={Linkedin} title="LinkedIn limits" accent={accent} />'],
   ])("%s", (file, heading) => {
     expect(client("pages", "usip", file)).toContain(heading);
   });

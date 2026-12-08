@@ -17,6 +17,7 @@
 import { useMemo } from "react";
 import { useLocation } from "wouter";
 import { Shell, useAccentColor, StatCard, QueryError } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
@@ -142,15 +143,11 @@ export default function Deliverability() {
   return (
     <Shell title="Deliverability suite">
       <div data-tour-id="deliverability-overview" className="flex flex-col h-full min-h-0">
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <Network className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Deliverability suite</h1>
-          <div className="flex-1" />
+        <ListPageHeader icon={Network} title="Deliverability suite" accent={accent}>
           <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => setLocation("/v2/settings/sending-accounts")}>
             <Settings2 className="size-3.5" /> Manage accounts
           </Button>
-        </div>
+        </ListPageHeader>
 
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-6">
           {/* A failed load says so (audit X1.6): the cards showed 0 and the table "none connected". */}

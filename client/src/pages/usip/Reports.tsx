@@ -16,6 +16,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { trpc } from "@/lib/trpc";
 import { usePermissions } from "@/hooks/usePermissions";
 import { cn } from "@/lib/utils";
@@ -236,17 +237,13 @@ export default function Reports() {
   return (
     <Shell title="Reports">
       <div data-tour-id="reports-list" className="flex flex-col h-full min-h-0">
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <BarChart3 className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Reports</h1>
+        <ListPageHeader icon={BarChart3} title="Reports" accent={accent}>
           {loadedName && <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{loadedName}</span>}
           {(loadedId || reportParam) && armed ? (
             <Button variant="ghost" size="sm" className="h-7 gap-1.5" onClick={copyLink} aria-label="Copy a link to this report">
               <Link2 className="size-3.5" /> Copy link
             </Button>
           ) : null}
-          <div className="flex-1" />
           <PhoneRailButton onClick={() => setBuilderOpen(true)} icon={SlidersHorizontal}>Build</PhoneRailButton>
           {can("export_data") && (
             <Button variant="outline" size="sm" className="h-7 gap-1.5" disabled={!armed || exportCsv.isPending} onClick={() => exportCsv.mutate(runnableSpec as never)}>
@@ -259,7 +256,7 @@ export default function Reports() {
           <Button size="sm" className="h-7 gap-1.5" onClick={() => { setArmed(true); setBuilderOpen(false); }} disabled={effectiveColumns.length === 0}>
             <Play className="size-3.5" /> Run
           </Button>
-        </div>
+        </ListPageHeader>
 
         <div className="flex-1 min-h-0 flex">
           {/* ── builder panel ── */}

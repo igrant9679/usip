@@ -9,6 +9,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { ListPageHeader } from "@/components/usip/ListKit";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -102,13 +103,9 @@ export default function FormsV2() {
   return (
     <Shell title="Forms">
       <div data-tour-id="forms-list" className="flex flex-col h-full min-h-0">
-        <div className="relative shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5 border-b border-border bg-card/40">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-          <FileText className="size-4" style={{ color: accent }} />
-          <h1 className="text-[15px] font-semibold tracking-tight">Forms</h1>
-          <div className="flex-1" />
+        <ListPageHeader icon={FileText} title="Forms" accent={accent}>
           <Button size="sm" className="h-7 gap-1.5" onClick={() => setCreateOpen(true)}><Plus className="size-3.5" /> New form</Button>
-        </div>
+        </ListPageHeader>
 
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-4">
           <div className="rounded-lg border bg-card px-4 py-2.5 flex items-center gap-3 shadow-sm">
