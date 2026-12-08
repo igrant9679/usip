@@ -17,7 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { fmt$ } from "@/components/usip/Common";
-import { PageHeader, Shell } from "@/components/usip/Shell";
+import { PageHeader, Shell, StatCard } from "@/components/usip/Shell";
 import { ForecastCall } from "@/pages/usip/Forecast";
 import { RecordDrawer } from "@/components/usip/RecordDrawer";
 import { NewOpportunityDialog } from "@/components/usip/NewOpportunityDialog";
@@ -854,10 +854,7 @@ export default function Pipeline() {
             { label: "Weighted", value: fmt$(summary.data?.open.weighted ?? 0) },
             { label: "Won", value: String(summary.data?.won.count ?? 0) },
           ].map((c) => (
-            <div key={c.label} className="rounded-lg border bg-card p-3 shadow-sm">
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{c.label}</div>
-              <div className="text-xl font-semibold tabular-nums mt-0.5">{c.value}</div>
-            </div>
+            <StatCard key={c.label} size="sm" label={c.label} value={c.value} />
           ))}
         </div>
 

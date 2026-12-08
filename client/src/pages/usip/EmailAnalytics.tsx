@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import { EmptyState, QueryError, useAccentColor } from "@/components/usip/Shell";
+import { EmptyState, QueryError, StatCard, useAccentColor } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import {
   AlertTriangle,
@@ -36,41 +36,6 @@ const DATE_RANGE_OPTIONS: { label: string; days: number }[] = [
   { label: "30 days", days: 30 },
   { label: "90 days", days: 90 },
 ];
-
-function KpiCard({
-  label,
-  value,
-  sub,
-  icon: Icon,
-  accent,
-  warn,
-}: {
-  label: string;
-  value: string | number;
-  sub?: string;
-  icon: React.ElementType;
-  accent?: string;
-  warn?: boolean;
-}) {
-  return (
-    <div
-      className={`rounded-xl border bg-card p-5 flex items-start gap-4 ${warn ? "border-red-500/40" : ""}`}
-    >
-      <div className={`shrink-0 rounded-lg p-2.5 ${accent ?? "bg-primary/10"}`}>
-        <Icon className={`size-5 ${warn ? "text-red-500" : "text-primary"}`} />
-      </div>
-      <div className="min-w-0">
-        <div
-          className={`text-2xl font-bold tracking-tight ${warn ? "text-red-500" : ""}`}
-        >
-          {value}
-        </div>
-        <div className="text-sm font-medium text-foreground">{label}</div>
-        {sub && <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>}
-      </div>
-    </div>
-  );
-}
 
 /**
  * The Email section of Analytics → Overview (2026-12-07, owner: "do the three
@@ -179,39 +144,44 @@ export default function EmailAnalytics() {
           1024px window, where the section beside the sidebar is ~745px wide
           and each card's text had ~40px (2026-12-08). */}
       <div className="pt-3 grid gap-4 grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
-        <KpiCard
+        <StatCard
           label="Emails Sent"
           value={summary?.totalSent ?? "—"}
-          sub={summary ? `Every send path. Tracked: ${summary.draftSent} sequence & CRM · ${summary.campaignSent} Revenue Engine` : undefined}
+          hint={summary ? `Every send path. Tracked: ${summary.draftSent} sequence & CRM · ${summary.campaignSent} Revenue Engine` : undefined}
+          hintWrap
           icon={Send}
         />
-        <KpiCard
+        <StatCard
           label="Open Rate"
           value={summary ? `${summary.openRate}%` : "—"}
-          sub={summary ? `${summary.uniqueOpened} of ${summary.trackedSent} tracked sends · sequence & CRM ${summary.draftOpenRate}%, Revenue Engine ${summary.campaignOpenRate}%` : undefined}
+          hint={summary ? `${summary.uniqueOpened} of ${summary.trackedSent} tracked sends · sequence & CRM ${summary.draftOpenRate}%, Revenue Engine ${summary.campaignOpenRate}%` : undefined}
+          hintWrap
           icon={Mail}
-          accent="bg-blue-500/10"
+          color="#3b82f6"
         />
-        <KpiCard
+        <StatCard
           label="Click Rate"
           value={summary ? `${summary.clickRate}%` : "—"}
-          sub={summary ? `${summary.uniqueClicked} of ${summary.draftSent} sequence & CRM emails. Revenue Engine links aren't click-tracked: ${summary.campaignSiteVisitors} of ${summary.campaignPeople} people visited your site from a campaign link` : undefined}
+          hint={summary ? `${summary.uniqueClicked} of ${summary.draftSent} sequence & CRM emails. Revenue Engine links aren't click-tracked: ${summary.campaignSiteVisitors} of ${summary.campaignPeople} people visited your site from a campaign link` : undefined}
+          hintWrap
           icon={MousePointer}
-          accent="bg-green-500/10"
+          color="#16a34a"
         />
-        <KpiCard
+        <StatCard
           label="Reply Rate"
           value={summary ? `${summary.draftReplyRate}%` : "—"}
-          sub={summary ? `${summary.draftReplied} of ${summary.draftSent} sequence & CRM emails · Revenue Engine ${summary.campaignReplyRate}% (${summary.campaignRepliedPeople} of ${summary.campaignPeople} people). Matched replies only` : undefined}
+          hint={summary ? `${summary.draftReplied} of ${summary.draftSent} sequence & CRM emails · Revenue Engine ${summary.campaignReplyRate}% (${summary.campaignRepliedPeople} of ${summary.campaignPeople} people). Matched replies only` : undefined}
+          hintWrap
           icon={Reply}
-          accent="bg-amber-500/10"
+          color="#d97706"
         />
-        <KpiCard
+        <StatCard
           label="Total Events"
           value={summary ? summary.totalOpens + summary.totalClicks : "—"}
-          sub={`${summary?.totalOpens ?? 0} opens · ${summary?.totalClicks ?? 0} clicks, sequence & CRM email`}
+          hint={`${summary?.totalOpens ?? 0} opens · ${summary?.totalClicks ?? 0} clicks, sequence & CRM email`}
+          hintWrap
           icon={TrendingUp}
-          accent="bg-purple-500/10"
+          color="#9333ea"
         />
       </div>
 

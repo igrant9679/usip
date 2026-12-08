@@ -51,6 +51,8 @@ vi.mock("@/components/usip/Shell", async () => {
   return {
     Shell: ({ children }: any) => el("main", null, children),
     PageHeader: ({ title, description, children }: any) => el("header", null, el("h1", null, title), el("p", null, description), children),
+    // The one number card (2026-12-08): the header numbers draw it.
+    StatCard: ({ label, value }: any) => el("div", null, el("span", null, label), el("span", null, value)),
     // Layout step 4: the board carries a strip to the forecast call.
     SubNav: ({ items }: any) => el("nav", null, items.map((i: any) => el("a", { key: i.href, href: i.href }, i.label))),
   };

@@ -18,7 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { Link } from "wouter";
 import { toast } from "sonner";
-import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { Shell, useAccentColor, StatCard } from "@/components/usip/Shell";
 import { ListPageHeader } from "@/components/usip/ListKit";
 import { ColorAvatar } from "@/components/usip/ColorAvatar";
 import { trpc } from "@/lib/trpc";
@@ -403,20 +403,13 @@ export function VoiceCallsChannel({ accent }: { accent: string }) {
     no_answer: "text-amber-600 dark:text-amber-400",
     queued: "text-muted-foreground",
   };
-  const Stat = ({ label, value }: { label: string; value: number }) => (
-    <div className="rounded-lg border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${accent}` }}>
-      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color: accent }}>{value}</div>
-    </div>
-  );
-
   return (
     <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat label="Agent calls" value={rows.length} />
-        <Stat label="Inbound call-backs" value={inbound} />
-        <Stat label="Completed" value={completed} />
-        <Stat label="Active agents" value={activeAgents} />
+        <StatCard size="sm" label="Agent calls" value={rows.length} />
+        <StatCard size="sm" label="Inbound call-backs" value={inbound} />
+        <StatCard size="sm" label="Completed" value={completed} />
+        <StatCard size="sm" label="Active agents" value={activeAgents} />
       </div>
 
       <section>

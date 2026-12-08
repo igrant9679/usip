@@ -1051,33 +1051,82 @@ export function PageHeader({ title, description, pageKey, icon, children, classN
   );
 }
 
-export function StatCard({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: string; tone?: "default" | "success" | "warning" | "danger" }) {
+/**
+ * The number card: one design in two sizes (owner, 2026-12-08). There were
+ * at least five: this one with a monospace figure, Home's goal cards, the
+ * funnel boxes, Pipeline's plain cards, Analytics' left-edge cards and the
+ * Email cards with an icon box, each with its own padding, type and edge.
+ *
+ *   ┃ LABEL                       [icon]
+ *   ┃ 1,234
+ *   ┃ a line on what it counts
+ *   ┃ (footer: a trend, a goal bar, a fix link)
+ *
+ * The edge, the wash and the figure take the page's accent, or `color` when
+ * the number has a colour of its own (green for won, violet for AI). A tone
+ * (success, warning, danger) tints the whole card instead. "sm" is for rows
+ * of four or more and for strips; "md" is the default. The label and the
+ * line truncate, with the full text on hover, unless `hintWrap` is set for
+ * a line that has to be read whole.
+ */
+export function StatCard({ label, value, hint, tone, color, icon: Icon, size = "md", hintWrap, footer, loading, className }: {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  tone?: "default" | "success" | "warning" | "danger";
+  /** The figure's own colour, in place of the page accent. */
+  color?: string;
+  icon?: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+  size?: "sm" | "md";
+  hintWrap?: boolean;
+  footer?: ReactNode;
+  loading?: boolean;
+  className?: string;
+}) {
   const accent = useAccentColor();
+  const c = color ?? accent;
+  const tinted = !!tone && tone !== "default";
   const toneCls = tone === "success" ? "text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-900"
     : tone === "warning" ? "text-amber-800 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/40 dark:border-amber-900"
     : tone === "danger" ? "text-rose-800 bg-rose-50 border-rose-200 dark:text-rose-300 dark:bg-rose-950/40 dark:border-rose-900"
     : "";
   const titleStr = typeof value === "string" || typeof value === "number" ? String(value) : undefined;
+  const hintStr = typeof hint === "string" ? hint : undefined;
   return (
     <div
-      className={cn("rounded-lg border bg-card p-4 min-w-0 overflow-hidden", toneCls)}
-      style={!tone ? {
-        borderLeftWidth: "4px",
+      data-stat-card={size}
+      className={cn("@container rounded-lg border bg-card min-w-0 overflow-hidden", size === "sm" ? "p-3" : "p-4", toneCls, className)}
+      style={!tinted ? {
+        borderLeftWidth: "3px",
         borderLeftStyle: "solid",
-        borderLeftColor: accent,
-        backgroundImage: `linear-gradient(135deg, ${accent}26 0%, ${accent}0a 45%, transparent 75%)`,
-        boxShadow: `0 4px 14px -6px ${accent}66`,
+        borderLeftColor: c,
+        backgroundImage: `linear-gradient(135deg, ${c}1f 0%, ${c}08 45%, transparent 75%)`,
+        boxShadow: `0 4px 14px -8px ${c}55`,
       } : undefined}
     >
-      <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium truncate">{label}</div>
-      <div
-        className="text-xl @[14rem]:text-2xl font-semibold font-mono mt-1 tabular-nums truncate"
-        title={titleStr}
-        style={!tone ? { color: accent } : undefined}
-      >
-        {value}
+      <div className="flex items-start gap-2">
+        <div className="flex-1 min-w-0 text-[11px] uppercase tracking-wider text-muted-foreground font-medium truncate" title={label}>{label}</div>
+        {Icon && (
+          <span className="shrink-0 -mt-0.5 rounded-md p-1" style={!tinted ? { backgroundColor: `${c}1f`, color: c } : undefined}>
+            <Icon className="size-3.5" />
+          </span>
+        )}
       </div>
-      {hint && <div className="text-[11px] text-muted-foreground mt-1 truncate" title={hint}>{hint}</div>}
+      {loading ? (
+        <div className={cn("mt-1 rounded bg-muted animate-pulse", size === "sm" ? "h-6 w-16" : "h-7 w-20")} aria-label="Loading" />
+      ) : (
+        <div
+          className={cn("font-semibold tabular-nums tracking-tight mt-1 truncate", size === "sm" ? "text-xl" : "text-xl @[14rem]:text-2xl")}
+          title={titleStr}
+          style={!tinted ? { color: c } : undefined}
+        >
+          {value}
+        </div>
+      )}
+      {hint && (
+        <div className={cn("text-[11px] text-muted-foreground mt-1", hintWrap ? "leading-snug" : "truncate")} title={hintWrap ? undefined : hintStr}>{hint}</div>
+      )}
+      {footer && <div className="mt-2">{footer}</div>}
     </div>
   );
 }
