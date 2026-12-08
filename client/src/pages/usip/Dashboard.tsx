@@ -13,7 +13,7 @@
  * there (lib/retiredRoutes.ts). The page wrapper below is kept, unrouted, so
  * the redirect can be undone in one line.
  */
-import { PageHeader, Shell, StatCard, useAccentColor } from "@/components/usip/Shell";
+import { EmptyNote, PageHeader, Shell, StatCard, useAccentColor } from "@/components/usip/Shell";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { trpc } from "@/lib/trpc";
 import {
@@ -349,6 +349,8 @@ export function DashboardOverview() {
 
   const { data: stats, isLoading: statsLoading, dataUpdatedAt } = trpc.opportunities.dashboardStats.useQuery();
   const { data: chartData, isLoading: chartLoading } = trpc.opportunities.revenueChart.useQuery({ months });
+  // Nothing won and nothing forecast: a flat line at $0 says nothing (2026-12-08).
+  const chartEmpty = (chartData ?? []).every((d: any) => !Number(d.revenue) && !Number(d.forecast));
   const { data: funnel } = trpc.opportunities.stageFunnel.useQuery();
   const { data: topReps } = trpc.opportunities.topReps.useQuery();
   const { data: winLoss } = trpc.opportunities.winLoss.useQuery();
@@ -526,6 +528,8 @@ export function DashboardOverview() {
                 <div className="h-64 flex items-center justify-center text-muted-foreground text-sm">
                   <Loader2 className="size-4 animate-spin mr-2" /> Loading chart…
                 </div>
+              ) : chartEmpty ? (
+                <EmptyNote icon={TrendingUp} title="No revenue yet" description="Won deals appear here month by month, with the forecast beside them." actionLabel="Open the pipeline" actionHref="/pipeline" />
               ) : (
                 <ResponsiveContainer width="100%" height={260}>
                   <AreaChart data={chartData ?? []} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
@@ -561,7 +565,7 @@ export function DashboardOverview() {
             </div>
             <div className="p-5 flex flex-col items-center gap-4">
               {winLossData.every((d) => d.value === 0) ? (
-                <div className="text-sm text-muted-foreground py-8">No closed deals yet.</div>
+                <EmptyNote icon={Target} title="No closed deals yet" description="Mark a deal won or lost on the pipeline and the split shows here." actionLabel="Open the pipeline" actionHref="/pipeline" className="py-2" />
               ) : (
                 <>
                   <ResponsiveContainer width="100%" height={180}>
@@ -619,7 +623,7 @@ export function DashboardOverview() {
             </div>
             <div className="p-5">
               {(funnel ?? []).length === 0 ? (
-                <div className="text-sm text-muted-foreground py-4">No open pipeline data.</div>
+                <EmptyNote icon={Zap} title="No open deals" description="Each open deal is counted under its stage." actionLabel="Add a deal" actionHref="/pipeline?new=1" />
               ) : (
                 <ResponsiveContainer width="100%" height={200}>
                   <BarChart data={funnel ?? []} layout="vertical" margin={{ top: 0, right: 16, left: 0, bottom: 0 }}>
@@ -647,7 +651,7 @@ export function DashboardOverview() {
             </div>
             <div className="p-4 space-y-3">
               {(topReps ?? []).length === 0 ? (
-                <div className="text-sm text-muted-foreground py-4">No deals won this month yet.</div>
+                <EmptyNote icon={Trophy} title="No deals won this month yet" description="Reps are ranked by what they win." />
               ) : (
                 (topReps ?? []).map((rep, i) => {
                   const pct = Math.round((rep.value / maxRepValue) * 100);
@@ -794,7 +798,7 @@ export function DashboardOverview() {
             </div>
             <div className="divide-y">
               {recentOpps.length === 0 && (
-                <div className="text-sm text-muted-foreground p-5">No opportunities yet.</div>
+                <EmptyNote icon={Briefcase} title="No deals yet" actionLabel="Add a deal" actionHref="/pipeline?new=1" />
               )}
               {recentOpps.map((o) => {
                 const stageColor = STAGE_COLORS[o.stage ? o.stage.charAt(0).toUpperCase() + o.stage.slice(1) : ""] ?? accent;

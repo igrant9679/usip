@@ -1144,6 +1144,39 @@ export function EmptyState({ icon: Icon = Sparkles, title, description, action }
   );
 }
 
+/**
+ * An empty widget: a short note and ONE next step (owner, 2026-12-08). A
+ * flat $0 chart, a donut with nothing in it or a "No data" line in a box
+ * sized for a chart told nobody what to do, and kept the box tall. This is
+ * small on purpose, so an empty widget takes little room; the step is a link
+ * (`actionHref`) or a button (`onAction`).
+ */
+export function EmptyNote({ icon: Icon = Sparkles, title, description, actionLabel, actionHref, onAction, className }: {
+  icon?: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+  title: string;
+  description?: string;
+  actionLabel?: string;
+  actionHref?: string;
+  onAction?: () => void;
+  className?: string;
+}) {
+  const accent = useAccentColor();
+  const step = actionLabel && (actionHref || onAction);
+  const stepCls = "mt-2.5 inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[12px] font-medium hover:bg-secondary transition-colors";
+  return (
+    <div data-empty-note className={cn("flex flex-col items-center text-center py-6 px-4", className)}>
+      <span className="size-8 rounded-full flex items-center justify-center mb-2" style={{ backgroundColor: `${accent}1a`, color: accent }}>
+        <Icon className="size-4" />
+      </span>
+      <p className="text-[13px] font-medium">{title}</p>
+      {description && <p className="text-[12px] text-muted-foreground mt-0.5 max-w-xs">{description}</p>}
+      {step && (actionHref
+        ? <Link href={actionHref} className={stepCls} style={{ color: accent, borderColor: `${accent}55` }}>{actionLabel} →</Link>
+        : <button type="button" onClick={onAction} className={stepCls} style={{ color: accent, borderColor: `${accent}55` }}>{actionLabel}</button>)}
+    </div>
+  );
+}
+
 /** Skeleton placeholder for a loading list/table — drop in where rows render
  *  so the layout appears instantly instead of a blank spinner. */
 export function TableSkeleton({ rows = 6, className }: { rows?: number; className?: string }) {

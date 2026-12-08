@@ -17,7 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { fmt$ } from "@/components/usip/Common";
-import { PageHeader, Shell, StatCard } from "@/components/usip/Shell";
+import { EmptyNote, PageHeader, Shell, StatCard } from "@/components/usip/Shell";
 import { ForecastCall } from "@/pages/usip/Forecast";
 import { RecordDrawer } from "@/components/usip/RecordDrawer";
 import { NewOpportunityDialog } from "@/components/usip/NewOpportunityDialog";
@@ -658,6 +658,14 @@ export default function Pipeline() {
   });
 
   const [addOpen, setAddOpen] = useState(false);
+  // ?new=1 (an empty widget's "Add a deal", 2026-12-08) opens New opportunity
+  // once, and leaves the address, keeping the other parameters.
+  const [newParam, setNewParam] = useUrlState("new", urlParam.string());
+  useEffect(() => {
+    if (newParam !== "1") return;
+    setAddOpen(true);
+    setNewParam("");
+  }, [newParam, setNewParam]);
   // The open deal is ?deal= (U6): opening writes it, closing removes it, so a
   // link opens the same deal. The card's name and line ride along in state.
   const [dealParam, setDealParam] = useUrlState("deal", urlParam.id());
@@ -719,6 +727,13 @@ export default function Pipeline() {
     filteredOpps.forEach((o: any) => { if (buckets[o.stage]) buckets[o.stage]!.push(o); });
     return buckets;
   }, [filteredOpps, STAGES]);
+
+  // No deal in any column (2026-12-08): one prompt and short columns, instead
+  // of a row of empty columns each 60% of the window tall.
+  const boardEmpty = !boardLoading && data !== undefined
+    && STAGES.every((s) => (totalsByStage.get(s.id)?.count ?? 0) === 0 && (grouped[s.id]?.length ?? 0) === 0);
+  const filtered = !!ownerUserId || !!closeParam;
+  const columnHeight = boardEmpty ? "min-h-24" : "min-h-[60vh]";
 
   return (
     <Shell title="Pipeline">
@@ -890,6 +905,15 @@ export default function Pipeline() {
       ) : (
         <div className="p-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Pipeline board" data-tour-id="deals-board">
           {boardLoading && <p className="mb-2 text-xs text-muted-foreground">Loading deals…</p>}
+          {boardEmpty && (
+            <div className="mb-3 rounded-lg border bg-card" data-board-empty>
+              {filtered ? (
+                <EmptyNote icon={Filter} title="No deals match these filters" actionLabel="Clear the filters" onAction={() => { setFilterParam("owner", null); setFilterParam("close", null); }} />
+              ) : (
+                <EmptyNote icon={KanbanSquare} title="No deals yet" description="A deal shows here when you add one or convert a qualified lead." actionLabel="New opportunity" onAction={() => setAddOpen(true)} />
+              )}
+            </div>
+          )}
           <div className="flex gap-3 min-w-max" data-tour-id="pipeline-board">
             {STAGES.map((s) => {
               const items = grouped[s.id] ?? [];
@@ -917,7 +941,7 @@ export default function Pipeline() {
                   {folded ? (
                     // A folded closed column: its name and count, still a drop target.
                     <button type="button" aria-expanded={false} aria-label={`Show the ${s.label} column (${count})`} title={`Show ${s.label}`}
-                      onClick={toggleClosedFolded} className="flex flex-col items-center gap-2 py-3 min-h-[60vh] hover:bg-muted/60 rounded-lg">
+                      onClick={toggleClosedFolded} className={`flex flex-col items-center gap-2 py-3 ${columnHeight} hover:bg-muted/60 rounded-lg`}>
                       <ChevronsLeftRight className="size-3.5 text-muted-foreground" />
                       <span className="text-xs font-medium [writing-mode:vertical-rl]">{s.label} · {count}</span>
                     </button>
@@ -937,7 +961,7 @@ export default function Pipeline() {
                       )}
                     </div>
                   </div>
-                  <div className="flex-1 p-2 space-y-2 min-h-[60vh]">
+                  <div className={`flex-1 p-2 space-y-2 ${columnHeight}`}>
                     {items.map((o) => (
                       <DealCard
                         key={o.id}
