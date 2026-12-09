@@ -5697,6 +5697,17 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `workspace_settings` ADD COLUMN `stageMoveAutopilotMode` enum('off','approval','auto') NOT NULL DEFAULT 'off'",
     ],
   },
+  // ── 0455: proposal reviews and win/loss ──────────────────────────────────
+  // MissionForge review P5 and P6 (step 6): the last review by each buyer
+  // (economic, technical, procurement), and why a proposal was won or lost.
+  {
+    name: "0455_proposal_review_outcome.sql",
+    statements: [
+      "ALTER TABLE `proposals` ADD COLUMN `reviews` json NULL",
+      "ALTER TABLE `proposals` ADD COLUMN `outcomeReason` varchar(24) NULL",
+      "ALTER TABLE `proposals` ADD COLUMN `outcomeNote` text NULL",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

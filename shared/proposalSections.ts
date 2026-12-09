@@ -30,12 +30,15 @@ export const SECTION_USE_LABELS: Record<SectionUse, string> = {
 };
 
 /** What a library entry can be. The standing instructions are a row of their own, not an entry. */
-export const PROPOSAL_LIBRARY_KINDS = ["case_study", "service", "team"] as const;
+export const PROPOSAL_LIBRARY_KINDS = ["case_study", "service", "team", "winning_example"] as const;
 export type ProposalLibraryKind = (typeof PROPOSAL_LIBRARY_KINDS)[number];
 export const PROPOSAL_LIBRARY_LABELS: Record<ProposalLibraryKind, string> = {
   case_study: "Case studies",
   service: "Services",
   team: "Team",
+  // A section of a won proposal (MissionForge review P6): the drafter reads
+  // it as an example when it writes the same section. Its tags hold the key.
+  winning_example: "Winning examples",
 };
 
 export const DEFAULT_PROPOSAL_SECTIONS: readonly ProposalSectionDef[] = [

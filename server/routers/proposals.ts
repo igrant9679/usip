@@ -61,6 +61,7 @@ import { buildSectionDraft, cleanDraftHtml } from "../services/proposalDraft";
 import { documentText, MAX_DOCUMENT_BYTES } from "../services/documentText";
 import { buildIsRunning, checkRequirements, MAX_BRIEF_CHARS, readBrief, runProposalBuild } from "../services/proposalBrief";
 import { normalizeSectionPlan, SECTION_KEY_RE, sectionPlanOf } from "@shared/proposalSections";
+import { unansweredConfirms } from "../services/proposalReview";
 
 // Sections: each proposal's own plan, else the default eight (shared/proposalSections.ts).
 
@@ -877,6 +878,16 @@ export const proposalsRouter = router({
         });
       }
 
+      // A [CONFIRM: ...] the drafter left would reach the client as written
+      // (MissionForge review P5, the readiness check). Answer them first.
+      const confirms = await unansweredConfirms(db, proposal);
+      if (confirms.length) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `${confirms.length} [CONFIRM] ${confirms.length === 1 ? "placeholder is" : "placeholders are"} still in the proposal (${confirms.slice(0, 2).join("; ")}${confirms.length > 2 ? "…" : ""}). Answer them on the Content tab before sending.`,
+        });
+      }
+
       // The mailbox it goes from, from the same list, in the same order, as
       // the Send-from picker (audit 2026-10-20, R70). The picker read another
       // list, so "Auto (x)" could name a mailbox this never used, and a picked
@@ -1467,6 +1478,9 @@ export const proposalsRouter = router({
       }
       const who = (input.signerName || "").trim() || proposal.clientName || "The client";
       const reason = (input.reason || "").trim();
+      // The client's own words become the outcome note (MissionForge review
+      // P6); a rep picks the reason on the Review tab.
+      if (reason) await db.update(proposals).set({ outcomeNote: `${who}: ${reason}`.slice(0, 2000) } as never).where(and(eq(proposals.id, proposal.id), eq(proposals.workspaceId, proposal.workspaceId)));
       await logProposalActivity(db, {
         workspaceId: proposal.workspaceId,
         proposalId: proposal.id,

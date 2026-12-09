@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RichTextEditor } from "@/components/usip/RichTextEditor";
+import { ProposalReviewTab, ReadinessList } from "@/components/usip/ProposalReviewTab";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -829,6 +830,7 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
                   used.caseStudies.length > 0 && `case ${used.caseStudies.length === 1 ? "study" : "studies"} ${used.caseStudies.join(", ")}`,
                   used.services > 0 && `${used.services} ${used.services === 1 ? "service" : "services"}`,
                   used.team > 0 && `${used.team} team ${used.team === 1 ? "bio" : "bios"}`,
+                  used.winningExamples ? `${used.winningExamples} winning ${used.winningExamples === 1 ? "example" : "examples"}` : null,
                   used.otherSections > 0 && `${used.otherSections} ${used.otherSections === 1 ? "section" : "sections"} already written`,
                   used.instructions && "your instructions",
                 ].filter(Boolean).join(" · ") || "the proposal's details only. Add case studies and services in the library for richer drafts"}.
@@ -1039,7 +1041,7 @@ function ProposalBrief({ proposal, locked, onRefetch }: { proposal: any; locked:
   );
 }
 
-type DraftUsed = { caseStudies: string[]; services: number; team: number; otherSections: number; instructions: boolean };
+type DraftUsed = { caseStudies: string[]; services: number; team: number; winningExamples?: number; otherSections: number; instructions: boolean };
 
 type BuildStateView = { state: "running" | "done" | "failed"; startedAt: string; finishedAt?: string; total: number; drafted: string[]; skipped: string[]; failed: string[]; error?: string };
 
@@ -1586,6 +1588,8 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
               <p className="font-medium">{proposal.clientName}</p>
               <p className="text-primary text-xs">{proposal.clientEmail}</p>
             </div>
+            {/* What isn't ready yet (MissionForge review P5); only the problems. */}
+            {sendDialogOpen && <ReadinessList proposalId={proposal.id} compact />}
             {/* Sending account picker */}
             <div>
               <Label className="text-xs text-muted-foreground mb-1.5 block">Send from</Label>
@@ -1998,6 +2002,8 @@ export default function ProposalDetail() {
             { value: "timeline", label: "Timeline" },
             { value: "feedback", label: `Change requests${feedback.length > 0 ? ` (${feedback.length})` : ""}` },
             { value: "history", label: "History" },
+            // MissionForge review P5/P6: ready to send?, the buyer reviews, win/loss.
+            { value: "review", label: "Review" },
             { value: "share", label: "Share" },
           ].map((t) => (
             <TabsTrigger
@@ -2028,6 +2034,9 @@ export default function ProposalDetail() {
           </TabsContent>
           <TabsContent value="history" className="mt-0">
             <HistoryTab proposalId={proposal.id} plan={sectionPlanOf(proposal.sectionPlan)} />
+          </TabsContent>
+          <TabsContent value="review" className="mt-0">
+            <ProposalReviewTab proposal={proposal} onRefetch={refreshProposal} />
           </TabsContent>
           <TabsContent value="share" className="mt-0">
             <ShareTab proposal={proposal} onRefetch={refreshProposal} />

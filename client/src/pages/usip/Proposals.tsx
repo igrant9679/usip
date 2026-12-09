@@ -2,6 +2,7 @@ import { PROPOSALS_STRIP } from "@/lib/pageStrips";
 import { BriefReader, type BriefResult } from "@/components/usip/BriefReader";
 import { DEFAULT_PROPOSAL_SECTIONS, PROJECT_TYPE_SUGGESTIONS } from "@shared/proposalSections";
 import { Shell, PageHeader, QueryError, SubNav } from "@/components/usip/Shell";
+import { OUTCOME_REASON_LABELS } from "@shared/proposalOutcome";
 import { useState, useMemo, useEffect } from "react";
 import { extendedExpiry } from "@/lib/localDay";
 import { zonedDayKey } from "@shared/availability";
@@ -784,6 +785,8 @@ export default function Proposals() {
         ))}
       </div>
 
+      <WinLossStrip />
+
       {/* Filters */}
       <div className="flex flex-col gap-2 px-4 sm:px-6 py-3 border-b border-border shrink-0">
         <div className="relative max-w-sm">
@@ -1250,5 +1253,25 @@ export default function Proposals() {
       />
     </div>
     </Shell>
+  );
+}
+
+/**
+ * Won and lost over the last year, and the reasons recorded on each
+ * proposal's Review tab (MissionForge review P6). Hidden until something
+ * has been won or lost.
+ */
+function WinLossStrip() {
+  const { data } = trpc.proposalReview.winLoss.useQuery();
+  if (!data || data.won + data.lost === 0) return null;
+  const line = (rows: Array<{ reason: string; count: number }>) =>
+    rows.slice(0, 3).map((r) => `${OUTCOME_REASON_LABELS[r.reason] ?? r.reason} (${r.count})`).join(", ");
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 px-4 sm:px-6 py-2 border-b border-border text-xs" data-win-loss="">
+      <span className="font-medium text-foreground">Last 12 months: {data.won} won, {data.lost} lost{data.winRate != null ? ` · ${data.winRate}% win rate` : ""}</span>
+      {data.winReasons.length > 0 && <span className="text-muted-foreground">Won on: {line(data.winReasons)}</span>}
+      {data.lossReasons.length > 0 && <span className="text-muted-foreground">Lost on: {line(data.lossReasons)}</span>}
+      {data.unexplained > 0 && <span className="text-muted-foreground">{data.unexplained} without a reason (add it on the proposal's Review tab)</span>}
+    </div>
   );
 }
