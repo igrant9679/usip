@@ -8,6 +8,7 @@
  * undo of the redirect.
  */
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { fmtDate } from "@/components/usip/Common";
@@ -76,8 +77,9 @@ export function NotificationsPanel() {
   const { data, isLoading, isError, error, refetch } = trpc.notifications.list.useQuery();
   // Read-state only. The invalidate on success is what corrects the badge, so a
   // failure self-heals on the next load and is not worth a toast.
-  const markAll = trpc.notifications.markAllRead.useMutation({ onSuccess: () => utils.notifications.invalidate(), meta: { silentError: true } });
-  const markRead = trpc.notifications.markRead.useMutation({ onSuccess: () => utils.notifications.invalidate(), meta: { silentError: true } });
+  // A failed mark left the dot on with no word (rough-edges review, 2026-12-09).
+  const markAll = trpc.notifications.markAllRead.useMutation({ onSuccess: () => utils.notifications.invalidate(), onError: (e) => toast.error("Couldn't mark them read", { description: e.message }) });
+  const markRead = trpc.notifications.markRead.useMutation({ onSuccess: () => utils.notifications.invalidate(), onError: (e) => toast.error("Couldn't mark it read", { description: e.message }) });
 
   const filtered = (data ?? []).filter((n) => {
     if (filter === "all") return true;

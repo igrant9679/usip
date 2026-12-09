@@ -502,7 +502,7 @@ export const voiceAgentsRouter = router({
   /* ── call log ─────────────────────────────────────────────────────────── */
 
   listCalls: workspaceProcedure
-    .input(z.object({ agentId: z.number().int().optional(), limit: z.number().int().min(1).max(200).default(50) }).optional())
+    .input(z.object({ agentId: z.number().int().optional(), limit: z.number().int().min(1).max(500).default(50) }).optional())
     .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });

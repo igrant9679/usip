@@ -6,7 +6,7 @@
  */
 import { useState, useRef, useCallback, useEffect, useId } from "react";
 import { useRoute, useLocation, Link } from "wouter";
-import { Shell, PageHeader, SubNav } from "@/components/usip/Shell";
+import { Shell, PageHeader, SubNav, QueryError } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { ResearchSectorPicker, rememberSector, useRememberedSector } from "@/components/usip/research/ResearchSectorPicker";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,9 @@ import {
 import { confirmAction, ConfirmButton } from "@/components/usip/Common";
 import { getActiveWorkspaceId } from "@/lib/activeWorkspace";
 import { pressable } from "@/lib/pressable";
+import { useIsMobile } from "@/hooks/useMobile";
+import { tablistProps, tabProps } from "@/lib/tabs";
+import { NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 type BlockType = "header" | "text" | "image" | "button" | "divider" | "spacer" | "two_column" | "footer";
@@ -1003,7 +1006,7 @@ const BLOCK_TOOLTIPS: Record<string, string> = {
 function Builder({ templateId }: { templateId: number }) {
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
-  const { data: template, isLoading } = trpc.emailTemplates.get.useQuery({ id: templateId });
+  const { data: template, isLoading, error: loadError, refetch } = trpc.emailTemplates.get.useQuery({ id: templateId });
   const saveMutation = trpc.emailTemplates.save.useMutation();
   const archiveMutation = trpc.emailTemplates.archive.useMutation({
     onSuccess: () => { toast.success("Template archived"); navigate("/email-builder"); },
@@ -1145,6 +1148,10 @@ function Builder({ templateId }: { templateId: number }) {
   const [previewHtml, setPreviewHtml] = useState("");
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [palettTab, setPaletteTab] = useState<"blocks" | "sections">("blocks");
+  // On a phone the three side-by-side panels were crushed to slivers
+  // (rough-edges review, 2026-12-09): it shows one at a time, picked by tab.
+  const phone = useIsMobile();
+  const [phonePane, setPhonePane] = useState<"blocks" | "email" | "block">("email");
   const dragSrcId = useRef<string | null>(null);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1255,9 +1262,9 @@ function Builder({ templateId }: { templateId: number }) {
         setJustSaved(false);
         justSavedTimer.current = null;
       }, 500);
-    } catch {
+    } catch (e) {
       setSaveState("unsaved");
-      toast.error("Save failed");
+      toast.error("Save failed", { description: e instanceof Error ? e.message : undefined });
     }
   }, [templateId, templateName, subject, blocks, saveMutation]);
 
@@ -1272,6 +1279,7 @@ function Builder({ templateId }: { templateId: number }) {
     setBlocks((prev) => [...prev, newBlock]);
     setSelectedId(newBlock.id);
     markDirty();
+    if (phone) setPhonePane("email");
   };
 
   const updateBlock = (id: string, props: Record<string, any>) => {
@@ -1368,6 +1376,14 @@ function Builder({ templateId }: { templateId: number }) {
         <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent" />
       </div>
     );
+  }
+  // A missing template opened a blank editor whose Save then failed with no
+  // reason (rough-edges review, 2026-12-09). A failed load is not a missing
+  // template, and says so with a retry.
+  if (!template) {
+    return loadError && !isNotFoundError(loadError)
+      ? <QueryError what="this template" message={loadError.message} onRetry={() => { void refetch(); }} />
+      : <NotFoundState what="template" backHref="/email-builder" backLabel="Back to templates" />;
   }
 
   return (
@@ -1609,13 +1625,24 @@ function Builder({ templateId }: { templateId: number }) {
           via autoSaveId so each user's preferred layout sticks across
           sessions. Minimums prevent any panel from being crushed; the
           right panel collapses cleanly if dragged to its minSize. */}
+      {phone && (
+        <div {...tablistProps("Builder panel")} className="flex shrink-0 border-b bg-card" data-builder-phone-tabs="">
+          {([["blocks", "Blocks"], ["email", "Email"], ["block", "Selected block"]] as const).map(([id, label]) => (
+            <button key={id} {...tabProps(phonePane === id)} onClick={() => setPhonePane(id)}
+              className={`flex-1 px-2 py-2 text-xs font-medium border-b-2 ${phonePane === id ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <ResizablePanelGroup
         direction="horizontal"
-        autoSaveId="email-builder-panels"
+        autoSaveId={phone ? "email-builder-panels-phone" : "email-builder-panels"}
         className="flex-1 overflow-hidden"
       >
         {/* Left: block palette + saved sections */}
-        <ResizablePanel defaultSize={14} minSize={10} maxSize={30} className="border-r bg-muted/30 flex flex-col min-h-0">
+        {(!phone || phonePane === "blocks") && (
+        <ResizablePanel id="builder-palette" order={1} defaultSize={phone ? 100 : 14} minSize={phone ? 100 : 10} maxSize={phone ? 100 : 30} className="border-r bg-muted/30 flex flex-col min-h-0">
           <Tabs value={palettTab} onValueChange={(v) => setPaletteTab(v as "blocks" | "sections")} className="flex flex-col h-full">
             <TabsList className="w-full rounded-none border-b h-8 shrink-0 bg-transparent px-1 gap-1">
               <TabsTrigger value="blocks" className="flex-1 text-[11px] h-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">
@@ -1658,11 +1685,13 @@ function Builder({ templateId }: { templateId: number }) {
             </TabsContent>
           </Tabs>
         </ResizablePanel>
+        )}
 
-        <ResizableHandle withHandle />
+        {!phone && <ResizableHandle withHandle />}
 
         {/* Center: canvas */}
-        <ResizablePanel defaultSize={66} minSize={30} className="overflow-auto bg-muted/20 p-4">
+        {(!phone || phonePane === "email") && (
+        <ResizablePanel id="builder-canvas" order={2} defaultSize={phone ? 100 : 66} minSize={phone ? 100 : 30} className="overflow-auto bg-muted/20 p-4">
           {/* Tip banner — dismissible, shown once */}
           {showTipBanner && !isReadOnly && (
             <div className="mb-3 px-3 py-2 bg-primary/5 border border-primary/20 rounded-lg text-xs text-primary flex items-center gap-2">
@@ -1765,15 +1794,17 @@ function Builder({ templateId }: { templateId: number }) {
             ))}
           </div>
         </ResizablePanel>
+        )}
 
-        <ResizableHandle withHandle />
+        {!phone && <ResizableHandle withHandle />}
 
         {/* Right: properties panel */}
         {/* min-h-0 is critical: without it, flex-1 children below would
             expand to fit their content rather than shrinking, defeating
             the inner ScrollArea. This is the classic flexbox trap that
             makes Radix's ScrollArea silently not scroll. */}
-        <ResizablePanel defaultSize={20} minSize={15} maxSize={40} className="border-l bg-card flex flex-col min-h-0">
+        {(!phone || phonePane === "block") && (
+        <ResizablePanel id="builder-props" order={3} defaultSize={phone ? 100 : 20} minSize={phone ? 100 : 15} maxSize={phone ? 100 : 40} className="border-l bg-card flex flex-col min-h-0">
           {/* Getting-started hint when nothing is selected — wrapped in
               ScrollArea so the hint scrolls when the user has shrunk the
               panel vertically (or zoomed in heavily). */}
@@ -1885,6 +1916,7 @@ function Builder({ templateId }: { templateId: number }) {
             </div>
           )}
         </ResizablePanel>
+        )}
       </ResizablePanelGroup>
 
       {/* Starter template picker dialog */}

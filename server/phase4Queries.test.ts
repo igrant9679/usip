@@ -142,7 +142,8 @@ describe("the Leads list pages in SQL (R49)", () => {
     // Layout step 5 (2026-12-06): the search and the filter column are one filter.
     expect(ui).toContain("const filter = leadFilterFrom(query, statuses, grades, sources);");
     expect(ui).toContain("trpc.leads.page.useQuery({ ...filter, page, perPage: PAGE_SIZE }");
-    expect(ui).toContain("utils.leads.list.fetch({ ...filter, limit: 5000 })");
+    // The export pages 5,000 at a time now, to a ceiling (rough edges 3).
+    expect(ui).toContain("utils.leads.list.fetch({ ...filter, limit: LEAD_EXPORT_PAGE, offset })");
     expect(read("server/routers/crm.ts")).not.toMatch(/db\.select\(\)\.from\(leads\)\.where\(eq\(leads\.workspaceId, ctx\.workspace\.id\)\)\.orderBy/);
   });
 });

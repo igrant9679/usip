@@ -18,6 +18,17 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "show-more-history", at: "2026-12-09T21:45:00Z",
+    title: "See further back",
+    body: "Past meetings, completed calls, the AI call log and the audit log each have Show more, so they no longer stop at the latest few. The leads CSV exports every match, up to 100,000.",
+  },
+  {
+    id: "errors-say-so", at: "2026-12-09T21:45:00Z",
+    title: "Failures say what went wrong",
+    body: "Exporting leads, re-scoring, checking LinkedIn profiles and marking notifications read now tell you when they fail, instead of doing nothing. The email builder says when a template is missing, and works on a phone one panel at a time.",
+    href: "/email-builder",
+  },
+  {
     id: "booking-link-time-zone", at: "2026-12-09T20:40:00Z",
     title: "Booking links use your time zone",
     body: "A new booking link offers times in your own time zone, not UTC. If your link has no time zone saved yet, Meetings, Availability says so: check the zone shown and save.",

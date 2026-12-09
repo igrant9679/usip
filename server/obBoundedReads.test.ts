@@ -141,7 +141,8 @@ describe("O41: meetings are read by status, range and limit in SQL", () => {
   it("the pages ask for exactly that", () => {
     const page = read("client/src/pages/usip/MeetingsV2.tsx");
     expect(page).toContain("trpc.meetings.list.useQuery({ statuses: liveMeetingStatuses() })");
-    expect(page).toContain("trpc.meetings.list.useQuery({ statuses: [...CLOSED_MEETING_STATUSES], limit: PAST_SHOWN })");
+    // Still a limit in SQL: Show more raises it by PAST_STEP, capped at PAST_MAX (rough edges 3).
+    expect(page).toContain("trpc.meetings.list.useQuery({ statuses: [...CLOSED_MEETING_STATUSES], limit: Math.min(pastLimit + 1, PAST_MAX) })");
     expect(page).not.toContain("trpc.meetings.list.useQuery({})");
     const cal = read("client/src/pages/usip/Calendar.tsx");
     expect(cal).toContain("statuses: remindableMeetingStatuses(), scheduledFrom: dateRange.from, scheduledTo: dateRange.to,");

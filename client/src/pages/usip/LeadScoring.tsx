@@ -120,7 +120,11 @@ export default function LeadScoring() {
   const job = recomputeJob.data;
   const jobActive = !!job && (job.status === "queued" || job.status === "running");
   const askRecompute = async () => {
-    const p = await utils.leadScoring.recomputeAllPreview.fetch();
+    // A failed preview said nothing and the button seemed dead (rough-edges
+    // review, 2026-12-09).
+    let p: Awaited<ReturnType<typeof utils.leadScoring.recomputeAllPreview.fetch>>;
+    try { p = await utils.leadScoring.recomputeAllPreview.fetch(); }
+    catch (e) { toast.error("Couldn't check how many leads to re-score", { description: e instanceof Error ? e.message : undefined }); return; }
     if (p.running) { toast.info("Leads are already being re-scored."); return; }
     confirmAction({
       title: `Re-score ${p.leads.toLocaleString()} leads?`,

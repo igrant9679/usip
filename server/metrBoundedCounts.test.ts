@@ -269,7 +269,9 @@ describe("tasks filter in SQL, and the Calls page reads call tasks only (O41)", 
     // (`mine`: a rep's own call tasks, a manager's everyone's); still bounded
     // and filtered on the server.
     expect(page).toContain('trpc.tasks.list.useQuery({ type: "call", status: "open", limit: CALL_QUEUE_LIMIT, order: "soonest", mine: true })');
-    expect(page).toContain('trpc.tasks.list.useQuery({ type: "call", status: "done", limit: DONE_SHOWN, order: "recent", mine: true })');
+    // Still bounded: doneLimit grows by DONE_STEP up to DONE_MAX (rough edges 3).
+    expect(page).toContain('trpc.tasks.list.useQuery({ type: "call", status: "done", limit: doneLimit, order: "recent", mine: true }');
+    expect(page).toContain("Math.min(n + DONE_STEP, DONE_MAX)");
     expect(page).toContain('trpc.tasks.stats.useQuery({ type: "call", mine: true })');
     expect(page).not.toContain("trpc.tasks.list.useQuery({})");
     expect(page).not.toContain("setHours(24, 0, 0, 0)");

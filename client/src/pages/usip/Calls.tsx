@@ -43,8 +43,12 @@ type Task = {
 
 /** The open call queue shows this many, soonest due first; the counts above are whole. */
 const CALL_QUEUE_LIMIT = 200;
-/** The latest completed calls shown. */
-const DONE_SHOWN = 10;
+/** Completed calls shown at first, and how many more each "Show more" adds. */
+const DONE_STEP = 10;
+const DONE_MAX = 500;
+/** The AI call log, the same way (the server's ceiling is 500). */
+const AI_CALLS_STEP = 50;
+const AI_CALLS_MAX = 500;
 
 function recordHref(t: Task): string | null {
   if (!t.relatedType || !t.relatedId) return null;
@@ -91,7 +95,9 @@ function fmtDuration(sec?: number | null): string {
 function VoiceAgentsPanel({ accent }: { accent: string }) {
   const [, setLocation] = useLocation();
   const agents = trpc.voiceAgents.list.useQuery();
-  const calls = trpc.voiceAgents.listCalls.useQuery({ limit: 50 });
+  // The log stopped at the latest 50 (rough-edges review, 2026-12-09).
+  const [callLimit, setCallLimit] = useState(AI_CALLS_STEP);
+  const calls = trpc.voiceAgents.listCalls.useQuery({ limit: callLimit }, { placeholderData: (prev) => prev });
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
   const agentRows = (agents.data ?? []) as Record<string, any>[];
@@ -199,6 +205,17 @@ function VoiceAgentsPanel({ accent }: { accent: string }) {
                 </div>
               ))
             )}
+            {callRows.length >= callLimit && (
+              callLimit < AI_CALLS_MAX ? (
+                <div className="px-3 py-2 text-center">
+                  <Button variant="outline" size="sm" className="h-7" data-ai-calls-more="" disabled={calls.isFetching} onClick={() => setCallLimit((n) => Math.min(n + AI_CALLS_STEP, AI_CALLS_MAX))}>
+                    {calls.isFetching ? "Loading…" : `Show ${AI_CALLS_STEP} more`}
+                  </Button>
+                </div>
+              ) : (
+                <p className="px-3 py-2 text-[11px] text-muted-foreground">The latest {AI_CALLS_MAX} agent calls.</p>
+              )
+            )}
           </div>
         </>
       )}
@@ -228,7 +245,9 @@ export default function Calls() {
   // The Tasks page's scope too (audit 2026-10-20, R72): a rep's own calls, a
   // manager's everyone's. This queue listed every rep's call tasks to everyone.
   const { data, isLoading, error, refetch } = trpc.tasks.list.useQuery({ type: "call", status: "open", limit: CALL_QUEUE_LIMIT, order: "soonest", mine: true });
-  const { data: doneData } = trpc.tasks.list.useQuery({ type: "call", status: "done", limit: DONE_SHOWN, order: "recent", mine: true });
+  // Completed calls stopped at the latest 10 (rough-edges review, 2026-12-09).
+  const [doneLimit, setDoneLimit] = useState(DONE_STEP);
+  const { data: doneData, isFetching: doneFetching } = trpc.tasks.list.useQuery({ type: "call", status: "done", limit: doneLimit, order: "recent", mine: true }, { placeholderData: (prev) => prev });
   const { data: counts } = trpc.tasks.stats.useQuery({ type: "call", mine: true });
   const setStatus = trpc.tasks.setStatus.useMutation({
     onSuccess: () => { invalidateTaskReads(utils); },
@@ -330,7 +349,14 @@ export default function Calls() {
               <>
                 {done.map((c) => <Row key={c.id} c={c} />)}
                 {completedCount > done.length ? (
-                  <p className="px-3 py-2 text-[11px] text-muted-foreground">The latest {done.length} of {completedCount.toLocaleString()} completed calls.</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                    <p className="text-[11px] text-muted-foreground">The latest {done.length} of {completedCount.toLocaleString()} completed calls.</p>
+                    {doneLimit < DONE_MAX && done.length >= doneLimit && (
+                      <Button variant="outline" size="sm" className="h-7" data-done-calls-more="" disabled={doneFetching} onClick={() => setDoneLimit((n) => Math.min(n + DONE_STEP, DONE_MAX))}>
+                        {doneFetching ? "Loading…" : `Show ${DONE_STEP} more`}
+                      </Button>
+                    )}
+                  </div>
                 ) : null}
               </>
             )}

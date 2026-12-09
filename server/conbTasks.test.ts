@@ -248,7 +248,9 @@ describe("Home, Calls and Analytics read the Tasks page's scope", () => {
   it("each asks for `mine`, so a rep reads their own tasks and a manager everyone's", () => {
     const calls = read("client/src/pages/usip/Calls.tsx");
     expect(calls).toContain('trpc.tasks.list.useQuery({ type: "call", status: "open", limit: CALL_QUEUE_LIMIT, order: "soonest", mine: true });');
-    expect(calls).toContain('trpc.tasks.list.useQuery({ type: "call", status: "done", limit: DONE_SHOWN, order: "recent", mine: true });');
+    // 2026-12-09 (rough edges 3): the done list pages with Show more, so its
+    // limit is state; the scope is what this pin is about.
+    expect(calls).toContain('trpc.tasks.list.useQuery({ type: "call", status: "done", limit: doneLimit, order: "recent", mine: true }, { placeholderData: (prev) => prev });');
     expect(calls).toContain('trpc.tasks.stats.useQuery({ type: "call", mine: true });');
     expect(read("client/src/pages/usip/AnalyticsV2.tsx")).toContain("const taskStats = trpc.tasks.stats.useQuery({ mine: true });");
     expect(read("client/src/pages/usip/Home.tsx")).toContain("const taskStats = trpc.tasks.stats.useQuery({ mine: true }).data as any;");

@@ -104,7 +104,11 @@ function DailyCheckCard({ isAdmin }: { isAdmin: boolean }) {
   // Audit P157: "Run now" forced up to 250 lookups, unconfirmed. It now says
   // how many profiles are due and how many lookups today has left, first.
   const askRun = async () => {
-    const p = await utils.linkedinEnrichment.dailyCheckPreview.fetch();
+    // A failed preview said nothing and the button seemed dead (rough-edges
+    // review, 2026-12-09).
+    let p: Awaited<ReturnType<typeof utils.linkedinEnrichment.dailyCheckPreview.fetch>>;
+    try { p = await utils.linkedinEnrichment.dailyCheckPreview.fetch(); }
+    catch (e) { toast.error("Couldn't check which profiles are due", { description: e instanceof Error ? e.message : undefined }); return; }
     if (p.due === 0) { toast.info("No profiles are due for a check: each was checked in the last 24 hours."); return; }
     confirmAction({
       title: `Check ${p.due} LinkedIn profile${p.due === 1 ? "" : "s"} now?`,
