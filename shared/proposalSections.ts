@@ -222,3 +222,10 @@ export function cleanDraftHtml(text: string): string {
     .replace(/<\/?(html|body|head)[^>]*>/gi, "")
     .trim();
 }
+
+/** Every [CONFIRM: what] (any case, any spacing) in the section, replaced by the answer, HTML-escaped. */
+export function replaceConfirm(html: string, what: string, answer: string): string {
+  const safe = answer.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const esc = what.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return html.replace(new RegExp(`\\[CONFIRM:\\s*${esc}\\s*\\]`, "gi"), safe);
+}

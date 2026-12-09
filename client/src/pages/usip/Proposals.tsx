@@ -1,4 +1,5 @@
 import { PROPOSALS_STRIP } from "@/lib/pageStrips";
+import { BriefReader, type BriefResult } from "@/components/usip/BriefReader";
 import { DEFAULT_PROPOSAL_SECTIONS, PROJECT_TYPE_SUGGESTIONS } from "@shared/proposalSections";
 import { Shell, PageHeader, QueryError, SubNav } from "@/components/usip/Shell";
 import { useState, useMemo, useEffect } from "react";
@@ -151,8 +152,29 @@ function NewProposalWizard({ open, onClose, onCreated }: WizardProps) {
     onError: (e) => toast.error(e.message),
   });
 
+  // Started from the client's brief (proposals step 2): what it found, until created.
+  const [brief, setBrief] = useState<BriefResult | null>(null);
+  const [briefOpen, setBriefOpen] = useState(false);
+  const [useBriefSections, setUseBriefSections] = useState(true);
+  function applyBrief(r: BriefResult) {
+    setBrief(r);
+    setBriefOpen(false);
+    setUseBriefSections(!!r.sections?.length);
+    // Fills only what is blank: nothing typed is replaced.
+    setForm((f) => ({
+      ...f,
+      title: f.title || r.facts.title || "",
+      clientName: f.clientName || r.facts.clientName || "",
+      description: f.description || r.facts.summary || "",
+      rfpDeadline: f.rfpDeadline || r.facts.deadline || "",
+      budget: f.budget || (r.facts.budget != null ? String(r.facts.budget) : ""),
+    }));
+  }
+
   function handleClose() {
     setStep(1);
+    setBrief(null);
+    setBriefOpen(false);
     setForm({ title: "", clientName: "", clientEmail: "", clientWebsite: "", orgAbbr: "", projectType: "", rfpDeadline: "", completionDate: "", expiresAt: "", budget: "", description: "" });
     setContactSearch("");
     setSelectedContactAccountId(null);
@@ -203,6 +225,9 @@ function NewProposalWizard({ open, onClose, onCreated }: WizardProps) {
       accountId: selectedContactAccountId ?? undefined,
       linkedOpportunityId: dealId ?? undefined,
       templateId: templateId ? Number(templateId) : undefined,
+      requirements: brief?.requirements.length ? brief.requirements : undefined,
+      sectionPlan: brief?.sections?.length && useBriefSections ? brief.sections : undefined,
+      briefText: brief?.briefText || undefined,
     });
   }
 
@@ -231,6 +256,31 @@ function NewProposalWizard({ open, onClose, onCreated }: WizardProps) {
 
         {step === 1 && (
           <div className="space-y-4">
+            {/* Start from the client's brief (proposals step 2). */}
+            <div className="rounded-lg border border-dashed p-3" data-wizard-brief="">
+              {brief ? (
+                <div className="space-y-1 text-xs">
+                  <p className="font-medium text-foreground">
+                    From the brief: {brief.requirements.length} {brief.requirements.length === 1 ? "requirement" : "requirements"}
+                    {brief.sections?.length ? `, ${brief.sections.length} suggested sections` : ""}. Blank fields below were filled in from it.
+                  </p>
+                  {!!brief.sections?.length && (
+                    <label className="flex items-center gap-2 text-muted-foreground">
+                      <input type="checkbox" checked={useBriefSections} onChange={(e) => setUseBriefSections(e.target.checked)} />
+                      Use its sections: {brief.sections.map((s) => s.label).join(" · ")}
+                    </label>
+                  )}
+                  <button type="button" className="text-primary hover:underline" onClick={() => setBrief(null)}>Remove the brief</button>
+                </div>
+              ) : briefOpen ? (
+                <BriefReader onResult={applyBrief} />
+              ) : (
+                <button type="button" className="w-full text-left text-sm" onClick={() => setBriefOpen(true)}>
+                  <span className="font-medium text-foreground">Start from the client&apos;s brief</span>
+                  <span className="block text-xs text-muted-foreground">Upload their RFP or paste their email: the AI fills in the details, lists their requirements and suggests the sections.</span>
+                </button>
+              )}
+            </div>
             <div>
               <Label>Proposal Title *</Label>
               <Input aria-label="Proposal Title"

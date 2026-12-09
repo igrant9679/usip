@@ -7,6 +7,7 @@ import { storedToCalendarDate } from "@shared/calendarDate";
 import { trpc } from "@/lib/trpc";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -86,8 +87,9 @@ import { ProposalPricing } from "@/components/usip/ProposalPricing";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
 import { getActiveWorkspaceId } from "@/lib/activeWorkspace";
 import { invalidateProposalReads } from "@/lib/entityCache";
-import { cleanDraftHtml, confirmPlaceholders, proposalSectionLabel, sectionPlanOf, type ProposalSectionDef } from "@shared/proposalSections";
+import { cleanDraftHtml, confirmPlaceholders, proposalSectionLabel, replaceConfirm, sectionPlanOf, type ProposalSectionDef } from "@shared/proposalSections";
 import { SectionPlanEditor } from "@/components/usip/SectionPlanEditor";
+import { BriefReader, type BriefResult } from "@/components/usip/BriefReader";
 
 // ── Status config ─────────────────────────────────────────────────────────────
 const STATUS_CONFIG = {
@@ -724,6 +726,8 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
   return (
     <div className="space-y-4">
     <ProposalBrief proposal={proposal} locked={locked} onRefetch={onRefetch} />
+    <BuildPanel proposal={proposal} plan={plan} sectionMap={sectionMap} locked={locked} onRefetch={onRefetch} />
+    <ConfirmAnswers proposalId={proposal.id} plan={plan} sectionMap={sectionMap} locked={locked} onRefetch={onRefetch} />
     <div className="flex gap-4 h-full">
       {/* Section nav */}
       <div className="w-44 shrink-0 space-y-0.5">
@@ -902,6 +906,34 @@ function ProposalBrief({ proposal, locked, onRefetch }: { proposal: any; locked:
     onError: (e) => toast.error(e.message),
   });
   const filled = [saved.requirements && "requirements", saved.winThemes && "win themes", saved.aiInstructions && "instructions"].filter(Boolean);
+  // Read a client brief into this proposal (step 2): its requirements join
+  // the list (saved with Save brief); its outline can replace the sections.
+  const [readerOpen, setReaderOpen] = useState(false);
+  const [suggested, setSuggested] = useState<BriefResult["sections"]>(null);
+  function applyReading(r: BriefResult) {
+    setReaderOpen(false);
+    const have = form.requirements.split(/\r?\n/).map((s: string) => s.trim()).filter(Boolean);
+    const seen = new Set(have.map((s: string) => s.toLowerCase()));
+    const added = r.requirements.filter((q) => !seen.has(q.toLowerCase()));
+    setForm((f) => ({ ...f, requirements: [...have, ...added].join("\n") }));
+    setSuggested(r.sections?.length ? r.sections : null);
+    toast.success(added.length ? `Added ${added.length} ${added.length === 1 ? "requirement" : "requirements"}. Save the brief to keep them.` : "No new requirements in that brief.");
+    onRefetch();
+  }
+  const useSections = trpc.proposals.setSectionPlan.useMutation({
+    onSuccess: () => { toast.success("Sections replaced with the brief's"); setSuggested(null); onRefetch(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const check = trpc.proposals.checkRequirements.useMutation({
+    onSuccess: () => { toast.success("Checked the draft against the requirements"); onRefetch(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const result = proposal.requirementCheck as { checkedAt: string; items: Array<{ requirement: string; status: "addressed" | "partial" | "missing"; sectionKey: string | null; evidence: string }> } | null;
+  const counts = result ? {
+    addressed: result.items.filter((i) => i.status === "addressed").length,
+    partial: result.items.filter((i) => i.status === "partial").length,
+    missing: result.items.filter((i) => i.status === "missing").length,
+  } : null;
 
   return (
     <div className="rounded-lg border bg-card" data-proposal-brief="">
@@ -917,6 +949,23 @@ function ProposalBrief({ proposal, locked, onRefetch }: { proposal: any; locked:
       </button>
       {open && (
         <div className="space-y-3 border-t px-4 py-3">
+          {!locked && (
+            <div className="rounded-md border border-dashed p-3" data-brief-read="">
+              {readerOpen ? <BriefReader proposalId={proposal.id} onResult={applyReading} /> : (
+                <button type="button" className="text-left text-sm" onClick={() => setReaderOpen(true)}>
+                  <span className="font-medium text-foreground">Read the client&apos;s brief</span>
+                  <span className="block text-xs text-muted-foreground">Upload their RFP or paste their email: the AI lists their requirements and suggests sections, and keeps the brief for drafting.</span>
+                </button>
+              )}
+              {suggested && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-muted-foreground">It suggests {suggested.length} sections: {suggested.map((s) => s.label).join(" · ")}</span>
+                  <Button size="sm" variant="outline" disabled={useSections.isPending} onClick={() => useSections.mutate({ proposalId: proposal.id, sections: suggested })}>Use these sections</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setSuggested(null)}>Keep mine</Button>
+                </div>
+              )}
+            </div>
+          )}
           <div>
             <Label htmlFor="brief-requirements">The client's requirements, one per line</Label>
             <Textarea id="brief-requirements" rows={4} value={form.requirements} disabled={locked} maxLength={20000}
@@ -935,6 +984,42 @@ function ProposalBrief({ proposal, locked, onRefetch }: { proposal: any; locked:
               onChange={(e) => setForm((f) => ({ ...f, aiInstructions: e.target.value }))}
               placeholder="e.g. The board reads this; keep it non-technical. Don't mention the pilot." className="mt-1" />
           </div>
+          {(saved.requirements || result) && (
+            <div className="rounded-md border p-3 space-y-2" data-requirement-check="">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-foreground">
+                  {counts ? `Against the draft: ${counts.addressed} addressed, ${counts.partial} partly, ${counts.missing} missing` : "Check whether the draft answers each requirement"}
+                  {result && <span className="font-normal text-muted-foreground"> · checked {new Date(result.checkedAt).toLocaleString()}</span>}
+                </p>
+                <Button size="sm" variant="outline" disabled={check.isPending || dirty} title={dirty ? "Save the brief first" : undefined}
+                  onClick={() => check.mutate({ proposalId: proposal.id })}>
+                  {check.isPending ? "Checking..." : result ? "Check again" : "Check the draft"}
+                </Button>
+              </div>
+              {result && (
+                <ul className="space-y-1 max-h-72 overflow-y-auto text-xs">
+                  {result.items.map((it, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <span className={cn("shrink-0 rounded px-1.5 py-0.5 font-medium",
+                        it.status === "addressed" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : it.status === "partial" ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            : "bg-red-500/15 text-red-700 dark:text-red-300")}>
+                        {it.status === "addressed" ? "Addressed" : it.status === "partial" ? "Partly" : "Missing"}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="text-foreground">{it.requirement}</span>
+                        {(it.sectionKey || it.evidence) && (
+                          <span className="block text-muted-foreground">
+                            {it.sectionKey && <>{proposalSectionLabel(it.sectionKey, sectionPlanOf(proposal.sectionPlan))}{it.evidence ? ": " : ""}</>}{it.evidence}
+                          </span>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           {!locked && (
             <div className="flex justify-end">
               <Button size="sm" disabled={!dirty || update.isPending}
@@ -956,6 +1041,105 @@ function ProposalBrief({ proposal, locked, onRefetch }: { proposal: any; locked:
 
 type DraftUsed = { caseStudies: string[]; services: number; team: number; otherSections: number; instructions: boolean };
 
+type BuildStateView = { state: "running" | "done" | "failed"; startedAt: string; finishedAt?: string; total: number; drafted: string[]; skipped: string[]; failed: string[]; error?: string };
+
+/**
+ * "Build it for me" (proposals step 2, P4): drafts every section with no
+ * text in one run, checks the requirements, and says what is left to
+ * confirm. A section with text is never touched; nothing is sent.
+ */
+function BuildPanel({ proposal, plan, sectionMap, locked, onRefetch }: {
+  proposal: any; plan: ProposalSectionDef[]; sectionMap: Record<string, string>; locked: boolean; onRefetch: () => void;
+}) {
+  const s = proposal.buildState as BuildStateView | null;
+  const running = !!s && s.state === "running" && Date.now() - new Date(s.startedAt).getTime() < 30 * 60_000;
+  // While it runs, re-read the proposal so drafted sections appear as they land.
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(onRefetch, 4000);
+    return () => clearInterval(t);
+  }, [running, onRefetch]);
+  const empty = plan.filter((x) => !String(sectionMap[x.key] ?? "").replace(/<[^>]+>/g, "").trim());
+  const build = trpc.proposals.buildAll.useMutation({
+    onSuccess: () => { toast.success("Drafting the empty sections. They appear here as they're written."); onRefetch(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const label = (k: string) => plan.find((x) => x.key === k)?.label ?? k;
+  if (locked) return null;
+  return (
+    <div className="rounded-lg border bg-card px-4 py-3" data-build-panel="">
+      {running ? (
+        <p className="text-sm text-foreground">
+          Drafting… {s!.drafted.length + s!.skipped.length + s!.failed.length} of {s!.total} sections done. You can keep working; sections with text are left alone.
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs text-muted-foreground min-w-0">
+            {s && s.state === "done" ? (
+              <>Last build: drafted {s.drafted.length ? s.drafted.map(label).join(", ") : "nothing"}{s.skipped.length ? `; left ${s.skipped.length} with text alone` : ""}{s.failed.length ? `; could not draft ${s.failed.map(label).join(", ")}` : ""}.</>
+            ) : s && s.state === "failed" ? (
+              <>The last build stopped: {s.error ?? "unknown error"}.</>
+            ) : (
+              <>Draft every empty section in one go, from the brief, the library and what is already written.</>
+            )}
+          </div>
+          <ConfirmButton size="sm" variant="outline" destructive={false} disabled={!empty.length || build.isPending}
+            ariaLabel="Build it for me" title={`Draft ${empty.length} empty ${empty.length === 1 ? "section" : "sections"}?`}
+            description={`The AI writes ${empty.map((x) => x.label).join(", ")}. Sections that already have text are not touched, each draft is kept in History, and nothing is sent to the client.`}
+            confirmLabel="Draft them" onConfirm={() => build.mutate({ proposalId: proposal.id })}>
+            <Sparkles className="size-3.5" /> {empty.length ? `Build it for me (${empty.length} empty)` : "Every section has text"}
+          </ConfirmButton>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Every [CONFIRM: ...] the AI left, across the sections, each with a box
+ * for the answer (MissionForge's questions): the answer replaces the
+ * placeholder in that section and is saved, with a History copy.
+ */
+function ConfirmAnswers({ proposalId, plan, sectionMap, locked, onRefetch }: {
+  proposalId: number; plan: ProposalSectionDef[]; sectionMap: Record<string, string>; locked: boolean; onRefetch: () => void;
+}) {
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const saveRevision = trpc.proposals.saveRevision.useMutation();
+  const update = trpc.proposals.updateSection.useMutation({
+    onSuccess: (_d, vars) => { toast.success("Filled in"); saveRevision.mutate({ proposalId, sectionKey: vars.sectionKey, content: vars.content }); onRefetch(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const open = plan.flatMap((s) => confirmPlaceholders(sectionMap[s.key]).map((what) => ({ key: s.key, label: s.label, what })));
+  if (locked || !open.length) return null;
+  function fill(key: string, what: string) {
+    const answer = (answers[`${key}::${what}`] ?? "").trim();
+    if (!answer) return;
+    const content = replaceConfirm(sectionMap[key] ?? "", what, answer);
+    update.mutate({ proposalId, sectionKey: key, content });
+  }
+  return (
+    <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-4 py-3" data-confirm-answers="">
+      <p className="text-sm font-medium text-foreground">{open.length === 1 ? "1 fact to confirm" : `${open.length} facts to confirm`} before this goes to the client</p>
+      <ul className="mt-2 space-y-2">
+        {open.map(({ key, label, what }) => {
+          const id = `${key}::${what}`;
+          return (
+            <li key={id} className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="min-w-[12rem] flex-1"><span className="text-muted-foreground">{label}:</span> <span className="text-foreground">{what}</span></span>
+              <Input aria-label={`Answer for ${what} in ${label}`} value={answers[id] ?? ""} maxLength={500}
+                onChange={(e) => setAnswers((a) => ({ ...a, [id]: e.target.value }))}
+                onKeyDown={(e) => { if (e.key === "Enter") fill(key, what); }}
+                placeholder="The real detail" className="h-8 w-56 text-xs" />
+              <Button size="sm" variant="outline" disabled={!(answers[id] ?? "").trim() || update.isPending} onClick={() => fill(key, what)}>Fill in</Button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+
 /**
  * A proposal's own sections (templates, proposals step 1): rename, reorder,
  * add or remove them, and say what the AI writes in each. A section with
@@ -965,8 +1149,7 @@ type DraftUsed = { caseStudies: string[]; services: number; team: number; otherS
 function SectionPlanDialog({ open, onOpenChange, proposalId, plan, withText, onSaved }: {
   open: boolean; onOpenChange: (v: boolean) => void; proposalId: number; plan: ProposalSectionDef[]; withText: Set<string>; onSaved: () => void;
 }) {
-  const { current } = useWorkspace();
-  const canTemplate = ["manager", "admin", "super_admin"].includes(String(current?.role ?? ""));
+  const canTemplate = useWorkspaceRole().isManager;
   const [draft, setDraft] = useState<ProposalSectionDef[]>(plan);
   const [templateName, setTemplateName] = useState("");
   useEffect(() => { if (open) setDraft(plan); }, [open, plan]);

@@ -58,6 +58,8 @@ import { affectedRowsOf } from "../_core/claim";
 import { recordAudit } from "../audit";
 import { currentPricing, writePricingVersion } from "../services/quoteFold";
 import { buildSectionDraft, cleanDraftHtml } from "../services/proposalDraft";
+import { documentText, MAX_DOCUMENT_BYTES } from "../services/documentText";
+import { buildIsRunning, checkRequirements, MAX_BRIEF_CHARS, readBrief, runProposalBuild } from "../services/proposalBrief";
 import { normalizeSectionPlan, SECTION_KEY_RE, sectionPlanOf } from "@shared/proposalSections";
 
 // Sections: each proposal's own plan, else the default eight (shared/proposalSections.ts).
@@ -393,10 +395,14 @@ export const proposalsRouter = router({
         completionDate: z.string().optional(),
         budget: z.number().optional(),
         description: z.string().optional(),
-        requirements: z.array(z.string()).optional(),
+        requirements: z.array(z.string().max(2000)).max(100).optional(),
         expiresAt: z.string().optional(),
         /** The template whose sections it starts with; none = the default eight. */
         templateId: z.number().int().positive().optional(),
+        /** Sections suggested from the client's brief (readBrief); these win over a template. */
+        sectionPlan: z.array(z.any()).max(40).optional(),
+        /** The client's brief as text, for the drafter (step 2). */
+        briefText: z.string().max(MAX_BRIEF_CHARS).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -415,6 +421,7 @@ export const proposalsRouter = router({
         templateId = tpl.id;
         sectionPlan = normalizeSectionPlan(tpl.sections);
       }
+      if (input.sectionPlan) sectionPlan = normalizeSectionPlan(input.sectionPlan) ?? sectionPlan;
       const [result] = await db.insert(proposals).values({
         workspaceId: ctx.workspace.id,
         createdBy: ctx.user.id,
@@ -438,6 +445,7 @@ export const proposalsRouter = router({
         status: "draft",
         templateId,
         sectionPlan,
+        briefText: input.briefText?.trim() || null,
       } as never);
       return { id: (result as any).insertId as number };
     }),
@@ -550,6 +558,68 @@ export const proposalsRouter = router({
         subject: `Status changed to "${input.status}"`,
       });
       return { ok: true };
+    }),
+
+  /**
+   * Read a client's brief, RFP or request email (proposals step 2, P3): its
+   * facts, its requirements word for word and a suggested outline. Nothing
+   * is applied; the wizard or the brief card shows it first. With a
+   * proposalId, the brief's text is kept on that proposal for the drafter.
+   */
+  readBrief: repProcedure
+    .input(z.object({
+      proposalId: z.number().int().optional(),
+      fileName: z.string().max(255).optional(),
+      mimeType: z.string().max(120).optional(),
+      base64: z.string().max(Math.ceil(MAX_DOCUMENT_BYTES * 1.37)).optional(),
+      text: z.string().max(MAX_BRIEF_CHARS * 2).optional(),
+    }).refine((v) => !!v.text?.trim() || (!!v.base64 && !!v.fileName), { message: "Upload a file or paste the brief's text." }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
+      if (input.proposalId) assertContentEditable(await getProposalOrThrow(db, input.proposalId, ctx.workspace.id));
+      let text = input.text ?? "";
+      if (!text.trim() && input.base64 && input.fileName) {
+        text = await documentText({ fileName: input.fileName, mimeType: input.mimeType, bytes: Buffer.from(input.base64, "base64") })
+          .catch((e: Error) => { throw new TRPCError({ code: "BAD_REQUEST", message: e.message }); });
+      }
+      const reading = await readBrief(ctx.workspace.id, text)
+        .catch((e: Error) => { throw new TRPCError({ code: "BAD_REQUEST", message: e.message }); });
+      const briefText = text.trim().slice(0, MAX_BRIEF_CHARS);
+      if (input.proposalId) {
+        await db.update(proposals).set({ briefText } as never)
+          .where(and(eq(proposals.id, input.proposalId), eq(proposals.workspaceId, ctx.workspace.id)));
+      }
+      return { ...reading, briefText };
+    }),
+
+  /** Rate each requirement addressed / partial / missing against what is written (P3). */
+  checkRequirements: repProcedure
+    .input(z.object({ proposalId: z.number().int() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
+      await getProposalOrThrow(db, input.proposalId, ctx.workspace.id);
+      return checkRequirements(db, ctx.workspace.id, input.proposalId)
+        .catch((e: Error) => { throw new TRPCError({ code: "BAD_REQUEST", message: e.message }); });
+    }),
+
+  /**
+   * "Build it for me" (P4): draft every section with no text, then check the
+   * requirements, in the background. Never touches a section with text and
+   * never sends anything. The proposal's buildState says how it is going.
+   */
+  buildAll: repProcedure
+    .input(z.object({ proposalId: z.number().int() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
+      const p = await getProposalOrThrow(db, input.proposalId, ctx.workspace.id);
+      assertContentEditable(p);
+      if (buildIsRunning(p.buildState)) throw new TRPCError({ code: "CONFLICT", message: "A build of this proposal is already running." });
+      void runProposalBuild(db, { workspaceId: ctx.workspace.id, proposalId: input.proposalId, userId: ctx.user.id, userName: ctx.user.name })
+        .catch((e) => console.error("[proposals.buildAll]", (e as Error).message));
+      return { started: true };
     }),
 
   /**
