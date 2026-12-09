@@ -2265,6 +2265,12 @@ export const workspaceSettings = mysqlTable("workspace_settings", {
   jobChangeAutopilotMode: mysqlEnum("jobChangeAutopilotMode", ["off", "approval", "auto"]).default("off").notNull(),
   jobChangeAutopilotDailyCap: int("jobChangeAutopilotDailyCap").default(25).notNull(),
   jobChangeAutopilotLastRunAt: timestamp("jobChangeAutopilotLastRunAt"),
+  // Follow-up Autopilot (migration 0453, MissionForge review E3): drafts a
+  // follow-up after a meeting, a proposal left unanswered, or a deal going
+  // quiet. approval = each draft waits for review; auto = sent from the deal
+  // owner's own mailbox through the usual send checks.
+  followUpAutopilotMode: mysqlEnum("followUpAutopilotMode", ["off", "approval", "auto"]).default("off").notNull(),
+  followUpAutopilotLastRunAt: timestamp("followUpAutopilotLastRunAt"),
 
   // ── Self-optimisation (migration 0128) ──────────────────────────────────
   // Governs the continuous-optimisation layer, which differs from every other
@@ -7341,5 +7347,21 @@ export const introductions = mysqlTable(
   (t) => ({
     byStatus: index("ix_intro_ws_status").on(t.workspaceId, t.status),
     byIntroduced: index("ix_intro_ws_email").on(t.workspaceId, t.introducedEmail),
+  }),
+);
+
+/** Each Follow-up Autopilot draft, keyed so it is written once (migration 0453). */
+export const followUpDrafts = mysqlTable(
+  "follow_up_drafts",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    key: varchar("key", { length: 160 }).notNull(),
+    kind: varchar("kind", { length: 16 }).notNull(), // meeting | proposal | quiet
+    draftId: int("draftId"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({
+    byKey: uniqueIndex("uq_follow_up_key").on(t.workspaceId, t.key),
   }),
 );

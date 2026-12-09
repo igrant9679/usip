@@ -45,6 +45,7 @@ import { RecordRenewalOrChurn } from "@/components/usip/RecordRenewalOrChurn";
 import { HEALTH_TIER_TONE } from "@shared/customerHealth";
 import { RENEWAL_STAGE_LABELS } from "@shared/renewalStage";
 import { invalidateCompanyReads } from "@/lib/entityCache";
+import { RelationshipHealthCard } from "@/components/usip/RelationshipHealthCard";
 
 const RATING_STYLE: Record<string, string> = {
   excellent: "bg-emerald-100 text-emerald-800", good: "bg-blue-100 text-blue-800",
@@ -164,6 +165,11 @@ export default function CompanyProfile() {
             {/* Customer health and ARR, as stored (U26), with the renewal or
                 churn recorded from here (F36). Nothing for a non-customer. */}
             <CustomerHealthCard accountId={id} accountName={c.name} />
+
+            {/* Relationship health (MissionForge review, step 4): the score
+                from contact, deals and proposals, its reasons, the next step,
+                and a check-in when it is going quiet. */}
+            <RelationshipHealthCard accountId={id} />
 
             <CustomFieldsPanel entityType="account" entityId={id} />
           </>}

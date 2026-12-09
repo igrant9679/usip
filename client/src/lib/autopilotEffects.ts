@@ -23,6 +23,7 @@ export const AUTOPILOT_EFFECT: Record<string, AutopilotEffect> = {
   jobChange: "sends",       // re-engages a person who changed jobs
   chat: "sends",            // the inbound chat agent talks to visitors and books
   chatFollowUp: "sends",    // emails visitors who left without booking
+  followUps: "sends",       // follow-up drafts after meetings, proposals and quiet deals; Auto sends them
   enrichSweep: "spends",    // Reoon and QuickEnrich credits to find emails
   companyBackfill: "spends", // LinkedIn lookups to read employers
   tasks: "records",         // next-best-action tasks

@@ -82,8 +82,9 @@ describe("the page uses it", () => {
 
   it("every autopilot row has an awaitable setter", () => {
     const rows = between("const autopilots = [", "const onCount = ");
-    expect((rows.match(/ set: \(m: string\) => /g) ?? []).length).toBe(12);
-    expect((rows.match(/ setAsync: \(m: string\) => set\w+\.mutateAsync\(/g) ?? []).length).toBe(12);
+    // 13 since 2026-12-09: Follow-up Autopilot (MissionForge review E3).
+    expect((rows.match(/ set: \(m: string\) => /g) ?? []).length).toBe(13);
+    expect((rows.match(/ setAsync: \(m: string\) => set\w+\.mutateAsync\(/g) ?? []).length).toBe(13);
   });
 
   it("Start (a campaign) and Run now (enrolment) ask first", () => {

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { ReplyComposer, type ReplyDraft } from "@/components/usip/ReplyComposer";
+import { GoingQuietPanel } from "@/components/usip/GoingQuietPanel";
 import { Check, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
@@ -92,6 +93,7 @@ export function WaitingOnYouPanel() {
           ))}
         </ul>
       )}
+      <GoingQuietPanel />
     </div>
   );
 }

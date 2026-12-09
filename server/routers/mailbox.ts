@@ -505,7 +505,8 @@ export const mailboxRouter = router({
         cc: input.cc,
         inReplyTo: input.inReplyTo,
         references: input.references,
-        replyToThreadId: input.threadId,
+        // A new email (a going-quiet check-in) has no thread: send it as one.
+        replyToThreadId: input.threadId || undefined,
         attachments: input.attachments,
         // As sendNew: replies sent from the Inbox were recorded nowhere.
         logMeta: { source: "mailbox", sourceLabel: "Reply", userId: ctx.user.id },

@@ -55,6 +55,8 @@ import { sendDueMeetingReminders } from "../services/meetingReminders";
 import { syncInviteResponses } from "../services/meetingResponses";
 import { runConversationAutopilotAllWorkspaces } from "../services/replyClassifier";
 import { runDealAutopilotAllWorkspaces } from "../services/dealAutopilot";
+import { runFollowUpAutopilotAllWorkspaces } from "../services/followUpAutopilot";
+import { deliverEmailDraft } from "../routers/sequences";
 import { runSocialAutopilotAllWorkspaces } from "../services/socialAutopilot";
 import { runPipelineAlertsCron } from "../routers/pipelineAlerts";
 import { runSegmentEnrollmentForAllWorkspaces } from "../routers/segmentRules"; // eslint-disable-line
@@ -613,6 +615,18 @@ async function startServer() {
   };
   setTimeout(runDealAutopilot, 6 * 60 * 1000); // first run 6 minutes after boot
   setInterval(runDealAutopilot, 60 * 60 * 1000); // every 60 minutes
+
+  // Follow-up Autopilot (MissionForge review E3): a draft after a meeting, a
+  // proposal left unanswered, or a deal going quiet, each written once.
+  // Approval leaves every draft for review; Auto sends it from the owner's
+  // own mailbox through deliverEmailDraft's checks. Every 60 min.
+  const runFollowUpAutopilot = () => {
+    runFollowUpAutopilotAllWorkspaces((p) =>
+      deliverEmailDraft({ ...p, claimFrom: ["pending_review"], ownMailboxOnly: true }),
+    ).catch((e) => console.error("[FollowUpAutopilot] cron run failed:", e));
+  };
+  setTimeout(runFollowUpAutopilot, 7 * 60 * 1000); // first run 7 minutes after boot
+  setInterval(runFollowUpAutopilot, 60 * 60 * 1000); // every 60 minutes
 
   // Social Autopilot (outbound): for every workspace with socialAutopilotMode
   // != 'off', auto-send connection invitations to un-invited LinkedIn leads
