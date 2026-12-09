@@ -30,6 +30,8 @@ export function isPublicBodyPath(path: string): boolean {
   // The Claude connector (step 6): anyone can call it before the token is
   // checked, and an MCP message is a few hundred bytes.
   if (path === "/api/mcp") return true;
+  // Its OAuth registration and token calls are a few fields too.
+  if (path.startsWith("/api/oauth/")) return true;
   if (path.startsWith("/api/trpc/")) return isPublicWritePath(path) || isMeteredPublicPath(path);
   return false;
 }

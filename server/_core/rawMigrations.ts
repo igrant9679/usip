@@ -5764,6 +5764,23 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE INDEX `ix_mcp_token_owner` ON `mcp_tokens` (`workspaceId`, `userId`)",
     ],
   },
+  // ── 0461: OAuth sign-in for the Claude connector ─────────────────────────
+  // Registered apps (public clients, no secrets), one-time authorization
+  // codes, and the grants they turn into. Codes and tokens are kept only as
+  // SHA-256 hashes.
+  {
+    name: "0461_mcp_oauth.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `oauth_clients` (`id` int AUTO_INCREMENT NOT NULL, `clientId` varchar(64) NOT NULL, `name` varchar(100) NOT NULL, `redirectUris` json NOT NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`))",
+      "CREATE UNIQUE INDEX `uq_oauth_client_id` ON `oauth_clients` (`clientId`)",
+      "CREATE TABLE IF NOT EXISTS `oauth_codes` (`id` int AUTO_INCREMENT NOT NULL, `codeHash` varchar(64) NOT NULL, `clientId` varchar(64) NOT NULL, `workspaceId` int NOT NULL, `userId` int NOT NULL, `redirectUri` varchar(500) NOT NULL, `codeChallenge` varchar(128) NOT NULL, `expiresAt` timestamp NOT NULL, `usedAt` timestamp NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`))",
+      "CREATE UNIQUE INDEX `uq_oauth_code_hash` ON `oauth_codes` (`codeHash`)",
+      "CREATE TABLE IF NOT EXISTS `oauth_grants` (`id` int AUTO_INCREMENT NOT NULL, `workspaceId` int NOT NULL, `userId` int NOT NULL, `clientId` varchar(64) NOT NULL, `codeId` int NULL, `accessHash` varchar(64) NOT NULL, `accessExpiresAt` timestamp NOT NULL, `refreshHash` varchar(64) NOT NULL, `refreshExpiresAt` timestamp NOT NULL, `lastUsedAt` timestamp NULL, `revokedAt` timestamp NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`))",
+      "CREATE UNIQUE INDEX `uq_oauth_access_hash` ON `oauth_grants` (`accessHash`)",
+      "CREATE UNIQUE INDEX `uq_oauth_refresh_hash` ON `oauth_grants` (`refreshHash`)",
+      "CREATE INDEX `ix_oauth_grant_owner` ON `oauth_grants` (`workspaceId`, `userId`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

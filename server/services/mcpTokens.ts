@@ -7,7 +7,7 @@
  */
 import crypto from "crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { mcpTokens, users, workspaceMembers, workspaces } from "../../drizzle/schema";
+import { mcpTokens, oauthGrants, users, workspaceMembers, workspaces } from "../../drizzle/schema";
 import type { getDb } from "../db";
 import { affectedRowsOf } from "../_core/claim";
 
@@ -47,24 +47,49 @@ export async function revokeToken(db: Db, workspaceId: number, userId: number, i
   return affectedRowsOf(res) === 1;
 }
 
-export type TokenOwner = { tokenId: number; workspaceId: number; user: typeof users.$inferSelect };
+/** tokenId for a connector token, grantId for an OAuth sign-in. */
+export type TokenOwner = { tokenId: number | null; grantId?: number | null; workspaceId: number; user: typeof users.$inferSelect };
+
+/**
+ * The person behind a token or sign-in, if they still have access: the
+ * workspace is not archived (read fresh, not the 60-second archived-workspace
+ * cache the engines use, because this decides access) and they are an active
+ * member. Shared by connector tokens and OAuth sign-ins.
+ */
+export async function ownerFor(db: Db, workspaceId: number, userId: number): Promise<typeof users.$inferSelect | null> {
+  const [ws] = await db.select({ archivedAt: workspaces.archivedAt }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
+  if (!ws || ws.archivedAt) return null;
+  const [m] = await db.select({ id: workspaceMembers.id }).from(workspaceMembers)
+    .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId), isNull(workspaceMembers.deactivatedAt))).limit(1);
+  if (!m) return null;
+  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  return user ?? null;
+}
+
+const ACCESS_TOKEN = /^vla_[A-Za-z0-9_-]{43}$/;
+
+/** An OAuth access token (vla_…), while its grant is live and its person still has access. */
+async function resolveAccessToken(db: Db, raw: string, now: number): Promise<TokenOwner | null> {
+  const [g] = await db.select().from(oauthGrants).where(eq(oauthGrants.accessHash, hashToken(raw))).limit(1);
+  if (!g || g.revokedAt || new Date(g.accessExpiresAt).getTime() <= now) return null;
+  const user = await ownerFor(db, g.workspaceId, g.userId);
+  if (!user) return null;
+  if (!g.lastUsedAt || now - new Date(g.lastUsedAt).getTime() > TOUCH_EVERY_MS) {
+    await db.update(oauthGrants).set({ lastUsedAt: new Date(now) } as never).where(and(eq(oauthGrants.id, g.id), eq(oauthGrants.workspaceId, g.workspaceId))).catch(() => undefined);
+  }
+  return { tokenId: null, grantId: g.id, workspaceId: g.workspaceId, user };
+}
 
 /** Who a presented token acts as, or null. Every condition is checked on every call. */
 export async function resolveToken(db: Db, raw: string, now = Date.now()): Promise<TokenOwner | null> {
+  if (ACCESS_TOKEN.test(raw)) return resolveAccessToken(db, raw, now);
   if (!looksLikeToken(raw)) return null;
   const [t] = await db.select().from(mcpTokens).where(eq(mcpTokens.tokenHash, hashToken(raw))).limit(1);
   if (!t || t.revokedAt) return null;
   // Belt and braces: the hash matched, so compare it again in constant time.
   const a = Buffer.from(String(t.tokenHash), "hex"), b = Buffer.from(hashToken(raw), "hex");
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  // Read fresh, not the 60-second archived-workspace cache the engines use:
-  // this decides access, so archiving must cut it off at once.
-  const [ws] = await db.select({ archivedAt: workspaces.archivedAt }).from(workspaces).where(eq(workspaces.id, t.workspaceId)).limit(1);
-  if (!ws || ws.archivedAt) return null;
-  const [m] = await db.select({ id: workspaceMembers.id }).from(workspaceMembers)
-    .where(and(eq(workspaceMembers.workspaceId, t.workspaceId), eq(workspaceMembers.userId, t.userId), isNull(workspaceMembers.deactivatedAt))).limit(1);
-  if (!m) return null;
-  const [user] = await db.select().from(users).where(eq(users.id, t.userId)).limit(1);
+  const user = await ownerFor(db, t.workspaceId, t.userId);
   if (!user) return null;
   if (!t.lastUsedAt || now - new Date(t.lastUsedAt).getTime() > TOUCH_EVERY_MS) {
     await db.update(mcpTokens).set({ lastUsedAt: new Date(now) } as never).where(and(eq(mcpTokens.id, t.id), eq(mcpTokens.workspaceId, t.workspaceId))).catch(() => undefined);

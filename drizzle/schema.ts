@@ -4594,6 +4594,61 @@ export const mcpTokens = mysqlTable(
   }),
 );
 
+/* OAuth sign-in for the Claude connector (migration 0461). Apps register
+   themselves (public clients, no secret); clientId is the app's, not a row
+   id. Codes and tokens are stored only as SHA-256 hashes. */
+export const oauthClients = mysqlTable(
+  "oauth_clients",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    clientId: varchar("clientId", { length: 64 }).notNull(),
+    name: varchar("name", { length: 100 }).notNull(),
+    redirectUris: json("redirectUris").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({ byClientId: uniqueIndex("uq_oauth_client_id").on(t.clientId) }),
+);
+
+export const oauthCodes = mysqlTable(
+  "oauth_codes",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    codeHash: varchar("codeHash", { length: 64 }).notNull(),
+    clientId: varchar("clientId", { length: 64 }).notNull(),
+    workspaceId: int("workspaceId").notNull(),
+    userId: int("userId").notNull(),
+    redirectUri: varchar("redirectUri", { length: 500 }).notNull(),
+    codeChallenge: varchar("codeChallenge", { length: 128 }).notNull(),
+    expiresAt: timestamp("expiresAt").notNull(),
+    usedAt: timestamp("usedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({ byHash: uniqueIndex("uq_oauth_code_hash").on(t.codeHash) }),
+);
+
+export const oauthGrants = mysqlTable(
+  "oauth_grants",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    userId: int("userId").notNull(),
+    clientId: varchar("clientId", { length: 64 }).notNull(),
+    codeId: int("codeId"),
+    accessHash: varchar("accessHash", { length: 64 }).notNull(),
+    accessExpiresAt: timestamp("accessExpiresAt").notNull(),
+    refreshHash: varchar("refreshHash", { length: 64 }).notNull(),
+    refreshExpiresAt: timestamp("refreshExpiresAt").notNull(),
+    lastUsedAt: timestamp("lastUsedAt"),
+    revokedAt: timestamp("revokedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({
+    byAccess: uniqueIndex("uq_oauth_access_hash").on(t.accessHash),
+    byRefresh: uniqueIndex("uq_oauth_refresh_hash").on(t.refreshHash),
+    byOwner: index("ix_oauth_grant_owner").on(t.workspaceId, t.userId),
+  }),
+);
+
 /* ══════════════════════════════════════════════════════════════════════════════
    AUTONOMOUS REVENUE ENGINE (ARE) — Round 19
    Tables: icp_profiles, are_campaigns, prospect_queue, prospect_intelligence,
