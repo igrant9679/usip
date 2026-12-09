@@ -33,6 +33,10 @@ const FORM: Record<ProposalLibraryKind, { one: string; title: string; subtitle: 
     one: "case study", title: "Headline", subtitle: "Client", body: "The challenge and what you did", outcome: "Result (with the number, if there is one)",
     help: "Past work the drafter can cite: the client, the problem, what you did and the measurable result. It never invents one.",
   },
+  winning_example: {
+    one: "winning example", title: "Name", subtitle: "Client", body: "The section as it was won",
+    help: "Sections of proposals you won, saved from a won proposal's Review tab. The drafter reads one as an example when it writes the same section (the section's key is its tag).",
+  },
   service: {
     one: "service", title: "Service", subtitle: "Short label (optional)", body: "What it is and what the client gets",
     help: "What you sell, in the client's terms. Firm Overview and Our Approach draw on these.",

@@ -121,7 +121,7 @@ export type DraftBrief = {
   system: string;
   user: string;
   /** What went in, for the editor to show beside the draft. */
-  used: { caseStudies: string[]; services: number; team: number; otherSections: number; instructions: boolean };
+  used: { caseStudies: string[]; services: number; team: number; winningExamples: number; otherSections: number; instructions: boolean };
 };
 
 /**
@@ -205,6 +205,13 @@ export async function buildSectionDraft(
   const servicesText = services.map((e) => `- ${e.title}${e.body ? `: ${clip(e.body, uses.has("services") ? 500 : 200)}` : ""}`).join("\n");
   const team = uses.has("team") ? library.filter((e) => e.kind === "team").slice(0, 8) : [];
   const teamText = team.map((e) => `- ${e.title}${e.subtitle ? `, ${e.subtitle}` : ""}${e.body ? `: ${clip(e.body, 400)}` : ""}`).join("\n");
+  // Sections of won proposals saved as winning examples (MissionForge review
+  // P6): the same section only, most relevant first, for tone and structure.
+  const winners = rankLibrary(
+    library.filter((e) => e.kind === "winning_example" && (e.tags ?? "").split(/[\s,]+/).includes(sectionKey)),
+    proposalText,
+  ).slice(0, 2);
+  const winnersText = winners.map((e) => `Won with ${e.subtitle || "a client"}:\n${clip(e.body ?? "", 1800)}`).join("\n\n");
 
   // ── 6. What is already written ─────────────────────────────────────────
   const others = sections
@@ -232,6 +239,7 @@ export async function buildSectionDraft(
     block("case_studies", csText),
     block("services", servicesText),
     block("team", teamText),
+    block("winning_examples", winnersText ? `${winnersText}\n(Examples of this section from proposals we won: follow their structure and tone, never their facts, names or figures.)` : ""),
     block("already_written", others.join("\n\n")),
     block("current_draft", current ? clip(current, 8000) : ""),
     task,
@@ -249,6 +257,7 @@ export async function buildSectionDraft(
       caseStudies: pickedCs.map((e) => e.title),
       services: services.length,
       team: team.length,
+      winningExamples: winners.length,
       otherSections: others.length,
       instructions: !!instructions,
     },

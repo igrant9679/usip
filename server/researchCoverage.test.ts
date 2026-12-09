@@ -32,6 +32,9 @@ const EXCLUDED: Record<string, string> = {
   // Inbox step 3 (2026-12-09).
   // Step 5 (2026-12-09): reading what happened, not writing to anyone. The follow-up draft passes research.
   "server/services/stageSuggestions.ts::readStageMove": "Decides whether a client's email or call notes move the deal on; it writes nothing to anyone.",
+  // MissionForge review P5/P6 (step 6): reading our own draft as the client's buyer, and a case study from a won proposal.
+  "server/services/proposalReview.ts::reviewProposal": "Critiques the written draft as one buyer; it changes nothing and writes nothing for the client.",
+  "server/services/proposalReview.ts::draftCaseStudy": "Summarises a proposal the client accepted, from its own text only; research would add facts the case study must not claim.",
   "server/services/meetingMinutes.ts::extractMinutes": "Turns a transcript or notes into minutes the member ticks; only what was said, nothing written to the client.",
   "server/services/introductions.ts::readPastedIntroduction": "Reads who introduced whom out of an email the member pasted; it writes nothing to anyone.",
   "server/llmStreamRoute.ts::/api/llm/stream": "Generic passthrough with no client callers; a caller can pass research in its own body.",

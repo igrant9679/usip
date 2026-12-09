@@ -4314,6 +4314,15 @@ export const proposals = mysqlTable(
     briefText: mediumtext("briefText"),
     requirementCheck: json("requirementCheck").$type<unknown>(),
     buildState: json("buildState").$type<unknown>(),
+    /**
+     * Migration 0455 (MissionForge review P5/P6): the last review by each
+     * buyer, keyed by lens (services/proposalReview.ts), and why it was won
+     * or lost (shared/proposalOutcome.ts) with a note; a portal decline's
+     * reason lands in the note.
+     */
+    reviews: json("reviews").$type<unknown>(),
+    outcomeReason: varchar("outcomeReason", { length: 24 }),
+    outcomeNote: text("outcomeNote"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },
