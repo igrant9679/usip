@@ -3060,7 +3060,8 @@ function ARECampaignDetailPage() {
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-2">
+              {/* Wraps on a phone: in one row Approve all sat 164px off it (2026-12-08). */}
+              <div className="flex flex-wrap items-center gap-2" data-prospects-actions="">
                 <Button
                   size="sm" variant="outline" className="gap-1.5 text-xs"
                   onClick={() => setAddExistingOpen(true)}

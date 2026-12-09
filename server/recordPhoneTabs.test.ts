@@ -115,3 +115,10 @@ describe("Home's Pipeline view opens with the last 24 hours", () => {
     expect(strip).toContain('<Link href="/v2/home?view=today"');
   });
 });
+
+describe("the last two record-page overflows (live check of #129)", () => {
+  it("the lifecycle stepper and a campaign's prospect actions wrap", () => {
+    expect(read("client/src/components/usip/DetailShell.tsx")).toContain('<div className="inline-flex flex-wrap items-center gap-1" role="list" aria-label={`Lifecycle:');
+    expect(read("client/src/pages/usip/ARECampaignDetail.tsx")).toContain('<div className="flex flex-wrap items-center gap-2" data-prospects-actions="">');
+  });
+});
