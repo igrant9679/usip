@@ -5731,6 +5731,16 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE UNIQUE INDEX `uq_account_plan` ON `account_plans` (`workspaceId`, `accountId`)",
     ],
   },
+  // ── 0458: deal qualification ─────────────────────────────────────────────
+  // MissionForge review section 5 (step 6): a deal's scorecard answers
+  // (shared/qualification.ts) and the 0-100 worked out from them.
+  {
+    name: "0458_deal_qualifications.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `deal_qualifications` (`id` int AUTO_INCREMENT NOT NULL, `workspaceId` int NOT NULL, `opportunityId` int NOT NULL, `scores` json NOT NULL, `notes` json NULL, `score` int NULL, `updatedBy` int NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, `updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`))",
+      "CREATE UNIQUE INDEX `uq_deal_qualification` ON `deal_qualifications` (`workspaceId`, `opportunityId`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

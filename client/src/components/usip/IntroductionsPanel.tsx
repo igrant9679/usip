@@ -13,7 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { ReplyComposer, type ReplyDraft } from "@/components/usip/ReplyComposer";
-import { Check, ClipboardPaste, Sparkles, X } from "lucide-react";
+import { IntroducersReport } from "@/components/usip/IntroducedBy";
+import { Check, ClipboardPaste, Handshake, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 
 type Status = "active" | "replied" | "dismissed";
@@ -107,6 +108,7 @@ function LinkDeal({ id, accountId, opportunityId, onDone }: { id: number; accoun
 export function IntroductionsPanel() {
   const [status, setStatus] = useState<Status>("active");
   const [pasting, setPasting] = useState(false);
+  const [credit, setCredit] = useState(false);
   const utils = trpc.useUtils();
   const list = trpc.introductions.list.useQuery({ status });
   const refresh = () => void utils.introductions.list.invalidate();
@@ -134,7 +136,9 @@ export function IntroductionsPanel() {
           ))}
         </div>
         <Button size="sm" variant="outline" onClick={() => setPasting((v) => !v)}><ClipboardPaste className="size-3.5" /> Add from an email</Button>
+        <Button size="sm" variant={credit ? "secondary" : "ghost"} aria-pressed={credit} onClick={() => setCredit((v) => !v)}><Handshake className="size-3.5" /> Who brings us work</Button>
       </div>
+      {credit && <IntroducersReport />}
       {pasting && <div className="rounded-xl border bg-card p-3"><PasteIntroduction onDone={() => { setPasting(false); refresh(); }} /></div>}
       {list.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : rows.length === 0 ? (
         <div className="rounded-xl border bg-card p-6 text-center">

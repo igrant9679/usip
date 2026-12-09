@@ -4547,6 +4547,28 @@ export const accountPlans = mysqlTable(
 );
 export type AccountPlan = typeof accountPlans.$inferSelect;
 
+/* Deal qualification (migration 0458, MissionForge review section 5): the
+   scorecard's answers, 0-5 per question (shared/qualification.ts), a note
+   per question, and the weighted 0-100 they work out to. */
+export const dealQualifications = mysqlTable(
+  "deal_qualifications",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    opportunityId: int("opportunityId").notNull(),
+    scores: json("scores").$type<unknown>().notNull(),
+    notes: json("notes").$type<unknown>(),
+    score: int("score"),
+    updatedBy: int("updatedBy"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (t) => ({
+    byDeal: uniqueIndex("uq_deal_qualification").on(t.workspaceId, t.opportunityId),
+  }),
+);
+export type DealQualification = typeof dealQualifications.$inferSelect;
+
 /* ══════════════════════════════════════════════════════════════════════════════
    AUTONOMOUS REVENUE ENGINE (ARE) — Round 19
    Tables: icp_profiles, are_campaigns, prospect_queue, prospect_intelligence,

@@ -33,6 +33,8 @@ import { FailedLoadsBanner, NotFoundState, isNotFoundError } from "@/components/
 import { formatAmount, getDisplayCurrency } from "@shared/money";
 import { DebriefPanel } from "@/components/usip/DebriefPanel";
 import { AgreementsPanel } from "@/components/usip/AgreementsPanel";
+import { QualificationPanel } from "@/components/usip/QualificationPanel";
+import { IntroducedBy } from "@/components/usip/IntroducedBy";
 import { StageSuggestions } from "@/components/usip/StageSuggestions";
 
 function fmt$(n: any) {
@@ -363,6 +365,11 @@ export default function OpportunityDetail() {
     <DetailSection title="Debrief a call">
       <DebriefPanel opportunityId={o.id} />
     </DetailSection>
+    {/* Qualification and introducer credit (MissionForge review, step 6). */}
+    <DetailSection title="Qualification">
+      <QualificationPanel opportunityId={o.id} />
+    </DetailSection>
+    <IntroducedBy opportunityId={o.id} accountId={o.accountId ?? undefined} />
     <DetailSection title="Agreements">
       <AgreementsPanel opportunityId={o.id} accountId={o.accountId ?? undefined} />
     </DetailSection>
