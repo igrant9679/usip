@@ -4582,7 +4582,7 @@ export const mcpTokens = mysqlTable(
     workspaceId: int("workspaceId").notNull(),
     userId: int("userId").notNull(),
     name: varchar("name", { length: 80 }).notNull(),
-    tokenHash: char("tokenHash", { length: 64 }).notNull(),
+    tokenHash: varchar("tokenHash", { length: 64 }).notNull(),
     tokenHint: varchar("tokenHint", { length: 8 }).notNull(),
     lastUsedAt: timestamp("lastUsedAt"),
     revokedAt: timestamp("revokedAt"),

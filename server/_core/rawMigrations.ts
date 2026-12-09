@@ -5759,7 +5759,7 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
   {
     name: "0460_mcp_tokens.sql",
     statements: [
-      "CREATE TABLE IF NOT EXISTS `mcp_tokens` (`id` int AUTO_INCREMENT NOT NULL, `workspaceId` int NOT NULL, `userId` int NOT NULL, `name` varchar(80) NOT NULL, `tokenHash` char(64) NOT NULL, `tokenHint` varchar(8) NOT NULL, `lastUsedAt` timestamp NULL, `revokedAt` timestamp NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`))",
+      "CREATE TABLE IF NOT EXISTS `mcp_tokens` (`id` int AUTO_INCREMENT NOT NULL, `workspaceId` int NOT NULL, `userId` int NOT NULL, `name` varchar(80) NOT NULL, `tokenHash` varchar(64) NOT NULL, `tokenHint` varchar(8) NOT NULL, `lastUsedAt` timestamp NULL, `revokedAt` timestamp NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`))",
       "CREATE UNIQUE INDEX `uq_mcp_token_hash` ON `mcp_tokens` (`tokenHash`)",
       "CREATE INDEX `ix_mcp_token_owner` ON `mcp_tokens` (`workspaceId`, `userId`)",
     ],
