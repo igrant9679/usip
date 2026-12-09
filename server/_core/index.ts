@@ -56,6 +56,7 @@ import { syncInviteResponses } from "../services/meetingResponses";
 import { runConversationAutopilotAllWorkspaces } from "../services/replyClassifier";
 import { runDealAutopilotAllWorkspaces } from "../services/dealAutopilot";
 import { runFollowUpAutopilotAllWorkspaces } from "../services/followUpAutopilot";
+import { runAgreementRemindersAllWorkspaces } from "../services/agreements";
 import { deliverEmailDraft } from "../routers/sequences";
 import { runSocialAutopilotAllWorkspaces } from "../services/socialAutopilot";
 import { runPipelineAlertsCron } from "../routers/pipelineAlerts";
@@ -627,6 +628,15 @@ async function startServer() {
   };
   setTimeout(runFollowUpAutopilot, 7 * 60 * 1000); // first run 7 minutes after boot
   setInterval(runFollowUpAutopilot, 60 * 60 * 1000); // every 60 minutes
+
+  // Agreement reminders (MissionForge review section 4): to the owner, in
+  // Velocity only, 10 days after one was sent and not signed and 30 days
+  // before a signed one ends; past its end date it is marked expired.
+  const runAgreementReminders = () => {
+    runAgreementRemindersAllWorkspaces().catch((e) => console.error("[AgreementReminders] cron run failed:", e));
+  };
+  setTimeout(runAgreementReminders, 11 * 60 * 1000); // first run 11 minutes after boot
+  setInterval(runAgreementReminders, 6 * 60 * 60 * 1000); // every 6 hours
 
   // Social Autopilot (outbound): for every workspace with socialAutopilotMode
   // != 'off', auto-send connection invitations to un-invited LinkedIn leads

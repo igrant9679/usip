@@ -1,0 +1,72 @@
+/**
+ * The public page an agreement is signed on (MissionForge review section 4,
+ * step 6): the text, a typed name and a tick. No account needed. The time,
+ * the name, the email given and the address the request came from are kept.
+ */
+import { useState } from "react";
+import { useParams } from "wouter";
+import { trpc } from "@/lib/trpc";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { usePageTitle } from "@/lib/usePageTitle";
+import { CheckCircle2, ExternalLink, FileSignature } from "lucide-react";
+import { toast } from "sonner";
+
+export default function AgreementSign() {
+  const { token = "" } = useParams<{ token: string }>();
+  const utils = trpc.useUtils();
+  const { data, isLoading, error } = trpc.agreementSign.view.useQuery({ token }, { retry: false });
+  usePageTitle(data?.title ?? "Sign");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [agree, setAgree] = useState(false);
+  const sign = trpc.agreementSign.sign.useMutation({
+    onSuccess: () => { toast.success("Signed. Thank you."); utils.agreementSign.view.invalidate({ token }); },
+    onError: (e) => toast.error(e.message),
+  });
+
+  return (
+    <div className="min-h-screen bg-muted/30 px-4 py-10">
+      <div className="mx-auto max-w-2xl rounded-xl border bg-card p-6 shadow-sm">
+        {isLoading ? <Skeleton className="h-64 w-full" /> : error || !data ? (
+          <p className="text-sm text-muted-foreground">{error?.message ?? "This signing link isn't available."}</p>
+        ) : (
+          <>
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">{data.from}</p>
+            <h1 className="mt-1 flex items-center gap-2 text-xl font-semibold text-foreground"><FileSignature className="size-5" /> {data.title}</h1>
+            {data.documentUrl && (
+              <a href={data.documentUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm text-primary underline">
+                Read the document <ExternalLink className="size-3.5" />
+              </a>
+            )}
+            {data.body && <div className="mt-4 max-h-[50vh] overflow-y-auto whitespace-pre-wrap rounded-md border bg-background p-4 text-sm text-foreground">{data.body}</div>}
+            {data.signed ? (
+              <p className="mt-5 flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400" data-agreement-signed="">
+                <CheckCircle2 className="size-4" /> Signed by {data.signed.name}{data.signed.at ? ` on ${new Date(data.signed.at).toLocaleDateString()}` : ""}.
+              </p>
+            ) : (
+              <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); if (agree) sign.mutate({ token, signedName: name.trim(), signedEmail: email.trim(), agree: true }); }}>
+                <div className="space-y-1">
+                  <Label htmlFor="signedName">Your full name</Label>
+                  <Input id="signedName" value={name} onChange={(e) => setName(e.target.value)} placeholder={data.signerName ?? ""} required minLength={2} maxLength={200} autoComplete="name" />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="signedEmail">Your email (optional)</Label>
+                  <Input id="signedEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={data.signerEmail ?? ""} maxLength={320} autoComplete="email" />
+                </div>
+                <label className="flex items-start gap-2 text-sm text-foreground">
+                  <input type="checkbox" className="mt-1" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+                  I have read this and agree to it. Typing my name is my signature.
+                </label>
+                <Button type="submit" disabled={!agree || name.trim().length < 2 || sign.isPending}>{sign.isPending ? "Signing…" : "Sign"}</Button>
+                <p className="text-[11px] text-muted-foreground">The time, your name, the email you give and your network address are kept as the record of signing.</p>
+              </form>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

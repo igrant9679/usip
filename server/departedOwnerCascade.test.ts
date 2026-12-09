@@ -341,6 +341,20 @@ const SURFACES: Array<{
     gate: /const owner = await activeOwnerOrNull\(workspaceId, deal\.ownerUserId \?\? null\);[\s\S]*const notify = owner \?\? \(await workspaceNotifyUserId\(workspaceId\)\);/,
   },
   {
+    what: "an agreement reminder goes to its owner only while they are a member",
+    file: "server/services/agreements.ts",
+    start: "async function recipientFor(",
+    end: "async function notify(",
+    gate: /return \(await activeOwnerOrNull\(a\.workspaceId, a\.ownerUserId\)\) \?\? \(await workspaceNotifyUserId\(a\.workspaceId\)\);/,
+  },
+  {
+    what: "a signed agreement is announced to its owner only while they are a member",
+    file: "server/routers/agreements.ts",
+    start: "      const userId = (await activeOwnerOrNull(a.workspaceId, a.ownerUserId))",
+    end: 'relatedType: "agreement"',
+    gate: /const userId = \(await activeOwnerOrNull\(a\.workspaceId, a\.ownerUserId\)\) \?\? \(await workspaceNotifyUserId\(a\.workspaceId\)\);/,
+  },
+  {
     what: "a classified reply's task is not owned by a departed rep",
     file: "server/services/replyClassifier.ts",
     start: "async function createReplyTask(",
@@ -478,8 +492,9 @@ describe("every session-less path that names a member gates on active membership
     // 2026-11-07: 42, with activities.addNote — a mention notifies only an
     // active member of this workspace (audit X1.1).
     // 2026-12-09: 43, with the Follow-up Autopilot (MissionForge review E3),
-    // and 44 with suggested stage moves (E4).
-    expect(SURFACES.length).toBe(44);
+    // and 44 with suggested stage moves (E4); 46 with agreements (step 6):
+    // reminders and the signed notice.
+    expect(SURFACES.length).toBe(46);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 
