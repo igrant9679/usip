@@ -45,6 +45,9 @@ const NEUTRAL_TONE = "bg-slate-200 text-slate-700";
 /** leads.sendAdHocEmailBulk's cap (server/routers/crm.ts LEAD_BULK_SEND_MAX). */
 const LEAD_BULK_SEND_MAX = 50;
 const PAGE_SIZE = 50;
+/** CSV export: fetched this many at a time, up to the most one file holds. */
+const LEAD_EXPORT_PAGE = 5000;
+const LEAD_EXPORT_MAX = 100_000;
 const GRADE_TONE: Record<string, string> = { A: "bg-emerald-100 text-emerald-800", B: "bg-blue-100 text-blue-800", C: "bg-amber-100 text-amber-800", D: "bg-rose-100 text-rose-800" };
 const TIER_TONE: Record<LeadTier, string> = {
   cold: NEUTRAL_TONE,
@@ -320,10 +323,25 @@ export default function Leads() {
             pinned={<Button size="sm" className="h-7 gap-1.5" onClick={() => setCreateOpen(true)} data-tour-id="leads-new-button"><Plus className="size-3.5" /> New lead</Button>}>
           {can("export_data") && (
           <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={async () => {
-            // Every lead the filters match, not only this page.
+            // Every lead the filters match, not only this page. It stopped at
+            // 5,000 without a word, and a failed fetch said nothing at all
+            // (rough-edges review, 2026-12-09): it now pages, and says.
             setExporting(true);
-            const rows = await utils.leads.list.fetch({ ...filter, limit: 5000 }).finally(() => setExporting(false));
-            if (!rows.length) return;
+            const rows: any[] = [];
+            try {
+              for (let offset = 0; offset < LEAD_EXPORT_MAX; offset += LEAD_EXPORT_PAGE) {
+                const page = await utils.leads.list.fetch({ ...filter, limit: LEAD_EXPORT_PAGE, offset });
+                rows.push(...page);
+                if (page.length < LEAD_EXPORT_PAGE) break;
+              }
+            } catch (e) {
+              toast.error("Couldn't export the leads", { description: e instanceof Error ? e.message : undefined });
+              return;
+            } finally {
+              setExporting(false);
+            }
+            if (!rows.length) { toast.info("No leads match these filters."); return; }
+            if (rows.length >= LEAD_EXPORT_MAX) toast.info(`Exported the first ${LEAD_EXPORT_MAX.toLocaleString()} leads, highest score first. Narrow the filters for the rest.`);
             const cols = ["id", "firstName", "lastName", "email", "phone", "company", "title", "source", "score", "status", "createdAt"];
             // One CSV cell rule (R63): quotes doubled, formulas neutralised.
             const lines = [cols.join(","), ...rows.map((r: any) => cols.map((c) => csvCell(r[c])).join(","))];

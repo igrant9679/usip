@@ -1837,16 +1837,25 @@ export const auditRouter = router({
         entityType: z.string().max(40).optional(),
         actorUserId: z.number().int().optional(),
         limit: z.number().int().min(1).max(500).default(100),
+        /**
+         * Older than this entry (the last one the page holds): the log
+         * stopped at 500 with no way further back (rough-edges review,
+         * 2026-12-09). Keyset on (createdAt, id), the order shown.
+         */
+        before: z.object({ at: z.date(), id: z.number().int() }).optional(),
       }).optional(),
     )
     .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) return [];
+      const where = input?.before
+        ? and(auditWhere(ctx.workspace.id, input), or(lt(auditLog.createdAt, input.before.at), and(eq(auditLog.createdAt, input.before.at), lt(auditLog.id, input.before.id))))
+        : auditWhere(ctx.workspace.id, input);
       const rows = await db
         .select()
         .from(auditLog)
-        .where(auditWhere(ctx.workspace.id, input))
-        .orderBy(desc(auditLog.createdAt))
+        .where(where)
+        .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
         .limit(input?.limit ?? 100);
       return rows;
     }),

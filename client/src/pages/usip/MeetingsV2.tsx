@@ -45,7 +45,9 @@ import { invalidateMeetingReads } from "@/lib/entityCache";
 import { DebriefPanel } from "@/components/usip/DebriefPanel";
 
 /** How many past meetings the page lists. */
-const PAST_SHOWN = 15;
+/** Past meetings fetched at first, and how many more each "Show more" adds. */
+const PAST_STEP = 15;
+const PAST_MAX = 1000;
 /** The list's views (layout step 5, part 2); "" opens Proposals when there are any, else Upcoming. */
 const MEETING_VIEWS = ["", "upcoming", "proposals", "past"] as const;
 type MeetingView = Exclude<(typeof MEETING_VIEWS)[number], "">;
@@ -124,7 +126,10 @@ export default function MeetingsV2() {
   // The live meetings in full and only the closed ones the page shows (audit
   // 2026-10-20, O41): this read every meeting the workspace ever had.
   const live = trpc.meetings.list.useQuery({ statuses: liveMeetingStatuses() });
-  const closed = trpc.meetings.list.useQuery({ statuses: [...CLOSED_MEETING_STATUSES], limit: PAST_SHOWN });
+  // Past stopped at the latest 15 with no way further back (rough-edges
+  // review, 2026-12-09). One extra row says whether there are more.
+  const [pastLimit, setPastLimit] = useState(PAST_STEP);
+  const closed = trpc.meetings.list.useQuery({ statuses: [...CLOSED_MEETING_STATUSES], limit: Math.min(pastLimit + 1, PAST_MAX) });
   const all = { isLoading: live.isLoading || closed.isLoading, error: live.error ?? closed.error, refetch: () => { live.refetch(); closed.refetch(); } };
   const stats = trpc.meetings.stats.useQuery();
   const autopilot = trpc.meetings.getAutopilotSettings.useQuery();
@@ -323,11 +328,12 @@ export default function MeetingsV2() {
       .filter((m) => (m.status === "scheduled" || m.status === "invited" || m.status === "rescheduled") && (!m.scheduledAt || new Date(m.scheduledAt).getTime() >= now - 3600_000))
       .sort((a, b) => (a.scheduledAt ? new Date(a.scheduledAt).getTime() : Infinity) - (b.scheduledAt ? new Date(b.scheduledAt).getTime() : Infinity)),
     [meetings, now]);
-  const past = useMemo(() =>
+  const pastAll = useMemo(() =>
     meetings
-      .filter((m) => m.status === "completed" || m.status === "no_show" || m.status === "cancelled" || ((m.status === "scheduled" || m.status === "rescheduled") && m.scheduledAt && new Date(m.scheduledAt).getTime() < now - 3600_000))
-      .slice(0, PAST_SHOWN),
+      .filter((m) => m.status === "completed" || m.status === "no_show" || m.status === "cancelled" || ((m.status === "scheduled" || m.status === "rescheduled") && m.scheduledAt && new Date(m.scheduledAt).getTime() < now - 3600_000)),
     [meetings, now]);
+  const past = pastAll.slice(0, pastLimit);
+  const morePast = pastAll.length > pastLimit && pastLimit < PAST_MAX;
   const [viewPick, setView] = useUrlState("view", urlParam.oneOf(MEETING_VIEWS, ""));
   const view: MeetingView = viewPick || (proposals.length > 0 ? "proposals" : "upcoming");
 
@@ -384,7 +390,7 @@ export default function MeetingsV2() {
           views={[
             { id: "upcoming", label: "Upcoming", count: upcoming.length, hint: "Booked, and invites waiting for an answer" },
             { id: "proposals", label: "Proposals", badge: proposals.length, hint: "Meetings the AI proposed, for you to review and send" },
-            { id: "past", label: "Past", hint: `Held, missed or cancelled: the latest ${PAST_SHOWN}` },
+            { id: "past", label: "Past", hint: "Held, missed or cancelled, newest first" },
           ]}
         />
 
@@ -668,6 +674,13 @@ export default function MeetingsV2() {
                   </div>
                 ))}
               </div>
+              {morePast && (
+                <div className="pt-2 text-center">
+                  <Button variant="outline" size="sm" className="h-7" data-past-more="" disabled={closed.isFetching} onClick={() => setPastLimit((n) => Math.min(n + PAST_STEP, PAST_MAX))}>
+                    {closed.isFetching ? "Loading…" : `Show ${PAST_STEP} more`}
+                  </Button>
+                </div>
+              )}
             </section>
           )}
         </div>

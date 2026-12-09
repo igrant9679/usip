@@ -7,7 +7,11 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { Activity, ClipboardList, Download, Loader2, User } from "lucide-react";
 import { useState } from "react";
 import { SHOW_MORE_STEP, useShowMore } from "@/hooks/useShowMore";
+import { useClearOnChange } from "@/hooks/useClearOnChange";
 import { toast } from "sonner";
+
+/** Entries fetched per request (the server's ceiling). */
+const AUDIT_PAGE = 500;
 
 export default function Audit() {
   // 2026-09-20: a real boundary now, not only UX. The CSV used to be built here
@@ -19,11 +23,34 @@ export default function Audit() {
   const [entityType, setEntityType] = useState<string>("");
   const [actorUserId, setActorUserId] = useState<number | undefined>(undefined);
 
-  const { data, error } = trpc.audit.list.useQuery({
+  const { data: firstPage, error } = trpc.audit.list.useQuery({
     entityType: entityType || undefined,
     actorUserId,
-    limit: 500,
+    limit: AUDIT_PAGE,
   });
+  // Older pages, fetched on request: the log stopped at 500 with no way
+  // further back (rough-edges review, 2026-12-09). A new filter starts over.
+  const utils = trpc.useUtils();
+  const [older, setOlder] = useState<NonNullable<typeof firstPage>>([]);
+  const [olderDone, setOlderDone] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  useClearOnChange({ entityType, actorUserId }, () => { setOlder([]); setOlderDone(false); });
+  const data = firstPage ? [...firstPage, ...older] : undefined;
+  const canLoadOlder = !!firstPage && firstPage.length >= AUDIT_PAGE && !olderDone;
+  const loadOlder = async () => {
+    const last = data?.[data.length - 1];
+    if (!last) return;
+    setLoadingOlder(true);
+    try {
+      const page = await utils.audit.list.fetch({ entityType: entityType || undefined, actorUserId, limit: AUDIT_PAGE, before: { at: new Date(last.createdAt), id: last.id } });
+      setOlder((prev) => [...prev, ...page]);
+      if (page.length < AUDIT_PAGE) setOlderDone(true);
+    } catch (e) {
+      toast.error("Couldn't load older entries", { description: e instanceof Error ? e.message : undefined });
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
 
   // 500 entries arrive; 50 render at a time (X4.2: 10,000 DOM nodes).
   const rows = useShowMore(data ?? [], { entityType, actorUserId });
@@ -186,6 +213,11 @@ export default function Audit() {
             {rows.remaining > 0 && (
               <button type="button" onClick={rows.showMore} className="w-full border-t px-3 py-2 text-center text-xs font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground">
                 Show {Math.min(rows.remaining, SHOW_MORE_STEP)} more entries ({rows.remaining.toLocaleString()} not shown)
+              </button>
+            )}
+            {rows.remaining === 0 && canLoadOlder && (
+              <button type="button" onClick={() => { void loadOlder(); }} disabled={loadingOlder} data-audit-older="" className="w-full border-t px-3 py-2 text-center text-xs font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground disabled:opacity-60">
+                {loadingOlder ? "Loading older entries…" : "Load older entries"}
               </button>
             )}
             </>

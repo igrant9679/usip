@@ -1281,6 +1281,8 @@ export const leadsRouter = router({
     .input(z.object({
       ...leadFilterInput,
       limit: z.number().int().min(1).max(5000).default(500),
+      /** Rows to skip, so an export can page past 5,000 (rough-edges review, 2026-12-09). */
+      offset: z.number().int().min(0).max(1_000_000).optional(),
     }).optional())
     .query(async ({ ctx, input }) => {
       const db = await getDb();
@@ -1288,7 +1290,8 @@ export const leadsRouter = router({
       return db.select(LEAD_LIST_COLUMNS).from(leads)
         .where(leadWhere(ctx.workspace.id, input ?? {}))
         .orderBy(...LEAD_ORDER)
-        .limit(input?.limit ?? 500);
+        .limit(input?.limit ?? 500)
+        .offset(input?.offset ?? 0);
     }),
 
   /** One page of the Leads table and how many match (R49). */
