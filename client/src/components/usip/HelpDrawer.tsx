@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { ChatMarkdown } from "@/components/usip/ChatMarkdown";
 import { CitedArticles, type CitedArticle } from "@/components/usip/CitedArticles";
 import { tablistProps, tabProps } from "@/lib/tabs";
+import { openWhatsNew } from "@/components/usip/WhatsNew";
 
 /* ─── helpers ────────────────────────────────────────────────────────────── */
 
@@ -412,6 +413,7 @@ export function HelpDrawer({ onClose }: { onClose: () => void }) {
           <div className="flex items-center gap-2">
             <span className="text-violet-600 font-bold text-sm">Help Center</span>
             <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{pageKey}</span>
+            <button type="button" data-help-whats-new="" onClick={() => { onClose(); openWhatsNew(); }} className="text-xs text-primary hover:underline">What's new</button>
           </div>
           <button aria-label="Close"
             onClick={onClose}

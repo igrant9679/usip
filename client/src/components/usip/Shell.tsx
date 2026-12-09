@@ -96,6 +96,7 @@ import { Moon, Sun, Check as CheckIcon, Palette } from "lucide-react";
 import { isAdminRole } from "@shared/roleRank";
 import { tuckedAway } from "@/lib/setupState";
 import { EmailVerificationBanner } from "@/components/usip/EmailVerificationBanner";
+import { WhatsNewBanner } from "@/components/usip/WhatsNew";
 import { PageTitleRow } from "@/components/usip/PageTitleRow";
 // ── Accent colour context ────────────────────────────────────────────────────
 const AccentContext = createContext<string>("#1D4ED8");
@@ -934,6 +935,8 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
         </header>
         {/* Nothing unless this account registered itself and has not confirmed its email (F1). */}
         <EmailVerificationBanner />
+        {/* What changed in Velocity since this person last looked (2026-12-09). */}
+        <WhatsNewBanner />
 
         {helpOpen && <HelpDrawer onClose={() => setHelpOpen(false)} />}
         <AssistantDrawer />

@@ -5781,6 +5781,13 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE INDEX `ix_oauth_grant_owner` ON `oauth_grants` (`workspaceId`, `userId`)",
     ],
   },
+  // ── 0462: What's new ─────────────────────────────────────────────────────
+  // When each person last dismissed the What's new banner, so it shows only
+  // what changed since (owner, 2026-12-09).
+  {
+    name: "0462_whats_new_seen.sql",
+    statements: ["ALTER TABLE `users` ADD COLUMN `whatsNewSeenAt` timestamp NULL"],
+  },
 ];
 
 // ---------------------------------------------------------------------------

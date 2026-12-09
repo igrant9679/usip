@@ -34,6 +34,8 @@ export const users = mysqlTable("users", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
+  /** When this person last dismissed the What's new banner (migration 0462). */
+  whatsNewSeenAt: timestamp("whatsNewSeenAt"),
   passwordHash: text("passwordHash"),
   /** Per-user override for outbound email signature. Overrides workspaceSettings.emailSignature when set. */
   emailSignature: text("emailSignature"),

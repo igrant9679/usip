@@ -1,0 +1,133 @@
+/**
+ * What's new: the changes members see in the banner at the top of the app,
+ * newest first. Add an entry with every member-visible change, written for
+ * the people who use Velocity (no internal names, no prospect-data vendor
+ * names). `at` is when it went live (UTC); the banner shows entries newer
+ * than the person's last look, or the last seven days.
+ */
+export type WhatsNewEntry = {
+  id: string;
+  at: string;
+  title: string;
+  body: string;
+  /** Where to see it, an in-app path. */
+  href?: string;
+};
+
+export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
+
+export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: "whats-new-banner", at: "2026-12-09T18:00:00Z",
+    title: "What's new, right here",
+    body: "This banner lists what changed since you last looked. Choose This week to see the last seven days, or Got it to hide it until the next change.",
+  },
+  {
+    id: "assign-owners", at: "2026-12-09T14:23:19Z",
+    title: "Assign owners in bulk",
+    body: "Data Health, Missing basics: managers and admins can give every company or open deal with no owner to one person, or share them out evenly. You see who gets how many before anything changes.",
+    href: "/data-health",
+  },
+  {
+    id: "claude-connector", at: "2026-12-09T12:33:10Z",
+    title: "Ask Claude about Velocity",
+    body: "Add Velocity to Claude as a connector and ask about this week, deals, people, tasks and approvals. It only reads: it can't change or send anything. Set it up in Settings, Profile, Security.",
+    href: "/v2/settings/profile?tab=mfa",
+  },
+  {
+    id: "monday-brief", at: "2026-12-09T10:45:40Z",
+    title: "Monday brief, Missing basics and a pace marker",
+    body: "Analytics has a Monday brief: last week's numbers, relationships going quiet, this week's deadlines and everyone's top three tasks. Data Health opens with records missing an owner, people or a next step. Quota bars show where an even pace would put you today.",
+    href: "/v2/analytics/monday-brief",
+  },
+  {
+    id: "introducers-qualification", at: "2026-12-09T09:57:33Z",
+    title: "Who introduced a deal, and a qualification scorecard",
+    body: "Deals, companies and people show who introduced them, and Introductions shows who brings in the most work. Each deal has a weighted scorecard (need, budget, authority, timeline, fit, competition): go at 70, review at 55.",
+  },
+  {
+    id: "account-plans", at: "2026-12-09T09:56:08Z",
+    title: "Account plans",
+    body: "A company page can hold an account plan written from its records: goals, people, risks and next steps, with tasks you can create from it. Download a client copy that leaves out internal notes, or the full plan, as a Word file.",
+    href: "/v2/companies",
+  },
+  {
+    id: "agreements", at: "2026-12-09T09:10:33Z",
+    title: "Agreements with a signing link",
+    body: "Keep NDAs and contracts on the company: status, dates and a link the other side can open to sign. You get a reminder before one ends. Velocity doesn't email the link for you: copy it into your own message.",
+  },
+  {
+    id: "proposal-review", at: "2026-12-09T08:55:18Z",
+    title: "Proposal review and win/loss",
+    body: "Have a proposal read through a buyer's eyes, with findings tied to each section. A Ready to send? check runs before sending, and a proposal can't go out while a [CONFIRM] question is unanswered. Record why you won or lost.",
+    href: "/proposals",
+  },
+  {
+    id: "stage-moves-minutes", at: "2026-12-09T08:31:24Z",
+    title: "Suggested stage moves, meeting minutes and call debriefs",
+    body: "A reply that agrees to a meeting, asks for a proposal or accepts terms can suggest the next deal stage. Stage moves have their own Autopilot setting, which starts Off. Meetings get minutes and calls get a short debrief.",
+  },
+  {
+    id: "relationship-health", at: "2026-12-09T07:55:12Z",
+    title: "Relationship health and going quiet",
+    body: "Companies get a health score and a warning when a relationship goes quiet, with a follow-up draft ready for your approval. Nothing is sent unless the Follow-up Autopilot is set to Auto.",
+  },
+  {
+    id: "inbox-waiting", at: "2026-12-09T07:18:36Z",
+    title: "Inbox: Waiting on you and introductions",
+    body: "The Inbox now picks up mail from people at companies you know, not only replies to your sends, and lists the messages waiting on you with a Draft reply. Introductions has its own tab.",
+    href: "/v2/inbox",
+  },
+  {
+    id: "proposal-drafting", at: "2026-12-09T06:46:37Z",
+    title: "Proposals that start from the client's brief",
+    body: "Upload or paste a brief: Velocity pulls out the facts and requirements, outlines the sections and checks each requirement. Build it for me drafts every empty section from your library of case studies, services and bios, and asks [CONFIRM] questions instead of guessing. It never overwrites your text.",
+    href: "/proposals",
+  },
+  {
+    id: "proposal-templates", at: "2026-12-09T06:15:17Z",
+    title: "Proposal templates",
+    body: "Each proposal follows a template whose sections you choose, each with its own instructions and length, instead of a fixed list.",
+    href: "/proposals/library",
+  },
+  {
+    id: "phone-layout", at: "2026-12-09T04:20:55Z",
+    title: "Fits a phone, and Home opens with the last 24 hours",
+    body: "Record pages, tabs and long toolbars now fit a phone screen, dark mode was tidied up, and Home starts with a glance at the last 24 hours.",
+    href: "/v2/home",
+  },
+  {
+    id: "one-look", at: "2026-12-09T00:34:18Z",
+    title: "One look across the app",
+    body: "Every page has the same header with its title, actions and tabs. Cards and number tiles share one style, empty widgets say what to do next, and your chosen colour palette now reaches every accent.",
+  },
+  {
+    id: "reload-notice", at: "2026-12-08T19:58:36Z",
+    title: "Reload when Velocity is updated",
+    body: "A tab left open on an older version tells you Velocity was updated and offers to reload, so you're never working on stale screens.",
+  },
+  {
+    id: "fewer-tools", at: "2026-12-07T22:28:31Z",
+    title: "Fewer, clearer tools",
+    body: "Three overlapping tools were folded together: one forecast, the Email tab inside Overview, and prompt templates retired. Every card on All tools now has a home, and Mindmaps lives under Companies.",
+  },
+  {
+    id: "setup-checklist", at: "2026-12-07T14:47:27Z",
+    title: "Setup checklist on Home",
+    body: "Home shows what's left to set up, and the sidebar marks what's ready. People, companies and leads share one list and record layout.",
+    href: "/v2/home",
+  },
+];
+
+/** Entries newer than `since` (all of them when it's null), newest first. */
+export function whatsNewSince(since: Date | string | null | undefined, entries: WhatsNewEntry[] = WHATS_NEW): WhatsNewEntry[] {
+  if (since == null) return entries;
+  const t = new Date(since).getTime();
+  return entries.filter((e) => new Date(e.at).getTime() > t);
+}
+
+/** The last seven days. */
+export function whatsNewThisWeek(now: Date = new Date(), entries: WhatsNewEntry[] = WHATS_NEW): WhatsNewEntry[] {
+  const from = now.getTime() - WHATS_NEW_WEEK_MS;
+  return entries.filter((e) => new Date(e.at).getTime() > from && new Date(e.at).getTime() <= now.getTime());
+}
