@@ -13,6 +13,7 @@
  * Only forward, only to an open stage of the deal's own pipeline, and only
  * with a quote that is really in the email. Won and lost stay a person's call.
  */
+import { canonicalText } from "@shared/canonicalText";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { crmPipelineStages, emailReplies, notifications, opportunities, opportunityContactRoles, stageSuggestions, workspaceSettings } from "../../drizzle/schema";
 import type { getDb } from "../db";
@@ -38,7 +39,7 @@ export async function laterOpenStages(db: Db, workspaceId: number, deal: { stage
   return mine.slice(at + 1).filter((r) => !r.isWon && !r.isLost).map((r) => ({ key: r.key, label: r.label || r.key }));
 }
 
-const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const squash = canonicalText;
 /** The quote must be in the text it claims to come from (at least 12 characters of it). */
 export function quoteIsIn(quote: string, text: string): boolean {
   const q = squash(quote);
