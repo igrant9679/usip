@@ -48,6 +48,7 @@ import { invalidateCompanyReads } from "@/lib/entityCache";
 import { RelationshipHealthCard } from "@/components/usip/RelationshipHealthCard";
 import { AgreementsPanel } from "@/components/usip/AgreementsPanel";
 import { AccountPlanPanel } from "@/components/usip/AccountPlanPanel";
+import { IntroducedBy } from "@/components/usip/IntroducedBy";
 
 const RATING_STYLE: Record<string, string> = {
   excellent: "bg-emerald-100 text-emerald-800", good: "bg-blue-100 text-blue-800",
@@ -175,6 +176,9 @@ export default function CompanyProfile() {
 
             {/* Agreements (MissionForge review, step 6): NDAs and contracts,
                 the signing link, reminders to the owner. */}
+            {/* Introducer credit (MissionForge review I4): shows nothing without one. */}
+            <IntroducedBy accountId={id} />
+
             <DetailSection title="Agreements">
               <AgreementsPanel accountId={id} />
             </DetailSection>

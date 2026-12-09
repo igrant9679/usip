@@ -18,6 +18,7 @@ import { trpc } from "@/lib/trpc";
 import { QueryError, Shell } from "@/components/usip/Shell";
 import { isNotFoundError } from "@/components/usip/QueryState";
 import { DetailHeader, DetailSection, RecordLayout, LifecycleStepper } from "@/components/usip/DetailShell";
+import { IntroducedBy } from "@/components/usip/IntroducedBy";
 import { EntityDetailTabs } from "@/components/usip/EntityDetail";
 import { RelatedTasks } from "@/pages/usip/Tasks";
 import { useUrlState, urlParam } from "@/lib/urlState";
@@ -276,6 +277,9 @@ export default function ProspectDetail() {
               </ProfileField>
             </div>
           </DetailSection>
+
+          {/* Introducer credit (MissionForge review I4): shows nothing without one. */}
+          <IntroducedBy email={p.email} />
 
           <DetailSection title="Work">
             <div className="space-y-3 text-sm">

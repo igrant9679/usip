@@ -8,7 +8,7 @@
  * from the Inbox like any reply, never from here.
  */
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { contacts, introductions, opportunities } from "../../drizzle/schema";
 import { getDb } from "../db";
@@ -16,6 +16,7 @@ import { router } from "../_core/trpc";
 import { insertIdOf } from "../_core/insertId";
 import { repProcedure, workspaceProcedure } from "../_core/workspace";
 import { accountForEmail, draftIntroductionReply, ownMailboxEmails, readPastedIntroduction } from "../services/introductions";
+import { introducerReport } from "../services/introducerCredit";
 
 const STATUSES = ["suggested", "open", "replied", "dismissed"] as const;
 
@@ -171,6 +172,37 @@ export const introductionsRouter = router({
       await db.update(introductions).set({ opportunityId: input.opportunityId } as never)
         .where(and(eq(introductions.id, input.id), eq(introductions.workspaceId, ctx.workspace.id)));
       return { ok: true };
+    }),
+
+  /**
+   * "Introduced by" (MissionForge review I4): the confirmed introductions
+   * behind a company, a deal or a person (by email). Suggested and
+   * dismissed ones give no credit.
+   */
+  creditFor: workspaceProcedure
+    .input(z.object({ accountId: z.number().int().positive().optional(), opportunityId: z.number().int().positive().optional(), email: z.string().email().max(320).optional() }))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) return [];
+      const which = [
+        input.accountId ? eq(introductions.accountId, input.accountId) : null,
+        input.opportunityId ? eq(introductions.opportunityId, input.opportunityId) : null,
+        input.email ? eq(introductions.introducedEmail, input.email.trim().toLowerCase()) : null,
+      ].filter((x): x is NonNullable<typeof x> => !!x);
+      if (!which.length) return [];
+      return db.select({ id: introductions.id, introducerName: introductions.introducerName, introducerEmail: introductions.introducerEmail, introducedName: introductions.introducedName, introducedAt: introductions.introducedAt })
+        .from(introductions)
+        .where(and(eq(introductions.workspaceId, ctx.workspace.id), inArray(introductions.status, ["open", "replied"]), or(...which)))
+        .orderBy(desc(introductions.introducedAt)).limit(10);
+    }),
+
+  /** What each introducer brought and won over the last year (I4). */
+  introducers: workspaceProcedure
+    .input(z.object({ days: z.number().int().min(30).max(1095).default(365) }).optional())
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) return [];
+      return introducerReport(db, ctx.workspace.id, input?.days ?? 365);
     }),
 
   /** A reply with three open times, for the person to edit and send from the Inbox. */
