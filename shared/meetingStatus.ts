@@ -128,6 +128,13 @@ export const CONFIRMED_MEETING_STATUSES: readonly MeetingStatus[] = [
   "rescheduled",
 ];
 
+/**
+ * Statuses meaning the meeting was, or is booked to be, HELD: booked, less a
+ * no-show. What relationship health counts as a meeting and what the
+ * Follow-up Autopilot writes a "thanks for your time" for (step 4).
+ */
+export const HELD_MEETING_STATUSES: readonly MeetingStatus[] = BOOKED_MEETING_STATUSES.filter((s) => s !== "no_show");
+
 /** Mutable copies for Drizzle's `inArray`, which does not take a readonly array. */
 export function liveMeetingStatuses(): MeetingStatus[] {
   return [...LIVE_MEETING_STATUSES];
@@ -139,6 +146,10 @@ export function remindableMeetingStatuses(): MeetingStatus[] {
 
 export function confirmedMeetingStatuses(): MeetingStatus[] {
   return [...CONFIRMED_MEETING_STATUSES];
+}
+
+export function heldMeetingStatuses(): MeetingStatus[] {
+  return [...HELD_MEETING_STATUSES];
 }
 
 export function bookedMeetingStatuses(): MeetingStatus[] {

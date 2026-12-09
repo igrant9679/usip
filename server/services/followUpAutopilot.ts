@@ -20,6 +20,8 @@
 import { and, desc, eq, gte, inArray, isNotNull, lte } from "drizzle-orm";
 import { emailDrafts, emailLog, followUpDrafts, meetings, notifications, proposals, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
+import { archivedWorkspaceIds } from "../_core/workspaceArchive";
+import { heldMeetingStatuses } from "@shared/meetingStatus";
 import { contentText, invokeLLM } from "../_core/llm";
 import { insertIdOf } from "../_core/insertId";
 import { activeOwnerOrNull, workspaceNotifyUserId } from "../_core/activeMembers";
@@ -50,7 +52,7 @@ const INSTRUCTION: Record<FollowUpKind, string> = {
 export async function followUpCandidates(db: Db, workspaceId: number, now = Date.now(), cap = PER_RUN_CAP): Promise<Candidate[]> {
   const out: Candidate[] = [];
   const meets = await db.select().from(meetings)
-    .where(and(eq(meetings.workspaceId, workspaceId), inArray(meetings.status, ["scheduled", "completed"]),
+    .where(and(eq(meetings.workspaceId, workspaceId), inArray(meetings.status, heldMeetingStatuses()),
       isNotNull(meetings.contactEmail), gte(meetings.scheduledAt, new Date(now - 48 * HOUR)), lte(meetings.scheduledAt, new Date(now - 2 * HOUR))))
     .orderBy(desc(meetings.scheduledAt)).limit(cap);
   for (const m of meets) {
@@ -176,7 +178,9 @@ export async function runFollowUpAutopilotAllWorkspaces(deliver: DeliverDraft): 
   const on = await db.select({ workspaceId: workspaceSettings.workspaceId, mode: workspaceSettings.followUpAutopilotMode }).from(workspaceSettings)
     .where(inArray(workspaceSettings.followUpAutopilotMode, ["approval", "auto"]));
   let drafted = 0;
+  const archivedWs = await archivedWorkspaceIds();
   for (const w of on) {
+    if (archivedWs.has(w.workspaceId)) continue; // archived workspaces are frozen
     const r = await runFollowUpAutopilot(w.workspaceId, w.mode as "approval" | "auto", { deliver }).catch(() => ({ drafted: 0 }));
     drafted += r.drafted;
   }

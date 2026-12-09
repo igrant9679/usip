@@ -13,6 +13,7 @@ import { replyAccountFor, slotLabel, type ReplyDraft } from "./introductions";
 import type { getDb } from "../db";
 import { stageIndexFor } from "../_core/stageSemantics";
 import { activeTaskStatuses } from "@shared/taskStatus";
+import { heldMeetingStatuses } from "@shared/meetingStatus";
 import { relationshipHealth, type Health, type HealthInputs } from "@shared/relationshipHealth";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -75,7 +76,7 @@ export async function healthForAccounts(db: Db, workspaceId: number, accountIds:
         .where(and(eq(emailLog.workspaceId, workspaceId), eq(emailLog.status, "sent"), gte(emailLog.sentAt, since365), inArray(emailLog.toEmail, emails))).limit(5000)
       : Promise.resolve([] as Array<{ to: string | null; at: Date }>),
     db.select({ relatedType: meetings.relatedType, relatedId: meetings.relatedId, at: meetings.scheduledAt }).from(meetings)
-      .where(and(eq(meetings.workspaceId, workspaceId), gte(meetings.scheduledAt, since60), inArray(meetings.status, ["scheduled", "completed"]), relatedTo(meetings))).limit(2000),
+      .where(and(eq(meetings.workspaceId, workspaceId), gte(meetings.scheduledAt, since60), inArray(meetings.status, heldMeetingStatuses()), relatedTo(meetings))).limit(2000),
     db.select({ relatedType: tasks.relatedType, relatedId: tasks.relatedId }).from(tasks)
       .where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.status, activeTaskStatuses()), relatedTo(tasks))).limit(2000),
     db.select({ accountId: proposals.accountId }).from(proposals)

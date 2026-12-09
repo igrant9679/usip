@@ -49,6 +49,7 @@ import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { bandOf, cadencePoints, momentumPoints, recencyPoints, relationshipHealth, type HealthInputs } from "@shared/relationshipHealth";
 import { healthForAccounts } from "./services/relationshipHealth";
+import { invalidateArchivedWorkspaceCache } from "./_core/workspaceArchive";
 import { followUpCandidates, runFollowUpAutopilot, runFollowUpAutopilotAllWorkspaces, writeFollowUpDraft } from "./services/followUpAutopilot";
 
 const read = (rel: string) => readFileSync(join(__dirname, "..", rel), "utf8").replace(/\r\n/g, "\n");
@@ -326,6 +327,22 @@ describe("Follow-up Autopilot", () => {
     const deliver = vi.fn(async () => { throw new Error("paused"); });
     expect(await runFollowUpAutopilot(2, "auto", { deliver })).toMatchObject({ drafted: 1, sent: 0, held: 1 });
     expect(await runFollowUpAutopilot(2, "auto", { deliver })).toMatchObject({ drafted: 0 });
+  });
+
+  it("a no-show gets no thank-you", async () => {
+    meeting({ status: "no_show" });
+    expect((await followUpCandidates(h.db, 2, NOW)).some((c) => c.kind === "meeting")).toBe(false);
+  });
+
+  it("an archived workspace is frozen", async () => {
+    meeting();
+    rows("workspace_settings").push({ workspaceId: 2, followUpAutopilotMode: "approval" });
+    rows("workspaces")[0].archivedAt = new Date();
+    invalidateArchivedWorkspaceCache();
+    expect((await runFollowUpAutopilotAllWorkspaces(vi.fn(async () => ({})))).drafted).toBe(0);
+    expect(rows("email_drafts")).toHaveLength(0);
+    rows("workspaces")[0].archivedAt = null;
+    invalidateArchivedWorkspaceCache();
   });
 
   it("runs only in workspaces whose dial is on", async () => {
