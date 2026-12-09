@@ -18,6 +18,7 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import { WorkspaceBrandingSync } from "@/components/usip/WorkspaceBrandingSync";
 import { WorkspaceCurrencySync } from "@/components/usip/WorkspaceCurrencySync";
 import { MfaRequiredGate } from "@/components/usip/MfaRequiredGate";
+import { IpNotAllowedGate } from "@/components/usip/IpNotAllowedGate";
 import { ConfirmProvider } from "@/components/usip/Common";
 import { safeReturnPath } from "@shared/returnPath";
 import { DEFAULT_MEMBERSHIP_SITE_URL } from "@shared/membership";
@@ -520,7 +521,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   // why, on every page (audit 2026-10-20, G35). The enforce2fa gate lives here
   // so it covers every authed page; in Shell it missed the settings hub (G66).
   // The workspace currency (F29) sits here for the same reason.
-  return <WorkspaceProvider><WorkspaceBrandingSync /><MfaRequiredGate /><WorkspaceCurrencySync><WorkspaceAccessGate><PageBoundary>{children}</PageBoundary></WorkspaceAccessGate></WorkspaceCurrencySync></WorkspaceProvider>;
+  return <WorkspaceProvider><WorkspaceBrandingSync /><MfaRequiredGate /><IpNotAllowedGate /><WorkspaceCurrencySync><WorkspaceAccessGate><PageBoundary>{children}</PageBoundary></WorkspaceAccessGate></WorkspaceCurrencySync></WorkspaceProvider>;
 }
 
 /**

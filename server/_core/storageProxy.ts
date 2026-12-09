@@ -32,6 +32,7 @@ import { getDb } from "../db";
 import { ENV } from "./env";
 import { sdk } from "./sdk";
 import { workspaceDoorRefusal } from "./workspace";
+import { clientIpOf } from "./clientIp";
 
 /** `ws-<id>/…` — the prefix every real writer uses. */
 const WORKSPACE_KEY = /^ws-(\d+)\//;
@@ -92,7 +93,7 @@ export function registerStorageProxy(app: Express) {
       }
       // Deactivation, a pending invite, an archived workspace and required 2FA
       // all stop this door as they stop workspaceProcedure.
-      const refused = await workspaceDoorRefusal(db, user, workspaceId);
+      const refused = await workspaceDoorRefusal(db, user, workspaceId, clientIpOf(req));
       if (refused) {
         console.warn(`[StorageProxy] REFUSED ${key}: user ${user.id}, workspace ${workspaceId}: ${refused}`);
         res.status(403).send("Forbidden");

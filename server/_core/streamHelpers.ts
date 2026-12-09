@@ -21,6 +21,7 @@ import type { Request, Response } from "express";
 import { getDb } from "../db";
 import { sdk } from "./sdk";
 import { workspaceDoorRefusal } from "./workspace";
+import { clientIpOf } from "./clientIp";
 import { streamLLM } from "./llmStream";
 import type { Message, ProviderName } from "./llm";
 
@@ -119,7 +120,7 @@ export async function resolveStreamAuth(req: Request, res: Response): Promise<St
 
   // Deactivation, a pending invite, an archived workspace and required 2FA all
   // stop this door as they stop workspaceProcedure.
-  const refused = await workspaceDoorRefusal(db, user, workspaceId);
+  const refused = await workspaceDoorRefusal(db, user, workspaceId, clientIpOf(req));
   if (refused) {
     res.status(403).json({ error: refused });
     return null;

@@ -40,6 +40,8 @@ import { revokeAllSessions } from "../_core/sessionRevocation";
 import { settingsForMember } from "../_core/safeProjections";
 import { adminWsProcedure, assertOutranks, isAdminRole, leavesNoActiveSuperAdmin, roleRank, workspaceProcedure } from "../_core/workspace";
 import { invalidateSecurityPolicyCache } from "../_core/securityPolicy";
+import { clientIpOf } from "../_core/clientIp";
+import { IP_ALLOWLIST_MAX, invalidAllowlistEntries, ipMatchesAllowlist, isInternalIp, normalizeAllowlist } from "@shared/ipAllowlist";
 import { getRevenueSettings, invalidateRevenueSettings } from "../services/workspaceRevenue";
 import { isSupportedCurrency } from "@shared/revenueSettings";
 import { getRequestClientIp } from "../_core/requestContext";
@@ -299,11 +301,9 @@ export const settingsRouter = router({
       ...settingsForMember(s, { isAdmin: isAdminRole(ctx.member.role) }),
       ipAllowlist: Array.isArray(s.ipAllowlist) ? s.ipAllowlist : [],
       /**
-       * The address THIS request arrived from, shown read-only beside the IP
-       * allowlist. The allowlist is deliberately not enforced (no trusted-
-       * proxy hop count is configured), but an admin still cannot author a
-       * list without knowing what the app sees — and what it sees is exactly
-       * this value, so the field and the future control cannot disagree.
+       * The address THIS request arrived from, shown beside the IP allowlist
+       * (enforced since 2026-12-09). It is the same derivation the gate uses
+       * (clientIpOf), so the address the page shows is the one it is judged by.
        */
       currentClientIp: getRequestClientIp() ?? null,
       notifyPolicy: (s.notifyPolicy as Record<string, any>) ?? DEFAULT_NOTIFY_POLICY,
@@ -398,6 +398,45 @@ export const settingsRouter = router({
             "Turning this on without it would lock you out.",
         });
       }
+      /**
+       * The IP allowlist, enforced since 2026-12-09 (workspaceGateRefusal).
+       * Checked before it is stored, so it cannot become a lockout or a
+       * placebo: an entry the gate cannot read is refused rather than left to
+       * match nothing; a list is refused while the app reads THIS request as
+       * coming from an internal address (a miscounted proxy hop: every member
+       * would be compared against that same address); and an admin may not
+       * save a list that leaves out the address they are saving from. A
+       * super admin is never blocked, so they may.
+       */
+      let allowlist: string[] | undefined;
+      if (input.ipAllowlist !== undefined) {
+        allowlist = normalizeAllowlist(input.ipAllowlist);
+        const bad = invalidAllowlistEntries(allowlist);
+        if (bad.length > 0) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `${bad.length === 1 ? "This isn't an address or range" : "These aren't addresses or ranges"}: ${bad.slice(0, 5).join(", ")}. Use one per line, like 203.0.113.42 or 203.0.113.0/24.`,
+          });
+        }
+        if (allowlist.length > IP_ALLOWLIST_MAX) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: `The list can hold up to ${IP_ALLOWLIST_MAX} entries. Use ranges to cover more.` });
+        }
+        if (allowlist.length > 0) {
+          const mine = clientIpOf(ctx.req);
+          if (isInternalIp(mine)) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: `The app reads this request as coming from ${mine}, an internal network address rather than yours, so an allowlist would treat everyone alike. It can't be turned on until that is fixed.`,
+            });
+          }
+          if (ctx.member.role !== "super_admin" && !ipMatchesAllowlist(mine, allowlist)) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: `Your own address (${mine}) isn't on the list, so saving it would lock you out. Add it first.`,
+            });
+          }
+        }
+      }
       const current = await getOrSeedSettings(ctx.workspace.id); // ensure row exists
       // The system sender is one of this workspace's mailboxes (audit
       // 2026-10-20, X1.1). sendSystemEmail re-checks at send time; this stops
@@ -422,6 +461,7 @@ export const settingsRouter = router({
       }
       // Stored as "1,2,3,4,5" (JS weekdays, 0 = Sunday).
       if (input.sendWindowDays !== undefined) patch.sendWindowDays = formatSendDays(input.sendWindowDays);
+      if (allowlist !== undefined) patch.ipAllowlist = allowlist;
       if (input.outboundPaused !== undefined) {
         delete patch.outboundPaused;
         patch.outboundPausedAt = input.outboundPaused ? new Date() : null;

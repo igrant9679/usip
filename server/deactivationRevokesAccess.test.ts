@@ -123,7 +123,8 @@ describe("the scanner has something to scan", () => {
   it("the stream routes and the file proxy use the shared door, and keep no lookup of their own", () => {
     for (const rel of ["server/_core/streamHelpers.ts", "server/_core/storageProxy.ts"]) {
       const src = strip(readFileSync(join(ROOT, rel), "utf8"));
-      expect(src, rel).toContain("workspaceDoorRefusal(db, user, workspaceId)");
+      // With the caller's address for the IP allowlist since 2026-12-09.
+      expect(src, rel).toContain("workspaceDoorRefusal(db, user, workspaceId, clientIpOf(req))");
       expect(membershipLookups(src), rel).toEqual([]);
     }
   });

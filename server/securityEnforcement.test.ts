@@ -15,9 +15,11 @@
  *   · enforce2fa — one gate in workspaceProcedure, with a super_admin bypass
  *     and four exempt enrolment paths, because enforcement without a way back
  *     is a one-way lockout.
- *   · ipAllowlist — deliberately NOT enforced, and this file pins that the
- *     honest label stays until the trusted-proxy hop count is settled. That
- *     pin is the one that stops a future "cleanup" re-creating the lie.
+ *   · ipAllowlist — enforced since 2026-12-09 (rough-edges review), in the
+ *     same gate, on the address _core/clientIp reads under one trusted hop.
+ *     Until then this file pinned the honest "Not enforced yet" label; the
+ *     enforcement and its lockout guards are pinned in roughEdges4.test.ts,
+ *     and the label's absence below.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
@@ -302,7 +304,7 @@ describe("the session lifetime is derived at the mint sites", () => {
   });
 });
 
-describe("the IP allowlist stays honestly labelled", () => {
+describe("the Security tab's three controls are all live", () => {
   const src = read("client/src/pages/usip/Settings.tsx");
   const tab = /function SecurityTab\([\s\S]*?\n}/.exec(src);
 
@@ -317,24 +319,18 @@ describe("the IP allowlist stays honestly labelled", () => {
     expect((tab![0].match(/disabled=\{!canEdit\}/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
 
-  it("the IP textarea is still disabled, and the amber notice names ONLY it", () => {
+  it("the IP textarea is editable by admins and no control says it is not enforced", () => {
     /**
-     * This is the pin that stops a future cleanup re-creating the lie. The
-     * allowlist cannot be enforced until a trusted-proxy hop count exists:
-     * first-hop waves through anyone who sets a header while the UI claims
-     * protection, last-hop behind two edge hops locks out every member
-     * including the admin who would turn it off.
+     * 2026-12-09: the allowlist is enforced (workspaceGateRefusal), so the
+     * amber "Not enforced yet" notice this pin used to keep in place is gone,
+     * and the field is editable like the other two.
      */
-    const ipIdx = tab![0].indexOf("IP allowlist");
+    const ipIdx = tab![0].indexOf("IP allowlist (one per line");
     expect(ipIdx, "the IP allowlist field has gone").toBeGreaterThan(-1);
-    const before = tab![0].slice(0, ipIdx);
     const after = tab![0].slice(ipIdx);
-    expect(after).toMatch(/disabled\s*\n/);
-    expect(after).toContain("Not enforced yet.");
-    expect(
-      before,
-      "the amber banner has gone blanket again — it must name the IP control alone",
-    ).not.toContain("Not enforced yet.");
+    expect(after).not.toMatch(/\bdisabled\s*\n/);
+    expect(after).toContain("disabled={!canEdit}");
+    expect(tab![0]).not.toContain("Not enforced yet.");
   });
 
   it("enforce2fa is still sent as ES6 shorthand (settingsAllowlist.test.ts reads that form)", () => {
@@ -385,7 +381,7 @@ describe("the blocked member is given somewhere to go", () => {
   });
 });
 
-describe("the allowlist is deliberately not built on the rate-limit hop", () => {
+describe("the allowlist judges the same address the rate limits key on", () => {
   /**
    * 2026-10-24 (audit "also urgent"): the rate limiters stopped keying on the
    * FIRST X-Forwarded-For entry — the one the caller writes — and key on
@@ -394,11 +390,13 @@ describe("the allowlist is deliberately not built on the rate-limit hop", () => 
    * only; the allowlist still waits for the hop count to be confirmed against
    * live traffic, because a wrong guess there locks every member out.
    */
-  it("_core/trpc.ts keys on req.ip through clientIpOf, and says the allowlist is not built on it", () => {
+  it("_core/trpc.ts keys on req.ip through clientIpOf, and the gate reads the same", () => {
     const src = read("server/_core/trpc.ts");
     expect(src).toContain("const clientIp = clientIpOf(ctx.req);");
     expect(src).not.toContain('.split(",")[0]');
-    expect(src).toMatch(/IP allowlist stays unenforced/);
+    // One derivation of the caller's address (2026-12-09): the workspace
+    // gate judges the allowlist on clientIpOf too.
+    expect(read("server/_core/workspace.ts")).toContain("clientIpOf(ctx.req)");
   });
 
   it("trust proxy is set in exactly one place, before anything reads req.ip", () => {

@@ -35,9 +35,9 @@ const withRequestContext = t.middleware(async ({ ctx, next, path }) => {
   //
   // 2026-10-24 (audit "also urgent"): this used to take the FIRST entry of
   // X-Forwarded-For — a value the caller writes — so rotating the header put
-  // every request in a fresh bucket. It is still a RATE-LIMIT KEY, not an
-  // identity: Settings → Security's IP allowlist stays unenforced until it is
-  // decided separately. llmRateLimit.test.ts pins this derivation.
+  // every request in a fresh bucket. The same derivation is what Settings →
+  // Security's IP allowlist judges (workspaceGateRefusal, since 2026-12-09):
+  // one place reads the caller's address. llmRateLimit.test.ts pins it.
   const clientIp = clientIpOf(ctx.req);
   // The path is what a paid call made inside this request is reported under
   // (services/spend): "prospects.verifyEmail", not "unknown".

@@ -340,23 +340,27 @@ describe("G68: the smaller Settings defects", () => {
 /* ─── G16 ──────────────────────────────────────────────────────────────── */
 
 describe("G16: saving an integration keeps its stored secret", () => {
+  // Turnstile, since 2026-12-09: the webhook tile this used took a URL nothing
+  // read, and save now refuses it (see the rough-edges 4 suite).
   beforeEach(() => {
-    rows("workspace_integrations").push({ id: 90, workspaceId: LSI, provider: "webhook", status: "connected", config: { url: "https://a.example/hook", secret: "s3cret" } });
+    rows("workspace_integrations").push({ id: 90, workspaceId: LSI, provider: "turnstile", status: "connected", config: { siteKey: "site-a", secretKeyEnc: "enc-old" } });
   });
 
-  it("the form's draft is the redacted row, and saving it changes the URL without losing the secret", async () => {
+  it("the form's draft is the redacted row, and saving it changes the site key without losing the secret", async () => {
     const listed: any[] = await caller(20).integrations.list();
-    const draft = { ...listed.find((r) => r.provider === "webhook").config, url: "https://b.example/hook" };
-    expect(draft).toEqual({ url: "https://b.example/hook", hasSecret: true });
-    await caller(20).integrations.save({ provider: "webhook", config: draft, status: "connected" });
-    expect(row("workspace_integrations", 90).config).toEqual({ url: "https://b.example/hook", secret: "s3cret" });
+    const draft = { ...listed.find((r) => r.provider === "turnstile").config, siteKey: "site-b" };
+    expect(draft).toEqual({ siteKey: "site-b", hasSecretKey: true });
+    await caller(20).integrations.save({ provider: "turnstile", config: draft, status: "connected" });
+    expect(row("workspace_integrations", 90).config).toEqual({ siteKey: "site-b", secretKeyEnc: "enc-old" });
   });
 
   it("a typed secret replaces it, and a blank one keeps it", async () => {
-    await caller(20).integrations.save({ provider: "webhook", config: { url: "https://a.example/hook", secret: "" } });
-    expect(row("workspace_integrations", 90).config.secret).toBe("s3cret");
-    await caller(20).integrations.save({ provider: "webhook", config: { url: "https://a.example/hook", secret: "n3w" } });
-    expect(row("workspace_integrations", 90).config.secret).toBe("n3w");
+    await caller(20).integrations.save({ provider: "turnstile", config: { siteKey: "site-a", secretKey: "" } });
+    expect(row("workspace_integrations", 90).config.secretKeyEnc).toBe("enc-old");
+    await caller(20).integrations.save({ provider: "turnstile", config: { siteKey: "site-a", secretKey: "n3w" } });
+    const enc = row("workspace_integrations", 90).config.secretKeyEnc;
+    expect(enc).not.toBe("enc-old");
+    expect(enc).not.toBe("n3w");
   });
 
   it("a flag an earlier save stored in place of the secret is dropped", () => {

@@ -105,7 +105,8 @@ describe("a ws-scoped key may only be read by a member of that workspace", () =>
   it("the value it gates on comes FROM that check", () => {
     // Presence and ordering are not enough — the webhook sweep had a mutation
     // pass by leaving the query in place and binding the result to a literal.
-    expect(src).toContain("const refused = await workspaceDoorRefusal(db, user, workspaceId);");
+    // The caller's address rides along since 2026-12-09, for the IP allowlist.
+    expect(src).toContain("const refused = await workspaceDoorRefusal(db, user, workspaceId, clientIpOf(req));");
   });
 
   it("the refusal is CONDITIONED on the lookup result", () => {

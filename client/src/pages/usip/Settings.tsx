@@ -1,3 +1,4 @@
+import { invalidAllowlistEntries, ipMatchesAllowlist, normalizeAllowlist } from "@shared/ipAllowlist";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -767,6 +768,8 @@ function BrandingTab(_props: { settings: any; save: (v: any) => void; canEdit: b
 }
 
 function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any) => void; canEdit: boolean }) {
+  const { current } = useWorkspace();
+  const isSuperAdmin = current?.role === "super_admin";
   // 10080 min (7 days) is the seeded default since migration 0186 — the old
   // 480 here would have rendered a value the server does not hold.
   const [timeout_, setTimeout_] = useState<number>(10080);
@@ -783,15 +786,39 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
     setEnforce2fa(Boolean(settings.enforce2fa));
   }, [settings]);
 
+  const ipList = normalizeAllowlist(ip.split(/\r?\n/));
+  const ipBad = invalidAllowlistEntries(ipList);
+  const savedList: string[] = Array.isArray(settings?.ipAllowlist) ? settings.ipAllowlist : [];
+  const myIp: string | null = settings?.currentClientIp ?? null;
+  const ipChanged = ipList.join("\n") !== normalizeAllowlist(savedList).join("\n");
+  const leavesMeOut = ipList.length > 0 && !isSuperAdmin && !!myIp && !ipMatchesAllowlist(myIp, ipList);
+
   const doSave = () =>
     save({
       sessionTimeoutMin: Number(timeout_),
-      ipAllowlist: ip
-        .split(/\r?\n/)
-        .map((s) => s.trim())
-        .filter(Boolean),
+      ipAllowlist: ipList,
       enforce2fa,
     });
+
+  /**
+   * The allowlist bites at once (2026-12-09), so a change to it is checked
+   * here first: the server refuses the same cases, but saying so before the
+   * click is kinder than a refusal after it. False means refused (a toast
+   * says why), null means nothing to confirm, else what to confirm.
+   */
+  const allowlistNote = (): string | null | false => {
+    if (!ipChanged) return null;
+    if (ipBad.length > 0) {
+      toast.error(`Not an address or range: ${ipBad.slice(0, 5).join(", ")}`, { description: "One per line, like 203.0.113.42 or 203.0.113.0/24." });
+      return false;
+    }
+    if (leavesMeOut) {
+      toast.error(`Your own address (${myIp}) isn't on the list`, { description: "Saving it would lock you out. Add it first." });
+      return false;
+    }
+    if (ipList.length === 0) return null;
+    return `Members connecting from any other address are blocked from this workspace as soon as you save, until they connect from an address on the list (${ipList.length === 1 ? "1 entry" : `${ipList.length} entries`}). Super admins are never blocked.`;
+  };
 
   return (
     <Section
@@ -802,6 +829,21 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
           <Button
             size="sm"
             onClick={() => {
+              // A changed IP allowlist is confirmed in ONE dialog that also
+              // names the 2FA block when both change: the shared confirm
+              // dialog holds one pending action, not a queue.
+              const ipNote = allowlistNote();
+              if (ipNote === false) return;
+              if (ipNote) {
+                const mfaToo = enforce2fa && !settings?.enforce2fa && withoutMfa > 0;
+                confirmAction({
+                  title: savedList.length === 0 ? "Turn on the IP allowlist?" : "Change the IP allowlist?",
+                  description: ipNote + (mfaToo ? ` Requiring 2FA also blocks ${withoutMfa === 1 ? "1 member" : `${withoutMfa} members`} with no authenticator app until they set one up.` : ""),
+                  confirmLabel: "Save",
+                  destructive: false,
+                }, doSave);
+                return;
+              }
               // Turning the requirement ON while some members have no
               // authenticator blocks them at once (audit 2026-10-20, U21):
               // say who, and ask, before it lands.
@@ -832,17 +874,18 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
             up the same day, because a security control that lies is worse than
             one that's absent.
 
-            TWO OF THE THREE NOW BITE, so their banner is gone:
+            ALL THREE NOW BITE, so the banner is gone:
               · sessionTimeoutMin — passwordAuth sets the JWT `exp` and the
                 cookie `maxAge` from it at both mint sites. Migration 0186
                 first reset every stored value to 10080, because the old
                 numbers were never anybody's deliberate choice.
               · enforce2fa — one gate in workspaceProcedure (_core/workspace).
 
-            ipAllowlist stays disabled, and its narrowed notice below says why:
-            no trusted-proxy hop count is configured anywhere in server/, so
-            the app cannot tell the caller's real address from one a caller
-            supplies. That is infrastructure, not a missing if-statement. */}
+              · ipAllowlist (2026-12-09) — the same gate, on the address
+                _core/clientIp reads under one trusted proxy hop. settings.save
+                refuses a list that would lock out the admin saving it, or one
+                saved while the app reads an internal address (a miscounted
+                hop), and super admins are never blocked. */}
         <div className="space-y-1">
           <Label>Session timeout (minutes)</Label>
           <Input aria-label="Session timeout (minutes)"
@@ -890,26 +933,43 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
             </div>
           )}
         </div>
-        <div className="space-y-1 md:col-span-2 opacity-60">
+        <div className="space-y-1 md:col-span-2">
           <Label>IP allowlist (one per line, CIDR supported)</Label>
           <textarea aria-label="IP allowlist (one per line, CIDR supported)"
             className="w-full min-h-28 rounded-md border bg-transparent px-3 py-2 text-sm font-mono"
             value={ip}
             onChange={(e) => setIp(e.target.value)}
-            disabled
+            disabled={!canEdit}
             placeholder={"203.0.113.0/24\n198.51.100.42"}
           />
-          <div className="rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
-            <span className="font-semibold">Not enforced yet.</span> The app cannot yet tell your
-            real address from one a caller supplies, because no trusted-proxy hop count is
-            configured. Enabling this before that is settled would either let anyone through or
-            lock everyone out, so the field stores your list and nothing acts on it.
+          <div className="text-xs text-muted-foreground" data-ip-allowlist-help="">
+            Leave it empty to allow any address. With a list, members connecting from any other
+            address are blocked from this workspace, in the app and through the Claude connector;
+            a super admin is never blocked, so one can always change the list. Your own address
+            must be on it before you can save.
           </div>
-          <div className="text-xs text-muted-foreground">
-            This request reached us from{" "}
-            <code className="font-mono">{settings?.currentClientIp ?? "unknown"}</code>. Team →
-            a member → sign-in history lists the addresses members actually sign in from, which is
-            what you would build a list out of.
+          {ipBad.length > 0 && (
+            <div className="text-xs text-red-600 dark:text-red-400" data-ip-allowlist-bad="">
+              Not an address or range: {ipBad.slice(0, 5).join(", ")}
+            </div>
+          )}
+          {leavesMeOut && ipBad.length === 0 && (
+            <div className="text-xs text-amber-700 dark:text-amber-400" data-ip-allowlist-self="">
+              Your own address isn't on the list yet, so it can't be saved.
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>
+              This request reached us from{" "}
+              <code className="font-mono">{myIp ?? "unknown"}</code>: check that is your real address
+              (search "what is my IP" to compare) before you turn this on. Team → a member → sign-in
+              history lists the addresses members sign in from.
+            </span>
+            {canEdit && myIp && !ipList.includes(myIp) && (
+              <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setIp((v) => (v.trim() ? `${v.trim()}\n${myIp}` : myIp))}>
+                Add my address
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -980,26 +1040,18 @@ function NotificationsTab({ settings, save, canEdit }: { settings: any; save: (v
 }
 
 /* ─── Provider metadata ──────────────────────────────────────────────── */
-const PROVIDER_META: Record<string, { name: string; hint: string; builtIn?: boolean; configFields?: { key: string; label: string; type?: string }[]; docsUrl?: string }> = {
-  google_maps: {
-    name: "Google Maps",
-    hint: "Geocoding + routing. Requires a Google Maps Platform API key.",
-    docsUrl: "https://console.cloud.google.com/google/maps-apis/credentials",
-    configFields: [{ key: "apiKey", label: "API Key", type: "password" }],
-  },
+/**
+ * Only integrations something reads. Stripe, Custom Webhook and Google Maps
+ * took keys and a URL that no code ever used (rough-edges review,
+ * 2026-12-09); they are gone, and the server refuses to store them. SCIM is
+ * set up on its own page, which issues the real token, so its tile links
+ * there instead of offering a field whose value nothing read.
+ */
+const PROVIDER_META: Record<string, { name: string; hint: string; builtIn?: boolean; configFields?: { key: string; label: string; type?: string }[]; docsUrl?: string; href?: string }> = {
   scim: {
     name: "SCIM 2.0",
-    hint: "Provision users + groups from Okta, Entra ID, or any SCIM-compatible IdP.",
-    docsUrl: "/v2/settings/scim",
-    configFields: [{ key: "bearerToken", label: "Bearer token (auto-generated)", type: "password" }],
-  },
-  stripe: {
-    name: "Stripe",
-    hint: "Payment processing for CPQ / quotes. Requires Stripe publishable + secret keys.",
-    configFields: [
-      { key: "publishableKey", label: "Publishable key" },
-      { key: "secretKey", label: "Secret key", type: "password" },
-    ],
+    hint: "Provision users + groups from Okta, Entra ID, or any SCIM-compatible IdP. Set up and issue its token on the SCIM page.",
+    href: "/v2/settings/scim",
   },
   sendgrid: {
     name: "SendGrid",
@@ -1018,14 +1070,6 @@ const PROVIDER_META: Record<string, { name: string; hint: string; builtIn?: bool
       { key: "secretKey", label: "Secret key", type: "password" },
     ],
   },
-  webhook: {
-    name: "Custom Webhook",
-    hint: "POST JSON events to an external URL on CRM triggers.",
-    configFields: [
-      { key: "url", label: "Endpoint URL" },
-      { key: "secret", label: "Signing secret", type: "password" },
-    ],
-  },
 };
 
 const ALL_PROVIDERS = Object.keys(PROVIDER_META);
@@ -1036,8 +1080,11 @@ function IntegrationsTab() {
   const utils = trpc.useUtils();
 
   const listQ = trpc.integrations.list.useQuery();
+  // The form closes once the save lands, not before: it closed at the
+  // click, so a failed save threw away what was typed (rough-edges review,
+  // 2026-12-09).
   const saveMut = trpc.integrations.save.useMutation({
-    onSuccess: () => { utils.integrations.list.invalidate(); toast.success("Integration saved"); },
+    onSuccess: () => { utils.integrations.list.invalidate(); toast.success("Integration saved"); setConfigOpen(null); },
     onError: (e) => toast.error(e.message),
   });
   const testMut = trpc.integrations.test.useMutation({
@@ -1074,7 +1121,6 @@ function IntegrationsTab() {
 
   const saveConfig = (provider: string) => {
     saveMut.mutate({ provider, config: configDraft, status: "connected" });
-    setConfigOpen(null);
   };
 
   const statusIcon = (status: string | null) => {
@@ -1117,6 +1163,11 @@ function IntegrationsTab() {
                     {/* integrations.test is admin-gated on the server — the
                         Configure/Remove buttons already hide for reps, but
                         Test stayed clickable and failed after the click. */}
+                    {meta.href ? (
+                      <Button size="sm" variant="outline" asChild>
+                        <Link href={meta.href}>Open</Link>
+                      </Button>
+                    ) : (
                     <Button
                       size="sm" variant="ghost"
                       disabled={testMut.isPending || !isAdmin}
@@ -1127,7 +1178,8 @@ function IntegrationsTab() {
                         : <TestTube2 className="size-3.5" />}
                       Test
                     </Button>
-                    {!meta.builtIn && isAdmin && (
+                    )}
+                    {!meta.builtIn && !meta.href && isAdmin && (
                       <>
                         <Button size="sm" variant="outline" onClick={() => openConfig(provider)}>Configure</Button>
                         {row && (
