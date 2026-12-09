@@ -58,7 +58,7 @@ declare global {
  * Inject the docx UMD bundle as a <script> tag and resolve once it has
  * registered itself on `window.docx`. Subsequent calls return immediately.
  */
-function loadDocxFromCdn(): Promise<DocxLib> {
+export function loadDocxFromCdn(): Promise<DocxLib> {
   if (typeof window === "undefined") {
     return Promise.reject(new Error("docx export requires a browser"));
   }
