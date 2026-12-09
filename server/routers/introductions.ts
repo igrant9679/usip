@@ -1,0 +1,196 @@
+/**
+ * Introductions (MissionForge review I1-I3, step 3): who introduced whom.
+ *
+ * Rows arrive "suggested" from the inbox (inboundReplyPoller) or from a
+ * pasted email, and nothing happens until a person confirms one. Confirming
+ * adds the introduced person as a contact (at their company when its domain
+ * is known). Draft reply writes the reply with three open times; it is sent
+ * from the Inbox like any reply, never from here.
+ */
+import { TRPCError } from "@trpc/server";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { contacts, introductions, opportunities } from "../../drizzle/schema";
+import { getDb } from "../db";
+import { router } from "../_core/trpc";
+import { insertIdOf } from "../_core/insertId";
+import { repProcedure, workspaceProcedure } from "../_core/workspace";
+import { accountForEmail, draftIntroductionReply, ownMailboxEmails, readPastedIntroduction } from "../services/introductions";
+
+const STATUSES = ["suggested", "open", "replied", "dismissed"] as const;
+
+async function dbOrThrow() {
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
+  return db;
+}
+
+async function introOrThrow(db: Awaited<ReturnType<typeof dbOrThrow>>, id: number, workspaceId: number) {
+  const [row] = await db.select().from(introductions).where(and(eq(introductions.id, id), eq(introductions.workspaceId, workspaceId))).limit(1);
+  if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Introduction not found" });
+  return row;
+}
+
+const person = z.object({
+  name: z.string().max(200).optional(),
+  email: z.string().email().max(320).optional(),
+  title: z.string().max(200).optional(),
+  company: z.string().max(200).optional(),
+});
+
+export const introductionsRouter = router({
+  list: workspaceProcedure
+    .input(z.object({ status: z.enum([...STATUSES, "active"]).default("active") }).optional())
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) return [];
+      const status = input?.status ?? "active";
+      const wanted = status === "active" ? ["suggested", "open"] : [status];
+      return db.select().from(introductions)
+        .where(and(eq(introductions.workspaceId, ctx.workspace.id), inArray(introductions.status, wanted)))
+        .orderBy(desc(introductions.introducedAt)).limit(200);
+    }),
+
+  /** Read a pasted introduction email; nothing is saved until create. */
+  readPasted: repProcedure
+    .input(z.object({ text: z.string().min(20).max(40_000) }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await dbOrThrow();
+      return readPastedIntroduction(ctx.workspace.id, input.text, await ownMailboxEmails(db, ctx.workspace.id));
+    }),
+
+  /** Record introductions a person entered or checked (from a pasted email, or by hand). They start "open". */
+  create: repProcedure
+    .input(z.object({
+      introducer: z.object({ name: z.string().max(200).optional(), email: z.string().email().max(320).optional() }),
+      introduced: z.array(person).min(1).max(5),
+      subject: z.string().max(500).optional(),
+      summary: z.string().max(2000).optional(),
+      source: z.enum(["pasted", "manual"]).default("manual"),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await dbOrThrow();
+      const ws = ctx.workspace.id;
+      const introducerEmail = input.introducer.email?.toLowerCase() ?? null;
+      const [introducer] = introducerEmail
+        ? await db.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.workspaceId, ws), eq(contacts.email, introducerEmail))).limit(1)
+        : [];
+      const ids: number[] = [];
+      for (const p of input.introduced) {
+        if (!p.name?.trim() && !p.email) continue;
+        const email = p.email?.toLowerCase() ?? null;
+        const [known] = email
+          ? await db.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.workspaceId, ws), eq(contacts.email, email))).limit(1)
+          : [];
+        const r = await db.insert(introductions).values({
+          workspaceId: ws,
+          introducerName: input.introducer.name?.trim() || null,
+          introducerEmail,
+          introducerContactId: introducer?.id ?? null,
+          introducedName: p.name?.trim() || null,
+          introducedEmail: email,
+          introducedTitle: p.title?.trim() || null,
+          introducedCompany: p.company?.trim() || null,
+          introducedContactId: known?.id ?? null,
+          accountId: email ? await accountForEmail(db, ws, email) : null,
+          subject: input.subject?.trim() || null,
+          summary: input.summary?.trim() || null,
+          source: input.source,
+          status: "open",
+          createdBy: ctx.user.id,
+        } as never);
+        ids.push(insertIdOf(r));
+      }
+      if (!ids.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Name at least one person introduced." });
+      return { ids };
+    }),
+
+  /**
+   * Confirm a suggested introduction: the introduced person becomes a contact
+   * (unless they already are), at their company when its domain is known.
+   */
+  confirm: repProcedure
+    .input(z.object({ id: z.number().int(), introducedName: z.string().max(200).optional(), introducedTitle: z.string().max(200).optional() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await dbOrThrow();
+      const ws = ctx.workspace.id;
+      const row = await introOrThrow(db, input.id, ws);
+      const name = (input.introducedName ?? row.introducedName ?? "").trim();
+      const title = (input.introducedTitle ?? row.introducedTitle ?? "").trim() || null;
+      let contactId = row.introducedContactId;
+      if (!contactId && row.introducedEmail) {
+        const [known] = await db.select({ id: contacts.id }).from(contacts)
+          .where(and(eq(contacts.workspaceId, ws), eq(contacts.email, row.introducedEmail))).limit(1);
+        contactId = known?.id ?? null;
+      }
+      if (!contactId && row.introducedEmail) {
+        const [firstName, ...rest] = (name || row.introducedEmail.split("@")[0]).split(/\s+/);
+        const r = await db.insert(contacts).values({
+          workspaceId: ws,
+          firstName: (firstName || "").slice(0, 80),
+          lastName: rest.join(" ").slice(0, 80),
+          email: row.introducedEmail,
+          title,
+          accountId: row.accountId ?? null,
+          ownerUserId: ctx.user.id,
+        } as never);
+        contactId = insertIdOf(r) || null;
+      }
+      await db.update(introductions).set({
+        introducedName: name || null,
+        introducedTitle: title,
+        introducedContactId: contactId,
+      } as never).where(and(eq(introductions.id, input.id), eq(introductions.workspaceId, ws)));
+      // Only a suggestion becomes open: one dismissed or replied meanwhile keeps its status.
+      await db.update(introductions).set({ status: "open" } as never)
+        .where(and(eq(introductions.id, input.id), eq(introductions.workspaceId, ws), eq(introductions.status, "suggested")));
+      return { contactId };
+    }),
+
+  dismiss: repProcedure
+    .input(z.object({ id: z.number().int() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await dbOrThrow();
+      await introOrThrow(db, input.id, ctx.workspace.id);
+      await db.update(introductions).set({ status: "dismissed" } as never)
+        .where(and(eq(introductions.id, input.id), eq(introductions.workspaceId, ctx.workspace.id)));
+      return { ok: true };
+    }),
+
+  /** The deal this introduction led to (I4's credit reads it). */
+  linkDeal: repProcedure
+    .input(z.object({ id: z.number().int(), opportunityId: z.number().int().nullable() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await dbOrThrow();
+      await introOrThrow(db, input.id, ctx.workspace.id);
+      if (input.opportunityId) {
+        const [deal] = await db.select({ id: opportunities.id }).from(opportunities)
+          .where(and(eq(opportunities.id, input.opportunityId), eq(opportunities.workspaceId, ctx.workspace.id))).limit(1);
+        if (!deal) throw new TRPCError({ code: "NOT_FOUND", message: "Deal not found" });
+      }
+      await db.update(introductions).set({ opportunityId: input.opportunityId } as never)
+        .where(and(eq(introductions.id, input.id), eq(introductions.workspaceId, ctx.workspace.id)));
+      return { ok: true };
+    }),
+
+  /** A reply with three open times, for the person to edit and send from the Inbox. */
+  draftReply: repProcedure
+    .input(z.object({ id: z.number().int() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await dbOrThrow();
+      await introOrThrow(db, input.id, ctx.workspace.id);
+      return draftIntroductionReply(db, { workspaceId: ctx.workspace.id, userId: ctx.user.id, userName: ctx.user.name ?? null, introductionId: input.id })
+        .catch((e: Error) => { throw new TRPCError({ code: "BAD_REQUEST", message: e.message }); });
+    }),
+
+  /** The reply went (sent from the Inbox). */
+  markReplied: repProcedure
+    .input(z.object({ id: z.number().int() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await dbOrThrow();
+      await introOrThrow(db, input.id, ctx.workspace.id);
+      await db.update(introductions).set({ status: "replied", repliedAt: new Date() } as never)
+        .where(and(eq(introductions.id, input.id), eq(introductions.workspaceId, ctx.workspace.id)));
+      return { ok: true };
+    }),
+});

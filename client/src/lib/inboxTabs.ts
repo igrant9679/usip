@@ -15,6 +15,10 @@
  */
 export const INBOX_TABS = [
   { key: "replies", label: "Replies" },
+  // Step 3 (MissionForge review E2, I1-I3): known people's emails whose last
+  // word is theirs, and who introduced whom.
+  { key: "waiting", label: "Waiting on you" },
+  { key: "introductions", label: "Introductions" },
   { key: "mailbox", label: "Mailbox" },
   { key: "social", label: "LinkedIn & social" },
   { key: "calls", label: "Calls" },

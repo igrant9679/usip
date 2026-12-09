@@ -34,6 +34,8 @@ import { MailboxPanel } from "@/pages/usip/Mailbox";
 import { SocialChatsPanel } from "@/pages/usip/UnifiedInbox";
 import { NotificationsPanel } from "@/pages/usip/Inbox";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
+import { WaitingOnYouPanel } from "@/components/usip/WaitingOnYouPanel";
+import { IntroductionsPanel } from "@/components/usip/IntroductionsPanel";
 
 export default function InboxWorkspace() {
   const accent = useAccentColor();
@@ -45,8 +47,12 @@ export default function InboxWorkspace() {
   // The counts on the tabs, from the reads those tabs already make.
   const replyStats = trpc.conversations.stats.useQuery();
   const notifications = trpc.notifications.list.useQuery();
+  const waiting = trpc.conversations.waitingOnYou.useQuery({ all: false });
+  const intros = trpc.introductions.list.useQuery({ status: "active" });
   const badge: Partial<Record<InboxTab, number>> = {
     replies: Number(replyStats.data?.unhandled ?? 0),
+    waiting: (waiting.data ?? []).length,
+    introductions: ((intros.data ?? []) as Array<{ status: string }>).filter((i) => i.status === "suggested").length,
     notifications: ((notifications.data ?? []) as Array<{ readAt?: unknown }>).filter((n) => !n.readAt).length,
   };
 
@@ -115,6 +121,8 @@ export default function InboxWorkspace() {
               {view === "chats" ? <SocialChatsPanel className="flex-1 min-h-0 mt-2 border-t" /> : <ConversationsPanel key="social" channel="social" />}
             </>
           )}
+          {tab === "waiting" && <WaitingOnYouPanel />}
+          {tab === "introductions" && <IntroductionsPanel />}
           {tab === "mailbox" && <div data-tour-id="page-mailbox" className="flex-1 min-h-0 flex flex-col"><MailboxPanel className="flex-1 min-h-0" /></div>}
           {tab === "calls" && <ConversationsPanel key="calls" channel="calls" />}
           {tab === "notifications" && <div className="flex-1 min-h-0 overflow-auto"><NotificationsPanel /></div>}

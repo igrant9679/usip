@@ -5658,6 +5658,17 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `proposals` ADD COLUMN `buildState` json NULL",
     ],
   },
+  // ── 0452: introductions ──────────────────────────────────────────────────
+  // MissionForge review I1-I3 (step 3). CREATE TABLE IF NOT EXISTS; the
+  // indexes tolerate errno 1061.
+  {
+    name: "0452_introductions.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `introductions` (`id` int AUTO_INCREMENT NOT NULL, `workspaceId` int NOT NULL, `introducerName` varchar(200), `introducerEmail` varchar(320), `introducerContactId` int, `introducedName` varchar(200), `introducedEmail` varchar(320), `introducedTitle` varchar(200), `introducedCompany` varchar(200), `introducedContactId` int, `accountId` int, `opportunityId` int, `emailReplyId` int, `subject` varchar(500), `summary` text, `source` varchar(16) NOT NULL DEFAULT 'inbox', `status` varchar(16) NOT NULL DEFAULT 'suggested', `introducedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, `repliedAt` timestamp NULL, `createdBy` int, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, `updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`))",
+      "CREATE INDEX `ix_intro_ws_status` ON `introductions` (`workspaceId`, `status`)",
+      "CREATE INDEX `ix_intro_ws_email` ON `introductions` (`workspaceId`, `introducedEmail`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

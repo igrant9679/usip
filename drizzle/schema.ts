@@ -7304,3 +7304,42 @@ export const elsieAssistPrefs = mysqlTable("elsie_assist_prefs", {
   prefs: json("prefs"), // { open: boolean, muted: string[] }
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
+
+/**
+ * Introductions (MissionForge review I1-I3, migration 0452): who introduced
+ * whom, from which email, and what came of it. "suggested" rows are spotted
+ * in the inbox (services/introductions.ts detectIntroduction) and wait for
+ * a person to confirm or dismiss them; "open" is confirmed; "replied" once
+ * the reply has gone. Never sends anything by itself.
+ */
+export const introductions = mysqlTable(
+  "introductions",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    introducerName: varchar("introducerName", { length: 200 }),
+    introducerEmail: varchar("introducerEmail", { length: 320 }),
+    introducerContactId: int("introducerContactId"),
+    introducedName: varchar("introducedName", { length: 200 }),
+    introducedEmail: varchar("introducedEmail", { length: 320 }),
+    introducedTitle: varchar("introducedTitle", { length: 200 }),
+    introducedCompany: varchar("introducedCompany", { length: 200 }),
+    introducedContactId: int("introducedContactId"),
+    accountId: int("accountId"),
+    opportunityId: int("opportunityId"),
+    emailReplyId: int("emailReplyId"),
+    subject: varchar("subject", { length: 500 }),
+    summary: text("summary"),
+    source: varchar("source", { length: 16 }).default("inbox").notNull(), // inbox | pasted | manual
+    status: varchar("status", { length: 16 }).default("suggested").notNull(), // suggested | open | replied | dismissed
+    introducedAt: timestamp("introducedAt").defaultNow().notNull(),
+    repliedAt: timestamp("repliedAt"),
+    createdBy: int("createdBy"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (t) => ({
+    byStatus: index("ix_intro_ws_status").on(t.workspaceId, t.status),
+    byIntroduced: index("ix_intro_ws_email").on(t.workspaceId, t.introducedEmail),
+  }),
+);

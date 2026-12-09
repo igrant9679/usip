@@ -29,6 +29,8 @@ const EXCLUDED: Record<string, string> = {
   "server/services/proposalBrief.ts::readBrief": "Reads the client's brief for its facts and outline: the brief is the source, not research on a market.",
   "server/services/proposalBrief.ts::readBrief#2": "Copies the brief's requirements word for word; research would only add noise.",
   "server/services/proposalBrief.ts::checkRequirements": "Rates the written draft against the brief's requirements; it writes nothing for the client.",
+  // Inbox step 3 (2026-12-09).
+  "server/services/introductions.ts::readPastedIntroduction": "Reads who introduced whom out of an email the member pasted; it writes nothing to anyone.",
   "server/llmStreamRoute.ts::/api/llm/stream": "Generic passthrough with no client callers; a caller can pass research in its own body.",
   "server/services/chatAgent.ts::runChatTurn": ANON,
   "server/routers/cs.ts::generateQbrPrep": "QBR prep for existing customers, not research on a prospect's market.",
