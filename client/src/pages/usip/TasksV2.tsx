@@ -172,7 +172,7 @@ function AutoTaskCapLine({ cap, saving, onSave }: { cap: number; saving: boolean
   const n = Number(value);
   const valid = Number.isInteger(n) && n >= 0 && n <= 500;
   return (
-    <div className="rounded-lg border bg-card px-4 py-2 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+    <div className="rounded-lg border bg-card px-4 py-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <span>Website visits, Deal Autopilot, proposal follow-ups and sequence task steps each file at most</span>
       <Input aria-label="Automatic tasks a day from each source" type="number" min={0} max={500} value={value} onChange={(e) => setValue(e.target.value)} className="h-7 w-20 text-xs" />
       <span>tasks a day; more wait for tomorrow.</span>
@@ -362,7 +362,7 @@ export default function TasksV2() {
   const StatCard = ({ label, value, tone }: { label: string; value: number; tone?: "danger" | "warning" | "ai" }) => {
     const color = tone === "danger" ? "#e11d48" : tone === "warning" ? "#d97706" : tone === "ai" ? "#7c3aed" : accent;
     return (
-      <div className="rounded-lg border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${color}` }}>
+      <div className="rounded-xl border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${color}` }}>
         <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
         <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color }}>{value}</div>
       </div>
@@ -491,7 +491,7 @@ export default function TasksV2() {
             {t.title}
             {typeof t.aiConfidence === "number" && <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">{t.aiConfidence}% conf.</span>}
           </div>
-          {t.aiReasoning && <div className="text-[12px] text-muted-foreground mt-0.5">{t.aiReasoning}</div>}
+          {t.aiReasoning && <div className="text-xs text-muted-foreground mt-0.5">{t.aiReasoning}</div>}
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
             <span className="capitalize">{(t.type ?? "todo").replace(/_/g, " ")}</span>
             {href && <Link href={href} className="inline-flex items-center gap-1 hover:underline">· <Link2 className="size-3" /> {t.relatedType}</Link>}
@@ -543,7 +543,7 @@ export default function TasksV2() {
             </span>
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium">{MODE_META[mode]?.label}</div>
-              <div className="text-[12px] text-muted-foreground">{MODE_META[mode]?.blurb}</div>
+              <div className="text-xs text-muted-foreground">{MODE_META[mode]?.blurb}</div>
             </div>
             {autopilot.data?.lastRunAt && (
               <div className="shrink-0 text-[11px] text-muted-foreground hidden sm:block">Last run {fmtDue(autopilot.data.lastRunAt)}</div>
@@ -572,7 +572,7 @@ export default function TasksV2() {
               {chatFollowUps.length > 0 && (
                 <div className="rounded-xl border bg-card overflow-hidden shadow-sm mb-3" style={{ borderColor: "#d9770640" }}>
                   <div className="flex items-center justify-between px-3 py-2 border-b border-border/60 bg-amber-500/5">
-                    <span className="text-[12px] font-medium">Chat follow-up emails ({chatFollowUps.length})</span>
+                    <span className="text-xs font-medium">Chat follow-up emails ({chatFollowUps.length})</span>
                     <ConfirmButton size="sm" variant="outline" destructive={false} className="h-7 gap-1.5 text-xs" disabled={sendAllFollowUps.isPending}
                       title={`Send all ${chatFollowUps.length} chat follow-up${chatFollowUps.length === 1 ? "" : "s"}?`}
                       count={{ n: chatFollowUps.length, one: "chat follow-up" }}
@@ -587,7 +587,7 @@ export default function TasksV2() {
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-medium truncate">{r.title}</div>
                         <div className="text-[11px] text-muted-foreground truncate">To {r.to ?? "(no recipient on file)"} · Subject: {r.subject ?? "—"}</div>
-                        {r.body && <p className="text-[12px] text-muted-foreground mt-1 line-clamp-3 whitespace-pre-wrap">{r.body}</p>}
+                        {r.body && <p className="text-xs text-muted-foreground mt-1 line-clamp-3 whitespace-pre-wrap">{r.body}</p>}
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <ConfirmButton size="sm" variant="outline" destructive={false} className="h-7 gap-1 text-xs" disabled={sendFollowUp.isPending || !r.to}
@@ -604,7 +604,7 @@ export default function TasksV2() {
               {socialInvites.length > 0 && (
                 <div className="rounded-xl border bg-card overflow-hidden shadow-sm" style={{ borderColor: "#d9770640" }}>
                   <div className="flex items-center justify-between px-3 py-2 border-b border-border/60 bg-amber-500/5">
-                    <span className="text-[12px] font-medium">LinkedIn invites ({socialInvites.length})</span>
+                    <span className="text-xs font-medium">LinkedIn invites ({socialInvites.length})</span>
                     <ConfirmButton size="sm" variant="outline" destructive={false} className="h-7 gap-1.5 text-xs" disabled={sendAllInvites.isPending}
                       title={`Send all ${socialInvites.length} LinkedIn invite${socialInvites.length === 1 ? "" : "s"}?`}
                       count={{ n: socialInvites.length, one: "LinkedIn invite" }}
@@ -677,7 +677,7 @@ export default function TasksV2() {
                 <label htmlFor="queue-related" className="text-muted-foreground">Related</label>
                 <select
                   id="queue-related"
-                  className="rounded border bg-background px-2 py-1"
+                  className="rounded-md border bg-background px-2 py-1"
                   value={relTypeFilter}
                   onChange={(e) => setRelTypeFilter(e.target.value)}
                 >
@@ -689,7 +689,7 @@ export default function TasksV2() {
                 <label htmlFor="queue-assignee" className="text-muted-foreground">Assignee</label>
                 <select
                   id="queue-assignee"
-                  className="rounded border bg-background px-2 py-1"
+                  className="rounded-md border bg-background px-2 py-1"
                   value={assigneeFilter}
                   onChange={(e) => setAssigneeFilter(e.target.value)}
                 >

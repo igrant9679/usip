@@ -79,18 +79,18 @@ export function TableSourceKeyCard({ slug }: { slug: TableSourceSlug }) {
   const busy = save.isPending || validate.isPending || remove.isPending;
 
   return (
-    <div className="rounded-lg border bg-card p-4 space-y-3" data-testid={`table-source-card-${slug}`}>
+    <div className="rounded-xl border bg-card p-4 space-y-3" data-testid={`table-source-card-${slug}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-sm font-medium flex items-center gap-1.5"><ShieldCheck className="size-4 text-muted-foreground" /> Your own {vendorName} key (optional)</div>
-          <p className="text-[12px] text-muted-foreground mt-0.5">{blurb}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{blurb}</p>
         </div>
         {configured && (
           <Switch aria-label={`Use ${vendorName}`} checked={enabled} disabled={!isAdmin || setEnabled.isPending}
             onCheckedChange={(v) => setEnabled.mutate({ slug, enabled: v })} />
         )}
       </div>
-      <div className="text-[12px]">
+      <div className="text-xs">
         {configured
           ? <span>Key saved · {status === "valid" ? "verified" : status === "invalid" ? `rejected${cred?.validationError ? `: ${cred.validationError}` : ""}` : "not tested yet"}</span>
           : <span className="text-muted-foreground">No key saved.</span>}
@@ -99,7 +99,7 @@ export function TableSourceKeyCard({ slug }: { slug: TableSourceSlug }) {
         <div className="space-y-2">
           <div className="flex flex-wrap items-end gap-2">
             <div className="space-y-1">
-              <Label htmlFor={`${slug}-key`} className="text-[11.5px]">{configured ? "Replace key" : "API key"}</Label>
+              <Label htmlFor={`${slug}-key`} className="text-[11px]">{configured ? "Replace key" : "API key"}</Label>
               <Input id={`${slug}-key`} type="password" autoComplete="off" className="h-8 w-72 text-xs" value={key} onChange={(e) => setKey(e.target.value)} />
             </div>
             <Button size="sm" className="h-8" disabled={busy || !key.trim()} onClick={() => save.mutate({ slug, apiKey: key.trim() })}>
@@ -116,7 +116,7 @@ export function TableSourceKeyCard({ slug }: { slug: TableSourceSlug }) {
           {configured && (
             <div className="flex flex-wrap items-end gap-2">
               <div className="space-y-1">
-                <Label htmlFor={`${slug}-monthly`} className="text-[11.5px]">Monthly allowance ({unit})</Label>
+                <Label htmlFor={`${slug}-monthly`} className="text-[11px]">Monthly allowance ({unit})</Label>
                 <Input id={`${slug}-monthly`} type="number" min={1} className="h-8 w-32 text-xs" placeholder={defaultMonthly.toLocaleString("en-US")}
                   value={shownMonthly} onChange={(e) => setMonthly(e.target.value)} />
               </div>

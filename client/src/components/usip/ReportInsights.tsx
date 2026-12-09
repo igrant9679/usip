@@ -11,7 +11,7 @@ export function ReportInsights({ result, viz, accent }: { result: any; viz: stri
   const Tile = ({ label, value }: { label: string; value: string | number }) => (
     <div className="rounded-lg border bg-card px-3 py-2 shadow-sm" style={{ borderLeft: `3px solid ${accent}` }}>
       <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="text-[17px] font-semibold tabular-nums" style={{ color: accent }}>{value}</div>
+      <div className="text-lg font-semibold tabular-nums" style={{ color: accent }}>{value}</div>
     </div>
   );
   const fmtN = (n: number) => (Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 1 }));
@@ -59,7 +59,7 @@ export function ReportInsights({ result, viz, accent }: { result: any; viz: stri
     <div className="space-y-3 border-b border-border/70 px-4 py-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{tiles}</div>
       {dateCol && (
-        <p className="text-[11.5px] text-muted-foreground">To chart this over time, group by {dateCol.label.toLowerCase()} by day, week or month.</p>
+        <p className="text-[11px] text-muted-foreground">To chart this over time, group by {dateCol.label.toLowerCase()} by day, week or month.</p>
       )}
     </div>
   );

@@ -216,7 +216,7 @@ export function BatchPhotoUpload({ open, onClose }: { open: boolean; onClose: ()
         )}
 
         {duplicateTarget && (
-          <p className="text-[12px] text-amber-600">Two photos target the same prospect — only the last will stick.</p>
+          <p className="text-xs text-amber-600">Two photos target the same prospect — only the last will stick.</p>
         )}
 
         <DialogFooter className="gap-2 sm:gap-2">

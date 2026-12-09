@@ -149,18 +149,18 @@ export function ElsieAssistPane() {
                   <X className="size-3.5" />
                 </button>
               </div>
-              <p className="text-[12px] text-muted-foreground mt-1">{s.why}</p>
+              <p className="text-xs text-muted-foreground mt-1">{s.why}</p>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2.5">
                 <button
                   type="button" onClick={() => act(s)}
-                  className="px-3 py-1.5 text-[12px] font-medium text-white bg-violet-600 hover:bg-violet-700 rounded-lg"
+                  className="px-3 py-1.5 text-xs font-medium text-white bg-violet-600 hover:bg-violet-700 rounded-lg"
                 >
                   {s.action.label}
                 </button>
                 <button
                   type="button" disabled={setPrefs.isPending}
                   onClick={() => setPrefs.mutate({ mute: s.kind }, { onSuccess: () => toast.success(`I will stop suggesting ${ASSIST_KINDS[s.kind]}.`) })}
-                  className="px-1 py-1.5 text-[12px] text-muted-foreground hover:text-foreground"
+                  className="px-1 py-1.5 text-xs text-muted-foreground hover:text-foreground"
                   title={`Stop suggesting ${ASSIST_KINDS[s.kind]}`}
                 >
                   Not useful
@@ -171,7 +171,7 @@ export function ElsieAssistPane() {
         )}
 
         {muted.length > 0 && (
-          <div className="text-[12px] text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             <p className="font-medium text-foreground/80">You asked me to stop suggesting:</p>
             <ul className="mt-1 space-y-0.5">
               {muted.map((k) => (
@@ -193,7 +193,7 @@ export function ElsieAssistPane() {
         <div ref={assistPaneStore.setTourSlot} data-elsie-tour-slot className="empty:hidden" />
         <button
           type="button" onClick={() => assistantStore.open()}
-          className="w-full px-3 py-1.5 text-[12px] font-medium rounded-lg border hover:bg-muted"
+          className="w-full px-3 py-1.5 text-xs font-medium rounded-lg border hover:bg-muted"
         >
           Ask {ELSIE_NAME}
         </button>
@@ -219,7 +219,7 @@ export function ElsieAssistPane() {
           >
             <input
               aria-label="AI wording passes per day" inputMode="numeric" value={capDraft} onChange={(e) => setCapDraft(e.target.value)}
-              className="h-7 w-20 rounded-md border bg-background px-2 text-[12px]"
+              className="h-7 w-20 rounded-md border bg-background px-2 text-xs"
             />
             <span className="text-[11px] text-muted-foreground">a day (0 = off)</span>
             <button type="submit" disabled={setCap.isPending} className="ml-auto px-2 py-1 text-[11px] font-medium rounded-md bg-violet-600 text-white disabled:opacity-60">Save</button>

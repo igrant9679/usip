@@ -314,14 +314,14 @@ function HeatmapWidget({ data }: { data: any }) {
 
   return (
     <div className="overflow-x-auto">
-      <div className="text-[9px] text-muted-foreground mb-1 flex gap-0.5 pl-6">
+      <div className="text-[10px] text-muted-foreground mb-1 flex gap-0.5 pl-6">
         {hours.filter((h) => h % 4 === 0).map((h) => (
           <span key={h} className="w-4 text-center">{h}h</span>
         ))}
       </div>
       {days.map((day) => (
         <div key={day} className="flex items-center gap-0.5 mb-0.5">
-          <span className="text-[9px] text-muted-foreground w-6 shrink-0">{day}</span>
+          <span className="text-[10px] text-muted-foreground w-6 shrink-0">{day}</span>
           {hours.map((h) => {
             const count = lookup.get(`${day}-${h}`) ?? 0;
             const intensity = count / maxCount;

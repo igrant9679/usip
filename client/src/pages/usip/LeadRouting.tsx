@@ -215,7 +215,7 @@ function RuleEditor({ rule, position, members, onClose, onSaved }: { rule: Rule 
           </div>
 
           <div className="space-y-1"><Label>Strategy</Label>
-            <select aria-label="Strategy" className="w-full h-9 border rounded bg-background px-2 text-sm" value={draft.strategy} onChange={(e) => setDraft({ ...draft, strategy: e.target.value as any })}>
+            <select aria-label="Strategy" className="w-full h-9 border rounded-md bg-background px-2 text-sm" value={draft.strategy} onChange={(e) => setDraft({ ...draft, strategy: e.target.value as any })}>
               <option value="round_robin">Round robin (cycle through targets)</option>
               <option value="direct">Direct (always assign to the first target)</option>
               <option value="geography">Geography (the owner of the matching territory rule by country or state, else the first target)</option>
@@ -339,7 +339,7 @@ function TestLeadDialog({ open, onOpenChange, members }: { open: boolean; onOpen
         {mode === "saved" ? (
           <div className="flex gap-2 flex-wrap">
             <Input aria-label="Search leads" placeholder="Search leads…" className="h-9 w-48" value={search} onChange={(e) => setSearch(e.target.value)} />
-            <select aria-label="Lead" className="h-9 rounded border bg-background px-2 text-sm flex-1 min-w-[12rem]" value={leadId ?? ""} onChange={(e) => { setLeadId(Number(e.target.value) || null); setResult(null); }}>
+            <select aria-label="Lead" className="h-9 rounded-md border bg-background px-2 text-sm flex-1 min-w-[12rem]" value={leadId ?? ""} onChange={(e) => { setLeadId(Number(e.target.value) || null); setResult(null); }}>
               <option value="">{leadList && leadList.length === 0 ? "No leads match" : "Select a lead…"}</option>
               {(leadList ?? []).map((l) => <option key={l.id} value={l.id}>{l.firstName} {l.lastName}{l.company ? ` — ${l.company}` : ""}</option>)}
             </select>
@@ -408,7 +408,7 @@ function ConditionGroup({ label, conds, onChange, empty }: { label: string; cond
         const ops = ROUTING_OPS[type];
         return (
           <div key={i} className="grid grid-cols-12 gap-2 items-center">
-            <select aria-label="Field" className="col-span-4 h-8 border rounded bg-background px-2 text-sm" value={c.field} onChange={(e) => {
+            <select aria-label="Field" className="col-span-4 h-8 border rounded-md bg-background px-2 text-sm" value={c.field} onChange={(e) => {
               const field = e.target.value;
               const nextOps = ROUTING_OPS[routingFieldType(field)];
               // Keep the operator when the new field takes it, else its first one.
@@ -416,7 +416,7 @@ function ConditionGroup({ label, conds, onChange, empty }: { label: string; cond
             }}>
               {ROUTING_FIELDS.map((f) => <option key={f.v} value={f.v}>{f.l}</option>)}
             </select>
-            <select aria-label="Operator" className="col-span-3 h-8 border rounded bg-background px-2 text-sm" value={c.op} onChange={(e) => update(i, { ...c, op: e.target.value })}>
+            <select aria-label="Operator" className="col-span-3 h-8 border rounded-md bg-background px-2 text-sm" value={c.op} onChange={(e) => update(i, { ...c, op: e.target.value })}>
               {!ops.some((o) => o.v === c.op) && <option value={c.op}>{c.op}</option>}
               {ops.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
             </select>

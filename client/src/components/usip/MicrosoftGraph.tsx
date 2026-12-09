@@ -158,7 +158,7 @@ function OneDrivePicker({
         </DialogHeader>
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           {stack.length > 1 && (
-            <button aria-label="Back" type="button" className="p-1 rounded hover:bg-muted"
+            <button aria-label="Back" type="button" className="p-1 rounded-md hover:bg-muted"
               onClick={() => setStack((s) => s.slice(0, -1))}>
               <ChevronLeft className="size-3.5" />
             </button>
@@ -255,7 +255,7 @@ export function RecordFiles({
   if (onlyWhenConnected && !connected) return null;
 
   return (
-    <div className="rounded-lg border bg-card p-3 space-y-2.5">
+    <div className="rounded-xl border bg-card p-3 space-y-2.5">
       <div className="flex items-center gap-2">
         <Cloud className="size-4 text-sky-600" />
         <span className="text-sm font-medium">Files (OneDrive)</span>
@@ -306,7 +306,7 @@ export function RecordFiles({
               </a>
             )}
             <button type="button" title="Unlink (keeps the file in OneDrive)"
-              className="p-1 rounded hover:bg-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+              className="p-1 rounded-md hover:bg-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
               onClick={() => confirmAction({
                 title: `Unlink "${f.name}"?`,
                 consequence: { kind: "reversible", undo: "the file stays in OneDrive, so it can be linked again" },

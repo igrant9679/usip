@@ -121,7 +121,7 @@ export function EnrichmentJobDrawer({ open, onOpenChange }: {
                   className="h-8 text-sm"
                 />
               </div>
-              <div className="rounded-lg border bg-card p-3 text-xs">
+              <div className="rounded-xl border bg-card p-3 text-xs">
                 <div className="mb-2 font-medium">Workflow summary</div>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-muted-foreground">
                   <dt>Enrich</dt><dd className="text-foreground">{labelFor("object", cfg.objectType) ?? "—"}</dd>

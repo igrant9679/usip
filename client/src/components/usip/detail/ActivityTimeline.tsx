@@ -210,7 +210,7 @@ export function ActivityTimeline({
 
   if (activities.length === 0) {
     return (
-      <p className={`text-[12px] text-muted-foreground py-4 text-center ${className}`}>
+      <p className={`text-xs text-muted-foreground py-4 text-center ${className}`}>
         {emptyMessage}
       </p>
     );
@@ -261,7 +261,7 @@ export function ActivityTimeline({
                     </div>
                   )}
                   {a.notes && (
-                    <div className="text-[12px] text-foreground/80 mt-1 whitespace-pre-wrap line-clamp-3">
+                    <div className="text-xs text-foreground/80 mt-1 whitespace-pre-wrap line-clamp-3">
                       {a.notes}
                     </div>
                   )}

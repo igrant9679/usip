@@ -320,7 +320,7 @@ export function SequenceEnrollDialog({ sequenceId, open, onClose, onEnrolled }: 
                         <div className="font-medium truncate flex items-center gap-1.5">
                           {p.firstName} {p.lastName}
                           {status === "needs_review" && (
-                            <span className="text-[9px] px-1 py-0 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                            <span className="text-[10px] px-1 py-0 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
                               needs review
                             </span>
                           )}

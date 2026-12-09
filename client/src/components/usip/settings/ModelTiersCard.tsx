@@ -76,7 +76,7 @@ export function ModelTiersCard({ isAdmin }: { isAdmin: boolean }) {
         <div className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary"><Layers className="size-4" /></div>
         <div className="min-w-0">
           <h3 className="text-sm font-semibold">Model tiers</h3>
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Use a cheaper model for simple work and a stronger one where it matters. Set a model for each tier, then choose
             which tier each kind of work runs on. A tier left blank uses the default provider's model above, so nothing
             changes until you set one.
@@ -99,7 +99,7 @@ export function ModelTiersCard({ isAdmin }: { isAdmin: boolean }) {
                 <div key={tier} className="px-3 py-3 space-y-2">
                   <div className="flex items-baseline gap-2 flex-wrap">
                     <span className="text-sm font-medium">{AI_TIER_LABEL[tier]}</span>
-                    <span className="text-[12px] text-muted-foreground">{AI_TIER_HINT[tier]}</span>
+                    <span className="text-xs text-muted-foreground">{AI_TIER_HINT[tier]}</span>
                   </div>
                   {isAdmin ? (
                     <div className="flex items-center gap-2 flex-wrap">
@@ -152,7 +152,7 @@ export function ModelTiersCard({ isAdmin }: { isAdmin: boolean }) {
                     </div>
                   )}
                   {noKey && (
-                    <p className="text-[12px] text-amber-700">
+                    <p className="text-xs text-amber-700">
                       This workspace has no {PROVIDER_NAME[saved.provider]} key, so this tier is using the default model. Add the key above or pick another provider.
                     </p>
                   )}
@@ -163,7 +163,7 @@ export function ModelTiersCard({ isAdmin }: { isAdmin: boolean }) {
 
           <div>
             <h4 className="text-xs font-semibold mb-1">Which tier each kind of work uses</h4>
-            <p className="text-[12px] text-muted-foreground mb-2">
+            <p className="text-xs text-muted-foreground mb-2">
               {anySet
                 ? "A change here applies to the next AI call of that kind."
                 : "These take effect once at least one tier above has a model."}
@@ -177,7 +177,7 @@ export function ModelTiersCard({ isAdmin }: { isAdmin: boolean }) {
                   <div key={task} className="px-3 py-2 flex items-center gap-3 flex-wrap">
                     <div className="flex-1 min-w-56">
                       <div className="text-xs font-medium">{info.label}</div>
-                      <div className="text-[12px] text-muted-foreground">{info.detail}</div>
+                      <div className="text-xs text-muted-foreground">{info.detail}</div>
                       <div className="text-[11px] text-muted-foreground mt-0.5">Runs on <span className="font-mono">{modelOf(tier)}</span></div>
                     </div>
                     {isAdmin ? (

@@ -18,7 +18,7 @@ export function SequenceReviewBanner({ sequenceId, className }: { sequenceId: nu
   const review = d.review > 0 ? `${d.review} draft${d.review === 1 ? "" : "s"} awaiting review` : null;
   const approved = d.approved > 0 ? `${d.approved} approved, not sent yet` : null;
   return (
-    <div role="status" className={cn("flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200", className)}>
+    <div role="status" className={cn("flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200", className)}>
       <Inbox className="size-3.5 shrink-0" />
       <span className="font-medium">{[review, approved].filter(Boolean).join(" · ")}</span>
       <Link href={d.href} className="underline underline-offset-2 font-medium">Review them</Link>

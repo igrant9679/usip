@@ -78,7 +78,7 @@ describe("the row: title and actions on one line, then tabs", () => {
     expect(row).toContain('PAGE_TITLE_ROW = "flex flex-wrap lg:flex-nowrap items-center');
     // The description takes the slack and truncates; the actions never shrink.
     expect(row).toContain('<div className="flex-1 min-w-0 flex items-center gap-1.5 group/desc">');
-    expect(row).toContain('<p className="hidden lg:block min-w-0 truncate text-[12px] text-muted-foreground"');
+    expect(row).toContain('<p className="hidden lg:block min-w-0 truncate text-xs text-muted-foreground"');
     expect(row).toContain("lg:shrink-0\" data-page-actions>");
   });
 

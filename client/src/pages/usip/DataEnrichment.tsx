@@ -75,7 +75,7 @@ function CreditsCard() {
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className="text-right">
         <span className="text-sm font-medium tabular-nums">{value}</span>
-        {sub && <span className="block text-[10.5px] text-muted-foreground">{sub}</span>}
+        {sub && <span className="block text-[11px] text-muted-foreground">{sub}</span>}
       </span>
     </div>
   );
@@ -83,7 +83,7 @@ function CreditsCard() {
     <div className="rounded-xl border bg-card shadow-sm p-4 flex flex-col">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold inline-flex items-center gap-1.5"><CreditCard className="size-4 text-muted-foreground" aria-hidden="true" /> Credits</h3>
-        <span className="text-[10.5px] text-muted-foreground">Verification & lookups</span>
+        <span className="text-[11px] text-muted-foreground">Verification & lookups</span>
       </div>
       <div className="mt-3 flex-1">
         {q.isLoading ? <div className="text-xs text-muted-foreground py-4">Loading credits…</div>
@@ -106,7 +106,7 @@ function CreditsCard() {
             </>
           )}
       </div>
-      <p className="mt-2 text-[10.5px] text-muted-foreground">What each has cost is in the cost report, Settings → Billing and credits.</p>
+      <p className="mt-2 text-[11px] text-muted-foreground">What each has cost is in the cost report, Settings → Billing and credits.</p>
     </div>
   );
 }
@@ -128,7 +128,7 @@ function Donut({ pct, color, sub }: { pct: number; color: string; sub?: string }
 
 function LegendDot({ color, label }: { color: string; label: string }) {
   return (
-    <div className="flex items-center gap-2 text-[12px]">
+    <div className="flex items-center gap-2 text-xs">
       <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
       <span className="text-muted-foreground">{label}</span>
     </div>
@@ -216,7 +216,7 @@ export default function DataEnrichment() {
   const stat = (icon: any, label: string, value: string, hint?: string) => {
     const Icon = icon;
     return (
-      <div className="rounded-lg border bg-card p-3 shadow-sm min-w-0" style={{ borderLeft: `3px solid ${accent}`, backgroundImage: `linear-gradient(135deg, ${accent}14 0%, transparent 70%)` }}>
+      <div className="rounded-xl border bg-card p-3 shadow-sm min-w-0" style={{ borderLeft: `3px solid ${accent}`, backgroundImage: `linear-gradient(135deg, ${accent}14 0%, transparent 70%)` }}>
         <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-muted-foreground"><Icon className="size-3.5" /> {label}</div>
         <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color: accent }}>{value}</div>
         {hint && <div className="text-[11px] text-muted-foreground">{hint}</div>}
@@ -254,7 +254,7 @@ export default function DataEnrichment() {
               className={cn("relative px-3 py-2 text-[13px] whitespace-nowrap transition-colors", tab === t ? "font-semibold" : "text-muted-foreground hover:text-foreground")}
               style={tab === t ? { color: accent } : undefined}
             >
-              <span className="inline-flex items-center gap-1.5">{t}{t === "Job change alerts" && pendingMoves > 0 && <span className="text-[9px] font-semibold px-1 py-0.5 rounded-full text-white tabular-nums" style={{ backgroundColor: accent }}>{pendingMoves}</span>}</span>
+              <span className="inline-flex items-center gap-1.5">{t}{t === "Job change alerts" && pendingMoves > 0 && <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full text-white tabular-nums" style={{ backgroundColor: accent }}>{pendingMoves}</span>}</span>
               {tab === t && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full" style={{ backgroundColor: accent }} />}
             </button>
           ))}
@@ -367,7 +367,7 @@ export default function DataEnrichment() {
                     <RefreshCw className="size-4" style={{ color: accent }} />
                     <h3 className="text-sm font-semibold">Auto re-engage on job changes</h3>
                   </div>
-                  <p className="text-[12px] text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     When a saved prospect changes companies, Velocity turns it into a booked-meeting opportunity.
                     <b> Off</b> = alerts only · <b>Approve</b> = draft a re-engagement task · <b>Auto</b> = create it live.
                   </p>
@@ -422,11 +422,11 @@ export default function DataEnrichment() {
                           <div className="flex items-center gap-2">
                             <span className="text-[13px] font-semibold truncate">{jc.name}</span>
                             {jc.title && <span className="text-[11px] text-muted-foreground truncate">· {jc.title}</span>}
-                            <span className="text-[9px] font-medium px-1 py-0.5 rounded" style={{ backgroundColor: `${accent}1f`, color: accent }}>
+                            <span className="text-[10px] font-medium px-1 py-0.5 rounded" style={{ backgroundColor: `${accent}1f`, color: accent }}>
                               {isCompany ? "Company" : "Title"} change
                             </span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground mt-0.5 min-w-0">
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5 min-w-0">
                             <span className="truncate line-through decoration-muted-foreground/50">{jc.oldValue || "—"}</span>
                             <ArrowRight className="size-3 shrink-0" />
                             <span className="truncate font-medium text-foreground">{jc.newValue || "—"}</span>
@@ -496,12 +496,12 @@ function FormEnrichmentTab() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-sm font-semibold">Form enrichment</h2>
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Web-form leads are auto-bridged to an account + prospect on submission — enrichment and scoring pick them up from there.
           </p>
         </div>
         {unbridged.length > 0 && (
-          <span className="text-[12px] text-muted-foreground">{unbridged.length} not bridged</span>
+          <span className="text-xs text-muted-foreground">{unbridged.length} not bridged</span>
         )}
       </div>
       <div className="rounded-lg border bg-card divide-y">
@@ -509,10 +509,10 @@ function FormEnrichmentTab() {
           <div key={r.leadId} className="px-4 py-2 flex items-center gap-3 text-[13px]">
             <div className="min-w-0 flex-1">
               <div className="font-medium truncate">{r.name || r.email || `Lead #${r.leadId}`}</div>
-              <div className="text-[12px] text-muted-foreground truncate">{[r.email, r.company].filter(Boolean).join(" · ") || "—"}</div>
+              <div className="text-xs text-muted-foreground truncate">{[r.email, r.company].filter(Boolean).join(" · ") || "—"}</div>
             </div>
             {r.bridged ? (
-              <a href={`/prospects/${r.prospectId}`} className="text-[12px] text-sky-600 hover:underline shrink-0">
+              <a href={`/prospects/${r.prospectId}`} className="text-xs text-sky-600 hover:underline shrink-0">
                 Prospect #{r.prospectId}
               </a>
             ) : (

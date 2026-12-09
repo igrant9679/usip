@@ -1261,7 +1261,7 @@ function PlacesBudgetSection({ isAdmin }: { isAdmin: boolean }) {
     >
       <div className="space-y-4">
         {/* Live meter */}
-        <div className="rounded-md border bg-card p-3">
+        <div className="rounded-xl border bg-card p-3">
           <div className="flex items-center justify-between text-sm mb-2">
             <span className="text-muted-foreground">This month</span>
             <span className="font-medium tabular-nums">

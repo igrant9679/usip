@@ -682,7 +682,7 @@ export default function Team() {
                           <td className="px-3 py-2">
                             {editable ? (
                               <select aria-label="Role"
-                                className="text-xs border rounded px-1.5 py-1 bg-background"
+                                className="text-xs border rounded-md px-1.5 py-1 bg-background"
                                 value={m.role}
                                 onChange={(e) => {
                                   // Confirmed first (audit 2026-10-20, G13/G47): a role is
@@ -913,7 +913,7 @@ export default function Team() {
       {activeTab === "login_history" && (
         <div className="p-4 md:p-5 space-y-4">
           {/* Filter bar */}
-          <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+          <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
             <div className="space-y-1">
               <label className="text-xs font-medium text-muted-foreground">Member</label>
               <div className="flex items-center gap-1">
@@ -1237,7 +1237,7 @@ export default function Team() {
                           <button
                             key={r}
                             type="button"
-                            className="text-[10px] px-2 py-0.5 rounded border border-border hover:bg-muted transition-colors font-medium"
+                            className="text-[10px] px-2 py-0.5 rounded-md border border-border hover:bg-muted transition-colors font-medium"
                             onClick={() => applyRoleTemplate(r)}
                             title={`Apply ${r} permission preset`}
                           >

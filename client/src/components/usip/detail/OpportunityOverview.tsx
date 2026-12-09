@@ -88,7 +88,7 @@ function WinProbBar({ prob }: { prob: number }) {
       <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
         <div className="h-full rounded-full transition-all" style={{ width: `${prob}%`, backgroundColor: color }} />
       </div>
-      <span className="text-[12px] font-medium" style={{ color }}>{prob}%</span>
+      <span className="text-xs font-medium" style={{ color }}>{prob}%</span>
     </div>
   );
 }
@@ -136,7 +136,7 @@ export function OpportunityOverview({
               <button
                 type="button"
                 onClick={() => onAccountClick?.(account.id)}
-                className="inline-flex items-center gap-1 text-[12px] text-primary hover:underline mt-0.5"
+                className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-0.5"
               >
                 <Building2 className="size-3" />
                 {account.name}

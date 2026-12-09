@@ -723,7 +723,7 @@ export default function Proposals() {
           { label: "Pending Review", value: counts.pending, color: "text-amber-600" },
           { label: "Drafts", value: counts.drafts, color: "text-slate-600" },
         ].map((s) => (
-          <div key={s.label} className="bg-card rounded-lg border border-border p-3 text-center">
+          <div key={s.label} className="bg-card rounded-xl border border-border p-3 text-center">
             <div className={cn("text-2xl font-bold", s.color)}>{s.value}</div>
             <div className="text-xs text-muted-foreground mt-0.5">{s.label}</div>
           </div>

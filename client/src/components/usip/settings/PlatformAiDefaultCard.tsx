@@ -51,7 +51,7 @@ export function PlatformAiDefaultCard() {
         <div className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary"><Globe className="size-4" /></div>
         <div className="min-w-0">
           <h3 className="text-sm font-semibold">Platform default provider (platform owner)</h3>
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             The AI provider for every workspace that has not picked one and has no AI key of its own. A workspace&apos;s own
             choice or own key always comes first. Not set: the server&apos;s AI_DEFAULT_PROVIDER{q.data.envDefaultProvider ? ` (${q.data.envDefaultProvider})` : ""}, then Anthropic first, as before.
             Shared-key use counts against each workspace&apos;s monthly AI budget like any other.
@@ -86,7 +86,7 @@ export function PlatformAiDefaultCard() {
         )}
       </div>
       {!keys.openrouter && (
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           No shared OpenRouter key yet: set OPENROUTER_API_KEY on Railway, and OpenRouter becomes available to every workspace
           that picks it, and as a choice here.
         </p>

@@ -39,7 +39,7 @@ export function DrawerTimeline({ rows, onDelete }: { rows: ActivityRow[]; onDele
       {rows.map((a) => {
         const v = activityView(a);
         return (
-          <div key={a.id} className="border rounded-md p-3 bg-card group">
+          <div key={a.id} className="border rounded-xl p-3 bg-card group">
             <div className="flex items-center gap-2 text-xs">
               {v.kind === "call" && <Phone className="size-3 text-primary" />}
               {v.kind === "meeting" && <Calendar className="size-3 text-blue-600" />}

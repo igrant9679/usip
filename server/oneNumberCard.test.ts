@@ -42,7 +42,7 @@ describe("the one number card", () => {
     expect(card).toContain('truncate" title={label}>{label}</div>');
     expect(card).toContain('hintWrap ? "leading-snug" : "truncate"');
     // The card is its own container, so the figure grows with the card, not the window.
-    expect(card).toContain('"@container rounded-lg border bg-card min-w-0 overflow-hidden"');
+    expect(card).toContain('"@container rounded-xl border bg-card min-w-0 overflow-hidden"');
   });
 });
 

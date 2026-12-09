@@ -150,7 +150,7 @@ export function RowEnrichAction({ prospectId, className, label }: { prospectId: 
       )}
     >
       {running ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-      {label ? <span className="text-[9px] font-medium leading-none whitespace-nowrap">{label}</span> : null}
+      {label ? <span className="text-[10px] font-medium leading-none whitespace-nowrap">{label}</span> : null}
     </button>
   );
 }
@@ -284,7 +284,7 @@ export function LinkedInUpdateIndicator({
           {summary.changes.map((c) => (
             <div key={c.id} className="px-3 py-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-medium">{c.label}</span>
+                <span className="text-xs font-medium">{c.label}</span>
                 <span className="text-[10px] text-muted-foreground shrink-0">{fmtDate(c.detected_at)}</span>
               </div>
               {(c.old_value || c.new_value) && c.change_type !== "profile_unavailable" && (
@@ -320,7 +320,7 @@ function AcknowledgeButton({ prospectId, onDone }: { prospectId: number; onDone?
     <Button
       variant="ghost"
       size="sm"
-      className="h-7 w-full justify-center gap-1.5 text-[12px]"
+      className="h-7 w-full justify-center gap-1.5 text-xs"
       disabled={ack.isPending}
       onClick={() => ack.mutate({ prospectId })}
     >
@@ -346,14 +346,14 @@ export function LinkedInEnrichmentSummaryCard({ prospectId }: { prospectId: numb
   if (!e) return null;
 
   return (
-    <div className="rounded-lg border bg-card/50 p-3 space-y-2">
+    <div className="rounded-xl border bg-card/50 p-3 space-y-2">
       <div className="flex items-center justify-between">
-        <div className="text-[12px] font-semibold inline-flex items-center gap-1.5">
+        <div className="text-xs font-semibold inline-flex items-center gap-1.5">
           <Link2 className="size-3.5 text-sky-600" /> LinkedIn
         </div>
         <StatusBadge status={e.linkedinDataStatus} matchStatus={e.linkedinMatchStatus} />
       </div>
-      <dl className="grid grid-cols-3 gap-x-2 gap-y-1 text-[12px]">
+      <dl className="grid grid-cols-3 gap-x-2 gap-y-1 text-xs">
         <CardRow label="Title" value={e.currentTitle ?? e.linkedinHeadline} />
         <CardRow label="Company" value={e.currentCompanyName} />
         <CardRow label="Location" value={e.linkedinLocation} />
@@ -443,7 +443,7 @@ export function LinkedInEnrichmentFullPanel({ prospectId, canRefresh = true }: {
       </div>
 
       {stale && (
-        <div className="mx-4 mt-3 flex items-start gap-2 rounded-md bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-[12px] text-amber-800 dark:text-amber-300">
+        <div className="mx-4 mt-3 flex items-start gap-2 rounded-md bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
           <AlertTriangle className="size-3.5 mt-0.5 shrink-0" />
           {e.linkedinDataStatus === "blocked_by_policy"
             ? "This profile is blocked by policy — enrichment is not displayed."
@@ -466,7 +466,7 @@ export function LinkedInEnrichmentFullPanel({ prospectId, canRefresh = true }: {
           {exp.length > 0 && (
             <div>
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Experience</div>
-              <ul className="space-y-1 text-[12px]">
+              <ul className="space-y-1 text-xs">
                 {exp.slice(0, 5).map((x, i) => (
                   <li key={i} className="truncate">{[x.title, x.company].filter(Boolean).join(" · ") || "—"}</li>
                 ))}
@@ -476,7 +476,7 @@ export function LinkedInEnrichmentFullPanel({ prospectId, canRefresh = true }: {
           {edu.length > 0 && (
             <div>
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Education</div>
-              <ul className="space-y-1 text-[12px]">
+              <ul className="space-y-1 text-xs">
                 {edu.slice(0, 5).map((x, i) => (
                   <li key={i} className="truncate">{[x.school, x.degree].filter(Boolean).join(" · ") || "—"}</li>
                 ))}
@@ -505,7 +505,7 @@ export function LinkedInEnrichmentFullPanel({ prospectId, canRefresh = true }: {
           <div className="px-4 pt-2.5 pb-1 text-[11px] uppercase tracking-wide text-muted-foreground">Change history</div>
           <div className="max-h-56 overflow-y-auto divide-y">
             {history.map((h) => (
-              <div key={h.id} className="px-4 py-1.5 text-[12px] flex items-center justify-between gap-2">
+              <div key={h.id} className="px-4 py-1.5 text-xs flex items-center justify-between gap-2">
                 <span className="truncate">
                   <span className="font-medium">{h.field_name.replace(/_/g, " ")}</span>
                   {(h.old_value || h.new_value) && (

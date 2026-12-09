@@ -396,7 +396,7 @@ export default function OpportunityDetail() {
     value: "stages",
     label: "Stage history",
     content: (
-      <div className="text-sm text-muted-foreground p-6 rounded-lg border bg-card">
+      <div className="text-sm text-muted-foreground p-6 rounded-xl border bg-card">
         No stage transitions recorded yet. Moves on the Pipeline board after this update will appear here.
       </div>
     ),

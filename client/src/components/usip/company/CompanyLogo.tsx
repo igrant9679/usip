@@ -39,7 +39,7 @@ function initials(name: string): string {
 }
 
 const SIZE: Record<string, string> = {
-  xs: "size-5 text-[9px]",
+  xs: "size-5 text-[10px]",
   sm: "size-6 text-[10px]",
   md: "size-8 text-xs",
   lg: "size-14 text-lg rounded-xl",

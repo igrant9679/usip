@@ -90,7 +90,7 @@ export function AreMessageDialog({
         ) : (
           <div className="space-y-4">
             {/* Who it went to, and from which inbox. */}
-            <div className="rounded-lg border bg-card p-3 space-y-2">
+            <div className="rounded-xl border bg-card p-3 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <ProspectAvatar image={null} name={who} size="sm" className="!size-6 !text-[10px] shrink-0" />
                 {recordHref ? (
@@ -199,7 +199,7 @@ export function AreMessageDialog({
             </div>
 
             {/* The copy that actually went out. */}
-            <div className="rounded-lg border bg-card p-3">
+            <div className="rounded-xl border bg-card p-3">
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2 flex items-center gap-1.5">
                 <AtSign className="size-3" /> The message
                 {m.variantKey ? <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">Variant {m.variantKey}</Badge> : null}
@@ -219,7 +219,7 @@ export function AreMessageDialog({
             </div>
 
             {/* What came back. */}
-            <div className="rounded-lg border bg-card p-3">
+            <div className="rounded-xl border bg-card p-3">
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">
                 What this prospect did
               </div>

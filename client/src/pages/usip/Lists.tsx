@@ -104,7 +104,7 @@ export function confirmDeleteLists(lists: Array<Pick<RecordList, "id" | "name">>
 export function SelectionBar({ selected, shown, deleting, onSelectAll, onClear, onDelete }: { selected: number; shown: number; deleting: boolean; onSelectAll: () => void; onClear: () => void; onDelete: () => void }) {
   if (selected === 0) return null;
   return (
-    <div className="shrink-0 border-b border-border px-4 py-1.5 flex flex-wrap items-center gap-2 bg-muted/40 text-[12px]">
+    <div className="shrink-0 border-b border-border px-4 py-1.5 flex flex-wrap items-center gap-2 bg-muted/40 text-xs">
       <span className="font-medium tabular-nums">{selected.toLocaleString()} selected</span>
       {selected < shown && <Button size="sm" variant="ghost" className="h-7" onClick={onSelectAll}>Select all {shown.toLocaleString()}</Button>}
       <Button size="sm" variant="ghost" className="h-7" onClick={onClear}>Clear</Button>
@@ -131,8 +131,8 @@ function ListRow({ l, accent, selected, onSelect, onOpen, onRename, onDelete }: 
         <div className="text-[13px] font-medium truncate">{l.name}</div>
         {l.description ? <div className="text-[11px] text-muted-foreground truncate">{l.description}</div> : null}
       </div>
-      <div className="shrink-0 text-[12px] text-muted-foreground tabular-nums w-20 text-right">{(l.memberCount ?? 0).toLocaleString()} {(l.memberCount ?? 0) === 1 ? "record" : "records"}</div>
-      <div className="shrink-0 text-[12px] text-muted-foreground w-24 text-right">{fmtWhen(l.updatedAt ?? l.createdAt)}</div>
+      <div className="shrink-0 text-xs text-muted-foreground tabular-nums w-20 text-right">{(l.memberCount ?? 0).toLocaleString()} {(l.memberCount ?? 0) === 1 ? "record" : "records"}</div>
+      <div className="shrink-0 text-xs text-muted-foreground w-24 text-right">{fmtWhen(l.updatedAt ?? l.createdAt)}</div>
       <div onClick={(e) => e.stopPropagation()}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -299,7 +299,7 @@ export default function Lists() {
             <input aria-label="Search lists" value={search} onChange={(e) => setSearch(e.target.value)} className="bg-transparent outline-none flex-1 min-w-0 text-[13px]" placeholder="Search lists" />
             {search && <button type="button" aria-label="Clear search" onClick={() => setSearch("")}><X className="size-3.5 text-muted-foreground" /></button>}
           </div>
-          <select aria-label="Made by" value={owner} onChange={(e) => setOwner(e.target.value)} className="h-7 rounded-md border bg-background px-2 text-[12px]">
+          <select aria-label="Made by" value={owner} onChange={(e) => setOwner(e.target.value)} className="h-7 rounded-md border bg-background px-2 text-xs">
             <option value="">Made by anyone</option>
             <option value="me">Made by me</option>
             {teamMembers.filter((m) => m.userId !== user?.id).map((m) => <option key={m.userId} value={String(m.userId)}>Made by {m.name ?? `User ${m.userId}`}</option>)}

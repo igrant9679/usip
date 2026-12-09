@@ -40,13 +40,13 @@ export function ProspectSourceChoiceCard() {
         <Radar className="size-4 mt-0.5 shrink-0 text-violet-500" />
         <div className="flex-1 min-w-0">
           <h2 className="text-[15px] font-semibold">Prospect source</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             On your plan, new people are found through one source at a time: in Revenue Engine campaigns, Find prospects, Source search and the Search box. Choose any source below; you can change it at any time. Email lookups for people you already have are not affected.
           </p>
         </div>
       </div>
       {d.choices.length === 0 ? (
-        <p className="text-[12.5px] text-muted-foreground">No prospect source is available to this workspace yet.</p>
+        <p className="text-xs text-muted-foreground">No prospect source is available to this workspace yet.</p>
       ) : (
         <div role="radiogroup" aria-label="Prospect source" className="space-y-1.5">
           {d.choices.map((c) => {
@@ -74,7 +74,7 @@ export function ProspectSourceChoiceCard() {
                     {c.keyFrom === "own" && <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">(your own key)</span>}
                     {c.isDefault && !d.chosen && active && <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">(default)</span>}
                   </span>
-                  <span className={cn("block text-[12px]", c.hasRoom ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
+                  <span className={cn("block text-xs", c.hasRoom ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
                     {c.hasRoom ? (c.keyFrom === "own" ? "Your own key: not counted" : "Has room this month") : `No room: ${c.roomNote}`}
                   </span>
                 </span>
@@ -83,10 +83,10 @@ export function ProspectSourceChoiceCard() {
           })}
         </div>
       )}
-      {set.isPending && <div className="text-[12px] text-muted-foreground flex items-center gap-1.5"><Loader2 className="size-3.5 animate-spin" /> Saving…</div>}
-      {!isAdmin && <p className="text-[12px] text-muted-foreground">Only workspace admins can change the prospect source.</p>}
+      {set.isPending && <div className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="size-3.5 animate-spin" /> Saving…</div>}
+      {!isAdmin && <p className="text-xs text-muted-foreground">Only workspace admins can change the prospect source.</p>}
       {d.chosen && isAdmin && (
-        <button type="button" className="text-[12px] text-muted-foreground underline" onClick={() => set.mutate({ slug: null })} disabled={set.isPending}>
+        <button type="button" className="text-xs text-muted-foreground underline" onClick={() => set.mutate({ slug: null })} disabled={set.isPending}>
           Use the default (the source with the most room)
         </button>
       )}

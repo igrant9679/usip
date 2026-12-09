@@ -28,7 +28,7 @@ function Digest({ d }: { d: { emailsSent: number; prospectsDiscovered: number; r
     `${d.meetingsBooked} meeting${d.meetingsBooked === 1 ? "" : "s"} booked`,
   ];
   return (
-    <p className="text-[12px] text-muted-foreground">
+    <p className="text-xs text-muted-foreground">
       <span className="font-medium text-foreground/80">Last 24h:</span> {parts.join(" · ")}
     </p>
   );

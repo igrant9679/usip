@@ -203,7 +203,7 @@ export function ProposalPricing({ proposalId }: { proposalId: number }) {
           <ul className="space-y-2">
             {lines.map((li, i) => (
               <li key={i} className="grid grid-cols-12 gap-1.5 items-center">
-                <select aria-label={`Line ${i + 1} product`} className="col-span-3 text-xs border rounded h-9 px-2 bg-background" value={li.productId ?? ""}
+                <select aria-label={`Line ${i + 1} product`} className="col-span-3 text-xs border rounded-md h-9 px-2 bg-background" value={li.productId ?? ""}
                   onChange={(e) => {
                     const pid = e.target.value ? Number(e.target.value) : undefined;
                     const p = (products.data ?? []).find((x: any) => x.id === pid);
@@ -212,10 +212,10 @@ export function ProposalPricing({ proposalId }: { proposalId: number }) {
                   <option value="">— Custom —</option>
                   {(products.data ?? []).filter((p: any) => p.active || p.id === li.productId).map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
-                <input aria-label={`Line ${i + 1} item name`} className="col-span-3 text-sm border rounded h-9 px-2 bg-background" placeholder="Item name" value={li.name} onChange={(e) => updLine(i, { name: e.target.value })} />
-                <input aria-label={`Line ${i + 1} quantity`} type="number" min={1} className="col-span-1 text-sm border rounded h-9 px-2 bg-background" value={li.quantity} onChange={(e) => updLine(i, { quantity: Number(e.target.value) })} />
-                <input aria-label={`Line ${i + 1} unit price`} type="number" step="0.01" min={0} className="col-span-2 text-sm border rounded h-9 px-2 bg-background" value={li.unitPrice} onChange={(e) => updLine(i, { unitPrice: Number(e.target.value) })} />
-                <input aria-label={`Line ${i + 1} discount %`} type="number" min={0} max={100} className="col-span-2 text-sm border rounded h-9 px-2 bg-background" value={li.discountPct} onChange={(e) => updLine(i, { discountPct: Number(e.target.value) })} />
+                <input aria-label={`Line ${i + 1} item name`} className="col-span-3 text-sm border rounded-md h-9 px-2 bg-background" placeholder="Item name" value={li.name} onChange={(e) => updLine(i, { name: e.target.value })} />
+                <input aria-label={`Line ${i + 1} quantity`} type="number" min={1} className="col-span-1 text-sm border rounded-md h-9 px-2 bg-background" value={li.quantity} onChange={(e) => updLine(i, { quantity: Number(e.target.value) })} />
+                <input aria-label={`Line ${i + 1} unit price`} type="number" step="0.01" min={0} className="col-span-2 text-sm border rounded-md h-9 px-2 bg-background" value={li.unitPrice} onChange={(e) => updLine(i, { unitPrice: Number(e.target.value) })} />
+                <input aria-label={`Line ${i + 1} discount %`} type="number" min={0} max={100} className="col-span-2 text-sm border rounded-md h-9 px-2 bg-background" value={li.discountPct} onChange={(e) => updLine(i, { discountPct: Number(e.target.value) })} />
                 <Button aria-label={`Remove line ${i + 1}`} type="button" size="sm" variant="ghost" className="col-span-1" disabled={lines.length === 1} onClick={() => setLines((arr) => arr.filter((_, k) => k !== i))}><Trash2 className="size-3.5" /></Button>
               </li>
             ))}
@@ -227,10 +227,10 @@ export function ProposalPricing({ proposalId }: { proposalId: number }) {
             <div className="font-semibold">Total {pricingMoney(totals.totalCents / 100)}</div>
           </div>
           <label className="block text-xs font-medium">Notes (shown to the client)
-            <textarea aria-label="Pricing notes" className="mt-1 w-full rounded border bg-background p-2 text-sm" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea aria-label="Pricing notes" className="mt-1 w-full rounded-md border bg-background p-2 text-sm" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
           <label className="block text-xs font-medium">Terms (shown to the client)
-            <textarea aria-label="Pricing terms" className="mt-1 w-full rounded border bg-background p-2 text-sm" rows={2} value={terms} onChange={(e) => setTerms(e.target.value)} />
+            <textarea aria-label="Pricing terms" className="mt-1 w-full rounded-md border bg-background p-2 text-sm" rows={2} value={terms} onChange={(e) => setTerms(e.target.value)} />
           </label>
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setEditing(false)}>Cancel</Button>

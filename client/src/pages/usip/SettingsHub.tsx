@@ -431,7 +431,7 @@ export default function SettingsHub() {
             </div>
           ))}
           {filteredGroups.length === 0 && (
-            <p className="px-3 py-6 text-center text-[12px] text-muted-foreground">No settings match "{query}"</p>
+            <p className="px-3 py-6 text-center text-xs text-muted-foreground">No settings match "{query}"</p>
           )}
         </nav>
         <div className="shrink-0 border-t border-border p-3">
@@ -526,15 +526,15 @@ function SettingsOverview({ groups, onOpen }: { groups: HubGroup[]; onOpen: (it:
     <div className="p-4 md:p-6" data-settings-overview>
       <div className="max-w-6xl space-y-5">
         <div>
-          <h1 className="text-[18px] font-semibold tracking-tight">Settings</h1>
+          <h1 className="text-lg font-semibold tracking-tight">Settings</h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">Everything this workspace is set up with, in seven groups. Search on the left finds a setting by name.</p>
         </div>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {groups.map((g) => (
             <section key={g.label} aria-labelledby={`settings-group-${g.label}`} className="rounded-xl border border-border/70 bg-card p-4 space-y-2" data-settings-group={g.label}>
               <div>
-                <h2 id={`settings-group-${g.label}`} className="text-[14px] font-semibold">{g.label}</h2>
-                <p className="text-[12px] text-muted-foreground">{g.description}</p>
+                <h2 id={`settings-group-${g.label}`} className="text-sm font-semibold">{g.label}</h2>
+                <p className="text-xs text-muted-foreground">{g.description}</p>
               </div>
               <ul className="divide-y divide-border/50">
                 {g.items.map((it) => (
@@ -543,7 +543,7 @@ function SettingsOverview({ groups, onOpen }: { groups: HubGroup[]; onOpen: (it:
                       <it.icon className="size-3.5 mt-0.5 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[13px] font-medium group-hover:text-primary">{it.label}</span>
-                        {it.description ? <span className="block text-[11.5px] text-muted-foreground">{it.description}</span> : null}
+                        {it.description ? <span className="block text-[11px] text-muted-foreground">{it.description}</span> : null}
                       </span>
                       <ChevronRight className="size-3.5 mt-0.5 shrink-0 text-muted-foreground" />
                     </button>
@@ -923,7 +923,7 @@ function MfaMethodRow({
   return (
     <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-card px-4 py-3.5 shadow-sm">
       <Icon className="size-4 shrink-0 text-foreground/70" />
-      <span className="text-[14px] font-medium">{name}</span>
+      <span className="text-sm font-medium">{name}</span>
       <StatusBadge connected={connected} />
       <div className="flex-1" />
       <Button variant="outline" size="sm" onClick={onAction}>{actionLabel}</Button>
@@ -961,7 +961,7 @@ function MfaTab({ me, onEditPassword: _onEditPassword }: { me: any; onEditPasswo
                    new set on demand, which replaces the old one. */
                 <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border/70 bg-card px-4 py-3.5 shadow-sm" data-testid="backup-codes-row">
                   <ListChecks className="size-4 shrink-0 text-foreground/70" />
-                  <span className="text-[14px] font-medium">Backup codes</span>
+                  <span className="text-sm font-medium">Backup codes</span>
                   <span
                     className={cn(
                       "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium",

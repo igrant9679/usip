@@ -71,7 +71,7 @@ function Chips({ value, onChange, placeholder }: { value: string[]; onChange: (v
         </div>
       )}
       <Input aria-label={placeholder} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } }} onBlur={add} className="h-8 text-[12.5px]" />
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } }} onBlur={add} className="h-8 text-xs" />
     </div>
   );
 }
@@ -318,21 +318,21 @@ export function SourceSearchPanel() {
         <div role="radiogroup" aria-label="What to look for" className="inline-flex rounded-lg border border-border/70 bg-muted/40 p-0.5">
           {(["person", "company"] as LookupKind[]).map((k) => (
             <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => { setKind(k); setOutside(null); setPicked(new Set()); }}
-              className={cn("inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12.5px]", kind === k ? "bg-background font-medium shadow-sm" : "text-muted-foreground")}>
+              className={cn("inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs", kind === k ? "bg-background font-medium shadow-sm" : "text-muted-foreground")}>
               {k === "person" ? <User className="size-3.5" /> : <Building2 className="size-3.5" />} {k === "person" ? "Person" : "Company"}
             </button>
           ))}
         </div>
         {kind === "person" ? (
           <div className="grid w-full grid-cols-1 gap-2" data-name-lookup-person-fields>
-            <Input aria-label="First name" placeholder="First name" className="h-8 text-[12.5px]" value={first} onChange={(e) => setFirst(e.target.value)} data-name-lookup-first />
-            <Input aria-label="Middle name (optional)" placeholder="Middle name (optional)" className="h-8 text-[12.5px]" value={middle} onChange={(e) => setMiddle(e.target.value)} data-name-lookup-middle />
-            <Input aria-label="Last name" placeholder="Last name" className="h-8 text-[12.5px]" value={last} onChange={(e) => setLast(e.target.value)} data-name-lookup-last />
-            <Input aria-label="Company (optional)" placeholder="Company (optional)" className="h-8 text-[12.5px]" value={company} onChange={(e) => setCompany(e.target.value)} data-name-lookup-company />
+            <Input aria-label="First name" placeholder="First name" className="h-8 text-xs" value={first} onChange={(e) => setFirst(e.target.value)} data-name-lookup-first />
+            <Input aria-label="Middle name (optional)" placeholder="Middle name (optional)" className="h-8 text-xs" value={middle} onChange={(e) => setMiddle(e.target.value)} data-name-lookup-middle />
+            <Input aria-label="Last name" placeholder="Last name" className="h-8 text-xs" value={last} onChange={(e) => setLast(e.target.value)} data-name-lookup-last />
+            <Input aria-label="Company (optional)" placeholder="Company (optional)" className="h-8 text-xs" value={company} onChange={(e) => setCompany(e.target.value)} data-name-lookup-company />
           </div>
         ) : (
           <Input
-            aria-label="Company name or domain" className="h-8 w-full text-[12.5px]"
+            aria-label="Company name or domain" className="h-8 w-full text-xs"
             value={text} onChange={(e) => setText(e.target.value)} data-name-lookup-input
             placeholder="Company name, or its domain (acme.org)"
           />
@@ -342,11 +342,11 @@ export function SourceSearchPanel() {
         </Button>
       </form>
       {kind === "person" && middle.trim() ? (
-        <p className="text-[11.5px] text-muted-foreground" data-name-lookup-middle-note>
+        <p className="text-[11px] text-muted-foreground" data-name-lookup-middle-note>
           Records hold a first and a last name only, so the middle name rules nobody out: a match that carries it is listed first.
         </p>
       ) : null}
-      <p className="text-[11.5px] text-muted-foreground">Your own records are searched first; you are asked before your prospect sources are. A company comes back with the people who work there.</p>
+      <p className="text-[11px] text-muted-foreground">Your own records are searched first; you are asked before your prospect sources are. A company comes back with the people who work there.</p>
     </div>
   );
   /* ── end of the search by name ── */
@@ -360,7 +360,7 @@ export function SourceSearchPanel() {
 
   /** The rail's search by role, company and place: filters, batch target, Run. */
   const roleFilters = () => {
-    if (describe.isLoading) return <div className="text-[12.5px] text-muted-foreground flex items-center gap-2"><Loader2 className="size-3.5 animate-spin" /> Loading sources…</div>;
+    if (describe.isLoading) return <div className="text-xs text-muted-foreground flex items-center gap-2"><Loader2 className="size-3.5 animate-spin" /> Loading sources…</div>;
     // A failed load is not "no vendor connected" (audit 2026-10-20, P148).
     if (describe.error && !describe.data) return <QueryError what="your data sources" message={describe.error.message} onRetry={() => describe.refetch()} />;
     if (connected.length === 0) {
@@ -368,7 +368,7 @@ export function SourceSearchPanel() {
         <div className="rounded-lg border border-dashed border-border p-3 space-y-2 text-center" data-net-new-no-source>
           <ShieldCheck className="size-5 mx-auto text-muted-foreground" />
           <div className="text-[13px] font-medium">No prospect-data vendor connected yet</div>
-          <p className="text-[12px] text-muted-foreground">This search runs down your prospect sources in order and stops at your batch target. On a membership plan it searches the one source chosen on Settings → Data sources; with no source available yet, add a key of your own there. The search by name still asks LinkedIn.</p>
+          <p className="text-xs text-muted-foreground">This search runs down your prospect sources in order and stops at your batch target. On a membership plan it searches the one source chosen on Settings → Data sources; with no source available yet, add a key of your own there. The search by name still asks LinkedIn.</p>
           <Button asChild size="sm"><Link href="/v2/settings/data-sources">Open Settings → Data sources</Link></Button>
         </div>
       );
@@ -380,23 +380,23 @@ export function SourceSearchPanel() {
           const approxOnly = sources.every((s) => !s.capabilities.supportedFilters.includes(x.f));
           return (
             <div key={x.f} className="space-y-1">
-              <Label className="text-[11.5px]">{FILTER_LABELS[x.f]}{approxOnly ? " ≈" : ""}</Label>
+              <Label className="text-[11px]">{FILTER_LABELS[x.f]}{approxOnly ? " ≈" : ""}</Label>
               <Chips value={criteria[x.key] as string[]} onChange={(v) => set(x.key, v)} placeholder={x.placeholder} />
             </div>
           );
         })}
         {union.includes("headcountRange") && (
           <div className="space-y-1">
-            <Label className="text-[11.5px]">{FILTER_LABELS.headcountRange}</Label>
+            <Label className="text-[11px]">{FILTER_LABELS.headcountRange}</Label>
             <div className="flex gap-2">
-              <Input aria-label={FILTER_LABELS.headcountRange} type="number" placeholder="min" className="h-8 text-[12.5px]" value={criteria.headcountRange?.min ?? ""} onChange={(e) => setCriteria((c) => ({ ...c, headcountRange: { ...(c.headcountRange ?? {}), min: e.target.value === "" ? undefined : Number(e.target.value) } }))} />
-              <Input aria-label={FILTER_LABELS.headcountRange} type="number" placeholder="max" className="h-8 text-[12.5px]" value={criteria.headcountRange?.max ?? ""} onChange={(e) => setCriteria((c) => ({ ...c, headcountRange: { ...(c.headcountRange ?? {}), max: e.target.value === "" ? undefined : Number(e.target.value) } }))} />
+              <Input aria-label={FILTER_LABELS.headcountRange} type="number" placeholder="min" className="h-8 text-xs" value={criteria.headcountRange?.min ?? ""} onChange={(e) => setCriteria((c) => ({ ...c, headcountRange: { ...(c.headcountRange ?? {}), min: e.target.value === "" ? undefined : Number(e.target.value) } }))} />
+              <Input aria-label={FILTER_LABELS.headcountRange} type="number" placeholder="max" className="h-8 text-xs" value={criteria.headcountRange?.max ?? ""} onChange={(e) => setCriteria((c) => ({ ...c, headcountRange: { ...(c.headcountRange ?? {}), max: e.target.value === "" ? undefined : Number(e.target.value) } }))} />
             </div>
           </div>
         )}
         <div className="space-y-1">
-          <Label className="text-[11.5px]">Presence</Label>
-          <div className="flex items-center gap-4 h-8 text-[12px]">
+          <Label className="text-[11px]">Presence</Label>
+          <div className="flex items-center gap-4 h-8 text-xs">
             <label className="flex items-center gap-1.5"><Checkbox checked={criteria.hasEmail === true} onCheckedChange={(v) => setCriteria((c) => ({ ...c, hasEmail: v ? true : undefined }))} /> Has email</label>
             <label className="flex items-center gap-1.5"><Checkbox checked={criteria.hasPhone === true} onCheckedChange={(v) => setCriteria((c) => ({ ...c, hasPhone: v ? true : undefined }))} /> Has phone</label>
           </div>
@@ -405,12 +405,12 @@ export function SourceSearchPanel() {
         {/* Batch target + combined remaining, then Run */}
         <div className="space-y-2 border-t border-border/60 pt-3">
           <div className="space-y-1">
-            <Label className="text-[11.5px]">Batch target</Label>
-            <Input aria-label="Batch target" type="number" min={1} max={MAX_TARGET} value={target} onChange={(e) => setTarget(e.target.value)} className="h-8 w-28 text-[12.5px]" />
+            <Label className="text-[11px]">Batch target</Label>
+            <Input aria-label="Batch target" type="number" min={1} max={MAX_TARGET} value={target} onChange={(e) => setTarget(e.target.value)} className="h-8 w-28 text-xs" />
             {/* Said, not silently cut (P150). */}
             {typedTarget > MAX_TARGET && <div className="text-[11px] text-amber-700 dark:text-amber-400">A search takes at most {MAX_TARGET}; this one will stop at {MAX_TARGET}.</div>}
           </div>
-          <div className="text-[11.5px] text-muted-foreground">
+          <div className="text-[11px] text-muted-foreground">
             Combined remaining allowance: <span className="font-medium text-foreground tabular-nums">{combinedRemaining.sum.toLocaleString()}{combinedRemaining.uncapped ? "+" : ""}</span>
             {!combinedRemaining.uncapped && targetNum > combinedRemaining.sum && <span className="mt-0.5 flex items-center gap-1 text-amber-700 dark:text-amber-400"><AlertTriangle className="size-3.5" /> target exceeds what your sources can acquire today</span>}
           </div>
@@ -418,9 +418,9 @@ export function SourceSearchPanel() {
             onClick={() => start.mutate({ criteria, batchTarget: targetNum, sources: runSources })}>
             {start.isPending || status === "running" || status === "queued" ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} {billedPreviews.length > 0 ? "Run search (billed preview)" : "Run search (free preview)"}
           </Button>
-          {narrowing.length === 0 && <p className="text-[11.5px] text-muted-foreground">{active.length > 0 ? "Set at least one filter besides Has email / Has phone." : "Set at least one filter."}</p>}
-          {narrowing.length > 0 && runSources.length === 0 && <p className="text-[11.5px] text-muted-foreground">Pick at least one source.</p>}
-          {billedPreviews.length > 0 && <p className="text-[11.5px] text-amber-700 dark:text-amber-400">A source that bills its previews counts one record per preview row, up to {Math.min(targetNum, 100)} this run, if the sources before it leave slots open.</p>}
+          {narrowing.length === 0 && <p className="text-[11px] text-muted-foreground">{active.length > 0 ? "Set at least one filter besides Has email / Has phone." : "Set at least one filter."}</p>}
+          {narrowing.length > 0 && runSources.length === 0 && <p className="text-[11px] text-muted-foreground">Pick at least one source.</p>}
+          {billedPreviews.length > 0 && <p className="text-[11px] text-amber-700 dark:text-amber-400">A source that bills its previews counts one record per preview row, up to {Math.min(targetNum, 100)} this run, if the sources before it leave slots open.</p>}
         </div>
       </div>
     );
@@ -440,7 +440,7 @@ export function SourceSearchPanel() {
           : narrowing.length === 0 ? "set a filter" : !m ? "" : m.verdict === "full" ? "every filter honoured natively"
           : m.verdict === "approximate" ? `approximates ${m.approximated.map((f) => FILTER_LABELS[f]).join(", ")}` : `cannot filter on ${m.missing.map((f) => FILTER_LABELS[f]).join(", ")}`;
         return (
-          <div key={s.slug} title={reason} className={cn("rounded-lg border px-2.5 py-1.5 text-[11.5px] flex items-center gap-1.5", tone)}>
+          <div key={s.slug} title={reason} className={cn("rounded-lg border px-2.5 py-1.5 text-[11px] flex items-center gap-1.5", tone)}>
             {usable && (
               <Checkbox className="size-3.5" aria-label={`Use ${s.displayName} in this run`} checked={chosenSet.has(s.slug)} onCheckedChange={() => toggleSource(s.slug)} />
             )}
@@ -455,7 +455,7 @@ export function SourceSearchPanel() {
 
   /** One header for both searches: the same six columns. */
   const tableHead = (selectAll: React.ReactNode) => (
-    <thead className="text-[10.5px] uppercase tracking-wide text-muted-foreground">
+    <thead className="text-[11px] uppercase tracking-wide text-muted-foreground">
       <tr className="text-left">
         <th className="px-3 py-2 w-8">{selectAll}</th>
         <th className="px-3 py-2 font-medium">Person</th>
@@ -470,7 +470,7 @@ export function SourceSearchPanel() {
   /* The table, for a search by name: what is on file, the question, then what the sources found. */
   const nameResults = () => q && (
     <div className="rounded-xl border border-border/70 bg-card" data-net-new-results="name">
-      <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-border/60 text-[12px]">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-border/60 text-xs">
         <span className="font-medium">“{plan?.subject ?? q.text}”</span>
         {found?.data ? <span className="text-muted-foreground">From your prospect sources{found.data.searched.length ? ` · ${found.data.searched.join(", ")}` : ""}</span> : null}
         <div className="ml-auto flex items-center gap-2">
@@ -495,12 +495,12 @@ export function SourceSearchPanel() {
       </div>
 
       {kind === "person" && effective === "company" ? (
-        <p className="px-4 pt-3 text-[12px] text-muted-foreground">No source finds a person from an email address or a domain, so this looks for the company at {plan?.subject}.</p>
+        <p className="px-4 pt-3 text-xs text-muted-foreground">No source finds a person from an email address or a domain, so this looks for the company at {plan?.subject}.</p>
       ) : null}
       {records.isFetching ? (
-        <div className="px-4 py-3 flex items-center gap-2 text-[12.5px] text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Searching your records…</div>
+        <div className="px-4 py-3 flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Searching your records…</div>
       ) : null}
-      {records.isError ? <p className="px-4 py-3 text-[12.5px] text-rose-700 dark:text-rose-300">Your records could not be searched. Try again.</p> : null}
+      {records.isError ? <p className="px-4 py-3 text-xs text-rose-700 dark:text-rose-300">Your records could not be searched. Try again.</p> : null}
 
       {/* 2. Not found (or not enough): ASK before going outside. */}
       {q && records.data && !records.isFetching && plan && found?.status !== "looking" && !found?.data ? (
@@ -510,7 +510,7 @@ export function SourceSearchPanel() {
               ? <>No {effective === "person" ? "person" : "company"} in this workspace matches <span className="font-medium">“{plan.subject}”</span>. Look {effective === "person" ? "them" : "it"} up in your prospect sources?</>
               : effective === "person" ? "Not the one? Look in your prospect sources." : "Want more of the people who work there? Look in your prospect sources."}
           </p>
-          <p className="mt-0.5 text-[12px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             {effective === "person" ? "Asks LinkedIn and your prospect databases." : "Asks your prospect databases for the company and the people there."} Looking is free. Nothing is saved until you choose a row, and a row that spends credits says so first.
           </p>
           <Button size="sm" className="mt-2 gap-1.5" onClick={() => void lookUp()} data-name-lookup-go>
@@ -519,20 +519,20 @@ export function SourceSearchPanel() {
         </div>
       ) : null}
       {found?.status === "looking" ? (
-        <div className="px-4 py-3 flex items-center gap-2 text-[12.5px] text-muted-foreground" data-name-lookup-state="looking"><Loader2 className="size-3.5 animate-spin" /> Asking your prospect sources…</div>
+        <div className="px-4 py-3 flex items-center gap-2 text-xs text-muted-foreground" data-name-lookup-state="looking"><Loader2 className="size-3.5 animate-spin" /> Asking your prospect sources…</div>
       ) : null}
-      {found?.status === "failed" ? <p className="px-4 py-3 text-[12.5px] text-rose-700 dark:text-rose-300" data-name-lookup-state="failed">{found.error}</p> : null}
+      {found?.status === "failed" ? <p className="px-4 py-3 text-xs text-rose-700 dark:text-rose-300" data-name-lookup-state="failed">{found.error}</p> : null}
 
       {local.length > 0 || (found?.data && (found.data.companies.length > 0 || people.length > 0)) ? (
         <div className="overflow-x-auto">
-          <table className="w-full text-[12px]">
+          <table className="w-full text-xs">
             {tableHead(null)}
             <tbody>
               {/* 1. What is already in the workspace. */}
               {local.map((h) => (
                 <tr key={`${h.kind}-${h.id}`} className="border-t border-border/50" data-name-lookup-local>
                   <td className="px-3 py-1.5">{h.kind === "company" ? <Building2 className="size-3.5 text-muted-foreground" /> : <User className="size-3.5 text-muted-foreground" />}</td>
-                  <td className="px-3 py-1.5" colSpan={2}><div className="font-medium">{h.name}</div><div className="text-[10.5px] text-muted-foreground">{hitDetail(h)}</div></td>
+                  <td className="px-3 py-1.5" colSpan={2}><div className="font-medium">{h.name}</div><div className="text-[11px] text-muted-foreground">{hitDetail(h)}</div></td>
                   <td className="px-3 py-1.5 text-muted-foreground">—</td>
                   <td className="px-3 py-1.5"><Badge variant="outline" className="text-[10px]">your records</Badge></td>
                   <td className="px-3 py-1.5"><Button variant="outline" size="sm" className="h-7" onClick={() => navigate(h.href)}>Open</Button></td>
@@ -545,7 +545,7 @@ export function SourceSearchPanel() {
                   <tr key={c.ref} className="border-t border-border/50" data-outside-row="company">
                     <td className="px-3 py-1.5"><Building2 className="size-3.5 text-muted-foreground" /></td>
                     <td className="px-3 py-1.5 text-muted-foreground">—</td>
-                    <td className="px-3 py-1.5"><div className="font-medium">{c.name}</div><div className="text-[10.5px] text-muted-foreground">{c.typed ? "As typed, with no details yet" : outsideCompanyDetail(c)}</div></td>
+                    <td className="px-3 py-1.5"><div className="font-medium">{c.name}</div><div className="text-[11px] text-muted-foreground">{c.typed ? "As typed, with no details yet" : outsideCompanyDetail(c)}</div></td>
                     <td className="px-3 py-1.5 text-muted-foreground">—</td>
                     <td className="px-3 py-1.5 text-muted-foreground">{found?.data?.searched.join(", ") || "—"}</td>
                     <td className="px-3 py-1.5">
@@ -564,8 +564,8 @@ export function SourceSearchPanel() {
                       <Checkbox aria-label={`Select ${p.name}`} checked={picked.has(p.ref)} disabled={!!href || saving}
                         onCheckedChange={(v) => setPicked((s) => { const n = new Set(s); if (v) n.add(p.ref); else n.delete(p.ref); return n; })} />
                     </td>
-                    <td className="px-3 py-1.5"><div className="font-medium">{p.name}</div><div className="text-[10.5px] text-muted-foreground">{p.title ?? outsidePersonDetail(p)}</div></td>
-                    <td className="px-3 py-1.5"><div>{p.company ?? "—"}</div><div className="text-[10.5px] text-muted-foreground">{p.domain ?? p.location ?? ""}</div></td>
+                    <td className="px-3 py-1.5"><div className="font-medium">{p.name}</div><div className="text-[11px] text-muted-foreground">{p.title ?? outsidePersonDetail(p)}</div></td>
+                    <td className="px-3 py-1.5"><div>{p.company ?? "—"}</div><div className="text-[11px] text-muted-foreground">{p.domain ?? p.location ?? ""}</div></td>
                     <td className="px-3 py-1.5">{p.email ? <span>{p.email}</span> : p.emailHidden ? <span className="inline-flex items-center gap-1 text-muted-foreground"><EyeOff className="size-3" /> held back until saved</span> : <span className="text-muted-foreground">—</span>}</td>
                     <td className="px-3 py-1.5"><Badge variant="outline" className="text-[10px]">{p.via}</Badge></td>
                     <td className="px-3 py-1.5">
@@ -582,12 +582,12 @@ export function SourceSearchPanel() {
       ) : null}
 
       {found?.status === "done" && found.data && people.length === 0 && found.data.companies.length === 0 ? (
-        <p className="px-4 py-3 text-[12.5px] text-muted-foreground" data-name-lookup-state="none">
+        <p className="px-4 py-3 text-xs text-muted-foreground" data-name-lookup-state="none">
           Nothing came back for “{found.data.subject}”{found.data.searched.length ? ` from ${found.data.searched.join(", ")}` : ""}.
         </p>
       ) : null}
       {found?.data && found.data.notes.length > 0 ? (
-        <div className="px-4 pb-3 text-[12px] text-muted-foreground">{found.data.notes.map((n) => <p key={n} className="py-0.5">{n}</p>)}</div>
+        <div className="px-4 pb-3 text-xs text-muted-foreground">{found.data.notes.map((n) => <p key={n} className="py-0.5">{n}</p>)}</div>
       ) : null}
     </div>
   );
@@ -595,7 +595,7 @@ export function SourceSearchPanel() {
   /* The table, for a search by role, company and place. */
   const roleResults = () => runId != null && (
     <div className="rounded-xl border border-border/70 bg-card" data-net-new-results="role">
-      <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-border/60 text-[12px]">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-border/60 text-xs">
         <span className="font-medium">Search #{runId}</span>
         <Badge variant="outline" className="text-[10px]">{status}</Badge>
         {run.data && <span className="text-muted-foreground">{netNewCount} net-new of {results.length} previewed · target {run.data.run.batchTarget}</span>}
@@ -626,11 +626,11 @@ export function SourceSearchPanel() {
           </Button>
         </div>
       </div>
-      {(status === "queued" || status === "running") && <div className="px-4 py-6 text-[12.5px] text-muted-foreground flex items-center gap-2"><Loader2 className="size-3.5 animate-spin" /> {billedPreviews.length > 0 ? "Walking your sources in order. No address is bought until you promote." : "Walking your sources in order — free previews only, nothing is spent yet."}</div>}
-      {status === "complete" && results.length === 0 && <div className="px-4 py-6 text-[12.5px] text-muted-foreground">No results. Check the source strip above — a source that "cannot honour" a filter never runs; try removing the narrowest filter.</div>}
+      {(status === "queued" || status === "running") && <div className="px-4 py-6 text-xs text-muted-foreground flex items-center gap-2"><Loader2 className="size-3.5 animate-spin" /> {billedPreviews.length > 0 ? "Walking your sources in order. No address is bought until you promote." : "Walking your sources in order — free previews only, nothing is spent yet."}</div>}
+      {status === "complete" && results.length === 0 && <div className="px-4 py-6 text-xs text-muted-foreground">No results. Check the source strip above — a source that "cannot honour" a filter never runs; try removing the narrowest filter.</div>}
       {results.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full text-[12px]">
+          <table className="w-full text-xs">
             {tableHead(<Checkbox aria-label="Select all" checked={selIds.length > 0 && selIds.length === selectableRows.length} onCheckedChange={(v) => setSelected(v ? new Set(selectableRows.map((r) => r.id)) : new Set())} />)}
             <tbody>
               {results.map((r) => {
@@ -640,8 +640,8 @@ export function SourceSearchPanel() {
                 return (
                   <tr key={r.id} className={cn("border-t border-border/50", !r.isNetNew && "opacity-60")}>
                     <td className="px-3 py-1.5"><Checkbox aria-label="Select result" disabled={!selectable} checked={checked} onCheckedChange={(v) => setSelected((s) => { const n2 = new Set(s); if (v) n2.add(r.id); else n2.delete(r.id); return n2; })} /></td>
-                    <td className="px-3 py-1.5"><div className="font-medium">{[n?.firstName, n?.lastName].filter(Boolean).join(" ") || "Name comes with the lookup"}</div><div className="text-[10.5px] text-muted-foreground">{n?.jobTitle ?? "—"}</div></td>
-                    <td className="px-3 py-1.5"><div>{n?.companyName ?? "—"}</div><div className="text-[10.5px] text-muted-foreground">{n?.companyDomain ?? [n?.city, n?.stateProvince].filter(Boolean).join(", ")}</div>{n?.rawSourcePayload?.placeCheck === "outside" && <div className="text-[10.5px] text-amber-700 dark:text-amber-400">Outside the states searched: {[n?.city, n?.stateProvince].filter(Boolean).join(", ")}</div>}</td>
+                    <td className="px-3 py-1.5"><div className="font-medium">{[n?.firstName, n?.lastName].filter(Boolean).join(" ") || "Name comes with the lookup"}</div><div className="text-[11px] text-muted-foreground">{n?.jobTitle ?? "—"}</div></td>
+                    <td className="px-3 py-1.5"><div>{n?.companyName ?? "—"}</div><div className="text-[11px] text-muted-foreground">{n?.companyDomain ?? [n?.city, n?.stateProvince].filter(Boolean).join(", ")}</div>{n?.rawSourcePayload?.placeCheck === "outside" && <div className="text-[11px] text-amber-700 dark:text-amber-400">Outside the states searched: {[n?.city, n?.stateProvince].filter(Boolean).join(", ")}</div>}</td>
                     <td className="px-3 py-1.5">{r.emailIsMasked ? <span className="inline-flex items-center gap-1 text-muted-foreground"><EyeOff className="size-3" /> masked until acquired</span> : n?.email ? <span>{n.email}</span> : <span className="text-muted-foreground">— (found in enrichment)</span>}</td>
                     <td className="px-3 py-1.5"><Badge variant="outline" className="text-[10px]">{r.sourceSlug}</Badge></td>
                     <td className="px-3 py-1.5 text-[11px]">{r.promotedProspectId ? <span className="text-emerald-700 dark:text-emerald-400">promoted</span> : lookedUpEmpty(r) ? <span className="text-muted-foreground">looked up: no address you accept</span> : r.isNetNew ? <span className="text-emerald-700 dark:text-emerald-400">net-new</span> : <span className="text-muted-foreground" title={r.dedupeKey ?? ""}>already in People / a campaign</span>}{r.wasCharged ? <span className="text-muted-foreground"> · charged</span> : null}</td>
@@ -674,8 +674,8 @@ export function SourceSearchPanel() {
           <div className="min-w-0 flex-1">{sourceStrip}</div>
           {(earlierRuns.data ?? []).length > 0 && (
             <div className="space-y-1">
-              <Label className="text-[11.5px]">Earlier searches</Label>
-              <select aria-label="Open an earlier search" className="h-8 rounded-md border border-input bg-background px-2 text-[12.5px]" value={runId ?? ""}
+              <Label className="text-[11px]">Earlier searches</Label>
+              <select aria-label="Open an earlier search" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={runId ?? ""}
                 onChange={(e) => { setRunId(e.target.value ? Number(e.target.value) : null); setShown("role"); }}>
                 <option value="">Choose a search</option>
                 {(earlierRuns.data ?? []).map((r) => <option key={r.id} value={r.id}>#{r.id} · {new Date(r.createdAt).toLocaleString()} · {r.recordsReturned} previewed</option>)}
@@ -685,7 +685,7 @@ export function SourceSearchPanel() {
         </div>
         {shown === "name" ? nameResults() : roleResults()}
         {nothingYet && (
-          <div className="rounded-xl border border-dashed border-border p-8 text-center text-[12.5px] text-muted-foreground" data-net-new-empty>
+          <div className="rounded-xl border border-dashed border-border p-8 text-center text-xs text-muted-foreground" data-net-new-empty>
             Search by name for one person, or a company and the people there; or set filters and run a search by role, company and place. The results come here, in one table.
           </div>
         )}

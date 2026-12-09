@@ -171,7 +171,7 @@ export default function ChatAgents() {
                 className={`w-full text-left rounded-lg px-3 py-2 border transition-colors ${selectedId === a.id ? "border-primary bg-primary/5" : "border-transparent hover:bg-muted"}`}>
                 <div className="flex items-center gap-2">
                   <span className="text-[13px] font-medium truncate flex-1">{a.name}</span>
-                  <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-medium ${a.status === "published" ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground"}`}>{a.status}</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${a.status === "published" ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground"}`}>{a.status}</span>
                 </div>
                 <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-2">
                   <span className="inline-flex items-center gap-0.5"><MessageSquare className="size-3" /> {a.sessionCount}</span>
@@ -212,7 +212,7 @@ export default function ChatAgents() {
                     <button key={m.value} type="button" onClick={() => setField("mode", m.value)}
                       className={`text-left rounded-lg border p-3 transition-colors ${form.mode === m.value ? "border-primary bg-primary/5" : "hover:bg-muted"}`}>
                       <div className="text-[13px] font-semibold">{m.label}</div>
-                      <div className="text-[12px] text-muted-foreground mt-0.5">{m.blurb}</div>
+                      <div className="text-xs text-muted-foreground mt-0.5">{m.blurb}</div>
                     </button>
                   ))}
                 </div>
@@ -239,16 +239,16 @@ export default function ChatAgents() {
 
               {/* Share */}
               <Section title="Install" tourId="chat-install">
-                <div className="rounded-lg border bg-card p-3 flex items-center gap-2">
+                <div className="rounded-xl border bg-card p-3 flex items-center gap-2">
                   <Globe className="size-4 shrink-0" style={{ color: accent }} />
-                  <code className="text-[12px] truncate flex-1">{publicUrl}</code>
+                  <code className="text-xs truncate flex-1">{publicUrl}</code>
                   <Button variant="outline" size="sm" className="h-7 gap-1 shrink-0" onClick={() => copy(publicUrl, "url")}>
                     {copied === "url" ? <><Check className="size-3.5" /> Copied</> : <><Copy className="size-3.5" /> Copy</>}
                   </Button>
                   <Button variant="ghost" size="sm" className="h-7 gap-1 shrink-0" disabled={form.status !== "published"} onClick={() => window.open(publicUrl, "_blank")}><ExternalLink className="size-3.5" /> Open</Button>
                 </div>
                 {/* The one-click half: pages we already host for this workspace. */}
-                <div className="rounded-lg border bg-card p-3 space-y-2">
+                <div className="rounded-xl border bg-card p-3 space-y-2">
                   <div className="flex items-center justify-between gap-3">
                     <Label className="text-sm">Show on my Velocity-hosted pages</Label>
                     <Switch aria-label="Show on my Velocity-hosted pages" checked={!!form.showOnHostedPages} onCheckedChange={(v) => setField("showOnHostedPages", v)} />
@@ -283,7 +283,7 @@ export default function ChatAgents() {
                       key={m}
                       size="sm"
                       variant={form.followUpMode === m ? "default" : "outline"}
-                      className="h-8 flex-1 text-[12px]"
+                      className="h-8 flex-1 text-xs"
                       style={form.followUpMode === m ? { backgroundColor: accent } : undefined}
                       onClick={() => setField("followUpMode", m)}
                     >
@@ -305,7 +305,7 @@ export default function ChatAgents() {
                         onChange={(e) => patch("followUpDelayMin", Number(e.target.value) || 45)}
                         onBlur={() => setField("followUpDelayMin", Math.min(1440, Math.max(5, Number(form.followUpDelayMin) || 45)))}
                       />
-                      <span className="text-[12px] text-muted-foreground">minutes</span>
+                      <span className="text-xs text-muted-foreground">minutes</span>
                     </div>
                   </Field>
                 )}
@@ -397,14 +397,14 @@ export default function ChatAgents() {
                               {/* A handoff outranks the other badges: it means a
                                   person owes this visitor a reply. */}
                               {s.handoffAt && (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded-full font-medium bg-rose-100 text-rose-700">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-rose-100 text-rose-700">
                                   {s.handoffReason === "requested" ? "asked for a human" : "needs a human"}
                                 </span>
                               )}
                               {s.meetingId ? (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-700">booked</span>
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-700">booked</span>
                               ) : s.status === "qualified" ? (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded-full font-medium bg-amber-100 text-amber-700">qualified</span>
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-amber-100 text-amber-700">qualified</span>
                               ) : null}
                               <span className="text-[11px] text-muted-foreground shrink-0">{s.score}</span>
                             </div>
@@ -413,7 +413,7 @@ export default function ChatAgents() {
                           {open && (
                             <div className="px-3 pb-3 space-y-1.5 bg-muted/20">
                               {msgs.map((m, i) => (
-                                <div key={i} className="text-[12px]">
+                                <div key={i} className="text-xs">
                                   <span className="font-medium">{m.role === "visitor" ? "Visitor" : form.displayName}:</span>{" "}
                                   <span className="text-muted-foreground">
                                     {m.role === "visitor" ? m.text : renderChatInline(m.text)}
@@ -488,7 +488,7 @@ function FunnelSection() {
   return (
     <Section title="How it's doing" tourId="chat-funnel">
       {d.sessions === 0 ? (
-        <p className="text-[12px] text-muted-foreground italic">
+        <p className="text-xs text-muted-foreground italic">
           No conversations yet. Nothing here will mean anything until visitors reach the widget.
         </p>
       ) : (
@@ -557,16 +557,16 @@ function KnowledgeSection({ agentId, accent }: { agentId: number; accent: string
 
       <div className="space-y-2">
         {rows.length === 0 && !draft && (
-          <p className="text-[12px] text-muted-foreground italic">
+          <p className="text-xs text-muted-foreground italic">
             Nothing yet. Without facts the agent can only talk in generalities.
           </p>
         )}
         {rows.map((r) => (
-          <div key={r.id} className="rounded-lg border bg-card p-3 space-y-1">
+          <div key={r.id} className="rounded-xl border bg-card p-3 space-y-1">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <div className="text-[13px] font-medium">{r.title}</div>
-                <div className="text-[12px] text-muted-foreground whitespace-pre-wrap">{r.body}</div>
+                <div className="text-xs text-muted-foreground whitespace-pre-wrap">{r.body}</div>
               </div>
               <Button variant="ghost" size="sm" className="h-7 shrink-0"
                 onClick={() => setDraft({ id: r.id, title: r.title, body: r.body })}>Edit</Button>

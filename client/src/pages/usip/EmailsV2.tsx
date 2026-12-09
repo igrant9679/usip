@@ -148,7 +148,7 @@ function EmailDetail({ row, onClose }: { row: EmailFeedRow | null; onClose: () =
         </SheetHeader>
         {!row ? null : (
           <div className="mt-4 space-y-4">
-            <div className="rounded-lg border bg-card p-3">
+            <div className="rounded-xl border bg-card p-3">
               <Fact label={row.direction === "inbound" ? "From" : "To"}>
                 {row.direction === "inbound" ? (row.fromEmail ?? "—") : (row.toEmail ?? "—")}
               </Fact>
@@ -207,7 +207,7 @@ function EmailDetail({ row, onClose }: { row: EmailFeedRow | null; onClose: () =
 
             {/* Every record this email belongs to. */}
             {(row.campaignId || row.contactId || row.leadId || row.draftId || row.executionQueueId) && (
-              <div className="rounded-lg border bg-card p-3 space-y-1.5">
+              <div className="rounded-xl border bg-card p-3 space-y-1.5">
                 <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Records</div>
                 <div className="flex flex-wrap gap-1.5">
                   {row.campaignId ? (
@@ -254,7 +254,7 @@ function EmailDetail({ row, onClose }: { row: EmailFeedRow | null; onClose: () =
               <DraftEditorTools row={{ draftId: row.draftId, status: row.status, kind: row.kind }} detail={d} onChanged={onDraftChanged} />
             ) : null}
 
-            <div className="rounded-lg border bg-card p-3">
+            <div className="rounded-xl border bg-card p-3">
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Message</div>
               {detail.isLoading ? (
                 <div className="h-24 rounded bg-muted/50 animate-pulse" />
@@ -482,7 +482,7 @@ export default function EmailsV2() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium">Autonomous AI auto-send</div>
-                  <div className="text-[12px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     {/* What autoSendForAllWorkspaces does (audit 2026-10-20, O25): sequence
                         drafts still awaiting review, scored by lead score or contact
                         relationship strength; prospects have no score. */}

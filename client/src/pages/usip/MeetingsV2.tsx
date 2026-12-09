@@ -329,7 +329,7 @@ export default function MeetingsV2() {
   const StatCard = ({ label, value, tone }: { label: string; value: number; tone?: "danger" | "ai" | "good" }) => {
     const color = tone === "danger" ? "#e11d48" : tone === "ai" ? "#7c3aed" : tone === "good" ? "#059669" : accent;
     return (
-      <div className="rounded-lg border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${color}` }}>
+      <div className="rounded-xl border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${color}` }}>
         <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
         <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color }}>{value}</div>
       </div>
@@ -391,7 +391,7 @@ export default function MeetingsV2() {
             </span>
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium">{MODE_META[mode]?.label}</div>
-              <div className="text-[12px] text-muted-foreground">{MODE_META[mode]?.blurb}</div>
+              <div className="text-xs text-muted-foreground">{MODE_META[mode]?.blurb}</div>
             </div>
             {owners.length > 0 && (
               <div className="shrink-0 flex items-center gap-1.5 text-[11px] text-muted-foreground"
@@ -425,7 +425,7 @@ export default function MeetingsV2() {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium">Your booking link</div>
-                <div className="text-[12px] text-muted-foreground truncate">Share it — prospects self-book an open slot straight onto your calendar.</div>
+                <div className="text-xs text-muted-foreground truncate">Share it — prospects self-book an open slot straight onto your calendar.</div>
               </div>
               <code className="shrink-0 hidden md:block text-[11px] bg-muted rounded px-2 py-1 max-w-[280px] truncate">{bookingUrl}</code>
               <Button
@@ -512,7 +512,7 @@ export default function MeetingsV2() {
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-1.5">
-                    <Label className="text-[12px]">Move to</Label>
+                    <Label className="text-xs">Move to</Label>
                     <Select value={reassignTo} onValueChange={setReassignTo}>
                       <SelectTrigger className="h-9"><SelectValue placeholder="Choose a member" /></SelectTrigger>
                       <SelectContent>
@@ -738,7 +738,7 @@ function ProposalCard({
             {typeof m.aiConfidence === "number" && <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">{m.aiConfidence}% conf.</span>}
           </div>
           {ContactLine}
-          {m.inviteMessage && <div className="text-[12px] text-muted-foreground mt-1.5 rounded-md bg-muted/50 px-2.5 py-1.5 italic">“{m.inviteMessage}”</div>}
+          {m.inviteMessage && <div className="text-xs text-muted-foreground mt-1.5 rounded-md bg-muted/50 px-2.5 py-1.5 italic">“{m.inviteMessage}”</div>}
           {m.aiReasoning && <div className="text-[11px] text-muted-foreground mt-1">{m.aiReasoning}</div>}
           {times.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 mt-2">
@@ -799,23 +799,23 @@ function ProposalCard({
             <div className="mt-2 space-y-2 rounded-md border bg-muted/30 p-2.5">
               <div className="space-y-1">
                 <Label className="text-[11px]">Title</Label>
-                <Input aria-label="Title" value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} className="h-8 text-[12.5px]" />
+                <Input aria-label="Title" value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} className="h-8 text-xs" />
               </div>
               <div className="space-y-1">
                 <Label className="text-[11px]">Invite text</Label>
-                <Textarea aria-label="Invite text" value={draftMessage} onChange={(e) => setDraftMessage(e.target.value)} rows={4} className="text-[12.5px]" />
-                <div className="text-[10.5px] text-muted-foreground">The invite quotes the times in words. If you change a time below, change it here too.</div>
+                <Textarea aria-label="Invite text" value={draftMessage} onChange={(e) => setDraftMessage(e.target.value)} rows={4} className="text-xs" />
+                <div className="text-[11px] text-muted-foreground">The invite quotes the times in words. If you change a time below, change it here too.</div>
               </div>
               <div className="space-y-1">
                 <Label className="text-[11px]">Meeting link (optional)</Label>
-                <Input aria-label="Meeting link (optional)" value={draftLink} onChange={(e) => setDraftLink(e.target.value)} placeholder="https://zoom.us/j/… or any meeting link" className="h-8 text-[12.5px]" />
-                <div className="text-[10.5px] text-muted-foreground">Leave blank to include a Microsoft Teams link automatically. A link here is used instead, and added to the invite text.</div>
+                <Input aria-label="Meeting link (optional)" value={draftLink} onChange={(e) => setDraftLink(e.target.value)} placeholder="https://zoom.us/j/… or any meeting link" className="h-8 text-xs" />
+                <div className="text-[11px] text-muted-foreground">Leave blank to include a Microsoft Teams link automatically. A link here is used instead, and added to the invite text.</div>
               </div>
               <div className="space-y-1">
                 <Label className="text-[11px]">Offered times (your local time)</Label>
                 {draftTimes.map((v, i) => (
                   <div key={i} className="flex items-center gap-1.5">
-                    <Input aria-label={`Offered time ${i + 1}`} type="datetime-local" value={v} className="h-8 w-[220px] text-[12.5px]"
+                    <Input aria-label={`Offered time ${i + 1}`} type="datetime-local" value={v} className="h-8 w-[220px] text-xs"
                       onChange={(e) => setDraftTimes((prev) => prev.map((x, j) => (j === i ? e.target.value : x)))} />
                     <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" title="Remove this time"
                       disabled={draftTimes.length <= 1}
@@ -823,7 +823,7 @@ function ProposalCard({
                   </div>
                 ))}
                 {draftTimes.length < 5 && (
-                  <Button size="sm" variant="ghost" className="h-7 gap-1 text-[11.5px]"
+                  <Button size="sm" variant="ghost" className="h-7 gap-1 text-[11px]"
                     onClick={() => setDraftTimes((prev) => [...prev, prev[prev.length - 1] ?? ""])}><Plus className="size-3.5" /> Add a time</Button>
                 )}
               </div>
@@ -1019,7 +1019,7 @@ function AvailabilityDialog({ link }: { link: any }) {
                   type="button"
                   onClick={() => toggleDay(d.n)}
                   className={cn(
-                    "rounded-md border px-2.5 py-1 text-[12px] transition-colors",
+                    "rounded-md border px-2.5 py-1 text-xs transition-colors",
                     days.includes(d.n) ? "bg-primary text-primary-foreground border-primary" : "hover:bg-muted text-muted-foreground",
                   )}
                 >
@@ -1028,8 +1028,8 @@ function AvailabilityDialog({ link }: { link: any }) {
               ))}
             </div>
           </div>
-          {startHour >= endHour && <p className="text-[12px] text-rose-600">Working hours must end after they start.</p>}
-          {days.length === 0 && <p className="text-[12px] text-rose-600">Pick at least one bookable day.</p>}
+          {startHour >= endHour && <p className="text-xs text-rose-600">Working hours must end after they start.</p>}
+          {days.length === 0 && <p className="text-xs text-rose-600">Pick at least one bookable day.</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>

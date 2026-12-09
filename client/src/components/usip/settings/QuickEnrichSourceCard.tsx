@@ -102,14 +102,14 @@ export function QuickEnrichSourceCard({
       </div>
 
       {status.data?.sharedKeyNote && (
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           The platform's shared key is not available here: {status.data.sharedKeyNote}. Paste this
           workspace's own key, or ask the platform owner to allow the shared one.
         </p>
       )}
 
       {source === "env" && (
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           This workspace is running on the key set in the server environment. Saving a key
           here overrides it for this workspace only.
         </p>
@@ -125,14 +125,14 @@ export function QuickEnrichSourceCard({
           onChange={(e) => setCap(e.target.value)}
           disabled={!isAdmin}
         />
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Max new prospects campaigns pull from QuickEnrich per day
           {typeof pulledToday === "number" ? <> · {pulledToday} pulled today</> : null}.
           Discovery is free — this bounds queue growth, not spend.
         </p>
       </div>
 
-      <div className="rounded-lg border border-border/70 bg-muted/40 p-3 text-[12px] text-muted-foreground space-y-1">
+      <div className="rounded-lg border border-border/70 bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
         <p>
           <span className="font-medium text-foreground">Campaigns source new prospects from QuickEnrich</span>{" "}
           when the source is ticked in their targeting — discovery uses the free contact-finder
@@ -196,7 +196,7 @@ export function QuickEnrichSourceCard({
           )}
         </div>
       ) : (
-        <p className="text-[12px] text-muted-foreground">Only workspace admins can change the QuickEnrich connection.</p>
+        <p className="text-xs text-muted-foreground">Only workspace admins can change the QuickEnrich connection.</p>
       )}
     </>
   );
@@ -209,7 +209,7 @@ export function QuickEnrichSourceCard({
         <Radar className="size-4 mt-0.5 shrink-0 text-violet-500" />
         <div>
           <h2 className="text-[15px] font-semibold">QuickEnrich</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Contact database for prospect sourcing, keyed on LinkedIn profiles. Stored
             encrypted; find your key in the QuickEnrich dashboard under API.
           </p>

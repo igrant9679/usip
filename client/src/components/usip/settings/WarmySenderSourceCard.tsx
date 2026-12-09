@@ -28,7 +28,7 @@ function Bar({ label, used, reserved, limit, resetsAt }: { label: string; used: 
   const pct = total && total > 0 ? Math.min(100, Math.round(((used + reserved) / total) * 100)) : null;
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between text-[11.5px]">
+      <div className="flex items-center justify-between text-[11px]">
         <span className="text-muted-foreground">{label}</span>
         <span className="tabular-nums">
           {used.toLocaleString()}{reserved > 0 ? <span className="text-muted-foreground"> (+{reserved} held)</span> : null}
@@ -40,7 +40,7 @@ function Bar({ label, used, reserved, limit, resetsAt }: { label: string; used: 
           <div className={cn("h-full rounded-full", pct >= 90 ? "bg-rose-500" : pct >= 70 ? "bg-amber-500" : "bg-emerald-500")} style={{ width: `${pct}%` }} />
         </div>
       )}
-      {resetsAt ? <div className="text-[10.5px] text-muted-foreground">resets {new Date(resetsAt).toLocaleDateString()}</div> : null}
+      {resetsAt ? <div className="text-[11px] text-muted-foreground">resets {new Date(resetsAt).toLocaleDateString()}</div> : null}
     </div>
   );
 }
@@ -119,7 +119,7 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
 
       {configured && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/40 p-2.5">
-          <div className="text-[12.5px]">
+          <div className="text-xs">
             <span className="font-medium">{enabled ? "Enabled" : "Disabled"}</span>
             <span className="text-muted-foreground">
               {enabled
@@ -135,7 +135,7 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
       {/* Second opinion beside Reoon (services/secondVerifier). On unless set false. */}
       {configured && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/40 p-2.5" data-warmysender-verify>
-          <div className="text-[12.5px]">
+          <div className="text-xs">
             <span className="font-medium">{verifyOn ? "Second opinion on" : "Second opinion off"}</span>
             <span className="text-muted-foreground">
               {canVerify === false
@@ -153,7 +153,7 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
       )}
 
       {source?.circuit.open && (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 text-[12px] text-amber-800 dark:text-amber-300">
+        <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 text-xs text-amber-800 dark:text-amber-300">
           <AlertTriangle className="size-3.5 mt-0.5 shrink-0" />
           <span>Paused after {source.circuit.failures} consecutive failures — resumes {source.circuit.openUntil ? new Date(source.circuit.openUntil).toLocaleTimeString() : "shortly"}. Searches skip this source until then.</span>
         </div>
@@ -163,7 +163,7 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
         <Label>WarmySender API key</Label>
         <Input aria-label="WarmySender API key" type="password" value={key} onChange={(e) => setKey(e.target.value)} disabled={!isAdmin} autoComplete="off"
           placeholder={configured ? "Enter a new key to replace the saved one" : "Paste a ws_… key with leads:read, leads:write, verification:read and verification:write"} />
-        <p className="text-[12px] text-muted-foreground">Create it in WarmySender → Settings → API Keys. Grant <code>leads:read</code>, <code>leads:write</code>, <code>verification:read</code> and, for the second opinion beside Reoon, <code>verification:write</code>; other scopes are never used.</p>
+        <p className="text-xs text-muted-foreground">Create it in WarmySender → Settings → API Keys. Grant <code>leads:read</code>, <code>leads:write</code>, <code>verification:read</code> and, for the second opinion beside Reoon, <code>verification:write</code>; other scopes are never used.</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -186,7 +186,7 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
 
       {configured && ledger.data?.configured && (
         <div className="rounded-lg border border-border/70 bg-muted/40 p-3 space-y-3">
-          <div className="text-[12px] font-medium">Budget ledger</div>
+          <div className="text-xs font-medium">Budget ledger</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {ledger.data.rows.filter((r) => r.bucket === "leads").map((r) => (
               <Bar key={`${r.bucket}-${r.granularity}-${r.periodKey}`} label={`Leads · ${r.granularity === "daily" ? "today" : r.granularity === "monthly" ? "this billing month" : "purchased credits"}`}
@@ -202,7 +202,7 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
         </div>
       )}
 
-      <div className="rounded-lg border border-border/70 bg-muted/40 p-3 text-[12px] text-muted-foreground space-y-1">
+      <div className="rounded-lg border border-border/70 bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
         <p><span className="font-medium text-foreground">Searching is free and masked.</span> Campaigns with the "WarmySender leads" source ticked, and the Source search page, preview matches at no cost; one lead unit is spent per <em>net-new</em> person acquired — never for someone already in People or a campaign queue, and never for a record without an email.</p>
         <p><span className="font-medium text-foreground">Coverage is US and Canada, business phones only.</span> {titleNative === undefined ? "Job-title filtering is confirmed on Test connection." : titleNative ? "Their search tool filters on job title natively." : "Their search tool has no native title filter — titles are keyword-matched and this source ranks below title-capable sources for title-led searches."}</p>
         <p>Every acquired address still goes through the same verification gate as any other before it can be promoted or mailed.</p>
@@ -237,7 +237,7 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
           )}
         </div>
       ) : (
-        <p className="text-[12px] text-muted-foreground">Only workspace admins can change the WarmySender connection.</p>
+        <p className="text-xs text-muted-foreground">Only workspace admins can change the WarmySender connection.</p>
       )}
     </>
   );
@@ -249,7 +249,7 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
         <Flame className="size-4 mt-0.5 shrink-0 text-orange-500" />
         <div>
           <h2 className="text-[15px] font-semibold">WarmySender</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">B2B lead database (200M+ contacts, US/Canada deepest) with free masked search and pay-per-net-new acquisition. Stored encrypted.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">B2B lead database (200M+ contacts, US/Canada deepest) with free masked search and pay-per-net-new acquisition. Stored encrypted.</p>
         </div>
       </div>
       {body}

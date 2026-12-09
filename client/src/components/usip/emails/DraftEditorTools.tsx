@@ -536,7 +536,7 @@ export function DraftEditorTools({ row, detail, onChanged }: {
   const isPendingSequence = row.status === "pending_review" || row.status === "approved";
 
   return (
-    <div className="rounded-lg border bg-card p-3 space-y-3">
+    <div className="rounded-xl border bg-card p-3 space-y-3">
       <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Draft tools</div>
       {isAiDraft && (
         <>

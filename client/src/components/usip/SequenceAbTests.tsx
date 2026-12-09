@@ -120,7 +120,7 @@ export function SequenceAbTests({ sequenceId, steps, locked, accent }: {
           <FlaskConical className="size-4" style={{ color: accent }} />
           <h2 className="text-sm font-semibold">A/B tests</h2>
           <div className="flex-1" />
-          <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
             Email step
             <select
               aria-label="Email step to test"
@@ -140,15 +140,15 @@ export function SequenceAbTests({ sequenceId, steps, locked, accent }: {
             <Plus className="size-3.5" /> Add variant
           </Button>
         </div>
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           When a step has variants, each person gets one of them at random, weighted by its split, and the step's own copy
           is not sent. Variants belong to the step's place in the sequence.
         </p>
-        {locked && <p className="text-[12px] text-amber-700 dark:text-amber-300">{locked}</p>}
+        {locked && <p className="text-xs text-amber-700 dark:text-amber-300">{locked}</p>}
       </div>
 
       {winner ? (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
           <Trophy className="size-4 shrink-0 mt-0.5" />
           <span>
             Variant {winner.variantLabel} is marked the winner{winner.promotedAt ? ` (${new Date(winner.promotedAt).toLocaleDateString()})` : ""}.
@@ -156,7 +156,7 @@ export function SequenceAbTests({ sequenceId, steps, locked, accent }: {
           </span>
         </div>
       ) : variants.length >= 2 ? (
-        <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[12px] text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-200">
+        <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-200">
           <Activity className="size-4 shrink-0 mt-0.5" />
           <span>Testing. Once every variant reaches its minimum sends and one has been opened or replied to, the one with the best reply rate is marked the winner automatically.</span>
         </div>
@@ -170,7 +170,7 @@ export function SequenceAbTests({ sequenceId, steps, locked, accent }: {
         ) : variants.length === 0 ? (
           <div className="p-6 text-center text-sm text-muted-foreground">No variants for this step. It sends its own copy to everyone.</div>
         ) : (
-          <table className="w-full text-[12px]">
+          <table className="w-full text-xs">
             <thead>
               <tr className="border-b text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                 <th className="px-3 py-2 font-medium">Variant</th>
@@ -198,7 +198,7 @@ export function SequenceAbTests({ sequenceId, steps, locked, accent }: {
                   <td className="px-2 py-2 text-right tabular-nums">
                     {minEdit?.id === v.id ? (
                       <span className="inline-flex items-center gap-1">
-                        <Input aria-label={`Minimum sends for variant ${v.variantLabel}`} type="number" min={1} max={10000} className="h-6 w-16 px-1 text-[12px]"
+                        <Input aria-label={`Minimum sends for variant ${v.variantLabel}`} type="number" min={1} max={10000} className="h-6 w-16 px-1 text-xs"
                           value={minEdit.value} onChange={(e) => setMinEdit({ id: v.id, value: e.target.value })} />
                         <Button size="sm" className="h-6 px-1.5 text-[11px]" disabled={setMinSends.isPending}
                           onClick={() => setMinSends.mutate({ id: v.id, minSendsForPromotion: Math.max(1, Math.min(10000, Math.round(Number(minEdit.value) || 100))) })}>Save</Button>
@@ -251,19 +251,19 @@ export function SequenceAbTests({ sequenceId, steps, locked, accent }: {
           <DialogHeader><DialogTitle>{draft?.id ? `Edit variant ${draft.variantLabel}` : `Add a variant to step ${stepIndex + 1}`}</DialogTitle></DialogHeader>
           {draft && (
             <div className="space-y-3 py-1">
-              <label className="block text-[12px] font-medium space-y-1">
+              <label className="block text-xs font-medium space-y-1">
                 <span>Label</span>
                 <Input aria-label="Variant label" value={draft.variantLabel} maxLength={32} placeholder="B" onChange={(e) => setDraft({ ...draft, variantLabel: e.target.value })} />
               </label>
-              <label className="block text-[12px] font-medium space-y-1">
+              <label className="block text-xs font-medium space-y-1">
                 <span>Subject line</span>
                 <Input aria-label="Variant subject line" value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
               </label>
-              <label className="block text-[12px] font-medium space-y-1">
+              <label className="block text-xs font-medium space-y-1">
                 <span>Body</span>
                 <Textarea aria-label="Variant body" rows={6} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
               </label>
-              <label className="block text-[12px] font-medium space-y-1">
+              <label className="block text-xs font-medium space-y-1">
                 <span>Split (weight, 1 to 99)</span>
                 <Input aria-label="Variant split" type="number" min={1} max={99} className="w-24" value={draft.splitPct} onChange={(e) => setDraft({ ...draft, splitPct: e.target.value })} />
               </label>

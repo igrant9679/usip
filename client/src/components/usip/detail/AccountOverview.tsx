@@ -80,13 +80,13 @@ export function AccountOverview({ account, contacts, isLoading, onContactClick }
         <div className="flex items-start gap-4">
           <AccountInitials name={account.name} color={account.color} />
           <div className="flex-1 min-w-0">
-            <h2 className="text-[16px] font-semibold text-foreground leading-tight">{account.name}</h2>
+            <h2 className="text-base font-semibold text-foreground leading-tight">{account.name}</h2>
             {account.domain && (
               <a
                 href={`https://${account.domain}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[12px] text-primary hover:underline mt-0.5"
+                className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-0.5"
               >
                 <Globe className="size-3" />
                 {account.domain}

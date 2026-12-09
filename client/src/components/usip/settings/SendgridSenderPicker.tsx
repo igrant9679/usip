@@ -166,12 +166,12 @@ another@${domains[0]}`}
                 className="w-full rounded-md border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-foreground/40"
               />
             </div>
-            <p className="text-[12px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               One per line, or separated by commas — several at once is fine.
               {validTyped.length > 0 && ` ${validTyped.length - rejectedTyped.length} of ${validTyped.length} ready to link.`}
             </p>
             {rejectedTyped.length > 0 && (
-              <p className="text-[12px] text-amber-700 dark:text-amber-400">
+              <p className="text-xs text-amber-700 dark:text-amber-400">
                 SendGrid hasn't authenticated {rejectedTyped.length === 1 ? "this address's domain" : "these addresses' domains"}, so it will reject sends from{" "}
                 {rejectedTyped.join(", ")}. They'll be skipped.
               </p>
@@ -203,7 +203,7 @@ another@${domains[0]}`}
                 <Mail className="size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium">{s.name || s.nickname || s.email}</span>
-                  <span className="block truncate text-[12px] text-muted-foreground">{s.email}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{s.email}</span>
                 </span>
                 {s.alreadyLinked ? (
                   <span className="shrink-0 rounded bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">Already linked</span>

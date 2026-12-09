@@ -50,7 +50,7 @@ export function UpdateBar() {
         type="button"
         aria-label="Later"
         title="Later: hide this until the next update"
-        className="rounded p-1 text-muted-foreground hover:bg-muted"
+        className="rounded-md p-1 text-muted-foreground hover:bg-muted"
         onClick={() => {
           try { sessionStorage.setItem(DISMISSED_KEY, served); } catch { /* hide for this page only */ }
           setServed(null);

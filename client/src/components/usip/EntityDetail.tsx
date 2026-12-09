@@ -130,18 +130,18 @@ function CallLogForm({ onSubmit, isPending, onCancel }: {
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSubmit({ disposition: disposition as any, durationSec: Math.round(Number(duration) * 60), outcome: outcome || undefined, notes: notes || undefined }); }}>
       <div>
         <label className="text-xs text-muted-foreground">Disposition</label>
-        <select aria-label="Disposition" className="w-full bg-secondary rounded px-2 py-1.5 text-sm mt-1" value={disposition} onChange={(e) => setDisposition(e.target.value)}>
+        <select aria-label="Disposition" className="w-full bg-secondary rounded-md px-2 py-1.5 text-sm mt-1" value={disposition} onChange={(e) => setDisposition(e.target.value)}>
           {["connected", "voicemail", "no_answer", "bad_number", "gatekeeper", "callback_requested", "not_interested"].map((d) => <option key={d} value={d}>{d.replace(/_/g, " ")}</option>)}
         </select>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="text-xs text-muted-foreground">Duration (minutes)</label>
-          <input aria-label="Duration (minutes)" type="number" min={0} className="w-full bg-secondary rounded px-2 py-1.5 text-sm mt-1" value={duration} onChange={(e) => setDuration(e.target.value)} />
+          <input aria-label="Duration (minutes)" type="number" min={0} className="w-full bg-secondary rounded-md px-2 py-1.5 text-sm mt-1" value={duration} onChange={(e) => setDuration(e.target.value)} />
         </div>
         <div>
           <label className="text-xs text-muted-foreground">Outcome (optional)</label>
-          <input aria-label="Outcome (optional)" type="text" className="w-full bg-secondary rounded px-2 py-1.5 text-sm mt-1" value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="next steps…" />
+          <input aria-label="Outcome (optional)" type="text" className="w-full bg-secondary rounded-md px-2 py-1.5 text-sm mt-1" value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="next steps…" />
         </div>
       </div>
       <div>

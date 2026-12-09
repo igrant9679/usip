@@ -60,7 +60,7 @@ export function SequenceReport({ sequenceId, accent }: { sequenceId: number; acc
       </div>
 
       {query.isError && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
           These numbers could not be read, so they are shown as unknown rather than zero.
           {query.error?.message ? ` ${query.error.message}` : ""}
         </div>
@@ -68,7 +68,7 @@ export function SequenceReport({ sequenceId, accent }: { sequenceId: number; acc
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {tiles.map((t) => (
-          <div key={t.label} className="rounded-lg border bg-card p-3 shadow-sm">
+          <div key={t.label} className="rounded-xl border bg-card p-3 shadow-sm">
             <div className="text-[11px] text-muted-foreground">{t.label}</div>
             <div className="text-xl font-semibold tabular-nums" style={row ? { color: accent } : undefined}>{t.value}</div>
             <div className="text-[11px] text-muted-foreground min-h-4">{t.sub}</div>

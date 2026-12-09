@@ -774,7 +774,7 @@ export default function People() {
       case "lists":
         return (
           <FilterGroup key={id} {...common} label="Lists" icon={ListChecks}>
-            <p className="text-[12px] text-muted-foreground">No saved lists yet. Save a search to create one.</p>
+            <p className="text-xs text-muted-foreground">No saved lists yet. Save a search to create one.</p>
           </FilterGroup>
         );
       case "emailStatus":
@@ -872,7 +872,7 @@ export default function People() {
         return (
           <FilterGroup key={id} {...common} label="Company" icon={Building2} count={(companyQ ? 1 : 0) + (companyId ? 1 : 0)}>
             {companyId != null && (
-              <div className="flex items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-[12px]">
+              <div className="flex items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-xs">
                 <span className="min-w-0 flex-1 truncate">People at <strong>{companyName}</strong></span>
                 <button type="button" aria-label="Show every company's people" onClick={() => removeFilter("companyId")} className="shrink-0 text-muted-foreground hover:text-foreground"><X className="size-3.5" /></button>
               </div>
@@ -1002,7 +1002,7 @@ export default function People() {
                 {t.l}
                 {t.v === "saved" && total > 0 && <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{fmtNum(total)}</span>}
                 {t.v === "net-new" && needsReview > 0 && (
-                  <span className="text-[9px] font-semibold px-1 py-0.5 rounded-full text-white tabular-nums" style={{ backgroundColor: accent }}
+                  <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full text-white tabular-nums" style={{ backgroundColor: accent }}
                     title={`${needsReview} discovered ${needsReview === 1 ? "person is" : "people are"} waiting for review`}>{needsReview}</span>
                 )}
               </span>
@@ -1063,14 +1063,14 @@ export default function People() {
                   type="button"
                   onClick={clearAll}
                   disabled={activeCount === 0}
-                  className="text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-40 inline-flex items-center gap-1"
+                  className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-40 inline-flex items-center gap-1"
                 >
                   <X className="size-3.5" /> Clear all{activeCount ? ` (${activeCount})` : ""}
                 </button>
                 <button
                   type="button"
                   onClick={() => setMoreOpen(true)}
-                  className="text-[12px] font-medium text-foreground hover:underline inline-flex items-center gap-1"
+                  className="text-xs font-medium text-foreground hover:underline inline-flex items-center gap-1"
                 >
                   <SlidersHorizontal className="size-3.5" /> More filters
                 </button>
@@ -1133,7 +1133,7 @@ export default function People() {
             {/* Select all N matching (F30): offered once the whole page is selected
                 and more match than the page shows. */}
             {(matchingAll || (allOnPageChecked && total > rows.length)) && (
-              <div className="shrink-0 border-b border-border bg-muted/40 px-3 py-1.5 text-center text-[12px]" role="status">
+              <div className="shrink-0 border-b border-border bg-muted/40 px-3 py-1.5 text-center text-xs" role="status">
                 {matchingAll ? (
                   <>
                     All <strong>{fmtNum(total)}</strong> people matching these filters are selected.{" "}
@@ -1288,17 +1288,17 @@ export default function People() {
 
             {/* pagination — count left, compact pager right, stuck under the table */}
             {total > 0 && (
-              <div className="shrink-0 flex h-10 items-center justify-between border-t border-border bg-card/40 px-3 text-[12px]">
+              <div className="shrink-0 flex h-10 items-center justify-between border-t border-border bg-card/40 px-3 text-xs">
                 <span className="text-muted-foreground tabular-nums">
                   {rangeStart} - {rangeEnd} of {fmtNum(total)}
                   {rows.length !== pageRows.length && <span className="ml-1">· {rows.length} shown</span>}
                 </span>
                 <div className="flex items-center gap-1">
-                  <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" disabled={page <= 1} onClick={() => { setPage((p) => Math.max(1, p - 1)); setChecked(new Set()); }}>
+                  <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" disabled={page <= 1} onClick={() => { setPage((p) => Math.max(1, p - 1)); setChecked(new Set()); }}>
                     <ChevronLeft className="size-3.5" /> Prev
                   </Button>
                   <span className="min-w-12 text-center text-muted-foreground tabular-nums">{page} / {totalPages}</span>
-                  <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" disabled={page >= totalPages} onClick={() => { setPage((p) => Math.min(totalPages, p + 1)); setChecked(new Set()); }}>
+                  <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" disabled={page >= totalPages} onClick={() => { setPage((p) => Math.min(totalPages, p + 1)); setChecked(new Set()); }}>
                     Next <ChevronRight className="size-3.5" />
                   </Button>
                 </div>
@@ -1412,7 +1412,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
       <div className="relative shrink-0 flex h-11 items-center justify-between border-b border-border px-4">
         <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: "var(--people-accent, hsl(var(--foreground)))" }} />
         <span className="text-sm font-semibold">Quick Preview</span>
-        <button onClick={onClose} className="rounded p-1 text-muted-foreground hover:text-foreground" aria-label="Close preview">
+        <button onClick={onClose} className="rounded-md p-1 text-muted-foreground hover:text-foreground" aria-label="Close preview">
           <X className="size-4" />
         </button>
       </div>
@@ -1430,7 +1430,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Open LinkedIn profile"
-                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[9px] font-bold leading-none text-white hover:opacity-80"
+                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[10px] font-bold leading-none text-white hover:opacity-80"
                 >
                   in
                 </a>
@@ -1444,7 +1444,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
         <div className="p-4 space-y-5 text-sm">
           <Section title="Recent activity">
             {activity.length === 0 ? (
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 No activity captured yet — run Enrich via LinkedIn to pull the latest profile.
               </p>
             ) : (
@@ -1457,7 +1457,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
                       style={i === 0 ? { backgroundColor: "var(--people-accent, hsl(var(--foreground)))" } : undefined}
                     />
                     <div className="min-w-0">
-                      <div className="truncate text-[12px] leading-snug" title={a.label}>{a.label}</div>
+                      <div className="truncate text-xs leading-snug" title={a.label}>{a.label}</div>
                       {a.sub ? <div className="text-[11px] text-muted-foreground">{a.sub}</div> : null}
                     </div>
                   </div>
@@ -1482,9 +1482,9 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
 
           <Section title="Professional summary">
             {summary ? (
-              <p className="whitespace-pre-line text-[12px] leading-relaxed text-foreground/90">{summary}</p>
+              <p className="whitespace-pre-line text-xs leading-relaxed text-foreground/90">{summary}</p>
             ) : (
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 No summary yet — enrich this prospect to pull their LinkedIn About section.
               </p>
             )}
@@ -1596,7 +1596,7 @@ function FieldHistorySection({ prospectId }: { prospectId: number }) {
             <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-border" />
             <div className="min-w-0">
               <div
-                className="truncate text-[12px] leading-snug"
+                className="truncate text-xs leading-snug"
                 title={`${h.oldValue ?? "—"} → ${h.newValue ?? "—"}`}
               >
                 <span className="font-medium">{cap(h.field)}</span>{" "}

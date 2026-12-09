@@ -85,7 +85,7 @@ export function AssociatedEntitiesList({
       {open && (
         <div className="pb-2">
           {entities.length === 0 && (
-            <p className="text-[12px] text-muted-foreground px-4 py-3">{emptyMessage}</p>
+            <p className="text-xs text-muted-foreground px-4 py-3">{emptyMessage}</p>
           )}
           {visible.map((entity) => (
             <div

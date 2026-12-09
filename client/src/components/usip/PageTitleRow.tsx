@@ -103,10 +103,10 @@ export function PageTitleRow({ icon, title, description, pageKey, accent, descri
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") setEditing(false); }}
                 maxLength={500}
-                className="flex-1 text-[12px] bg-transparent border-b border-muted-foreground/40 focus:border-foreground outline-none text-muted-foreground py-0.5 min-w-0"
+                className="flex-1 text-xs bg-transparent border-b border-muted-foreground/40 focus:border-foreground outline-none text-muted-foreground py-0.5 min-w-0"
                 placeholder="Add a page description…"
               />
-              <button type="button" onClick={save} className="shrink-0 p-0.5 rounded hover:bg-secondary text-emerald-600" title="Save">
+              <button type="button" onClick={save} className="shrink-0 p-0.5 rounded-md hover:bg-secondary text-emerald-600" title="Save">
                 <CheckIcon className="size-3.5" />
               </button>
               <button type="button" onClick={() => setEditing(false)} className="shrink-0 p-0.5 rounded hover:bg-secondary text-muted-foreground" title="Cancel">
@@ -116,7 +116,7 @@ export function PageTitleRow({ icon, title, description, pageKey, accent, descri
           ) : (
             <>
               {line && (
-                <p className="hidden lg:block min-w-0 truncate text-[12px] text-muted-foreground" data-testid={descriptionTestId} title={lineText}>
+                <p className="hidden lg:block min-w-0 truncate text-xs text-muted-foreground" data-testid={descriptionTestId} title={lineText}>
                   {line}
                 </p>
               )}

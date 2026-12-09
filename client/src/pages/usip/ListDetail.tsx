@@ -258,7 +258,7 @@ export default function ListDetail() {
                   maxLength={200}
                   autoFocus
                   aria-label="List name"
-                  className="h-7 w-56 sm:w-64 text-[14px] font-semibold"
+                  className="h-7 w-56 sm:w-64 text-sm font-semibold"
                   onKeyDown={(e) => { if (e.key === "Enter") saveName(); if (e.key === "Escape") setEditingName(false); }}
                 />
                 <Button size="icon-sm" variant="ghost" aria-label="Save name" disabled={!nameDraft.trim() || renameMut.isPending} onClick={saveName}>
@@ -268,7 +268,7 @@ export default function ListDetail() {
               </div>
             ) : (
               <>
-                <h1 className="min-w-0 text-[16px] font-semibold tracking-tight truncate max-w-[60vw] sm:max-w-[280px]">{list?.name ?? "Loading…"}</h1>
+                <h1 className="min-w-0 text-base font-semibold tracking-tight truncate max-w-[60vw] sm:max-w-[280px]">{list?.name ?? "Loading…"}</h1>
                 {list && (
                   <Button size="icon-sm" variant="ghost" aria-label="Rename list" title="Rename list" onClick={() => { setNameDraft(list.name); setEditingName(true); }}>
                     <Pencil className="size-3.5 text-muted-foreground" />
@@ -281,10 +281,10 @@ export default function ListDetail() {
                 {isCompanies ? <Building2 className="size-3" /> : <Users className="size-3" />} {isCompanies ? "Companies" : "People"}
               </Badge>
             )}
-            <span className="text-[12px] text-muted-foreground">{total.toLocaleString()} {total === 1 ? "record" : "records"}</span>
+            <span className="text-xs text-muted-foreground">{total.toLocaleString()} {total === 1 ? "record" : "records"}</span>
             <div className="flex-1" />
             {list && !editingDesc && (
-              <Button variant="ghost" size="sm" className="h-7 text-[12px]" onClick={() => { setDescDraft(list.description ?? ""); setEditingDesc(true); }}>
+              <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setDescDraft(list.description ?? ""); setEditingDesc(true); }}>
                 {list.description ? "Edit description" : "Add a description"}
               </Button>
             )}
@@ -310,7 +310,7 @@ export default function ListDetail() {
           {editingDesc ? (
             <div className="mt-1.5 flex items-start gap-1.5">
               <Input aria-label="List description" value={descDraft} onChange={(e) => setDescDraft(e.target.value)} maxLength={1000} autoFocus
-                placeholder="What this list is for" className="h-7 max-w-xl text-[12px]"
+                placeholder="What this list is for" className="h-7 max-w-xl text-xs"
                 onKeyDown={(e) => { if (e.key === "Enter" && list) descMut.mutate({ id: list.id, description: descDraft.trim() || null }); if (e.key === "Escape") setEditingDesc(false); }} />
               <Button size="icon-sm" variant="ghost" aria-label="Save description" disabled={descMut.isPending || !list} onClick={() => list && descMut.mutate({ id: list.id, description: descDraft.trim() || null })}>
                 {descMut.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
@@ -318,7 +318,7 @@ export default function ListDetail() {
               <Button size="icon-sm" variant="ghost" aria-label="Cancel description" onClick={() => setEditingDesc(false)}><X className="size-3.5" /></Button>
             </div>
           ) : list?.description ? (
-            <p className="mt-0.5 text-[12px] text-muted-foreground max-w-3xl">{list.description}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground max-w-3xl">{list.description}</p>
           ) : null}
         </div>
 
@@ -335,7 +335,7 @@ export default function ListDetail() {
           </div>
           <select aria-label={isCompanies ? "Company owner" : "Owner of the person's company"} value={owner} onChange={(e) => setOwner(e.target.value)}
             title={isCompanies ? "The company's owner" : "The owner of the company each person is filed under"}
-            className="h-7 rounded-md border bg-background px-2 text-[12px]">
+            className="h-7 rounded-md border bg-background px-2 text-xs">
             <option value="">Any owner</option>
             {members.map((m) => <option key={m.userId} value={String(m.userId)}>{m.name ?? `User ${m.userId}`}</option>)}
           </select>
@@ -368,7 +368,7 @@ export default function ListDetail() {
         </div>
 
         {!isCompanies && unmatchedContacts > 0 && (
-          <div role="status" className="shrink-0 border-b border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-1.5 flex items-center gap-2 text-[12px]">
+          <div role="status" className="shrink-0 border-b border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-1.5 flex items-center gap-2 text-xs">
             <span className="flex-1 min-w-0">
               {unmatchedContacts} older {unmatchedContacts === 1 ? "entry on this list is a CRM contact" : "entries on this list are CRM contacts"} not matched to People, so {unmatchedContacts === 1 ? "it isn't" : "they aren't"} shown or counted. They stay on the list until matched.
             </span>
@@ -392,7 +392,7 @@ export default function ListDetail() {
           ) : (
             <>
             {selected.size > 0 && (
-              <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-card px-3 py-1.5 text-[12px]">
+              <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-card px-3 py-1.5 text-xs">
                 <span className="font-medium">{selected.size} selected</span>
                 <Button size="sm" variant="ghost" className="h-7" onClick={() => setSelected(new Set())}>Clear</Button>
                 {!isCompanies && (
@@ -644,10 +644,10 @@ export function AddRecordsDialog({
           )}
         </div>
         <DialogFooter className="items-center">
-          <span className="text-[12px] text-muted-foreground mr-auto">{picked.size} selected</span>
-          {isCompanies && ((accountsQ.data ?? []) as unknown[]).length >= 100 && <span className="text-[12px] text-muted-foreground">The first 100 shown; search to find others</span>}
+          <span className="text-xs text-muted-foreground mr-auto">{picked.size} selected</span>
+          {isCompanies && ((accountsQ.data ?? []) as unknown[]).length >= 100 && <span className="text-xs text-muted-foreground">The first 100 shown; search to find others</span>}
           {!isCompanies && peoplePages > 1 && (
-            <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Button variant="outline" size="sm" className="h-7 px-2" disabled={page <= 1 || prospectsQ.isFetching} onClick={() => setPage((p) => Math.max(1, p - 1))}>Prev</Button>
               Page {page} of {peoplePages} · {peopleTotal.toLocaleString()} people
               <Button variant="outline" size="sm" className="h-7 px-2" disabled={page >= peoplePages || prospectsQ.isFetching} onClick={() => setPage((p) => Math.min(peoplePages, p + 1))}>Next</Button>

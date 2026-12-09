@@ -67,7 +67,7 @@ function VoiceCallbacksLink() {
   return (
     <Link
       href="/v2/calls"
-      className="flex items-center gap-2 border-b px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+      className="flex items-center gap-2 border-b px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
     >
       <Phone className="size-3.5 text-sky-600" /> Agent call-backs
       {recent > 0 && (
@@ -186,7 +186,7 @@ function SnoozePopover({ accountId, thread, onSnoozed }: {
             { label: "Next week", fn: nextWeek },
           ].map(({ label, fn }) => (
             <button key={label}
-              className="w-full text-left text-xs px-2 py-1.5 rounded hover:bg-muted transition-colors"
+              className="w-full text-left text-xs px-2 py-1.5 rounded-md hover:bg-muted transition-colors"
               onClick={() => snooze(fn())}>
               {label}
             </button>

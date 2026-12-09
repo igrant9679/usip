@@ -285,7 +285,7 @@ export default function SequenceEditor() {
           </div>
           <div className="flex items-center gap-2 mb-1.5">
             <Send className="size-4" style={{ color: accent }} />
-            <h1 className="text-[16px] font-semibold tracking-tight truncate max-w-[300px]">{seq.name}</h1>
+            <h1 className="text-base font-semibold tracking-tight truncate max-w-[300px]">{seq.name}</h1>
             <Star className="size-4 text-muted-foreground" />
             {statusBadge}
             <div className="flex-1" />
@@ -346,14 +346,14 @@ export default function SequenceEditor() {
             <div className="max-w-2xl mx-auto p-4 md:p-6">
               <SequenceDraftsNote className="mb-3" sequenceSettings={seq.settings} />
               <div className="flex items-center gap-2 mb-4">
-                <span className="text-[12px] font-medium px-2 py-1 rounded-md border bg-card inline-flex items-center gap-1.5"><Send className="size-3.5" style={{ color: accent }} /> {steps.length} step{steps.length === 1 ? "" : "s"}</span>
+                <span className="text-xs font-medium px-2 py-1 rounded-md border bg-card inline-flex items-center gap-1.5"><Send className="size-3.5" style={{ color: accent }} /> {steps.length} step{steps.length === 1 ? "" : "s"}</span>
                 {updateSteps.isPending && <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1"><Loader2 className="size-3 animate-spin" /> Saving…</span>}
                 <div className="flex-1" />
                 {/* The prospect's-eye preview from legacy /sequences (U14): the copy that sends. */}
                 <Button variant="outline" size="sm" className="h-7 gap-1.5" disabled={steps.length === 0} onClick={() => setPreviewOpen(true)}><Eye className="size-3.5" /> Preview</Button>
               </div>
               {(leftovers.notes.length > 0 || leftovers.unreached > 0) && (
-                <div role="note" className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+                <div role="note" className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
                   <div className="font-semibold flex items-center gap-1.5"><AlertTriangle className="size-3.5" /> This sequence was drawn on the old canvas, and part of the drawing never ran</div>
                   <ul className="mt-1 list-disc pl-4 space-y-0.5">
                     {leftovers.notes.map((n) => <li key={n}>{n}</li>)}
@@ -394,15 +394,15 @@ export default function SequenceEditor() {
                             <div className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
                               {meta.label}
                               {(variantsByStep.get(i) ?? 0) > 0 && (
-                                <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-violet-800 dark:bg-violet-950/50 dark:text-violet-300" title="This step sends its A/B variants instead of its own copy">
+                                <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-800 dark:bg-violet-950/50 dark:text-violet-300" title="This step sends its A/B variants instead of its own copy">
                                   A/B · {variantsByStep.get(i)}
                                 </span>
                               )}
                               {s.type === "email" && s.emailMode === "dynamic" && (
-                                <span className="rounded-full bg-blue-100 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-blue-800 dark:bg-blue-950/50 dark:text-blue-300">AI writes it</span>
+                                <span className="rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-blue-800 dark:bg-blue-950/50 dark:text-blue-300">AI writes it</span>
                               )}
                               {retired && (
-                                <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-amber-900 dark:bg-amber-950/50 dark:text-amber-300">
+                                <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900 dark:bg-amber-950/50 dark:text-amber-300">
                                   Skipped — not sending
                                 </span>
                               )}
@@ -502,20 +502,20 @@ export default function SequenceEditor() {
               <div className="rounded-xl border bg-card shadow-sm p-4 space-y-3">
                 <h2 className="text-sm font-semibold flex items-center gap-2"><Settings2 className="size-4" style={{ color: accent }} /> Sequence settings</h2>
                 <div>
-                  <div className="text-[12px] font-medium mb-1">Sequence name</div>
+                  <div className="text-xs font-medium mb-1">Sequence name</div>
                   <Input aria-label="Sequence name" value={name} onChange={(e) => setName(e.target.value)} />
                 </div>
                 <div>
-                  <div className="text-[12px] font-medium mb-1">Description</div>
+                  <div className="text-xs font-medium mb-1">Description</div>
                   <textarea aria-label="Description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2" style={{ ["--tw-ring-color" as any]: `${accent}55` }} />
                 </div>
                 {/* The daily cap, from the legacy edit dialog (U14). The engine stops drafting from this sequence for the day once it is reached. */}
                 <div>
-                  <div className="text-[12px] font-medium mb-1">Daily send cap</div>
+                  <div className="text-xs font-medium mb-1">Daily send cap</div>
                   <Input aria-label="Daily send cap" type="number" min={1} max={10000} className="w-36" placeholder="No cap" value={dailyCap} onChange={(e) => setDailyCap(e.target.value)} />
                   <p className="text-[11px] text-muted-foreground mt-1">The most emails this sequence drafts in a day, across everyone in it. Leave it empty for no cap of its own; the workspace's daily limit still applies.</p>
                 </div>
-                <div className="flex items-center gap-2"><span className="text-[12px] text-muted-foreground">Status:</span> {statusBadge}</div>
+                <div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Status:</span> {statusBadge}</div>
                 <div className="flex justify-end">
                   <Button size="sm" style={{ backgroundColor: accent }} disabled={updateMeta.isPending || !name.trim() || (dailyCap.trim() !== "" && !(Number(dailyCap) >= 1 && Number(dailyCap) <= 10000))} onClick={() => updateMeta.mutate({ id, patch: { name: name.trim(), description: description.trim() || null, dailyCap: dailyCap.trim() === "" ? null : Math.round(Number(dailyCap)) } })}>
                     {updateMeta.isPending ? "Saving…" : "Update settings"}
@@ -525,8 +525,8 @@ export default function SequenceEditor() {
               <div className="rounded-xl border bg-card shadow-sm p-4">
                 <h2 className="text-sm font-semibold mb-2">Scheduling</h2>
                 {/* The window the engine really uses (O39): this printed a fixed weekday 8-to-5 window whatever was set, and the default is 08:00–18:00. */}
-                <p className="text-[12px] text-muted-foreground">{describeSendWindow(seq.settings)}</p>
-                <p className="text-[12px] text-muted-foreground mt-1 mb-3">Sending also waits for the workspace send window in Settings.</p>
+                <p className="text-xs text-muted-foreground">{describeSendWindow(seq.settings)}</p>
+                <p className="text-xs text-muted-foreground mt-1 mb-3">Sending also waits for the workspace send window in Settings.</p>
                 {/* Its own zone and window, here as on the canvas (audit 2026-10-20, U15). */}
                 <SequenceScheduleSettings sequenceId={id} settings={seq.settings} accent={accent} disabled={seq.status === "archived"} />
               </div>
@@ -537,7 +537,7 @@ export default function SequenceEditor() {
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h2 className="text-sm font-semibold">Pause a person when they reply</h2>
-                    <p className="text-[12px] text-muted-foreground mt-0.5">A reply stops their remaining steps until someone resumes them. Switched off, they keep getting steps after replying.</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">A reply stops their remaining steps until someone resumes them. Switched off, they keep getting steps after replying.</p>
                   </div>
                   <Switch
                     aria-label="Pause a person when they reply"
@@ -551,7 +551,7 @@ export default function SequenceEditor() {
               <div className="rounded-xl border border-destructive/30 bg-card shadow-sm p-4 flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-semibold">Delete this sequence</h2>
-                  <p className="text-[12px] text-muted-foreground mt-0.5">Its steps, enrolments and unsent drafts go. Emails it already sent stay.</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Its steps, enrolments and unsent drafts go. Emails it already sent stay.</p>
                 </div>
                 <ConfirmButton
                   variant="outline"
@@ -639,7 +639,7 @@ function ContactsTab({
   return (
     <div className="p-4 md:p-6">
       <div className="flex items-center gap-2 mb-3">
-        <span className="text-[12px] font-medium px-2 py-1 rounded-md border bg-card inline-flex items-center gap-1.5">
+        <span className="text-xs font-medium px-2 py-1 rounded-md border bg-card inline-flex items-center gap-1.5">
           <Users className="size-3.5" style={{ color: accent }} />
           {enrolled === null ? "Enrollments" : `${enrolled} enrolled`}
         </span>
@@ -651,7 +651,7 @@ function ContactsTab({
       </div>
 
       {query.isError && (
-        <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
           These counts could not be read, so they are shown as unknown rather than zero.
           {query.error?.message ? ` ${query.error.message}` : ""}
         </div>
@@ -676,9 +676,9 @@ function ContactsTab({
 
       {known && atStep.total > 0 && (
         <div className="mb-4 rounded-xl border bg-card p-3 shadow-sm space-y-1.5">
-          <div className="text-[12px] font-medium">Where active and paused people are</div>
+          <div className="text-xs font-medium">Where active and paused people are</div>
           {steps.map((s, i) => (
-            <div key={i} className="flex items-center gap-3 text-[12px]">
+            <div key={i} className="flex items-center gap-3 text-xs">
               <span className="w-32 shrink-0 truncate text-muted-foreground">{i + 1}. {stepMeta(s).label}</span>
               <div className="h-2 min-w-0 flex-1 rounded-full bg-muted">
                 <div className="h-2 rounded-full" style={{ width: `${(atStep.perStep[i] / atStep.total) * 100}%`, backgroundColor: accent }} />
@@ -735,7 +735,7 @@ function ContactsTab({
                     {e?.status === "paused" && e?.resumeAt && ` · Resumes ${new Date(e.resumeAt).toLocaleDateString()}`}
                   </div>
                 </div>
-                <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide", state?.pill ?? "bg-muted text-muted-foreground")}>
+                <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide", state?.pill ?? "bg-muted text-muted-foreground")}>
                   {state?.label ?? String(e?.status ?? "unknown")}
                 </span>
                 <SequenceMarkReply enrollment={e} sequenceId={sequenceId} />
@@ -806,7 +806,7 @@ function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachT
      * asks first.
      */
     const ai = step.emailMode === "dynamic";
-    const modeBtn = (on: boolean) => cn("h-7 rounded-md px-2.5 text-[12px] font-medium border", on ? "text-white" : "bg-card text-muted-foreground hover:text-foreground");
+    const modeBtn = (on: boolean) => cn("h-7 rounded-md px-2.5 text-xs font-medium border", on ? "text-white" : "bg-card text-muted-foreground hover:text-foreground");
     return (
       <>
         <div role="radiogroup" aria-label="Who writes this email" className="flex flex-wrap items-center gap-1.5">
@@ -836,18 +836,18 @@ function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachT
         </div>
         {ai ? (
           <div className="space-y-2 rounded-md border border-blue-200 bg-blue-50/60 p-3 dark:border-blue-900/50 dark:bg-blue-950/30">
-            <p className="text-[12px] text-blue-900 dark:text-blue-200">
+            <p className="text-xs text-blue-900 dark:text-blue-200">
               AI writes the subject and body for each person when this step runs, using what Velocity knows about them. One AI call per person.
             </p>
             <div className="grid grid-cols-2 gap-2">
-              <label className="text-[12px] font-medium space-y-1 block">
+              <label className="text-xs font-medium space-y-1 block">
                 <span>Tone</span>
                 <select aria-label="AI tone" className="h-8 w-full rounded-md border bg-background px-2 text-[13px] capitalize" disabled={!!blocked}
                   value={step.aiTone ?? "professional"} onChange={(e) => onCommit({ aiTone: e.target.value } as Partial<Step>)}>
                   {AI_TONES.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
               </label>
-              <label className="text-[12px] font-medium space-y-1 block">
+              <label className="text-xs font-medium space-y-1 block">
                 <span>Length</span>
                 <select aria-label="AI length" className="h-8 w-full rounded-md border bg-background px-2 text-[13px]" disabled={!!blocked}
                   value={step.aiLength ?? "medium"} onChange={(e) => onCommit({ aiLength: e.target.value } as Partial<Step>)}>
@@ -855,7 +855,7 @@ function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachT
                 </select>
               </label>
             </div>
-            <label className="text-[12px] font-medium space-y-1 block">
+            <label className="text-xs font-medium space-y-1 block">
               <span>What the email is for</span>
               <Input aria-label="What the AI email is for" maxLength={500} value={step.aiFocus ?? ""} placeholder="e.g. book a 15-minute call about their RevOps stack"
                 onChange={(e) => onChange({ aiFocus: e.target.value } as Partial<Step>)} />

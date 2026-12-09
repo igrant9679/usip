@@ -26,7 +26,7 @@ export function SendingStatusBar({ surface, className }: { surface: SendingSurfa
   const blocks = (q.data?.blocks ?? []).filter((b) => b.surfaces.includes(surface));
   if (blocks.length === 0) return null;
   return (
-    <div role="status" aria-label="What is holding sends" className={cn("flex flex-wrap items-start gap-x-4 gap-y-1.5 border-b px-4 py-2 text-[12px]", blocks.some((b) => b.tone === "stop") ? "border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200" : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200", className)}>
+    <div role="status" aria-label="What is holding sends" className={cn("flex flex-wrap items-start gap-x-4 gap-y-1.5 border-b px-4 py-2 text-xs", blocks.some((b) => b.tone === "stop") ? "border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200" : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200", className)}>
       {blocks.map((b) => {
         const Icon = b.tone === "stop" ? PauseCircle : Clock;
         return (

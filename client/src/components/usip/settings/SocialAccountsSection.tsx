@@ -123,7 +123,7 @@ function Card({ title, description, action, children }: { title: string; descrip
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <h2 className="text-[15px] font-semibold">{title}</h2>
-          {description && <p className="text-[12.5px] text-muted-foreground">{description}</p>}
+          {description && <p className="text-xs text-muted-foreground">{description}</p>}
         </div>
         {action}
       </div>
@@ -224,7 +224,7 @@ export function SocialAccountsSection() {
       <div className="shrink-0 px-4 sm:px-6 pt-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight">Social accounts</h1>
-          <p className="text-[12.5px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Connect the accounts used to find prospects and send direct messages.
           </p>
         </div>
@@ -263,7 +263,7 @@ export function SocialAccountsSection() {
             ) : social.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border/70 bg-muted/20 px-4 py-6 text-center">
                 <p className="text-[13px] font-medium">No social accounts connected yet</p>
-                <p className="mx-auto mt-1 max-w-md text-[12.5px] text-muted-foreground">
+                <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
                   Connect LinkedIn to search for prospects, send connection invites, and message leads
                   automatically. Your account is used on your behalf — nothing is posted publicly.
                 </p>
@@ -283,7 +283,7 @@ export function SocialAccountsSection() {
                     <div key={a.id ?? a.unipileAccountId} className="rounded-lg border border-border/70 bg-background p-4 space-y-3">
                       <div className="flex flex-wrap items-start gap-3">
                         <span
-                          className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[12px] font-bold text-white"
+                          className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
                           style={{ backgroundColor: meta.color }}
                           aria-hidden
                         >
@@ -291,10 +291,10 @@ export function SocialAccountsSection() {
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="truncate text-[13.5px] font-medium">{a.displayName || meta.label}</span>
+                            <span className="truncate text-[13px] font-medium">{a.displayName || meta.label}</span>
                             <StatusPill status={status} />
                           </div>
-                          <div className="text-[11.5px] text-muted-foreground">
+                          <div className="text-[11px] text-muted-foreground">
                             {meta.label}
                             {a.connectedAt ? ` · connected ${new Date(a.connectedAt).toLocaleDateString()}` : ""}
                           </div>
@@ -311,7 +311,7 @@ export function SocialAccountsSection() {
                       </div>
 
                       {reauth && (
-                        <div className="flex items-start gap-2 rounded-md border border-amber-300/60 bg-amber-50 px-3 py-2 text-[12px] text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
+                        <div className="flex items-start gap-2 rounded-md border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
                           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                           This account stopped working and can't search or send until you reconnect it.
                         </div>
@@ -320,7 +320,7 @@ export function SocialAccountsSection() {
                       {/* What this account powers */}
                       <div className="flex flex-wrap gap-1.5">
                         {capabilitiesFor(provider).map((c) => (
-                          <span key={c.label} className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11.5px] text-foreground/80">
+                          <span key={c.label} className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] text-foreground/80">
                             <c.icon className="size-3" /> {c.label}
                           </span>
                         ))}
@@ -329,7 +329,7 @@ export function SocialAccountsSection() {
                       {/* Enrichment rate meter (LinkedIn only — 100 lookups/day/account) */}
                       {provider === "LINKEDIN" && usage && (
                         <div className="space-y-1">
-                          <div className="flex items-center justify-between text-[11.5px] text-muted-foreground">
+                          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                             <span>Profile lookups today</span>
                             <span>{usage.usedToday} / {dailyCap}</span>
                           </div>
@@ -362,7 +362,7 @@ export function SocialAccountsSection() {
                       <Users className="size-4 shrink-0 text-muted-foreground" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13px] font-medium">{a.displayName || a.ownerName || "LinkedIn account"}</div>
-                        <div className="truncate text-[11.5px] text-muted-foreground">
+                        <div className="truncate text-[11px] text-muted-foreground">
                           {a.ownerName ?? a.ownerEmail ?? "Unknown owner"} · {a.usedToday ?? 0}/{dailyCap} lookups today
                         </div>
                       </div>
@@ -371,7 +371,7 @@ export function SocialAccountsSection() {
                   );
                 })}
               </div>
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Only the account's owner can reconnect or disconnect it.
               </p>
             </Card>
@@ -401,7 +401,7 @@ export function SocialAccountsSection() {
                     <Mail className="size-4 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate text-[13px]">
                       {a.displayName || (PROVIDER_META[String(a.provider).toUpperCase()]?.label ?? a.provider)}
-                      <span className="ml-1.5 text-[11.5px] text-muted-foreground">
+                      <span className="ml-1.5 text-[11px] text-muted-foreground">
                         {PROVIDER_META[String(a.provider).toUpperCase()]?.label ?? String(a.provider)}
                       </span>
                     </span>

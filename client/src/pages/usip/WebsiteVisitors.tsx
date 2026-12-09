@@ -80,7 +80,7 @@ export default function WebsiteVisitors() {
   const stat = (icon: any, label: string, value: string | number) => {
     const Icon = icon;
     return (
-      <div className="rounded-lg border bg-card p-4 shadow-sm" style={{ borderLeft: `3px solid ${accent}`, backgroundImage: `linear-gradient(135deg, ${accent}1a 0%, transparent 70%)` }}>
+      <div className="rounded-xl border bg-card p-4 shadow-sm" style={{ borderLeft: `3px solid ${accent}`, backgroundImage: `linear-gradient(135deg, ${accent}1a 0%, transparent 70%)` }}>
         <div className="flex items-center gap-2 text-[11px] uppercase tracking-wide text-muted-foreground"><Icon className="size-3.5" /> {label}</div>
         <div className="text-2xl font-semibold tabular-nums mt-1" style={{ color: accent }}>{value}</div>
       </div>
@@ -126,7 +126,7 @@ export default function WebsiteVisitors() {
                   Visitors whose browser sends Do Not Track or Global Privacy Control are not tracked. Pages are stored
                   without their query strings, visits are kept for 180 days, and the visitor cookie lasts 30 days.
                 </p>
-                <div className="mt-3 rounded-lg border bg-muted/40 p-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-all">{snippet}</div>
+                <div className="mt-3 rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all">{snippet}</div>
                 <div className="mt-3 flex items-center gap-2">
                   <Button size="sm" className="gap-1.5" style={{ backgroundColor: accent }} onClick={copy}>
                     {copied ? <Check className="size-4" /> : <Copy className="size-4" />} {copied ? "Copied" : "Copy snippet"}

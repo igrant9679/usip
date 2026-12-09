@@ -163,7 +163,7 @@ function WidgetCard({ widgetId, filters, customizeMode, onRemove, onRename }: Wi
           {data?.title ?? "Loading…"}
         </span>
         {data && (
-          <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 capitalize shrink-0">
+          <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 capitalize shrink-0">
             {data.type.replace(/_/g, " ")}
           </Badge>
         )}
@@ -493,7 +493,7 @@ export default function Dashboards() {
                       {!isCurrentHome && (
                         <button
                           title="Set as home"
-                          className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity p-1 rounded hover:bg-secondary text-muted-foreground hover:text-amber-400"
+                          className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity p-1 rounded-md hover:bg-secondary text-muted-foreground hover:text-amber-400"
                           onClick={() => {
                             setHomeView(p.view);
                             toast.success(`Velocity now opens on ${p.label}`);
@@ -537,7 +537,7 @@ export default function Dashboards() {
                   <li key={s.id} className="border rounded-lg p-2">
                     <div className="font-medium capitalize flex items-center gap-1.5">
                       {s.frequency}
-                      {s.enabled === false && <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4">Paused</Badge>}
+                      {s.enabled === false && <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">Paused</Badge>}
                     </div>
                     <div className="text-muted-foreground mt-0.5 truncate">{(s.recipients as string[]).join(", ")}</div>
                     <div className="mt-1 flex gap-1">

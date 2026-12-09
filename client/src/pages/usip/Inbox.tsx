@@ -112,7 +112,7 @@ export function NotificationsPanel() {
         </div>
         {/* Not read yet is not "Inbox zero" (audit 2026-10-20, O56). */}
         {isLoading ? (
-          <div className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">Loading notifications…</div>
+          <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">Loading notifications…</div>
         ) : isError ? (
           <QueryError what="notifications" message={error?.message} onRetry={() => { void refetch(); }} />
         ) : filtered.length === 0 ? (

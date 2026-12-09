@@ -58,7 +58,7 @@ export function InfoPanel({
       {open && (
         <div className="px-4 pb-4 space-y-0 divide-y divide-border/40">
           {visible.length === 0 && (
-            <p className="text-[12px] text-muted-foreground py-3">No data available.</p>
+            <p className="text-xs text-muted-foreground py-3">No data available.</p>
           )}
           {visible.map((f, i) => (
             <div key={i} className="flex items-start gap-3 py-2.5">

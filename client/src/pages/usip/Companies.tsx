@@ -130,7 +130,7 @@ function DuplicateReview() {
                 return (
                   <div key={g.key} className="rounded-lg border border-border">
                     <div className="flex items-center justify-between border-b border-border/60 bg-muted/30 px-3 py-1.5">
-                      <span className="text-[12px] font-medium">
+                      <span className="text-xs font-medium">
                         {g.reason === "name" ? g.key.replace(/^name:/, "") : g.key}
                         <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">
                           {g.reason === "name" ? "same name, different domains" : "same domain"}
@@ -511,8 +511,8 @@ export default function Companies() {
                   ]}
                   footer={(a) => (
                     <>
-                      {a.domain && <a href={`https://${a.domain}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground"><Globe className="size-3.5" /> Website</a>}
-                      {a.linkedinCompanyUrl && <a href={a.linkedinCompanyUrl.startsWith("http") ? a.linkedinCompanyUrl : `https://${a.linkedinCompanyUrl}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground"><Link2 className="size-3.5" /> LinkedIn</a>}
+                      {a.domain && <a href={`https://${a.domain}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><Globe className="size-3.5" /> Website</a>}
+                      {a.linkedinCompanyUrl && <a href={a.linkedinCompanyUrl.startsWith("http") ? a.linkedinCompanyUrl : `https://${a.linkedinCompanyUrl}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><Link2 className="size-3.5" /> LinkedIn</a>}
                     </>
                   )}
                   onOpen={(a) => setLocation(`/v2/companies/${a.id}`)}

@@ -195,7 +195,7 @@ export function AccountBriefPanel({ accountId }: { accountId: number }) {
       )}
 
       {showStreaming && (
-        <div className="rounded-lg border bg-card p-4">
+        <div className="rounded-xl border bg-card p-4">
           <div className="prose prose-sm dark:prose-invert max-w-none text-sm leading-relaxed whitespace-pre-wrap">
             {streamingContent || (
               <span className="text-muted-foreground italic">Connecting…</span>
@@ -205,7 +205,7 @@ export function AccountBriefPanel({ accountId }: { accountId: number }) {
       )}
 
       {brief && !showStreaming && (
-        <div className="rounded-lg border bg-card p-4">
+        <div className="rounded-xl border bg-card p-4">
           <div className="prose prose-sm dark:prose-invert max-w-none text-sm leading-relaxed whitespace-pre-wrap">
             {brief.content}
           </div>

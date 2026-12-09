@@ -117,8 +117,8 @@ export function MailboxesSection() {
                   <Link2 className="size-3.5" />
                 </span>
               </span>
-              <h2 className="mt-8 text-[17px] font-semibold">Add your mailbox to get started</h2>
-              <p className="mx-auto mt-2 max-w-lg text-[13.5px] leading-relaxed text-muted-foreground">
+              <h2 className="mt-8 text-lg font-semibold">Add your mailbox to get started</h2>
+              <p className="mx-auto mt-2 max-w-lg text-[13px] leading-relaxed text-muted-foreground">
                 Connect your mailbox to scale outreach, improve deliverability, and unlock features like
                 sequences, meetings, and more.
               </p>
@@ -130,8 +130,8 @@ export function MailboxesSection() {
             /* ── populated table ── */
             <div className="rounded-xl border border-border/70 bg-card shadow-sm">
               <div className="flex flex-wrap items-center gap-3 px-4 py-4">
-                <h2 className="text-[16px] font-semibold">My mailboxes</h2>
-                <span className="rounded-full bg-stone-200/70 px-2.5 py-1 text-[11.5px] font-medium text-stone-700 dark:bg-stone-700/50 dark:text-stone-300">
+                <h2 className="text-base font-semibold">My mailboxes</h2>
+                <span className="rounded-full bg-stone-200/70 px-2.5 py-1 text-[11px] font-medium text-stone-700 dark:bg-stone-700/50 dark:text-stone-300">
                   {accounts.length} {accounts.length === 1 ? "mailbox" : "mailboxes"} linked
                 </span>
                 <div className="flex-1" />
@@ -290,7 +290,7 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
             <div className="flex items-center gap-1.5">
               <span className="truncate text-[13px] font-medium">{a.fromEmail}</span>
               {a.isDefault && (
-                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10.5px] font-medium text-indigo-900 dark:bg-indigo-900/40 dark:text-indigo-200">Default</span>
+                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-medium text-indigo-900 dark:bg-indigo-900/40 dark:text-indigo-200">Default</span>
               )}
             </div>
             <AliasesPopover a={a} aliases={aliases} refreshing={refreshAliases.isPending} onRefresh={() => refreshAliases.mutate({ id: a.id })} />
@@ -318,7 +318,7 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
               style={{ width: `${progress}%` }}
             />
           </div>
-          <div className="mt-1.5 flex items-center justify-between gap-3 text-[12px]">
+          <div className="mt-1.5 flex items-center justify-between gap-3 text-xs">
             <button type="button" onClick={onConfigure} className="font-medium text-foreground hover:underline">
               See details
             </button>
@@ -355,9 +355,9 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
       {/* Deliverability */}
       <td className={cell}>
         {deliverability ? (
-          <span className={cn("text-[12.5px] font-medium", deliverability.cls)}>{deliverability.label}</span>
+          <span className={cn("text-xs font-medium", deliverability.cls)}>{deliverability.label}</span>
         ) : (
-          <span className="text-[12.5px] text-muted-foreground">No data available</span>
+          <span className="text-xs text-muted-foreground">No data available</span>
         )}
       </td>
       {/* Last synced */}
@@ -372,7 +372,7 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
       <td className={cn(cell, "w-10 sticky right-0 z-10 bg-inherit border-l border-border/60")}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" aria-label={`Actions for ${a.fromEmail}`} className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
+            <button type="button" aria-label={`Actions for ${a.fromEmail}`} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
               <MoreHorizontal className="size-4" />
             </button>
           </DropdownMenuTrigger>
@@ -425,7 +425,7 @@ function AliasesPopover({
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
-            <button type="button" className="inline-flex items-center gap-0.5 text-[12px] font-medium text-sky-700 hover:underline dark:text-sky-400">
+            <button type="button" className="inline-flex items-center gap-0.5 text-xs font-medium text-sky-700 hover:underline dark:text-sky-400">
               {aliases.length} email alias{aliases.length === 1 ? "" : "es"}
               <ChevronDown className="size-3.5" />
             </button>
@@ -437,8 +437,8 @@ function AliasesPopover({
         {aliases.length === 0 ? (
           <div className="flex flex-col items-center px-5 py-7 text-center">
             <SearchX className="size-9 text-orange-500" strokeWidth={1.75} />
-            <div className="mt-3 text-[13.5px] font-semibold">No email aliases found.</div>
-            <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">{ALIAS_HELP}</p>
+            <div className="mt-3 text-[13px] font-semibold">No email aliases found.</div>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{ALIAS_HELP}</p>
             <button
               type="button"
               disabled={refreshing}

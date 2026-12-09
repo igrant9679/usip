@@ -154,7 +154,7 @@ function LinkedInChip({ url, className }: { url: string; className?: string }) {
       onClick={(e) => e.stopPropagation()}
       title="Open LinkedIn profile"
       className={cn(
-        "inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[8px] font-bold leading-none text-white transition-opacity hover:opacity-80",
+        "inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[10px] font-bold leading-none text-white transition-opacity hover:opacity-80",
         className,
       )}
     >
@@ -197,7 +197,7 @@ function RowActionButton({
   return (
     <button type="button" title={title ?? label} onClick={onClick} className={rowActionCls}>
       <Icon className="size-3.5" />
-      <span className="text-[9px] font-medium leading-none whitespace-nowrap">{label}</span>
+      <span className="text-[10px] font-medium leading-none whitespace-nowrap">{label}</span>
     </button>
   );
 }
@@ -322,7 +322,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
       p.email ? (
         <div className="min-w-0 max-w-[230px]">
         <div className="group/email flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 truncate text-[12px]" title={p.email}>{p.email}</span>
+          <span className="min-w-0 truncate text-xs" title={p.email}>{p.email}</span>
           {emailStatusBadge(p.emailStatus)}
           {genericInboxBadge(p.email)}
           <button
@@ -342,12 +342,12 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
         {p.catchAllEmail && p.catchAllEmail !== p.email ? (
           <div className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground" title={`Catch-all (generic inbox): ${p.catchAllEmail}`}>
             <span className="min-w-0 truncate">{p.catchAllEmail}</span>
-            <span className="shrink-0 text-[9px] uppercase tracking-wide text-amber-700/80 dark:text-amber-400/80">catch-all</span>
+            <span className="shrink-0 text-[10px] uppercase tracking-wide text-amber-700/80 dark:text-amber-400/80">catch-all</span>
           </div>
         ) : null}
         </div>
       ) : (
-        <span className="text-[12px] text-muted-foreground">—</span>
+        <span className="text-xs text-muted-foreground">—</span>
       ),
   },
   phone: {
@@ -356,9 +356,9 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
     icon: Phone,
     cell: (p) =>
       p.phone ? (
-        <span className="text-[12px] tabular-nums">{p.phone}</span>
+        <span className="text-xs tabular-nums">{p.phone}</span>
       ) : (
-        <span className="whitespace-nowrap text-[12px] text-muted-foreground">Request phone number</span>
+        <span className="whitespace-nowrap text-xs text-muted-foreground">Request phone number</span>
       ),
   },
   actions: {
@@ -373,7 +373,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
           trigger={
             <button type="button" title="Add to list" className={rowActionCls}>
               <ListPlus className="size-3.5" />
-              <span className="text-[9px] font-medium leading-none whitespace-nowrap">Add to list</span>
+              <span className="text-[10px] font-medium leading-none whitespace-nowrap">Add to list</span>
             </button>
           }
         />
@@ -385,7 +385,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
             className={rowActionCls}
           >
             <Mail className="size-3.5" />
-            <span className="text-[9px] font-medium leading-none whitespace-nowrap">Send email</span>
+            <span className="text-[10px] font-medium leading-none whitespace-nowrap">Send email</span>
           </a>
         ) : (
           <RowActionButton icon={Mail} label="Send email" title="No email yet — open preview" onClick={() => ctx.onAction?.("email", p)} />
@@ -395,7 +395,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
           trigger={
             <button type="button" title="Add to campaign, sequence, or list" className={rowActionCls}>
               <Send className="size-3.5" />
-              <span className="text-[9px] font-medium leading-none whitespace-nowrap">Add to…</span>
+              <span className="text-[10px] font-medium leading-none whitespace-nowrap">Add to…</span>
             </button>
           }
         />
@@ -404,7 +404,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
           <DropdownMenuTrigger asChild>
             <button type="button" title="More actions" className={rowActionCls}>
               <MoreHorizontal className="size-3.5" />
-              <span className="text-[9px] font-medium leading-none whitespace-nowrap">More</span>
+              <span className="text-[10px] font-medium leading-none whitespace-nowrap">More</span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
@@ -452,7 +452,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
     label: "Location",
     icon: MapPin,
     cell: (p) => (
-      <div className="max-w-[160px] truncate text-[12px] text-muted-foreground" title={[p.city, p.state, p.country].filter(Boolean).join(", ") || undefined}>
+      <div className="max-w-[160px] truncate text-xs text-muted-foreground" title={[p.city, p.state, p.country].filter(Boolean).join(", ") || undefined}>
         {[p.city, p.state, p.country].filter(Boolean).join(", ") || "—"}
       </div>
     ),

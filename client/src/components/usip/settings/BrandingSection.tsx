@@ -37,7 +37,7 @@ function Card({ title, description, children }: { title: string; description?: s
     <section className="rounded-xl border border-border/70 bg-card p-5 sm:p-6 space-y-4 shadow-sm">
       <div className="space-y-1">
         <h2 className="text-[15px] font-semibold">{title}</h2>
-        {description && <p className="text-[12.5px] text-muted-foreground">{description}</p>}
+        {description && <p className="text-xs text-muted-foreground">{description}</p>}
       </div>
       {children}
     </section>
@@ -75,7 +75,7 @@ function TagInput({
       )}
     >
       {value.map((tag) => (
-        <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-2 py-0.5 text-[12px] text-foreground">
+        <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-2 py-0.5 text-xs text-foreground">
           {tag}
           {!disabled && (
             <button type="button" onClick={() => onChange(value.filter((x) => x !== tag))} className="text-muted-foreground hover:text-foreground" aria-label={`Remove ${tag}`}>
@@ -243,7 +243,7 @@ export function BrandingSection() {
       <div className="shrink-0 px-4 sm:px-6 pt-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight">Branding</h1>
-          <p className="text-[12.5px] text-muted-foreground">Your workspace's colours, logo, company profile, and brand voice.</p>
+          <p className="text-xs text-muted-foreground">Your workspace's colours, logo, company profile, and brand voice.</p>
         </div>
         <Button size="sm" disabled={!dirty || saving} onClick={save} className="gap-1.5">
           {saving ? <Loader2 className="size-3.5 animate-spin" /> : null} Save
@@ -269,7 +269,7 @@ export function BrandingSection() {
                     {logoUrl.trim() ? (
                       <img src={logoUrl.trim()} alt="Logo preview" className="max-h-10 max-w-full object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }} />
                     ) : (
-                      <span className="text-[12px] text-muted-foreground">No logo</span>
+                      <span className="text-xs text-muted-foreground">No logo</span>
                     )}
                   </div>
                   <div className="flex-1 space-y-1.5">
@@ -336,7 +336,7 @@ export function BrandingSection() {
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/30 px-4 py-3">
                   <div>
                     <div className="text-[13px] font-medium">Apply brand voice to AI</div>
-                    <div className="text-[12px] text-muted-foreground">When off, AI writers ignore the voice + company profile above.</div>
+                    <div className="text-xs text-muted-foreground">When off, AI writers ignore the voice + company profile above.</div>
                   </div>
                   <Switch aria-label="Apply brand voice to AI" checked={applyToAI} disabled={!isAdmin} onCheckedChange={setApplyToAI} />
                 </div>

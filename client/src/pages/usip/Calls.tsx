@@ -152,7 +152,7 @@ function VoiceAgentsPanel({ accent }: { accent: string }) {
           </div>
 
           <div className="mt-3 rounded-xl border bg-card overflow-hidden shadow-sm">
-            <div className="border-b border-border/60 px-3 py-2 text-[12px] font-medium text-muted-foreground">
+            <div className="border-b border-border/60 px-3 py-2 text-xs font-medium text-muted-foreground">
               Agent call log
             </div>
             {calls.isLoading ? (
@@ -176,12 +176,12 @@ function VoiceAgentsPanel({ accent }: { accent: string }) {
                     <span className="min-w-0 flex-1 truncate text-sm">
                       <span className="font-medium">{c.agentName}</span>
                       <span className="text-muted-foreground"> · {formatPhone(c.fromNumber) || "unknown"} → {formatPhone(c.toNumber) || "—"}</span>
-                      {c.testedByUserId ? <span className="ml-1.5 rounded bg-secondary px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">Test</span> : null}
+                      {c.testedByUserId ? <span className="ml-1.5 rounded bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">Test</span> : null}
                     </span>
-                    <span className={cn("shrink-0 text-[12px] font-medium capitalize", VOICE_STATUS_TONE[c.status] ?? "text-muted-foreground")}>
+                    <span className={cn("shrink-0 text-xs font-medium capitalize", VOICE_STATUS_TONE[c.status] ?? "text-muted-foreground")}>
                       {String(c.status).replace("_", " ")}
                     </span>
-                    <span className="shrink-0 w-12 text-right text-[12px] tabular-nums text-muted-foreground">{fmtDuration(c.durationSec)}</span>
+                    <span className="shrink-0 w-12 text-right text-xs tabular-nums text-muted-foreground">{fmtDuration(c.durationSec)}</span>
                     <span className="shrink-0 w-28 text-right text-[11px] text-muted-foreground">
                       {c.createdAt ? new Date(c.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}
                     </span>
@@ -190,9 +190,9 @@ function VoiceAgentsPanel({ accent }: { accent: string }) {
                   {expandedId === c.id && (
                     <div className="border-t border-border/40 bg-muted/30 px-4 py-3">
                       {c.outcome ? (
-                        <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap text-[12px] leading-relaxed text-foreground/90">{c.outcome}</pre>
+                        <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-foreground/90">{c.outcome}</pre>
                       ) : (
-                        <p className="text-[12px] text-muted-foreground">No transcript or notes recorded for this call.</p>
+                        <p className="text-xs text-muted-foreground">No transcript or notes recorded for this call.</p>
                       )}
                     </div>
                   )}

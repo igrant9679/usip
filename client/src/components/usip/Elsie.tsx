@@ -361,7 +361,7 @@ export function ElsieController() {
     return createPortal(
       <div className="rounded-lg border bg-background p-3" data-elsie-tour-offer="pane">
         <p className="text-[13px] font-semibold">{ELSIE_NAME} can walk you through this</p>
-        <p className="text-[12px] text-muted-foreground mt-0.5">
+        <p className="text-xs text-muted-foreground mt-0.5">
           {suggestion.name}
           {suggestion.estimatedMinutes ? ` · about ${suggestion.estimatedMinutes} min` : ""}
         </p>
@@ -369,11 +369,11 @@ export function ElsieController() {
           <button
             onClick={begin}
             disabled={!full.data}
-            className="px-3 py-1.5 text-[12px] font-medium text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-60 rounded-lg"
+            className="px-3 py-1.5 text-xs font-medium text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-60 rounded-lg"
           >
             Show me
           </button>
-          <button onClick={dismiss} className="px-2 py-1.5 text-[12px] text-muted-foreground hover:text-foreground">
+          <button onClick={dismiss} className="px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground">
             Not now
           </button>
         </div>
@@ -393,7 +393,7 @@ export function ElsieController() {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-[13px] font-semibold">{ELSIE_NAME} can walk you through this</p>
-          <p className="text-[12px] text-muted-foreground mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             {suggestion.name}
             {suggestion.estimatedMinutes ? ` · about ${suggestion.estimatedMinutes} min` : ""}
           </p>
@@ -401,17 +401,17 @@ export function ElsieController() {
             <button
               onClick={begin}
               disabled={!full.data}
-              className="px-3 py-1.5 text-[12px] font-medium text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-60 rounded-lg"
+              className="px-3 py-1.5 text-xs font-medium text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-60 rounded-lg"
             >
               Show me
             </button>
             <button
               onClick={() => { dismiss(); assistantStore.open(); }}
-              className="px-2 py-1.5 text-[12px] font-medium text-violet-700 dark:text-violet-300 hover:underline"
+              className="px-2 py-1.5 text-xs font-medium text-violet-700 dark:text-violet-300 hover:underline"
             >
               Ask {ELSIE_NAME}
             </button>
-            <button onClick={dismiss} className="px-2 py-1.5 text-[12px] text-muted-foreground hover:text-foreground">
+            <button onClick={dismiss} className="px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground">
               Not now
             </button>
           </div>
@@ -465,7 +465,7 @@ export function ElsiePageTour({ pageKey }: { pageKey?: string }) {
   return (
     <div data-elsie-page-tour className="flex items-center gap-2 px-4 py-2 border-b border-border bg-violet-50/70 dark:bg-violet-500/10 shrink-0">
       <PlayCircle className="size-3.5 text-violet-600 dark:text-violet-300 shrink-0" />
-      <p className="flex-1 min-w-0 truncate text-[12px]">
+      <p className="flex-1 min-w-0 truncate text-xs">
         <span className="text-muted-foreground">Tour of this page: </span>
         <span className="font-medium">{tour.name}</span>
         {tour.estimatedMinutes ? <span className="text-muted-foreground"> · about {tour.estimatedMinutes} min</span> : null}
@@ -474,7 +474,7 @@ export function ElsiePageTour({ pageKey }: { pageKey?: string }) {
         type="button"
         onClick={begin}
         disabled={busy}
-        className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-medium text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-60 rounded-lg whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-60 rounded-lg whitespace-nowrap shrink-0"
       >
         {busy ? <Loader2 className="size-3 animate-spin" /> : null}
         Show me

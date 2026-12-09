@@ -113,11 +113,11 @@ export function CampaignProposals() {
               ...(t.targetGeographies ?? []).slice(0, 2).map((x) => ({ k: `g${x}`, label: x, tone: "border-emerald-300/60 text-emerald-700 dark:text-emerald-300" })),
             ];
             return (
-              <div key={p.id} className="rounded-lg border bg-card p-3 space-y-2">
+              <div key={p.id} className="rounded-xl border bg-card p-3 space-y-2">
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-semibold leading-snug">{p.name}</div>
-                    <div className="text-[11.5px] text-muted-foreground">
+                    <div className="text-[11px] text-muted-foreground">
                       {p.size} {p.size === 1 ? "person" : "people"} no campaign fits · {p.copyMode === "fixed" ? "fixed copy" : "AI copy per person"}
                       {p.source === "manual" ? " · from your analysis" : ""}
                     </div>

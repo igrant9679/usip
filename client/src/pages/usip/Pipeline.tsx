@@ -152,7 +152,7 @@ function DealCard({
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); }
       }}
-      className="bg-card border rounded-lg p-3 cursor-pointer hover:shadow-md hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all group"
+      className="bg-card border rounded-xl p-3 cursor-pointer hover:shadow-md hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all group"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -188,7 +188,7 @@ function DealCard({
               <button aria-label={isAnalyzing ? "Analyzing..." : "Run AI analysis"}
                 onClick={onAnalyze}
                 disabled={isAnalyzing}
-                className="shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity p-1 rounded hover:bg-muted"
+                className="shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity p-1 rounded-md hover:bg-muted"
               >
                 {isAnalyzing ? (
                   <Loader2 className="size-3 animate-spin text-muted-foreground" />
@@ -755,7 +755,7 @@ export default function Pipeline() {
         {/* Pipeline switcher (multi-pipeline support) */}
         {pipelines && pipelines.length > 1 && (
           <select
-            className="text-sm bg-secondary rounded px-2 py-1.5 border"
+            className="text-sm bg-secondary rounded-md px-2 py-1.5 border"
             value={String(pipelineId ?? "")}
             onChange={(e) => setSelectedPipelineId(Number(e.target.value))}
             title="Pipeline"
@@ -835,13 +835,13 @@ export default function Pipeline() {
             parameter, so a filtered board is a link (Top Reps uses ?owner=). */}
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <label htmlFor="board-owner" className="text-muted-foreground">Owner</label>
-          <select id="board-owner" className="rounded border bg-background px-2 py-1" value={ownerUserId ? String(ownerUserId) : ""}
+          <select id="board-owner" className="rounded-md border bg-background px-2 py-1" value={ownerUserId ? String(ownerUserId) : ""}
             onChange={(e) => setFilterParam("owner", e.target.value || null)}>
             <option value="">Everyone</option>
             {owners.map((m) => <option key={m.userId} value={String(m.userId)}>{m.name ?? `User ${m.userId}`}</option>)}
           </select>
           <label htmlFor="board-close" className="text-muted-foreground">Close date</label>
-          <select id="board-close" className="rounded border bg-background px-2 py-1" value={closeRange ?? ""}
+          <select id="board-close" className="rounded-md border bg-background px-2 py-1" value={closeRange ?? ""}
             onChange={(e) => setFilterParam("close", e.target.value || null)}>
             {CLOSE_RANGE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
@@ -857,7 +857,7 @@ export default function Pipeline() {
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-sm font-medium">{DEAL_AUTOPILOT_MODES[mode]?.label}</div>
-            <div className="text-[12px] text-muted-foreground">{DEAL_AUTOPILOT_MODES[mode]?.blurb}</div>
+            <div className="text-xs text-muted-foreground">{DEAL_AUTOPILOT_MODES[mode]?.blurb}</div>
           </div>
         </div>
 
@@ -876,14 +876,14 @@ export default function Pipeline() {
         {commentary.data?.commentary && (
           <div className="rounded-lg border bg-card px-4 py-2.5 flex items-start gap-2.5 shadow-sm">
             <TrendingUp className="size-4 mt-0.5 shrink-0" style={{ color: "#7c3aed" }} />
-            <div className="text-[12px] text-muted-foreground">{commentary.data.commentary}</div>
+            <div className="text-xs text-muted-foreground">{commentary.data.commentary}</div>
           </div>
         )}
 
         {/* At-risk alerts (R103): each chip opens its deal. */}
         {showAlerts && (
           <div id="alerts" className="rounded-lg border border-amber-300/60 bg-amber-50/50 dark:bg-amber-900/10 px-4 py-2.5 shadow-sm scroll-mt-4">
-            <div className="text-[12px] font-medium flex items-center gap-1.5 text-amber-700 dark:text-amber-300 mb-1">
+            <div className="text-xs font-medium flex items-center gap-1.5 text-amber-700 dark:text-amber-300 mb-1">
               <AlertTriangle className="size-3.5" />
               {activeAlerts.length === 0 ? "No deals need attention right now" : `${activeAlerts.length} deal${activeAlerts.length === 1 ? "" : "s"} need attention`}
               <Link href="/pipeline-alerts" className="ml-auto font-normal underline">All alerts</Link>
@@ -955,7 +955,7 @@ export default function Pipeline() {
                       )}
                       {closed && (
                         <button type="button" aria-expanded={true} aria-label={`Fold the closed columns`} title="Fold the closed columns"
-                          onClick={toggleClosedFolded} className="p-0.5 rounded hover:bg-muted">
+                          onClick={toggleClosedFolded} className="p-0.5 rounded-md hover:bg-muted">
                           <ChevronsRightLeft className="size-3.5" />
                         </button>
                       )}
@@ -989,7 +989,7 @@ export default function Pipeline() {
                     )}
                     {/* The next page of a closed column (CRMP's server paging). */}
                     {closed && count > items.length && closedLimit < BOARD_CLOSED_MAX && (
-                      <button type="button" className="w-full rounded border px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                      <button type="button" className="w-full rounded-md border px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                         onClick={() => setClosedLimit((n) => Math.min(n + BOARD_CLOSED_STEP, BOARD_CLOSED_MAX))}>
                         Show {Math.min(BOARD_CLOSED_STEP, count - items.length)} more
                       </button>

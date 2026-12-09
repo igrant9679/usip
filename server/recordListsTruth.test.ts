@@ -234,7 +234,7 @@ describe("Add all N to a campaign goes in batches (P48)", () => {
     // The pick is a review (R48); Confirm runs the batches.
     expect(menu).toContain('if (picked.kind === "campaign") void pushToCampaign(picked, ids);');
     expect(menu).not.toContain("pushExisting.mutate({ campaignId: picked.id, prospectIds, contactIds, leadIds })");
-    expect(menu).toContain('{picked.kind === "campaign" && n > PUSH_BATCH ? <span className="block text-[11.5px] text-muted-foreground mt-0.5">They go in {PUSH_BATCH} at a time.</span> : null}');
+    expect(menu).toContain('{picked.kind === "campaign" && n > PUSH_BATCH ? <span className="block text-[11px] text-muted-foreground mt-0.5">They go in {PUSH_BATCH} at a time.</span> : null}');
     expect(menu).toContain("disabled={bestFitTooMany}");
   });
 });

@@ -39,21 +39,21 @@ export function SequenceScheduleSettings({ sequenceId, settings, accent, disable
   return (
     <div className="space-y-3">
       <div>
-        <div className="text-[12px] font-medium mb-1">Time zone</div>
+        <div className="text-xs font-medium mb-1">Time zone</div>
         <TimezonePicker label="Sequence time zone" value={zone} onChange={setZone} disabled={disabled} workspaceZone={wsZone} />
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <label className="text-[12px] font-medium space-y-1 block">
+        <label className="text-xs font-medium space-y-1 block">
           <span>Draft emails from</span>
           <input aria-label="Draft emails from" type="time" value={start} disabled={disabled} onChange={(e) => setStart(e.target.value)} className="h-9 w-full rounded-md border bg-background px-2 text-sm" />
         </label>
-        <label className="text-[12px] font-medium space-y-1 block">
+        <label className="text-xs font-medium space-y-1 block">
           <span>Until</span>
           <input aria-label="Draft emails until" type="time" value={end} disabled={disabled} onChange={(e) => setEnd(e.target.value)} className="h-9 w-full rounded-md border bg-background px-2 text-sm" />
         </label>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px]">Skip weekends</span>
+        <span className="text-xs">Skip weekends</span>
         <Switch aria-label="Skip weekends" checked={skipWeekends} disabled={disabled} onCheckedChange={setSkipWeekends} />
       </div>
       {!valid && <p className="text-[11px] text-rose-600">The window has to start before it ends.</p>}

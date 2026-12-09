@@ -291,7 +291,7 @@ function HistoryDialog({ entityType, entityId, currentRevision, dirty, onRestore
               >
                 <div className="flex items-center gap-1.5">
                   <span className="font-medium">Version {r.revision}</span>
-                  {r.revision === currentRevision && <Badge variant="secondary" className="text-[9px] px-1 py-0">current</Badge>}
+                  {r.revision === currentRevision && <Badge variant="secondary" className="text-[10px] px-1 py-0">current</Badge>}
                 </div>
                 <div className="text-muted-foreground">{r.note ?? "Edited"} · {r.savedByName}</div>
                 <div className="text-muted-foreground">{fmt(r.savedAt)}</div>

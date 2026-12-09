@@ -395,7 +395,7 @@ function IcpRing({ score }: { score: number }) {
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-[9px] font-bold tabular-nums" style={{ color }}>{score}</span>
+        <span className="text-[10px] font-bold tabular-nums" style={{ color }}>{score}</span>
       </div>
     </div>
   );
@@ -527,7 +527,7 @@ function ProspectRow({
               target="_blank" rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
               title="Open LinkedIn profile"
-              className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[8px] font-bold leading-none text-white hover:opacity-80"
+              className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[10px] font-bold leading-none text-white hover:opacity-80"
             >
               in
             </a>
@@ -897,21 +897,21 @@ function ProspectNotes({ prospectId, campaignId }: { prospectId: number; campaig
                   </p>
                   <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <button
-                      className="p-1 rounded hover:bg-muted transition-colors"
+                      className="p-1 rounded-md hover:bg-muted transition-colors"
                       onClick={() => { setEditingId(note.id); setEditBody(note.body); }}
                       title="Edit"
                     >
                       <Pencil className="size-3 text-muted-foreground" />
                     </button>
                     <button
-                      className="p-1 rounded hover:bg-muted transition-colors"
+                      className="p-1 rounded-md hover:bg-muted transition-colors"
                       onClick={() => pinNote.mutate({ noteId: note.id, isPinned: !note.isPinned })}
                       title={note.isPinned ? "Unpin" : "Pin"}
                     >
                       <Pin className={`size-3 ${note.isPinned ? "text-amber-500" : "text-muted-foreground"}`} />
                     </button>
                     <button
-                      className="p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                      className="p-1 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
                       onClick={() => confirmAction(
                         { title: "Delete this note?", description: "The note is removed for everyone in the workspace. This cannot be undone.", confirmLabel: "Delete" },
                         () => deleteNote.mutate({ noteId: note.id }),
@@ -1052,7 +1052,7 @@ function SequencePromptCard({ campaignId, campaign }: { campaignId: number; camp
             <div key={f.key} className="space-y-1">
               <div className="flex items-center gap-2">
                 <label className="text-xs font-medium">{f.label}</label>
-                <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 text-muted-foreground border-muted-foreground/30">
+                <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-muted-foreground border-muted-foreground/30">
                   {f.kind}
                 </Badge>
                 <span className="text-[10px] text-muted-foreground ml-auto tabular-nums">{v.length}/{f.max}</span>
@@ -1321,7 +1321,7 @@ function SequencesTab({ campaignId, campaign, focus, onOpenSettings }: { campaig
           )}
         </div>
         <div className="mb-2"><AreBulkActionBar campaignId={campaignId} selection={seqSel} actions={sequenceTabActions(filter)} timeline={timelineInfo} onDone={() => refetch()} /></div>
-        <div className="border rounded-lg bg-card divide-y overflow-hidden">
+        <div className="border rounded-xl bg-card divide-y overflow-hidden">
           {filteredRows.map((r: any) => {
             const steps = (r.generatedSequence ?? []) as any[];
             const hasSeq = steps.length > 0;
@@ -2142,7 +2142,7 @@ function SignalRow({ s, onOpen, selected, onToggleSelect }: { s: SignalFeedRow; 
         <div className="min-w-0 flex-1">
           {/* WHO — with a way through to their record. */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <ProspectAvatar image={null} name={who} size="sm" className="!size-5 !text-[9px] shrink-0" />
+            <ProspectAvatar image={null} name={who} size="sm" className="!size-5 !text-[10px] shrink-0" />
             {href ? (
               <Link href={href}>
                 <span className="text-sm font-medium hover:underline cursor-pointer">{who}</span>
@@ -2155,7 +2155,7 @@ function SignalRow({ s, onOpen, selected, onToggleSelect }: { s: SignalFeedRow; 
                 href={s.linkedinUrl}
                 target="_blank" rel="noopener noreferrer"
                 title="Open LinkedIn profile"
-                className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[8px] font-bold leading-none text-white hover:opacity-80"
+                className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[10px] font-bold leading-none text-white hover:opacity-80"
               >
                 in
               </a>
@@ -3466,7 +3466,7 @@ function ARECampaignDetailPage() {
                     );
                   };
                   const chip = (on: boolean) =>
-                    `h-7 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors ${on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"}`;
+                    `h-7 rounded-full border px-2.5 text-[11px] font-medium transition-colors ${on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"}`;
                   return (
                     <div className="space-y-2">
                       {/* Filter row: search, step, outcome chips, and a reset when anything is active. */}
@@ -3478,7 +3478,7 @@ function ARECampaignDetailPage() {
                             onChange={(e) => setPerf((p) => ({ ...p, query: e.target.value }))}
                             placeholder="Filter by prospect, company or subject"
                             aria-label="Filter dispatches"
-                            className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none"
+                            className="min-w-0 flex-1 bg-transparent text-xs outline-none"
                           />
                           {perf.query && (
                             <button type="button" onClick={() => setPerf((p) => ({ ...p, query: "" }))} className="text-muted-foreground hover:text-foreground" aria-label="Clear search">
@@ -3490,7 +3490,7 @@ function ARECampaignDetailPage() {
                           value={perf.step === null ? "all" : String(perf.step)}
                           onChange={(e) => setPerf((p) => ({ ...p, step: e.target.value === "all" ? null : Number(e.target.value) }))}
                           aria-label="Filter by step"
-                          className="h-8 rounded-md border border-border bg-background px-2 text-[12.5px]"
+                          className="h-8 rounded-md border border-border bg-background px-2 text-xs"
                         >
                           <option value="all">All steps</option>
                           {stepsPresent.map((s) => (
@@ -3507,10 +3507,10 @@ function ARECampaignDetailPage() {
                             </button>
                           ))}
                         </div>
-                        <div className="ml-auto flex items-center gap-2 text-[11.5px] text-muted-foreground tabular-nums">
+                        <div className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
                           {filtered ? <span>Showing {shown.length} of {list.length}</span> : <span>{list.length} dispatch{list.length === 1 ? "" : "es"}</span>}
                           {(filtered || perf.sort.key !== DEFAULT_DISPATCH_TABLE_STATE.sort.key || perf.sort.dir !== DEFAULT_DISPATCH_TABLE_STATE.sort.dir) && (
-                            <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px]" onClick={() => setPerf(DEFAULT_DISPATCH_TABLE_STATE)}>
+                            <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => setPerf(DEFAULT_DISPATCH_TABLE_STATE)}>
                               <X className="size-3 mr-1" /> Reset
                             </Button>
                           )}
@@ -4532,7 +4532,7 @@ function ARECampaignDetailPage() {
             ) : (funnelRows.data ?? []).length === 0 ? (
               <div className="text-xs text-muted-foreground py-6 text-center">No prospects to show.</div>
             ) : (
-              <div className="rounded-lg border bg-card divide-y overflow-hidden">
+              <div className="rounded-xl border bg-card divide-y overflow-hidden">
                 {(funnelRows.data ?? []).map((r) => {
                   const nm = `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim() || "(no name)";
                   return (
