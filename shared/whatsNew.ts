@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "sequence-if-then", at: "2026-12-09T23:00:00Z",
+    title: "Sequences can branch",
+    body: "Add an If / then step to a sequence: people who opened or clicked your last email, or booked a meeting, go one way and everyone else another, or finish the sequence there.",
+    href: "/v2/sequences",
+  },
+  {
     id: "ip-allowlist-works", at: "2026-12-09T22:05:00Z",
     title: "The IP allowlist now works",
     body: "Settings, Security: add your office or VPN addresses and members connecting from anywhere else are blocked from the workspace. Your own address must be on the list to save it, and super admins are never blocked, so nobody gets locked out.",

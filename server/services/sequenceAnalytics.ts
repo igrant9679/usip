@@ -153,7 +153,7 @@ export async function stepAnalytics(
   const out = steps.map((s, i) => row(
     i,
     s?.type ?? "unknown",
-    s?.type === "email" ? (s.subject ?? `Email step ${i + 1}`) : `${s?.type ?? "?"} step ${i + 1}`,
+    s?.type === "email" ? (s.subject ?? `Email step ${i + 1}`) : s?.type === "condition" ? `If / then step ${i + 1}` : `${s?.type ?? "?"} step ${i + 1}`,
   ));
   if ((sentBy.get(-1) ?? 0) > 0) out.push(row(-1, "unknown", "(legacy / pre-0063 drafts)"));
   return out;

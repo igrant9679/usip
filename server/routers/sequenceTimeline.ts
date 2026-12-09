@@ -92,6 +92,7 @@ export const sequenceTimelineRouter = router({
           "Each email goes out as soon as it may: auto-send inside the workspace send window, or a reviewer who sends it at once.",
           "Nobody replies (a reply pauses the person) and no daily cap is reached (a cap moves a step to the next day).",
           "Times are when the engine's next check finds the step due, to within a few minutes.",
+          ...(steps.some((s) => s?.type === "condition" && s.enabled !== false) ? ["At each If / then step it follows No: nobody opens, clicks or books."] : []),
         ],
       };
     }),
