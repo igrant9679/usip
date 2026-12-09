@@ -21,7 +21,7 @@ import {
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SectionPlanEditor } from "@/components/usip/SectionPlanEditor";
-import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 
 type Entry = {
   id: number; kind: string; title: string; subtitle: string | null; body: string | null; outcome: string | null; tags: string | null;
@@ -167,8 +167,7 @@ type TemplateRow = { id: number; name: string; description: string | null; secti
  * edit; anyone can pick one when making a proposal.
  */
 function TemplatesSection() {
-  const { current } = useWorkspace();
-  const canEdit = ["manager", "admin", "super_admin"].includes(String(current?.role ?? ""));
+  const canEdit = useWorkspaceRole().isManager;
   const utils = trpc.useUtils();
   const list = trpc.proposalLibrary.templates.useQuery();
   const [editing, setEditing] = useState<{ id?: number; name: string; description: string; sections: ProposalSectionDef[] } | null>(null);

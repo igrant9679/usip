@@ -7,6 +7,7 @@ import { storedToCalendarDate } from "@shared/calendarDate";
 import { trpc } from "@/lib/trpc";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -965,8 +966,7 @@ type DraftUsed = { caseStudies: string[]; services: number; team: number; otherS
 function SectionPlanDialog({ open, onOpenChange, proposalId, plan, withText, onSaved }: {
   open: boolean; onOpenChange: (v: boolean) => void; proposalId: number; plan: ProposalSectionDef[]; withText: Set<string>; onSaved: () => void;
 }) {
-  const { current } = useWorkspace();
-  const canTemplate = ["manager", "admin", "super_admin"].includes(String(current?.role ?? ""));
+  const canTemplate = useWorkspaceRole().isManager;
   const [draft, setDraft] = useState<ProposalSectionDef[]>(plan);
   const [templateName, setTemplateName] = useState("");
   useEffect(() => { if (open) setDraft(plan); }, [open, plan]);

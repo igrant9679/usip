@@ -44,7 +44,7 @@ export function SectionPlanEditor({ value, onChange, lockedKeys }: {
         {value.map((s, i) => {
           const locked = lockedKeys?.has(s.key) ?? false;
           return (
-            <li key={s.key} className="rounded-md border bg-card p-3 space-y-2">
+            <li key={s.key} className="rounded-xl border bg-card p-3 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs tabular-nums text-muted-foreground w-5">{i + 1}.</span>
                 <Input aria-label={`Section ${i + 1} name`} value={s.label} maxLength={120}
