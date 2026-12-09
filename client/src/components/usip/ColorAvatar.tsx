@@ -5,10 +5,13 @@
  */
 import { cn } from "@/lib/utils";
 
+// Letters in each hue's 700 shade on its 100 tint (dark-mode pass, 2026-12-08):
+// the 500 shades read about 2.4:1 on their tints in either mode; these read
+// 4.8:1 or better. Same hues, same tints.
 const HUES = [
-  ["#0EA5E9", "#E0F2FE"], ["#8B5CF6", "#EDE9FE"], ["#F59E0B", "#FEF3C7"],
-  ["#10B981", "#D1FAE5"], ["#EC4899", "#FCE7F3"], ["#06B6D4", "#CFFAFE"],
-  ["#F43F5E", "#FFE4E6"], ["#84CC16", "#ECFCCB"], ["#6366F1", "#E0E7FF"],
+  ["#0369A1", "#E0F2FE"], ["#6D28D9", "#EDE9FE"], ["#B45309", "#FEF3C7"],
+  ["#047857", "#D1FAE5"], ["#BE185D", "#FCE7F3"], ["#0E7490", "#CFFAFE"],
+  ["#BE123C", "#FFE4E6"], ["#4D7C0F", "#ECFCCB"], ["#4338CA", "#E0E7FF"],
 ];
 
 export function ColorAvatar({ name, className, size = "size-7" }: { name?: string | null; className?: string; size?: string }) {

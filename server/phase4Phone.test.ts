@@ -309,6 +309,6 @@ describe("the audit's screens each use the fix (O58, R78, G65, P45, P59, A65)", 
   });
 
   it("Proposals' bulk bar wraps (R78)", () => {
-    expect(read("client/src/pages/usip/Proposals.tsx")).toContain('"flex flex-wrap items-center gap-3 px-4 sm:px-6 py-2.5 bg-teal-500/10');
+    expect(read("client/src/pages/usip/Proposals.tsx")).toContain('"flex flex-wrap items-center gap-3 px-4 sm:px-6 py-2.5 bg-primary/10');
   });
 });

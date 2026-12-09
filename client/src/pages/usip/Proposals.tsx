@@ -217,7 +217,7 @@ function NewProposalWizard({ open, onClose, onCreated }: WizardProps) {
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ClipboardList className="size-5 text-teal-600" />
+            <ClipboardList className="size-5 text-primary" />
             New Proposal — Step {step} of 2
           </DialogTitle>
         </DialogHeader>
@@ -229,7 +229,7 @@ function NewProposalWizard({ open, onClose, onCreated }: WizardProps) {
               key={s}
               className={cn(
                 "h-1 flex-1 rounded-full transition-colors",
-                s <= step ? "bg-teal-500" : "bg-muted",
+                s <= step ? "bg-primary" : "bg-muted",
               )}
             />
           ))}
@@ -431,7 +431,7 @@ function NewProposalWizard({ open, onClose, onCreated }: WizardProps) {
               <Button
                 onClick={() => setStep(2)}
                 disabled={!step1Valid}
-                className="bg-teal-600 hover:bg-teal-700 text-white"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 Next
               </Button>
@@ -442,7 +442,7 @@ function NewProposalWizard({ open, onClose, onCreated }: WizardProps) {
               <Button
                 onClick={handleSubmit}
                 disabled={createMutation.isPending}
-                className="bg-teal-600 hover:bg-teal-700 text-white"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 {createMutation.isPending ? "Creating..." : "Create Proposal"}
               </Button>
@@ -664,7 +664,7 @@ export default function Proposals() {
           </Button>
           <Button
             onClick={() => setWizardOpen(true)}
-            className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5"
           >
             <Plus className="size-4" />
             New Proposal
@@ -674,12 +674,12 @@ export default function Proposals() {
       <SubNav items={PROPOSALS_STRIP} />
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (
-        <div className="flex flex-wrap items-center gap-3 px-4 sm:px-6 py-2.5 bg-teal-500/10 border-b border-teal-500/30 shrink-0">
-          <span className="text-sm font-medium text-teal-600">{selectedIds.size} selected</span>
+        <div className="flex flex-wrap items-center gap-3 px-4 sm:px-6 py-2.5 bg-primary/10 border-b border-primary/30 shrink-0">
+          <span className="text-sm font-medium text-primary">{selectedIds.size} selected</span>
           <Button
             size="sm"
             variant="outline"
-            className="gap-1.5 text-xs border-teal-500/40 text-teal-300 hover:bg-teal-500/10"
+            className="gap-1.5 text-xs border-primary/40 text-primary hover:bg-primary/10"
             onClick={() => setBulkExpiryOpen(true)}
           >
             <Timer className="size-3.5" />
@@ -721,7 +721,7 @@ export default function Proposals() {
           { label: "Total", value: counts.total, color: "text-foreground" },
           { label: "Accepted", value: counts.accepted, color: "text-emerald-600" },
           { label: "Pending Review", value: counts.pending, color: "text-amber-600" },
-          { label: "Drafts", value: counts.drafts, color: "text-slate-600" },
+          { label: "Drafts", value: counts.drafts, color: "text-slate-600 dark:text-slate-300" },
         ].map((s) => (
           <div key={s.label} className="bg-card rounded-xl border border-border p-3 text-center">
             <div className={cn("text-2xl font-bold", s.color)}>{s.value}</div>
@@ -747,8 +747,8 @@ export default function Proposals() {
             className={cn(
               "px-3 py-1 rounded-full text-xs font-medium border transition-all",
               statusFilter === "all"
-                ? "bg-teal-500/20 text-teal-400 border-teal-500/40"
-                : "border-border text-muted-foreground hover:border-teal-500/30 hover:text-foreground",
+                ? "bg-primary/20 text-primary border-primary/40"
+                : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground",
             )}
           >
             All{list ? ` (${list.length})` : ""}
@@ -765,7 +765,7 @@ export default function Proposals() {
                   "inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium border transition-all",
                   statusFilter === k
                     ? cn(v.color, "ring-1 ring-current")
-                    : "border-border text-muted-foreground hover:border-teal-500/30 hover:text-foreground",
+                    : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground",
                 )}
               >
                 <Icon className="size-3" />
@@ -817,8 +817,8 @@ export default function Proposals() {
             className={cn(
               "inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium border transition-all ml-auto",
               sortBy !== "none"
-                ? "bg-teal-500/15 text-teal-400 border-teal-500/40 ring-1 ring-teal-400"
-                : "border-border text-muted-foreground hover:border-teal-500/30 hover:text-foreground",
+                ? "bg-primary/15 text-primary border-primary/40 ring-1 ring-primary"
+                : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground",
             )}
           >
             {sortBy === "expires_asc" ? <ArrowUp className="size-3" /> : sortBy === "expires_desc" ? <ArrowDown className="size-3" /> : <ArrowUpDown className="size-3" />}
@@ -860,8 +860,8 @@ export default function Proposals() {
               <div
                 key={p.id}
                 className={cn(
-                  "w-full text-left bg-card border rounded-lg px-4 py-3 hover:border-teal-500/50 hover:bg-card/80 transition-all group flex items-start gap-2",
-                  selectedIds.has(p.id) ? "border-teal-500/60 bg-teal-500/5" : "border-border",
+                  "w-full text-left bg-card border rounded-lg px-4 py-3 hover:border-primary/50 hover:bg-card/80 transition-all group flex items-start gap-2",
+                  selectedIds.has(p.id) ? "border-primary/60 bg-primary/5" : "border-border",
                 )}
               >
                 <div
@@ -945,7 +945,7 @@ export default function Proposals() {
                     <span className="text-xs text-muted-foreground">
                       {new Date(p.updatedAt).toLocaleDateString()}
                     </span>
-                    <ChevronRight className="size-4 text-muted-foreground group-hover:text-teal-400 transition-colors" />
+                    <ChevronRight className="size-4 text-muted-foreground group-hover:text-primary/80 transition-colors" />
                   </div>
                 </div>
                 </button>
@@ -973,7 +973,7 @@ export default function Proposals() {
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Timer className="size-4 text-teal-600" />
+              <Timer className="size-4 text-primary" />
               Set Expiry Date
             </DialogTitle>
           </DialogHeader>
@@ -1009,7 +1009,7 @@ export default function Proposals() {
             <Button
               onClick={() => bulkSetExpiryMutation.mutate({ ids: Array.from(selectedIds), expiresAt: bulkExpiryDate || null })}
               disabled={!bulkExpiryDate || bulkSetExpiryMutation.isPending}
-              className="bg-teal-600 hover:bg-teal-700 text-white"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {bulkSetExpiryMutation.isPending ? "Saving..." : "Set Date"}
             </Button>

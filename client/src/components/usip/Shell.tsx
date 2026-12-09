@@ -126,8 +126,11 @@ export const ShellTitleOwnedContext = createContext(false);
  */
 export function useAccentColor() {
   const sectionAccent = useContext(AccentContext);
-  const { palette } = useTheme();
-  const swatch = PALETTES.find((p) => p.id === palette)?.swatch;
+  const { palette, theme } = useTheme();
+  const p = PALETTES.find((x) => x.id === palette);
+  // Dark mode takes the palette's dark swatch, so accent text and fills keep
+  // their contrast on a dark card (dark-mode pass, 2026-12-08).
+  const swatch = p ? (theme === "dark" ? p.darkSwatch : p.swatch) : undefined;
   return palette !== "teal" && swatch ? swatch : sectionAccent;
 }
 

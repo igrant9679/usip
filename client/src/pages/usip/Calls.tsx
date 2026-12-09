@@ -277,7 +277,7 @@ export default function Calls() {
           onClick={() => setStatus.mutate({ id: c.id, status: c.status === "done" ? "open" : "done" })}
           title={c.status === "done" ? "Mark as open" : "Mark as done"}
           aria-label={c.status === "done" ? `Mark ${c.title} as open` : `Mark ${c.title} as done`}
-          className={cn("shrink-0 size-5 rounded-full border flex items-center justify-center transition-colors", c.status === "done" ? "text-white" : "hover:bg-muted")}
+          className={cn("tap shrink-0 size-5 rounded-full border flex items-center justify-center transition-colors", c.status === "done" ? "text-white" : "hover:bg-muted")}
           style={c.status === "done" ? { backgroundColor: accent, borderColor: accent } : undefined}
         >
           {c.status === "done" && <Check className="size-3" />}
@@ -292,7 +292,7 @@ export default function Calls() {
           </div>
         </div>
         {c.priority && <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium capitalize", PRIORITY_TONE[c.priority] ?? PRIORITY_TONE.low)}>{c.priority}</span>}
-        <div className={cn("shrink-0 text-[11px] w-28 text-right tabular-nums", isOverdue ? "text-rose-600 font-medium" : "text-muted-foreground")}>
+        <div className={cn("shrink-0 text-[11px] w-28 text-right tabular-nums", isOverdue ? "text-rose-600 dark:text-rose-400 font-medium" : "text-muted-foreground")}>
           {isOverdue && <AlertTriangle className="size-3 inline mr-0.5" />}{fmtDue(c.dueAt)}
         </div>
       </div>

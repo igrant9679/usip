@@ -136,7 +136,7 @@ function Overview({ r }: { r: Report }) {
   return (
     <>
       {(m.overview.headline || m.overview.lede) && (
-        <div className="rounded-lg border bg-gradient-to-br from-teal-500/5 to-transparent p-5 space-y-2">
+        <div className="rounded-lg border bg-gradient-to-br from-primary/5 to-transparent p-5 space-y-2">
           {m.overview.headline && <h2 className="text-xl font-semibold leading-snug">{m.overview.headline}</h2>}
           {m.overview.lede && <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">{m.overview.lede}</p>}
         </div>
@@ -215,7 +215,7 @@ function Scorecard({ r }: { r: Report }) {
               {SECTOR_SCORE_KEYS.map((k) => <Td key={k}><ScoreDots value={s.content.scores[k]} /></Td>)}
               <Td className="min-w-24">
                 {s.score == null ? <span className="text-muted-foreground">—</span> : (
-                  <span className="flex items-center gap-2"><span className="h-1.5 w-12 rounded bg-muted overflow-hidden"><span className="block h-full bg-teal-700 dark:bg-teal-400" style={{ width: `${s.score}%` }} /></span><span className="tabular-nums">{s.score}</span></span>
+                  <span className="flex items-center gap-2"><span className="h-1.5 w-12 rounded bg-muted overflow-hidden"><span className="block h-full bg-primary" style={{ width: `${s.score}%` }} /></span><span className="tabular-nums">{s.score}</span></span>
                 )}
                 {/* A score from fewer than five lines says so (U30). */}
                 <span className={`block text-[11px] ${s.scored < SECTOR_SCORE_KEYS.length ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>{s.scored} of {SECTOR_SCORE_KEYS.length} scored</span>

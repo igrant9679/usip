@@ -387,3 +387,17 @@
     @apply rounded-lg border bg-card p-4 shadow-sm;
   }
 }
+
+/* Phone sweep (owner, 2026-12-08): on a touch screen a small icon control
+   gets an invisible hit area at least 24px across (WCAG 2.2 target size);
+   with a mouse it keeps its exact size, so dense desktop rows are unchanged. */
+@utility tap {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+    }
+  }
+}
