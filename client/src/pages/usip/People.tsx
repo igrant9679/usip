@@ -963,8 +963,11 @@ export default function People() {
           accent={accent}
           purposeTestId="people-purpose"
           purpose={<>
-            Every person you have imported or sourced: the database outreach draws on. Inbound enquiries waiting to be qualified are on{" "}
-            <button type="button" className="underline hover:text-foreground" onClick={() => setLocation("/v2/inbound/leads")}>Leads</button>.
+            {/* The link comes first (2026-12-08): the line is cut to one row, and
+                at 1024 it has about 300px, so a link at its end was never seen. */}
+            Inbound enquiries are on{" "}
+            <button type="button" className="underline hover:text-foreground" onClick={() => setLocation("/v2/inbound/leads")}>Leads</button>.{" "}
+            Every person you have imported or sourced: the database outreach draws on.
           </>}
         >
           {/* The name search is the first thing on the Net new tab (layout step 2). */}

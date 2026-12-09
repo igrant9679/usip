@@ -57,6 +57,9 @@ describe("People and Leads stay two lists, and each says which it is", () => {
     const purpose = people.slice(people.indexOf('purposeTestId="people-purpose"'), people.indexOf("</>}", people.indexOf('purposeTestId="people-purpose"')));
     expect(purpose).toContain("Every person you have imported or sourced: the database outreach draws on.");
     expect(purpose).toContain('setLocation("/v2/inbound/leads")');
+    // The link leads the line, so a one-row cut never hides it (2026-12-08).
+    expect(purpose.indexOf('setLocation("/v2/inbound/leads")')).toBeGreaterThan(-1);
+    expect(purpose.indexOf('setLocation("/v2/inbound/leads")')).toBeLessThan(purpose.indexOf("Every person you have imported or sourced"));
     expect(TOOLS.find((t) => t.href === "/v2/people")?.description).toMatch(/Inbound enquiries are Leads/);
     expect(NAV_HELP["/v2/people"]?.body).toMatch(/Leads/);
   });
