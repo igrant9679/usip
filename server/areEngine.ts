@@ -3604,7 +3604,7 @@ async function discoverViaApollo(
   const headroom = cap - used;
   if (headroom <= 0) {
     await emitLog(campaign.workspaceId, campaign.id, "discovery", "warn",
-      `Apollo skipped — daily record cap reached (${used}/${cap}). Raise it in ARE Settings → Apollo.io if you want more per day.`);
+      `Apollo skipped — daily record cap reached (${used}/${cap}). Raise it in Revenue Engine settings if you want more per day.`);
     return { raw: [], nextAp: null };
   }
 

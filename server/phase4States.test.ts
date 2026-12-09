@@ -157,7 +157,7 @@ describe("the audit's screens each tell a failure from nothing (X1.6)", () => {
     ["P51 list detail", "client/src/pages/usip/ListDetail.tsx", /if \(!Number\.isFinite\(id\) \|\| listQ\.error \|\| \(listQ\.isFetched && !list\)\)/],
     ["P154 job changes", "client/src/pages/usip/DataEnrichment.tsx", /jobChangesQ\.error && !jobChangesQ\.data \? \(\s*<QueryError what="job changes"/],
     ["P154 visitors", "client/src/pages/usip/WebsiteVisitors.tsx", /known\.error && !known\.data \? \(\s*<tr><td colSpan=\{4\}><QueryError what="visits"/],
-    ["A60 ARE settings", "client/src/pages/usip/ARESettings.tsx", /if \(!settings\) \{\s*return \(\s*<Shell title="ARE Settings">\s*<QueryError what="ARE settings"/],
+    ["A60 ARE settings", "client/src/pages/usip/ARESettings.tsx", /if \(!settings\) \{\s*return \(\s*<Shell title="Revenue Engine settings">\s*<QueryError what="Revenue Engine settings"/],
     ["P118 scoring weights", "client/src/pages/usip/LeadScoring.tsx", /\) : !serverCfg \? \(\s*\/\/[^\n]*\n\s*<QueryError what="the scoring weights"/],
     ["P118 breakdown", "client/src/pages/usip/LeadScoring.tsx", /bdError && !isFetching \? \(\s*<QueryError compact what="this lead's breakdown"/],
     ["R62 enrich job", "client/src/components/usip/people/LinkedInEnrichment.tsx", /jobQ\.data\?\.status === "failed" \|\| jobQ\.data\?\.status === "canceled"/],

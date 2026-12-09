@@ -987,7 +987,7 @@ export default function People() {
               <DropdownMenuItem onClick={() => setLocation("/v2/data-enrichment?tab=import-contacts")}><Upload className="size-4 mr-2" /> Import a CSV</DropdownMenuItem>
               <DropdownMenuItem onClick={() => setLocation("/v2/data-enrichment?tab=linkedin-import")}><ExternalLink className="size-4 mr-2" /> Enrich from LinkedIn</DropdownMenuItem>
               <DropdownMenuItem onClick={() => setTab("net-new")}><Search className="size-4 mr-2" /> Find people not here yet</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setLocation("/are")}><Sparkles className="size-4 mr-2" /> Auto-discover (ARE)</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setLocation("/are")}><Sparkles className="size-4 mr-2" /> Auto-discover (Revenue Engine)</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </ListPageHeader>

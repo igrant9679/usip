@@ -204,7 +204,7 @@ describe("assistant product knowledge digest", () => {
     expect(start).toBeGreaterThan(-1);
     const para = PRODUCT_KNOWLEDGE.slice(start, PRODUCT_KNOWLEDGE.indexOf("\n", start));
     expect(para).toContain("Keys: Settings → Data sources.");
-    expect(para).toContain("The order, and on/off for every source: Revenue Engine → ARE Settings tab (/are/settings), the Prospect Sources & Checking Order card: arrows and a toggle per source; nothing saves until Save Settings, the page's one save button, in the bar under its last section.");
+    expect(para).toContain("The order, and on/off for every source: Revenue Engine → Settings tab (/are/settings), the Prospect Sources & Checking Order card: arrows and a toggle per source; nothing saves until Save Settings, the page's one save button, in the bar under its last section.");
     expect(para).toContain("Two of the own-key cards also have a Use switch (saves at once); the other two have no on/off.");
     expect(para).toContain("never name their vendors");
     expect(para).not.toContain("NOT there");
@@ -212,7 +212,7 @@ describe("assistant product knowledge digest", () => {
     expect(PRODUCT_KNOWLEDGE).not.toContain("on/off under Settings");
     // The page, its tab, and the card with those controls.
     expect(read("../client/src/App.tsx")).toContain('<Route path="/are/settings">');
-    expect(read("../client/src/components/usip/are/AreSubNav.tsx")).toContain('{ href: "/are/settings", label: "ARE Settings",');
+    expect(read("../client/src/components/usip/are/AreSubNav.tsx")).toContain('{ href: "/are/settings", label: "Settings",');
     const are = read("../client/src/pages/usip/ARESettings.tsx");
     const card = are.slice(are.indexOf('title="Prospect Sources & Checking Order"'));
     expect(card.length).toBeGreaterThan(500);

@@ -214,7 +214,7 @@ export default function ARESettings() {
 
   const save = trpc.settings.updateAreSettings.useMutation({
     onSuccess: () => {
-      toast.success("ARE settings saved");
+      toast.success("Revenue Engine settings saved");
       setDirty(false);
       utils.settings.getAreSettings.invalidate();
     },
@@ -260,7 +260,7 @@ export default function ARESettings() {
 
   if (isLoading) {
     return (
-      <Shell title="ARE Settings">
+      <Shell title="Revenue Engine settings">
         <div className="flex items-center justify-center py-32">
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
         </div>
@@ -271,17 +271,17 @@ export default function ARESettings() {
   // settings (audit 2026-10-20, A60). No form until the settings are here.
   if (!settings) {
     return (
-      <Shell title="ARE Settings">
-        <QueryError what="ARE settings" message={loadError?.message} onRetry={() => refetch()} />
+      <Shell title="Revenue Engine settings">
+        <QueryError what="Revenue Engine settings" message={loadError?.message} onRetry={() => refetch()} />
       </Shell>
     );
   }
 
   return (
-    <Shell title="ARE Settings">
+    <Shell title="Revenue Engine settings">
       <PageHeader
-        title="ARE Settings" pageKey="are-settings"
-        description="Configure ARE engine defaults including scoring thresholds, enrichment providers, and automation rules. These settings apply globally to all new campaigns unless overridden."
+        title="Revenue Engine settings" pageKey="are-settings"
+        description="The Revenue Engine's defaults: scoring thresholds, prospect sources and automation rules. They apply to every new campaign unless the campaign sets its own."
       
         icon={<Settings2 className="size-5" />}
       >
@@ -478,7 +478,7 @@ export default function ARESettings() {
         <Section
           icon={Sparkles}
           title="Capacity Limits"
-          description="Control how many campaigns the ARE can run simultaneously across your workspace."
+          description="Control how many campaigns the Revenue Engine can run at once across your workspace."
         >
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -516,7 +516,7 @@ export default function ARESettings() {
         <Section
           icon={Bell}
           title="Notification Preferences"
-          description="Choose which of these ARE events notify you. Engagement signals and the weekly rejection digest always appear."
+          description="Choose which of these Revenue Engine events notify you. Engagement signals and the weekly rejection digest always appear."
         >
           <div className="space-y-2">
             {[
@@ -598,13 +598,13 @@ export default function ARESettings() {
         <Section
           icon={Mic2}
           title="Brand Voice"
-          description="ARE outreach copy is written in your workspace Brand Voice profile — its tone, preferred words and words to avoid."
+          description="Revenue Engine outreach copy is written in your workspace Brand Voice profile — its tone, preferred words and words to avoid."
         >
           <div className="rounded-xl border bg-muted/20 p-3 space-y-2">
             <p className="text-[11px] text-muted-foreground leading-relaxed">
               There is one profile for the whole workspace, shared by every AI writer rather than set per
               page. Turning <span className="font-medium text-foreground">Apply to AI</span> off there
-              disables branding for all of them, ARE included — copy is then written with no voice
+              disables branding for all of them, the Revenue Engine included — copy is then written with no voice
               instructions at all.
             </p>
             <Link href="/v2/settings/brand-voice">

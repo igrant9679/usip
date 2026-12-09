@@ -182,7 +182,7 @@ export const TOOLS: Tool[] = [
     description: "The engine at a glance: funnel, agents, active campaigns, live signals, campaigns it proposes.", keywords: ["overview", "are", "hub", "autonomous", "command centre"] },
   { href: "/are/approvals", label: "Approvals", icon: ClipboardCheck, group: "Engage", tabOf: "/are/campaigns",
     description: "Every enriched prospect waiting for a decision, in every campaign.", keywords: ["approve", "review", "queue", "are"] },
-  { href: "/are/settings", label: "ARE Settings", icon: Wrench, group: "Engage", tabOf: "/are/campaigns",
+  { href: "/are/settings", label: "Revenue Engine settings", icon: Wrench, group: "Engage", tabOf: "/are/campaigns",
     description: "Defaults for new campaigns: scoring, the prospect sources and their order, automation.", keywords: ["campaign settings", "sources", "checking order", "scoring"] },
   { href: "/v2/sequences", label: "Sequences", icon: Activity, group: "Engage", primary: true,
     description: "Multi-step outreach flows with one fixed message per step." },

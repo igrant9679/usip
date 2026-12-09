@@ -879,6 +879,32 @@ describe("the SMTP draft paths claim each draft and always carry an unsubscribe"
     expect(row("email_drafts", 110).status).toBe("sent");
   });
 
+  // Rough-edges review 2026-12-09: Settings' "Append a sequences opt-out
+  // message" reached campaigns only; a draft send used the stock footer.
+  it("sendDraft: the workspace's own opt-out wording replaces the stock footer, with the same tracked link", async () => {
+    smtpConfig();
+    rows("workspace_settings").push({ id: 9, workspaceId: LSI, emailSequenceOptOutEnabled: true, emailSequenceOptOutMessage: "Not for you? <%Tell me here%> and I'll stop." });
+    draft(114, { toEmail: ANN, status: "approved" });
+    await caller(REP).smtpConfig.sendDraft({ draftId: 114 });
+    expect(h.emails).toHaveLength(1);
+    const { bodyHtml, bodyText } = h.emails[0];
+    expect(bodyHtml).toMatch(/Not for you\? <a href="https?:\/\/[^"]*\/api\/unsubscribe\/[^"]+">Tell me here<\/a> and I&#39;ll stop\./);
+    expect(bodyHtml).not.toContain("Don't want these emails?");
+    expect(bodyText).toMatch(/Not for you\? Tell me here and I'll stop\. \( https?:\/\/\S+\/api\/unsubscribe\/\S+ \)$/);
+    expect(bodyText).not.toContain("Unsubscribe: ");
+    expect(h.emails[0].headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+  });
+
+  it("sendDraft: the wording switched off (or blank) keeps the stock footer", async () => {
+    smtpConfig();
+    rows("workspace_settings").push({ id: 9, workspaceId: LSI, emailSequenceOptOutEnabled: false, emailSequenceOptOutMessage: "Not for you? <%Tell me here%>." });
+    draft(115, { toEmail: ANN, status: "approved" });
+    await caller(REP).smtpConfig.sendDraft({ draftId: 115 });
+    expect(h.emails[0].bodyHtml).toContain("Unsubscribe</a>");
+    expect(h.emails[0].bodyHtml).not.toContain("Tell me here");
+    expect(h.emails[0].bodyText).toMatch(/Unsubscribe: https?:\/\//);
+  });
+
   it("sendDraft: an ambiguous send error leaves it failed, not approved", async () => {
     smtpConfig();
     draft(111, { toEmail: ANN, status: "approved" });

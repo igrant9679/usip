@@ -293,7 +293,7 @@ export function SequenceEnrollDialog({ sequenceId, open, onClose, onEnrolled }: 
               </div>
             ) : prospectsCombined.length === 0 && !debounced && prospectPage === 1 ? (
               <div className="p-4 text-sm text-muted-foreground">
-                No prospects in this workspace yet. Run discovery from <strong>Find Prospects</strong> or an ARE campaign first.
+                No prospects in this workspace yet. Run discovery from <strong>Find Prospects</strong> or a Revenue Engine campaign first.
               </div>
             ) : filteredProspects.length === 0 ? (
               <div className="p-4 text-sm text-muted-foreground">No prospects match your search.</div>

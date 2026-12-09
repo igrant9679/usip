@@ -3333,6 +3333,26 @@ export const crmPipelinesRouter = router({
     return db.select().from(crmPipelines).where(eq(crmPipelines.workspaceId, ctx.workspace.id)).orderBy(crmPipelines.sortOrder, crmPipelines.id);
   }),
 
+  /**
+   * Every stage's display label by key, across the workspace's pipelines (the
+   * default pipeline's label wins when two share a key). Home, Pipeline alerts
+   * and Analytics showed the key with underscores swapped for spaces, not the
+   * name an admin gave the stage (rough-edges review, 2026-12-09).
+   */
+  stageLabels: workspaceProcedure.query(async ({ ctx }) => {
+    const db = await getDb();
+    if (!db) return {} as Record<string, string>;
+    const defaultId = await ensureDefaultPipeline(db, ctx.workspace.id);
+    const rows = await db.select({ key: crmPipelineStages.key, label: crmPipelineStages.label, pipelineId: crmPipelineStages.pipelineId })
+      .from(crmPipelineStages).where(eq(crmPipelineStages.workspaceId, ctx.workspace.id))
+      .orderBy(crmPipelineStages.sortOrder, crmPipelineStages.id);
+    const out: Record<string, string> = {};
+    for (const r of [...rows.filter((x) => x.pipelineId === defaultId), ...rows.filter((x) => x.pipelineId !== defaultId)]) {
+      if (r.key && r.label && !(r.key in out)) out[r.key] = r.label;
+    }
+    return out;
+  }),
+
   /** Return one pipeline with its stages. If pipelineId is omitted, returns the default. */
   get: workspaceProcedure
     .input(z.object({ pipelineId: z.number().optional() }).optional())

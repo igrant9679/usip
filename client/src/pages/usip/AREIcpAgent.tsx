@@ -609,7 +609,7 @@ export default function AREIcpAgent() {
       {/* ── Header ── */}
       <PageHeader
         title="ICP Agent" pageKey="are-icp-agent"
-        description="Your Ideal Customer Profile, inferred by the AI from won and lost deals and from how contacted prospects replied, and re-inferred on the schedule set in ARE Settings. Fields you edit by hand are kept."
+        description="Your Ideal Customer Profile, inferred by the AI from won and lost deals and from how contacted prospects replied, and re-inferred on the schedule set in Revenue Engine settings. Fields you edit by hand are kept."
       
         icon={<Target className="size-5" />}
       >

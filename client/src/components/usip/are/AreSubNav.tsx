@@ -13,7 +13,7 @@ export const ARE_SUB_NAV = [
   { href: "/are/approvals", label: "Approvals", title: "Every prospect waiting for a decision, across campaigns" },
   { href: "/v2/analytics/campaign-results", label: "Campaign results", title: "Measured performance — which steps and sources actually book meetings" },
   { href: "/are/icp", label: "ICP Agent", title: "The Ideal Customer Profile the engine scores against" },
-  { href: "/are/settings", label: "ARE Settings", title: "Revenue Engine defaults, caps and sources" },
+  { href: "/are/settings", label: "Settings", title: "Revenue Engine defaults, caps and sources" },
 ];
 
 export function AreSubNav() {

@@ -21,10 +21,11 @@ import { and, eq } from "drizzle-orm";
 import { appBaseUrl } from "./appUrl";
 import { getDb } from "./db";
 import { isActiveMember } from "./_core/activeMembers";
-import { contacts, accounts, leads, prospects, bookingLinks, users } from "../drizzle/schema";
+import { contacts, accounts, leads, prospects, bookingLinks, users, workspaceSettings } from "../drizzle/schema";
 import { escapeHtml } from "@shared/escapeHtml";
 import { isHtmlBody } from "@shared/emailBody";
 import { unguessableSlug } from "@shared/slugify";
+import { isValidTimezone } from "@shared/availability";
 import { clickSignature } from "./services/trackedLinks";
 import { buildMergeLookup, isEmptyLinkToken, normalizeMergeKey, parseMergeToken, resolveMergeName, stripEmptyLinkCarriers } from "@shared/mergeKeys";
 
@@ -62,6 +63,25 @@ export type MergeContext = {
 export { appBaseUrl };
 
 /**
+ * The time zone a NEW booking link starts in: the rep's own (their browser's,
+ * when the caller has it), else the workspace's; null (UTC) only when neither
+ * is a real zone. Links started in UTC, so a rep's "9 to 5" was offered as
+ * 9 to 5 UTC (rough-edges review, 2026-12-09). Existing links keep theirs.
+ */
+export async function workspaceBookingZone(
+  db: { select: NonNullable<Awaited<ReturnType<typeof getDb>>>["select"] },
+  workspaceId: number,
+  preferred?: string | null,
+): Promise<string | null> {
+  let ws: string | null = null;
+  try {
+    const [s] = await db.select({ timezone: workspaceSettings.timezone }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, workspaceId)).limit(1);
+    ws = s?.timezone ?? null;
+  } catch { /* no settings row read: fall through to the rep's own or UTC */ }
+  return [preferred, ws].find((z): z is string => !!z && z !== "UTC" && isValidTimezone(z)) ?? null;
+}
+
+/**
  * Resolve a rep's self-serve booking URL for {{bookingLink}}, lazily
  * provisioning a link if the rep doesn't have one yet (same get-or-create as the
  * bookingLinks.mine endpoint) so a meeting-ask draft never renders a broken CTA.
@@ -95,7 +115,9 @@ export async function resolveBookingUrl(
       // here meant {{bookingLink}} could resolve to a URL the booking router
       // would never have generated. Unguessable, like every new link (G70).
       const slug = unguessableSlug(u?.name, `rep-${userId}`);
-      await db.insert(bookingLinks).values({ workspaceId, userId, slug, title: "Book a meeting" } as never);
+      // In the workspace's time zone, not UTC (rough-edges review, 2026-12-09).
+      const timezone = await workspaceBookingZone(db, workspaceId);
+      await db.insert(bookingLinks).values({ workspaceId, userId, slug, title: "Book a meeting", timezone } as never);
       [link] = await db
         .select({ slug: bookingLinks.slug, active: bookingLinks.active })
         .from(bookingLinks)

@@ -44,7 +44,7 @@ export default function Products() {
   const del = trpc.products.delete.useMutation({ onSuccess: () => { utils.products.list.invalidate(); toast.success("Product deleted"); }, onError: (e) => toast.error(e.message) });
 
   return (
-    <Shell title="Product Catalog">
+    <Shell title="Product catalog">
       <PageHeader title="Product catalog" description="The products and services you sell: SKU, list price, cost and billing cycle. Active products can be added to quotes and deal line items; archive one to take it off new quotes without touching the lines that already use it." pageKey="products"
         icon={<Package className="size-5" />}
       >

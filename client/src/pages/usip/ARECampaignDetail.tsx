@@ -3972,7 +3972,7 @@ function ARECampaignDetailPage() {
                     <div className="flex items-start gap-2 p-2.5 rounded-lg border border-violet-500/20 bg-violet-500/5 text-xs">
                       <Zap className="size-3.5 text-violet-500 mt-0.5 shrink-0" />
                       <span className="text-violet-700 dark:text-violet-300">
-                        Active — the next <code className="bg-violet-500/10 px-1 rounded">meeting_booked</code> signal will automatically create a discovery-stage opportunity in the pipeline.
+                        Active: the next meeting a prospect books will create a discovery-stage deal in the pipeline.
                       </span>
                     </div>
                   )}

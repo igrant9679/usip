@@ -817,21 +817,10 @@ function GeneralTab(props: {
         </div>
       </SettingsCard>
 
-      {/* CRM connection. Says what is true (audit 2026-10-20, G68): it used to
-          show three made-up CRM tiles and "Your team has not connected a CRM",
-          but there is no CRM integration to connect. Velocity is the CRM. */}
-      <SettingsCard title="CRM connection">
-        <div className="flex items-start gap-5">
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"><Database className="size-6" aria-hidden="true" /></div>
-          <div className="space-y-2 pt-1">
-            <p className="text-[13px] text-muted-foreground">
-              Your accounts, people and deals live in Velocity. Connecting an outside CRM such as Salesforce or HubSpot isn't available yet.
-            </p>
-            <Button variant="outline" size="sm" onClick={() => navigate("/v2/settings/integrations")}>See integrations</Button>
-          </div>
-        </div>
-      </SettingsCard>
-
+      {/* No CRM connection card. It once showed three made-up CRM tiles
+          (audit 2026-10-20, G68), then a card saying connecting one "isn't
+          available yet" with a button to a page that has none: a setting that
+          led nowhere (rough-edges review, 2026-12-09). Velocity is the CRM. */}
       {/* One label for the one number (G51): this is workspace_members.quota,
           the sales quota the Team page and Quota Management call "Annual
           quota". As "Credit Limit" it read as a spending cap, which it is not. */}

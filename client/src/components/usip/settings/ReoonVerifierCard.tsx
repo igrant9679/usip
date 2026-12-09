@@ -143,7 +143,7 @@ export function ReoonVerifierCard({
         </p>
         <p>
           Without a key the finder still scrapes phones and social links, but every email lookup
-          stops at <span className="font-medium text-foreground">reoon_key_missing</span> and no
+          stops with <span className="font-medium text-foreground">no key</span> and no
           address is resolved.
         </p>
       </div>

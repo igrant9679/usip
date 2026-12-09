@@ -88,7 +88,7 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, pipelineId, o
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="New opportunity"
+      title="New deal"
       isPending={create.isPending}
       onSubmit={(f) => {
         const r = newOpportunityInput(f, pipelineId);

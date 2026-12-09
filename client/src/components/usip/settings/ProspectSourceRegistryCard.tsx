@@ -70,7 +70,7 @@ export function ProspectSourceRegistryCard() {
                     <td className="py-2 pr-3">
                       <div className="font-medium">{s.displayName}</div>
                       <div className="text-[11px] text-muted-foreground">
-                        {!s.implemented ? "available, not configured (stub)" : s.enabled ? "enabled" : "disabled in Settings"}
+                        {!s.implemented ? "not available yet" : s.enabled ? "enabled" : "disabled in Settings"}
                         {s.capabilities.geographicCoverage.length ? ` · ${s.capabilities.geographicCoverage.join("/")}` : " · global"}
                         {s.capabilities.supportsMobilePhone ? "" : " · no mobile"}
                       </div>

@@ -67,7 +67,7 @@ describe("the Pipeline board", () => {
     expect(p).toContain('const columnHeight = boardEmpty ? "min-h-24" : "min-h-[60vh]";');
     expect(p).not.toContain('space-y-2 min-h-[60vh]"');
     expect((p.match(/\$\{columnHeight\}/g) ?? []).length).toBe(2);
-    expect(p).toContain('title="No deals yet" description="A deal shows here when you add one or convert a qualified lead." actionLabel="New opportunity" onAction={() => setAddOpen(true)}');
+    expect(p).toContain('title="No deals yet" description="A deal shows here when you add one or convert a qualified lead." actionLabel="New deal" onAction={() => setAddOpen(true)}');
   });
 
   it("filtered to nothing, the step clears the filters instead", () => {

@@ -49,7 +49,7 @@ export function ConvertLeadDialog({
     setAccount(d.accountMatches[0] ? String(d.accountMatches[0].id) : "new");
     setContact(d.contactMatch ? String(d.contactMatch.id) : "new");
     setWithDeal(false);
-    setDealName(`${d.newAccountName} – New opportunity`);
+    setDealName(`${d.newAccountName} – New deal`);
     setDealValue("");
     setOwner("lead");
   }, [preview.data, leadId]);

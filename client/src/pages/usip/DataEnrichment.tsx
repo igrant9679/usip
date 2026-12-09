@@ -237,7 +237,7 @@ export default function DataEnrichment() {
                 <Button size="sm" className="h-7 gap-1.5" style={{ backgroundColor: accent }}><Zap className="size-3.5" /> Automate Enrichment <ChevronDown className="size-3 opacity-70" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setLocation("/are")}><Sparkles className="size-4 mr-2" /> Auto-enrich with ARE</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setLocation("/are")}><Sparkles className="size-4 mr-2" /> Auto-enrich with the Revenue Engine</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setLocation(SWEEP_SETTINGS)}><Activity className="size-4 mr-2" /> Schedule the enrichment sweep</DropdownMenuItem>
                 {/* Was reachable only from a People menu (audit 2026-10-20, P96). */}
                 <DropdownMenuItem onClick={() => setTab("LinkedIn import")}><Upload className="size-4 mr-2" /> Import LinkedIn URLs</DropdownMenuItem>

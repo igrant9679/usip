@@ -739,41 +739,23 @@ function AppearanceSection() {
   );
 }
 
-function BrandingTab({ settings, save, canEdit }: { settings: any; save: (v: any) => void; canEdit: boolean }) {
-  const [primary, setPrimary] = useState("#14B89A");
-  const [accent, setAccent] = useState("#0F766E");
-  const [fromName, setFromName] = useState<string>("");
-
-  useEffect(() => {
-    if (!settings) return;
-    setPrimary(settings.brandPrimary ?? "#14B89A");
-    setAccent(settings.brandAccent ?? "#0F766E");
-    setFromName(settings.emailFromName ?? "");
-  }, [settings]);
-
+function BrandingTab(_props: { settings: any; save: (v: any) => void; canEdit: boolean }) {
   // Brand COLOURS moved to the hub's Branding section (BrandingSection.tsx,
-  // the richer editor); this card keeps only the email identity fields the
-  // hub section lacks. The colour state stays so an existing value is passed
-  // through unchanged on save.
+  // the richer editor); this card says where the email identity is set.
   return (
     <Section
       title="Email identity"
-      description="Outbound email From-name. The default signature is on Settings → Email signature with the others (G51); brand colours live under Branding."
-      right={
-        canEdit ? (
-          <Button
-            size="sm"
-            onClick={() => save({ brandPrimary: primary, brandAccent: accent, emailFromName: fromName || null })}
-          >
-            Save
-          </Button>
-        ) : null
-      }
+      description="Who your email comes from, and the default signature. Brand colours live under Branding."
     >
       <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="space-y-1 md:col-span-2">
-          <Label>Email From-name</Label>
-          <Input aria-label="Email From-name" value={fromName} onChange={(e) => setFromName(e.target.value)} disabled={!canEdit} placeholder="Acme Inc. Sales" />
+        {/* The workspace From-name (emailFromName) was saved here but no sender
+            ever read it: the From header comes from each mailbox. Wiring it in
+            would change the sender name on live outbound mail, so the field
+            is gone and this says where the name is set (rough-edges review,
+            2026-12-09). The column stays, unread. */}
+        <div className="space-y-1 md:col-span-2 text-xs text-muted-foreground" data-from-name-note="">
+          The name people see in From is each mailbox's own From name: change it on{" "}
+          <Link href="/v2/settings/sending-accounts" className="font-medium text-foreground underline underline-offset-2">Sending accounts</Link> (Edit on the mailbox).
         </div>
         <div className="space-y-1 md:col-span-2 text-xs text-muted-foreground">
           The default signature is edited on{" "}

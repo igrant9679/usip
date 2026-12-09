@@ -256,7 +256,7 @@ function AskAITab() {
             <div className="flex flex-wrap gap-2 justify-center mt-4">
               {[
                 "How do I create a sequence?",
-                "What is the ARE Hub?",
+                "What is the Revenue Engine?",
                 "How does lead scoring work?",
                 "How do I set up email integration?",
               ].map((q) => (

@@ -143,8 +143,8 @@ export default function LeadScoring() {
   const atDefaults = Object.keys(DEFAULTS).every((k) => (cfg as Record<string, unknown>)[k] === (DEFAULTS as Record<string, unknown>)[k]);
 
   return (
-    <Shell title="Lead Scoring">
-      <PageHeader title="Lead Scoring Engine" pageKey="lead-scoring" description={`Three components, added up and capped at 100: firmographic up to ${max.firmographic}, behavioral up to ${max.behavioral}, AI fit up to ${max.aiFit} (${max.sum} pts in all).`}
+    <Shell title="Lead scoring">
+      <PageHeader title="Lead scoring" pageKey="lead-scoring" description={`Three components, added up and capped at 100: firmographic up to ${max.firmographic}, behavioral up to ${max.behavioral}, AI fit up to ${max.aiFit} (${max.sum} pts in all).`}
         icon={<Gauge className="size-5" />}
       >
         {serverCfg && unsaved.length > 0 && (
