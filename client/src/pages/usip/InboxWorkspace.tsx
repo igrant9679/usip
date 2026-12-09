@@ -70,12 +70,12 @@ export default function InboxWorkspace() {
                   {...tabProps(tab === t.key)}
                   key={t.key}
                   onClick={() => go(t.key)}
-                  className={cn("h-7 rounded-md px-2.5 text-xs font-medium inline-flex items-center gap-1.5", tab === t.key ? "text-white" : "text-muted-foreground hover:text-foreground hover:bg-muted/60")}
+                  className={cn("h-7 rounded-md px-2.5 text-xs font-medium inline-flex items-center gap-1.5", tab === t.key ? "text-white dark:text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-muted/60")}
                   style={tab === t.key ? { backgroundColor: accent } : undefined}
                 >
                   {t.label}
                   {(badge[t.key] ?? 0) > 0 && (
-                    <span className={cn("rounded-full px-1.5 text-[10px] font-semibold tabular-nums", tab === t.key ? "bg-white/25" : "bg-muted text-foreground")}>{badge[t.key]}</span>
+                    <span className={cn("rounded-full px-1.5 text-[10px] font-semibold tabular-nums", tab === t.key ? "bg-white/25 dark:bg-black/15" : "bg-muted text-foreground")}>{badge[t.key]}</span>
                   )}
                 </button>
               ))}
@@ -102,7 +102,7 @@ export default function InboxWorkspace() {
                 <div role="radiogroup" aria-label="Social view" className="inline-flex rounded-md border bg-card p-0.5">
                   {(["replies", "chats"] as const).map((v) => (
                     <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => go("social", v)}
-                      className={cn("h-6 px-2.5 rounded text-xs font-medium", view === v ? "text-white" : "text-muted-foreground hover:text-foreground")}
+                      className={cn("h-6 px-2.5 rounded text-xs font-medium", view === v ? "text-white dark:text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
                       style={view === v ? { backgroundColor: accent } : undefined}>
                       {v === "replies" ? "Replies to our outreach" : "All chats"}
                     </button>

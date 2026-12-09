@@ -417,7 +417,7 @@ export function ElsieController() {
           </div>
           <p className="text-[11px] text-muted-foreground mt-2">{LATER_HINT}</p>
         </div>
-        <button onClick={dismiss} aria-label="Dismiss" className="text-muted-foreground hover:text-foreground shrink-0">
+        <button onClick={dismiss} aria-label="Dismiss" className="tap text-muted-foreground hover:text-foreground shrink-0">
           <X className="size-3.5" />
         </button>
       </div>

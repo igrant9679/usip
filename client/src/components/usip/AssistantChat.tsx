@@ -173,7 +173,7 @@ export function AssistantChat({ pageKey, pagePath, compact = false }: { pageKey?
         <div className={`${compact ? "px-3 py-4" : "max-w-2xl mx-auto px-4 py-6"}`}>
           {messages.length === 0 ? (
             <div className={`text-center ${compact ? "py-4" : "py-10"}`}>
-              <div className="mx-auto size-11 rounded-xl text-white flex items-center justify-center mb-3 shadow-sm" style={{ backgroundColor: accent }}>
+              <div className="mx-auto size-11 rounded-xl text-white dark:text-primary-foreground flex items-center justify-center mb-3 shadow-sm" style={{ backgroundColor: accent }}>
                 <Compass className="size-5" />
               </div>
               <h2 className="text-base font-semibold">{compact ? "I'm Elsie. What do you need?" : "I'm Elsie, your guide and assistant"}</h2>

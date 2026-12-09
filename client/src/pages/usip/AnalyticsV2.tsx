@@ -308,7 +308,7 @@ export default function AnalyticsV2() {
                   <EmptyNote icon={Trophy} title="No deals won this month yet" description="Reps are ranked by what they win." className="py-4" />
                 ) : reps.map((r: any, i: number) => (
                   <div key={r.userId ?? i} className="flex items-center gap-3 px-3 py-2 border-b border-border/60 last:border-0">
-                    <span className={cn("shrink-0 size-6 rounded-full flex items-center justify-center text-[11px] font-semibold", i === 0 ? "text-white" : "bg-secondary text-muted-foreground")} style={i === 0 ? { backgroundColor: accent } : undefined}>{i + 1}</span>
+                    <span className={cn("shrink-0 size-6 rounded-full flex items-center justify-center text-[11px] font-semibold", i === 0 ? "text-white dark:text-primary-foreground" : "bg-secondary text-muted-foreground")} style={i === 0 ? { backgroundColor: accent } : undefined}>{i + 1}</span>
                     <div className="min-w-0 flex-1 text-sm truncate">{r.name ?? `User ${r.userId}`}</div>
                     <div className="shrink-0 text-xs font-semibold tabular-nums" style={{ color: accent }}>{money(r.value)}</div>
                     <div className="shrink-0 w-10 text-right text-[11px] text-muted-foreground tabular-nums">{r.count}</div>

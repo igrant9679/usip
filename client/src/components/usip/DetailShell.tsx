@@ -38,21 +38,26 @@ export function DetailHeader({
   return (
     <div className="relative shrink-0 border-b border-border bg-card/40 px-5 py-4" data-tour-id={tourId}>
       <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-      <button type="button" onClick={() => setLocation(back.href)} className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-3">
+      <button type="button" onClick={() => setLocation(back.href)} className="tap text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-3">
         <ArrowLeft className="size-3.5" /> {back.label}
       </button>
-      <div className="flex items-start gap-4">
-        {avatar ?? (icon ? (
-          <span className="shrink-0 size-12 rounded-xl flex items-center justify-center [&_svg]:size-6" style={{ backgroundColor: `${accent}1f`, color: accent }}>{icon}</span>
-        ) : null)}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-xl font-semibold tracking-tight truncate">{title}</h1>
-            {badges}
+      {/* On a phone the actions take their own row under the name (record
+          phone sweep, 2026-12-08): beside it they kept their full width and
+          squeezed the name to nothing and the facts to a 90px column. */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4" data-detail-header-row="">
+        <div className="flex items-start gap-4 min-w-0 flex-1">
+          {avatar ?? (icon ? (
+            <span className="shrink-0 size-12 rounded-xl flex items-center justify-center [&_svg]:size-6" style={{ backgroundColor: `${accent}1f`, color: accent }}>{icon}</span>
+          ) : null)}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl font-semibold tracking-tight truncate max-w-full">{title}</h1>
+              {badges}
+            </div>
+            {meta && <div className="mt-1 flex items-center gap-3 text-[13px] text-muted-foreground flex-wrap">{meta}</div>}
           </div>
-          {meta && <div className="mt-1 flex items-center gap-3 text-[13px] text-muted-foreground flex-wrap">{meta}</div>}
         </div>
-        {actions && <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">{actions}</div>}
+        {actions && <div className="flex items-center gap-2 flex-wrap md:shrink-0 md:justify-end">{actions}</div>}
       </div>
     </div>
   );

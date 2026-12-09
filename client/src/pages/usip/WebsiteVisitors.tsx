@@ -118,7 +118,7 @@ export default function WebsiteVisitors() {
           {/* connect tracking — collapses to a thin reminder once connected */}
           <div className="rounded-xl border bg-card p-5 shadow-sm">
             <div className="flex items-start gap-3">
-              <span className="shrink-0 size-10 rounded-xl text-white flex items-center justify-center" style={{ backgroundColor: accent }}><Globe className="size-5" /></span>
+              <span className="shrink-0 size-10 rounded-xl text-white dark:text-primary-foreground flex items-center justify-center" style={{ backgroundColor: accent }}><Globe className="size-5" /></span>
               <div className="min-w-0 flex-1">
                 <h2 className="text-base font-semibold">Website tracking snippet</h2>
                 <p className="text-sm text-muted-foreground mt-0.5">Add this before <code>&lt;/head&gt;</code> on every page. Velocity counts visits and flags the pages that show buying intent, such as pricing, demo and contact.</p>

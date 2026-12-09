@@ -101,7 +101,7 @@ export function ListViews<V extends string>({ label, views, value, onChange, acc
             {t.label}
             {t.count != null && t.count > 0 && <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{t.count.toLocaleString()}</span>}
             {t.badge != null && t.badge > 0 && (
-              <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full text-white tabular-nums" style={{ backgroundColor: accent }}>{t.badge}</span>
+              <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full text-white dark:text-primary-foreground tabular-nums" style={{ backgroundColor: accent }}>{t.badge}</span>
             )}
           </span>
           {value === t.id && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full" style={{ backgroundColor: accent }} />}
@@ -186,7 +186,7 @@ export function FilterGroup({
           <span className="truncate text-left">{label}</span>
           {count ? (
             <span
-              className="ml-0.5 inline-flex items-center justify-center rounded-full text-white text-[10px] font-semibold size-4 shrink-0"
+              className="ml-0.5 inline-flex items-center justify-center rounded-full text-white dark:text-primary-foreground text-[10px] font-semibold size-4 shrink-0"
               style={{ backgroundColor: ACCENT }}
             >
               {count}

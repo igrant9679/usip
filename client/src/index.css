@@ -401,3 +401,12 @@
     }
   }
 }
+
+/* Record phone sweep (owner, 2026-12-08): a page's body is a column flex box
+   (PageTransition), where auto margins turn off stretching, so a centred
+   max-w-* mx-auto box sized itself to its widest line: 997px on a phone on a
+   campaign's page. It fills the width, up to its max-width, as it would in
+   a block. */
+[data-page-body] > .mx-auto[class*="max-w-"] {
+  width: 100%;
+}

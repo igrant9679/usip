@@ -1489,7 +1489,9 @@ export default function ProposalDetail() {
     <Shell title="Proposal">
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="flex items-center gap-3 px-6 py-4 border-b border-border shrink-0">
+      {/* The buttons wrap under the title on a phone (record phone sweep,
+          2026-12-08): in one row Delete sat 78px off the screen. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 md:px-6 py-4 border-b border-border shrink-0">
         <Button aria-label="Back to proposals"
           variant="ghost"
           size="icon"
@@ -1498,8 +1500,8 @@ export default function ProposalDetail() {
         >
           <ArrowLeft className="size-4" />
         </Button>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
+        <div className="flex-1 min-w-0 basis-[calc(100%-3.5rem)] md:basis-0">
+          <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-lg font-semibold line-clamp-1" title={proposal.title}>{proposal.title}</h1>
             <StatusBadge status={proposal.status as ProposalStatus} />
             {(proposal as any).engagementScore > 0 && (
@@ -1572,7 +1574,7 @@ export default function ProposalDetail() {
 
       {/* Tabs */}
       <Tabs defaultValue="overview" className="flex-1 flex flex-col min-h-0">
-        <TabsList className="px-6 border-b border-border rounded-none bg-transparent justify-start h-auto pb-0 gap-0 shrink-0">
+        <TabsList className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-4 md:px-6 border-b border-border rounded-none bg-transparent justify-start h-auto pb-0 gap-0 shrink-0">
           {[
             { value: "overview", label: "Overview" },
             { value: "content", label: "Content" },

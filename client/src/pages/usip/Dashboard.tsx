@@ -44,7 +44,7 @@ import {
   UserPlus,
   MessageSquare,
   AlertTriangle,
-  Timer, LayoutDashboard
+  Timer, LayoutDashboard, Send, CalendarCheck, CircleAlert
 } from "lucide-react";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
@@ -378,9 +378,33 @@ export function DashboardOverview() {
 
   return (
       <div className="p-4 md:p-5 space-y-6">
-        {/* Last refreshed + Refresh button (in the page header before the
-            dashboard became a view of the home page). */}
-        <div className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
+        {/* The last 24 hours at a glance, and what needs you, on the left of
+            the Refresh row (owner, 2026-12-08: "add some items across the top
+            ... there a lot of blank space there"). The same digest the Today
+            view's attention panel shows, from the query already loaded here;
+            each count opens the page that holds it. */}
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1" data-home-glance="">
+            <span className="font-medium text-foreground/80 mr-0.5">Last 24 hours</span>
+            {[
+              { label: "emails sent", href: "/v2/emails", Icon: Send, n: attention?.digest24h.emailsSent },
+              { label: "replies", href: "/v2/inbox", Icon: MessageSquare, n: attention?.digest24h.repliesReceived },
+              { label: "meetings booked", href: "/v2/meetings", Icon: CalendarCheck, n: attention?.digest24h.meetingsBooked },
+              { label: "new prospects", href: "/v2/people", Icon: UserPlus, n: attention?.digest24h.prospectsDiscovered },
+            ].map(({ label, href, Icon, n }) => (
+              <Link key={label} href={href} className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-1.5 shadow-xs hover:border-primary/50 hover:bg-primary/5 transition-colors">
+                <Icon className="size-3.5 shrink-0" style={{ color: accent }} />
+                <span className="font-semibold tabular-nums text-foreground">{attention ? (n ?? 0).toLocaleString() : "–"}</span>
+                {label}
+              </Link>
+            ))}
+            {(attention?.totalNeedingYou ?? 0) > 0 && (
+              <Link href="/v2/home?view=today" className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 font-medium text-amber-800 dark:text-amber-300 hover:bg-amber-500/15 transition-colors">
+                <CircleAlert className="size-3.5 shrink-0" />
+                <span className="tabular-nums">{attention!.totalNeedingYou.toLocaleString()}</span> need you
+              </Link>
+            )}
+          </div>
           <UpdatedAgo at={dataUpdatedAt} />
           <button
             onClick={handleRefresh}

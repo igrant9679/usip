@@ -527,7 +527,7 @@ function ProspectRow({
               target="_blank" rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
               title="Open LinkedIn profile"
-              className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[10px] font-bold leading-none text-white hover:opacity-80"
+              className="tap inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[10px] font-bold leading-none text-white hover:opacity-80"
             >
               in
             </a>
@@ -539,7 +539,7 @@ function ProspectRow({
               href={`/prospects/${p.personProspectId}`}
               onClick={(e: any) => e.stopPropagation()}
               title="Open the full person record"
-              className="inline-flex size-4 shrink-0 items-center justify-center rounded hover:bg-muted text-muted-foreground"
+              className="tap inline-flex size-4 shrink-0 items-center justify-center rounded hover:bg-muted text-muted-foreground"
             >
               <ExternalLink className="size-3" />
             </Link>
@@ -2155,7 +2155,7 @@ function SignalRow({ s, onOpen, selected, onToggleSelect }: { s: SignalFeedRow; 
                 href={s.linkedinUrl}
                 target="_blank" rel="noopener noreferrer"
                 title="Open LinkedIn profile"
-                className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[10px] font-bold leading-none text-white hover:opacity-80"
+                className="tap inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[10px] font-bold leading-none text-white hover:opacity-80"
               >
                 in
               </a>
