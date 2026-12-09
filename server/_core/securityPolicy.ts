@@ -31,6 +31,7 @@
  * must not lock a workspace out of its own product. That is also why a policy
  * read that throws leaves the cache empty rather than caching a null.
  */
+import { enforcedAllowlist } from "@shared/ipAllowlist";
 import { eq } from "drizzle-orm";
 import { workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
@@ -72,7 +73,10 @@ export async function securityPolicyFor(workspaceId: number): Promise<WsSecurity
     if (!row) return null;
     const policy: WsSecurityPolicy = {
       enforce2fa: !!row.enforce2fa,
-      ipAllowlist: Array.isArray(row.ipAllowlist) ? (row.ipAllowlist as unknown[]).filter((e): e is string => typeof e === "string" && e.trim() !== "") : [],
+      // Only a list saved since enforcement began, and only its readable
+      // entries (@shared/ipAllowlist enforcedAllowlist): a list left from when
+      // nothing checked it, or one nothing in can be read, enforces nothing.
+      ipAllowlist: enforcedAllowlist(row.ipAllowlist),
     };
     cache.set(workspaceId, { at: Date.now(), policy });
     return policy;

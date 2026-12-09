@@ -790,7 +790,10 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
   const ipBad = invalidAllowlistEntries(ipList);
   const savedList: string[] = Array.isArray(settings?.ipAllowlist) ? settings.ipAllowlist : [];
   const myIp: string | null = settings?.currentClientIp ?? null;
-  const ipChanged = ipList.join("\n") !== normalizeAllowlist(savedList).join("\n");
+  // A list saved before enforcement began is not checked until it is saved
+  // again, so saving it is a change (and goes through the same guards).
+  const savedEnforced = !!settings?.ipAllowlistEnforced;
+  const ipChanged = ipList.join("\n") !== normalizeAllowlist(savedList).join("\n") || (ipList.length > 0 && !savedEnforced);
   const leavesMeOut = ipList.length > 0 && !isSuperAdmin && !!myIp && !ipMatchesAllowlist(myIp, ipList);
 
   const doSave = () =>
@@ -837,7 +840,7 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
               if (ipNote) {
                 const mfaToo = enforce2fa && !settings?.enforce2fa && withoutMfa > 0;
                 confirmAction({
-                  title: savedList.length === 0 ? "Turn on the IP allowlist?" : "Change the IP allowlist?",
+                  title: savedList.length === 0 || !savedEnforced ? "Turn on the IP allowlist?" : "Change the IP allowlist?",
                   description: ipNote + (mfaToo ? ` Requiring 2FA also blocks ${withoutMfa === 1 ? "1 member" : `${withoutMfa} members`} with no authenticator app until they set one up.` : ""),
                   confirmLabel: "Save",
                   destructive: false,
@@ -948,6 +951,12 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
             a super admin is never blocked, so one can always change the list. Your own address
             must be on it before you can save.
           </div>
+          {savedList.length > 0 && !savedEnforced && (
+            <div className="text-xs text-amber-700 dark:text-amber-400" data-ip-allowlist-stale="">
+              This list was saved before the allowlist was enforced, so nothing checks it yet.
+              Saving this tab turns it on; clear it first if you don't want it.
+            </div>
+          )}
           {ipBad.length > 0 && (
             <div className="text-xs text-red-600 dark:text-red-400" data-ip-allowlist-bad="">
               Not an address or range: {ipBad.slice(0, 5).join(", ")}

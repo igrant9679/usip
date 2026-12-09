@@ -42,6 +42,7 @@ import { handleRpc } from "./mcp/server";
 import {
   IP_NOT_ALLOWED_ERR_PREFIX, invalidAllowlistEntries, ipFromNotAllowedMessage, ipMatchesAllowlist,
   ipNotAllowedMessage, isInternalIp, normalizeAllowlist, parseIp,
+  enforcedAllowlist, readStoredAllowlist, storeAllowlist,
 } from "@shared/ipAllowlist";
 
 const ROOT = join(__dirname, "..");
@@ -56,7 +57,13 @@ const callerAs = (userId: number, ip?: string) => appRouter.createCaller({
   res: { clearCookie: () => {} },
 } as unknown as TrpcContext);
 
+/** A list as the Security tab stores it since enforcement began. */
 function setAllowlist(list: string[]) {
+  rows("workspace_settings")[0].ipAllowlist = list.length ? { entries: list, enforcedSince: "2026-12-09T22:00:00.000Z" } : [];
+  invalidateSecurityPolicyCache();
+}
+/** A list as the field stored it before July 2026, when nothing checked it. */
+function setLegacyAllowlist(list: unknown) {
   rows("workspace_settings")[0].ipAllowlist = list;
   invalidateSecurityPolicyCache();
 }
@@ -249,7 +256,7 @@ describe("saving a list cannot lock the workspace out (5)", () => {
 
   it("a super admin may, since they are never blocked", async () => {
     await callerAs(SUPER, "198.51.100.7").settings.save({ ipAllowlist: ["203.0.113.0/24"] });
-    expect(rows("workspace_settings")[0].ipAllowlist).toEqual(["203.0.113.0/24"]);
+    expect(rows("workspace_settings")[0].ipAllowlist).toMatchObject({ entries: ["203.0.113.0/24"], enforcedSince: expect.any(String) });
   });
 
   it("no list is saved while the app reads this request as an internal address", async () => {
@@ -261,7 +268,7 @@ describe("saving a list cannot lock the workspace out (5)", () => {
 
   it("a good list is stored normalised, and takes effect at once", async () => {
     await callerAs(ADMIN, "203.0.113.9").settings.save({ ipAllowlist: [" 203.0.113.0/24", "", "203.0.113.0/24"] });
-    expect(rows("workspace_settings")[0].ipAllowlist).toEqual(["203.0.113.0/24"]);
+    expect(rows("workspace_settings")[0].ipAllowlist).toMatchObject({ entries: ["203.0.113.0/24"] });
     await expect(callerAs(REP, "198.51.100.7").settings.revenue()).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
@@ -270,6 +277,52 @@ describe("saving a list cannot lock the workspace out (5)", () => {
     await callerAs(SUPER, "198.51.100.7").settings.save({ ipAllowlist: [] });
     expect(rows("workspace_settings")[0].ipAllowlist).toEqual([]);
     await expect(callerAs(REP, "198.51.100.7").settings.revenue()).resolves.toBeTruthy();
+  });
+});
+
+describe("a list nobody has looked at since it stopped being checked does not bite (5)", () => {
+  it("a bare list, as the field saved it before July, is not enforced", async () => {
+    setLegacyAllowlist(["203.0.113.0/24"]);
+    await expect(callerAs(REP, "198.51.100.7").settings.revenue()).resolves.toBeTruthy();
+    expect(enforcedAllowlist(["203.0.113.0/24"])).toEqual([]);
+  });
+
+  it("a list with nothing the gate can read blocks nobody, rather than everybody", async () => {
+    setLegacyAllowlist({ entries: ["office wifi", "300.1.1.1"], enforcedSince: "2026-12-09T22:00:00.000Z" });
+    await expect(callerAs(REP, "198.51.100.7").settings.revenue()).resolves.toBeTruthy();
+    expect(enforcedAllowlist({ entries: ["office wifi", "203.0.113.0/24"], enforcedSince: "x" })).toEqual(["203.0.113.0/24"]);
+  });
+
+  it("the tab is told which it is, and saving the old list turns it on through the same guards", async () => {
+    setLegacyAllowlist(["203.0.113.0/24"]);
+    const before: any = await callerAs(ADMIN, "203.0.113.9").settings.get();
+    expect(before.ipAllowlist).toEqual(["203.0.113.0/24"]);
+    expect(before.ipAllowlistEnforced).toBe(false);
+    await expect(callerAs(ADMIN, "198.51.100.7").settings.save({ ipAllowlist: ["203.0.113.0/24"] }))
+      .rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("198.51.100.7") });
+    await callerAs(ADMIN, "203.0.113.9").settings.save({ ipAllowlist: ["203.0.113.0/24"] });
+    invalidateSecurityPolicyCache();
+    const after: any = await callerAs(ADMIN, "203.0.113.9").settings.get();
+    expect(after.ipAllowlistEnforced).toBe(true);
+    await expect(callerAs(REP, "198.51.100.7").settings.revenue()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("reads and writes the two shapes", () => {
+    expect(readStoredAllowlist(["a", "", 3])).toEqual({ entries: ["a"], enforced: false });
+    expect(readStoredAllowlist({ entries: ["a"], enforcedSince: "x" })).toEqual({ entries: ["a"], enforced: true });
+    expect(readStoredAllowlist({ entries: [] })).toEqual({ entries: [], enforced: false });
+    expect(readStoredAllowlist(null)).toEqual({ entries: [], enforced: false });
+    expect(storeAllowlist([])).toEqual([]);
+    expect(storeAllowlist(["203.0.113.0/24"], new Date("2026-12-09T22:00:00Z"))).toEqual({ entries: ["203.0.113.0/24"], enforcedSince: "2026-12-09T22:00:00.000Z" });
+  });
+
+  it("the Security tab says an old list isn't checked, and counts saving it as a change", () => {
+    const src = read("client/src/pages/usip/Settings.tsx");
+    expect(src).toMatch(/const ipChanged = ipList\.join\([^)]*\) !== normalizeAllowlist\(savedList\)\.join\([^)]*\) \|\| \(ipList\.length > 0 && !savedEnforced\);/);
+    expect(src).toContain("{savedList.length > 0 && !savedEnforced && (");
+    expect(src).toContain("This list was saved before the allowlist was enforced, so nothing checks it yet.");
+    expect(read("server/_core/securityPolicy.ts")).toContain("ipAllowlist: enforcedAllowlist(row.ipAllowlist),");
+    expect(read("server/routers/admin.ts")).toContain("if (allowlist !== undefined) patch.ipAllowlist = storeAllowlist(allowlist);");
   });
 });
 
