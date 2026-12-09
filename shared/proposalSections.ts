@@ -7,6 +7,7 @@
  * length, the way MissionForge's templates do. The eight keys are the ones
  * every proposal already has, so nothing stored changes.
  */
+import { escapeHtml } from "./escapeHtml";
 export type ProposalSectionDef = {
   key: string;
   label: string;
@@ -225,7 +226,7 @@ export function cleanDraftHtml(text: string): string {
 
 /** Every [CONFIRM: what] (any case, any spacing) in the section, replaced by the answer, HTML-escaped. */
 export function replaceConfirm(html: string, what: string, answer: string): string {
-  const safe = answer.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const safe = escapeHtml(answer);
   const esc = what.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return html.replace(new RegExp(`\\[CONFIRM:\\s*${esc}\\s*\\]`, "gi"), safe);
 }

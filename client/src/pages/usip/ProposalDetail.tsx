@@ -1104,7 +1104,7 @@ function ConfirmAnswers({ proposalId, plan, sectionMap, locked, onRefetch }: {
   proposalId: number; plan: ProposalSectionDef[]; sectionMap: Record<string, string>; locked: boolean; onRefetch: () => void;
 }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const saveRevision = trpc.proposals.saveRevision.useMutation();
+  const saveRevision = trpc.proposals.saveRevision.useMutation({ onError: (e) => toast.error(`Filled in, but the History copy was not saved: ${e.message}`) });
   const update = trpc.proposals.updateSection.useMutation({
     onSuccess: (_d, vars) => { toast.success("Filled in"); saveRevision.mutate({ proposalId, sectionKey: vars.sectionKey, content: vars.content }); onRefetch(); },
     onError: (e) => toast.error(e.message),
