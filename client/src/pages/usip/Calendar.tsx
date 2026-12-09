@@ -38,6 +38,7 @@ import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { pressable } from "@/lib/pressable";
 import { storedAttendees } from "@shared/calendarAttendees";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
+import { useIsMobile } from "@/hooks/useMobile";
 
 // ─── Connect Calendar Dialog ───────────────────────────────────────────────────
 
@@ -417,6 +418,10 @@ function EventDialog({
 export default function CalendarPage() {
   const { user } = useAuth();
   const calendarRef = useRef<FullCalendar>(null);
+  // Phone sweep (owner, 2026-12-08): the 224px side panel left the calendar
+  // 119px on a phone and cut its view switch off. On a phone the panel sits
+  // above, the switch moves under the grid, and the list view opens first.
+  const phone = useIsMobile();
   const [connectOpen, setConnectOpen] = useState(false);
   const [eventDialogOpen, setEventDialogOpen] = useState(false);
   const [selectedAccountId, setSelectedAccountId] = useState<number | null>(null);
@@ -576,9 +581,9 @@ export default function CalendarPage() {
       />
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
-      <div className="h-[calc(100vh-8.5rem)] flex overflow-hidden">
-        {/* Left panel */}
-        <div className="w-56 shrink-0 border-r bg-muted/20 flex flex-col overflow-hidden">
+      <div className="h-[calc(100vh-8.5rem)] flex flex-col md:flex-row overflow-hidden">
+        {/* Left panel (above the calendar on a phone) */}
+        <div className="w-full max-h-52 md:max-h-none md:w-56 shrink-0 border-b md:border-b-0 md:border-r bg-muted/20 flex flex-col overflow-hidden">
           <div className="p-3 border-b space-y-2">
             <Button
               size="sm"
@@ -716,7 +721,7 @@ export default function CalendarPage() {
         </div>
 
         {/* Calendar */}
-        <div className="flex-1 overflow-hidden p-4 flex flex-col">
+        <div className="flex-1 min-h-0 overflow-hidden p-2 md:p-4 flex flex-col">
           {eventsLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-background/50 z-10">
               <Loader2 className="size-6 animate-spin text-muted-foreground" />
@@ -732,12 +737,11 @@ export default function CalendarPage() {
             <FullCalendar
               ref={calendarRef}
               plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
-              initialView="timeGridWeek"
-              headerToolbar={{
-                left: "prev,next today",
-                center: "title",
-                right: "dayGridMonth,timeGridWeek,timeGridDay,listWeek",
-              }}
+              initialView={phone ? "listWeek" : "timeGridWeek"}
+              headerToolbar={phone
+                ? { left: "prev,next", center: "title", right: "today" }
+                : { left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek,timeGridDay,listWeek" }}
+              footerToolbar={phone ? { center: "dayGridMonth,timeGridWeek,timeGridDay,listWeek" } : undefined}
               events={fcEvents}
               editable={!repUserId}
               selectable={!repUserId}

@@ -1433,7 +1433,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Open LinkedIn profile"
-                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[10px] font-bold leading-none text-white hover:opacity-80"
+                  className="tap inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[10px] font-bold leading-none text-white hover:opacity-80"
                 >
                   in
                 </a>

@@ -64,7 +64,7 @@ export function OutreachExplainer({ current, className }: { current: OutreachSur
                 <div className="flex items-center gap-1.5 font-semibold text-xs">
                   <Icon className="size-3.5 shrink-0" />
                   <span className="min-w-0">{r.title}</span>
-                  {here && <span className="ml-auto rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">you are here</span>}
+                  {here && <span className="ml-auto rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary dark:bg-primary/25 dark:text-foreground">you are here</span>}
                 </div>
                 <p><span className="text-muted-foreground">What it is: </span>{r.what}</p>
                 <p><span className="text-muted-foreground">Runs on: </span>{r.engine}</p>

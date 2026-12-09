@@ -233,7 +233,7 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
         <Button
           onClick={() => updateMutation.mutate({ id: proposal.id, ...form, budget: form.budget ? parseFloat(form.budget) : null, rfpDeadline: form.rfpDeadline || null, completionDate: form.completionDate || null, expiresAt: form.expiresAt || null, skipAutoExtend: form.skipAutoExtend })}
           disabled={updateMutation.isPending}
-          className="bg-teal-600 hover:bg-teal-700 text-white"
+          className="bg-primary hover:bg-primary/90 text-primary-foreground"
         >
           <Save className="size-4 mr-1.5" />
           {updateMutation.isPending ? "Saving..." : "Save Changes"}
@@ -371,7 +371,7 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
                 disabled={isActive || updateStatusMutation.isPending || acceptMutation.isPending}
                 className={cn(
                   "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all",
-                  isActive ? cn(v.color, "ring-2 ring-offset-1 ring-current") : "border-border text-muted-foreground hover:border-teal-500/50 hover:text-foreground",
+                  isActive ? cn(v.color, "ring-2 ring-offset-1 ring-current") : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground",
                 )}
               >
                 <Icon className="size-3" />
@@ -521,7 +521,7 @@ function InfoCard({
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-sm font-medium text-teal-400 hover:text-teal-300 hover:underline truncate block"
+          className="text-sm font-medium text-primary hover:text-primary/80 hover:underline truncate block"
         >
           {value}
         </a>
@@ -707,12 +707,12 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
               className={cn(
                 "w-full text-left px-3 py-2 rounded-lg text-sm transition-all flex items-center justify-between gap-1",
                 activeSection === s.key
-                  ? "bg-teal-500/15 text-teal-400 font-medium"
+                  ? "bg-primary/15 text-primary font-medium"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted/50",
               )}
             >
               <span className="truncate">{s.label}</span>
-              {hasContent && <div className="size-1.5 rounded-full bg-teal-500 shrink-0" />}
+              {hasContent && <div className="size-1.5 rounded-full bg-primary shrink-0" />}
             </button>
           );
         })}
@@ -750,7 +750,7 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
                 size="sm"
                 onClick={handleSave}
                 disabled={updateSection.isPending}
-                className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5"
               >
                 <Save className="size-3.5" />
                 {updateSection.isPending ? "Saving..." : "Save"}
@@ -836,7 +836,7 @@ function TimelineTab({ proposal, milestones, onRefetch }: { proposal: any; miles
         <Button
           size="sm"
           onClick={() => { resetForm(); setEditMilestone(null); setAddOpen(true); }}
-          className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
+          className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5"
         >
           <Plus className="size-3.5" />
           Add Milestone
@@ -862,7 +862,7 @@ function TimelineTab({ proposal, milestones, onRefetch }: { proposal: any; miles
           {milestones.map((m, idx) => (
             <div key={m.id} className="flex items-start gap-3 bg-card border border-border rounded-lg px-4 py-3">
               <div className="flex flex-col items-center gap-1 shrink-0">
-                <div className="size-7 rounded-full bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs font-bold">
+                <div className="size-7 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-bold">
                   {idx + 1}
                 </div>
                 {idx < milestones.length - 1 && <div className="w-px h-4 bg-border" />}
@@ -941,7 +941,7 @@ function TimelineTab({ proposal, milestones, onRefetch }: { proposal: any; miles
             <Button
               onClick={handleSubmit}
               disabled={!form.name.trim() || upsert.isPending}
-              className="bg-teal-600 hover:bg-teal-700 text-white"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {upsert.isPending ? "Saving..." : editMilestone ? "Update" : "Add"}
             </Button>
@@ -969,7 +969,7 @@ function FeedbackTab({ feedback }: { feedback: any[] }) {
             <div key={f.id} className="bg-card border border-border rounded-lg px-4 py-3">
               <div className="flex items-center justify-between mb-1.5">
                 <div className="flex items-center gap-2">
-                  <div className="size-7 rounded-full bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs font-bold">
+                  <div className="size-7 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-bold">
                     {f.authorName.slice(0, 1).toUpperCase()}
                   </div>
                   <div>
@@ -1087,7 +1087,7 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
               size="sm"
               onClick={() => setSendDialogOpen(true)}
               disabled={!hasClientEmail}
-              className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5"
               title={hasClientEmail ? undefined : "Add a client email in the Overview tab first"}
             >
               <Send className="size-3.5" />
@@ -1127,7 +1127,7 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
                 type="button"
                 onClick={() => setSendDialogOpen(true)}
                 disabled={!hasClientEmail}
-                className="ml-1 text-teal-400 hover:text-teal-300 underline underline-offset-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="ml-1 text-primary hover:text-primary/80 underline underline-offset-2 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Resend
               </button>
@@ -1142,7 +1142,7 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
           <Button
             onClick={() => generateLink.mutate({ id: proposal.id })}
             disabled={generateLink.isPending}
-            className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5"
           >
             <Link2 className="size-4" />
             {generateLink.isPending ? "Generating..." : "Generate Share Link"}
@@ -1174,7 +1174,7 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
             <div className="bg-muted/40 rounded-lg p-3 border border-border text-sm">
               <p className="text-muted-foreground text-xs mb-1">Sending to</p>
               <p className="font-medium">{proposal.clientName}</p>
-              <p className="text-teal-600 text-xs">{proposal.clientEmail}</p>
+              <p className="text-primary text-xs">{proposal.clientEmail}</p>
             </div>
             {/* Sending account picker */}
             <div>
@@ -1222,7 +1222,7 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
             <div>
               <button
                 type="button"
-                className="flex items-center gap-1.5 text-xs text-teal-400 hover:text-teal-300 transition-colors"
+                className="flex items-center gap-1.5 text-xs text-primary hover:text-primary/80 transition-colors"
                 onClick={() => setShowPreview(!showPreview)}
               >
                 <Eye className="size-3.5" />
@@ -1255,7 +1255,7 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
             <Button
               onClick={handleSendToClient}
               disabled={sendToClient.isPending}
-              className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5"
             >
               <Send className="size-3.5" />
               {sendToClient.isPending ? "Sending..." : "Send Proposal"}
@@ -1353,7 +1353,7 @@ function ScoreSparkline({ proposalId }: { proposalId: number }) {
                 return (
                   <div className="bg-popover border border-border rounded px-2 py-1 text-xs shadow-md">
                     <span className="text-muted-foreground">{d.date}</span>
-                    <span className="ml-2 font-semibold text-teal-600">{d.score}/100</span>
+                    <span className="ml-2 font-semibold text-primary">{d.score}/100</span>
                   </div>
                 );
               }}
@@ -1586,7 +1586,7 @@ export default function ProposalDetail() {
             <TabsTrigger
               key={t.value}
               value={t.value}
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-teal-500 data-[state=active]:text-teal-400 data-[state=active]:bg-transparent px-4 py-2.5 text-sm"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:bg-transparent px-4 py-2.5 text-sm"
             >
               {t.label}
             </TabsTrigger>
@@ -1665,7 +1665,7 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
     <div className="border border-border rounded-lg p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <TrendingUp className="size-4 text-teal-400" />
+          <TrendingUp className="size-4 text-primary" />
           <span className="text-sm font-medium">Pipeline Integration</span>
         </div>
         {hasLinked && (
@@ -1682,9 +1682,9 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
         )}
       </div>
       {hasLinked ? (
-        <div className="flex items-center gap-3 bg-teal-500/10 border border-teal-500/20 rounded-lg p-3">
-          <div className="size-8 rounded-full bg-teal-500/20 flex items-center justify-center shrink-0">
-            <TrendingUp className="size-4 text-teal-400" />
+        <div className="flex items-center gap-3 bg-primary/10 border border-primary/20 rounded-lg p-3">
+          <div className="size-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+            <TrendingUp className="size-4 text-primary" />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium">Opportunity #{proposal.linkedOpportunityId}</p>
@@ -1692,7 +1692,7 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
           </div>
           <a
             href="/pipeline"
-            className="inline-flex items-center gap-1 text-xs text-teal-400 hover:text-teal-300 transition-colors"
+            className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors"
           >
             <ExternalLink className="size-3" />
             View
@@ -1717,7 +1717,7 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
               <Button
                 variant="outline"
                 size="sm"
-                className="gap-1.5 text-xs text-teal-400 border-teal-500/30 hover:bg-teal-500/10"
+                className="gap-1.5 text-xs text-primary border-primary/30 hover:bg-primary/10"
                 onClick={() => createAndLink.mutate({ proposalId: proposal.id })}
                 disabled={createAndLink.isPending}
               >
@@ -1752,8 +1752,8 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
                     onClick={() => linkOpp.mutate({ proposalId: proposal.id, opportunityId: opp.id })}
                     disabled={linkOpp.isPending}
                   >
-                    <div className="size-7 rounded-full bg-teal-500/15 flex items-center justify-center shrink-0">
-                      <TrendingUp className="size-3.5 text-teal-400" />
+                    <div className="size-7 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
+                      <TrendingUp className="size-3.5 text-primary" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{opp.name}</p>
@@ -1895,8 +1895,8 @@ function ActivityFeed({ proposalId }: { proposalId: number }) {
               className={cn(
                 "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border transition-all",
                 activeFilter === chip.key
-                  ? "bg-teal-500/20 border-teal-500/50 text-teal-300"
-                  : "border-border text-muted-foreground hover:border-teal-500/30 hover:text-foreground",
+                  ? "bg-primary/20 border-primary/50 text-primary"
+                  : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground",
               )}
             >
               {chip.label}
@@ -1928,7 +1928,7 @@ function ActivityFeed({ proposalId }: { proposalId: number }) {
                 {/* Content */}
                 <div className="pb-3 min-w-0 flex-1">
                   {isPipelineEvent(ev.subject ?? "") ? (
-                    <Link href="/pipeline" className="text-sm text-teal-400 hover:text-teal-300 hover:underline underline-offset-2 leading-snug inline-flex items-center gap-1">
+                    <Link href="/pipeline" className="text-sm text-primary hover:text-primary/80 hover:underline underline-offset-2 leading-snug inline-flex items-center gap-1">
                       {ev.subject}
                       <ExternalLink className="size-3 shrink-0" />
                     </Link>
@@ -2168,8 +2168,8 @@ function HistoryTab({ proposalId }: { proposalId: number }) {
               className="w-full flex items-center gap-3 p-3 text-left hover:bg-muted/30 transition-colors"
               onClick={() => setExpanded(expanded === rev.id ? null : rev.id)}
             >
-              <div className="size-7 rounded-full bg-teal-500/15 flex items-center justify-center shrink-0">
-                <FileText className="size-3.5 text-teal-400" />
+              <div className="size-7 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
+                <FileText className="size-3.5 text-primary" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">

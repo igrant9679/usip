@@ -154,7 +154,7 @@ function LinkedInChip({ url, className }: { url: string; className?: string }) {
       onClick={(e) => e.stopPropagation()}
       title="Open LinkedIn profile"
       className={cn(
-        "inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[10px] font-bold leading-none text-white transition-opacity hover:opacity-80",
+        "tap inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2] text-[10px] font-bold leading-none text-white transition-opacity hover:opacity-80",
         className,
       )}
     >
@@ -219,7 +219,7 @@ function LinkIcon({ href, icon: Icon, title }: { href?: string | null; icon: any
       rel="noopener noreferrer"
       onClick={(e) => e.stopPropagation()}
       title={title}
-      className="inline-flex rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      className="tap inline-flex rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
       <Icon className="size-3.5" />
     </a>
@@ -334,7 +334,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
               if (write) write.then(() => toast.success("Email copied"), () => toast.error("Could not copy"));
               else toast.error("Clipboard unavailable");
             }}
-            className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/email:opacity-100"
+            className="tap shrink-0 rounded p-0.5 text-muted-foreground opacity-0 pointer-coarse:opacity-100 transition-opacity hover:text-foreground group-hover/email:opacity-100"
           >
             <Copy className="size-3" />
           </button>
@@ -434,7 +434,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
           type="button"
           title="Open full record"
           onClick={() => ctx.onAction?.("open", p)}
-          className="inline-flex rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="tap inline-flex rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <ExternalLink className="size-3.5" />
         </button>
