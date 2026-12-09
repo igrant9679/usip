@@ -98,8 +98,9 @@ describe("pages load on demand", () => {
     // 17 since Prompt templates was removed (2026-12-07).
     expect((hub.match(/= lazy\(\(\) => import\("@\/pages\//g) ?? []).length).toBeGreaterThanOrEqual(17);
     const tabs = ["AnalyticsHub", "InboundHub", "MeetingsHub"].map((f) => read(`client/src/pages/usip/${f}.tsx`)).join("\n");
-    // 12 since Analytics' Email tab became a section of Overview (2026-12-07).
-    expect((tabs.match(/Page: lazyChunk\(\(\) => import\("@\/pages\//g) ?? []).length).toBe(12);
+    // 12 since Analytics' Email tab became a section of Overview (2026-12-07);
+    // 13 with Analytics' Monday brief (MissionForge review, step 6).
+    expect((tabs.match(/Page: lazyChunk\(\(\) => import\("@\/pages\//g) ?? []).length).toBe(13);
   });
 
   it("every route renders inside one Suspense boundary", () => {

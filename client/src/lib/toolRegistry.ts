@@ -263,7 +263,9 @@ export const TOOLS: Tool[] = [
   { href: "/v2/analytics/dashboards", label: "Dashboards", icon: PieChart, group: "Automate and measure", tabOf: "/v2/analytics",
     description: "Build your own CRM metric dashboards." },
   { href: "/v2/analytics/quota", label: "Quota", icon: Target, group: "Automate and measure", tabOf: "/v2/analytics",
-    description: "Revenue, deal and activity quotas per rep and period, with attainment.", keywords: ["quota management", "quota", "targets", "attainment"] },
+    description: "Revenue, deal and activity quotas per rep and period, with attainment and a pace marker.", keywords: ["quota management", "quota", "targets", "attainment", "pace"] },
+  { href: "/v2/analytics/monday-brief", label: "Monday brief", icon: Target, group: "Automate and measure", tabOf: "/v2/analytics",
+    description: "Last week's numbers, relationships going quiet, this week's deadlines and everyone's top three; drafted to you for review.", keywords: ["monday brief", "weekly brief", "weekly summary", "digest"] },
   // Renamed from Engine Performance (layout step 1): the page was headed
   // "What's Working", and it is what the campaigns sent, booked and learned.
   { href: "/v2/analytics/campaign-results", label: "Campaign results", icon: BarChart3, group: "Automate and measure", tabOf: "/v2/analytics",

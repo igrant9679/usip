@@ -84,7 +84,7 @@ describe("the hubs", () => {
   it("Analytics has the review's tabs, Overview first, and Quota with them", () => {
     expect(tabsIn("AnalyticsHub.tsx")).toEqual([
       ["overview", "AnalyticsV2"], ["campaign-results", "AREPerformance"],
-      ["reports", "Reports"], ["dashboards", "Dashboards"], ["quota", "Quota"],
+      ["reports", "Reports"], ["dashboards", "Dashboards"], ["quota", "Quota"], ["monday-brief", "MondayBrief"],
     ]);
   });
 
@@ -195,7 +195,7 @@ describe("every way in points at the tabs", () => {
     expect(read("server/seedTours.ts")).not.toContain('routeTo: "/leads"');
     const { PRODUCT_KNOWLEDGE } = await import("./productKnowledge");
     expect(PRODUCT_KNOWLEDGE).toContain("Capture → Inbound /v2/inbound (tabs /v2/inbound/ID:");
-    expect(PRODUCT_KNOWLEDGE).toContain("Analytics /v2/analytics (tabs /v2/analytics/ID: overview, campaign-results, reports, dashboards, quota; Email section /v2/analytics#email on Overview)");
+    expect(PRODUCT_KNOWLEDGE).toContain("Analytics /v2/analytics (tabs /v2/analytics/ID: overview, campaign-results, reports, dashboards, quota, monday-brief; Email section /v2/analytics#email on Overview)");
     expect(PRODUCT_KNOWLEDGE).toContain("tab Calendar /v2/meetings/calendar");
     for (const from of Object.keys(MODULE_MOVES)) expect(PRODUCT_KNOWLEDGE, from).not.toMatch(new RegExp(`[ (]${from.replace(/\//g, "\\/")}[ ,;).]`));
     expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(15900);

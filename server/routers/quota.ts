@@ -17,6 +17,7 @@ import { addMonths, closedIn, fiscalQuarterFirstMonth, fiscalQuarterOf, fiscalYe
 import { getRevenueSettings } from "../services/workspaceRevenue";
 import { FORECAST_PERIODS, quotaPacingRows } from "../services/forecastCall";
 import { quotaPeriodLabel } from "@shared/quotaPeriod";
+import { elapsedPctOf } from "@shared/quotaPace";
 import { router } from "../_core/trpc";
 import { managerProcedure, roleRank, workspaceProcedure } from "../_core/workspace";
 
@@ -241,6 +242,8 @@ export const quotaRouter = router({
 
       return {
         range: { start: range.start, end: range.end, label: range.label },
+        // The pace marker (MissionForge review, step 6): how much of the period has gone.
+        elapsedPct: elapsedPctOf(range.start, range.end),
         target,
         actual: { revenue: actualRevenue, deals: actualDeals, activities: actualActivities },
         attainment: {

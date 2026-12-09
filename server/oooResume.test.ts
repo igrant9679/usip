@@ -298,7 +298,8 @@ describe("the sweep runs on the existing sequence tick", () => {
     // Autopilot, which writes email_drafts and follow_up_drafts and sends a
     // draft only through deliverEmailDraft's claim; no sequence table.
     // 46 with agreement reminders (step 6): agreements and notifications only.
-    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(46);
+    // 47 with the Monday brief (step 6): drafts for review only, never sent.
+    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(47);
   });
 });
 

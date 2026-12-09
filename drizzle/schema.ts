@@ -2280,6 +2280,9 @@ export const workspaceSettings = mysqlTable("workspace_settings", {
   // dial, not the Deals one, because a workspace that put Deals on Auto for
   // next steps never chose to have stages moved by email.
   stageMoveAutopilotMode: mysqlEnum("stageMoveAutopilotMode", ["off", "approval", "auto"]).default("off").notNull(),
+  // The Monday brief (migration 0459): drafted to the owner each Monday, never sent by itself.
+  mondayBriefMode: mysqlEnum("mondayBriefMode", ["off", "draft"]).default("off").notNull(),
+  mondayBriefLastAt: timestamp("mondayBriefLastAt"),
 
   // ── Self-optimisation (migration 0128) ──────────────────────────────────
   // Governs the continuous-optimisation layer, which differs from every other

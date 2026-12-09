@@ -1,0 +1,46 @@
+/**
+ * Clean-up (MissionForge review section 5, step 6): companies with no owner
+ * or no people, open deals with no owner or no next step, each linking to
+ * the record to fix. Duplicates and merges are further down the page.
+ */
+import { Link } from "wouter";
+import { trpc } from "@/lib/trpc";
+
+type Group = { count: number; items: Array<{ id: number; name: string }> };
+
+function Block({ title, hint, group, href }: { title: string; hint: string; group: Group; href: (id: number) => string }) {
+  return (
+    <div className="rounded-xl border bg-card p-3" data-missing={title}>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-sm font-medium text-foreground">{title}</p>
+        <span className={group.count ? "text-sm font-semibold text-amber-600 dark:text-amber-400" : "text-sm text-emerald-600 dark:text-emerald-400"}>{group.count}</span>
+      </div>
+      <p className="text-[11px] text-muted-foreground">{hint}</p>
+      {group.items.length > 0 && (
+        <ul className="mt-2 space-y-0.5 text-xs">
+          {group.items.map((r) => (
+            <li key={r.id} className="truncate"><Link href={href(r.id)} className="text-blue-600 hover:underline dark:text-blue-400">{r.name}</Link></li>
+          ))}
+          {group.count > group.items.length && <li className="text-muted-foreground">and {group.count - group.items.length} more</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function MissingBasicsSection() {
+  const { data, isLoading } = trpc.dataHealth.missingBasics.useQuery();
+  return (
+    <section data-missing-basics="">
+      <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">Missing basics</h2>
+      {isLoading || !data ? <p className="text-xs text-muted-foreground">Loading…</p> : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Block title="Companies with no owner" hint="Nobody is responsible, or the owner has left." group={data.companiesNoOwner} href={(id) => `/v2/companies/${id}`} />
+          <Block title="Companies with no people" hint="No contact to reach at the company." group={data.companiesNoPeople} href={(id) => `/v2/companies/${id}`} />
+          <Block title="Open deals with no owner" hint="Nobody is working it, or the owner has left." group={data.dealsNoOwner} href={(id) => `/opportunities/${id}`} />
+          <Block title="Open deals with no next step" hint="Nothing written down for what happens next." group={data.dealsNoNextStep} href={(id) => `/opportunities/${id}`} />
+        </div>
+      )}
+    </section>
+  );
+}

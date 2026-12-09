@@ -355,6 +355,13 @@ const SURFACES: Array<{
     gate: /const userId = \(await activeOwnerOrNull\(a\.workspaceId, a\.ownerUserId\)\) \?\? \(await workspaceNotifyUserId\(a\.workspaceId\)\);/,
   },
   {
+    what: "the Monday brief is drafted to the owner only while they are a member",
+    file: "server/services/mondayBrief.ts",
+    start: "export async function runMondayBriefsAllWorkspaces(",
+    end: "return drafted;",
+    gate: /const to = await workspaceNotifyUserId\(workspaceId\);\n    if \(to == null\) continue;/,
+  },
+  {
     what: "a classified reply's task is not owned by a departed rep",
     file: "server/services/replyClassifier.ts",
     start: "async function createReplyTask(",
@@ -493,8 +500,8 @@ describe("every session-less path that names a member gates on active membership
     // active member of this workspace (audit X1.1).
     // 2026-12-09: 43, with the Follow-up Autopilot (MissionForge review E3),
     // and 44 with suggested stage moves (E4); 46 with agreements (step 6):
-    // reminders and the signed notice.
-    expect(SURFACES.length).toBe(46);
+    // reminders and the signed notice; 47 with the Monday brief (step 6).
+    expect(SURFACES.length).toBe(47);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

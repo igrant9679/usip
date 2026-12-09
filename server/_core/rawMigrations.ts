@@ -5741,6 +5741,17 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE UNIQUE INDEX `uq_deal_qualification` ON `deal_qualifications` (`workspaceId`, `opportunityId`)",
     ],
   },
+  // ── 0459: the Monday brief ───────────────────────────────────────────────
+  // MissionForge review section 5 (step 6): whether the brief is drafted to
+  // the owner each Monday (off by default; it is never sent by itself), and
+  // when it last was, so one run claims each week once.
+  {
+    name: "0459_monday_brief.sql",
+    statements: [
+      "ALTER TABLE `workspace_settings` ADD COLUMN `mondayBriefMode` enum('off','draft') NOT NULL DEFAULT 'off'",
+      "ALTER TABLE `workspace_settings` ADD COLUMN `mondayBriefLastAt` timestamp NULL",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

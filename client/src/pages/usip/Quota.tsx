@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
+import { PACE_LABEL, paceStatus } from "@shared/quotaPace";
 import { Pencil, Plus, Trash2, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmButton } from "@/components/usip/Common";
@@ -22,17 +23,29 @@ function fmt$(n: number) {
   return formatAmount(n);
 }
 
-function AttainmentBar({ label, pct }: { label: string; pct: number | null }) {
+/**
+ * Attainment, with the pace marker (MissionForge review, step 6): a tick at
+ * how much of the period has gone, and whether attainment is ahead of it,
+ * on pace or behind.
+ */
+function AttainmentBar({ label, pct, elapsedPct }: { label: string; pct: number | null; elapsedPct?: number | null }) {
   if (pct === null) return null;
   const color = pct >= 100 ? "bg-emerald-500" : pct >= 75 ? "bg-blue-500" : pct >= 50 ? "bg-amber-500" : "bg-red-400";
+  const pace = paceStatus(pct, elapsedPct ?? null);
   return (
-    <div className="space-y-1">
+    <div className="space-y-1" data-pace={pace ?? undefined}>
       <div className="flex justify-between text-xs text-muted-foreground">
         <span>{label}</span>
-        <span className={pct >= 100 ? "text-emerald-600 font-semibold" : ""}>{pct}%</span>
+        <span>
+          {pace && pace !== "done" && <span className={pace === "behind" ? "text-red-500" : pace === "ahead" ? "text-emerald-600" : ""}>{PACE_LABEL[pace]} · </span>}
+          <span className={pct >= 100 ? "text-emerald-600 font-semibold" : ""}>{pct}%</span>
+        </span>
       </div>
-      <div className="h-2 rounded-full bg-muted overflow-hidden">
+      <div className="relative h-2 rounded-full bg-muted overflow-hidden">
         <div className={`h-full rounded-full transition-all ${color}`} style={{ width: `${Math.min(pct, 100)}%` }} />
+        {elapsedPct != null && elapsedPct > 0 && elapsedPct < 100 && (
+          <div className="absolute inset-y-0 w-0.5 bg-foreground/60" style={{ left: `${elapsedPct}%` }} title={`${elapsedPct}% of the period has gone`} aria-hidden />
+        )}
       </div>
     </div>
   );
@@ -269,9 +282,12 @@ function QuotaCard({ target, name, workspaceId, period, onEdit, onRemove }: any)
         {progress && (
           <div className="space-y-2.5 pt-1 border-t">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Attainment</p>
-            <AttainmentBar label={`Revenue: ${fmt$(progress.actual.revenue)}`} pct={progress.attainment.revenue} />
-            <AttainmentBar label={`Deals: ${progress.actual.deals}`} pct={progress.attainment.deals} />
-            <AttainmentBar label={`Activities: ${progress.actual.activities}`} pct={progress.attainment.activities} />
+            <AttainmentBar label={`Revenue: ${fmt$(progress.actual.revenue)}`} pct={progress.attainment.revenue} elapsedPct={progress.elapsedPct} />
+            <AttainmentBar label={`Deals: ${progress.actual.deals}`} pct={progress.attainment.deals} elapsedPct={progress.elapsedPct} />
+            <AttainmentBar label={`Activities: ${progress.actual.activities}`} pct={progress.attainment.activities} elapsedPct={progress.elapsedPct} />
+            {progress.elapsedPct > 0 && progress.elapsedPct < 100 && (
+              <p className="text-[11px] text-muted-foreground">The tick is where you'd be on an even pace: {progress.elapsedPct}% of {progress.range.label} has gone.</p>
+            )}
           </div>
         )}
       </CardContent>

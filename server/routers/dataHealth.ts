@@ -4,6 +4,7 @@ import { z } from "zod";
 import { contacts, prospects, prospectQueue } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { mergeContacts } from "../services/contactMerge";
+import { missingBasics } from "../services/missingBasics";
 import { DUPLICATE_GROUP_SCAN_CAP, healthMetricsFrom } from "../services/dataHealthMetrics";
 import { recordAudit } from "../audit";
 import { router } from "../_core/trpc";
@@ -76,6 +77,13 @@ export const dataHealthRouter = router({
       linkedin: b.linkedin,
       month: today.slice(0, 7),
     };
+  }),
+
+  /** Companies with no owner or people, open deals with no owner or next step (MissionForge review, step 6). */
+  missingBasics: workspaceProcedure.query(async ({ ctx }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    return missingBasics(db, ctx.workspace.id);
   }),
 
   getMetrics: workspaceProcedure.query(async ({ ctx }) => {
