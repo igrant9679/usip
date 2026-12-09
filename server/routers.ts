@@ -57,6 +57,7 @@ import { landingPagesRouter } from "./routers/landingPages";
 import { chatAgentsRouter } from "./routers/chatAgents";
 import { websiteVisitorsRouter } from "./routers/websiteVisitors";
 import { proposalsRouter } from "./routers/proposals";
+import { proposalLibraryRouter } from "./routers/proposalLibrary";
 import { unipileRouter } from "./routers/unipile";
 import { areRouter } from "./routers/are";
 import { pageDescriptionsRouter } from "./routers/pageDescriptions";
@@ -194,6 +195,7 @@ export const appRouter = router({
   calendar: calendarRouter,
   unipile: unipileRouter,
   proposals: proposalsRouter,
+  proposalLibrary: proposalLibraryRouter,
   are: areRouter,
   pageDescriptions: pageDescriptionsRouter,
   csAi: csAiRouter,

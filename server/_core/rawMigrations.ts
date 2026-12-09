@@ -5594,6 +5594,33 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `workspace_settings` ADD COLUMN `openrouterModel` varchar(128) NULL",
     ],
   },
+  // ── 0449: proposal library and the proposal's brief ──────────────────────
+  // Proposals step 1 (owner, 2026-12-08: model MissionForge's proposal
+  // generation). The library holds case studies, services, team bios and the
+  // workspace's standing instructions for the drafter; a proposal gains its
+  // win themes and its own instructions. Plain ADD COLUMN (errno 1060 tolerated).
+  {
+    name: "0449_proposal_library.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `proposal_library` (" +
+        "`id` int NOT NULL AUTO_INCREMENT PRIMARY KEY," +
+        "`workspaceId` int NOT NULL," +
+        "`kind` varchar(24) NOT NULL," +
+        "`title` varchar(255) NOT NULL," +
+        "`subtitle` varchar(255) NULL," +
+        "`body` text NULL," +
+        "`outcome` text NULL," +
+        "`tags` varchar(500) NULL," +
+        "`sortOrder` int NOT NULL DEFAULT 0," +
+        "`createdBy` int NULL," +
+        "`createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP," +
+        "`updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP" +
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE INDEX `ix_plib_ws_kind` ON `proposal_library` (`workspaceId`, `kind`)",
+      "ALTER TABLE `proposals` ADD COLUMN `winThemes` text NULL",
+      "ALTER TABLE `proposals` ADD COLUMN `aiInstructions` text NULL",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

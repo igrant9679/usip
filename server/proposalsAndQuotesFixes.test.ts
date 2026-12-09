@@ -288,16 +288,19 @@ describe("R69: the proposal editor keeps what was written, where it was written"
     expect(tab).toContain("onClick={() => switchSection(s.key)}");
     expect(tab).not.toContain("onClick={() => { setActiveSection(s.key); setEditContent(null); }}");
     const sw = block(tab, "function switchSection(key: string) {", "\n  }\n");
-    expect(sw).toContain("if (!dirty && !generating) { go(); return; }");
+    // An unused AI draft in the preview counts as work too (proposals step 1).
+    expect(sw).toContain("if (!dirty && !generating && preview === null) { go(); return; }");
     expect(sw).toContain("confirmAction(");
     expect(sw).toContain("abortRef.current?.abort();");
   });
 
   it("the AI stream writes only into the section it was started for", () => {
-    const gen = block(contentTab(), "async function handleGenerate() {", "\n  function handleStop()");
+    const gen = block(contentTab(), `async function handleGenerate(mode: "draft" | "refine" = "draft") {`, "\n  function handleStop()");
     expect(gen).toContain("const sectionKey = activeSection;");
     expect(gen).toContain("/section/${sectionKey}/stream");
-    expect(gen).toContain("if (streamSectionRef.current === sectionKey && !controller.signal.aborted) setEditContent(accumulated);");
+    // Into that section's preview (proposals step 1), never straight into the editor.
+    expect(gen).toContain("if (streamSectionRef.current === sectionKey && !controller.signal.aborted) setPreview(accumulated);");
+    expect(gen).not.toContain("setEditContent(");
   });
 
   it("a save records the section it saved, and an accepted proposal is read-only", () => {

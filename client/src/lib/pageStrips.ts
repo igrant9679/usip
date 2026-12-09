@@ -19,6 +19,7 @@ export type StripItem = { href: string; label: string; title?: string };
 export const PROPOSALS_STRIP: StripItem[] = [
   { href: "/proposals", label: "Proposals", title: "Client-facing proposals and their pricing" },
   { href: "/products", label: "Product catalog", title: "What you sell, used to price proposals" },
+  { href: "/proposals/library", label: "Proposal library", title: "Case studies, services, team and instructions the AI drafts from" },
 ];
 
 export const CUSTOMERS_STRIP: StripItem[] = [
@@ -41,6 +42,7 @@ export const AUTOPILOTS_STRIP: StripItem[] = [
 export const STRIP_PAGES: Record<string, { strip: StripItem[]; name: string }> = {
   "pages/usip/Proposals.tsx": { strip: PROPOSALS_STRIP, name: "PROPOSALS_STRIP" },
   "pages/usip/Products.tsx": { strip: PROPOSALS_STRIP, name: "PROPOSALS_STRIP" },
+  "pages/usip/ProposalLibrary.tsx": { strip: PROPOSALS_STRIP, name: "PROPOSALS_STRIP" },
   "pages/usip/Customers.tsx": { strip: CUSTOMERS_STRIP, name: "CUSTOMERS_STRIP" },
   "pages/usip/Renewals.tsx": { strip: CUSTOMERS_STRIP, name: "CUSTOMERS_STRIP" },
   "pages/usip/QBRs.tsx": { strip: CUSTOMERS_STRIP, name: "CUSTOMERS_STRIP" },

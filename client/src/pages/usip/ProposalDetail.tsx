@@ -86,6 +86,7 @@ import { ProposalPricing } from "@/components/usip/ProposalPricing";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
 import { getActiveWorkspaceId } from "@/lib/activeWorkspace";
 import { invalidateProposalReads } from "@/lib/entityCache";
+import { DEFAULT_PROPOSAL_SECTIONS, cleanDraftHtml, confirmPlaceholders } from "@shared/proposalSections";
 
 // ── Status config ─────────────────────────────────────────────────────────────
 const STATUS_CONFIG = {
@@ -99,16 +100,8 @@ const STATUS_CONFIG = {
 
 type ProposalStatus = keyof typeof STATUS_CONFIG;
 
-const SECTION_KEYS = [
-  { key: "executive_summary", label: "Executive Summary" },
-  { key: "firm_overview", label: "Firm Overview" },
-  { key: "our_approach", label: "Our Approach" },
-  { key: "timeline_narrative", label: "Timeline Narrative" },
-  { key: "pricing", label: "Pricing" },
-  { key: "case_studies", label: "Case Studies" },
-  { key: "references", label: "References" },
-  { key: "terms", label: "Terms & Conditions" },
-];
+// The sections, each with the brief the drafter follows (shared/proposalSections.ts).
+const SECTION_KEYS = DEFAULT_PROPOSAL_SECTIONS.map((s) => ({ key: s.key, label: s.label }));
 
 // ── Status badge ──────────────────────────────────────────────────────────────
 function StatusBadge({ status }: { status: ProposalStatus }) {
@@ -537,6 +530,11 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
   const [activeSection, setActiveSection] = useState(SECTION_KEYS[0].key);
   const [editContent, setEditContent] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  // An AI draft waits here until the writer chooses Replace, Append or
+  // Discard; it no longer overwrites the editor (proposals step 1, 2026-12-08).
+  const [preview, setPreview] = useState<string | null>(null);
+  const [used, setUsed] = useState<DraftUsed | null>(null);
+  const [refineText, setRefineText] = useState("");
   const abortRef = useRef<AbortController | null>(null);
 
   const sectionMap = useMemo(() => {
@@ -580,23 +578,31 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
       setGenerating(false);
       setActiveSection(key);
       setEditContent(null);
+      setPreview(null);
+      setUsed(null);
     };
-    if (!dirty && !generating) { go(); return; }
+    if (!dirty && !generating && preview === null) { go(); return; }
     const label = SECTION_KEYS.find((s) => s.key === activeSection)?.label ?? "this section";
     confirmAction({
       title: `Discard your changes to ${label}?`,
       description: generating
         ? "The AI draft is still being written. Switching stops it and drops what it has written so far."
-        : "You have unsaved changes in this section. Switching drops them — save first to keep them.",
+        : dirty
+          ? "You have unsaved changes in this section. Switching drops them — save first to keep them."
+          : "The AI draft has not been used yet. Switching drops it — choose Replace or Append first to keep it.",
       confirmLabel: "Discard and switch",
     }, go);
   }
 
-  // Streaming generation via /api/proposals/:id/section/:key/stream — replaces
-  // the prior `generateSectionContent` tRPC mutation. Text appears in the
-  // editor as it arrives; on completion the user can review and click Save.
-  async function handleGenerate() {
+  // Streaming generation via /api/proposals/:id/section/:key/stream. The
+  // server builds the brief from the proposal, the library and the sections
+  // already written; the text streams into the preview, and the writer
+  // chooses what to do with it. mode "refine" revises the editor's text
+  // following the instruction typed beside the preview.
+  async function handleGenerate(mode: "draft" | "refine" = "draft") {
     if (locked) return;
+    const instruction = refineText.trim();
+    if (mode === "refine" && !instruction) return;
     // Cancel any in-flight stream
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -605,7 +611,8 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
     streamSectionRef.current = sectionKey;
 
     setGenerating(true);
-    setEditContent(""); // clear any prior content; stream will fill in
+    setPreview("");
+    setUsed(null);
 
     const wsId = getActiveWorkspaceId();
 
@@ -622,13 +629,10 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
           credentials: "include",
           signal: controller.signal,
           body: JSON.stringify({
-            context: {
-              clientName: proposal.clientName,
-              orgAbbr: proposal.orgAbbr ?? undefined,
-              projectType: proposal.projectType ?? undefined,
-              description: proposal.description ?? undefined,
-              budget: proposal.budget ? Number(proposal.budget) : undefined,
-            },
+            mode,
+            instruction: mode === "refine" ? instruction : undefined,
+            // What is in the editor now, saved or not, for a refine or a rewrite.
+            currentDraft: currentContent || undefined,
           }),
         },
       );
@@ -658,12 +662,18 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
           try {
             const ev = JSON.parse(data) as
               | { type: "delta"; text: string }
-              | { type: "done" }
+              | { type: "done"; used?: DraftUsed }
               | { type: "error"; error: string };
             if (ev.type === "delta") {
               accumulated += ev.text;
               // Only into the section this stream was started for.
-              if (streamSectionRef.current === sectionKey && !controller.signal.aborted) setEditContent(accumulated);
+              if (streamSectionRef.current === sectionKey && !controller.signal.aborted) setPreview(accumulated);
+            } else if (ev.type === "done") {
+              if (streamSectionRef.current === sectionKey && !controller.signal.aborted) {
+                setPreview(cleanDraftHtml(accumulated));
+                setUsed(ev.used ?? null);
+                if (mode === "refine") setRefineText("");
+              }
             } else if (ev.type === "error") {
               toast.error(ev.error);
             }
@@ -689,12 +699,25 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
     setGenerating(false);
   }
 
+  // Replace puts the draft in the editor; Append adds it after what is
+  // there. Neither saves: the writer reviews and presses Save.
+  function usePreview(how: "replace" | "append") {
+    if (preview === null || locked) return;
+    const draft = cleanDraftHtml(preview);
+    setEditContent(how === "append" && currentContent.trim() ? `${currentContent}\n${draft}` : draft);
+    setPreview(null);
+  }
+
+  const openConfirms = useMemo(() => confirmPlaceholders(currentContent), [currentContent]);
+
   function handleSave() {
     if (editContent === null || locked) return;
     updateSection.mutate({ proposalId: proposal.id, sectionKey: activeSection, content: editContent });
   }
 
   return (
+    <div className="space-y-4">
+    <ProposalBrief proposal={proposal} locked={locked} onRefetch={onRefetch} />
     <div className="flex gap-4 h-full">
       {/* Section nav */}
       <div className="w-44 shrink-0 space-y-0.5">
@@ -728,12 +751,12 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
             <Button
               variant="outline"
               size="sm"
-              onClick={handleGenerate}
+              onClick={() => handleGenerate("draft")}
               disabled={generating || locked}
               className="gap-1.5 text-purple-400 border-purple-500/30 hover:bg-purple-500/10"
             >
               <Sparkles className="size-3.5" />
-              {generating ? "Generating..." : "AI Generate"}
+              {generating ? "Writing..." : currentContent.trim() ? "AI Rewrite" : "AI Draft"}
             </Button>
             {generating && (
               <Button
@@ -763,6 +786,53 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
             Accepted proposals are locked — this is the content the client accepted, and History keeps a copy of it. Duplicate the proposal to work on a new version.
           </p>
         )}
+        {preview !== null && (
+          <div className="rounded-lg border border-purple-500/30 bg-purple-500/5 p-3 space-y-2" data-draft-preview="">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-medium text-foreground">
+                {generating ? "Writing the draft…" : "AI draft. Nothing changes until you choose."}
+              </p>
+              {!generating && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" onClick={() => usePreview("replace")} className="bg-primary hover:bg-primary/90 text-primary-foreground">Replace</Button>
+                  <Button size="sm" variant="outline" onClick={() => usePreview("append")} disabled={!currentContent.trim()}>Append</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setPreview(null); setUsed(null); }}>Discard</Button>
+                </div>
+              )}
+            </div>
+            <div
+              className="prose prose-sm dark:prose-invert max-w-none max-h-[420px] overflow-y-auto rounded-md bg-background p-3 text-sm"
+              dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(cleanDraftHtml(preview)) }}
+            />
+            {used && !generating && (
+              <p className="text-xs text-muted-foreground">
+                Drew on {[
+                  used.caseStudies.length > 0 && `case ${used.caseStudies.length === 1 ? "study" : "studies"} ${used.caseStudies.join(", ")}`,
+                  used.services > 0 && `${used.services} ${used.services === 1 ? "service" : "services"}`,
+                  used.team > 0 && `${used.team} team ${used.team === 1 ? "bio" : "bios"}`,
+                  used.otherSections > 0 && `${used.otherSections} ${used.otherSections === 1 ? "section" : "sections"} already written`,
+                  used.instructions && "your instructions",
+                ].filter(Boolean).join(" · ") || "the proposal's details only. Add case studies and services in the library for richer drafts"}.
+              </p>
+            )}
+          </div>
+        )}
+        {!locked && currentContent.trim() && (
+          <div className="flex flex-wrap items-center gap-2" data-draft-refine="">
+            <Input
+              aria-label="How should the AI change this section?"
+              placeholder="Ask for a change, e.g. shorter, more about the rollout, warmer tone"
+              value={refineText}
+              onChange={(e) => setRefineText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && refineText.trim() && !generating) handleGenerate("refine"); }}
+              className="h-9 flex-1 min-w-[12rem] text-sm"
+              maxLength={2000}
+            />
+            <Button size="sm" variant="outline" onClick={() => handleGenerate("refine")} disabled={generating || !refineText.trim()}>
+              Refine
+            </Button>
+          </div>
+        )}
         <RichTextEditor
           value={currentContent}
           onChange={(html) => { if (!locked) setEditContent(html); }}
@@ -776,10 +846,100 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
         {dirty && (
           <p className="text-xs text-amber-600">Unsaved changes</p>
         )}
+        {openConfirms.length > 0 && (
+          <div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3" data-open-confirms="">
+            <p className="text-xs font-medium text-foreground">
+              {openConfirms.length === 1 ? "1 fact to confirm" : `${openConfirms.length} facts to confirm`} before this goes to the client
+            </p>
+            <ul className="mt-1 list-disc pl-5 text-xs text-muted-foreground space-y-0.5">
+              {openConfirms.map((c) => <li key={c}>{c}</li>)}
+            </ul>
+            <p className="mt-1 text-xs text-muted-foreground">The AI leaves [CONFIRM: …] where it had no fact to use. Replace each one with the real detail.</p>
+          </div>
+        )}
       </div>
+    </div>
     </div>
   );
 }
+
+/**
+ * The brief the AI drafts from, beside the sections it drafts (proposals
+ * step 1, 2026-12-08): the client's requirements, the win themes (why we
+ * win) and this proposal's own instructions. The proposal's details, its
+ * milestones and pricing, and the library are read too.
+ */
+function ProposalBrief({ proposal, locked, onRefetch }: { proposal: any; locked: boolean; onRefetch: () => void }) {
+  const initial = () => ({
+    requirements: (Array.isArray(proposal.requirements) ? proposal.requirements : []).join("\n"),
+    winThemes: proposal.winThemes ?? "",
+    aiInstructions: proposal.aiInstructions ?? "",
+  });
+  const [form, setForm] = useState(initial);
+  const [open, setOpen] = useState(() => !proposal.winThemes && !(proposal.requirements ?? []).length);
+  useEffect(() => { setForm(initial()); }, [proposal.id, proposal.winThemes, proposal.aiInstructions, JSON.stringify(proposal.requirements ?? [])]);
+  const saved = initial();
+  const dirty = form.requirements !== saved.requirements || form.winThemes !== saved.winThemes || form.aiInstructions !== saved.aiInstructions;
+  const utils = trpc.useUtils();
+  // proposals.update is a deal writer (a budget is copied to the deal), so deal reads refresh (R31).
+  const update = trpc.proposals.update.useMutation({
+    onSuccess: () => { toast.success("Brief saved"); onRefetch(); invalidateDealReads(utils); },
+    onError: (e) => toast.error(e.message),
+  });
+  const filled = [saved.requirements && "requirements", saved.winThemes && "win themes", saved.aiInstructions && "instructions"].filter(Boolean);
+
+  return (
+    <div className="rounded-lg border bg-card" data-proposal-brief="">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
+        <span>
+          <span className="block text-sm font-semibold text-foreground">Brief for the AI</span>
+          <span className="block text-xs text-muted-foreground">
+            {filled.length ? `Has ${filled.join(", ")}.` : "Add the client's requirements and why you win, and every draft gets sharper."} The AI also reads the details, milestones, pricing and your <Link href="/proposals/library" className="text-primary underline-offset-2 hover:underline" onClick={(e) => e.stopPropagation()}>proposal library</Link>.
+          </span>
+        </span>
+        <span className="text-xs text-muted-foreground shrink-0">{open ? "Hide" : "Edit"}</span>
+      </button>
+      {open && (
+        <div className="space-y-3 border-t px-4 py-3">
+          <div>
+            <Label htmlFor="brief-requirements">The client's requirements, one per line</Label>
+            <Textarea id="brief-requirements" rows={4} value={form.requirements} disabled={locked} maxLength={20000}
+              onChange={(e) => setForm((f) => ({ ...f, requirements: e.target.value }))}
+              placeholder={"e.g. Go live before the spring term\nIntegrates with our student records system"} className="mt-1" />
+          </div>
+          <div>
+            <Label htmlFor="brief-themes">Win themes: why you win, one per line</Label>
+            <Textarea id="brief-themes" rows={3} value={form.winThemes} disabled={locked} maxLength={4000}
+              onChange={(e) => setForm((f) => ({ ...f, winThemes: e.target.value }))}
+              placeholder={"e.g. Live in 30 days, not a semester\nWe have done this for three peer institutions"} className="mt-1" />
+          </div>
+          <div>
+            <Label htmlFor="brief-instructions">Instructions for this proposal</Label>
+            <Textarea id="brief-instructions" rows={2} value={form.aiInstructions} disabled={locked} maxLength={4000}
+              onChange={(e) => setForm((f) => ({ ...f, aiInstructions: e.target.value }))}
+              placeholder="e.g. The board reads this; keep it non-technical. Don't mention the pilot." className="mt-1" />
+          </div>
+          {!locked && (
+            <div className="flex justify-end">
+              <Button size="sm" disabled={!dirty || update.isPending}
+                onClick={() => update.mutate({
+                  id: proposal.id,
+                  requirements: form.requirements.split(/\r?\n/).map((s: string) => s.trim()).filter(Boolean).slice(0, 100),
+                  winThemes: form.winThemes.trim() || null,
+                  aiInstructions: form.aiInstructions.trim() || null,
+                })}>
+                {update.isPending ? "Saving..." : "Save brief"}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type DraftUsed = { caseStudies: string[]; services: number; team: number; otherSections: number; instructions: boolean };
 
 // ── Timeline Tab ──────────────────────────────────────────────────────────────
 function TimelineTab({ proposal, milestones, onRefetch }: { proposal: any; milestones: any[]; onRefetch: () => void }) {
