@@ -102,7 +102,7 @@ export function LifecycleStepper({ stage, hrefs }: { stage: LifecycleStage; href
   const labels: Record<LifecycleStage, string> = { prospect: "Prospect", lead: "Lead", opportunity: "Opportunity", customer: "Customer" };
   const reached = order.indexOf(stage);
   return (
-    <div className="inline-flex items-center gap-1" role="list" aria-label={`Lifecycle: ${labels[stage]}`} title={`This person is at the ${labels[stage]} stage`}>
+    <div className="inline-flex flex-wrap items-center gap-1" role="list" aria-label={`Lifecycle: ${labels[stage]}`} title={`This person is at the ${labels[stage]} stage`}>
       {order.map((s, i) => {
         const done = i <= reached;
         const href = hrefs?.[s];
