@@ -31,7 +31,7 @@ export function ClaudeConnectorCard() {
     <div className="rounded-xl border bg-card p-4 space-y-3" data-claude-connector="">
       <div>
         <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><KeyRound className="size-4" /> Claude connector</p>
-        <p className="text-xs text-muted-foreground">Ask Claude about this week, your deals, people, tasks and approvals. It sees what you see in this workspace and can't change or send anything. In Claude, add a custom connector with the address below and your token.</p>
+        <p className="text-xs text-muted-foreground">Ask Claude about this week, your deals, people, tasks and approvals. It sees what you see in this workspace and can't change or send anything. It works wherever a connector can send your token as a Bearer header, such as Claude Code; the connector screen on claude.ai signs in a different way (OAuth), which this doesn't offer yet.</p>
       </div>
       {list.data?.url && (
         <div className="flex items-center gap-2">
@@ -46,6 +46,8 @@ export function ClaudeConnectorCard() {
             <code className="min-w-0 flex-1 break-all rounded bg-muted px-2 py-1 text-xs" data-new-token="">{made.token}</code>
             <Button size="sm" variant="outline" className="gap-1" onClick={() => copy(made.token)}><Copy className="size-3.5" /> Copy</Button>
           </div>
+          <p className="text-[11px] text-muted-foreground">In Claude Code:</p>
+          <code className="block break-all rounded bg-muted px-2 py-1 text-[11px]" data-claude-code-command="">{`claude mcp add --transport http velocity ${made.url} --header "Authorization: Bearer ${made.token}"`}</code>
           <Button size="sm" variant="ghost" onClick={() => setMade(null)}>Done</Button>
         </div>
       )}
