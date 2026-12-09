@@ -17,6 +17,8 @@
  * Loaded once per page-load and cached on `window.docx`.
  */
 
+import { htmlToExportText } from "@shared/proposalSections";
+import { exportOutline, type ExportOutline } from "./buildPrintHTML";
 import type {
   ProposalSectionMap,
   ProposalMilestone,
@@ -119,7 +121,7 @@ function computePricing(pt: PricingTable | null | undefined) {
 }
 
 const OWNER_LABEL: Record<string, string> = {
-  lsi_media: "Our Team", // legacy DB enum value = "the proposing company"
+  our_team: "Our Team",
   client: "Client",
   both: "Both",
 };
@@ -146,6 +148,8 @@ export async function downloadProposalDocx(opts: {
   milestones?: ProposalMilestone[];
   pricingTable?: PricingTable;
   caseStudies?: CaseStudy[];
+  /** The proposal's sections in order (its plan); omitted = the default eight. */
+  outline?: ExportOutline;
 }): Promise<string> {
   // CDN-loaded library — typed as `any` here because we don't bundle the
   // real `docx` package, so its types aren't available. The shim in
@@ -589,36 +593,28 @@ export async function downloadProposalDocx(opts: {
   let sectionNum = 0;
   const nextNum = () => String(++sectionNum);
 
+  // The proposal's own sections, in its order and under its names
+  // (templates, proposals step 1); the same walk as the print export.
   const sectionChildren: (Paragraph | Table)[] = [];
-  if (sections?.firm_overview) {
-    sectionChildren.push(SecHead(nextNum(), "Firm Overview"), ...parseSec(sections.firm_overview));
-  }
-  if (sections?.executive_summary) {
-    sectionChildren.push(
-      SecHead(nextNum(), "Executive Summary & Understanding of the Project"),
-      ...parseSec(sections.executive_summary),
-    );
-  }
-  if (sections?.approach) {
-    sectionChildren.push(SecHead(nextNum(), "Project Approach and Proposed Phases"), ...parseSec(sections.approach));
-  }
-  if (sections?.timeline_narrative || milestones?.length) {
-    sectionChildren.push(SecHead(nextNum(), "Project Timeline"), ...parseSec(sections?.timeline_narrative));
-    if (milestones?.length) {
+  let milestonesShown = false;
+  for (const s of exportOutline(opts.outline, sections)) {
+    const body = htmlToExportText(sections?.[s.key]);
+    const isTimeline = s.key === "timeline_narrative";
+    if (!body.trim() && !(isTimeline && milestones?.length)) continue;
+    sectionChildren.push(SecHead(nextNum(), s.label), ...parseSec(body));
+    if (isTimeline && milestones?.length) {
       sectionChildren.push(SubHead("Milestone Summary"), ...milestoneTable(milestones));
+      milestonesShown = true;
     }
   }
+  if (milestones?.length && !milestonesShown) {
+    sectionChildren.push(SecHead(nextNum(), "Milestones"), ...milestoneTable(milestones));
+  }
   if (pricingTable?.items?.length) {
-    sectionChildren.push(SecHead(nextNum(), "Fixed-Fee Pricing"), ...pricingTableChildren(pricingTable));
+    sectionChildren.push(SecHead(nextNum(), "Pricing"), ...pricingTableChildren(pricingTable));
   }
   if (caseStudies?.length) {
-    sectionChildren.push(SecHead(nextNum(), "Relevant Case Studies"), ...caseStudyChildren(caseStudies));
-  }
-  if (sections?.references) {
-    sectionChildren.push(SecHead(nextNum(), "References"), ...parseSec(sections.references));
-  }
-  if (sections?.terms) {
-    sectionChildren.push(SecHead(nextNum(), "Terms & Governing Agreement"), ...parseSec(sections.terms));
+    sectionChildren.push(SecHead(nextNum(), "Case Studies"), ...caseStudyChildren(caseStudies));
   }
 
   // ── Assemble document ───────────────────────────────────────────────────

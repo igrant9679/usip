@@ -10,11 +10,11 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { proposalLibrary } from "../../drizzle/schema";
+import { proposalLibrary, proposals, proposalTemplates } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { router } from "../_core/trpc";
 import { managerProcedure, repProcedure, workspaceProcedure } from "../_core/workspace";
-import { PROPOSAL_LIBRARY_KINDS } from "@shared/proposalSections";
+import { normalizeSectionPlan, PROPOSAL_LIBRARY_KINDS, sectionPlanOf } from "@shared/proposalSections";
 
 async function db() {
   const d = await getDb();
@@ -107,4 +107,61 @@ export const proposalLibraryRouter = router({
     }
     return { ok: true };
   }),
+
+  /* ── Templates (proposals step 1, PR B) ─────────────────────────────────
+     A named list of sections a new proposal starts with. Copied into the
+     proposal when it is made, so editing a template never changes one that
+     exists. A manager's, like the standing instructions: they shape every
+     proposal made from them. */
+
+  templates: workspaceProcedure.query(async ({ ctx }) => {
+    const d = await db();
+    const rows = await d.select().from(proposalTemplates)
+      .where(eq(proposalTemplates.workspaceId, ctx.workspace.id))
+      .orderBy(asc(proposalTemplates.name), asc(proposalTemplates.id));
+    return rows.map((r) => ({ id: r.id, name: r.name, description: r.description, sections: sectionPlanOf(r.sections) }));
+  }),
+
+  saveTemplate: managerProcedure.input(z.object({
+    id: z.number().int().optional(),
+    name: z.string().trim().min(1).max(160),
+    description: z.string().max(2000).nullable().optional(),
+    sections: z.array(z.any()).min(1).max(40),
+  })).mutation(async ({ ctx, input }) => {
+    const d = await db();
+    const sections = normalizeSectionPlan(input.sections);
+    if (!sections) throw new TRPCError({ code: "BAD_REQUEST", message: "A template needs at least one section with a name." });
+    const values = { name: input.name, description: input.description?.trim() || null, sections };
+    if (input.id) {
+      const [row] = await d.select({ id: proposalTemplates.id }).from(proposalTemplates)
+        .where(and(eq(proposalTemplates.id, input.id), eq(proposalTemplates.workspaceId, ctx.workspace.id))).limit(1);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "That template is not in this workspace." });
+      await d.update(proposalTemplates).set(values as never)
+        .where(and(eq(proposalTemplates.id, input.id), eq(proposalTemplates.workspaceId, ctx.workspace.id)));
+      return { id: input.id };
+    }
+    const [res] = await d.insert(proposalTemplates).values({ workspaceId: ctx.workspace.id, createdBy: ctx.user.id, ...values } as never);
+    return { id: (res as { insertId: number }).insertId };
+  }),
+
+  removeTemplate: managerProcedure.input(z.object({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
+    const d = await db();
+    // Proposals made from it keep their own copy of its sections.
+    await d.delete(proposalTemplates)
+      .where(and(eq(proposalTemplates.id, input.id), eq(proposalTemplates.workspaceId, ctx.workspace.id)));
+    return { ok: true };
+  }),
+
+  /** A proposal's sections (with their instructions) as a new template. */
+  templateFromProposal: managerProcedure.input(z.object({ proposalId: z.number().int(), name: z.string().trim().min(1).max(160) }))
+    .mutation(async ({ ctx, input }) => {
+      const d = await db();
+      const [p] = await d.select({ sectionPlan: proposals.sectionPlan }).from(proposals)
+        .where(and(eq(proposals.id, input.proposalId), eq(proposals.workspaceId, ctx.workspace.id))).limit(1);
+      if (!p) throw new TRPCError({ code: "NOT_FOUND", message: "Proposal not found" });
+      const [res] = await d.insert(proposalTemplates).values({
+        workspaceId: ctx.workspace.id, createdBy: ctx.user.id, name: input.name, description: null, sections: sectionPlanOf(p.sectionPlan),
+      } as never);
+      return { id: (res as { insertId: number }).insertId };
+    }),
 });

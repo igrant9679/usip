@@ -1,4 +1,5 @@
 import { escapeHtml } from "@shared/escapeHtml";
+import { DEFAULT_PROPOSAL_SECTIONS, htmlToExportText, proposalSectionLabel } from "@shared/proposalSections";
 /**
  * Proposal PDF export — print-ready HTML generator.
  *
@@ -12,13 +13,21 @@ import { escapeHtml } from "@shared/escapeHtml";
  */
 
 export type ProposalSectionMap = Record<string, string | null | undefined>;
+export type ExportOutline = Array<{ key: string; label: string }>;
+
+/** The sections to print, in order: the outline, then any section with text it leaves out. */
+export function exportOutline(outline: ExportOutline | undefined, sections: ProposalSectionMap | undefined): ExportOutline {
+  const base: ExportOutline = outline?.length ? outline : DEFAULT_PROPOSAL_SECTIONS.map((s) => ({ key: s.key, label: s.label }));
+  const extra = Object.keys(sections ?? {}).filter((k) => !base.some((s) => s.key === k)).map((k) => ({ key: k, label: proposalSectionLabel(k) }));
+  return [...base, ...extra];
+}
 
 export type ProposalMilestone = {
   id?: number;
   name: string;
   milestoneDate?: string | Date | null;
   description?: string | null;
-  owner?: "lsi_media" | "client" | "both" | string | null;
+  owner?: "our_team" | "client" | "both" | string | null;
   sortOrder?: number;
 };
 
@@ -106,7 +115,7 @@ function computePricing(pt: PricingTable | null | undefined) {
 }
 
 const OWNER_LABEL: Record<string, string> = {
-  lsi_media: "Our Team", // legacy DB enum value = "the proposing company"
+  our_team: "Our Team",
   client: "Client",
   both: "Both",
 };
@@ -281,6 +290,8 @@ export function buildPrintHTML(opts: {
   milestones?: ProposalMilestone[];
   pricingTable?: PricingTable;
   caseStudies?: CaseStudy[];
+  /** The proposal's sections in order (its plan); omitted = the default eight. */
+  outline?: ExportOutline;
 }): string {
   const { proposal, sections, milestones, pricingTable, caseStudies } = opts;
   const sender = {
@@ -319,7 +330,7 @@ export function buildPrintHTML(opts: {
     <strong>${esc(proposal.clientName)}</strong><br>
     ${proposal.clientEmail ? esc(proposal.clientEmail) + "<br>" : ""}
     ${proposal.clientWebsite ? esc(proposal.clientWebsite) + "<br>" : ""}
-    <br>RFP: ${esc(proposal.projectType || "")}<br>
+    ${proposal.projectType ? `<br>Project type: ${esc(proposal.projectType)}<br>` : "<br>"}
     Project Deadline: ${esc(fmtDate(proposal.completionDate))}
   </td>
 </tr></table>`;
@@ -328,37 +339,29 @@ export function buildPrintHTML(opts: {
   let sectionNum = 0;
   const nextNum = () => ++sectionNum;
 
+  // The proposal's own sections, in its order and under its names
+  // (templates, proposals step 1). The milestones follow the timeline
+  // section, or close the document when the plan has none.
   const renderedSections: string[] = [];
-  if (sections?.firm_overview) {
-    renderedSections.push(`<h2 class="sh">${nextNum()}. Firm Overview</h2>${renderSection(sections.firm_overview)}`);
-  }
-  if (sections?.executive_summary) {
-    renderedSections.push(
-      `<h2 class="sh">${nextNum()}. Executive Summary &amp; Understanding of the Project</h2>${renderSection(sections.executive_summary)}`,
-    );
-  }
-  if (sections?.approach) {
-    renderedSections.push(
-      `<h2 class="sh">${nextNum()}. Project Approach and Proposed Phases</h2>${renderSection(sections.approach)}`,
-    );
-  }
-  if (sections?.timeline_narrative || milestones?.length) {
-    renderedSections.push(`<h2 class="sh">${nextNum()}. Project Timeline</h2>${renderSection(sections?.timeline_narrative)}`);
-    if (milestones?.length) {
+  let milestonesShown = false;
+  for (const s of exportOutline(opts.outline, sections)) {
+    const body = htmlToExportText(sections?.[s.key]);
+    const isTimeline = s.key === "timeline_narrative";
+    if (!body.trim() && !(isTimeline && milestones?.length)) continue;
+    renderedSections.push(`<h2 class="sh">${nextNum()}. ${esc(s.label)}</h2>${renderSection(body)}`);
+    if (isTimeline && milestones?.length) {
       renderedSections.push(`<h3>Milestone Summary</h3>${renderMilestones(milestones)}`);
+      milestonesShown = true;
     }
   }
+  if (milestones?.length && !milestonesShown) {
+    renderedSections.push(`<h2 class="sh">${nextNum()}. Milestones</h2>${renderMilestones(milestones)}`);
+  }
   if (pricingTable?.items?.length) {
-    renderedSections.push(`<h2 class="sh">${nextNum()}. Fixed-Fee Pricing</h2>${renderPricingTable(pricingTable)}`);
+    renderedSections.push(`<h2 class="sh">${nextNum()}. Pricing</h2>${renderPricingTable(pricingTable)}`);
   }
   if (caseStudies?.length) {
-    renderedSections.push(`<h2 class="sh">${nextNum()}. Relevant Case Studies</h2>${renderCaseStudies(caseStudies)}`);
-  }
-  if (sections?.references) {
-    renderedSections.push(`<h2 class="sh">${nextNum()}. References</h2>${renderSection(sections.references)}`);
-  }
-  if (sections?.terms) {
-    renderedSections.push(`<h2 class="sh">${nextNum()}. Terms &amp; Governing Agreement</h2>${renderSection(sections.terms)}`);
+    renderedSections.push(`<h2 class="sh">${nextNum()}. Case Studies</h2>${renderCaseStudies(caseStudies)}`);
   }
 
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
@@ -369,7 +372,6 @@ export function buildPrintHTML(opts: {
 <div class="dh">
   <div>
     ${sender.logo ? `<img src="${esc(sender.logo)}" alt="${esc(sender.org)}" onerror="this.style.display='none'"/>` : `<strong style="font-size:14pt;color:#0e1e3d">${esc(sender.org)}</strong>`}
-    <div class="tag">Digital Media Agency &nbsp;&middot;&nbsp; Leesburg, VA</div>
   </div>
   <div class="hr">
     <strong>${esc(sender.org)}</strong><br>

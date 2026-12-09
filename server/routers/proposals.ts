@@ -29,6 +29,7 @@ import {
   quotes,
   quoteLineItems,
   products,
+  proposalTemplates,
 } from "../../drizzle/schema";
 import { createEmailAdapter } from "../emailAdapter";
 import { getDb } from "../db";
@@ -57,31 +58,9 @@ import { affectedRowsOf } from "../_core/claim";
 import { recordAudit } from "../audit";
 import { currentPricing, writePricingVersion } from "../services/quoteFold";
 import { buildSectionDraft, cleanDraftHtml } from "../services/proposalDraft";
-import { proposalSectionDef } from "@shared/proposalSections";
+import { normalizeSectionPlan, SECTION_KEY_RE, sectionPlanOf } from "@shared/proposalSections";
 
-// ── Section keys ─────────────────────────────────────────────────────────────
-export const SECTION_KEYS = [
-  "executive_summary",
-  "firm_overview",
-  "our_approach",
-  "timeline_narrative",
-  "pricing",
-  "case_studies",
-  "references",
-  "terms",
-] as const;
-export type SectionKey = (typeof SECTION_KEYS)[number];
-
-const SECTION_LABELS: Record<SectionKey, string> = {
-  executive_summary: "Executive Summary",
-  firm_overview: "Firm Overview",
-  our_approach: "Our Approach",
-  timeline_narrative: "Timeline Narrative",
-  pricing: "Pricing",
-  case_studies: "Case Studies",
-  references: "References",
-  terms: "Terms & Conditions",
-};
+// Sections: each proposal's own plan, else the default eight (shared/proposalSections.ts).
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 async function getProposalOrThrow(
@@ -416,6 +395,8 @@ export const proposalsRouter = router({
         description: z.string().optional(),
         requirements: z.array(z.string()).optional(),
         expiresAt: z.string().optional(),
+        /** The template whose sections it starts with; none = the default eight. */
+        templateId: z.number().int().positive().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -423,6 +404,17 @@ export const proposalsRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
       const tz = await getWorkspaceTimezone(ctx.workspace.id);
       const links = await proposalLinks(db, ctx.workspace.id, input);
+      // The template is this workspace's; its sections are copied, so editing
+      // the template later never changes a proposal already made from it.
+      let templateId: number | null = null;
+      let sectionPlan: unknown[] | null = null;
+      if (input.templateId) {
+        const [tpl] = await db.select().from(proposalTemplates)
+          .where(and(eq(proposalTemplates.id, input.templateId), eq(proposalTemplates.workspaceId, ctx.workspace.id))).limit(1);
+        if (!tpl) throw new TRPCError({ code: "NOT_FOUND", message: "That template is not in this workspace." });
+        templateId = tpl.id;
+        sectionPlan = normalizeSectionPlan(tpl.sections);
+      }
       const [result] = await db.insert(proposals).values({
         workspaceId: ctx.workspace.id,
         createdBy: ctx.user.id,
@@ -444,7 +436,9 @@ export const proposalsRouter = router({
         requirements: input.requirements ?? [],
         expiresAt: deadlineFrom(input.expiresAt, tz),
         status: "draft",
-      });
+        templateId,
+        sectionPlan,
+      } as never);
       return { id: (result as any).insertId as number };
     }),
 
@@ -558,6 +552,32 @@ export const proposalsRouter = router({
       return { ok: true };
     }),
 
+  /**
+   * A proposal's own list of sections (proposals step 1, PR B): rename,
+   * reorder, add or drop sections, with each one's instruction and length.
+   * A section that has text cannot be dropped here; clear its text first.
+   */
+  setSectionPlan: repProcedure
+    .input(z.object({ proposalId: z.number(), sections: z.array(z.any()).min(1).max(40) }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
+      const owner = await getProposalOrThrow(db, input.proposalId, ctx.workspace.id);
+      assertContentEditable(owner);
+      const plan = normalizeSectionPlan(input.sections);
+      if (!plan) throw new TRPCError({ code: "BAD_REQUEST", message: "A proposal needs at least one section with a name." });
+      const keep = new Set(plan.map((s) => s.key));
+      const dropped = (await getSections(db, input.proposalId))
+        .filter((s) => !keep.has(s.sectionKey) && String(s.content ?? "").replace(/<[^>]+>/g, "").trim());
+      if (dropped.length) {
+        const labels = dropped.map((s) => sectionPlanOf(owner.sectionPlan).find((d) => d.key === s.sectionKey)?.label ?? s.sectionKey);
+        throw new TRPCError({ code: "BAD_REQUEST", message: `${labels.join(", ")} ${labels.length === 1 ? "has" : "have"} text. Clear it before removing the section.` });
+      }
+      await db.update(proposals).set({ sectionPlan: plan } as never)
+        .where(and(eq(proposals.id, input.proposalId), eq(proposals.workspaceId, ctx.workspace.id)));
+      return { ok: true, sections: plan };
+    }),
+
   /** Upsert a content section (create or update). */
   updateSection: repProcedure
     .input(
@@ -570,7 +590,12 @@ export const proposalsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
-      assertContentEditable(await getProposalOrThrow(db, input.proposalId, ctx.workspace.id));
+      const owner = await getProposalOrThrow(db, input.proposalId, ctx.workspace.id);
+      assertContentEditable(owner);
+      // A section of this proposal's plan (or the default eight).
+      if (!sectionPlanOf(owner.sectionPlan).some((s) => s.key === input.sectionKey)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "That section is not part of this proposal. Add it under Sections first." });
+      }
       // Try update first, then insert
       const existing = await db
         .select({ id: proposalSections.id })
@@ -606,7 +631,8 @@ export const proposalsRouter = router({
         name: z.string().min(1),
         milestoneDate: z.string().optional(),
         description: z.string().optional(),
-        owner: z.enum(["lsi_media", "client", "both"]).default("lsi_media"),
+        // "lsi_media" was the old name of "our_team" (migration 0450); a tab still on the old build may send it.
+        owner: z.preprocess((v) => (v === "lsi_media" ? "our_team" : v), z.enum(["our_team", "client", "both"])).default("our_team"),
         sortOrder: z.number().default(0),
       }),
     )
@@ -699,11 +725,16 @@ export const proposalsRouter = router({
         budget: src.budget,
         description: src.description,
         requirements: src.requirements ?? [],
+        // The brief and the sections come along (proposals step 1).
+        winThemes: src.winThemes,
+        aiInstructions: src.aiInstructions,
+        templateId: src.templateId,
+        sectionPlan: src.sectionPlan,
         status: "draft",
         shareToken: null,
         sentAt: null,
         acceptedAt: null,
-      });
+      } as never);
       const newId = (newResult as any).insertId as number;
 
       // Copy sections
@@ -1037,7 +1068,7 @@ export const proposalsRouter = router({
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
       await getProposalOrThrow(db, input.proposalId, ctx.workspace.id);
-      if (!proposalSectionDef(input.sectionKey)) throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown section" });
+      if (!SECTION_KEY_RE.test(input.sectionKey)) throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown section" });
       // The same brief as the streaming route: everything the drafter may use,
       // and [CONFIRM: ...] where a fact is missing (proposals step 1).
       const brief = await buildSectionDraft(db, {
@@ -1047,6 +1078,8 @@ export const proposalsRouter = router({
         mode: input.mode,
         instruction: input.instruction ?? null,
         currentDraft: input.currentDraft ?? null,
+      }).catch((e: Error) => {
+        throw new TRPCError({ code: e.message === "Unknown section" ? "BAD_REQUEST" : "NOT_FOUND", message: e.message });
       });
       const response = await invokeLLM({
         task: "documents",

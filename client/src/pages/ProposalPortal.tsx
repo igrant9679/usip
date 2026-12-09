@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "wouter";
+import { proposalSectionLabel } from "@shared/proposalSections";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -109,16 +110,6 @@ function isOpenForAnswer(status: string | null | undefined): boolean {
   return status === "sent" || status === "under_review" || status === "revision_requested";
 }
 
-const SECTION_LABELS: Record<string, string> = {
-  executive_summary: "Executive Summary",
-  firm_overview: "Firm Overview",
-  our_approach: "Our Approach",
-  timeline_narrative: "Timeline Narrative",
-  pricing: "Pricing",
-  case_studies: "Case Studies",
-  references: "References",
-  terms: "Terms & Conditions",
-};
 
 export default function ProposalPortal() {
   const params = useParams<{ token: string }>();
@@ -233,7 +224,12 @@ export default function ProposalPortal() {
   const statusCfg: { label: string; color: string } | undefined = STATUS_CONFIG[proposal.status as keyof typeof STATUS_CONFIG];
   const sectionMap: Record<string, string> = {};
   for (const s of sections) sectionMap[s.sectionKey] = s.content;
-  const populatedSections = Object.entries(sectionMap).filter(([, v]) => v?.trim());
+  // In the proposal's own order, under its own names (templates); a section
+  // with text that is not in the outline still shows, after the rest.
+  const outline: Array<{ key: string; label: string }> = (proposal as { outline?: Array<{ key: string; label: string }> }).outline ?? [];
+  const labelOf = (key: string) => outline.find((s) => s.key === key)?.label ?? proposalSectionLabel(key);
+  const ordered = [...outline.map((s) => s.key), ...Object.keys(sectionMap).filter((k) => !outline.some((s) => s.key === k))];
+  const populatedSections = ordered.filter((k) => sectionMap[k]?.trim()).map((k) => [k, sectionMap[k]] as [string, string]);
   const hasContent = populatedSections.length > 0 || !!pricing;
 
   return (
@@ -413,7 +409,7 @@ export default function ProposalPortal() {
               {populatedSections.map(([key, content]) => (
                 <div key={key} className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
                   <h2 className="text-base font-semibold text-gray-800 mb-3 pb-2 border-b border-gray-100">
-                    {SECTION_LABELS[key] ?? key}
+                    {labelOf(key)}
                   </h2>
                   <SectionBody content={content} />
                   {key === "pricing" && pricing && <PortalPricingTable pricing={pricing} />}

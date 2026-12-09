@@ -35,7 +35,7 @@ const createSchema = z.object({
   budget: z.number().positive().optional(),
 });
 
-const milestoneOwnerSchema = z.enum(["lsi_media", "client", "both"]);
+const milestoneOwnerSchema = z.enum(["our_team", "client", "both"]);
 
 describe("proposals — access control", () => {
   it("rep can create proposals", () => { expect(canCreateProposal("rep")).toBe(true); });
@@ -107,7 +107,7 @@ describe("proposals — create schema", () => {
 });
 
 describe("proposals — milestone owner enum", () => {
-  it("accepts lsi_media", () => { expect(milestoneOwnerSchema.safeParse("lsi_media").success).toBe(true); });
+  it("accepts our_team (lsi_media before migration 0450)", () => { expect(milestoneOwnerSchema.safeParse("our_team").success).toBe(true); });
   it("accepts client", () => { expect(milestoneOwnerSchema.safeParse("client").success).toBe(true); });
   it("accepts both", () => { expect(milestoneOwnerSchema.safeParse("both").success).toBe(true); });
   it("rejects unknown owner", () => { expect(milestoneOwnerSchema.safeParse("vendor").success).toBe(false); });

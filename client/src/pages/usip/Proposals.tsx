@@ -1,4 +1,5 @@
 import { PROPOSALS_STRIP } from "@/lib/pageStrips";
+import { DEFAULT_PROPOSAL_SECTIONS, PROJECT_TYPE_SUGGESTIONS } from "@shared/proposalSections";
 import { Shell, PageHeader, QueryError, SubNav } from "@/components/usip/Shell";
 import { useState, useMemo, useEffect } from "react";
 import { extendedExpiry } from "@/lib/localDay";
@@ -73,19 +74,8 @@ const STATUS_CONFIG = {
 
 type ProposalStatus = keyof typeof STATUS_CONFIG;
 
-const PROJECT_TYPES = [
-  "Digital Marketing",
-  "Brand Strategy",
-  "Media Buying",
-  "Content Production",
-  "SEO / SEM",
-  "Social Media Management",
-  "PR & Communications",
-  "Website Development",
-  "Analytics & Reporting",
-  "Integrated Campaign",
-  "Other",
-];
+// Project type is free text with suggestions (templates, proposals step 1):
+// the old list was one marketing agency's services.
 
 // ── New Proposal Wizard ───────────────────────────────────────────────────────
 interface WizardProps {
@@ -192,6 +182,9 @@ function NewProposalWizard({ open, onClose, onCreated }: WizardProps) {
   }
 
   const step1Valid = form.title.trim() && form.clientName.trim();
+  // The template whose sections it starts with ("" = the standard eight).
+  const templates = trpc.proposalLibrary.templates.useQuery(undefined, { enabled: open });
+  const [templateId, setTemplateId] = useState("");
 
   function handleSubmit() {
     createMutation.mutate({
@@ -209,6 +202,7 @@ function NewProposalWizard({ open, onClose, onCreated }: WizardProps) {
       contactId: linkedContact?.id,
       accountId: selectedContactAccountId ?? undefined,
       linkedOpportunityId: dealId ?? undefined,
+      templateId: templateId ? Number(templateId) : undefined,
     });
   }
 
@@ -354,20 +348,30 @@ function NewProposalWizard({ open, onClose, onCreated }: WizardProps) {
         {step === 2 && (
           <div className="space-y-4">
             <div>
-              <Label>Project Type</Label>
-              <Select
-                value={form.projectType}
-                onValueChange={(v) => setForm((f) => ({ ...f, projectType: v }))}
-              >
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Select project type..." />
+              <Label htmlFor="proposal-template">Sections</Label>
+              <Select value={templateId || "standard"} onValueChange={(v) => setTemplateId(v === "standard" ? "" : v)}>
+                <SelectTrigger id="proposal-template" className="mt-1">
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {PROJECT_TYPES.map((t) => (
-                    <SelectItem key={t} value={t}>{t}</SelectItem>
+                  <SelectItem value="standard">Standard: {DEFAULT_PROPOSAL_SECTIONS.length} sections</SelectItem>
+                  {(templates.data ?? []).map((t) => (
+                    <SelectItem key={t.id} value={String(t.id)}>{t.name}: {t.sections.length} {t.sections.length === 1 ? "section" : "sections"}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Templates live in the <Link href="/proposals/library" className="text-primary hover:underline">proposal library</Link>. You can change a proposal&apos;s sections after.
+              </p>
+            </div>
+            <div>
+              <Label htmlFor="proposal-project-type">Project type</Label>
+              <Input id="proposal-project-type" list="proposal-project-types" value={form.projectType} maxLength={120}
+                onChange={(e) => setForm((f) => ({ ...f, projectType: e.target.value }))}
+                placeholder="e.g. Implementation" className="mt-1" />
+              <datalist id="proposal-project-types">
+                {PROJECT_TYPE_SUGGESTIONS.map((t) => <option key={t} value={t} />)}
+              </datalist>
             </div>
 
             <div className="grid grid-cols-2 gap-3">

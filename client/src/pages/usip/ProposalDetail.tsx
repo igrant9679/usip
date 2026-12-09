@@ -7,6 +7,7 @@ import { storedToCalendarDate } from "@shared/calendarDate";
 import { trpc } from "@/lib/trpc";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -86,7 +87,8 @@ import { ProposalPricing } from "@/components/usip/ProposalPricing";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
 import { getActiveWorkspaceId } from "@/lib/activeWorkspace";
 import { invalidateProposalReads } from "@/lib/entityCache";
-import { DEFAULT_PROPOSAL_SECTIONS, cleanDraftHtml, confirmPlaceholders } from "@shared/proposalSections";
+import { cleanDraftHtml, confirmPlaceholders, proposalSectionLabel, sectionPlanOf, type ProposalSectionDef } from "@shared/proposalSections";
+import { SectionPlanEditor } from "@/components/usip/SectionPlanEditor";
 
 // ── Status config ─────────────────────────────────────────────────────────────
 const STATUS_CONFIG = {
@@ -100,8 +102,8 @@ const STATUS_CONFIG = {
 
 type ProposalStatus = keyof typeof STATUS_CONFIG;
 
-// The sections, each with the brief the drafter follows (shared/proposalSections.ts).
-const SECTION_KEYS = DEFAULT_PROPOSAL_SECTIONS.map((s) => ({ key: s.key, label: s.label }));
+// A proposal's sections are its own plan (a template's, or the default
+// eight): shared/proposalSections.ts sectionPlanOf.
 
 // ── Status badge ──────────────────────────────────────────────────────────────
 function StatusBadge({ status }: { status: ProposalStatus }) {
@@ -527,7 +529,12 @@ function InfoCard({
 
 // ── Content Tab ───────────────────────────────────────────────────────────────
 function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections: any[]; onRefetch: () => void }) {
-  const [activeSection, setActiveSection] = useState(SECTION_KEYS[0].key);
+  // This proposal's sections (templates, proposals step 1).
+  const plan = useMemo(() => sectionPlanOf(proposal.sectionPlan), [proposal.sectionPlan]);
+  const [activeSection, setActiveSection] = useState(plan[0].key);
+  // A section removed under Sections cannot stay open.
+  useEffect(() => { if (!plan.some((s) => s.key === activeSection)) setActiveSection(plan[0].key); }, [plan, activeSection]);
+  const [planOpen, setPlanOpen] = useState(false);
   const [editContent, setEditContent] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   // An AI draft waits here until the writer chooses Replace, Append or
@@ -582,7 +589,7 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
       setUsed(null);
     };
     if (!dirty && !generating && preview === null) { go(); return; }
-    const label = SECTION_KEYS.find((s) => s.key === activeSection)?.label ?? "this section";
+    const label = plan.find((s) => s.key === activeSection)?.label ?? "this section";
     confirmAction({
       title: `Discard your changes to ${label}?`,
       description: generating
@@ -721,7 +728,7 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
     <div className="flex gap-4 h-full">
       {/* Section nav */}
       <div className="w-44 shrink-0 space-y-0.5">
-        {SECTION_KEYS.map((s) => {
+        {plan.map((s) => {
           const hasContent = !!sectionMap[s.key];
           return (
             <button
@@ -739,13 +746,22 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
             </button>
           );
         })}
+        {!locked && (
+          <button type="button" onClick={() => setPlanOpen(true)} data-edit-sections=""
+            className="mt-2 w-full rounded-lg border border-dashed px-3 py-2 text-left text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground">
+            Edit sections
+          </button>
+        )}
       </div>
+      <SectionPlanDialog open={planOpen} onOpenChange={setPlanOpen} proposalId={proposal.id} plan={plan}
+        withText={new Set(Object.entries(sectionMap).filter(([, v]) => String(v ?? "").replace(/<[^>]+>/g, "").trim()).map(([k]) => k))}
+        onSaved={onRefetch} />
 
       {/* Editor */}
       <div className="flex-1 flex flex-col gap-3 min-w-0">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-foreground">
-            {SECTION_KEYS.find((s) => s.key === activeSection)?.label}
+            {plan.find((s) => s.key === activeSection)?.label}
           </h3>
           <div className="flex items-center gap-2">
             <Button
@@ -837,7 +853,7 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
           value={currentContent}
           onChange={(html) => { if (!locked) setEditContent(html); }}
           disabled={locked}
-          placeholder={`Write the ${SECTION_KEYS.find((s) => s.key === activeSection)?.label} section here, or use AI Generate to create a draft...`}
+          placeholder={`Write the ${plan.find((s) => s.key === activeSection)?.label} section here, or use AI Draft to write one...`}
           minHeight="400px"
           maxHeight="700px"
           showCount
@@ -941,11 +957,62 @@ function ProposalBrief({ proposal, locked, onRefetch }: { proposal: any; locked:
 
 type DraftUsed = { caseStudies: string[]; services: number; team: number; otherSections: number; instructions: boolean };
 
+/**
+ * A proposal's own sections (templates, proposals step 1): rename, reorder,
+ * add or remove them, and say what the AI writes in each. A section with
+ * text can't be removed until its text is cleared; a manager can save the
+ * list as a template for new proposals.
+ */
+function SectionPlanDialog({ open, onOpenChange, proposalId, plan, withText, onSaved }: {
+  open: boolean; onOpenChange: (v: boolean) => void; proposalId: number; plan: ProposalSectionDef[]; withText: Set<string>; onSaved: () => void;
+}) {
+  const canTemplate = useWorkspaceRole().isManager;
+  const [draft, setDraft] = useState<ProposalSectionDef[]>(plan);
+  const [templateName, setTemplateName] = useState("");
+  useEffect(() => { if (open) setDraft(plan); }, [open, plan]);
+  const utils = trpc.useUtils();
+  const save = trpc.proposals.setSectionPlan.useMutation({
+    onSuccess: () => { toast.success("Sections saved"); onSaved(); onOpenChange(false); },
+    onError: (e) => toast.error(e.message),
+  });
+  const asTemplate = trpc.proposalLibrary.templateFromProposal.useMutation({
+    onSuccess: () => { toast.success("Saved as a template"); setTemplateName(""); utils.proposalLibrary.templates.invalidate(); },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Sections of this proposal</DialogTitle>
+        </DialogHeader>
+        <p className="text-xs text-muted-foreground">
+          Name each section, say what the AI should write in it and about how long. Text already written stays with its section when you rename or move it.
+        </p>
+        <SectionPlanEditor value={draft} onChange={setDraft} lockedKeys={withText} />
+        {canTemplate && (
+          <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+            <Input aria-label="Template name" placeholder="Template name (uses the sections as last saved)" value={templateName}
+              onChange={(e) => setTemplateName(e.target.value)} maxLength={160} className="h-9 flex-1 min-w-[12rem]" />
+            <Button size="sm" variant="outline" disabled={!templateName.trim() || asTemplate.isPending}
+              onClick={() => asTemplate.mutate({ proposalId, name: templateName.trim() })}>Save as template</Button>
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button disabled={save.isPending} onClick={() => save.mutate({ proposalId, sections: draft })}>
+            {save.isPending ? "Saving..." : "Save sections"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ── Timeline Tab ──────────────────────────────────────────────────────────────
 function TimelineTab({ proposal, milestones, onRefetch }: { proposal: any; milestones: any[]; onRefetch: () => void }) {
   const [addOpen, setAddOpen] = useState(false);
   const [editMilestone, setEditMilestone] = useState<any | null>(null);
-  const [form, setForm] = useState({ name: "", milestoneDate: "", description: "", owner: "lsi_media" as const });
+  const [form, setForm] = useState({ name: "", milestoneDate: "", description: "", owner: "our_team" as "our_team" | "client" | "both" });
 
   const upsert = trpc.proposals.upsertMilestone.useMutation({
     onSuccess: () => { toast.success("Milestone saved"); onRefetch(); setAddOpen(false); setEditMilestone(null); resetForm(); },
@@ -958,7 +1025,7 @@ function TimelineTab({ proposal, milestones, onRefetch }: { proposal: any; miles
   });
 
   function resetForm() {
-    setForm({ name: "", milestoneDate: "", description: "", owner: "lsi_media" });
+    setForm({ name: "", milestoneDate: "", description: "", owner: "our_team" });
   }
 
   function openEdit(m: any) {
@@ -984,10 +1051,10 @@ function TimelineTab({ proposal, milestones, onRefetch }: { proposal: any; miles
     });
   }
 
-  const ownerColors = { lsi_media: "bg-teal-500/15 text-teal-400", client: "bg-blue-500/15 text-blue-400", both: "bg-purple-500/15 text-purple-400" };
-  // "lsi_media" is a legacy DB enum value meaning "the proposing company" —
+  const ownerColors = { our_team: "bg-teal-500/15 text-teal-400", client: "bg-blue-500/15 text-blue-400", both: "bg-purple-500/15 text-purple-400" };
+  // "our_team" is the proposing company (it was "lsi_media" before migration 0450);
   // display it tenant-neutrally (multi-company requirement).
-  const ownerLabels = { lsi_media: "Our Team", client: "Client", both: "Both" };
+  const ownerLabels = { our_team: "Our Team", client: "Client", both: "Both" };
 
   return (
     <div className="space-y-4">
@@ -1085,7 +1152,7 @@ function TimelineTab({ proposal, milestones, onRefetch }: { proposal: any; miles
               <Select value={form.owner} onValueChange={(v: any) => setForm(f => ({ ...f, owner: v }))}>
                 <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="lsi_media">Our Team</SelectItem>
+                  <SelectItem value="our_team">Our Team</SelectItem>
                   <SelectItem value="client">Client</SelectItem>
                   <SelectItem value="both">Both</SelectItem>
                 </SelectContent>
@@ -1610,6 +1677,9 @@ export default function ProposalDetail() {
     senderOrg: current?.name,
   };
 
+  // The proposal's sections in order, under its names (templates).
+  const exportPlan = sectionPlanOf(proposal.sectionPlan).map((s) => ({ key: s.key, label: s.label }));
+
   // Map ProposalMilestone (server) → shape both exporters expect.
   const exportMilestones = (milestones ?? []).map((m) => ({
     id: m.id,
@@ -1624,6 +1694,7 @@ export default function ProposalDetail() {
     const html = buildPrintHTML({
       proposal: printable,
       sections: sectionMap,
+      outline: exportPlan,
       milestones: exportMilestones,
     });
     openPrintWindow(html);
@@ -1636,6 +1707,7 @@ export default function ProposalDetail() {
       const filename = await downloadProposalDocx({
         proposal: printable,
         sections: sectionMap,
+        outline: exportPlan,
         milestones: exportMilestones,
       });
       toast.success(`Downloaded ${filename}`, { id: "docx-export" });
@@ -1772,7 +1844,7 @@ export default function ProposalDetail() {
             <FeedbackTab feedback={feedback} />
           </TabsContent>
           <TabsContent value="history" className="mt-0">
-            <HistoryTab proposalId={proposal.id} />
+            <HistoryTab proposalId={proposal.id} plan={sectionPlanOf(proposal.sectionPlan)} />
           </TabsContent>
           <TabsContent value="share" className="mt-0">
             <ShareTab proposal={proposal} onRefetch={refreshProposal} />
@@ -2203,14 +2275,6 @@ function ActivityFeed({ proposalId }: { proposalId: number }) {
   );
 }
 // ── History Tab ───────────────────────────────────────────────────────────────
-const SECTION_LABELS: Record<string, string> = {
-  executive_summary: "Executive Summary",
-  problem_statement: "Problem Statement",
-  proposed_solution: "Proposed Solution",
-  scope_of_work: "Scope of Work",
-  pricing: "Pricing",
-  why_us: "Why Us",
-};
 
 function ExpandedRevision({ rev, proposalId, onRestored }: { rev: any; proposalId: number; onRestored: () => void }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -2276,7 +2340,7 @@ function ExpandedRevision({ rev, proposalId, onRestored }: { rev: any; proposalI
   );
 }
 
-function HistoryTab({ proposalId }: { proposalId: number }) {
+function HistoryTab({ proposalId, plan }: { proposalId: number; plan: ProposalSectionDef[] }) {
   const { data: revisions, isLoading, refetch } = trpc.proposals.listRevisions.useQuery({ proposalId });
   const [expanded, setExpanded] = useState<number | null>(null);
   function onRestored() { refetch(); }
@@ -2336,7 +2400,7 @@ function HistoryTab({ proposalId }: { proposalId: number }) {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium truncate">
-                    {SECTION_LABELS[rev.sectionKey] ?? rev.sectionKey}
+                    {proposalSectionLabel(rev.sectionKey, plan)}
                   </span>
                   <span className="text-xs text-muted-foreground shrink-0">
                     {new Date(rev.createdAt).toLocaleString()}
