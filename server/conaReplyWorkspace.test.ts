@@ -152,7 +152,7 @@ describe("one page, whose tabs are the old pages' own components", () => {
   });
 
   it("has the five tabs, as a keyboard tab strip, kept in the URL", () => {
-    expect(INBOX_TABS.map((t) => t.key)).toEqual(["replies", "mailbox", "social", "calls", "notifications"]);
+    expect(INBOX_TABS.map((t) => t.key)).toEqual(["replies", "waiting", "introductions", "mailbox", "social", "calls", "notifications"]);
     expect(PAGE).toContain('{...tablistProps("Inbox sections")}');
     expect(PAGE).toContain("{...tabProps(tab === t.key)}");
     expect(PAGE).toContain("setLocation(inboxUrl(t, v), { replace: true })");

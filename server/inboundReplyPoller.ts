@@ -15,6 +15,7 @@ import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import { getDb } from "./db";
 import { stageIndexFor } from "./_core/stageSemantics";
+import { accountForEmail, detectIntroduction, ownMailboxEmails, recordInboxIntroduction, type Person } from "./services/introductions";
 import {
   sendingAccounts,
   emailReplies,
@@ -208,6 +209,9 @@ export async function pollImapAccount(account: any) {
             references: Array.isArray(parsed.references) ? parsed.references.join(" ") : (parsed.references ?? ""),
             imapUid: msg.uid,
             receivedAt: parsed.date ?? new Date(),
+            // Who else is on it: how an introduction is spotted (step 3, I2).
+            to: addressList(parsed.to),
+            cc: addressList(parsed.cc),
           });
         } catch (err: any) {
           console.error(`[InboundPoller] Error processing IMAP UID ${msg.uid}:`, err.message);
@@ -217,6 +221,15 @@ export async function pollImapAccount(account: any) {
   } finally {
     await client.logout().catch(() => {});
   }
+}
+
+/** The people in a parsed To or Cc header. */
+function addressList(v: unknown): Person[] {
+  const groups = (Array.isArray(v) ? v : v ? [v] : []) as Array<{ value?: Array<{ address?: string; name?: string }> }>;
+  return groups.flatMap((g) => g?.value ?? [])
+    .filter((a) => !!a?.address)
+    .map((a) => ({ name: String(a.name ?? ""), email: String(a.address).toLowerCase() }))
+    .slice(0, 50);
 }
 
 export interface InboundReplyData {
@@ -235,6 +248,9 @@ export interface InboundReplyData {
   /** Set when the reply arrived via the Unipile webhook so we have a stable de-dup key. */
   unipileEmailId?: string;
   receivedAt: Date;
+  /** To and Cc, when the source knows them (the IMAP poll does). */
+  to?: Person[];
+  cc?: Person[];
 }
 
 export async function processInboundReply(data: InboundReplyData) {
@@ -327,6 +343,14 @@ export async function processInboundReply(data: InboundReplyData) {
         .where(and(eq(prospects.workspaceId, data.workspaceId), eq(prospects.email, data.fromEmail)));
       if (matchedProspect) matchedProspectId = matchedProspect.id;
     }
+  }
+  // 2a. Nobody known by address: the company by its business domain (step 3,
+  //     E1; free mail never matches). The email is then logged on the company
+  //     and its open deals, so a new colleague at a customer is not unseen.
+  let matchedByCompanyOnly = false;
+  if (!matchedContactId && !matchedLeadId && !matchedProspectId && data.fromEmail) {
+    const acc = await accountForEmail(db, data.workspaceId, data.fromEmail).catch(() => null);
+    if (acc) { matchedAccountId = acc; matchedByCompanyOnly = true; }
   }
 
   // 2b. ARE's own queue is a SEPARATE table from `prospects`, and nothing
@@ -545,13 +569,61 @@ export async function processInboundReply(data: InboundReplyData) {
   //    open opportunity the contact is on so the opportunity's timeline
   //    surfaces the reply. Also bumps opportunities.lastActivityAt to
   //    feed the pipelineAlerts stale-deal scanner.
+  // A reply to something we sent says so; any other email from someone known
+  // is "Email received" (step 3, E1): it is logged, never counted as a reply.
+  const isReply = !!matchedDraft || !!matchedQueueRow;
+  const activityLabel = `${isReply ? "Email reply received" : "Email received"}: ${data.subject || "(no subject)"}`.slice(0, 240);
+  if (matchedByCompanyOnly && matchedAccountId) {
+    const accountRow = {
+      workspaceId: data.workspaceId,
+      type: "email" as const,
+      subject: `${activityLabel} (from ${data.fromName || data.fromEmail})`.slice(0, 240),
+      body: data.bodyText?.slice(0, 500),
+      actorUserId: data.userId,
+      occurredAt: data.receivedAt,
+    };
+    await db.insert(activities).values({ ...accountRow, relatedType: "account", relatedId: matchedAccountId });
+    const { opportunities } = await import("../drizzle/schema");
+    const deals = await db.select({ id: opportunities.id, stage: opportunities.stage }).from(opportunities)
+      .where(and(eq(opportunities.workspaceId, data.workspaceId), eq(opportunities.accountId, matchedAccountId)));
+    const stagesForCompany = await stageIndexFor(db, data.workspaceId);
+    for (const o of deals) {
+      if (stagesForCompany.isClosed(o.stage)) continue;
+      await db.insert(activities).values({ ...accountRow, relatedType: "opportunity", relatedId: o.id });
+      await db.update(opportunities).set({ lastActivityAt: data.receivedAt })
+        .where(and(eq(opportunities.id, o.id), eq(opportunities.workspaceId, data.workspaceId)));
+    }
+  }
+
+  // 7b. An introduction (step 3, I2): the subject or body says so and another
+  //     outside person is on it. Stored as "suggested" for a person to
+  //     confirm; never acted on by itself.
+  if (data.to || data.cc) {
+    try {
+      const ownEmails = await ownMailboxEmails(db, data.workspaceId);
+      const introduced = detectIntroduction({
+        subject: data.subject, bodyText: data.bodyText,
+        from: { name: data.fromName, email: data.fromEmail },
+        to: data.to ?? [], cc: data.cc ?? [], ownEmails,
+      });
+      if (introduced) {
+        await recordInboxIntroduction(db, {
+          workspaceId: data.workspaceId, emailReplyId: emailReplyId || null, notifyUserId: notifyUserId ?? null,
+          from: { name: data.fromName, email: data.fromEmail }, introduced, subject: data.subject, receivedAt: data.receivedAt,
+        });
+      }
+    } catch (e) {
+      console.warn("[InboundPoller] introduction check failed:", (e as Error).message);
+    }
+  }
+
   if (matchedContactId || matchedLeadId || matchedProspectId) {
     const relatedType = matchedContactId ? "contact" : matchedLeadId ? "lead" : "prospect";
     const relatedId = (matchedContactId ?? matchedLeadId ?? matchedProspectId)!;
     const activityRow = {
       workspaceId: data.workspaceId,
       type: "email" as const,
-      subject: `Email reply received: ${data.subject || "(no subject)"}`,
+      subject: activityLabel,
       body: data.bodyText?.slice(0, 500),
       actorUserId: data.userId,
       occurredAt: data.receivedAt,

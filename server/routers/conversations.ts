@@ -16,6 +16,7 @@ import { adminWsProcedure, repProcedure, workspaceProcedure } from "../_core/wor
 import { applyReplyAction, classifyReply, runConversationAutopilotForWorkspace, REPLY_CLASSES } from "../services/replyClassifier";
 import { genuineReplyScope, genuineSocialReplyScope, notOurOutreachScope } from "../services/replyScope";
 import { replySummary } from "../services/activityMetrics";
+import { draftWaitingReply, waitingOnYou } from "../services/waitingOnYou";
 
 export const conversationsRouter = router({
   list: workspaceProcedure
@@ -148,6 +149,29 @@ export const conversationsRouter = router({
       .where(and(eq(emailReplies.id, input.id), eq(emailReplies.workspaceId, ctx.workspace.id)));
     return { ok: true };
   }),
+
+  /**
+   * "Waiting on you" (step 3, E2): emails from known people and companies
+   * whose last word is theirs, one row per person, from the last 14 days.
+   * Mine by default; everyone's with all.
+   */
+  waitingOnYou: workspaceProcedure
+    .input(z.object({ all: z.boolean().optional() }).optional())
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) return [];
+      return waitingOnYou(db, ctx.workspace.id, { userId: input?.all ? undefined : ctx.user.id });
+    }),
+
+  /** A reply to a waiting email, for the person to edit and send. Nothing is saved or sent. */
+  draftWaitingReply: repProcedure
+    .input(z.object({ id: z.number().int() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      return draftWaitingReply(db, { workspaceId: ctx.workspace.id, userId: ctx.user.id, userName: ctx.user.name ?? null, emailReplyId: input.id })
+        .catch((e: Error) => { throw new TRPCError({ code: e.message === "Email not found" ? "NOT_FOUND" : "BAD_REQUEST", message: e.message }); });
+    }),
 
   /** Ensure the reply is classified and return the AI-suggested reply body. */
   draftReply: repProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
