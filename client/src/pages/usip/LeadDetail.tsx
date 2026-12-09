@@ -66,17 +66,17 @@ export default function LeadDetail() {
           {lead.aiNextAction ? (
             <>
               <div className="text-[13px]">{lead.aiNextAction}</div>
-              {lead.aiNextActionNote && <div className="text-[12px] text-muted-foreground mt-1">{lead.aiNextActionNote}</div>}
+              {lead.aiNextActionNote && <div className="text-xs text-muted-foreground mt-1">{lead.aiNextActionNote}</div>}
             </>
-          ) : <div className="text-[12px] text-muted-foreground">No AI suggestion yet.</div>}
+          ) : <div className="text-xs text-muted-foreground">No AI suggestion yet.</div>}
           {!converted ? (
             <div className="pt-3">
               <Button size="sm" onClick={() => setConverting(true)}>Convert…</Button>
-              <p className="text-[11.5px] text-muted-foreground mt-1">Pick the account and contact it becomes (an existing match, or new), and optionally a deal.</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Pick the account and contact it becomes (an existing match, or new), and optionally a deal.</p>
               <ConvertLeadDialog leadId={converting ? lead.id : null} onOpenChange={setConverting} onConverted={afterConvert} />
             </div>
           ) : (
-            <div className="text-[12px] text-muted-foreground pt-3">
+            <div className="text-xs text-muted-foreground pt-3">
               Converted →{" "}
               {lead.convertedAccountId && <Link className="hover:underline" href={`/accounts/${lead.convertedAccountId}`}>company</Link>}
               {lead.convertedContactId && <> · <Link className="hover:underline" href={`/contacts/${lead.convertedContactId}`}>person</Link></>}

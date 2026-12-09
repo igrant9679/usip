@@ -61,7 +61,7 @@ function RecordRow({ hit, onGo }: { hit: RecordHit; onGo: (href: string) => void
       <k.icon className="size-4 mt-0.5 text-muted-foreground" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{hit.name}</span>
-        {detail ? <span className="block truncate text-[12px] text-muted-foreground">{detail}</span> : null}
+        {detail ? <span className="block truncate text-xs text-muted-foreground">{detail}</span> : null}
       </span>
       <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{k.label}</span>
     </CommandItem>
@@ -216,7 +216,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                   <CommandGroup heading="People">
                     {data.people.map((h) => <RecordRow key={`p${h.id}`} hit={h} onGo={go} />)}
                     {data.more.people ? (
-                      <CommandItem value="more-people" onSelect={() => go(`/v2/people?q=${encodeURIComponent(data.query)}`)} className="text-[12px] text-muted-foreground">
+                      <CommandItem value="more-people" onSelect={() => go(`/v2/people?q=${encodeURIComponent(data.query)}`)} className="text-xs text-muted-foreground">
                         More people match. Open them in People
                       </CommandItem>
                     ) : null}
@@ -225,27 +225,27 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                 {data && data.companies.length > 0 ? (
                   <CommandGroup heading="Companies">
                     {data.companies.map((h) => <RecordRow key={`c${h.id}`} hit={h} onGo={go} />)}
-                    {data.more.companies ? <div className="px-2 py-1.5 text-[12px] text-muted-foreground">More companies match. Type more of the name to narrow it.</div> : null}
+                    {data.more.companies ? <div className="px-2 py-1.5 text-xs text-muted-foreground">More companies match. Type more of the name to narrow it.</div> : null}
                   </CommandGroup>
                 ) : null}
                 {data && data.leads.length > 0 ? (
                   <CommandGroup heading="Leads">
                     {data.leads.map((h) => <RecordRow key={`l${h.id}`} hit={h} onGo={go} />)}
-                    {data.more.leads ? <div className="px-2 py-1.5 text-[12px] text-muted-foreground">More leads match. Type more of the name to narrow it.</div> : null}
+                    {data.more.leads ? <div className="px-2 py-1.5 text-xs text-muted-foreground">More leads match. Type more of the name to narrow it.</div> : null}
                   </CommandGroup>
                 ) : null}
                 {waiting && hits.length === 0 ? (
-                  <div className="flex items-center gap-2 px-4 py-3 text-[12.5px] text-muted-foreground" data-record-search-state="searching">
+                  <div className="flex items-center gap-2 px-4 py-3 text-xs text-muted-foreground" data-record-search-state="searching">
                     <Loader2 className="size-3.5 animate-spin" /> Searching your records…
                   </div>
                 ) : null}
                 {!waiting && data && hits.length === 0 ? (
-                  <div className="px-4 py-3 text-[12.5px] text-muted-foreground" data-record-search-state="none">
+                  <div className="px-4 py-3 text-xs text-muted-foreground" data-record-search-state="none">
                     No person, company or lead in this workspace matches “{data.query}”.
                   </div>
                 ) : null}
                 {records.isError && !waiting ? (
-                  <div className="px-4 py-3 text-[12.5px] text-rose-700 dark:text-rose-300" data-record-search-state="error">
+                  <div className="px-4 py-3 text-xs text-rose-700 dark:text-rose-300" data-record-search-state="error">
                     The search could not be run. Try again.
                   </div>
                 ) : null}
@@ -265,7 +265,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                             <span className="block truncate font-medium">
                               {kind === "person" ? `Look up “${plan.subject}” as a person` : `Look up the company “${plan.subject}”`}
                             </span>
-                            <span className="block truncate text-[12px] text-muted-foreground">
+                            <span className="block truncate text-xs text-muted-foreground">
                               {looking ? "Asking your prospect sources…"
                                 : plan.note ? "No source finds a person from an email address. This looks up their company."
                                 : kind === "person" ? "LinkedIn and your prospect databases" : "Your prospect databases"}
@@ -284,7 +284,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                         <Building2 className="size-4 mt-0.5 text-muted-foreground" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">{c.name}</span>
-                          <span className="block truncate text-[12px] text-muted-foreground">{c.typed ? "As typed, with no details yet" : outsideCompanyDetail(c)}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{c.typed ? "As typed, with no details yet" : outsideCompanyDetail(c)}</span>
                         </span>
                         <span className="ml-auto shrink-0 text-[11px] font-medium text-primary">
                           {saving === c.ref ? "Saving…" : c.already ? "In Companies · open" : "Create company"}
@@ -296,7 +296,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                         <User className="size-4 mt-0.5 text-muted-foreground" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">{p.name}</span>
-                          <span className="block truncate text-[12px] text-muted-foreground">{outsidePersonDetail(p)}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{outsidePersonDetail(p)}</span>
                         </span>
                         <span className="ml-auto shrink-0 text-[11px] font-medium text-primary">
                           {saving === p.ref ? "Saving…" : armed === p.ref ? `Press again to spend ${p.saveCost} ${p.saveCost === 1 ? "credit" : "credits"}` : saveLabel(p)}
@@ -306,23 +306,23 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                   </CommandGroup>
                 ) : null}
                 {found?.status === "done" && found.data && found.data.people.length === 0 && found.data.companies.length === 0 ? (
-                  <div className="px-4 py-3 text-[12.5px] text-muted-foreground" data-outside-state="none">
+                  <div className="px-4 py-3 text-xs text-muted-foreground" data-outside-state="none">
                     Nothing came back for “{found.data.subject}”{found.data.searched.length ? ` from ${found.data.searched.join(", ")}` : ""}.
                   </div>
                 ) : null}
                 {found?.data && found.data.notes.length > 0 ? (
-                  <div className="px-4 pb-2 text-[12px] text-muted-foreground" data-outside-state="notes">
+                  <div className="px-4 pb-2 text-xs text-muted-foreground" data-outside-state="notes">
                     {found.data.notes.map((n) => <p key={n} className="py-0.5">{n}</p>)}
                   </div>
                 ) : null}
                 {found?.status === "failed" ? (
-                  <div className="px-4 py-3 text-[12.5px] text-rose-700 dark:text-rose-300" data-outside-state="failed">
+                  <div className="px-4 py-3 text-xs text-rose-700 dark:text-rose-300" data-outside-state="failed">
                     {found.error}
                   </div>
                 ) : null}
               </>
             ) : text.trim().length > 0 && text.trim().length < RECORD_SEARCH_MIN ? (
-              <div className="px-4 py-3 text-[12.5px] text-muted-foreground">Type at least {RECORD_SEARCH_MIN} characters to search your records.</div>
+              <div className="px-4 py-3 text-xs text-muted-foreground">Type at least {RECORD_SEARCH_MIN} characters to search your records.</div>
             ) : null}
 
             {pages.length === 0 && !typed ? <CommandEmpty>Nothing matches — it may live in Settings.</CommandEmpty> : null}

@@ -226,7 +226,7 @@ export default function Customers() {
                     submitNps.mutate({ id: detail.data!.id, score: v });
                     e.currentTarget.reset();
                   }}>
-                    <input aria-label="NPS score" name="nps" type="number" min={-100} max={100} placeholder="-100 to 100" className="flex-1 border rounded px-2 py-1.5 text-sm" />
+                    <input aria-label="NPS score" name="nps" type="number" min={-100} max={100} placeholder="-100 to 100" className="flex-1 border rounded-md px-2 py-1.5 text-sm" />
                     <Button size="sm" type="submit">Submit</Button>
                   </form>
                 </Section>

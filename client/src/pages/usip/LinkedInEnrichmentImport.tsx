@@ -81,7 +81,7 @@ function HealthBanner({ onConnect }: { onConnect: () => void }) {
       <AlertTriangle className="size-4 shrink-0 mt-0.5" />
       <div className="flex-1">
         <div className="font-medium">LinkedIn enrichment isn't ready</div>
-        <div className="text-[12px] opacity-90">{data.missing_requirements[0] ?? "Connect a LinkedIn-capable Unipile account."}</div>
+        <div className="text-xs opacity-90">{data.missing_requirements[0] ?? "Connect a LinkedIn-capable Unipile account."}</div>
       </div>
       <Button variant="outline" size="sm" className="h-7 gap-1.5 shrink-0" onClick={onConnect}>
         <Plug className="size-3.5" /> Connect
@@ -113,7 +113,7 @@ function DailyCheckCard({ isAdmin }: { isAdmin: boolean }) {
     }, () => run.mutate());
   };
   return (
-    <div className="rounded-lg border bg-card p-3">
+    <div className="rounded-xl border bg-card p-3">
       <div className="flex items-center justify-between">
         <div className="text-[13px] font-semibold inline-flex items-center gap-1.5"><Clock className="size-3.5 text-muted-foreground" /> Daily change check</div>
         {isAdmin && (
@@ -122,7 +122,7 @@ function DailyCheckCard({ isAdmin }: { isAdmin: boolean }) {
           </Button>
         )}
       </div>
-      <p className="mt-1 text-[12px] text-muted-foreground">
+      <p className="mt-1 text-xs text-muted-foreground">
         {!job
           ? "No daily check has run yet. Enriched prospects are checked automatically once a day, in working hours."
           : job.status === "waiting" && job.holdReason
@@ -194,7 +194,7 @@ function ReviewPanel() {
       </div>
       <div className="max-h-72 overflow-y-auto divide-y">
         {items.map((it) => (
-          <div key={it.id} className="px-4 py-2 text-[12px]">
+          <div key={it.id} className="px-4 py-2 text-xs">
             <div className="flex items-center gap-2">
               <span className="font-medium truncate">{it.prospectName}</span>
               {it.prospectCompany && <span className="text-muted-foreground truncate">· {it.prospectCompany}</span>}
@@ -354,19 +354,19 @@ export default function LinkedInEnrichmentImport() {
 
         {/* ── input ── */}
         {!batchId && (
-          <div className="rounded-lg border bg-card p-4 space-y-3">
+          <div className="rounded-xl border bg-card p-4 space-y-3">
             <div className="text-[13px] font-semibold">Add LinkedIn URLs</div>
             <Textarea aria-label="LinkedIn URLs, one per line"
               value={paste}
               onChange={(e) => setPaste(e.target.value)}
               placeholder={"One LinkedIn profile URL per line\nhttps://www.linkedin.com/in/jane-smith\nhttps://www.linkedin.com/in/john-doe, John Doe, Acme"}
-              className="min-h-[120px] font-mono text-[12px]"
+              className="min-h-[120px] font-mono text-xs"
             />
             <div className="flex items-center gap-2">
               <Button size="sm" variant="outline" onClick={onParsePaste} disabled={!paste.trim()}>
                 Parse pasted URLs
               </Button>
-              <span className="text-muted-foreground text-[12px]">or</span>
+              <span className="text-muted-foreground text-xs">or</span>
               <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
               <Button size="sm" variant="outline" className="gap-1.5" onClick={() => fileRef.current?.click()}>
                 <FileUp className="size-3.5" /> Upload CSV
@@ -387,10 +387,10 @@ export default function LinkedInEnrichmentImport() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {LINKEDIN_IMPORT_FIELDS.map((f) => (
-                    <label key={f.key} className="flex items-center gap-2 text-[12px]">
+                    <label key={f.key} className="flex items-center gap-2 text-xs">
                       <span className="w-40 shrink-0 text-muted-foreground">{f.label}{f.required ? " *" : ""}</span>
                       <select
-                        className="flex-1 min-w-0 h-7 rounded border bg-background px-1.5 text-[12px]"
+                        className="flex-1 min-w-0 h-7 rounded-md border bg-background px-1.5 text-xs"
                         value={file.mapping[f.key] ?? ""}
                         onChange={(e) => setMapping(f.key, e.target.value === "" ? undefined : Number(e.target.value))}
                       >
@@ -403,13 +403,13 @@ export default function LinkedInEnrichmentImport() {
                   ))}
                 </div>
                 {file.mapping.linkedinUrl === undefined && (
-                  <p className="text-[12px] text-amber-700">Choose the column that holds the LinkedIn profile URLs.</p>
+                  <p className="text-xs text-amber-700">Choose the column that holds the LinkedIn profile URLs.</p>
                 )}
                 {preview && preview.fields.length > 0 && (
                   <div className="space-y-1" data-testid="linkedin-mapping-preview">
-                    <div className="text-[12px] font-medium">Preview: the first rows as these columns read them</div>
+                    <div className="text-xs font-medium">Preview: the first rows as these columns read them</div>
                     <div className="overflow-x-auto rounded border">
-                      <table className="w-full text-[11.5px]">
+                      <table className="w-full text-[11px]">
                         <thead className="bg-muted/50 text-left">
                           <tr>
                             <th className="px-2 py-1 font-medium">Line</th>
@@ -433,7 +433,7 @@ export default function LinkedInEnrichmentImport() {
                       </table>
                     </div>
                     {(preview.noUrl > 0 || preview.notProfile > 0) && (
-                      <p className="text-[11.5px] text-amber-700">
+                      <p className="text-[11px] text-amber-700">
                         {preview.noUrl > 0 ? `${preview.noUrl.toLocaleString()} row${preview.noUrl === 1 ? " has" : "s have"} no URL in this column and will be left out. ` : ""}
                         {preview.notProfile > 0 ? `${preview.notProfile.toLocaleString()} ${preview.notProfile === 1 ? "is" : "are"} not a LinkedIn profile URL and will be marked invalid. ` : ""}
                         If that is a lot, check the URL column above.
@@ -447,12 +447,12 @@ export default function LinkedInEnrichmentImport() {
             {rows.length > 0 && (
               <div className="border-t pt-3 space-y-2">
                 {allRows.length > MAX_BATCH_ROWS && (
-                  <div className="flex flex-wrap items-center gap-2 text-[12px] text-amber-800 dark:text-amber-300">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-amber-800 dark:text-amber-300">
                     <AlertTriangle className="size-3.5 shrink-0" />
                     <span>This file has {allRows.length.toLocaleString()} rows and a batch takes {MAX_BATCH_ROWS.toLocaleString()}. Import it a slice at a time:</span>
                     <select
                       aria-label="Rows to import in this batch"
-                      className="h-7 rounded border bg-background px-1.5 text-[12px]"
+                      className="h-7 rounded-md border bg-background px-1.5 text-xs"
                       value={chunk}
                       onChange={(e) => setChunk(Number(e.target.value))}
                     >
@@ -479,7 +479,7 @@ export default function LinkedInEnrichmentImport() {
                     </Button>
                   </div>
                 </div>
-                <div className="max-h-44 overflow-y-auto rounded border divide-y text-[12px]">
+                <div className="max-h-44 overflow-y-auto rounded border divide-y text-xs">
                   {rows.slice(0, 100).map((r, i) => (
                     <div key={i} className="flex items-center gap-2 px-2 py-1">
                       <span className="text-muted-foreground tabular-nums w-6 shrink-0">{i + 1}</span>
@@ -500,7 +500,7 @@ export default function LinkedInEnrichmentImport() {
               <div className="text-[13px] font-semibold inline-flex items-center gap-2">
                 Batch #{batchId}
                 {batchQ.data && (
-                  <span className="text-[12px] font-normal text-muted-foreground">
+                  <span className="text-xs font-normal text-muted-foreground">
                     {batchQ.data.validRows}/{batchQ.data.totalRows} valid · {batchQ.data.invalidRows} invalid
                   </span>
                 )}
@@ -535,7 +535,7 @@ export default function LinkedInEnrichmentImport() {
             </div>
 
             {batchLive && (
-              <div className="px-4 py-2 border-b text-[12px] text-muted-foreground">
+              <div className="px-4 py-2 border-b text-xs text-muted-foreground">
                 {batchQ.data?.status === "waiting" && batchQ.data?.holdReason
                   ? `Waiting for the LinkedIn limits (${batchQ.data.holdReason}). ${counts.pending} left; it continues automatically.`
                   : `Looking up profiles at the pace the LinkedIn limits allow: ${counts.pending} left.`}
@@ -544,7 +544,7 @@ export default function LinkedInEnrichmentImport() {
 
             {/* result counts */}
             {batchQ.data?.status === "completed" && (
-              <div className="flex flex-wrap gap-2 px-4 py-2.5 border-b text-[12px]">
+              <div className="flex flex-wrap gap-2 px-4 py-2.5 border-b text-xs">
                 <Stat label="Enriched" value={counts.enriched} tone="good" />
                 <Stat label="Needs review" value={counts.needs_review} tone="warn" />
                 <Stat label="No match" value={counts.no_match} />
@@ -595,7 +595,7 @@ function BatchRow({ row, onReview, reviewing }: { row: any; onReview: (action: a
   const name = profile?.fullName ?? row.providedFullName ?? row.normalizedUrl ?? row.originalUrl;
   const needsReview = row.rowStatus === "needs_review";
   return (
-    <div className="px-4 py-2 text-[12px]">
+    <div className="px-4 py-2 text-xs">
       <div className="flex items-center gap-2">
         <span className="truncate flex-1 font-medium">{name}</span>
         {row.matchScore != null && <span className="text-muted-foreground tabular-nums">score {row.matchScore}</span>}

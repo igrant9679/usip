@@ -102,14 +102,14 @@ export function ApolloSourceCard({
         </div>
       </div>
 
-      <p className="text-[12px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         <span className="font-medium text-foreground">{pulledToday.toLocaleString()}</span> of{" "}
         <span className="font-medium text-foreground">{savedCap.toLocaleString()}</span> records pulled today.
         The cap limits how many people Apollo returns per day — it protects your API rate limit,
         not your credit balance, because searching costs no credits.
       </p>
 
-      <div className="rounded-lg border border-border/70 bg-muted/40 p-3 text-[12px] text-muted-foreground space-y-1">
+      <div className="rounded-lg border border-border/70 bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
         <p>
           <span className="font-medium text-foreground">Velocity uses Apollo for search only.</span>{" "}
           Apollo's People Search returns names, titles, company and{" "}
@@ -164,7 +164,7 @@ export function ApolloSourceCard({
           )}
         </div>
       ) : (
-        <p className="text-[12px] text-muted-foreground">Only workspace admins can change the Apollo connection.</p>
+        <p className="text-xs text-muted-foreground">Only workspace admins can change the Apollo connection.</p>
       )}
     </>
   );
@@ -177,7 +177,7 @@ export function ApolloSourceCard({
         <Database className="size-4 mt-0.5 shrink-0 text-violet-500" />
         <div>
           <h2 className="text-[15px] font-semibold">Apollo.io</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Use your Apollo account as a prospect source. Stored encrypted; generate a key
             under Settings → Integrations → API in Apollo.
           </p>

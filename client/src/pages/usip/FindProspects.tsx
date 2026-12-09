@@ -202,7 +202,7 @@ function ProspectRow({ p }: { p: any }) {
   // opens the person, and its overlay makes the whole card clickable, while
   // the source and LinkedIn links sit above that overlay as links of their own.
   return (
-    <div className="relative border rounded-lg p-3 bg-card hover:border-primary/30 focus-within:ring-2 focus-within:ring-primary transition-colors">
+    <div className="relative border rounded-xl p-3 bg-card hover:border-primary/30 focus-within:ring-2 focus-within:ring-primary transition-colors">
       <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -475,7 +475,7 @@ function LinkedInSearchCard() {
                     <input type="checkbox" checked={!!selected[i]} onChange={(e) => setSelected((p) => ({ ...p, [i]: e.target.checked }))} className="size-4" />
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium truncate">{hitName(h)}</div>
-                      <div className="text-[12px] text-muted-foreground truncate">{[h.title || h.headline || h.occupation, hitCompany(h), h.location].filter(Boolean).join(" · ")}</div>
+                      <div className="text-xs text-muted-foreground truncate">{[h.title || h.headline || h.occupation, hitCompany(h), h.location].filter(Boolean).join(" · ")}</div>
                     </div>
                     <KnownBadge knownAs={known[i]?.status} prospectId={known[i]?.prospectId} />
                     {url && <a href={url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="shrink-0 text-muted-foreground hover:text-foreground" aria-label={`LinkedIn profile of ${hitName(h)}`}><ExternalLink className="size-3.5" aria-hidden="true" /></a>}
@@ -664,9 +664,9 @@ export function FindProspectsPanel() {
                         className={enabled ? "flex items-center gap-1.5 cursor-pointer" : "flex items-center gap-1.5 cursor-not-allowed"}
                       >
                         <Checkbox className="size-3.5" disabled={!enabled} checked={enabled && runSources.includes(id)} onCheckedChange={() => toggleSource(id)} />
-                        <span className={enabled ? "text-[11.5px]" : "text-[11.5px] text-muted-foreground"}>
+                        <span className={enabled ? "text-[11px]" : "text-[11px] text-muted-foreground"}>
                           {sourceNames.label(id)}
-                          {!enabled && <span className="ml-1 text-[10.5px]">(off in Settings → Revenue Engine)</span>}
+                          {!enabled && <span className="ml-1 text-[11px]">(off in Settings → Revenue Engine)</span>}
                         </span>
                       </label>
                     );
@@ -681,7 +681,7 @@ export function FindProspectsPanel() {
                 <SourceBudgetLine sources={runSources} />
                 <label className="flex items-center gap-1.5 cursor-pointer pt-0.5">
                   <Checkbox className="size-3.5" checked={holdForReview} onCheckedChange={(v) => setHoldForReview(v === true)} />
-                  <span className="text-[11.5px]">Review before saving <span className="text-muted-foreground">(keep the finds unsaved, marked new or already in People)</span></span>
+                  <span className="text-[11px]">Review before saving <span className="text-muted-foreground">(keep the finds unsaved, marked new or already in People)</span></span>
                 </label>
               </div>
               <Button onClick={runSearch} disabled={search.isPending} className="gap-1.5">

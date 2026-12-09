@@ -779,7 +779,7 @@ function SavedSectionsPanel({
             </p>
           )}
           {sections?.map((section) => (
-            <div key={section.id} className="border rounded-lg overflow-hidden bg-card">
+            <div key={section.id} className="border rounded-xl overflow-hidden bg-card">
               {/* Mini preview */}
               {section.previewHtml ? (
                 <div className="h-16 overflow-hidden bg-white pointer-events-none">
@@ -798,7 +798,7 @@ function SavedSectionsPanel({
                 <div className="flex items-start justify-between gap-1">
                   <div className="min-w-0">
                     <p className="text-[11px] font-medium truncate">{section.name}</p>
-                    <Badge variant="outline" className="text-[9px] px-1 py-0 mt-0.5">{section.category}</Badge>
+                    <Badge variant="outline" className="text-[10px] px-1 py-0 mt-0.5">{section.category}</Badge>
                   </div>
                   <div className="flex gap-0.5 shrink-0">
                     <button

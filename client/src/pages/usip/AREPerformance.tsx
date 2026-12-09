@@ -372,7 +372,7 @@ export default function AREPerformance() {
                             {r.scopeLabel && (
                               <div className="text-[11px] text-muted-foreground mt-0.5">{r.scopeLabel}</div>
                             )}
-                            <p className="text-[12px] text-muted-foreground mt-1.5 leading-relaxed">{r.rationale}</p>
+                            <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">{r.rationale}</p>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             <Button
@@ -465,7 +465,7 @@ export default function AREPerformance() {
 
             {/* What is and isn't measured — stated up front, not buried. */}
             <Card className="border-dashed">
-              <CardContent className="p-3.5 flex gap-2.5 text-[12px] text-muted-foreground">
+              <CardContent className="p-3.5 flex gap-2.5 text-xs text-muted-foreground">
                 <Info className="size-4 shrink-0 mt-0.5" style={{ color: accent }} />
                 <div className="space-y-1">
                   <p>
@@ -668,7 +668,7 @@ export default function AREPerformance() {
                               style={{ width: `${Math.min(100, r.share)}%`, backgroundColor: good ? "#10b981" : accent }}
                             />
                           </span>
-                          <span className="w-12 text-right text-[12px] tabular-nums text-muted-foreground">{r.share.toFixed(1)}%</span>
+                          <span className="w-12 text-right text-xs tabular-nums text-muted-foreground">{r.share.toFixed(1)}%</span>
                         </li>
                       );
                     })}

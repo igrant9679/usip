@@ -139,18 +139,18 @@ function MainView({
         )}
 
         <div className="space-y-2">
-          <div className="text-[12px] font-medium text-muted-foreground">Fields</div>
+          <div className="text-xs font-medium text-muted-foreground">Fields</div>
           <SettingRow icon={ListChecks} label="Fields" trailing={String(fieldCount)} onClick={onFields} chevron />
         </div>
 
         <div className="space-y-2">
-          <div className="text-[12px] font-medium text-muted-foreground">Applied filters</div>
+          <div className="text-xs font-medium text-muted-foreground">Applied filters</div>
           <SettingRow icon={AlignLeft} label="Filters" trailing={String(filterCount)} onClick={onFilters} chevron />
         </div>
 
         {mode === "create" && (
           <div className="space-y-2">
-            <div className="text-[12px] font-medium text-muted-foreground">More settings</div>
+            <div className="text-xs font-medium text-muted-foreground">More settings</div>
             <SettingRow icon={Lock} label="Visibility and sharing" trailing="Restricted" />
             <SettingRow icon={Bell} label="Subscription alerts" trailing="None" />
           </div>
@@ -243,7 +243,7 @@ function FieldsView({
       <PanelHeader title="Fields" onBack={onBack} />
 
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
-        <div className="text-[12px] text-muted-foreground mb-2">
+        <div className="text-xs text-muted-foreground mb-2">
           Displayed fields <span className="ml-1 font-medium text-foreground tabular-nums">{columns.length}</span>
         </div>
 
@@ -344,7 +344,7 @@ function FieldsView({
                           >
                             <f.icon className="size-4 shrink-0 text-muted-foreground" />
                             <span className="flex-1 truncate">{f.label}</span>
-                            {f.count != null && <span className="text-[12px] text-muted-foreground tabular-nums">{f.count}</span>}
+                            {f.count != null && <span className="text-xs text-muted-foreground tabular-nums">{f.count}</span>}
                             {f.drill ? (
                               <ChevronRight className="size-3.5 text-muted-foreground" />
                             ) : added ? (
@@ -402,7 +402,7 @@ function FiltersView({
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {items.map((f) => (
-                  <span key={f.id} className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-[12px]">
+                  <span key={f.id} className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs">
                     {f.label}
                     <button
                       type="button"
@@ -427,7 +427,7 @@ function FiltersView({
 function PanelHeader({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <div className="shrink-0 flex items-center gap-2 px-3 h-12 border-b pr-12">
-      <button type="button" onClick={onBack} className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted" aria-label="Back">
+      <button type="button" onClick={onBack} className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted" aria-label="Back">
         <ArrowLeft className="size-4" />
       </button>
       <SheetTitle className="text-base">{title}</SheetTitle>

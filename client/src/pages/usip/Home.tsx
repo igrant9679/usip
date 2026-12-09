@@ -80,7 +80,7 @@ function MiniRow({ primary, secondary, right }: { primary: string; secondary?: s
   );
 }
 function EmptyHint({ text }: { text: string }) {
-  return <p className="text-[12px] text-muted-foreground py-4 text-center">{text}</p>;
+  return <p className="text-xs text-muted-foreground py-4 text-center">{text}</p>;
 }
 function statRow(items: { l: string; v: string | number }[], accent: string) {
   return (
@@ -318,7 +318,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
             <div className="flex-1" />
             <button type="button" onClick={() => setLocation("/v2/inbox?tab=notifications")} className="hidden lg:flex min-w-0 max-w-md items-center gap-2 text-left">
               <span className="shrink-0 size-1.5 rounded-full animate-pulse" style={{ backgroundColor: accent }} />
-              <span className="truncate text-[12px] text-muted-foreground hover:text-foreground">
+              <span className="truncate text-xs text-muted-foreground hover:text-foreground">
                 {(() => { const n = notifs.find((x: any) => ["are_event", "workflow_fired", "system"].includes(x.kind)); return n ? `${n.title}${n.body ? ` — ${String(n.body).slice(0, 80)}` : ""}` : "Autopilots are quiet right now"; })()}
               </span>
             </button>
@@ -410,7 +410,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
                   if (items.length === 0) return null;
                   return (
                     <div key={cat}>
-                      <div className="text-[12px] font-semibold mb-2">{cat}</div>
+                      <div className="text-xs font-semibold mb-2">{cat}</div>
                       <div className="grid grid-cols-2 gap-2">
                         {items.map((k) => {
                           const w = WIDGETS[k];
@@ -418,7 +418,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
                           return (
                             <button key={k} onClick={() => addWidget(k)} className="rounded-lg border p-3 text-left hover:bg-muted/40 hover:shadow-sm transition-all">
                               <div className="size-8 rounded-md flex items-center justify-center mb-2" style={{ backgroundColor: `${accent}1f`, color: accent }}><Icon className="size-4" /></div>
-                              <div className="text-[12px] font-medium leading-tight">{w.title}</div>
+                              <div className="text-xs font-medium leading-tight">{w.title}</div>
                             </button>
                           );
                         })}
@@ -429,7 +429,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
                 {/* already added */}
                 {draft.length > 0 && (
                   <div>
-                    <div className="text-[12px] font-semibold mb-2 text-muted-foreground">Already added</div>
+                    <div className="text-xs font-semibold mb-2 text-muted-foreground">Already added</div>
                     <div className="flex flex-wrap gap-1.5">
                       {draft.map((k) => (
                         <span key={k} className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-secondary text-muted-foreground">
@@ -528,7 +528,7 @@ function HeroChip({ label, value, series, color, onClick }: { label: string; val
       style={{ borderColor: `${color}55` }}
     >
       <span className="text-lg font-semibold tabular-nums" style={{ color: `color-mix(in srgb, ${color} 60%, var(--foreground))` }}>{value}</span>
-      <span className="text-[11.5px] leading-tight text-muted-foreground text-left">{label}<br /><span>7-day trend</span></span>
+      <span className="text-[11px] leading-tight text-muted-foreground text-left">{label}<br /><span>7-day trend</span></span>
       <Sparkline series={series} color={color} />
     </button>
   );

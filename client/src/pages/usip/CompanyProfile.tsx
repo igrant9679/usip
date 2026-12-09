@@ -213,7 +213,7 @@ export default function CompanyProfile() {
                   <section className="rounded-lg border border-border">
                     <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
                       <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Deals ({opps.length})</div>
-                      <Button size="sm" variant="ghost" className="h-7 text-[12px]" onClick={() => setLocation("/pipeline")}>Open pipeline</Button>
+                      <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setLocation("/pipeline")}>Open pipeline</Button>
                     </div>
                     {opps.length > 0 ? (
                       <ul className="divide-y divide-border">
@@ -221,7 +221,7 @@ export default function CompanyProfile() {
                           <li key={o.id} className="px-4 py-2.5 flex items-center gap-3 text-sm">
                             <div className="flex-1 min-w-0">
                               <Link href={`/opportunities/${o.id}`} className="font-medium hover:underline truncate block">{o.name}</Link>
-                              <div className="text-[12px] text-muted-foreground">{o.stage} · ${Math.round(Number(o.value ?? 0)).toLocaleString()} · {o.winProb}%</div>
+                              <div className="text-xs text-muted-foreground">{o.stage} · ${Math.round(Number(o.value ?? 0)).toLocaleString()} · {o.winProb}%</div>
                             </div>
                           </li>
                         ))}
@@ -248,7 +248,7 @@ export default function CompanyProfile() {
                     {history && history.length > 0 ? (
                       <div className="space-y-1.5">
                         {history.map((h: any) => (
-                          <div key={h.id} className="flex items-center justify-between text-[12px]">
+                          <div key={h.id} className="flex items-center justify-between text-xs">
                             <span className="text-muted-foreground">{h.sourceVendor} · {h.status}{Array.isArray(h.fieldsUpdated) && h.fieldsUpdated.length ? ` · ${h.fieldsUpdated.length} field(s)` : ""}</span>
                             <span className="text-muted-foreground/60">{new Date(h.createdAt).toLocaleDateString()}</span>
                           </div>
@@ -327,13 +327,13 @@ function BrandIdentityCard({ accountId, account, isAdmin }: {
         </div>
         {isAdmin && (
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" className="gap-1.5 h-7 text-[12px]" disabled={reconcile.isPending}
+            <Button size="sm" variant="outline" className="gap-1.5 h-7 text-xs" disabled={reconcile.isPending}
               onClick={() => reconcile.mutate({ accountId })}>
               <RefreshCw className={`size-3 ${reconcile.isPending ? "animate-spin" : ""}`} /> Resolve brand
             </Button>
             {override
-              ? <Button size="sm" variant="ghost" className="h-7 text-[12px]" disabled={removeOverride.isPending} onClick={() => removeOverride.mutate({ accountId })}>Unpin</Button>
-              : <Button size="sm" variant="ghost" className="h-7 text-[12px]" onClick={() => { setEditing((v) => !v); setOvName(account.name); setOvDomain(account.domain ?? ""); }}>Pin…</Button>}
+              ? <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={removeOverride.isPending} onClick={() => removeOverride.mutate({ accountId })}>Unpin</Button>
+              : <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setEditing((v) => !v); setOvName(account.name); setOvDomain(account.domain ?? ""); }}>Pin…</Button>}
           </div>
         )}
       </div>
@@ -341,23 +341,23 @@ function BrandIdentityCard({ accountId, account, isAdmin }: {
         <div className="mb-3 flex items-end gap-2 flex-wrap rounded-md bg-muted/40 p-2.5">
           <div className="min-w-[180px]">
             <div className="text-[11px] text-muted-foreground mb-1">Name</div>
-            <Input aria-label="Name" className="h-7 text-[12px]" value={ovName} onChange={(e) => setOvName(e.target.value)} placeholder={account.name} />
+            <Input aria-label="Name" className="h-7 text-xs" value={ovName} onChange={(e) => setOvName(e.target.value)} placeholder={account.name} />
           </div>
           <div className="min-w-[180px]">
             <div className="text-[11px] text-muted-foreground mb-1">Domain</div>
-            <Input aria-label="Domain" className="h-7 text-[12px]" value={ovDomain} onChange={(e) => setOvDomain(e.target.value)} placeholder="acme.com" />
+            <Input aria-label="Domain" className="h-7 text-xs" value={ovDomain} onChange={(e) => setOvDomain(e.target.value)} placeholder="acme.com" />
           </div>
-          <Button size="sm" className="h-7 text-[12px]" disabled={setOverride.isPending || (!ovName.trim() && !ovDomain.trim())}
+          <Button size="sm" className="h-7 text-xs" disabled={setOverride.isPending || (!ovName.trim() && !ovDomain.trim())}
             onClick={() => setOverride.mutate({ accountId, ...(ovName.trim() ? { name: ovName.trim() } : {}), ...(ovDomain.trim() ? { domain: ovDomain.trim() } : {}) })}>
             Pin
           </Button>
-          <Button size="sm" variant="ghost" className="h-7 text-[12px]" onClick={() => setEditing(false)}>Cancel</Button>
+          <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setEditing(false)}>Cancel</Button>
         </div>
       )}
       {observations && observations.length > 0 ? (
         <div className="space-y-1.5">
           {observations.slice(0, 5).map((o: any) => (
-            <div key={o.id} className="flex items-center justify-between text-[12px]">
+            <div key={o.id} className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground truncate max-w-[70%]">
                 {o.provider} · {o.matchBasis.replace("_", " ")} · {o.matchConfidence}
                 {o.rawName ? ` · ${o.rawName}` : ""}{o.normalizedDomain ? ` (${o.normalizedDomain})` : ""}
@@ -390,7 +390,7 @@ export function CustomerHealthCard({ accountId, accountName }: { accountId: numb
         <HeartPulse className="size-4 text-muted-foreground" />
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Customer</div>
         <StatusPill tone={tone}>{cust.healthTier.replace("_", " ")}</StatusPill>
-        <Link href="/customers" className="ml-auto text-[12px] text-blue-600 hover:underline">Open in Customers</Link>
+        <Link href="/customers" className="ml-auto text-xs text-blue-600 hover:underline">Open in Customers</Link>
       </div>
       <div className="grid grid-cols-2 gap-3 text-[13px]">
         <Detail icon={Gauge} label="Health score" value={`${cust.healthScore} / 100`} />
@@ -398,7 +398,7 @@ export function CustomerHealthCard({ accountId, accountName }: { accountId: numb
         <Detail icon={Calendar} label="Contract ends" value={cust.contractEnd ? new Date(cust.contractEnd).toLocaleDateString() : null} />
         <Detail icon={RefreshCw} label="Renewal" value={RENEWAL_STAGE_LABELS[cust.renewalStage as keyof typeof RENEWAL_STAGE_LABELS] ?? cust.renewalStage} />
       </div>
-      <div className="mt-2 text-[12px] text-muted-foreground">
+      <div className="mt-2 text-xs text-muted-foreground">
         Usage {cust.usageScore} · Engagement {cust.engagementScore} · Support {cust.supportScore} · NPS {cust.npsScore}
         {churned && cust.churnReason ? ` · Churned: ${cust.churnReason}` : ""}
       </div>

@@ -192,7 +192,7 @@ export default function ChatPage() {
         {messages.map((m, i) => (
           <div key={i} className={`flex ${m.role === "visitor" ? "justify-end" : "justify-start"}`}>
             <div
-              className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-[14px] leading-relaxed ${
+              className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
                 m.role === "visitor" ? "text-white rounded-br-sm whitespace-pre-wrap" : "bg-muted rounded-bl-sm"
               }`}
               style={m.role === "visitor" ? { backgroundColor: accent } : undefined}
@@ -223,7 +223,7 @@ export default function ChatPage() {
                   key={s}
                   type="button"
                   onClick={() => setPicked(s)}
-                  className={`text-[12px] rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                  className={`text-xs rounded-lg border px-2.5 py-2 text-left transition-colors ${
                     picked === s ? "text-white border-transparent" : "hover:bg-muted"
                   }`}
                   style={picked === s ? { backgroundColor: accent } : undefined}
@@ -257,7 +257,7 @@ export default function ChatPage() {
             <CheckCircle2 className="size-5 shrink-0" style={{ color: accent }} />
             <div>
               <div className="text-[13px] font-semibold">You're booked</div>
-              <p className="text-[12px] text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {new Date(bookedAt).toLocaleString(undefined, { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })}
                 {inviteSent ? " — a calendar invite is on its way." : " — the team will confirm with you shortly."}
               </p>
@@ -265,7 +265,7 @@ export default function ChatPage() {
           </div>
         )}
 
-        {error && <p className="text-[12px] text-rose-600 text-center">{error}</p>}
+        {error && <p className="text-xs text-rose-600 text-center">{error}</p>}
         <div ref={endRef} />
       </div>
 

@@ -101,7 +101,7 @@ export function ListViews<V extends string>({ label, views, value, onChange, acc
             {t.label}
             {t.count != null && t.count > 0 && <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{t.count.toLocaleString()}</span>}
             {t.badge != null && t.badge > 0 && (
-              <span className="text-[9px] font-semibold px-1 py-0.5 rounded-full text-white tabular-nums" style={{ backgroundColor: accent }}>{t.badge}</span>
+              <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full text-white tabular-nums" style={{ backgroundColor: accent }}>{t.badge}</span>
             )}
           </span>
           {value === t.id && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full" style={{ backgroundColor: accent }} />}
@@ -141,7 +141,7 @@ export function FilterRail({ open, onOpenChange, stats, accent, activeCount, onC
       )}
       <div className="flex-1 min-h-0 overflow-y-auto">{children}</div>
       <div className="shrink-0 border-t border-border flex items-center px-3 py-2 bg-card">
-        <button type="button" onClick={onClearAll} disabled={!activeCount} className="text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-40 inline-flex items-center gap-1">
+        <button type="button" onClick={onClearAll} disabled={!activeCount} className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-40 inline-flex items-center gap-1">
           <X className="size-3.5" /> Clear all{activeCount ? ` (${activeCount})` : ""}
         </button>
       </div>
@@ -257,7 +257,7 @@ export function FacetList({ options, selected, onToggle, empty, labelOf }: {
   labelOf?: (v: string) => string;
 }) {
   const [q, setQ] = useState("");
-  if (!options.length) return <p className="text-[12px] text-muted-foreground">{empty}</p>;
+  if (!options.length) return <p className="text-xs text-muted-foreground">{empty}</p>;
   const label = (v: string) => (labelOf ? labelOf(v) : v);
   const filtered = q ? options.filter(([v]) => label(v).toLowerCase().includes(q.toLowerCase())) : options;
   return (
@@ -341,7 +341,7 @@ export function SelectAllMatching({ matchingAll, pageAllTicked, pageCount, total
 }) {
   if (!matchingAll && !(pageAllTicked && total > pageCount)) return null;
   return (
-    <div className="shrink-0 border-b border-border bg-muted/40 px-3 py-1.5 text-center text-[12px]" role="status">
+    <div className="shrink-0 border-b border-border bg-muted/40 px-3 py-1.5 text-center text-xs" role="status">
       {matchingAll ? (
         <>
           All <strong>{total.toLocaleString()}</strong> {noun} matching {scope} are selected.{" "}
@@ -433,13 +433,13 @@ export function ListTickCell({ label, checked, onChange }: { label: string; chec
 export function ListPagerMore({ page, hasMore, shown, onPage }: { page: number; hasMore: boolean; shown: number; onPage: (page: number) => void }) {
   if (page <= 1 && !hasMore) return null;
   return (
-    <div className="shrink-0 flex h-10 items-center justify-between border-t border-border bg-card/40 px-3 text-[12px]" data-list-pager>
+    <div className="shrink-0 flex h-10 items-center justify-between border-t border-border bg-card/40 px-3 text-xs" data-list-pager>
       <span className="text-muted-foreground tabular-nums">Page {page} · {shown} shown</span>
       <div className="flex items-center gap-1">
-        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" disabled={page <= 1} onClick={() => onPage(Math.max(1, page - 1))}>
+        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" disabled={page <= 1} onClick={() => onPage(Math.max(1, page - 1))}>
           <ChevronLeft className="size-3.5" /> Prev
         </Button>
-        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" disabled={!hasMore} onClick={() => onPage(page + 1)}>
+        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" disabled={!hasMore} onClick={() => onPage(page + 1)}>
           Next <ChevronRight className="size-3.5" />
         </Button>
       </div>
@@ -460,17 +460,17 @@ export function ListPager({ page, totalPages, perPage, shown, total, onPage, not
   if (total <= 0) return null;
   const { start, end } = pageRange(page, perPage, shown, total);
   return (
-    <div className="shrink-0 flex h-10 items-center justify-between border-t border-border bg-card/40 px-3 text-[12px]" data-list-pager>
+    <div className="shrink-0 flex h-10 items-center justify-between border-t border-border bg-card/40 px-3 text-xs" data-list-pager>
       <span className="text-muted-foreground tabular-nums">
         {start} - {end} of {total.toLocaleString()}
         {note}
       </span>
       <div className="flex items-center gap-1">
-        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" disabled={page <= 1} onClick={() => onPage(Math.max(1, page - 1))}>
+        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" disabled={page <= 1} onClick={() => onPage(Math.max(1, page - 1))}>
           <ChevronLeft className="size-3.5" /> Prev
         </Button>
         <span className="min-w-12 text-center text-muted-foreground tabular-nums">{page} / {totalPages}</span>
-        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" disabled={page >= totalPages} onClick={() => onPage(Math.min(totalPages, page + 1))}>
+        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" disabled={page >= totalPages} onClick={() => onPage(Math.min(totalPages, page + 1))}>
           Next <ChevronRight className="size-3.5" />
         </Button>
       </div>

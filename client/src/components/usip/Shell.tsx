@@ -717,7 +717,7 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
           ) : (
             <>
               <svg className="size-7 shrink-0" style={{ color: "var(--primary)" }} viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4.09 12.97 12 12l-1 9 8.91-10.97L12 11l1-9z"/></svg>
-              <span className="text-[20px] font-bold tracking-tight">Velocity</span>
+              <span className="text-xl font-bold tracking-tight">Velocity</span>
             </>
           )}
           {/* Closes the phone drawer. Called "Collapse sidebar" and shown on a
@@ -976,7 +976,7 @@ function ProfileMenu({ name, role, onSignOut }: { name: string; role: string; on
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="w-full flex items-center gap-2 px-2 pt-2 mt-1 border-t border-border text-[12px] text-muted-foreground text-left rounded-md hover:bg-muted"
+          className="w-full flex items-center gap-2 px-2 pt-2 mt-1 border-t border-border text-xs text-muted-foreground text-left rounded-md hover:bg-muted"
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label="Your menu: colour theme, dark mode, profile and sign out"
@@ -1095,7 +1095,7 @@ export function StatCard({ label, value, hint, tone, color, icon: Icon, size = "
   return (
     <div
       data-stat-card={size}
-      className={cn("@container rounded-lg border bg-card min-w-0 overflow-hidden", size === "sm" ? "p-3" : "p-4", toneCls, className)}
+      className={cn("@container rounded-xl border bg-card min-w-0 overflow-hidden", size === "sm" ? "p-3" : "p-4", toneCls, className)}
       style={!tinted ? {
         borderLeftWidth: "3px",
         borderLeftStyle: "solid",
@@ -1162,14 +1162,14 @@ export function EmptyNote({ icon: Icon = Sparkles, title, description, actionLab
 }) {
   const accent = useAccentColor();
   const step = actionLabel && (actionHref || onAction);
-  const stepCls = "mt-2.5 inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[12px] font-medium hover:bg-secondary transition-colors";
+  const stepCls = "mt-2.5 inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium hover:bg-secondary transition-colors";
   return (
     <div data-empty-note className={cn("flex flex-col items-center text-center py-6 px-4", className)}>
       <span className="size-8 rounded-full flex items-center justify-center mb-2" style={{ backgroundColor: `${accent}1a`, color: accent }}>
         <Icon className="size-4" />
       </span>
       <p className="text-[13px] font-medium">{title}</p>
-      {description && <p className="text-[12px] text-muted-foreground mt-0.5 max-w-xs">{description}</p>}
+      {description && <p className="text-xs text-muted-foreground mt-0.5 max-w-xs">{description}</p>}
       {step && (actionHref
         ? <Link href={actionHref} className={stepCls} style={{ color: accent, borderColor: `${accent}55` }}>{actionLabel} →</Link>
         : <button type="button" onClick={onAction} className={stepCls} style={{ color: accent, borderColor: `${accent}55` }}>{actionLabel}</button>)}

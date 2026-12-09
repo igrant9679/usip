@@ -76,14 +76,14 @@ export function PrimarySourceCard() {
         <ListOrdered className="size-4 mt-0.5 shrink-0 text-violet-500" />
         <div className="flex-1">
           <h2 className="text-[15px] font-semibold">Primary prospect source</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             The source this workspace tries first when it looks for new people: in Revenue Engine campaigns, Source search and the Search box lookup. The others are fallbacks, tried in order when the primary cannot fill a search. When two sources find the same person, the primary's record is the one kept.
           </p>
         </div>
       </div>
 
       {settings.isLoading ? (
-        <div className="text-[12px] text-muted-foreground flex items-center gap-2"><Loader2 className="size-3.5 animate-spin" /> Loading…</div>
+        <div className="text-xs text-muted-foreground flex items-center gap-2"><Loader2 className="size-3.5 animate-spin" /> Loading…</div>
       ) : (
         <div role="radiogroup" aria-label="Primary prospect source" className="space-y-1.5">
           {/* The primary, then the fallbacks in the order they are tried. */}
@@ -113,7 +113,7 @@ export function PrimarySourceCard() {
                     </span>
                     {why ? <span className="text-[11px] font-normal text-amber-700 dark:text-amber-400">{why}</span> : null}
                   </span>
-                  <span className="block text-[12px] text-muted-foreground">{NOTE[id]}</span>
+                  <span className="block text-xs text-muted-foreground">{NOTE[id]}</span>
                 </span>
               </button>
             );
@@ -122,12 +122,12 @@ export function PrimarySourceCard() {
       )}
 
       {primaryBlocker ? (
-        <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 text-[12px] text-amber-800 dark:text-amber-300" data-primary-source-warning>
+        <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 text-xs text-amber-800 dark:text-amber-300" data-primary-source-warning>
           {labelOf(primary)} is the primary source but cannot run: {primaryBlocker.toLowerCase()}. Searches skip it and go straight to the fallbacks until that is fixed, on its card below.
         </p>
       ) : null}
 
-      <p className="text-[12px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {isAdmin ? "Choosing a source changes the order only. It switches nothing on or off and spends nothing." : "Only workspace admins can change the primary source."}{" "}
         The full order, with your own contacts, places and news, is on <Link href="/are/settings" className="underline underline-offset-2">Revenue Engine settings</Link>.
       </p>

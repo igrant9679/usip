@@ -241,7 +241,7 @@ export function PipelineStageWidget({ data }: { data: any }) {
             />
           </div>
           <span className="font-mono tabular-nums w-14 text-right">{fmtCurrency(s.value)}</span>
-          <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 shrink-0">{s.count}</Badge>
+          <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 shrink-0">{s.count}</Badge>
         </div>
       ))}
       <div className="pt-1 border-t border-border flex justify-between text-muted-foreground">

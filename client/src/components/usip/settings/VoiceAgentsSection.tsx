@@ -73,7 +73,7 @@ function Card({ title, sub, children }: { title: string; sub?: string; children:
     <section className="rounded-xl border border-border/70 bg-card p-5 shadow-sm space-y-4">
       <div>
         <h2 className="text-[15px] font-semibold">{title}</h2>
-        {sub && <p className="mt-0.5 text-[12.5px] text-muted-foreground">{sub}</p>}
+        {sub && <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>}
       </div>
       {children}
     </section>
@@ -124,7 +124,7 @@ export function VoiceAgentsSection() {
             sub="Only for a number registered in xAI's own console. Plivo numbers need none of this: connect them above and pick one on the agent."
           >
             <div className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-md border border-border bg-muted/60 px-3 py-2 text-[12.5px]">
+              <code className="min-w-0 flex-1 truncate rounded-md border border-border bg-muted/60 px-3 py-2 text-xs">
                 {webhookUrl}
               </code>
               <Button
@@ -136,7 +136,7 @@ export function VoiceAgentsSection() {
                 <Copy className="size-3.5" /> Copy
               </Button>
             </div>
-            <p className="text-[12px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Paste the signing secret xAI shows you (once) into the agent's "Webhook signing secret" field —
               it verifies each call and routes it to the right agent. SIP destination:{" "}
               <code className="rounded bg-muted px-1 py-0.5">{"sip:{number}@sip.voice.x.ai;transport=tls"}</code>
@@ -157,8 +157,8 @@ export function VoiceAgentsSection() {
             ) : (agents.data ?? []).length === 0 ? (
               <div className="rounded-lg border border-dashed border-border px-4 py-10 text-center">
                 <AudioLines className="mx-auto size-8 text-muted-foreground/60" />
-                <div className="mt-2 text-[13.5px] font-semibold">No voice agents yet</div>
-                <p className="mx-auto mt-1 max-w-sm text-[12.5px] text-muted-foreground">
+                <div className="mt-2 text-[13px] font-semibold">No voice agents yet</div>
+                <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
                   Create an agent and give it a Plivo number. Outreach agents call the people you approve;
                   any agent answers calls to its number.
                 </p>
@@ -188,15 +188,15 @@ export function VoiceAgentsSection() {
                     <span className="min-w-0 flex-1 truncate">
                       <span className="font-medium">{c.agentName}</span>
                       <span className="text-muted-foreground"> · {formatPhone(c.fromNumber) || "unknown"} → {formatPhone(c.toNumber) || "—"}</span>
-                      {c.testedByUserId ? <span className="ml-1.5 rounded bg-secondary px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">Test</span> : null}
+                      {c.testedByUserId ? <span className="ml-1.5 rounded bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">Test</span> : null}
                     </span>
-                    <span className={cn("shrink-0 text-[12px] font-medium capitalize", CALL_STATUS_TONE[c.status] ?? "text-muted-foreground")}>
+                    <span className={cn("shrink-0 text-xs font-medium capitalize", CALL_STATUS_TONE[c.status] ?? "text-muted-foreground")}>
                       {String(c.status).replace("_", " ")}
                     </span>
-                    <span className="shrink-0 w-14 text-right text-[12px] tabular-nums text-muted-foreground">
+                    <span className="shrink-0 w-14 text-right text-xs tabular-nums text-muted-foreground">
                       {c.durationSec != null ? `${Math.floor(c.durationSec / 60)}:${String(c.durationSec % 60).padStart(2, "0")}` : "—"}
                     </span>
-                    <span className="shrink-0 w-28 text-right text-[11.5px] text-muted-foreground">
+                    <span className="shrink-0 w-28 text-right text-[11px] text-muted-foreground">
                       {c.createdAt ? new Date(c.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}
                     </span>
                   </div>
@@ -308,7 +308,7 @@ function ConnectionCard({
           )}
         </div>
       ) : (
-        <p className="text-[12px] text-muted-foreground">Only workspace admins can change the xAI connection.</p>
+        <p className="text-xs text-muted-foreground">Only workspace admins can change the xAI connection.</p>
       )}
     </Card>
   );
@@ -338,13 +338,13 @@ function AgentRow({ a, canManage, onEdit }: { a: Agent; canManage: boolean; onEd
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate text-[13.5px] font-semibold">{a.name}</span>
-          <span className="rounded-full bg-secondary px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground capitalize">{a.voice}</span>
-          {a.hasWebhookSecret && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">Webhook verified</span>}
+          <span className="truncate text-[13px] font-semibold">{a.name}</span>
+          <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground capitalize">{a.voice}</span>
+          {a.hasWebhookSecret && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">Webhook verified</span>}
           {/* No secret, no calls (security audit 2026-10-04): unsigned webhooks are rejected. */}
-          {!a.hasWebhookSecret && a.phoneNumber && <span title="Calls to this number are rejected until you add the webhook signing secret xAI gave you." className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">No signing secret: calls rejected</span>}
+          {!a.hasWebhookSecret && a.phoneNumber && <span title="Calls to this number are rejected until you add the webhook signing secret xAI gave you." className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">No signing secret: calls rejected</span>}
         </div>
-        <div className="truncate text-[12px] text-muted-foreground">
+        <div className="truncate text-xs text-muted-foreground">
           {isCallback ? `Call-back agent${a.owner?.name ? ` · answers for ${a.owner.name}` : ""}` : "Outreach agent"}
           {numbers.length ? ` · ${formatPhone(numbers[0])}${numbers.length > 1 ? ` + ${numbers.length - 1} more` : ""} (Plivo)` : ""}
           {a.phoneNumber ? ` · ${formatPhone(a.phoneNumber)} (xAI)` : ""}
@@ -357,7 +357,7 @@ function AgentRow({ a, canManage, onEdit }: { a: Agent; canManage: boolean; onEd
         </Button>
       )}
       <TestCallDialog open={testing} agent={a} onClose={() => setTesting(false)} />
-      <label className="flex shrink-0 items-center gap-1.5 text-[12px] text-muted-foreground" title={canManage ? undefined : "You can only manage your own call-back agent"}>
+      <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" title={canManage ? undefined : "You can only manage your own call-back agent"}>
         <Switch
           checked={a.status === "active"}
           disabled={!canManage || update.isPending}
@@ -370,7 +370,7 @@ function AgentRow({ a, canManage, onEdit }: { a: Agent; canManage: boolean; onEd
         disabled={!canManage}
         onClick={onEdit}
         aria-label={`Edit ${a.name}`}
-        className="shrink-0 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+        className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
       >
         <Pencil className="size-4" />
       </button>
@@ -419,7 +419,7 @@ function PlivoCard({ isAdmin }: { isAdmin: boolean }) {
     >
       <div className="flex items-center gap-2 text-[13px]">
         {configured ? (
-          <><ShieldCheck className="size-4 text-emerald-600" /> Connected · Auth ID <code className="text-[12px]">{status.data?.authId}</code></>
+          <><ShieldCheck className="size-4 text-emerald-600" /> Connected · Auth ID <code className="text-xs">{status.data?.authId}</code></>
         ) : (
           <span className="text-muted-foreground">Not connected</span>
         )}
@@ -453,7 +453,7 @@ function PlivoCard({ isAdmin }: { isAdmin: boolean }) {
           </div>
         </>
       ) : (
-        <p className="text-[12px] text-muted-foreground">An admin connects Plivo.</p>
+        <p className="text-xs text-muted-foreground">An admin connects Plivo.</p>
       )}
     </Card>
   );
@@ -510,10 +510,10 @@ function TestCallDialog({ open, agent, onClose }: { open: boolean; agent: Agent;
         <div className="space-y-1.5">
           <Label>Your phone number</Label>
           <Input aria-label="Your phone number" value={number} onChange={(e) => setNumber(e.target.value)} placeholder="+1 571 555 0100" autoFocus />
-          <p className="text-[11.5px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground">
             Only call your own phone: a number that belongs to someone in People, Leads or Contacts is refused. On Plivo's free trial, the number must be verified in Plivo first. Up to 10 test calls a day.
           </p>
-          {paused && <p role="alert" className="text-[11.5px] text-amber-700">AI calls are paused, so test calls are too. Turn them back on in the AI calls card to place one.</p>}
+          {paused && <p role="alert" className="text-[11px] text-amber-700">AI calls are paused, so test calls are too. Turn them back on in the AI calls card to place one.</p>}
         </div>
         {numbers.length > 1 && (
           <div className="space-y-1.5">
@@ -521,7 +521,7 @@ function TestCallDialog({ open, agent, onClose }: { open: boolean; agent: Agent;
             <select aria-label="Call from" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-[13px]">
               {numbers.map((n, i) => <option key={n} value={n}>{formatPhone(n)}{i === 0 ? " (main)" : ""}</option>)}
             </select>
-            <p className="text-[11.5px] text-muted-foreground">Try each number to hear how it shows on your phone.</p>
+            <p className="text-[11px] text-muted-foreground">Try each number to hear how it shows on your phone.</p>
           </div>
         )}
         <div className="space-y-1.5">
@@ -529,7 +529,7 @@ function TestCallDialog({ open, agent, onClose }: { open: boolean; agent: Agent;
           {asPerson ? (
             <div className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-[13px]">
               <span>{asPerson.name}{asPerson.company ? ` · ${asPerson.company}` : ""}</span>
-              <button type="button" className="text-[12px] text-muted-foreground hover:text-foreground" onClick={() => setAsPerson(null)}>Change</button>
+              <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setAsPerson(null)}>Change</button>
             </div>
           ) : (
             <>
@@ -546,7 +546,7 @@ function TestCallDialog({ open, agent, onClose }: { open: boolean; agent: Agent;
               )}
             </>
           )}
-          <p className="text-[11.5px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground">
             The agent uses that person's name, role, company, research and history, so you hear the real reason for calling and questions.
             It still rings your phone, invites your email, and writes nothing to their record.
           </p>
@@ -647,11 +647,11 @@ function CallingCapacityCard({ isAdmin, agents }: { isAdmin: boolean; agents: Ag
               disabled={!isAdmin}
               onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
             />
-            <p className="text-[11.5px] text-muted-foreground">{hint}. Up to {VOICE_LIMIT_CEILINGS[key]}; default {DEFAULT_VOICE_LIMITS[key]}.</p>
+            <p className="text-[11px] text-muted-foreground">{hint}. Up to {VOICE_LIMIT_CEILINGS[key]}; default {DEFAULT_VOICE_LIMITS[key]}.</p>
           </div>
         ))}
       </div>
-      <p className="text-[12px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {outreachNumbers === 0
           ? "No active outreach agent has a number yet."
           : `${outreachNumbers} number${outreachNumbers === 1 ? "" : "s"} on active outreach agents: up to ${outreachNumbers * MAX_CALLS_PER_NUMBER_PER_DAY} calls a day.`}{" "}
@@ -664,10 +664,10 @@ function CallingCapacityCard({ isAdmin, agents }: { isAdmin: boolean; agents: Ag
             {save.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null} Save
           </Button>
           {dirty && <Button size="sm" variant="outline" onClick={() => setDraft({})} disabled={save.isPending}>Cancel</Button>}
-          {invalid && <span className="text-[12px] text-rose-600">Each limit is a whole number from 1 up to its maximum.</span>}
+          {invalid && <span className="text-xs text-rose-600">Each limit is a whole number from 1 up to its maximum.</span>}
         </div>
       ) : (
-        <p className="text-[12px] text-muted-foreground">An admin changes these.</p>
+        <p className="text-xs text-muted-foreground">An admin changes these.</p>
       )}
     </Card>
   );
@@ -844,7 +844,7 @@ function AgentDialog({
             <div className="space-y-1.5">
               <Label>Plivo numbers</Label>
               {!plivo.data?.configured ? (
-                <div className="rounded-md border border-dashed border-border px-3 py-2 text-[12.5px] text-muted-foreground">Connect Plivo above to pick a number.</div>
+                <div className="rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">Connect Plivo above to pick a number.</div>
               ) : (
                 <div className="space-y-2">
                   {f.plivoNumbers.length > 0 && (
@@ -853,9 +853,9 @@ function AgentDialog({
                         <div key={n} className="flex items-center gap-2 px-3 py-1.5 text-[13px]">
                           <span className="min-w-0 flex-1 tabular-nums">{formatPhone(n)}</span>
                           {i === 0 ? (
-                            <span className="rounded-full bg-secondary px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">Main</span>
+                            <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Main</span>
                           ) : (
-                            <button type="button" onClick={() => makeMain(n)} className="text-[12px] text-muted-foreground hover:text-foreground">Make main</button>
+                            <button type="button" onClick={() => makeMain(n)} className="text-xs text-muted-foreground hover:text-foreground">Make main</button>
                           )}
                           <button type="button" onClick={() => removeNumber(n)} aria-label={`Remove ${formatPhone(n)}`} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-rose-600">
                             <X className="size-3.5" />
@@ -877,7 +877,7 @@ function AgentDialog({
                   )}
                 </div>
               )}
-              <p className="text-[11.5px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground">
                 Calls to any of these numbers are answered by this agent. Outreach calls take turns across them: a person called before
                 gets the same number again, otherwise one with their area code, otherwise the least used. Each number places up to{" "}
                 {MAX_CALLS_PER_NUMBER_PER_DAY} calls a day, so add numbers to make more calls. Buy numbers in your Plivo console;
@@ -890,7 +890,7 @@ function AgentDialog({
             <div className="space-y-1.5">
               <Label>xAI phone number <span className="font-normal text-muted-foreground">(optional)</span></Label>
               <Input aria-label="xAI phone number" value={f.phoneNumber} onChange={(e) => set("phoneNumber", e.target.value)} placeholder="+1 555 0100" />
-              <p className="text-[11.5px] text-muted-foreground">Only for a number registered in xAI's console. Leave blank when using Plivo.</p>
+              <p className="text-[11px] text-muted-foreground">Only for a number registered in xAI's console. Leave blank when using Plivo.</p>
             </div>
             <div className="space-y-1.5">
               <Label>Webhook signing secret</Label>
@@ -901,7 +901,7 @@ function AgentDialog({
                 placeholder={agent?.hasWebhookSecret ? "Saved — enter to replace" : "whsec_…"}
                 autoComplete="off"
               />
-              <p className="text-[11.5px] text-muted-foreground">Only with an xAI phone number: shown once by xAI when it is registered. Required for it: calls Velocity cannot verify are rejected.</p>
+              <p className="text-[11px] text-muted-foreground">Only with an xAI phone number: shown once by xAI when it is registered. Required for it: calls Velocity cannot verify are rejected.</p>
             </div>
           </div>
 
@@ -915,7 +915,7 @@ function AgentDialog({
                 placeholder={"How do you run your scholarship applications today?\nWhat takes your team the most time in review season?\nWhat would you change about it if you could?"}
                 className="w-full rounded-md border border-border bg-background px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ring"
               />
-              <p className="text-[11.5px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground">
                 The agent gives a reason for calling that is about them, asks two to four open questions one at a time (working these in when they fit),
                 connects what they say to what you offer, and only then suggests a meeting.
               </p>

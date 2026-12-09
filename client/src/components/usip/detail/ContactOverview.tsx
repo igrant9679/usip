@@ -98,7 +98,7 @@ export function ContactOverview({ contact, account, isLoading, onAccountClick }:
           <Initials name={fullName} />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-[16px] font-semibold text-foreground leading-tight">{fullName}</h2>
+              <h2 className="text-base font-semibold text-foreground leading-tight">{fullName}</h2>
               {contact.isPrimary && (
                 <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-primary/15 text-primary">
                   Primary
@@ -112,7 +112,7 @@ export function ContactOverview({ contact, account, isLoading, onAccountClick }:
               <button
                 type="button"
                 onClick={() => onAccountClick?.(account.id)}
-                className="inline-flex items-center gap-1 text-[12px] text-primary hover:underline mt-0.5"
+                className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-0.5"
               >
                 <Building2 className="size-3" />
                 {account.name}
@@ -135,7 +135,7 @@ export function ContactOverview({ contact, account, isLoading, onAccountClick }:
           {contact.email && (
             <a
               href={`mailto:${contact.email}`}
-              className="flex items-center gap-2 text-[12px] text-foreground/80 hover:text-foreground transition-colors"
+              className="flex items-center gap-2 text-xs text-foreground/80 hover:text-foreground transition-colors"
             >
               <Mail className="size-3.5 text-muted-foreground shrink-0" />
               {contact.email}
@@ -144,7 +144,7 @@ export function ContactOverview({ contact, account, isLoading, onAccountClick }:
           {contact.phone && (
             <a
               href={`tel:${contact.phone}`}
-              className="flex items-center gap-2 text-[12px] text-foreground/80 hover:text-foreground transition-colors"
+              className="flex items-center gap-2 text-xs text-foreground/80 hover:text-foreground transition-colors"
             >
               <Phone className="size-3.5 text-muted-foreground shrink-0" />
               {contact.phone}

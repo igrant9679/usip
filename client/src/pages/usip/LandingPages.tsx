@@ -190,7 +190,7 @@ export default function LandingPages() {
                 className={`w-full text-left rounded-lg px-3 py-2 border transition-colors ${selectedId === p.id ? "border-primary bg-primary/5" : "border-transparent hover:bg-muted"}`}>
                 <div className="flex items-center gap-2">
                   <span className="text-[13px] font-medium truncate flex-1">{p.name}</span>
-                  <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-medium ${p.status === "published" ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground"}`}>{p.status}</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${p.status === "published" ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground"}`}>{p.status}</span>
                 </div>
                 <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-2">
                   <span className="inline-flex items-center gap-0.5"><Eye className="size-3" /> {p.viewCount}</span>
@@ -228,9 +228,9 @@ export default function LandingPages() {
               </div>
 
               {/* Public URL */}
-              <div className="rounded-lg border bg-card p-3 flex items-center gap-2">
+              <div className="rounded-xl border bg-card p-3 flex items-center gap-2">
                 <Globe className="size-4 shrink-0" style={{ color: accent }} />
-                <code className="text-[12px] truncate flex-1">{publicUrl}</code>
+                <code className="text-xs truncate flex-1">{publicUrl}</code>
                 <Button variant="outline" size="sm" className="h-7 gap-1 shrink-0" onClick={() => { navigator.clipboard?.writeText(publicUrl); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
                   {copied ? <><Check className="size-3.5" /> Copied</> : <><Copy className="size-3.5" /> Copy</>}
                 </Button>

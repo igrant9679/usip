@@ -128,22 +128,22 @@ export default function MeetingPickPage() {
                   }
                 >
                   <div className="text-sm font-medium">{fmtLocal(t.iso)}</div>
-                  <div className="text-[11.5px] text-muted-foreground">
+                  <div className="text-[11px] text-muted-foreground">
                     {t.available ? `${fmtHost(t.iso, d.timezone)} for ${d.ownerName}` : "No longer available"}
                   </div>
                 </button>
               ))}
             </div>
-            {error && <div className="rounded-md bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-[12.5px] text-amber-800 dark:text-amber-300">{error}</div>}
+            {error && <div className="rounded-md bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">{error}</div>}
             {chosen ? (
               <Button className="w-full" disabled={confirm.isPending} onClick={() => confirm.mutate({ token, time: chosen })}>
                 {confirm.isPending ? <Loader2 className="size-4 animate-spin mr-1.5" /> : null}
                 Confirm {fmtLocal(chosen)}
               </Button>
             ) : (
-              <p className="text-[12.5px] text-muted-foreground">None of these times are available any more. Reply to {d.ownerName}'s email to find another.</p>
+              <p className="text-xs text-muted-foreground">None of these times are available any more. Reply to {d.ownerName}'s email to find another.</p>
             )}
-            <p className="text-[11.5px] text-muted-foreground text-center">Confirming sends you a calendar invite. None of these work? Reply to the email, or decline below.</p>
+            <p className="text-[11px] text-muted-foreground text-center">Confirming sends you a calendar invite. None of these work? Reply to the email, or decline below.</p>
             {!declining ? (
               <div className="text-center">
                 <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={confirm.isPending || decline.isPending} onClick={() => setDeclining(true)}>
@@ -152,7 +152,7 @@ export default function MeetingPickPage() {
               </div>
             ) : (
               <div className="rounded-lg border p-3 space-y-2">
-                <label htmlFor="m-decline-note" className="text-[12.5px] font-medium">Decline the invitation{d.ownerName ? ` from ${d.ownerName}` : ""}?</label>
+                <label htmlFor="m-decline-note" className="text-xs font-medium">Decline the invitation{d.ownerName ? ` from ${d.ownerName}` : ""}?</label>
                 <Textarea id="m-decline-note" rows={2} maxLength={500} value={declineNote} onChange={(e) => setDeclineNote(e.target.value)} placeholder="Optional: a note for them" />
                 <div className="flex gap-2 justify-end">
                   <Button variant="outline" size="sm" disabled={decline.isPending} onClick={() => setDeclining(false)}>Keep it open</Button>

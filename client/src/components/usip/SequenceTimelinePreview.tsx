@@ -37,41 +37,41 @@ export function SequenceTimelinePreview({ sequenceId, accent, className }: { seq
         <CalendarClock className="size-4" style={{ color: accent }} />
         <h2 className="text-sm font-semibold">Timeline preview</h2>
         <div className="flex-1" />
-        <label className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+        <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           If someone enrols
           <input
             aria-label="Enrolment time for the preview"
             type="datetime-local"
             value={start || (data ? localInput(data.startMs) : "")}
             onChange={(e) => setStart(e.target.value)}
-            className="h-7 rounded-md border bg-background px-1.5 text-[11.5px]"
+            className="h-7 rounded-md border bg-background px-1.5 text-[11px]"
           />
         </label>
-        {start ? <button type="button" className="text-[11.5px] underline" onClick={() => setStart("")}>Now</button> : null}
+        {start ? <button type="button" className="text-[11px] underline" onClick={() => setStart("")}>Now</button> : null}
       </div>
 
       {q.isLoading ? (
         <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-8 rounded bg-muted/50 animate-pulse" />)}</div>
       ) : q.error ? (
-        <p className="text-[12px] text-muted-foreground">Couldn't project the timeline: {q.error.message}</p>
+        <p className="text-xs text-muted-foreground">Couldn't project the timeline: {q.error.message}</p>
       ) : !data || data.entries.length === 0 ? (
-        <p className="text-[12px] text-muted-foreground">Add a step to see when it would go out.</p>
+        <p className="text-xs text-muted-foreground">Add a step to see when it would go out.</p>
       ) : (
         <>
-          <p className="text-[11.5px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground">
             Times in {data.emailZone}
             {data.recipient ? ` (${data.recipient.label}'s zone, from ${data.recipient.source === "stored" ? "their People record" : data.recipient.source === "location" ? "their state or province" : "the sequence"})` : data.zoneSource === "sequence" ? " (the sequence's own zone)" : " (the workspace's zone)"}
             . Emails are drafted {data.sequenceWindow.start}–{data.sequenceWindow.end}{data.sequenceWindow.skipWeekends ? ", weekdays" : ", every day"}; LinkedIn steps and auto-send wait for the workspace window ({data.workspaceWindow}).
           </p>
           {data.outboundPaused ? (
-            <div role="status" className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <div role="status" className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               <PauseCircle className="size-3.5 mt-0.5 shrink-0" />
               Outbound is paused in this workspace: nothing goes out until it is switched off. The dates below are for once it is.
             </div>
           ) : null}
           <ol className="space-y-1.5">
             {data.entries.map((e) => (
-              <li key={e.index} className={cn("rounded-md border px-3 py-2 text-[12.5px]", e.skipped && "opacity-60")}>
+              <li key={e.index} className={cn("rounded-md border px-3 py-2 text-xs", e.skipped && "opacity-60")}>
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <span className="text-[11px] tabular-nums text-muted-foreground w-6">{e.index + 1}.</span>
                   <span className="font-medium">{e.label}</span>

@@ -126,7 +126,7 @@ export default function SegmentRules() {
         </p>
 
         {isAdmin && (
-          <div className="border border-border rounded-lg p-4 bg-card">
+          <div className="border border-border rounded-xl p-4 bg-card">
             <h3 className="text-sm font-medium mb-3 flex items-center gap-2">
               <Plus className="size-4" />
               Add auto-enroll rule

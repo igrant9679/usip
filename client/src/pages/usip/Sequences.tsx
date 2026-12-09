@@ -324,7 +324,7 @@ function StepEditor({ steps, onChange, disabled }: { steps: Step[]; onChange: (s
       {steps.map((step, i) => {
         const isCollapsed = collapsed.has(i);
         return (
-        <div key={i} className="border rounded-md p-3 bg-card space-y-2">
+        <div key={i} className="border rounded-xl p-3 bg-card space-y-2">
           <div className="flex items-center gap-2">
             {/* Whole header (minus the action buttons) toggles minimize.
                 When minimized, a one-line summary (email subject / wait
@@ -762,7 +762,7 @@ function SequenceAbPanel({ sequenceId, steps }: { sequenceId: number; steps: any
         <div className="flex items-center gap-2">
           <Label className="text-xs text-muted-foreground">Email step:</Label>
           <select aria-label="Email step"
-            className="text-sm border rounded px-2 py-1 bg-background"
+            className="text-sm border rounded-md px-2 py-1 bg-background"
             value={selectedStep}
             onChange={(e) => setSelectedStep(Number(e.target.value))}
           >

@@ -15,7 +15,7 @@ export function ScoreDots({ value }: { value: number | null | undefined }) {
 /** A headline figure: the number, what it counts, and an optional line under it. */
 export function StatTile({ value, label, note }: { value: ReactNode; label: string; note?: ReactNode }) {
   return (
-    <div className="rounded-lg border bg-card p-3.5">
+    <div className="rounded-xl border bg-card p-3.5">
       <div className="text-xl font-semibold tabular-nums">{value}</div>
       <div className="text-xs text-muted-foreground">{label}</div>
       {note ? <div className="text-[11px] text-muted-foreground mt-1">{note}</div> : null}
@@ -30,7 +30,7 @@ export function ReportTable({ head, children }: { head: string[]; children: Reac
       <table className="w-full text-xs">
         <thead className="bg-muted/40">
           <tr className="text-left text-muted-foreground">
-            {head.map((h, i) => <th key={i} className="px-3 py-2 font-medium uppercase tracking-wide text-[10.5px] whitespace-nowrap">{h}</th>)}
+            {head.map((h, i) => <th key={i} className="px-3 py-2 font-medium uppercase tracking-wide text-[11px] whitespace-nowrap">{h}</th>)}
           </tr>
         </thead>
         <tbody className="divide-y">{children}</tbody>

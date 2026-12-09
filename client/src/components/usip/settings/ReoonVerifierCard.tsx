@@ -101,14 +101,14 @@ export function ReoonVerifierCard({
       </div>
 
       {status.data?.sharedKeyNote && (
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           The platform's shared key is not available here: {status.data.sharedKeyNote}. Paste this
           workspace's own key, or ask the platform owner to allow the shared one.
         </p>
       )}
 
       {source === "env" && (
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           This workspace is running on the key set in the server environment. Saving a key
           here overrides it for this workspace only.
         </p>
@@ -118,7 +118,7 @@ export function ReoonVerifierCard({
       <div className="flex items-start gap-3 rounded-lg border border-border/70 p-3">
         <div className="flex-1 min-w-0">
           <div className="text-[13px] font-medium">Verify found emails with Reoon</div>
-          <div className="mt-0.5 text-[12px] text-muted-foreground">
+          <div className="mt-0.5 text-xs text-muted-foreground">
             Runs as the <span className="font-medium text-foreground">final step</span> of every email
             lookup. Off: found addresses are kept but stay unverified — they are never marked valid,
             never promoted to the CRM, and never auto-sent.
@@ -131,11 +131,11 @@ export function ReoonVerifierCard({
             disabled={!isAdmin || setEnabled.isPending}
             onChange={(e) => setEnabled.mutate({ enabled: e.target.checked })}
           />
-          <span className="text-[12px]">{verificationEnabled ? "On" : "Off"}</span>
+          <span className="text-xs">{verificationEnabled ? "On" : "Off"}</span>
         </label>
       </div>
 
-      <div className="rounded-lg border border-border/70 bg-muted/40 p-3 text-[12px] text-muted-foreground space-y-1">
+      <div className="rounded-lg border border-border/70 bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
         <p>
           <span className="font-medium text-foreground">This is what turns a name into a sendable address.</span>{" "}
           Velocity scrapes the company site, derives the most likely address patterns from the
@@ -192,7 +192,7 @@ export function ReoonVerifierCard({
           )}
         </div>
       ) : (
-        <p className="text-[12px] text-muted-foreground">Only workspace admins can change the Reoon connection.</p>
+        <p className="text-xs text-muted-foreground">Only workspace admins can change the Reoon connection.</p>
       )}
     </>
   );
@@ -205,7 +205,7 @@ export function ReoonVerifierCard({
         <MailCheck className="size-4 mt-0.5 shrink-0 text-cyan-500" />
         <div>
           <h2 className="text-[15px] font-semibold">Reoon Email Verifier</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Verifies the email addresses Velocity finds. Stored encrypted; generate a key in
             your Reoon account under API.
           </p>

@@ -314,9 +314,9 @@ function QueueAiCallMenu({ selectedIds, tooMany }: { selectedIds: number[]; tooM
       <PopoverContent align="start" className="w-80 p-3 space-y-2.5">
         <div className="text-[13px] font-medium">AI call for {n} {n === 1 ? "person" : "people"}</div>
         {agents.isLoading ? (
-          <div className="text-[12px] text-muted-foreground">Loading agents…</div>
+          <div className="text-xs text-muted-foreground">Loading agents…</div>
         ) : callers.length === 0 ? (
-          <div className="text-[12px] text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             No outreach agent with a Plivo number yet. Set one up in Settings → Voice agents.
           </div>
         ) : (
@@ -327,7 +327,7 @@ function QueueAiCallMenu({ selectedIds, tooMany }: { selectedIds: number[]; tooM
             <textarea aria-label="Notes for the agent" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1500} rows={3}
               placeholder="Notes for the agent (optional), e.g. mention our October webinar"
               className="w-full rounded-md border bg-background px-2 py-1.5 text-[13px] outline-none" />
-            <p className="text-[11.5px] text-muted-foreground">
+            <p className="text-[11px] text-muted-foreground">
               Nothing dials yet: the calls wait on the Calls page for a manager's approval, then dial during each person's calling hours.
             </p>
             <Button size="sm" className="w-full" disabled={!chosen || queue.isPending}

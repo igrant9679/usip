@@ -96,8 +96,8 @@ export default function BookingManagePage() {
                 {d.scheduledAt && <p className="text-sm font-medium mt-1.5">{fmtFull(d.scheduledAt)}</p>}
               </div>
             </div>
-            {notice && <div className="rounded-md bg-emerald-50 dark:bg-emerald-950/30 px-3 py-2 text-[12.5px] text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5"><CheckCircle2 className="size-4" /> {notice}</div>}
-            {error && <div className="rounded-md bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-[12.5px] text-amber-800 dark:text-amber-300">{error}</div>}
+            {notice && <div className="rounded-md bg-emerald-50 dark:bg-emerald-950/30 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5"><CheckCircle2 className="size-4" /> {notice}</div>}
+            {error && <div className="rounded-md bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">{error}</div>}
 
             {mode === "view" && (
               <div className="flex flex-wrap gap-2">
@@ -144,7 +144,7 @@ export default function BookingManagePage() {
 
             {mode === "cancel" && (
               <div className="rounded-lg border p-3 space-y-2">
-                <label htmlFor="bm-reason" className="text-[12.5px] font-medium">Cancel this meeting with {d.hostName}?</label>
+                <label htmlFor="bm-reason" className="text-xs font-medium">Cancel this meeting with {d.hostName}?</label>
                 <Textarea id="bm-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Optional: a note for them" />
                 <div className="flex gap-2 justify-end">
                   <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => setMode("view")}>Keep it</Button>

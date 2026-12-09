@@ -686,7 +686,7 @@ export default function CalendarPage() {
                           />
                           <span className="truncate flex-1">{cal.name}</span>
                           {cal.primary && (
-                            <span className="text-[9px] uppercase tracking-wide opacity-70">primary</span>
+                            <span className="text-[10px] uppercase tracking-wide opacity-70">primary</span>
                           )}
                         </button>
                       ))}

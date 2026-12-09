@@ -55,7 +55,7 @@ function TourButton({ tour, accent }: { tour: TourOffer; accent: string }) {
   };
   return (
     <button type="button" onClick={begin} disabled={busy}
-      className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[12px] font-medium hover:bg-background transition-colors disabled:opacity-60"
+      className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium hover:bg-background transition-colors disabled:opacity-60"
       style={{ borderColor: `${accent}55`, color: accent }}>
       {busy ? <Loader2 className="size-3 animate-spin" /> : <PlayCircle className="size-3" />}
       Show me: {tour.name}{tour.estimatedMinutes ? ` (about ${tour.estimatedMinutes} min)` : ""}
@@ -259,7 +259,7 @@ function MessageRow({ m, index, accent, loading, onConfirm, onDecline, onPick }:
         {m.role === "assistant" && (m.navigations?.length ?? 0) > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {m.navigations!.map((n, j) => (
-              <Link key={j} href={n.href} className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[12px] font-medium hover:bg-background transition-colors" style={{ borderColor: `${accent}55`, color: accent }}>
+              <Link key={j} href={n.href} className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium hover:bg-background transition-colors" style={{ borderColor: `${accent}55`, color: accent }}>
                 {n.label} <ArrowRight className="size-3" />
               </Link>
             ))}
@@ -274,16 +274,16 @@ function MessageRow({ m, index, accent, loading, onConfirm, onDecline, onPick }:
           const state = m.resolved?.[a.nonce];
           return (
             <div key={a.nonce} className="mt-2 rounded-lg border bg-background/70 p-2.5" style={{ borderColor: `${accent}55` }}>
-              <div className="flex items-center gap-1.5 text-[12px] font-medium"><ShieldCheck className="size-3.5" style={{ color: accent }} /> Proposed action</div>
+              <div className="flex items-center gap-1.5 text-xs font-medium"><ShieldCheck className="size-3.5" style={{ color: accent }} /> Proposed action</div>
               <p className="mt-1 text-[13px]">{a.description}</p>
               {state ? (
                 <p className="mt-1.5 text-[11px] text-muted-foreground">{state === "done" ? "Confirmed and run." : "Declined."}</p>
               ) : (
                 <div className="mt-2 flex gap-2">
-                  <Button size="sm" className="h-7 text-[12px]" style={{ backgroundColor: accent }} disabled={loading} onClick={() => onConfirm(index, a)}>
+                  <Button size="sm" className="h-7 text-xs" style={{ backgroundColor: accent }} disabled={loading} onClick={() => onConfirm(index, a)}>
                     {loading ? <Loader2 className="size-3.5 animate-spin" /> : null} Confirm
                   </Button>
-                  <Button size="sm" variant="ghost" className="h-7 text-[12px]" disabled={loading} onClick={() => onDecline(index, a)}><X className="size-3.5" /> Not now</Button>
+                  <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={loading} onClick={() => onDecline(index, a)}><X className="size-3.5" /> Not now</Button>
                 </div>
               )}
             </div>
@@ -294,7 +294,7 @@ function MessageRow({ m, index, accent, loading, onConfirm, onDecline, onPick }:
             {m.question.options.map((opt) => (
               <button key={opt} type="button" disabled={loading || m.answered}
                 onClick={() => onPick(opt)}
-                className="rounded-full border px-2.5 py-1 text-[12px] font-medium hover:bg-background transition-colors disabled:opacity-50"
+                className="rounded-full border px-2.5 py-1 text-xs font-medium hover:bg-background transition-colors disabled:opacity-50"
                 style={{ borderColor: `${accent}66`, color: m.answered ? undefined : accent }}>
                 {opt}
               </button>

@@ -186,7 +186,7 @@ export default function AnalyticsV2() {
                       </div>
                     )}
                     <div className="flex items-center gap-3">
-                      <div className="w-40 shrink-0 flex items-center gap-2 text-[12px]">
+                      <div className="w-40 shrink-0 flex items-center gap-2 text-xs">
                         <Icon className="size-3.5 shrink-0" style={{ color: look.color }} />
                         <span className="truncate">{f.label}</span>
                       </div>
@@ -217,7 +217,7 @@ export default function AnalyticsV2() {
                         </div>
                       )}
                       <div className="flex items-center gap-3">
-                        <div className="w-40 shrink-0 flex items-center gap-2 text-[12px]">
+                        <div className="w-40 shrink-0 flex items-center gap-2 text-xs">
                           <f.icon className="size-3.5 shrink-0" style={{ color: f.color }} />
                           <span className="truncate">{f.label}</span>
                         </div>
@@ -243,7 +243,7 @@ export default function AnalyticsV2() {
                   <EmptyNote icon={Trophy} title="No open deals" description="Each open deal is counted under its stage." actionLabel="Add a deal" actionHref="/pipeline?new=1" className="py-3" />
                 ) : stages.map((s: any) => (
                   <div key={s.stage} className="flex items-center gap-3">
-                    <div className="w-24 shrink-0 text-[12px] capitalize truncate">{String(s.stage).replace(/_/g, " ")}</div>
+                    <div className="w-24 shrink-0 text-xs capitalize truncate">{String(s.stage).replace(/_/g, " ")}</div>
                     <div className="flex-1 h-5 rounded bg-muted/40 overflow-hidden">
                       <div className="h-full rounded" style={{ width: `${Math.max(Math.round((Number(s.value ?? 0) / stageMax) * 100), 4)}%`, backgroundColor: accent }} />
                     </div>
@@ -310,7 +310,7 @@ export default function AnalyticsV2() {
                   <div key={r.userId ?? i} className="flex items-center gap-3 px-3 py-2 border-b border-border/60 last:border-0">
                     <span className={cn("shrink-0 size-6 rounded-full flex items-center justify-center text-[11px] font-semibold", i === 0 ? "text-white" : "bg-secondary text-muted-foreground")} style={i === 0 ? { backgroundColor: accent } : undefined}>{i + 1}</span>
                     <div className="min-w-0 flex-1 text-sm truncate">{r.name ?? `User ${r.userId}`}</div>
-                    <div className="shrink-0 text-[12px] font-semibold tabular-nums" style={{ color: accent }}>{money(r.value)}</div>
+                    <div className="shrink-0 text-xs font-semibold tabular-nums" style={{ color: accent }}>{money(r.value)}</div>
                     <div className="shrink-0 w-10 text-right text-[11px] text-muted-foreground tabular-nums">{r.count}</div>
                   </div>
                 ))}

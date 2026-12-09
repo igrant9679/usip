@@ -38,7 +38,7 @@ export function DetailHeader({
   return (
     <div className="relative shrink-0 border-b border-border bg-card/40 px-5 py-4" data-tour-id={tourId}>
       <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: accent }} />
-      <button type="button" onClick={() => setLocation(back.href)} className="text-[12px] text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-3">
+      <button type="button" onClick={() => setLocation(back.href)} className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-3">
         <ArrowLeft className="size-3.5" /> {back.label}
       </button>
       <div className="flex items-start gap-4">
@@ -101,7 +101,7 @@ export function LifecycleStepper({ stage, hrefs }: { stage: LifecycleStage; href
       {order.map((s, i) => {
         const done = i <= reached;
         const href = hrefs?.[s];
-        const cls = cn("text-[10.5px] font-medium rounded-full px-2 py-0.5 border transition-colors", done ? "text-white border-transparent" : "text-muted-foreground border-border bg-transparent");
+        const cls = cn("text-[11px] font-medium rounded-full px-2 py-0.5 border transition-colors", done ? "text-white border-transparent" : "text-muted-foreground border-border bg-transparent");
         const el = (
           <span key={s} role="listitem" className={cls} style={done ? { backgroundColor: i === reached ? accent : `${accent}99` } : undefined}>
             {labels[s]}

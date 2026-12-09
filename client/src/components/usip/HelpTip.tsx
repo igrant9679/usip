@@ -72,7 +72,7 @@ export function HelpTip({
             </button>
           )}
         </TooltipTrigger>
-        <TooltipContent side={side} className="max-w-[280px] text-[12px] leading-relaxed">
+        <TooltipContent side={side} className="max-w-[280px] text-xs leading-relaxed">
           <p>{entry.body}</p>
           {slug && (
             <Link
@@ -108,7 +108,7 @@ export function HelpHover({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side={side} className="max-w-[260px] text-[12px] leading-relaxed">
+      <TooltipContent side={side} className="max-w-[260px] text-xs leading-relaxed">
         {body}
       </TooltipContent>
     </Tooltip>

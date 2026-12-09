@@ -80,9 +80,9 @@ export function RecordCards<T>({
                 </span>
               )}
               <div className="min-w-0 flex-1">
-                <div className="min-w-0 text-[13.5px] font-medium">{primary(row)}</div>
+                <div className="min-w-0 text-[13px] font-medium">{primary(row)}</div>
                 {fields.length > 0 && (
-                  <dl className="mt-1.5 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1 text-[12px]">
+                  <dl className="mt-1.5 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
                     {fields.map((f) => (
                       <div key={f.key} className="contents">
                         <dt className="text-muted-foreground whitespace-nowrap">{f.label}</dt>

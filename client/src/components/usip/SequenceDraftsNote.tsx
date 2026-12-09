@@ -20,7 +20,7 @@ export function SequenceDraftsNote({ className, sequenceSettings }: { className?
   // On one sequence's page, its own choice wins over the workspace's (F22).
   const own = sequenceSettings === undefined ? null : sequenceAutoSend(sequenceSettings);
   return (
-    <div role="note" className={cn("flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-[12px] text-muted-foreground", className)}>
+    <div role="note" className={cn("flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground", className)}>
       <Mail className="size-3.5 mt-0.5 shrink-0" />
       <span>
         Email steps don't send by themselves. Each one writes a draft that waits in{" "}

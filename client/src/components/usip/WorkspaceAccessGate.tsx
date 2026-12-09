@@ -74,7 +74,7 @@ export function WorkspaceAccessScreen({
   const Icon = problem === "archived" ? Archive : problem === "invite_pending" ? MailQuestion : problem === "create" ? Building2 : UserX;
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-6">
-      <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 shadow-sm space-y-4" role="alert">
+      <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-sm space-y-4" role="alert">
         <div className="flex items-start gap-3">
           <Icon className={problem === "create" ? "size-5 shrink-0 text-primary mt-0.5" : "size-5 shrink-0 text-amber-500 mt-0.5"} aria-hidden="true" />
           <div className="space-y-1">

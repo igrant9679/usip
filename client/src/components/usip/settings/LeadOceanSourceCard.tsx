@@ -47,7 +47,7 @@ type Reported = {
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 text-[11.5px]">
+    <div className="flex items-center justify-between gap-3 text-[11px]">
       <span className="text-muted-foreground">{label}</span>
       <span className="tabular-nums text-right">{value}</span>
     </div>
@@ -138,7 +138,7 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
 
       {configured && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/40 p-2.5">
-          <div className="text-[12.5px]">
+          <div className="text-xs">
             <span className="font-medium">{enabled ? "Enabled" : "Disabled"}</span>
             <span className="text-muted-foreground">
               {enabled
@@ -152,7 +152,7 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
       )}
 
       {source?.circuit.open && (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 text-[12px] text-amber-800 dark:text-amber-300">
+        <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 text-xs text-amber-800 dark:text-amber-300">
           <AlertTriangle className="size-3.5 mt-0.5 shrink-0" />
           <span>Paused after {source.circuit.failures} consecutive failures. Resumes {source.circuit.openUntil ? new Date(source.circuit.openUntil).toLocaleTimeString() : "shortly"}.</span>
         </div>
@@ -162,14 +162,14 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
         <Label>LeadOcean API key</Label>
         <Input aria-label="LeadOcean API key" type="password" value={key} onChange={(e) => setKey(e.target.value)} disabled={!isAdmin} autoComplete="off"
           placeholder={configured ? "Enter a new key to replace the saved one" : "Paste a lo_live_… key with the search and enrich scopes"} />
-        <p className="text-[12px] text-muted-foreground">Create it at app.leadocean.io/keys. It is stored encrypted and is never shown again, here or anywhere.</p>
+        <p className="text-xs text-muted-foreground">Create it at app.leadocean.io/keys. It is stored encrypted and is never shown again, here or anywhere.</p>
       </div>
 
       <div className="space-y-1.5">
         <Label>Email statuses to accept</Label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
           {LEADOCEAN_EMAIL_STATUSES.map((s) => (
-            <label key={s} className="flex items-center gap-2 text-[12.5px]">
+            <label key={s} className="flex items-center gap-2 text-xs">
               <Checkbox aria-label={`Accept ${LEADOCEAN_EMAIL_STATUS_LABELS[s]}`} checked={statuses.includes(s)} disabled={!isAdmin} onCheckedChange={() => toggleStatus(s)} />
               {LEADOCEAN_EMAIL_STATUS_LABELS[s]}
             </label>
@@ -188,7 +188,7 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
           <Label>Fetch phone numbers</Label>
           <div className="flex items-center gap-2 h-9">
             <Switch aria-label="Fetch phone numbers" checked={fetchPhones} disabled={!isAdmin} onCheckedChange={setFetchPhones} />
-            <span className="text-[12.5px]">{fetchPhones ? "On" : "Off"}</span>
+            <span className="text-xs">{fetchPhones ? "On" : "Off"}</span>
           </div>
           <p className="text-[11px] text-muted-foreground">Off asks LeadOcean for the work email alone, with no phone number in the answer.</p>
         </div>
@@ -199,7 +199,7 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
 
       {configured && (config.plan || config.records || windows.length > 0) && (
         <div className="rounded-lg border border-border/70 bg-muted/40 p-3 space-y-1.5">
-          <div className="text-[12px] font-medium">What LeadOcean reports for this key</div>
+          <div className="text-xs font-medium">What LeadOcean reports for this key</div>
           {config.plan && <Fact label="Plan" value={config.plan} />}
           {config.records?.used != null && <Fact label="Records used this period" value={config.records.used.toLocaleString()} />}
           {config.records?.remaining != null && <Fact label="Records left" value={config.records.remaining.toLocaleString()} />}
@@ -215,7 +215,7 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
         </div>
       )}
 
-      <div className="rounded-lg border border-border/70 bg-muted/40 p-3 text-[12px] text-muted-foreground space-y-1">
+      <div className="rounded-lg border border-border/70 bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
         <p><span className="font-medium text-foreground">Every row and every lookup counts.</span> A search row is one record and the lookup for its address another, so a person costs two. Velocity asks LeadOcean first, for free, whether it will apply every filter, and buys nothing if it will not.</p>
         <p><span className="font-medium text-foreground">It never starts on its own.</span> Saving a key adds LeadOcean to no campaign. Tick it on a campaign's Sources tab, or on Source search.</p>
         <p><span className="font-medium text-foreground">States are approximate.</span> LeadOcean filters on the employer's headquarters, so Velocity checks each person's own place afterwards. On a campaign, someone it can show is elsewhere is not looked up, unless that campaign's territory check is off.</p>
@@ -249,7 +249,7 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
           )}
         </div>
       ) : (
-        <p className="text-[12px] text-muted-foreground">Only workspace admins can change the LeadOcean connection.</p>
+        <p className="text-xs text-muted-foreground">Only workspace admins can change the LeadOcean connection.</p>
       )}
     </>
   );
@@ -261,7 +261,7 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
         <Waves className="size-4 mt-0.5 shrink-0 text-sky-600" />
         <div>
           <h2 className="text-[15px] font-semibold">LeadOcean</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">People search with verified work emails, on this workspace's own LeadOcean account. Stored encrypted.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">People search with verified work emails, on this workspace's own LeadOcean account. Stored encrypted.</p>
         </div>
       </div>
       {body}

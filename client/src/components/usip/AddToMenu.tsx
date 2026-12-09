@@ -179,14 +179,14 @@ export function AddToMenu({ prospectIds = [], contactIds = [], leadIds = [], tri
   // The review: what Confirm will do, in words, before it does it.
   const review = picked && (
     <div className="p-2.5 border-t space-y-2">
-      <p className="text-[12.5px]">
+      <p className="text-xs">
         Add {who} to the {picked.kind} <span className="font-medium">"{picked.name}"</span>
         {picked.kind === "campaign" ? " — the engine enriches them and writes their emails." : " — each step sends the same message to everyone."}
-        {picked.kind === "campaign" && n > PUSH_BATCH ? <span className="block text-[11.5px] text-muted-foreground mt-0.5">They go in {PUSH_BATCH} at a time.</span> : null}
-        {picked.status && picked.status !== "active" ? <span className="block text-[11.5px] text-amber-700 mt-0.5">It is {picked.status}: nothing is sent until it is active.</span> : null}
+        {picked.kind === "campaign" && n > PUSH_BATCH ? <span className="block text-[11px] text-muted-foreground mt-0.5">They go in {PUSH_BATCH} at a time.</span> : null}
+        {picked.status && picked.status !== "active" ? <span className="block text-[11px] text-amber-700 mt-0.5">It is {picked.status}: nothing is sent until it is active.</span> : null}
       </p>
       {dncFlagged && (
-        <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <p className="font-medium">
             {dnc!.people === 1 ? "1 of them works" : `${dnc!.people} of them work`} at a company flagged "Financial distress: do not contact now":{" "}
             {dnc!.companies.slice(0, 3).map((c) => c.name).join(", ")}{dnc!.companies.length > 3 ? ` and ${dnc!.companies.length - 3} more` : ""}.
@@ -230,7 +230,7 @@ export function AddToMenu({ prospectIds = [], contactIds = [], leadIds = [], tri
               <Bot className="size-4 mt-0.5 shrink-0 text-violet-600" />
               <span className="flex-1 min-w-0">
                 <span className="block text-[13px] font-medium">Best-fit campaign ✦</span>
-                <span className="block text-[11.5px] text-muted-foreground">{bestFitTooMany ? `Scores up to ${PUSH_BATCH} people at a time; pick a campaign below instead` : "The engine scores every active campaign and shows its pick"}</span>
+                <span className="block text-[11px] text-muted-foreground">{bestFitTooMany ? `Scores up to ${PUSH_BATCH} people at a time; pick a campaign below instead` : "The engine scores every active campaign and shows its pick"}</span>
               </span>
               <ChevronRight className="size-3.5 mt-1 text-muted-foreground" />
             </button>
@@ -238,7 +238,7 @@ export function AddToMenu({ prospectIds = [], contactIds = [], leadIds = [], tri
               <Bot className="size-4 mt-0.5 shrink-0 text-violet-600" />
               <span className="flex-1 min-w-0">
                 <span className="block text-[13px] font-medium">Campaign</span>
-                <span className="block text-[11.5px] text-muted-foreground">The engine writes every email for each person</span>
+                <span className="block text-[11px] text-muted-foreground">The engine writes every email for each person</span>
               </span>
               <ChevronRight className="size-3.5 mt-1 text-muted-foreground" />
             </button>
@@ -246,7 +246,7 @@ export function AddToMenu({ prospectIds = [], contactIds = [], leadIds = [], tri
               <Activity className="size-4 mt-0.5 shrink-0 text-sky-600" />
               <span className="flex-1 min-w-0">
                 <span className="block text-[13px] font-medium">Sequence</span>
-                <span className="block text-[11.5px] text-muted-foreground">One fixed message per step, the same to everyone</span>
+                <span className="block text-[11px] text-muted-foreground">One fixed message per step, the same to everyone</span>
               </span>
               <ChevronRight className="size-3.5 mt-1 text-muted-foreground" />
             </button>
@@ -255,7 +255,7 @@ export function AddToMenu({ prospectIds = [], contactIds = [], leadIds = [], tri
                 <ListChecks className="size-4 mt-0.5 shrink-0 text-muted-foreground" />
                 <span className="flex-1 min-w-0">
                   <span className="block text-[13px] font-medium">List</span>
-                  <span className="block text-[11.5px] text-muted-foreground">Bookmark them — no outreach</span>
+                  <span className="block text-[11px] text-muted-foreground">Bookmark them — no outreach</span>
                 </span>
                 <ChevronRight className="size-3.5 mt-1 text-muted-foreground" />
               </button>
@@ -278,7 +278,7 @@ export function AddToMenu({ prospectIds = [], contactIds = [], leadIds = [], tri
                     <span className="font-medium truncate flex-1">{p.name}</span>
                     {p.campaignId != null ? <span className="text-[10px] font-semibold text-violet-700 dark:text-violet-300">{p.fit}/100</span> : <span className="text-[10px] text-muted-foreground">no fit</span>}
                   </div>
-                  <div className="text-[11.5px] text-muted-foreground">
+                  <div className="text-[11px] text-muted-foreground">
                     {p.campaignId != null ? <><span className="text-foreground/90">→ {p.campaignName}</span>{p.reasoning ? ` — ${p.reasoning}` : ""}</> : p.skipReason}
                   </div>
                 </div>

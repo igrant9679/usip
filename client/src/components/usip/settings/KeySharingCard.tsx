@@ -94,7 +94,7 @@ export function KeySharingCard({ kinds }: { kinds?: ShareableKind[] }) {
         <div className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary"><Share2 className="size-4" /></div>
         <div className="min-w-0">
           <h3 className="text-sm font-semibold">Share keys with other workspaces</h3>
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Tick a workspace to let it use {here}'s key. It is a live link, not a copy: the other workspace never sees the
             key, a change to the key here applies there too, and unticking stops its use at once. A workspace's own key
             always comes first. Only admins of both workspaces can share.
@@ -103,9 +103,9 @@ export function KeySharingCard({ kinds }: { kinds?: ShareableKind[] }) {
       </div>
 
       {overview.isLoading ? (
-        <p className="flex items-center gap-2 text-[12px] text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Loading keys</p>
+        <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Loading keys</p>
       ) : overview.error ? (
-        <p className="text-[12px] text-destructive">Could not load key sharing: {overview.error.message}</p>
+        <p className="text-xs text-destructive">Could not load key sharing: {overview.error.message}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-[13px]">
@@ -124,7 +124,7 @@ export function KeySharingCard({ kinds }: { kinds?: ShareableKind[] }) {
                 return (
                   <tr key={k.kind} className="border-b last:border-0 align-middle">
                     <td className="py-2 pr-3 font-medium whitespace-nowrap">{k.label}</td>
-                    <td className="py-2 pr-3 text-[12px] text-muted-foreground">
+                    <td className="py-2 pr-3 text-xs text-muted-foreground">
                       {k.hasOwnKey ? (
                         <span className="text-foreground">Own key</span>
                       ) : borrowing ? (
@@ -179,17 +179,17 @@ export function KeySharingCard({ kinds }: { kinds?: ShareableKind[] }) {
             </tbody>
           </table>
           {others.length === 0 && (
-            <p className="pt-2 text-[12px] text-muted-foreground">
+            <p className="pt-2 text-xs text-muted-foreground">
               You are not an admin of any other workspace, so there is nowhere to share a key yet.
             </p>
           )}
           {!canManage && (
-            <p className="pt-2 text-[12px] text-muted-foreground">
+            <p className="pt-2 text-xs text-muted-foreground">
               Your account has the Manage API keys permission switched off, so these are read-only.
             </p>
           )}
           {keys.some((k) => !k.hasOwnKey && k.sharedWith.length > 0) && (
-            <p className="pt-2 text-[12px] text-muted-foreground">
+            <p className="pt-2 text-xs text-muted-foreground">
               A ticked key with no key set here lends nothing until a key is entered again.
             </p>
           )}

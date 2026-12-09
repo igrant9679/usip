@@ -897,7 +897,7 @@ export default function ARECampaigns() {
           {/* ── Step 4: Review + Launch ──────────────────────────────── */}
           {step === 4 && (
             <div className="space-y-3 py-2 text-sm">
-              <div className="rounded-md border bg-card p-3 space-y-2">
+              <div className="rounded-xl border bg-card p-3 space-y-2">
                 <div className="flex items-center gap-2 font-semibold">
                   <Rocket className="size-4 text-primary" />
                   {form.name || <span className="text-muted-foreground italic">Untitled</span>}

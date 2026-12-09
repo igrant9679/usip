@@ -44,7 +44,7 @@ export function MfaRequiredGate() {
   return (
     <>
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-sm p-6">
-        <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 shadow-lg space-y-4">
+        <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
           <div className="flex items-start gap-3">
             <ShieldAlert className="size-5 shrink-0 text-amber-500 mt-0.5" />
             <div className="space-y-1">

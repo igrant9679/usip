@@ -54,7 +54,7 @@ export function StepTemplatePicker({ step, blocked, onPick }: {
         )}
       </div>
       {pending && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[12px] text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
           <span className="min-w-0 flex-1">
             {step.emailMode === "dynamic"
               ? `This step is written by AI when it sends. Using "${pending.name}" sends the template instead.`

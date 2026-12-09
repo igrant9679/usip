@@ -61,7 +61,7 @@ export default function Audit() {
           {/* Entity type filter */}
           <label className="text-xs text-muted-foreground">Entity:</label>
           <select aria-label="Entity"
-            className="text-sm border rounded h-9 px-2 bg-background"
+            className="text-sm border rounded-md h-9 px-2 bg-background"
             value={entityType}
             onChange={(e) => setEntityType(e.target.value)}
           >
@@ -77,7 +77,7 @@ export default function Audit() {
             Member:
           </label>
           <select aria-label="Member"
-            className="text-sm border rounded h-9 px-2 bg-background"
+            className="text-sm border rounded-md h-9 px-2 bg-background"
             value={actorUserId ?? ""}
             onChange={(e) => setActorUserId(e.target.value ? Number(e.target.value) : undefined)}
           >

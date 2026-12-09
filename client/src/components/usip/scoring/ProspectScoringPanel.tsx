@@ -18,7 +18,7 @@ import { toast } from "sonner";
 function Bar({ label, value, weight }: { label: string; value: number | null; weight: string }) {
   return (
     <div className="flex items-center gap-2 text-[11px]">
-      <span className="w-28 shrink-0 text-muted-foreground">{label}<span className="ml-1 text-[9px] opacity-60">{weight}</span></span>
+      <span className="w-28 shrink-0 text-muted-foreground">{label}<span className="ml-1 text-[10px] opacity-60">{weight}</span></span>
       <div className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
         <div className="h-full rounded-full bg-primary/70" style={{ width: `${value == null ? 0 : Math.min(100, Math.max(0, value))}%` }} />
       </div>

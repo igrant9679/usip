@@ -70,7 +70,7 @@ export default function InboxWorkspace() {
                   {...tabProps(tab === t.key)}
                   key={t.key}
                   onClick={() => go(t.key)}
-                  className={cn("h-7 rounded-md px-2.5 text-[12.5px] font-medium inline-flex items-center gap-1.5", tab === t.key ? "text-white" : "text-muted-foreground hover:text-foreground hover:bg-muted/60")}
+                  className={cn("h-7 rounded-md px-2.5 text-xs font-medium inline-flex items-center gap-1.5", tab === t.key ? "text-white" : "text-muted-foreground hover:text-foreground hover:bg-muted/60")}
                   style={tab === t.key ? { backgroundColor: accent } : undefined}
                 >
                   {t.label}
@@ -82,10 +82,10 @@ export default function InboxWorkspace() {
             </div>
           }
         >
-          <Link href="/v2/emails?status=awaiting&source=sequence" className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" title="Drafts waiting for review">
+          <Link href="/v2/emails?status=awaiting&source=sequence" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" title="Drafts waiting for review">
             <FileText className="size-3.5" /> Drafts
           </Link>
-          <Link href="/v2/settings/connected-accounts" className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" title="Connect a mailbox or LinkedIn">
+          <Link href="/v2/settings/connected-accounts" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" title="Connect a mailbox or LinkedIn">
             <Plug className="size-3.5" /> Accounts
           </Link>
         </ListPageHeader>
@@ -102,7 +102,7 @@ export default function InboxWorkspace() {
                 <div role="radiogroup" aria-label="Social view" className="inline-flex rounded-md border bg-card p-0.5">
                   {(["replies", "chats"] as const).map((v) => (
                     <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => go("social", v)}
-                      className={cn("h-6 px-2.5 rounded text-[12px] font-medium", view === v ? "text-white" : "text-muted-foreground hover:text-foreground")}
+                      className={cn("h-6 px-2.5 rounded text-xs font-medium", view === v ? "text-white" : "text-muted-foreground hover:text-foreground")}
                       style={view === v ? { backgroundColor: accent } : undefined}>
                       {v === "replies" ? "Replies to our outreach" : "All chats"}
                     </button>

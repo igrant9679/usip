@@ -102,7 +102,7 @@ export function LinkedInActionsPanel({
       </div>
 
       {/* Send Connection Request */}
-      <div className="rounded-md border bg-card p-3 space-y-2">
+      <div className="rounded-xl border bg-card p-3 space-y-2">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <UserPlus className="size-4 text-[#0A66C2]" />
           Send Connection Request
@@ -135,7 +135,7 @@ export function LinkedInActionsPanel({
       </div>
 
       {/* Send Direct Message */}
-      <div className="rounded-md border bg-card p-3 space-y-2">
+      <div className="rounded-xl border bg-card p-3 space-y-2">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <MessageSquare className="size-4 text-[#0A66C2]" />
           Send Direct Message

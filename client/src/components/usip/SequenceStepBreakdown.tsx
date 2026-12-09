@@ -43,16 +43,16 @@ export function SequenceStepBreakdown({ sequenceId, accent }: { sequenceId: numb
           <p className="text-[11px] text-muted-foreground">All time. Replies here are genuine replies to that step's emails.</p>
         </div>
         {query.isError ? (
-          <p className="px-3 pb-3 text-[12px] text-amber-800 dark:text-amber-300">
+          <p className="px-3 pb-3 text-xs text-amber-800 dark:text-amber-300">
             The per-step numbers could not be read, so none are shown.{query.error?.message ? ` ${query.error.message}` : ""}
           </p>
         ) : rows === null ? (
-          <p className="px-3 pb-3 text-[12px] text-muted-foreground">Reading the steps…</p>
+          <p className="px-3 pb-3 text-xs text-muted-foreground">Reading the steps…</p>
         ) : rows.length === 0 ? (
-          <p className="px-3 pb-3 text-[12px] text-muted-foreground">This sequence has no steps yet.</p>
+          <p className="px-3 pb-3 text-xs text-muted-foreground">This sequence has no steps yet.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+            <table className="w-full text-xs">
               <thead>
                 <tr className="border-y text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                   <th className="px-3 py-2 font-medium">Step</th>

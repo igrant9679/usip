@@ -851,7 +851,7 @@ function TimelineTab({ proposal, milestones, onRefetch }: { proposal: any; miles
       ) : (
         <>
           {/* Visual timeline (read-only) — provides the at-a-glance view. */}
-          <div className="rounded-lg border border-border bg-card/40 p-5 mb-2">
+          <div className="rounded-xl border border-border bg-card/40 p-5 mb-2">
             <ProposalTimeline milestones={milestones as never} />
           </div>
           {/* Editable milestone list below */}

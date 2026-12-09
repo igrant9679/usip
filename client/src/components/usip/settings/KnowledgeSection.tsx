@@ -23,7 +23,7 @@ function Card({ title, sub, children }: { title: string; sub?: string; children:
     <section className="rounded-xl border border-border/70 bg-card p-5 shadow-sm space-y-4">
       <div>
         <h2 className="text-[15px] font-semibold">{title}</h2>
-        {sub && <p className="mt-0.5 text-[12.5px] text-muted-foreground">{sub}</p>}
+        {sub && <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>}
       </div>
       {children}
     </section>
@@ -125,7 +125,7 @@ export function KnowledgeSection() {
                     {uploading > 0 ? <Loader2 className="size-3.5 animate-spin mr-1" /> : null} Choose files
                   </Button>
                   <input ref={fileRef} type="file" multiple accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" className="hidden" onChange={(e) => void onFiles(e.target.files)} />
-                  <div className="text-[11.5px] text-muted-foreground">PDF, .txt or .md, up to 20 MB each, {data?.limits.maxDocuments ?? 100} documents in all.</div>
+                  <div className="text-[11px] text-muted-foreground">PDF, .txt or .md, up to 20 MB each, {data?.limits.maxDocuments ?? 100} documents in all.</div>
                 </div>
                 <div className="flex gap-2">
                   <Input aria-label="Page URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://yourcompany.com/pricing" />
@@ -140,7 +140,7 @@ export function KnowledgeSection() {
             {list.isLoading ? (
               <div className="h-20 animate-pulse rounded-lg bg-muted/60" />
             ) : docs.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-[12.5px] text-muted-foreground">
+              <div className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
                 No documents yet.{isAdmin ? "" : " An admin adds them."}
               </div>
             ) : (
@@ -149,8 +149,8 @@ export function KnowledgeSection() {
                   <div key={d.id} className="flex items-center gap-3 px-3.5 py-3">
                     {d.sourceType === "url" ? <Globe className="size-4 shrink-0 text-muted-foreground" /> : <FileText className="size-4 shrink-0 text-muted-foreground" />}
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[13.5px] font-medium" title={d.sourceUrl ?? d.title}>{d.title}</div>
-                      <div className={cn("truncate text-[12px]", d.status === "failed" ? "text-rose-600" : "text-muted-foreground")}>
+                      <div className="truncate text-[13px] font-medium" title={d.sourceUrl ?? d.title}>{d.title}</div>
+                      <div className={cn("truncate text-xs", d.status === "failed" ? "text-rose-600" : "text-muted-foreground")}>
                         {d.status === "processing" && <><Loader2 className="mr-1 inline size-3 animate-spin" />Reading…</>}
                         {d.status === "failed" && (d.error ?? "Could not be read")}
                         {d.status === "ready" && [
@@ -165,17 +165,17 @@ export function KnowledgeSection() {
                       <>
                         {d.sourceType === "url" && (
                           <button type="button" aria-label={`Read ${d.title} again`} title="Read the page again"
-                            className="shrink-0 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                            className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                             onClick={() => reread.mutate({ id: d.id })}>
                             <RefreshCw className="size-4" />
                           </button>
                         )}
-                        <label className="flex shrink-0 items-center gap-1.5 text-[12px] text-muted-foreground" title="Off: kept, but no AI uses it">
+                        <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" title="Off: kept, but no AI uses it">
                           <Switch checked={!!d.enabled} disabled={update.isPending} onCheckedChange={(v) => update.mutate({ id: d.id, enabled: v })} />
                           {d.enabled ? "In use" : "Off"}
                         </label>
                         <button type="button" aria-label={`Delete ${d.title}`}
-                          className="shrink-0 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-rose-600"
+                          className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-rose-600"
                           onClick={() => confirmAction({ title: `Delete ${d.title}?`, description: "The AI stops using it. The original file is not kept, so upload it again to restore it.", confirmLabel: "Delete" }, () => remove.mutate({ id: d.id }))}>
                           <Trash2 className="size-4" />
                         </button>
@@ -210,7 +210,7 @@ export function KnowledgeSection() {
                   </Button>
                 </>
               )}
-              <span className="text-[11.5px] text-muted-foreground">
+              <span className="text-[11px] text-muted-foreground">
                 {summaryText.length}/{data?.limits.summaryMaxChars ?? 2500}
                 {data?.summaryUpdatedAt ? ` · updated ${new Date(data.summaryUpdatedAt).toLocaleString()}` : ""}
               </span>
@@ -225,13 +225,13 @@ export function KnowledgeSection() {
             {asked && (
               search.isLoading ? <div className="h-16 animate-pulse rounded-lg bg-muted/60" /> :
               (search.data?.passages ?? []).length === 0 ? (
-                <p className="text-[12.5px] text-muted-foreground">Nothing in the documents matches. The AI would say the team will follow up.</p>
+                <p className="text-xs text-muted-foreground">Nothing in the documents matches. The AI would say the team will follow up.</p>
               ) : (
                 <div className="space-y-2">
                   {(search.data?.passages ?? []).map((p, i) => (
                     <div key={i} className="rounded-md border border-border/70 bg-muted/30 px-3 py-2">
-                      <div className="text-[11.5px] font-medium text-muted-foreground">{p.title}{p.page ? `, page ${p.page}` : ""}</div>
-                      <div className="mt-0.5 whitespace-pre-wrap text-[12.5px]">{p.content}</div>
+                      <div className="text-[11px] font-medium text-muted-foreground">{p.title}{p.page ? `, page ${p.page}` : ""}</div>
+                      <div className="mt-0.5 whitespace-pre-wrap text-xs">{p.content}</div>
                     </div>
                   ))}
                 </div>

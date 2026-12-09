@@ -29,7 +29,7 @@ export function NetNewPanel() {
   return (
     <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6" data-net-new>
       <div className="max-w-7xl mx-auto space-y-6">
-        <p className="text-[12.5px] text-muted-foreground" data-net-new-purpose>
+        <p className="text-xs text-muted-foreground" data-net-new-purpose>
           People in your prospect sources who are not in this workspace yet. Looking is free where a source allows it; nothing is bought until you save, and a save that spends asks first. Everyone you already have is on the Saved tab.
         </p>
 
@@ -40,14 +40,14 @@ export function NetNewPanel() {
           <summary className="flex cursor-pointer list-none items-start gap-2.5 p-4">
             <Radar className="size-4 mt-0.5 shrink-0 text-violet-500" aria-hidden="true" />
             <span className="flex-1">
-              <span className="block text-[14px] font-semibold">More ways to search: web discovery and LinkedIn search</span>
-              <span className="mt-0.5 block text-[12.5px] text-muted-foreground">
+              <span className="block text-sm font-semibold">More ways to search: web discovery and LinkedIn search</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
                 A discovery run asks the web sources at once and scores what they agree on; LinkedIn search uses your own connected account. Finds that need a look wait in Needs Review at the foot of this section.
                 {needsReview > 0 ? ` ${needsReview} waiting now.` : ""}
               </span>
             </span>
-            <span className="text-[12px] text-muted-foreground group-open:hidden">Show</span>
-            <span className="hidden text-[12px] text-muted-foreground group-open:inline">Hide</span>
+            <span className="text-xs text-muted-foreground group-open:hidden">Show</span>
+            <span className="hidden text-xs text-muted-foreground group-open:inline">Hide</span>
           </summary>
           <div className="border-t border-border/60 p-4">
             <FindProspectsPanel />

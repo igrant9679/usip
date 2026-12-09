@@ -120,14 +120,14 @@ function CanvasNode({ data, type, selected }: NodeProps) {
         </span>
         {modeBadge && (
           <span
-            className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded"
+            className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded"
             style={{ backgroundColor: modeBadge.color + "22", color: modeBadge.color }}
           >
             {modeBadge.label}
           </span>
         )}
         {notRun && (
-          <span className="ml-auto text-[9px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900" title="Not available yet: the engine skips this node">
+          <span className="ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900" title="Not available yet: the engine skips this node">
             NOT RUN
           </span>
         )}
@@ -589,7 +589,7 @@ function CanvasInner({
 
         {/* What on this canvas will not run as drawn (O21) — said, not hidden. */}
         {notRunNotes.length > 0 && (
-          <div role="note" className="absolute left-3 right-3 bottom-3 md:right-auto md:max-w-md z-[5] rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] text-amber-900 shadow-sm dark:border-amber-900/50 dark:bg-amber-950/60 dark:text-amber-200">
+          <div role="note" className="absolute left-3 right-3 bottom-3 md:right-auto md:max-w-md z-[5] rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm dark:border-amber-900/50 dark:bg-amber-950/60 dark:text-amber-200">
             <div className="font-semibold flex items-center gap-1.5"><AlertTriangle className="size-3.5" /> Not everything here runs yet</div>
             <ul className="mt-1 list-disc pl-4 space-y-0.5">{notRunNotes.map((n) => <li key={n}>{n}</li>)}</ul>
           </div>

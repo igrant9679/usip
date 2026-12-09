@@ -71,7 +71,7 @@ export function WorkspaceSwitchList({
           </button>
         ))}
         {searchable && shown.length === 0 && (
-          <p className="px-2 py-3 text-center text-[12px] text-muted-foreground">No workspace matches “{query}”</p>
+          <p className="px-2 py-3 text-center text-xs text-muted-foreground">No workspace matches “{query}”</p>
         )}
       </div>
     </>

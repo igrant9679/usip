@@ -72,7 +72,7 @@ export function MoneyFlow({ flow }: { flow: Flow }) {
         })}
         {columns.map((col, ci) => (
           <g key={col.title}>
-            <text x={x(ci) + COL_W / 2} y={16} textAnchor="middle" className="fill-muted-foreground text-[12px] font-medium">{col.title}</text>
+            <text x={x(ci) + COL_W / 2} y={16} textAnchor="middle" className="fill-muted-foreground text-xs font-medium">{col.title}</text>
             {col.nodes.map((n, ni) => {
               const lines = wrap(n.label);
               return (
@@ -80,10 +80,10 @@ export function MoneyFlow({ flow }: { flow: Flow }) {
                   <title>{[n.label, n.sub].filter(Boolean).join(" — ")}</title>
                   <rect x={x(ci)} y={y(ci, ni)} width={COL_W} height={NODE_H} rx={8} className={col.tone} strokeWidth={1} />
                   {lines.map((l, li) => (
-                    <text key={li} x={x(ci) + 10} y={y(ci, ni) + (n.sub ? 15 : lines.length === 1 ? 27 : 19) + li * 13} className="fill-foreground text-[11.5px]">{l}</text>
+                    <text key={li} x={x(ci) + 10} y={y(ci, ni) + (n.sub ? 15 : lines.length === 1 ? 27 : 19) + li * 13} className="fill-foreground text-[11px]">{l}</text>
                   ))}
                   {n.sub && lines.length < 2 && (
-                    <text x={x(ci) + 10} y={y(ci, ni) + 33} className="fill-muted-foreground text-[10.5px]">{wrap(n.sub, 40)[0]}</text>
+                    <text x={x(ci) + 10} y={y(ci, ni) + 33} className="fill-muted-foreground text-[11px]">{wrap(n.sub, 40)[0]}</text>
                   )}
                 </g>
               );

@@ -161,7 +161,7 @@ function GmailFrame({ subject, bodyHtml, sender, persona }: {
       </div>
       {/* Subject */}
       <div className="px-5 pt-4 pb-1 flex items-start gap-2">
-        <h2 className="text-[20px] leading-7 font-normal flex-1 min-w-0 break-words">{subject || "(no subject)"}</h2>
+        <h2 className="text-xl leading-7 font-normal flex-1 min-w-0 break-words">{subject || "(no subject)"}</h2>
         <span className="text-[11px] px-2 py-0.5 rounded bg-[#f1f3f4] text-[#5f6368] shrink-0 mt-1">Inbox</span>
       </div>
       {/* Sender row */}
@@ -212,7 +212,7 @@ function OutlookFrame({ subject, bodyHtml, sender, persona }: {
     <div className="rounded-lg border border-[#e1dfdd] bg-white text-[#242424] overflow-hidden" style={{ fontFamily: '"Segoe UI", system-ui, sans-serif' }}>
       {/* Subject */}
       <div className="px-5 pt-4 pb-2 border-b border-[#f3f2f1]">
-        <h2 className="text-[18px] leading-6 font-semibold break-words">{subject || "(no subject)"}</h2>
+        <h2 className="text-lg leading-6 font-semibold break-words">{subject || "(no subject)"}</h2>
       </div>
       {/* Sender block + toolbar */}
       <div className="px-5 py-3 flex items-start gap-3">
@@ -248,7 +248,7 @@ function PhoneShell({ children }: { children: ReactNode }) {
       <div className="rounded-[2rem] border-[6px] border-[#1c1c1e] bg-white overflow-hidden shadow-lg">
         {/* iOS status bar */}
         <div className="flex items-center justify-between px-5 pt-2 pb-1 bg-white text-[#1c1c1e]">
-          <span className="text-[12px] font-semibold tracking-tight">9:41</span>
+          <span className="text-xs font-semibold tracking-tight">9:41</span>
           <span className="flex items-center gap-1">
             <Wifi className="size-3.5" />
             <BatteryFull className="size-4" />
@@ -279,7 +279,7 @@ function GmailMobileFrame({ subject, bodyHtml, sender, persona }: {
         </div>
         {/* Subject + star */}
         <div className="px-4 pt-1 pb-2 flex items-start gap-2">
-          <h2 className="text-[19px] leading-6 font-normal flex-1 min-w-0 break-words">{subject || "(no subject)"}</h2>
+          <h2 className="text-lg leading-6 font-normal flex-1 min-w-0 break-words">{subject || "(no subject)"}</h2>
           <Star className="size-5 text-[#444746] shrink-0 mt-0.5" />
         </div>
         {/* Sender row */}
@@ -303,7 +303,7 @@ function GmailMobileFrame({ subject, bodyHtml, sender, persona }: {
             the phone width — matching how mobile mail apps fit desktop
             emails. */}
         <div
-          className="px-4 pb-3 text-[14px] leading-[1.45] [&_a]:text-[#1a73e8] [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_table]:w-full [&_table]:table-fixed [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
+          className="px-4 pb-3 text-sm leading-[1.45] [&_a]:text-[#1a73e8] [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_table]:w-full [&_table]:table-fixed [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
           dangerouslySetInnerHTML={{ __html: bodyHtml }}
         />
         {/* Bottom action pills — Gmail app style */}
@@ -313,7 +313,7 @@ function GmailMobileFrame({ subject, bodyHtml, sender, persona }: {
             { icon: ReplyAll, label: "Reply all" },
             { icon: Forward, label: "Forward" },
           ].map(({ icon: Icon, label }) => (
-            <button key={label} type="button" className="flex items-center justify-center gap-1.5 text-[12px] text-[#444746] border border-[#dadce0] rounded-full py-1.5 hover:bg-[#f1f3f4]">
+            <button key={label} type="button" className="flex items-center justify-center gap-1.5 text-xs text-[#444746] border border-[#dadce0] rounded-full py-1.5 hover:bg-[#f1f3f4]">
               <Icon className="size-3.5" /> {label}
             </button>
           ))}
@@ -341,7 +341,7 @@ function OutlookMobileFrame({ subject, bodyHtml, sender, persona }: {
         </div>
         {/* Subject */}
         <div className="px-4 pt-1 pb-2">
-          <h2 className="text-[17px] leading-6 font-semibold break-words">{subject || "(no subject)"}</h2>
+          <h2 className="text-lg leading-6 font-semibold break-words">{subject || "(no subject)"}</h2>
         </div>
         {/* Sender card */}
         <div className="px-4 pb-2 flex items-start gap-3">
@@ -360,12 +360,12 @@ function OutlookMobileFrame({ subject, bodyHtml, sender, persona }: {
         </div>
         {/* Body — same table-fixed reflow as the Gmail mobile frame */}
         <div
-          className="px-4 pb-3 text-[14px] leading-[1.5] [&_a]:text-[#0f6cbd] [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_table]:w-full [&_table]:table-fixed [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
+          className="px-4 pb-3 text-sm leading-[1.5] [&_a]:text-[#0f6cbd] [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_table]:w-full [&_table]:table-fixed [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
           dangerouslySetInnerHTML={{ __html: bodyHtml }}
         />
         {/* Bottom bar — Outlook app style */}
         <div className="px-4 pb-4 pt-1 flex gap-2">
-          <button type="button" className="flex-1 flex items-center justify-center gap-1.5 text-[12px] font-medium text-white bg-[#0f6cbd] rounded-full py-2">
+          <button type="button" className="flex-1 flex items-center justify-center gap-1.5 text-xs font-medium text-white bg-[#0f6cbd] rounded-full py-2">
             <ReplyAll className="size-3.5" /> Reply all
           </button>
           <button aria-label="Forward" type="button" className="flex items-center justify-center text-[#0f6cbd] border border-[#e1dfdd] rounded-full px-3">

@@ -95,7 +95,7 @@ export function AiCallQueue({ accent }: { accent: string }) {
         <h2 className="text-sm font-semibold flex items-center gap-2">
           <Bot className="size-4" style={{ color: accent }} /> AI calls
         </h2>
-        <div className="flex rounded-md border p-0.5 text-[12px]">
+        <div className="flex rounded-md border p-0.5 text-xs">
           {([["draft", "To approve"], ["approved", "Approved"], ["done", "Done"]] as const).map(([k, label]) => (
             <button key={k} onClick={() => { setTab(k); setChecked(new Set()); }}
               className={cn("rounded px-2 py-0.5", tab === k ? "bg-secondary font-medium" : "text-muted-foreground")}>
@@ -118,21 +118,21 @@ export function AiCallQueue({ accent }: { accent: string }) {
       </div>
 
       {aiCallsPaused && (
-        <div className="mb-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+        <div className="mb-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
           AI calls are paused for this workspace: approved calls wait instead of dialing. Switch them back on in Settings → Voice agents.
         </div>
       )}
       {tab === "draft" && !canApprove && byTab.draft.length > 0 && (
-        <p className="mb-2 text-[12px] text-muted-foreground">A manager or admin approves these before they dial.</p>
+        <p className="mb-2 text-xs text-muted-foreground">A manager or admin approves these before they dial.</p>
       )}
 
       <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
         {shown.length === 0 ? (
-          <div className="px-4 py-6 text-center text-[12.5px] text-muted-foreground">
+          <div className="px-4 py-6 text-center text-xs text-muted-foreground">
             {tab === "draft" ? "Nothing waiting for approval. Queue people from People → Queue AI call." : tab === "approved" ? "No approved calls waiting to dial." : "No finished calls yet."}
           </div>
         ) : (
-          <div className="overflow-x-auto"><table className="w-full text-[12.5px]">
+          <div className="overflow-x-auto"><table className="w-full text-xs">
             <thead className="border-b border-border/60 text-[11px] text-muted-foreground">
               <tr>
                 {tab !== "done" && (
@@ -217,7 +217,7 @@ export function AiCallQueue({ accent }: { accent: string }) {
             <Checkbox checked={consentTicked} onCheckedChange={(v) => setConsentTicked(v === true)} className="mt-0.5" />
             <span>
               I confirm {consentFor?.length === 1 ? "this person has" : "these people have"} agreed to receive AI phone calls from us.
-              <span className="block text-[11.5px] text-muted-foreground">US law treats an AI voice as an artificial voice: calls to mobiles need prior consent. Your confirmation is recorded with your name and the time.</span>
+              <span className="block text-[11px] text-muted-foreground">US law treats an AI voice as an artificial voice: calls to mobiles need prior consent. Your confirmation is recorded with your name and the time.</span>
             </span>
           </label>
           <DialogFooter>

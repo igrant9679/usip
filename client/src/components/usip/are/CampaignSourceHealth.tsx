@@ -127,13 +127,13 @@ function SourceRow({ s }: { s: Source }) {
         <div className={`text-[11px] ${TONE_CLASS[v.tone]}`}>{v.text}</div>
         {/* Said plainly, because the empty cells to the right are not zeros. */}
         {!s.instrumented && (
-          <div className="text-[10.5px] text-muted-foreground/80 mt-0.5">
+          <div className="text-[11px] text-muted-foreground/80 mt-0.5">
             Not instrumented — no credential, breaker or budget record exists for this source, so there is nothing to
             read a verdict from. If it fails, the only trace is its last attempt.
           </div>
         )}
         {s.breaker && !s.breaker.durable && (
-          <div className="text-[10.5px] text-muted-foreground/80 mt-0.5">
+          <div className="text-[11px] text-muted-foreground/80 mt-0.5">
             Breaker state for this source is held in memory, not stored — a deploy forgets it.
           </div>
         )}
@@ -150,7 +150,7 @@ function SourceRow({ s }: { s: Source }) {
           <>
             {s.budget.leadsRemaining.toLocaleString()} left
             {leads?.limit != null && <span className="text-muted-foreground"> / {leads.limit.toLocaleString()}</span>}
-            {leads?.fundedBy && <div className="text-[10.5px] text-muted-foreground">{leads.fundedBy}</div>}
+            {leads?.fundedBy && <div className="text-[11px] text-muted-foreground">{leads.fundedBy}</div>}
           </>
         ) : (
           /* All-null buckets are the adapters' way of saying the vendor
@@ -170,18 +170,18 @@ function SourceRow({ s }: { s: Source }) {
           <>
             {s.lastAttempt.raw} returned → <span className="font-medium">{s.lastAttempt.kept} kept</span>
             {s.lastAttempt.raw > 0 && s.lastAttempt.kept === 0 && (
-              <div className="text-[10.5px] text-muted-foreground">all duplicates or screened out</div>
+              <div className="text-[11px] text-muted-foreground">all duplicates or screened out</div>
             )}
           </>
         )}
         {/* The yield's third step, all time on this campaign, and the last time
             it found anyone (audit 2026-10-20, F12). */}
         {s.yield.kept > 0 && (
-          <div className="text-[10.5px] text-muted-foreground mt-0.5">
+          <div className="text-[11px] text-muted-foreground mt-0.5">
             {s.yield.kept.toLocaleString()} kept so far → <span className="text-foreground">{s.yield.admitted.toLocaleString()} admitted</span>
           </div>
         )}
-        <div className="text-[10.5px] text-muted-foreground">
+        <div className="text-[11px] text-muted-foreground">
           {s.lastSuccessAt ? `last found people ${when(s.lastSuccessAt)}` : "no success on record yet"}
         </div>
       </td>
@@ -296,7 +296,7 @@ export function CampaignSourceHealth({ campaignId }: { campaignId: number }) {
           </table>
         </div>
 
-        <div className="text-[10.5px] text-muted-foreground/80">
+        <div className="text-[11px] text-muted-foreground/80">
           "Last attempt" is the engine's last discovery summary for this campaign. "Last found people" is the last time
           a source returned people that were saved, recorded since 2026-11-07, so an older success reads as none on
           record. Engine logs are kept {data.logRetentionDays} days, so "no attempt on record" means none in that window.

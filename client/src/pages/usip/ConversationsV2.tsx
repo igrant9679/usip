@@ -168,7 +168,7 @@ export default function ConversationsV2() {
           <div className="ml-2 inline-flex rounded-md border bg-card p-0.5">
             {(["email", "social", "calls"] as const).map((c) => (
               <button key={c} onClick={() => setChannel(c)}
-                className={cn("h-6 px-2.5 rounded text-[12px] font-medium capitalize flex items-center gap-1", channel === c ? "text-white" : "text-muted-foreground hover:text-foreground")}
+                className={cn("h-6 px-2.5 rounded text-xs font-medium capitalize flex items-center gap-1", channel === c ? "text-white" : "text-muted-foreground hover:text-foreground")}
                 style={channel === c ? { backgroundColor: accent } : undefined}>
                 {c === "email" ? <Mail className="size-3" /> : c === "social" ? <Share2 className="size-3" /> : <Phone className="size-3" />} {c}
               </button>
@@ -257,13 +257,13 @@ export function ConversationsPanel({ channel, openReplyId }: { channel: "email" 
   const StatCard = ({ label, value, tone }: { label: string; value: number; tone?: "good" | "ai" | "warn" }) => {
     const color = tone === "good" ? "#059669" : tone === "ai" ? "#7c3aed" : tone === "warn" ? "#d97706" : accent;
     return (
-      <div className="rounded-lg border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${color}` }}>
+      <div className="rounded-xl border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${color}` }}>
         <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
         <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color }}>{value}</div>
       </div>
     );
   };
-  const toggle = (on: boolean) => cn("h-7 rounded-md border px-2.5 text-[12px] font-medium", on ? "text-white" : "bg-card text-muted-foreground hover:text-foreground");
+  const toggle = (on: boolean) => cn("h-7 rounded-md border px-2.5 text-xs font-medium", on ? "text-white" : "bg-card text-muted-foreground hover:text-foreground");
 
   return (
     <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-5">
@@ -276,7 +276,7 @@ export function ConversationsPanel({ channel, openReplyId }: { channel: "email" 
         </span>
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">{MODE_META[mode]?.label}</div>
-          <div className="text-[12px] text-muted-foreground">{MODE_META[mode]?.blurb}{autopilot.data?.lastRunAt ? ` Last run ${fmtDate(autopilot.data.lastRunAt)}.` : ""}</div>
+          <div className="text-xs text-muted-foreground">{MODE_META[mode]?.blurb}{autopilot.data?.lastRunAt ? ` Last run ${fmtDate(autopilot.data.lastRunAt)}.` : ""}</div>
         </div>
         <Select value={mode} onValueChange={(v) => setMode.mutate({ mode: v as "off" | "approval" | "auto" })}>
           <SelectTrigger aria-label="Conversation Autopilot" className="h-7 w-[168px] text-xs"><SelectValue /></SelectTrigger>
@@ -353,8 +353,8 @@ export function ConversationsPanel({ channel, openReplyId }: { channel: "email" 
                       {r.fromName || r.fromEmail}
                       {r.handledAt && <Check className="size-3 shrink-0 text-emerald-500" />}
                     </div>
-                    <div className="text-[12px] text-muted-foreground truncate">{r.subject || "(no subject)"} — {(r.bodyText || "").slice(0, 80)}</div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground truncate">{r.subject || "(no subject)"} — {(r.bodyText || "").slice(0, 80)}</div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                       {r.campaignId ? <span className="rounded bg-violet-100 px-1 text-violet-800 dark:bg-violet-950/50 dark:text-violet-300">Revenue Engine</span>
                         : r.sequenceId ? <span className="rounded bg-sky-100 px-1 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300">Sequence{seqName ? `: ${seqName}` : ""}</span> : null}
                       <span>Next: {nextActionFor(r)}</span>
@@ -415,7 +415,7 @@ export function VoiceCallsChannel({ accent }: { accent: string }) {
       <section>
         <div className="flex items-center justify-between mb-2">
           <h2 className="text-sm font-semibold flex items-center gap-2"><Phone className="size-4" style={{ color: accent }} /> Agent calls</h2>
-          <Link href="/v2/settings/voice-agents" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground hover:text-foreground">
+          <Link href="/v2/settings/voice-agents" className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
             <Settings2 className="size-3.5" /> Manage voice agents
           </Link>
         </div>
@@ -444,12 +444,12 @@ export function VoiceCallsChannel({ accent }: { accent: string }) {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium truncate">{formatPhone(c.fromNumber) || "Unknown caller"}</div>
-                    <div className="text-[12px] text-muted-foreground truncate">
+                    <div className="text-xs text-muted-foreground truncate">
                       {c.agentName} · {c.direction === "inbound" ? "inbound call-back" : "outbound"}
                       {c.durationSec != null ? ` · ${Math.floor(c.durationSec / 60)}:${String(c.durationSec % 60).padStart(2, "0")}` : ""}
                     </div>
                   </div>
-                  <span className={cn("shrink-0 text-[12px] font-medium capitalize", tone[c.status] ?? "text-muted-foreground")}>
+                  <span className={cn("shrink-0 text-xs font-medium capitalize", tone[c.status] ?? "text-muted-foreground")}>
                     {String(c.status).replace("_", " ")}
                   </span>
                   <div className="shrink-0 text-[11px] w-24 text-right tabular-nums text-muted-foreground">{fmtDate(c.createdAt)}</div>
@@ -458,9 +458,9 @@ export function VoiceCallsChannel({ accent }: { accent: string }) {
                 {expandedId === c.id && (
                   <div className="border-t border-border/40 bg-muted/30 px-4 py-3">
                     {c.outcome ? (
-                      <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap text-[12px] leading-relaxed text-foreground/90">{c.outcome}</pre>
+                      <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-foreground/90">{c.outcome}</pre>
                     ) : (
-                      <p className="text-[12px] text-muted-foreground">No transcript recorded for this call.</p>
+                      <p className="text-xs text-muted-foreground">No transcript recorded for this call.</p>
                     )}
                   </div>
                 )}
@@ -503,12 +503,12 @@ function SocialDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Repl
               <span className="text-[11px] rounded px-1.5 py-0.5 bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">✓ {reply.autoActionTaken.replace(/_/g, " ")}</span>
             )}
           </div>
-          {reply.classReasoning && <p className="text-[12px] text-muted-foreground italic">{reply.classReasoning}</p>}
+          {reply.classReasoning && <p className="text-xs text-muted-foreground italic">{reply.classReasoning}</p>}
           <div className="rounded-md border bg-muted/30 p-3 text-[13px] whitespace-pre-wrap max-h-52 overflow-auto">
             {reply.bodyText || "(no message text)"}
           </div>
           {reply.meetingId && (
-            <Link href="/v2/meetings" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-emerald-600 hover:underline">
+            <Link href="/v2/meetings" className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 hover:underline">
               <CalendarClock className="size-3.5" /> Meeting auto-proposed — open Meetings
             </Link>
           )}
@@ -595,7 +595,7 @@ function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply
               <span className="text-[11px] rounded px-1.5 py-0.5 bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">✓ {reply.autoActionTaken.replace(/_/g, " ")}</span>
             )}
           </div>
-          {reply.classReasoning && <p className="text-[12px] text-muted-foreground italic">{reply.classReasoning}</p>}
+          {reply.classReasoning && <p className="text-xs text-muted-foreground italic">{reply.classReasoning}</p>}
 
           {/* Body */}
           <div className="rounded-md border bg-muted/30 p-3 text-[13px] whitespace-pre-wrap max-h-52 overflow-auto">
@@ -622,7 +622,7 @@ function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply
           {/* Replying happens in the mailbox, through its own send path and
               checks (F25): this opens the reply's thread there, where Reply,
               Reply all and Forward are. The draft above can be copied in. */}
-          <Link href={`/v2/inbox?tab=mailbox&reply=${reply.id}`} className="inline-flex items-center gap-1.5 text-[12px] font-medium hover:underline" style={{ color: "#2563eb" }}>
+          <Link href={`/v2/inbox?tab=mailbox&reply=${reply.id}`} className="inline-flex items-center gap-1.5 text-xs font-medium hover:underline" style={{ color: "#2563eb" }}>
             <Mail className="size-3.5" /> Open the thread in Mailbox to reply, reply all or forward
           </Link>
         </div>

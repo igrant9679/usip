@@ -61,7 +61,7 @@ export function OutreachExplainer({ current, className }: { current: OutreachSur
             const here = r.key === current;
             return (
               <div key={r.key} className={`rounded-md border p-3 text-xs space-y-1.5 ${here ? "border-primary/50 bg-primary/5" : "border-border"}`}>
-                <div className="flex items-center gap-1.5 font-semibold text-[12.5px]">
+                <div className="flex items-center gap-1.5 font-semibold text-xs">
                   <Icon className="size-3.5 shrink-0" />
                   <span className="min-w-0">{r.title}</span>
                   {here && <span className="ml-auto rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">you are here</span>}
@@ -70,13 +70,13 @@ export function OutreachExplainer({ current, className }: { current: OutreachSur
                 <p><span className="text-muted-foreground">Runs on: </span>{r.engine}</p>
                 <p><span className="text-muted-foreground">Use it for: </span>{r.use}</p>
                 {r.href && !here && (
-                  <Link href={r.href} className="inline-block text-[11.5px] underline text-primary">Open</Link>
+                  <Link href={r.href} className="inline-block text-[11px] underline text-primary">Open</Link>
                 )}
               </div>
             );
           })}
         </div>
-        <p className="mt-3 text-[11.5px] text-muted-foreground">
+        <p className="mt-3 text-[11px] text-muted-foreground">
           Rule of thumb: one message for everyone → a Sequence (or a fixed-copy campaign). A different message for each person, or anything you want the engine to source and run → a Campaign.{" "}
           <Link href="/help/articles/sequences-vs-campaigns" className="underline">Learn more</Link>
         </p>

@@ -61,7 +61,7 @@ function LeadScorePanel({ leadId }: { leadId: number }) {
   const sparkPts = vals.length ? vals.map((v: number, i: number) => `${(i * sparkW) / Math.max(1, vals.length - 1)},${sparkH - (v / 100) * (sparkH - 4)}`).join(" ") : "";
   return (
     <div className="space-y-3">
-      <div className="rounded border bg-card p-3 flex items-center justify-between">
+      <div className="rounded-xl border bg-card p-3 flex items-center justify-between">
         <div>
           <div className="text-xs text-muted-foreground">Total score</div>
           <div className="text-2xl font-mono tabular-nums">{bd.total}<span className="text-sm text-muted-foreground">/100</span> <span className={`text-xs ml-2 px-1.5 rounded ${tierCls}`}>{tierLabel}</span></div>
@@ -81,7 +81,7 @@ function LeadScorePanel({ leadId }: { leadId: number }) {
         <AiFitDetails details={bd.aiFit.details} />
       </Accordion>
 
-      <div className="rounded border bg-card p-3">
+      <div className="rounded-xl border bg-card p-3">
         <div className="text-xs font-semibold mb-1">90-day history</div>
         {vals.length === 0 ? <div className="text-[11px] text-muted-foreground">No history yet — click Recompute to capture the first snapshot.</div> : (
           <svg viewBox={`0 0 ${sparkW} ${sparkH}`} className="w-full h-9"><polyline points={sparkPts} fill="none" stroke="#16a34a" strokeWidth="1.5" /></svg>
@@ -149,7 +149,7 @@ function OppIntelligencePanel({ opportunityId }: { opportunityId: number }) {
   return (
     <div className="space-y-3">
       {/* Header */}
-      <div className="rounded border bg-card p-3 flex items-start justify-between gap-3">
+      <div className="rounded-xl border bg-card p-3 flex items-start justify-between gap-3">
         <div className="space-y-1">
           {intel ? (
             <>
@@ -191,7 +191,7 @@ function OppIntelligencePanel({ opportunityId }: { opportunityId: number }) {
         <div className="space-y-2">
           {nba.length === 0 && <p className="text-sm text-muted-foreground">No actions yet — click Analyze.</p>}
           {nba.map((a: any, i: number) => (
-            <div key={i} className="rounded border bg-card p-3 space-y-1">
+            <div key={i} className="rounded-xl border bg-card p-3 space-y-1">
               <div className="flex items-center gap-2">
                 <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${
                   a.priority === "high" ? "bg-red-100 text-red-700" : a.priority === "medium" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-700"
@@ -233,7 +233,7 @@ function OppIntelligencePanel({ opportunityId }: { opportunityId: number }) {
       {/* Email Effectiveness */}
       {section === "email" && (
         <div className="space-y-3">
-          <div className="rounded border bg-card p-3">
+          <div className="rounded-xl border bg-card p-3">
             <div className="text-xs text-muted-foreground mb-1">Email Effectiveness Score</div>
             <div className="text-3xl font-mono tabular-nums">{Number(intel?.emailEffectivenessScore ?? 0).toFixed(0)}<span className="text-sm text-muted-foreground">/100</span></div>
             <div className="h-2 bg-muted rounded mt-2 overflow-hidden">
@@ -252,7 +252,7 @@ function OppIntelligencePanel({ opportunityId }: { opportunityId: number }) {
             </div>
           )}
           {intel?.winStory && (
-            <div className="rounded border bg-card p-3">
+            <div className="rounded-xl border bg-card p-3">
               <div className="text-xs font-semibold mb-1">Win Story</div>
               <p className="text-xs text-muted-foreground whitespace-pre-wrap">{intel.winStory}</p>
             </div>
@@ -356,7 +356,7 @@ function ContactVerifyPanel({
   return (
     <div className="space-y-4">
       {/* Status card */}
-      <div className="rounded-lg border bg-card p-4 space-y-3">
+      <div className="rounded-xl border bg-card p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="space-y-1">
             <p className="text-xs text-muted-foreground">Email address</p>
@@ -388,7 +388,7 @@ function ContactVerifyPanel({
 
       {/* Reoon detail breakdown */}
       {rawData && (
-        <div className="rounded-lg border bg-card p-4 space-y-2">
+        <div className="rounded-xl border bg-card p-4 space-y-2">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Verification Details</p>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
             {Object.entries(DETAIL_LABELS).map(([key, label]) => {
@@ -460,7 +460,7 @@ function ContactEnrichPanel({ contactId, onEnriched }: { contactId: number; onEn
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border bg-card p-4 space-y-3">
+      <div className="rounded-xl border bg-card p-4 space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm font-semibold">{contact?.firstName} {contact?.lastName}</p>
@@ -503,7 +503,7 @@ function ContactEnrichPanel({ contactId, onEnriched }: { contactId: number; onEn
       </div>
 
       {result && (
-        <div className="rounded-lg border bg-card p-4 space-y-3">
+        <div className="rounded-xl border bg-card p-4 space-y-3">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Last Enrichment Result</p>
           {Object.keys(result.suggestions).length === 0 ? (
             <p className="text-sm text-muted-foreground">No suggestions returned by AI.</p>

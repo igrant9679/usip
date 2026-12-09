@@ -315,7 +315,7 @@ export function AddExistingProspectsDialog({
                 <Checkbox checked={generate} onCheckedChange={(v) => setGenerate(v === true)} className="mt-0.5" />
                 <span>
                   <span className="block font-medium">Generate a sequence once enrichment finishes</span>
-                  <span className="block text-[12px] text-muted-foreground">Off = queue and enrich only; you can generate sequences later from the Prospects tab.</span>
+                  <span className="block text-xs text-muted-foreground">Off = queue and enrich only; you can generate sequences later from the Prospects tab.</span>
                 </span>
               </label>
               <div className="max-h-[38vh] overflow-auto rounded-lg border border-border">
@@ -332,9 +332,9 @@ export function AddExistingProspectsDialog({
                     {toAdd.map((r) => (
                       <TableRow key={r.prospectId}>
                         <TableCell className="text-[13px] font-medium">{r.name}</TableCell>
-                        <TableCell className="text-[12.5px] text-muted-foreground"><div className="max-w-[180px] truncate" title={r.title ?? undefined}>{r.title || "—"}</div></TableCell>
-                        <TableCell className="text-[12.5px] text-muted-foreground"><div className="max-w-[180px] truncate" title={r.company ?? undefined}>{r.company || "—"}</div></TableCell>
-                        <TableCell className="text-[12.5px]">{r.email || <span className="text-muted-foreground">—</span>}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground"><div className="max-w-[180px] truncate" title={r.title ?? undefined}>{r.title || "—"}</div></TableCell>
+                        <TableCell className="text-xs text-muted-foreground"><div className="max-w-[180px] truncate" title={r.company ?? undefined}>{r.company || "—"}</div></TableCell>
+                        <TableCell className="text-xs">{r.email || <span className="text-muted-foreground">—</span>}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -349,7 +349,7 @@ export function AddExistingProspectsDialog({
         </div>
 
         <div className="flex items-center gap-2 px-6 py-4 border-t border-border">
-          <div className="flex-1 text-[12.5px] text-muted-foreground">
+          <div className="flex-1 text-xs text-muted-foreground">
             {step === 1 && (
               <>
                 <span className="font-medium text-foreground">{selected.size}</span> selected
@@ -415,7 +415,7 @@ function StepIndicator({ current }: { current: number }) {
                     : "border-muted-foreground/30 bg-background text-muted-foreground/50"}`}>
                 {done ? <CheckCircle2 className="size-3.5" /> : s.id}
               </div>
-              <span className={`text-[12px] ${active ? "font-medium text-primary" : done ? "text-foreground" : "text-muted-foreground"}`}>{s.label}</span>
+              <span className={`text-xs ${active ? "font-medium text-primary" : done ? "text-foreground" : "text-muted-foreground"}`}>{s.label}</span>
             </div>
             {i < STEPS.length - 1 && <div className={`mx-3 h-0.5 w-10 transition-colors ${done ? "bg-primary" : "bg-muted-foreground/20"}`} />}
           </div>
@@ -439,7 +439,7 @@ function SelectStep(props: {
 }) {
   const { source, rows, loading, selected } = props;
   const segBtn = (on: boolean) =>
-    `h-8 rounded-md px-3 text-[12.5px] font-medium transition-colors ${on ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`;
+    `h-8 rounded-md px-3 text-xs font-medium transition-colors ${on ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -462,13 +462,13 @@ function SelectStep(props: {
             <select aria-label="Email status"
               value={props.emailFilter}
               onChange={(e) => props.setEmailFilter(e.target.value as "any" | "yes" | "no")}
-              className="h-8 rounded-md border border-border bg-background px-2 text-[12.5px]"
+              className="h-8 rounded-md border border-border bg-background px-2 text-xs"
             >
               <option value="any">Any email</option>
               <option value="yes">Has email</option>
               <option value="no">No email</option>
             </select>
-            <label className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted-foreground">
+            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
               <Checkbox checked={props.hideSequenced} onCheckedChange={(v) => props.setHideSequenced(v === true)} className="size-3.5" />
               Hide people in a sequence
             </label>
@@ -477,7 +477,7 @@ function SelectStep(props: {
           <select aria-label="List"
             value={props.listId ?? ""}
             onChange={(e) => props.setListId(e.target.value ? Number(e.target.value) : null)}
-            className="h-8 min-w-[240px] rounded-md border border-border bg-background px-2 text-[12.5px]"
+            className="h-8 min-w-[240px] rounded-md border border-border bg-background px-2 text-xs"
           >
             <option value="">{props.listsLoading ? "Loading lists…" : props.lists.length ? "Choose a list…" : "No People lists yet"}</option>
             {props.lists.map((l) => (
@@ -486,7 +486,7 @@ function SelectStep(props: {
           </select>
         )}
         {source === "list" && props.hiddenCompanyLists > 0 && (
-          <span className="text-[11.5px] text-muted-foreground">
+          <span className="text-[11px] text-muted-foreground">
             {props.hiddenCompanyLists} Companies list{props.hiddenCompanyLists === 1 ? " is" : "s are"} not shown: they hold companies, not people.
           </span>
         )}
@@ -537,17 +537,17 @@ function SelectStep(props: {
                         </a>
                       )}
                     </TableCell>
-                    <TableCell className="text-[12.5px]"><div className="max-w-[160px] truncate" title={p.title ?? undefined}>{p.title || "—"}</div></TableCell>
-                    <TableCell className="text-[12.5px]"><div className="max-w-[160px] truncate" title={p.company ?? undefined}>{p.company || "—"}</div></TableCell>
+                    <TableCell className="text-xs"><div className="max-w-[160px] truncate" title={p.title ?? undefined}>{p.title || "—"}</div></TableCell>
+                    <TableCell className="text-xs"><div className="max-w-[160px] truncate" title={p.company ?? undefined}>{p.company || "—"}</div></TableCell>
                     <TableCell>
                       {p.email ? (
                         <div className="flex max-w-[220px] items-center gap-1">
-                          <span className="min-w-0 truncate text-[12px]" title={p.email}>{p.email}</span>
+                          <span className="min-w-0 truncate text-xs" title={p.email}>{p.email}</span>
                           {emailStatusBadge(p.emailStatus)}
                         </div>
-                      ) : <span className="text-[12px] text-muted-foreground">—</span>}
+                      ) : <span className="text-xs text-muted-foreground">—</span>}
                     </TableCell>
-                    <TableCell className="text-[12px] text-muted-foreground">{[p.city, p.state, p.country].filter(Boolean).join(", ") || "—"}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{[p.city, p.state, p.country].filter(Boolean).join(", ") || "—"}</TableCell>
                     <TableCell>
                       <EnrollmentChip prospectId={p.id} map={props.enrollmentMap} />
                     </TableCell>
@@ -557,7 +557,7 @@ function SelectStep(props: {
             </TableBody>
           </Table>
         </div>
-        <div className="flex items-center gap-2 border-t border-border px-3 py-2 text-[12px] text-muted-foreground">
+        <div className="flex items-center gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground">
           <span>{props.total.toLocaleString()} {props.total === 1 ? "person" : "people"}{source === "search" ? ` · page ${props.page} of ${props.totalPages}` : ""}</span>
           {source === "search" && props.totalPages > 1 && (
             <div className="ml-auto flex items-center gap-1">
@@ -614,7 +614,7 @@ function VerifyStep(props: {
           return (
             <button key={t.key} type="button" onClick={() => props.setVerdictFilter(t.key)}
               className={`rounded-lg border px-2.5 py-2 text-left transition-colors ${on ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}>
-              <div className={`text-[18px] font-semibold leading-none ${t.tone}`}>{t.value}</div>
+              <div className={`text-lg font-semibold leading-none ${t.tone}`}>{t.value}</div>
               <div className="mt-1 truncate text-[11px] text-muted-foreground">{t.label}</div>
             </button>
           );
@@ -622,7 +622,7 @@ function VerifyStep(props: {
       </div>
 
       {props.blocked > 0 && (
-        <div className="flex items-start gap-1.5 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className="flex items-start gap-1.5 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           <span>
             {props.blocked} of {props.allRows.length} can't be added as-is — the reason is on each row. A person can be in only one campaign at a time,
@@ -656,18 +656,18 @@ function VerifyStep(props: {
                   </TableCell>
                   <TableCell>
                     <Link href={`/prospects/${r.prospectId}`} className="text-[13px] font-medium hover:underline">{r.name}</Link>
-                    <div className="max-w-[220px] truncate text-[11.5px] text-muted-foreground" title={[r.title, r.company, r.email].filter(Boolean).join(" · ")}>
+                    <div className="max-w-[220px] truncate text-[11px] text-muted-foreground" title={[r.title, r.company, r.email].filter(Boolean).join(" · ")}>
                       {[r.title, r.company].filter(Boolean).join(" · ") || "—"}
                     </div>
                     {r.email && (
-                      <div className="flex max-w-[220px] items-center gap-1 text-[11.5px] text-muted-foreground">
+                      <div className="flex max-w-[220px] items-center gap-1 text-[11px] text-muted-foreground">
                         <span className="min-w-0 truncate">{r.email}</span>{emailStatusBadge(r.emailStatus)}
                       </div>
                     )}
                   </TableCell>
                   <TableCell>
                     <VerdictBadge verdict={r.verdict} />
-                    {r.reason && <div className="mt-1 max-w-[240px] text-[11.5px] leading-snug text-muted-foreground">{r.reason}</div>}
+                    {r.reason && <div className="mt-1 max-w-[240px] text-[11px] leading-snug text-muted-foreground">{r.reason}</div>}
                   </TableCell>
                   <TableCell><WhereCell row={r} campaignId={props.campaignId} /></TableCell>
                   <TableCell><DuplicatesCell row={r} /></TableCell>
@@ -683,16 +683,16 @@ function VerifyStep(props: {
 
 function VerdictBadge({ verdict }: { verdict: PreviewVerdict }) {
   const m = VERDICT_META[verdict];
-  return <Badge variant="outline" className={`text-[10.5px] px-1.5 py-0 ${m.className}`}>{m.label}</Badge>;
+  return <Badge variant="outline" className={`text-[11px] px-1.5 py-0 ${m.className}`}>{m.label}</Badge>;
 }
 
 /** Every campaign and sequence this person is in — active ones bold, past
  *  ones dimmed with their status — each linking to the record. */
 function WhereCell({ row, campaignId }: { row: PreviewRow; campaignId: number }) {
   if (row.campaigns.length === 0 && row.sequences.length === 0 && !row.claim) {
-    return <span className="text-[12px] text-muted-foreground">Not in any campaign or sequence</span>;
+    return <span className="text-xs text-muted-foreground">Not in any campaign or sequence</span>;
   }
-  const chip = "inline-flex max-w-[240px] items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10.5px] font-medium";
+  const chip = "inline-flex max-w-[240px] items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-medium";
   // A claim with no membership row on record (a name+company match on an
   // older queue row, say) still names the campaign holding the identity.
   const claimShown = row.claim && !row.campaigns.some((c) => c.campaignId === row.claim!.campaignId);
@@ -733,9 +733,9 @@ function WhereCell({ row, campaignId }: { row: PreviewRow; campaignId: number })
 
 /** Same human twice in the selection, or a second People record elsewhere. */
 function DuplicatesCell({ row }: { row: PreviewRow }) {
-  if (!row.duplicateOf && row.crmDuplicates.length === 0) return <span className="text-[12px] text-muted-foreground">—</span>;
+  if (!row.duplicateOf && row.crmDuplicates.length === 0) return <span className="text-xs text-muted-foreground">—</span>;
   return (
-    <div className="space-y-1 text-[11.5px]">
+    <div className="space-y-1 text-[11px]">
       {row.duplicateOf && (
         <div className="flex items-start gap-1 text-amber-800 dark:text-amber-200">
           <Copy className="mt-0.5 size-3 shrink-0" />
@@ -770,7 +770,7 @@ function ResultView({ result, previewById, generate }: {
         <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
         <div>
           <div className="font-medium">{added.length} {added.length === 1 ? "person" : "people"} added</div>
-          <div className="mt-0.5 text-[12.5px] opacity-90">
+          <div className="mt-0.5 text-xs opacity-90">
             {added.length > 0
               ? generate ? "Each is being enriched now; sequences generate once enrichment lands. The Prospects tab shows progress." : "Each is being enriched now. Generate sequences from the Prospects tab when ready."
               : "Nothing was added."}
@@ -778,7 +778,7 @@ function ResultView({ result, previewById, generate }: {
         </div>
       </div>
       {skipped.length > 0 && (
-        <div className="rounded-lg border border-amber-300/60 bg-amber-50 text-[12.5px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className="rounded-lg border border-amber-300/60 bg-amber-50 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
           <div className="flex items-center gap-1.5 px-3 py-2 font-medium"><AlertTriangle className="size-3.5" /> {skipped.length} not added</div>
           <ul className="max-h-[30vh] space-y-0.5 overflow-auto border-t border-amber-300/40 px-3 py-2">
             {skipped.map((s) => (
@@ -799,8 +799,8 @@ function ResultView({ result, previewById, generate }: {
                 return (
                   <TableRow key={a.queueId}>
                     <TableCell className="text-[13px] font-medium">{label(a.prospectId)}</TableCell>
-                    <TableCell className="text-[12.5px] text-muted-foreground">{r?.company || "—"}</TableCell>
-                    <TableCell className="text-[12.5px] text-muted-foreground">{r?.email || "—"}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{r?.company || "—"}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{r?.email || "—"}</TableCell>
                   </TableRow>
                 );
               })}

@@ -233,7 +233,7 @@ export default function DealsV2() {
   const StatCard = ({ label, value, tone }: { label: string; value: string | number; tone?: "good" | "warn" }) => {
     const color = tone === "good" ? "#059669" : tone === "warn" ? "#d97706" : accent;
     return (
-      <div className="rounded-lg border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${color}` }}>
+      <div className="rounded-xl border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${color}` }}>
         <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
         <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color }}>{value}</div>
       </div>
@@ -245,7 +245,7 @@ export default function DealsV2() {
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <Link href={`/opportunities/${o.id}`} className="text-[13px] font-medium truncate block hover:underline">{o.name}</Link>
-          {o.accountName && <div className="text-[11px] text-muted-foreground truncate flex items-center gap-1"><ColorAvatar name={o.accountName} size="size-3.5" className="text-[7px]" /> {o.accountName}</div>}
+          {o.accountName && <div className="text-[11px] text-muted-foreground truncate flex items-center gap-1"><ColorAvatar name={o.accountName} size="size-3.5" className="text-[10px]" /> {o.accountName}</div>}
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button aria-label="Deal actions" variant="ghost" size="icon" className="size-6 shrink-0"><MoreHorizontal className="size-3.5" /></Button></DropdownMenuTrigger>
@@ -310,7 +310,7 @@ export default function DealsV2() {
             </span>
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium">{MODE_META[mode]?.label}</div>
-              <div className="text-[12px] text-muted-foreground">{MODE_META[mode]?.blurb}</div>
+              <div className="text-xs text-muted-foreground">{MODE_META[mode]?.blurb}</div>
             </div>
           </div>
 
@@ -326,14 +326,14 @@ export default function DealsV2() {
           {commentary.data?.commentary && (
             <div className="rounded-lg border bg-card px-4 py-2.5 flex items-start gap-2.5 shadow-sm">
               <TrendingUp className="size-4 mt-0.5 shrink-0" style={{ color: "#7c3aed" }} />
-              <div className="text-[12px] text-muted-foreground">{commentary.data.commentary}</div>
+              <div className="text-xs text-muted-foreground">{commentary.data.commentary}</div>
             </div>
           )}
 
           {/* At-risk alerts */}
           {showAlerts && (
             <div id="alerts" className="rounded-lg border border-amber-300/60 bg-amber-50/50 dark:bg-amber-900/10 px-4 py-2.5 shadow-sm scroll-mt-4">
-              <div className="text-[12px] font-medium flex items-center gap-1.5 text-amber-700 dark:text-amber-300 mb-1">
+              <div className="text-xs font-medium flex items-center gap-1.5 text-amber-700 dark:text-amber-300 mb-1">
                 <AlertTriangle className="size-3.5" />
                 {activeAlerts.length === 0 ? "No deals need attention right now" : `${activeAlerts.length} deal${activeAlerts.length === 1 ? "" : "s"} need attention`}
                 <Link href="/pipeline-alerts" className="ml-auto font-normal underline">All alerts</Link>
@@ -375,7 +375,7 @@ export default function DealsV2() {
                 return (
                   <div key={st.key} className="w-64 shrink-0">
                     <div className="flex items-center justify-between px-1 mb-1.5">
-                      <div className="text-[12px] font-semibold flex items-center gap-1.5" style={{ color: hue }}>
+                      <div className="text-xs font-semibold flex items-center gap-1.5" style={{ color: hue }}>
                         <span className="size-2 rounded-full" style={{ backgroundColor: hue }} />
                         {st.label} <span className="text-muted-foreground font-normal">{colCount}</span>
                       </div>

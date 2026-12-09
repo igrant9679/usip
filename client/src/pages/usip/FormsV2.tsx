@@ -110,7 +110,7 @@ export default function FormsV2() {
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-4">
           <div className="rounded-lg border bg-card px-4 py-2.5 flex items-center gap-3 shadow-sm">
             <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: "#7c3aed1f", color: "#7c3aed" }}><Zap className="size-4" /></span>
-            <div className="text-[12px] text-muted-foreground">Submissions run autonomously: a new lead is created, <b>auto-routed</b> to a rep, and (optionally) <b>auto-enrolled</b> into a sequence — no manual triage.</div>
+            <div className="text-xs text-muted-foreground">Submissions run autonomously: a new lead is created, <b>auto-routed</b> to a rep, and (optionally) <b>auto-enrolled</b> into a sequence — no manual triage.</div>
           </div>
 
           {list.isLoading ? (

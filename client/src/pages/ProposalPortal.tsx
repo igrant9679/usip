@@ -548,7 +548,7 @@ export default function ProposalPortal() {
                       return (
                         <li key={ev.id} className="relative">
                           <span
-                            className={`absolute -left-5 top-1 size-4 rounded-full flex items-center justify-center text-white text-[9px] font-bold ${dotColor}`}
+                            className={`absolute -left-5 top-1 size-4 rounded-full flex items-center justify-center text-white text-[10px] font-bold ${dotColor}`}
                           >
                             {icon}
                           </span>

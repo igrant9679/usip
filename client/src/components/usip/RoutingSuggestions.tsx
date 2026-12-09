@@ -51,17 +51,17 @@ export function RoutingSuggestions() {
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
         {rows.map((s) => (
-          <div key={s.id} className="rounded-lg border bg-card p-3 flex flex-col gap-1.5">
+          <div key={s.id} className="rounded-xl border bg-card p-3 flex flex-col gap-1.5">
             <div className="flex items-center gap-2">
               <Bot className="size-4 text-violet-600 shrink-0" />
               <span className="text-[13px] font-medium truncate flex-1">{`${s.firstName ?? ""} ${s.lastName ?? ""}`.trim() || `#${s.prospectId}`}</span>
               <span className="text-[10px] font-semibold text-violet-700 dark:text-violet-300 tabular-nums">{s.fit}/100</span>
             </div>
-            <div className="text-[11.5px] text-muted-foreground truncate">{[s.title, s.company].filter(Boolean).join(" · ")}</div>
-            <div className="text-[12px]">→ <Link href={`/are/campaigns/${s.campaignId}`} className="font-medium hover:underline">{s.campaignName}</Link></div>
-            {s.reasoning && <div className="text-[11.5px] text-muted-foreground">{s.reasoning}</div>}
+            <div className="text-[11px] text-muted-foreground truncate">{[s.title, s.company].filter(Boolean).join(" · ")}</div>
+            <div className="text-xs">→ <Link href={`/are/campaigns/${s.campaignId}`} className="font-medium hover:underline">{s.campaignName}</Link></div>
+            {s.reasoning && <div className="text-[11px] text-muted-foreground">{s.reasoning}</div>}
             {Array.isArray(s.alternatives) && s.alternatives.length > 1 && (
-              <div className="text-[10.5px] text-muted-foreground">Runners-up: {s.alternatives.filter((a: any) => a.campaignId !== s.campaignId).slice(0, 2).map((a: any) => `${a.fit}/100`).join(", ")}</div>
+              <div className="text-[11px] text-muted-foreground">Runners-up: {s.alternatives.filter((a: any) => a.campaignId !== s.campaignId).slice(0, 2).map((a: any) => `${a.fit}/100`).join(", ")}</div>
             )}
             <div className="flex gap-2 mt-1">
               <Button size="sm" className="h-7 gap-1 flex-1" disabled={decide.isPending} onClick={() => decide.mutate({ id: s.id, decision: "accept" })}>

@@ -238,7 +238,7 @@ export default function LeadScoring() {
           </Card>
 
           {/* Tier band visualization */}
-          <div className="lg:col-span-3 rounded-lg border bg-card p-4">
+          <div className="lg:col-span-3 rounded-xl border bg-card p-4">
             <div className="text-sm font-medium mb-2 flex items-center gap-2"><Target className="size-4" /> Tier bands (0-100)</div>
             <div className="flex h-8 rounded overflow-hidden border">
               {tierBands.map((b) => (
@@ -263,7 +263,7 @@ export default function LeadScoring() {
 
 function Card({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border bg-card p-4 space-y-3">
+    <div className="rounded-xl border bg-card p-4 space-y-3">
       <div>
         <div className="text-sm font-semibold flex items-center gap-2"><Sparkles className="size-4 text-emerald-600" /> {title}</div>
         {subtitle && <div className="text-xs text-muted-foreground">{subtitle}</div>}
@@ -313,7 +313,7 @@ function BreakdownPreview({ cfg, unsaved }: { cfg: Cfg; unsaved: boolean }) {
   });
 
   return (
-    <div className="lg:col-span-3 rounded-lg border bg-card p-4">
+    <div className="lg:col-span-3 rounded-xl border bg-card p-4">
       <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
         <div>
           <div className="text-sm font-semibold flex items-center gap-2">Live breakdown preview {isFetching && bd && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}</div>
@@ -321,7 +321,7 @@ function BreakdownPreview({ cfg, unsaved }: { cfg: Cfg; unsaved: boolean }) {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <Input aria-label="Search leads" placeholder="Search leads…" className="h-9 w-44" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <select aria-label="Lead" className="h-9 rounded border bg-background px-2 text-sm max-w-[16rem]" value={selected ?? ""} onChange={(e) => setSelected(Number(e.target.value) || null)}>
+          <select aria-label="Lead" className="h-9 rounded-md border bg-background px-2 text-sm max-w-[16rem]" value={selected ?? ""} onChange={(e) => setSelected(Number(e.target.value) || null)}>
             <option value="">{leads && leads.length === 0 ? "No leads match" : "Select a lead…"}</option>
             {(leads ?? []).map((l) => <option key={l.id} value={l.id}>{l.firstName} {l.lastName} — {l.company ?? ""}</option>)}
           </select>
@@ -375,7 +375,7 @@ function WhatIfHistogram({ cfg, saved }: { cfg: Cfg; saved: Cfg }) {
   const moves = useMemo(() => tierMoves(sample, weightsOf(saved), weightsOf(cfg)), [sample, saved, cfg]);
   const peak = Math.max(1, ...TIER_ORDER.map((t) => Math.max(draft[t], now[t])));
   return (
-    <div className="lg:col-span-3 rounded-lg border bg-card p-4">
+    <div className="lg:col-span-3 rounded-xl border bg-card p-4">
       <div className="text-sm font-medium mb-1 flex items-center gap-2"><BarChart3 className="size-4" /> What if: leads by tier</div>
       <div className="text-xs text-muted-foreground mb-3">
         {data ? `The newest ${sample.length.toLocaleString()} of ${data.totalLeads.toLocaleString()} leads, scored here with the weights above against the saved ones. Each lead's AI fit is its last assessment.` : "The newest leads, scored with the weights above against the saved ones."}

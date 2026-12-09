@@ -28,7 +28,7 @@ export function ProspectAllowanceCard() {
   if (!isMembershipPlan(d.plan)) {
     if (!("unreadable" in d && d.unreadable)) return null;
     return (
-      <section role="status" className="rounded-xl border border-amber-300/70 bg-amber-50/60 dark:bg-amber-950/20 p-4 text-[12.5px]" data-prospect-allowance-card>
+      <section role="status" className="rounded-xl border border-amber-300/70 bg-amber-50/60 dark:bg-amber-950/20 p-4 text-xs" data-prospect-allowance-card>
         This workspace's prospect-data allowance could not be read just now, so the shared prospect databases are not used until it can be. Your own keys below still work.
       </section>
     );
@@ -42,7 +42,7 @@ export function ProspectAllowanceCard() {
         <Database className="size-4 mt-0.5 shrink-0 text-violet-500" />
         <div className="flex-1 min-w-0">
           <h2 className="text-[15px] font-semibold">Prospect data on the {a.planLabel} plan</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">{allowanceSummaryLine(a)} · up to {planDailyCap(a.plan).toLocaleString("en-US")} a day per source</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{allowanceSummaryLine(a)} · up to {planDailyCap(a.plan).toLocaleString("en-US")} a day per source</p>
         </div>
       </div>
       <div
@@ -56,11 +56,11 @@ export function ProspectAllowanceCard() {
         <div className={usedUp ? "h-full bg-amber-500" : "h-full bg-violet-500"} style={{ width: `${pct}%` }} />
       </div>
       {usedUp ? (
-        <p role="status" className="text-[12.5px] text-amber-700 dark:text-amber-400">
+        <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
           {allowanceUsedUpReason(a)} Campaigns keep working with the people already found.
         </p>
       ) : (
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           One unit is a new person added from our prospect databases, or an email they find for someone already here. Imports, searches and previews, LinkedIn lookups through your own account, and anything found with your own keys are not counted.
         </p>
       )}
@@ -78,7 +78,7 @@ export function OwnKeysOptionalHeading() {
   return (
     <div className="px-1 pt-1" data-own-keys-optional>
       <h3 className="text-[13px] font-semibold">Use your own keys (optional)</h3>
-      <p className="text-[12px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Not needed to get prospect data on your plan. A key of your own is used first, is never counted, and keeps finding people after the month's number is used.
       </p>
     </div>

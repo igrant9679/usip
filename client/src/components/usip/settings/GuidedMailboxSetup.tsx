@@ -313,7 +313,7 @@ export function GuidedMailboxSetup({
         {/* ── dark setup sidebar ── */}
         <aside className="hidden md:flex w-72 shrink-0 flex-col bg-slate-900 text-slate-100">
           <div className="px-6 pt-8 pb-6">
-            <h2 className="text-[17px] font-semibold leading-snug">Welcome to the guided mailbox setup!</h2>
+            <h2 className="text-lg font-semibold leading-snug">Welcome to the guided mailbox setup!</h2>
           </div>
           <nav className="flex-1 space-y-1 px-4">
             {/* Clickable once a mailbox exists (owner ask 2026-08-14). Values
@@ -344,11 +344,11 @@ export function GuidedMailboxSetup({
             />
           </nav>
           <div className="px-5 pb-6 space-y-3">
-            <div className="relative rounded-lg rounded-bl-none bg-slate-800/80 p-3.5 text-[12px] leading-relaxed text-slate-300">
+            <div className="relative rounded-lg rounded-bl-none bg-slate-800/80 p-3.5 text-xs leading-relaxed text-slate-300">
               <Sparkles className="absolute -top-2 right-2 size-4 text-slate-400" />
               {STEP_TIPS[step] ?? STEP_TIPS.provider}
             </div>
-            <a href="/help" className="block text-[12px] font-medium text-slate-300 underline underline-offset-2 hover:text-white">
+            <a href="/help" className="block text-xs font-medium text-slate-300 underline underline-offset-2 hover:text-white">
               Learn more about linking mailboxes
             </a>
           </div>
@@ -373,7 +373,7 @@ export function GuidedMailboxSetup({
               </>
             )}
             <div className="flex-1" />
-            <button type="button" onClick={onClose} aria-label="Close setup" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
+            <button type="button" onClick={onClose} aria-label="Close setup" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
               <X className="size-4" />
             </button>
           </div>
@@ -570,7 +570,7 @@ function SidebarSubstep({ label, done, active, onClick }: { label: string; done:
       <span className="flex size-3.5 shrink-0 items-center justify-center">
         {done && <Check className="size-3 text-emerald-400" strokeWidth={3} />}
       </span>
-      <span className={cn("text-[12.5px]", active || done ? "text-slate-100" : "text-slate-400", active && "font-medium")}>
+      <span className={cn("text-xs", active || done ? "text-slate-100" : "text-slate-400", active && "font-medium")}>
         {label}
       </span>
     </Tag>
@@ -628,14 +628,14 @@ function ProviderStep({
   ];
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
-      <h1 className="text-[26px] font-bold tracking-tight">Let's link your mailbox</h1>
-      <p className="mt-3 text-[13.5px] leading-relaxed text-muted-foreground">
+      <h1 className="text-2xl font-bold tracking-tight">Let's link your mailbox</h1>
+      <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
         Link your mailboxes with Velocity to gain full functionality of core engagement tools, like{" "}
         <span className={kw}>emails</span>, <span className={kw}>sequences</span>,{" "}
         <span className={kw}>conversations</span>, <span className={kw}>meetings</span> and more.
       </p>
 
-      <h2 className="mt-8 text-[14px] font-semibold">Choose your email provider</h2>
+      <h2 className="mt-8 text-sm font-semibold">Choose your email provider</h2>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {cards.map((c) => (
           <button
@@ -649,14 +649,14 @@ function ProviderStep({
             )}
           >
             <span className="flex h-11 items-center">{c.icon}</span>
-            <span className="text-[14px] font-semibold">{c.title}</span>
-            <span className="text-[12.5px] text-muted-foreground">{c.sub}</span>
+            <span className="text-sm font-semibold">{c.title}</span>
+            <span className="text-xs text-muted-foreground">{c.sub}</span>
           </button>
         ))}
       </div>
 
-      <h2 className="mt-9 text-[14px] font-semibold">Velocity Terms of Service</h2>
-      <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-lg bg-muted/70 px-4 py-4 text-[12.5px] leading-relaxed">
+      <h2 className="mt-9 text-sm font-semibold">Velocity Terms of Service</h2>
+      <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-lg bg-muted/70 px-4 py-4 text-xs leading-relaxed">
         <Checkbox checked={tos} onCheckedChange={(v) => setTos(v === true)} className="mt-0.5 bg-background" />
         <span className="text-muted-foreground">
           I agree to Velocity's{" "}
@@ -754,7 +754,7 @@ function SmtpImapChoiceDialog({
       <DialogContent className="sm:max-w-xl z-[100]" overlayClassName="z-[95]">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={onBack} aria-label="Back" className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+            <button type="button" onClick={onBack} aria-label="Back" className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
               <ChevronLeft className="size-4" />
             </button>
             <DialogTitle>Connect SMTP/IMAP accounts</DialogTitle>
@@ -771,7 +771,7 @@ function SmtpImapChoiceDialog({
           >
             <Server className="size-9 text-slate-500 dark:text-slate-400" strokeWidth={1.5} />
             <span className="text-[15px] font-semibold">Connect Single account</span>
-            <span className="max-w-[200px] text-[12.5px] text-muted-foreground">Connect single email account via SMTP</span>
+            <span className="max-w-[200px] text-xs text-muted-foreground">Connect single email account via SMTP</span>
           </button>
           <button
             type="button"
@@ -780,7 +780,7 @@ function SmtpImapChoiceDialog({
           >
             <ProviderLogo provider="sendgrid" pixels={36} className="size-9" fallback={<Send className="size-9 text-foreground/80" strokeWidth={1.5} />} />
             <span className="text-[15px] font-semibold">Connect SendGrid senders</span>
-            <span className="max-w-[200px] text-[12.5px] text-muted-foreground">Pick from the addresses your SendGrid key can send from</span>
+            <span className="max-w-[200px] text-xs text-muted-foreground">Pick from the addresses your SendGrid key can send from</span>
           </button>
           <button
             type="button"
@@ -789,7 +789,7 @@ function SmtpImapChoiceDialog({
           >
             <FileSpreadsheet className="size-9 text-emerald-600" strokeWidth={1.5} />
             <span className="text-[15px] font-semibold">Bulk Import Via CSV</span>
-            <span className="max-w-[200px] text-[12.5px] text-muted-foreground">Import &amp; connect multiple email accounts at once via CSV</span>
+            <span className="max-w-[200px] text-xs text-muted-foreground">Import &amp; connect multiple email accounts at once via CSV</span>
           </button>
         </div>
       </DialogContent>
@@ -810,7 +810,7 @@ function EncryptionPicker({ value, onChange }: { value: string; onChange: (v: st
           type="button"
           onClick={() => onChange(e)}
           className={cn(
-            "px-3 py-1.5 text-[12px] font-medium transition-colors",
+            "px-3 py-1.5 text-xs font-medium transition-colors",
             value === e ? "bg-foreground text-background" : "bg-background text-muted-foreground hover:bg-muted",
           )}
         >
@@ -840,12 +840,12 @@ function Sect({ title, sub, children, aside }: { title: string; sub: string; chi
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_260px]">
       <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
         <div className="mb-4">
-          <h3 className="text-[14px] font-semibold">{title}</h3>
-          <p className="text-[12px] text-muted-foreground">{sub}</p>
+          <h3 className="text-sm font-semibold">{title}</h3>
+          <p className="text-xs text-muted-foreground">{sub}</p>
         </div>
         {children}
       </div>
-      <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-[12px] leading-relaxed text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+      <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-xs leading-relaxed text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
         {aside}
       </div>
     </div>
@@ -1241,7 +1241,7 @@ function CsvImportDialog({
           <DialogDescription>Connect multiple SMTP/IMAP mailboxes at once from a CSV file.</DialogDescription>
         </DialogHeader>
 
-        <div className="rounded-lg bg-muted/70 p-4 text-[12.5px] leading-relaxed text-foreground/80">
+        <div className="rounded-lg bg-muted/70 p-4 text-xs leading-relaxed text-foreground/80">
           <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-foreground">
             <Lightbulb className="size-3.5 text-amber-500" /> Steps to import email accounts:
           </div>
@@ -1271,11 +1271,11 @@ function CsvImportDialog({
             )}
           >
             <UploadCloud className="size-8 text-muted-foreground" strokeWidth={1.5} />
-            <div className="text-[14px]">
+            <div className="text-sm">
               Drag &amp; Drop CSV file or <span className="font-semibold text-sky-700 dark:text-sky-400">Choose a file</span>
             </div>
-            <div className="text-[12px] text-muted-foreground">Maximum allowed accounts per CSV: 100</div>
-            {error && <div className="mt-1 text-[12px] font-medium text-rose-600">{fileName ? `${fileName}: ` : ""}{error}</div>}
+            <div className="text-xs text-muted-foreground">Maximum allowed accounts per CSV: 100</div>
+            {error && <div className="mt-1 text-xs font-medium text-rose-600">{fileName ? `${fileName}: ` : ""}{error}</div>}
           </div>
         ) : (
           <div className="flex flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-emerald-400 bg-emerald-50 px-6 py-8 text-center dark:border-emerald-800 dark:bg-emerald-950/30">
@@ -1317,8 +1317,8 @@ function LinkedStep({ acct, onCloseWizard }: { acct: MailboxAccount; onCloseWiza
   const aliases = Array.isArray(acct.aliases) ? acct.aliases : [];
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
-      <h1 className="text-[26px] font-bold tracking-tight">Great job! Your mailbox has been linked</h1>
-      <p className="mt-3 text-[13.5px] leading-relaxed text-muted-foreground">
+      <h1 className="text-2xl font-bold tracking-tight">Great job! Your mailbox has been linked</h1>
+      <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
         Up next: Configure your mailbox to ensure everything is properly set up to maintain deliverability and
         a good sender reputation.
       </p>
@@ -1339,8 +1339,8 @@ function LinkedStep({ acct, onCloseWizard }: { acct: MailboxAccount; onCloseWiza
       <div className="mt-5 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3.5">
         <ProviderTile provider={acct.provider} email={acct.fromEmail} className="size-8 text-[13px]" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13.5px] font-semibold">{acct.fromEmail}</div>
-          <span className="inline-flex items-center gap-0.5 text-[12.5px] font-medium text-sky-700 dark:text-sky-400">
+          <div className="truncate text-[13px] font-semibold">{acct.fromEmail}</div>
+          <span className="inline-flex items-center gap-0.5 text-xs font-medium text-sky-700 dark:text-sky-400">
             {aliases.length} email alias{aliases.length === 1 ? "" : "es"} <ChevronDown className="size-3.5" />
           </span>
         </div>
@@ -1367,8 +1367,8 @@ function SignatureStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
-      <h1 className="text-[26px] font-bold tracking-tight">Signature</h1>
-      <p className="mt-2 text-[13.5px] text-muted-foreground">
+      <h1 className="text-2xl font-bold tracking-tight">Signature</h1>
+      <p className="mt-2 text-[13px] text-muted-foreground">
         Email signatures add credibility and professionalism to your messages.
       </p>
       <div className="mt-5 rounded-xl border border-border bg-card">
@@ -1409,12 +1409,12 @@ function LimitsSummary({
   const n = (v: string | number) => (Number(v) > 0 ? Number(v) : 0);
   return (
     <div className={cn("overflow-hidden rounded-lg border border-border bg-card", className)}>
-      <div className="grid grid-cols-3 border-b border-border/70 text-center text-[12px] text-muted-foreground">
+      <div className="grid grid-cols-3 border-b border-border/70 text-center text-xs text-muted-foreground">
         {["Emails sent per day", "Emails sent per hour", "Delay between emails"].map((h) => (
           <div key={h} className="px-3 py-2.5">{h}</div>
         ))}
       </div>
-      <div className="grid grid-cols-3 text-center text-[13.5px] font-medium tabular-nums">
+      <div className="grid grid-cols-3 text-center text-[13px] font-medium tabular-nums">
         <div className="px-3 py-4">{n(daily)}</div>
         <div className="px-3 py-4">{n(hourly)}</div>
         <div className="px-3 py-4">{n(delay)} secs</div>
@@ -1465,8 +1465,8 @@ function LimitsStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<str
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
-      <h1 className="text-[26px] font-bold tracking-tight">Sending limits</h1>
-      <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
+      <h1 className="text-2xl font-bold tracking-tight">Sending limits</h1>
+      <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
         Sending limits are essential to maintaining a healthy deliverability rate and domain safety. We
         recommend utilizing the Velocity default limits to minimize risk.
       </p>
@@ -1481,7 +1481,7 @@ function LimitsStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<str
           className="flex w-full items-center gap-2.5 px-4 py-3.5 text-left sm:px-5"
         >
           <Settings2 className="size-4 text-muted-foreground" />
-          <span className="text-[14px] font-semibold">Sending limits</span>
+          <span className="text-sm font-semibold">Sending limits</span>
           <ChevronDown className={cn("ml-auto size-4 text-muted-foreground transition-transform", editorOpen && "rotate-180")} />
         </button>
         <div className={cn("space-y-5 px-4 pb-5 sm:px-5", !editorOpen && "hidden")}>
@@ -1533,8 +1533,8 @@ function OptOutStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<str
     void save({ optOutEnabled: nextEnabled, optOutMessage: nextMsg.trim() || null });
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
-      <h1 className="text-[26px] font-bold tracking-tight">Opt-out link</h1>
-      <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
+      <h1 className="text-2xl font-bold tracking-tight">Opt-out link</h1>
+      <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
         Opt-out links are necessary for compliance and provide recipients with an easy way to unsubscribe —
         and better than being marked as spam.
       </p>
@@ -1587,13 +1587,13 @@ function OverviewModule({
   children?: ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
+    <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
       <div className="flex items-start gap-3">
         <ModuleBadge done={done} />
         <div className="min-w-0 flex-1">
-          <h3 className="text-[14px] font-semibold leading-[18px]">{title}</h3>
-          {!done && <div className="mt-0.5 text-[12px] text-muted-foreground">{eta}</div>}
-          <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">{desc}</p>
+          <h3 className="text-sm font-semibold leading-[18px]">{title}</h3>
+          {!done && <div className="mt-0.5 text-xs text-muted-foreground">{eta}</div>}
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{desc}</p>
           {children}
         </div>
         <Button variant="outline" size="sm" className="gap-1.5" onClick={action}>
@@ -1608,8 +1608,8 @@ function OverviewModule({
 function OverviewStep({ acct, goTo }: { acct: MailboxAccount; goTo: (s: WizardStep) => void }) {
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
-      <h1 className="text-[26px] font-bold tracking-tight">Mailbox configuration</h1>
-      <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
+      <h1 className="text-2xl font-bold tracking-tight">Mailbox configuration</h1>
+      <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
         This includes essential elements such as authentication, sending limits, opt-out links, and more that
         help ensure secure and efficient email management.
       </p>
@@ -1665,16 +1665,16 @@ function CompleteStep({
     { icon: Plug, tint: "text-indigo-500", label: "Connect your CRM", act: () => { onClose(); navigate("/v2/settings/integrations"); } },
   ];
   const cardCls =
-    "flex w-full items-center gap-3 rounded-lg border border-border bg-card px-4 py-4 text-left text-[13.5px] font-semibold transition-colors hover:border-foreground/30";
+    "flex w-full items-center gap-3 rounded-lg border border-border bg-card px-4 py-4 text-left text-[13px] font-semibold transition-colors hover:border-foreground/30";
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
       <span className="relative inline-flex">
         <CheckCircle2 className="size-12 text-emerald-500" strokeWidth={1.5} />
         <Sparkles className="absolute -right-3 -top-1.5 size-4 text-emerald-500" />
       </span>
-      <h1 className="mt-5 text-[26px] font-bold tracking-tight">Your mailbox has been linked</h1>
+      <h1 className="mt-5 text-2xl font-bold tracking-tight">Your mailbox has been linked</h1>
 
-      <h2 className="mt-7 text-[13.5px] font-semibold">Up next: Configure your mailbox</h2>
+      <h2 className="mt-7 text-[13px] font-semibold">Up next: Configure your mailbox</h2>
       <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
         Completing mailbox configuration is essential to maintaining deliverability and domain health. Take
         these steps to safeguard your messages from being marked as spam or phishing attempts.
