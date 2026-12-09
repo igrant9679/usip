@@ -16,6 +16,7 @@ import { and, desc, eq, gte, inArray, isNotNull, or } from "drizzle-orm";
 import { accounts, contacts, emailReplies, introductions, notifications, opportunities, sendingAccounts } from "../../drizzle/schema";
 import type { getDb } from "../db";
 import { contentText, invokeLLM } from "../_core/llm";
+import { researchUseForRecipient } from "./research/recipient";
 import { businessDomainFromEmail, isConsumerDomain } from "./company/normalize";
 import { openSlotsForOwner } from "./meetingScheduler";
 
@@ -250,6 +251,8 @@ export async function draftIntroductionReply(db: Db, args: { workspaceId: number
     task: "replies",
     workspaceId: args.workspaceId,
     sendersBrand: true,
+    // A reply-all: the introducer reads it too, so the recipient view covers both addresses.
+    research: await researchUseForRecipient(args.workspaceId, "reply", { contactId: intro.introducedContactId ?? null }, [intro.introducedEmail, intro.introducerEmail]).catch(() => undefined),
     max_tokens: 700,
     messages: [
       { role: "system", content: "Write a short reply-all to an introduction email. Thank the introducer in one line, greet the person introduced, say briefly why you'd like to talk, and offer the open times as a short list (or ask what suits them if there are none). Use only the facts given; never invent a shared history, a result or a claim. Plain text, no subject line, no placeholders except [CONFIRM: what is needed] for a fact you need and don't have. Sign with the sender's first name." },

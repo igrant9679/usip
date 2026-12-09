@@ -13,6 +13,7 @@ import { and, desc, eq, gte, inArray, isNull, or, isNotNull, sql } from "drizzle
 import { accounts, activities, contacts, emailDrafts, emailLog, emailReplies, opportunities, opportunityContactRoles } from "../../drizzle/schema";
 import type { getDb } from "../db";
 import { contentText, invokeLLM } from "../_core/llm";
+import { researchUseForRecipient } from "./research/recipient";
 import { stageIndexFor } from "../_core/stageSemantics";
 import { isAutomatedAddress, openDealsForAccount, slotLabel, type ReplyDraft } from "./introductions";
 import { openSlotsForOwner } from "./meetingScheduler";
@@ -153,6 +154,8 @@ export async function draftWaitingReply(db: Db, args: { workspaceId: number; use
     task: "replies",
     workspaceId: args.workspaceId,
     sendersBrand: true,
+    // The reply goes to the sender alone, so only what research may say to them.
+    research: await researchUseForRecipient(args.workspaceId, "reply", { contactId: r.contactId ?? null }, [r.fromEmail]).catch(() => undefined),
     max_tokens: 800,
     messages: [
       { role: "system", content: "Write the reply to this email. Answer what they asked or said, in the voice of the sender, short and specific. Offer the open times only when a meeting or call is the natural next step. Use only the facts given; never promise a price, date or deliverable that isn't in them: write [CONFIRM: what is needed] instead. Plain text, no subject line. Sign with the sender's first name." },

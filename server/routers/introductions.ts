@@ -137,11 +137,13 @@ export const introductionsRouter = router({
         contactId = insertIdOf(r) || null;
       }
       await db.update(introductions).set({
-        status: row.status === "suggested" ? "open" : row.status,
         introducedName: name || null,
         introducedTitle: title,
         introducedContactId: contactId,
       } as never).where(and(eq(introductions.id, input.id), eq(introductions.workspaceId, ws)));
+      // Only a suggestion becomes open: one dismissed or replied meanwhile keeps its status.
+      await db.update(introductions).set({ status: "open" } as never)
+        .where(and(eq(introductions.id, input.id), eq(introductions.workspaceId, ws), eq(introductions.status, "suggested")));
       return { contactId };
     }),
 
