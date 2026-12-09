@@ -5621,6 +5621,32 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `proposals` ADD COLUMN `aiInstructions` text NULL",
     ],
   },
+  // ── 0450: proposal templates, a proposal's own sections, "our_team" ──────
+  // Proposals step 1, PR B. A template is a named list of sections; a
+  // proposal copies one into sectionPlan (NULL = the default eight). The
+  // milestone owner "lsi_media" was one tenant's name for "the proposing
+  // company": widen the enum, move the rows, then drop the old value.
+  {
+    name: "0450_proposal_templates.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `proposal_templates` (" +
+        "`id` int NOT NULL AUTO_INCREMENT PRIMARY KEY," +
+        "`workspaceId` int NOT NULL," +
+        "`name` varchar(160) NOT NULL," +
+        "`description` text NULL," +
+        "`sections` json NOT NULL," +
+        "`createdBy` int NULL," +
+        "`createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP," +
+        "`updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP" +
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE INDEX `ix_ptpl_ws` ON `proposal_templates` (`workspaceId`)",
+      "ALTER TABLE `proposals` ADD COLUMN `templateId` int NULL",
+      "ALTER TABLE `proposals` ADD COLUMN `sectionPlan` json NULL",
+      "ALTER TABLE `proposal_milestones` MODIFY COLUMN `owner` enum('lsi_media','our_team','client','both') NOT NULL DEFAULT 'our_team'",
+      "UPDATE `proposal_milestones` SET `owner` = 'our_team' WHERE `owner` = 'lsi_media'",
+      "ALTER TABLE `proposal_milestones` MODIFY COLUMN `owner` enum('our_team','client','both') NOT NULL DEFAULT 'our_team'",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

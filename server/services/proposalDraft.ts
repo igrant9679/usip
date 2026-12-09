@@ -30,7 +30,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { proposalLibrary, proposalMilestones, proposals, proposalSections, workspaces } from "../../drizzle/schema";
 import type { getDb } from "../db";
 import { currentPricing } from "./quoteFold";
-import { proposalSectionDef, proposalSectionLabel } from "@shared/proposalSections";
+import { proposalSectionDef, proposalSectionLabel, sectionPlanOf } from "@shared/proposalSections";
 export { cleanDraftHtml } from "@shared/proposalSections";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -148,8 +148,11 @@ export async function buildSectionDraft(
     currentPricing(db, workspaceId, proposalId).catch(() => null),
   ]);
 
-  const def = proposalSectionDef(sectionKey);
-  const label = proposalSectionLabel(sectionKey);
+  // The proposal's own sections (a template's, or the default eight).
+  const plan = sectionPlanOf(p.sectionPlan);
+  const def = proposalSectionDef(sectionKey, plan);
+  if (!def) throw new Error("Unknown section");
+  const label = def.label;
   const uses = new Set(def?.uses ?? []);
   const requirements = Array.isArray(p.requirements) ? (p.requirements as string[]).filter((r) => typeof r === "string" && r.trim()) : [];
 
@@ -174,11 +177,11 @@ export async function buildSectionDraft(
   const winThemes = (p.winThemes ?? "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
 
   // ── 4. Milestones and pricing, where the section is about them ─────────
-  const wantsSchedule = sectionKey === "timeline_narrative" || sectionKey === "our_approach" || sectionKey === "executive_summary";
+  const wantsSchedule = uses.has("milestones");
   const milestoneText = wantsSchedule && milestones.length > 0
     ? milestones.map((m) => `- ${fmtDate(m.milestoneDate) ?? "date not set"}: ${m.name}${m.description ? ` — ${clip(m.description, 300)}` : ""}`).join("\n")
     : "";
-  const wantsPrice = sectionKey === "pricing" || sectionKey === "executive_summary" || sectionKey === "terms";
+  const wantsPrice = uses.has("pricing");
   const pricingText = wantsPrice && pricing
     ? [
         `Total: ${pricing.total}${pricing.version ? ` (version ${pricing.version})` : ""}`,
@@ -206,7 +209,7 @@ export async function buildSectionDraft(
   // ── 6. What is already written ─────────────────────────────────────────
   const others = sections
     .filter((s) => s.sectionKey !== sectionKey && plainText(s.content).length > 0)
-    .map((s) => `## ${proposalSectionLabel(s.sectionKey)}\n${clip(plainText(s.content), 900)}`);
+    .map((s) => `## ${proposalSectionLabel(s.sectionKey, plan)}\n${clip(plainText(s.content), 900)}`);
 
   // ── 7. This section's current text ─────────────────────────────────────
   const current = plainText(args.currentDraft ?? sections.find((s) => s.sectionKey === sectionKey)?.content ?? "");
@@ -219,7 +222,7 @@ export async function buildSectionDraft(
 
   const user = [
     block("owner_instructions", instructions, ' priority="highest"'),
-    block("section", `${label}\n${def?.instruction ?? "Write this section of the proposal."}`, ` target_words="${def?.targetWords ?? 250}"`),
+    block("section", `${label}\n${def.instruction || "Write this section of the proposal."}`, ` target_words="${def.targetWords}"`),
     block("proposal", facts),
     block("win_themes", winThemes.map((t) => `- ${t}`).join("\n")),
     block("milestones", milestoneText),

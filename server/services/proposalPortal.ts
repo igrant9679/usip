@@ -8,6 +8,7 @@
  * procedures that serve it all read.
  */
 import { escapeHtml } from "@shared/escapeHtml";
+import { sectionPlanOf } from "@shared/proposalSections";
 import { appUrl } from "../appUrl";
 import type { Proposal, ProposalSection } from "../../drizzle/schema";
 
@@ -41,6 +42,9 @@ export function portalView(p: Proposal) {
     description: p.description,
     expiresAt: p.expiresAt,
     acceptedAt: p.acceptedAt,
+    // The section names in order (templates, proposals step 1). Never the
+    // drafter's instructions: those are the proposing team's, not the client's.
+    outline: sectionPlanOf(p.sectionPlan).map((s) => ({ key: s.key, label: s.label })),
   };
 }
 

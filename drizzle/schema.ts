@@ -4284,6 +4284,13 @@ export const proposals = mysqlTable(
      */
     winThemes: text("winThemes"),
     aiInstructions: text("aiInstructions"),
+    /**
+     * Migration 0450 (proposal templates): the template it was made from, and
+     * its own list of sections, copied from the template and editable after.
+     * NULL sectionPlan = the default eight (shared/proposalSections.ts).
+     */
+    templateId: int("templateId"),
+    sectionPlan: json("sectionPlan").$type<unknown[] | null>(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },
@@ -4320,7 +4327,8 @@ export const proposalMilestones = mysqlTable(
     name: varchar("name", { length: 255 }).notNull(),
     milestoneDate: timestamp("milestoneDate"),
     description: text("description"),
-    owner: mysqlEnum("owner", ["lsi_media", "client", "both"]).default("lsi_media").notNull(),
+    // Migration 0450 renamed "lsi_media" (one tenant's name) to "our_team".
+    owner: mysqlEnum("owner", ["our_team", "client", "both"]).default("our_team").notNull(),
     sortOrder: int("sortOrder").default(0).notNull(),
   },
   (t) => ({
@@ -4418,6 +4426,27 @@ export const proposalLibrary = mysqlTable(
   }),
 );
 export type ProposalLibraryItem = typeof proposalLibrary.$inferSelect;
+
+/* Proposal templates (Migration 0450): a named list of sections, each with
+   its label, the drafter's instruction, a target length and what it reads
+   (shared/proposalSections.ts ProposalSectionDef). */
+export const proposalTemplates = mysqlTable(
+  "proposal_templates",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    name: varchar("name", { length: 160 }).notNull(),
+    description: text("description"),
+    sections: json("sections").$type<unknown[]>().notNull(),
+    createdBy: int("createdBy"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (t) => ({
+    byWorkspace: index("ix_ptpl_ws").on(t.workspaceId),
+  }),
+);
+export type ProposalTemplate = typeof proposalTemplates.$inferSelect;
 
 /* ══════════════════════════════════════════════════════════════════════════════
    AUTONOMOUS REVENUE ENGINE (ARE) — Round 19

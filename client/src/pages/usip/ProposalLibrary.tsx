@@ -14,7 +14,14 @@ import { EmptyState, PageHeader, QueryError, Shell, SubNav, TableSkeleton } from
 import { trpc } from "@/lib/trpc";
 import { BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { PROPOSAL_LIBRARY_KINDS, PROPOSAL_LIBRARY_LABELS, type ProposalLibraryKind } from "@shared/proposalSections";
+import {
+  DEFAULT_PROPOSAL_SECTIONS, PROPOSAL_LIBRARY_KINDS, PROPOSAL_LIBRARY_LABELS,
+  type ProposalLibraryKind, type ProposalSectionDef,
+} from "@shared/proposalSections";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { SectionPlanEditor } from "@/components/usip/SectionPlanEditor";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
 
 type Entry = {
   id: number; kind: string; title: string; subtitle: string | null; body: string | null; outcome: string | null; tags: string | null;
@@ -90,6 +97,8 @@ export default function ProposalLibrary() {
               </div>
             </Section>
 
+            <TemplatesSection />
+
             {PROPOSAL_LIBRARY_KINDS.map((kind) => {
               const rows = entries.filter((e) => e.kind === kind);
               return (
@@ -98,7 +107,7 @@ export default function ProposalLibrary() {
                   right={<Button size="sm" variant="outline" onClick={() => setAdding(kind)}><Plus className="size-3.5" /> Add {FORM[kind].one}</Button>}>
                   <div className="p-4">
                   {isLoading ? <TableSkeleton rows={3} /> : rows.length === 0 ? (
-                    <EmptyState icon={BookOpen} title={`No ${PROPOSAL_LIBRARY_LABELS[kind].toLowerCase()} yet`} description={FORM[kind].help} />
+                    <EmptyState icon={BookOpen} title={`No ${PROPOSAL_LIBRARY_LABELS[kind].toLowerCase()} yet`} description={`Use Add ${FORM[kind].one} above. The more here, the less the AI leaves to confirm.`} />
                   ) : (
                     <ul className="divide-y rounded-md border" data-library-kind={kind}>
                       {rows.map((e) => (
@@ -147,5 +156,84 @@ export default function ProposalLibrary() {
         <Field name="tags" label="Tags: words that say when it's relevant (industry, service, size)" defaultValue={editing?.tags ?? ""} />
       </FormDialog>
     </Shell>
+  );
+}
+
+type TemplateRow = { id: number; name: string; description: string | null; sections: ProposalSectionDef[] };
+
+/**
+ * Proposal templates (proposals step 1, PR B): a named list of sections a new
+ * proposal starts with, each with what the AI writes in it. A manager's to
+ * edit; anyone can pick one when making a proposal.
+ */
+function TemplatesSection() {
+  const { current } = useWorkspace();
+  const canEdit = ["manager", "admin", "super_admin"].includes(String(current?.role ?? ""));
+  const utils = trpc.useUtils();
+  const list = trpc.proposalLibrary.templates.useQuery();
+  const [editing, setEditing] = useState<{ id?: number; name: string; description: string; sections: ProposalSectionDef[] } | null>(null);
+  const save = trpc.proposalLibrary.saveTemplate.useMutation({
+    onSuccess: () => { utils.proposalLibrary.templates.invalidate(); setEditing(null); toast.success("Template saved"); },
+    onError: (e) => toast.error(e.message),
+  });
+  const remove = trpc.proposalLibrary.removeTemplate.useMutation({
+    onSuccess: () => { utils.proposalLibrary.templates.invalidate(); toast.success("Template removed"); },
+    onError: (e) => toast.error(e.message),
+  });
+  const fresh = () => ({ name: "", description: "", sections: DEFAULT_PROPOSAL_SECTIONS.map((s) => ({ ...s, uses: s.uses ? [...s.uses] : undefined })) });
+  const rows = (list.data ?? []) as TemplateRow[];
+
+  return (
+    <Section title={`Templates (${rows.length})`}
+      description="The sections a new proposal starts with, and what the AI writes in each. Without one, a proposal gets the standard eight."
+      right={canEdit ? <Button size="sm" variant="outline" onClick={() => setEditing(fresh())}><Plus className="size-3.5" /> New template</Button> : undefined}>
+      <div className="p-4">
+        {list.error ? <QueryError message={list.error.message} onRetry={() => list.refetch()} /> : list.isLoading ? <TableSkeleton rows={2} /> : rows.length === 0 ? (
+          <EmptyState icon={BookOpen} title="No templates yet" description="Make one for each kind of proposal you send, starting from the standard eight sections." />
+        ) : (
+          <ul className="divide-y rounded-md border" data-library-kind="templates">
+            {rows.map((t) => (
+              <li key={t.id} className="flex items-start gap-3 p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-foreground">{t.name}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">{t.sections.map((s) => s.label).join(" · ")}</p>
+                  {t.description && <p className="mt-0.5 text-xs text-muted-foreground">{t.description}</p>}
+                </div>
+                {canEdit && (
+                  <div className="flex shrink-0 items-center">
+                    <Button aria-label={`Edit ${t.name}`} size="sm" variant="ghost" className="tap"
+                      onClick={() => setEditing({ id: t.id, name: t.name, description: t.description ?? "", sections: t.sections })}><Pencil className="size-3.5" /></Button>
+                    <ConfirmButton size="sm" variant="ghost" ariaLabel={`Remove ${t.name}`} title={`Remove the template "${t.name}"?`}
+                      description="Proposals already made from it keep their sections."
+                      confirmLabel="Remove" onConfirm={() => remove.mutate({ id: t.id })}><Trash2 className="size-3.5" /></ConfirmButton>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <Dialog open={!!editing} onOpenChange={(v) => { if (!v) setEditing(null); }}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>{editing?.id ? `Edit ${editing.name || "template"}` : "New template"}</DialogTitle></DialogHeader>
+          {editing && (
+            <div className="space-y-3">
+              <Input aria-label="Template name" placeholder="Name, e.g. Website redesign" value={editing.name} maxLength={160}
+                onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+              <Input aria-label="Template description" placeholder="When to use it (optional)" value={editing.description} maxLength={2000}
+                onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+              <SectionPlanEditor value={editing.sections} onChange={(sections) => setEditing({ ...editing, sections })} />
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+            <Button disabled={!editing?.name.trim() || save.isPending}
+              onClick={() => editing && save.mutate({ id: editing.id, name: editing.name.trim(), description: editing.description.trim() || null, sections: editing.sections })}>
+              {save.isPending ? "Saving..." : "Save template"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Section>
   );
 }

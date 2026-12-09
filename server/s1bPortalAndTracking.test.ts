@@ -95,8 +95,10 @@ describe("R67 and G40: what the portal reads", () => {
     rows("proposal_milestones").push({ id: 3, proposalId: 1, name: "Kickoff", milestoneDate: null, description: "d", owner: "client", sortOrder: 0 });
     const out: any = await caller(null).proposals.getByShareToken({ token: "tok-1" });
     expect(Object.keys(out.proposal).sort()).toEqual(
-      ["acceptedAt", "budget", "clientName", "description", "expiresAt", "orgAbbr", "projectType", "rfpDeadline", "status", "title"],
+      ["acceptedAt", "budget", "clientName", "description", "expiresAt", "orgAbbr", "outline", "projectType", "rfpDeadline", "status", "title"],
     );
+    // The outline is the section names in order (templates, 2026-12-09), never the drafter's instructions.
+    expect(out.proposal.outline.every((s: any) => Object.keys(s).sort().join() === "key,label")).toBe(true);
     expect(out.proposal).toMatchObject({ title: "Proposal 1", clientName: "Acme", budget: "5000.00", status: "sent" });
     const flat = JSON.stringify(out);
     for (const secret of ["tok-1", "buyer@acme.example", "margin 40%", "\"workspaceId\"", "\"createdBy\"", "linkedOpportunityId", "emailOpenedAt"]) {
@@ -138,7 +140,7 @@ describe("R67 and G40: what the portal reads", () => {
 
   it("portalView is the whole of what the procedure returns for the proposal", () => {
     const keys = Object.keys(portalView({} as any)).sort();
-    expect(keys).toHaveLength(10);
+    expect(keys).toHaveLength(11);
   });
 });
 

@@ -272,7 +272,7 @@ describe("wiring", () => {
     const route = read("server/proposalsStreamRoute.ts");
     expect(route).toContain("brief = await buildSectionDraft(db, {");
     expect(route).toContain('send({ type: "done", used: brief.used });');
-    expect(route).toContain("!proposalSectionDef(sectionKey)");
+    expect(route).toContain("!SECTION_KEY_RE.test(sectionKey)");
     expect(route).not.toContain("Do not include placeholder text");
     expect(route).not.toContain("clientName");
   });
@@ -314,7 +314,7 @@ describe("wiring", () => {
     expect(src).toContain('onClick={() => handleGenerate("refine")} disabled={generating || !refineText.trim()}');
     expect(src).toContain("const openConfirms = useMemo(() => confirmPlaceholders(currentContent), [currentContent]);");
     expect(src).toContain("<ProposalBrief proposal={proposal} locked={locked} onRefetch={onRefetch} />");
-    expect(src).toContain("const SECTION_KEYS = DEFAULT_PROPOSAL_SECTIONS.map((s) => ({ key: s.key, label: s.label }));");
+    expect(src).toContain("const plan = useMemo(() => sectionPlanOf(proposal.sectionPlan), [proposal.sectionPlan]);");
   });
 
   it("the brief card saves the requirements, win themes and instructions", () => {

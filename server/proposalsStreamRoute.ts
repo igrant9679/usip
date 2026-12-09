@@ -16,7 +16,7 @@ import { resolveStreamAuth } from "./_core/streamHelpers";
 import { streamLLM } from "./_core/llmStream";
 import { researchUseForProposal } from "./services/research/recipient";
 import { buildSectionDraft } from "./services/proposalDraft";
-import { proposalSectionDef } from "@shared/proposalSections";
+import { SECTION_KEY_RE } from "@shared/proposalSections";
 
 export function registerProposalsStreamRoutes(app: Express) {
   app.post(
@@ -31,7 +31,7 @@ export function registerProposalsStreamRoutes(app: Express) {
       // ── Proposal access check ───────────────────────────────────────────
       const proposalId = Number(req.params.id);
       const sectionKey = String(req.params.key);
-      if (!Number.isFinite(proposalId) || !proposalSectionDef(sectionKey)) {
+      if (!Number.isFinite(proposalId) || !SECTION_KEY_RE.test(sectionKey)) {
         res.status(400).json({ error: "Invalid proposal id or section key" });
         return;
       }
@@ -48,8 +48,10 @@ export function registerProposalsStreamRoutes(app: Express) {
           instruction: typeof body.instruction === "string" ? body.instruction.slice(0, 2000) : null,
           currentDraft: typeof body.currentDraft === "string" ? body.currentDraft.slice(0, 60000) : null,
         });
-      } catch {
-        res.status(404).json({ error: "Proposal not found" });
+      } catch (e) {
+        // A key outside this proposal's sections is the caller's mistake; anything else is a missing proposal.
+        if ((e as Error).message === "Unknown section") res.status(400).json({ error: "Invalid proposal id or section key" });
+        else res.status(404).json({ error: "Proposal not found" });
         return;
       }
       const { system, user } = brief;

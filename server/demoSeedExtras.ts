@@ -421,7 +421,7 @@ export async function seedDemoExtras(workspaceId: number, ownerUserId: number, o
     const MILESTONES: Array<[string, number]> = [["Kick-off", 7], ["CRM integration live", 21], ["Teams onboarded", 30], ["First QBR", 90]];
     for (let j = 0; j < MILESTONES.length; j++) {
       const m = MILESTONES[j];
-      await db.insert(proposalMilestones).values({ proposalId: pid, name: m[0], milestoneDate: daysFromNow(m[1]), owner: j === 2 ? "both" : "lsi_media", sortOrder: j } as never);
+      await db.insert(proposalMilestones).values({ proposalId: pid, name: m[0], milestoneDate: daysFromNow(m[1]), owner: j === 2 ? "both" : "our_team", sortOrder: j } as never);
     }
     const seats = 25 - i * 10; const unit = 588; const subtotal = seats * unit; const onboarding = 4500;
     const qid = insertId(await db.insert(quotes).values({ workspaceId, opportunityId: o.id, quoteNumber: `Q-2026-${String(1041 + i).padStart(4, "0")}`, status: i === 0 ? "sent" : "draft", expiresAt: daysFromNow(30), subtotal: String(subtotal + onboarding), discountTotal: "0", taxTotal: "0", total: String(subtotal + onboarding), notes: "Annual billing. Seats can be added mid-term at the same rate.", terms: "Net 30. Auto-renews annually unless cancelled 30 days before term end.", sentAt: i === 0 ? daysAgo(3) : null, createdByUserId: ownerUserId } as never));
