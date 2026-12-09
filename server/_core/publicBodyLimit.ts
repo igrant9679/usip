@@ -27,6 +27,9 @@ export function isPublicBodyPath(path: string): boolean {
   if (path.startsWith("/api/auth/")) return true;
   // The membership site's signed calls are a few fields (2026-11-26).
   if (path.startsWith("/api/membership/")) return true;
+  // The Claude connector (step 6): anyone can call it before the token is
+  // checked, and an MCP message is a few hundred bytes.
+  if (path === "/api/mcp") return true;
   if (path.startsWith("/api/trpc/")) return isPublicWritePath(path) || isMeteredPublicPath(path);
   return false;
 }
