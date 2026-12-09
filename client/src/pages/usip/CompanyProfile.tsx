@@ -46,6 +46,7 @@ import { HEALTH_TIER_TONE } from "@shared/customerHealth";
 import { RENEWAL_STAGE_LABELS } from "@shared/renewalStage";
 import { invalidateCompanyReads } from "@/lib/entityCache";
 import { RelationshipHealthCard } from "@/components/usip/RelationshipHealthCard";
+import { AgreementsPanel } from "@/components/usip/AgreementsPanel";
 
 const RATING_STYLE: Record<string, string> = {
   excellent: "bg-emerald-100 text-emerald-800", good: "bg-blue-100 text-blue-800",
@@ -170,6 +171,12 @@ export default function CompanyProfile() {
                 from contact, deals and proposals, its reasons, the next step,
                 and a check-in when it is going quiet. */}
             <RelationshipHealthCard accountId={id} />
+
+            {/* Agreements (MissionForge review, step 6): NDAs and contracts,
+                the signing link, reminders to the owner. */}
+            <DetailSection title="Agreements">
+              <AgreementsPanel accountId={id} />
+            </DetailSection>
 
             <CustomFieldsPanel entityType="account" entityId={id} />
           </>}

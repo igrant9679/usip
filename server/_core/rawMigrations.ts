@@ -5708,6 +5708,19 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `proposals` ADD COLUMN `outcomeNote` text NULL",
     ],
   },
+  // ── 0456: agreements ─────────────────────────────────────────────────────
+  // MissionForge review section 4 (step 6): NDA and contract records on a
+  // company or deal, a light e-sign link, and reminders to the owner.
+  {
+    name: "0456_agreements.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `agreements` (`id` int AUTO_INCREMENT NOT NULL, `workspaceId` int NOT NULL, `accountId` int NULL, `opportunityId` int NULL, `kind` varchar(16) NOT NULL DEFAULT 'nda', `title` varchar(200) NOT NULL, `status` varchar(16) NOT NULL DEFAULT 'draft', `body` mediumtext NULL, `documentUrl` varchar(1000) NULL, `signerName` varchar(200) NULL, `signerEmail` varchar(320) NULL, `shareToken` varchar(64) NULL, `sentAt` timestamp NULL, `signedAt` timestamp NULL, `signedName` varchar(200) NULL, `signedEmail` varchar(320) NULL, `signedIp` varchar(64) NULL, `startDate` timestamp NULL, `endDate` timestamp NULL, `remindedUnsignedAt` timestamp NULL, `remindedExpiryAt` timestamp NULL, `ownerUserId` int NULL, `createdBy` int NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, `updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`))",
+      "CREATE UNIQUE INDEX `uq_agreement_token` ON `agreements` (`shareToken`)",
+      "CREATE INDEX `ix_agreement_account` ON `agreements` (`workspaceId`, `accountId`)",
+      "CREATE INDEX `ix_agreement_deal` ON `agreements` (`workspaceId`, `opportunityId`)",
+      "CREATE INDEX `ix_agreement_status` ON `agreements` (`status`, `workspaceId`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

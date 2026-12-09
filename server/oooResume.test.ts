@@ -297,7 +297,8 @@ describe("the sweep runs on the existing sequence tick", () => {
     // 45 since 2026-12-09 (MissionForge review E3): the hourly Follow-up
     // Autopilot, which writes email_drafts and follow_up_drafts and sends a
     // draft only through deliverEmailDraft's claim; no sequence table.
-    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(45);
+    // 46 with agreement reminders (step 6): agreements and notifications only.
+    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(46);
   });
 });
 

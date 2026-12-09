@@ -32,6 +32,7 @@ import { FORECAST_CATEGORIES, FORECAST_CATEGORY_LABEL, type ForecastCategory } f
 import { FailedLoadsBanner, NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
 import { formatAmount, getDisplayCurrency } from "@shared/money";
 import { DebriefPanel } from "@/components/usip/DebriefPanel";
+import { AgreementsPanel } from "@/components/usip/AgreementsPanel";
 import { StageSuggestions } from "@/components/usip/StageSuggestions";
 
 function fmt$(n: any) {
@@ -361,6 +362,9 @@ export default function OpportunityDetail() {
         happened; nothing is kept until it is ticked and saved. */}
     <DetailSection title="Debrief a call">
       <DebriefPanel opportunityId={o.id} />
+    </DetailSection>
+    <DetailSection title="Agreements">
+      <AgreementsPanel opportunityId={o.id} accountId={o.accountId ?? undefined} />
     </DetailSection>
     <CustomFieldsPanel entityType="opportunity" entityId={o.id} />
     <RelatedTasks entityType="opportunity" entityId={o.id} />

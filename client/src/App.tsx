@@ -120,6 +120,7 @@ const Proposals = lazyChunk(() => import("@/pages/usip/Proposals"));
 const ProposalDetail = lazyChunk(() => import("@/pages/usip/ProposalDetail"));
 const ProposalLibrary = lazyChunk(() => import("@/pages/usip/ProposalLibrary"));
 const ProposalPortal = lazyChunk(() => import("@/pages/ProposalPortal"));
+const AgreementSign = lazyChunk(() => import("@/pages/AgreementSign"));
 const AREHub = lazyChunk(() => import("@/pages/usip/AREHub"));
 const AREIcpAgent = lazyChunk(() => import("@/pages/usip/AREIcpAgent"));
 const ARECampaigns = lazyChunk(() => import("@/pages/usip/ARECampaigns"));
@@ -656,6 +657,7 @@ function Router() {
       <Route path="/are/prospects/:id"><AuthGate><AREProspectRedirect /></AuthGate></Route>
       <Route path="/are/settings"><AuthGate><ARESettings /></AuthGate></Route>
       <Route path="/p/:token"><ProposalPortal /></Route>
+      <Route path="/sign/:token"><AgreementSign /></Route>
       <Route path="/invite/accept"><InviteAccept /></Route>
       <Route path="/join"><JoinViaLink /></Route>
 

@@ -57,6 +57,7 @@ vi.mock("@/components/usip/AddToMenu", () => ({
   AddToMenu: (props: any) => { h.addTo.push(props); return createElement("span", { "data-addto": props.label }); },
 }));
 vi.mock("@/components/usip/CustomFieldsPanel", () => ({ CustomFieldsPanel: () => null }));
+vi.mock("@/components/usip/AgreementsPanel", () => ({ AgreementsPanel: () => null }));
 // The record layout's tabs (layout step 5 part 3): each extra tab's content
 // rendered under its name, so a test can say which tab a panel is in.
 vi.mock("@/components/usip/EntityDetail", () => ({

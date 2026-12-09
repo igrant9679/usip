@@ -4480,6 +4480,51 @@ export const proposalTemplates = mysqlTable(
 );
 export type ProposalTemplate = typeof proposalTemplates.$inferSelect;
 
+/* Agreements (migration 0456, MissionForge review section 4): an NDA or
+   contract on a company or deal. status: draft → sent (a signing link,
+   shareToken) → signed, or cancelled; a signed one with an endDate becomes
+   expired after it. The signer's typed name, email and address are kept
+   when they sign on the link (services/agreements.ts). */
+export const agreements = mysqlTable(
+  "agreements",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    accountId: int("accountId"),
+    opportunityId: int("opportunityId"),
+    kind: varchar("kind", { length: 16 }).default("nda").notNull(),
+    title: varchar("title", { length: 200 }).notNull(),
+    status: varchar("status", { length: 16 }).default("draft").notNull(),
+    /** The text the signer agrees to, plain text. */
+    body: mediumtext("body"),
+    /** Or a link to the document, when the text lives elsewhere. */
+    documentUrl: varchar("documentUrl", { length: 1000 }),
+    signerName: varchar("signerName", { length: 200 }),
+    signerEmail: varchar("signerEmail", { length: 320 }),
+    shareToken: varchar("shareToken", { length: 64 }),
+    sentAt: timestamp("sentAt"),
+    signedAt: timestamp("signedAt"),
+    signedName: varchar("signedName", { length: 200 }),
+    signedEmail: varchar("signedEmail", { length: 320 }),
+    signedIp: varchar("signedIp", { length: 64 }),
+    startDate: timestamp("startDate"),
+    endDate: timestamp("endDate"),
+    remindedUnsignedAt: timestamp("remindedUnsignedAt"),
+    remindedExpiryAt: timestamp("remindedExpiryAt"),
+    ownerUserId: int("ownerUserId"),
+    createdBy: int("createdBy"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (t) => ({
+    byToken: uniqueIndex("uq_agreement_token").on(t.shareToken),
+    byAccount: index("ix_agreement_account").on(t.workspaceId, t.accountId),
+    byDeal: index("ix_agreement_deal").on(t.workspaceId, t.opportunityId),
+    byStatus: index("ix_agreement_status").on(t.status, t.workspaceId),
+  }),
+);
+export type Agreement = typeof agreements.$inferSelect;
+
 /* ══════════════════════════════════════════════════════════════════════════════
    AUTONOMOUS REVENUE ENGINE (ARE) — Round 19
    Tables: icp_profiles, are_campaigns, prospect_queue, prospect_intelligence,
