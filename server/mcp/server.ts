@@ -11,7 +11,7 @@
  */
 import type { Express, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
-import { rateLimitKey } from "../_core/clientIp";
+import { rateLimitKey, clientIpOf } from "../_core/clientIp";
 import { getDb } from "../db";
 import { resolveToken, type TokenOwner } from "../services/mcpTokens";
 import { OAuthError, authorizationServerMetadata, exchangeToken, protectedResourceMetadata, registerClient } from "../services/mcpOAuth";
@@ -78,17 +78,21 @@ export const MCP_TOOLS: Tool[] = [
 type RpcReq = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 const rpcError = (id: RpcReq["id"], code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
-async function callerFor(owner: TokenOwner): Promise<Caller> {
+/**
+ * `clientIp` is the connector request's own address, so the workspace's IP
+ * allowlist (2026-12-09) judges a connector call as it judges the app.
+ */
+async function callerFor(owner: TokenOwner, clientIp?: string): Promise<Caller> {
   const { appRouter } = await import("../routers");
   return appRouter.createCaller({
     user: owner.user,
-    req: { protocol: "https", headers: { "x-workspace-id": String(owner.workspaceId) }, ip: undefined },
+    req: { protocol: "https", headers: { "x-workspace-id": String(owner.workspaceId) }, ip: clientIp },
     res: { clearCookie: () => undefined, cookie: () => undefined },
   } as never);
 }
 
 /** One JSON-RPC message, answered. Null for a notification (no reply). */
-export async function handleRpc(owner: TokenOwner, msg: RpcReq): Promise<Record<string, unknown> | null> {
+export async function handleRpc(owner: TokenOwner, msg: RpcReq, clientIp?: string): Promise<Record<string, unknown> | null> {
   if (!msg || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") return rpcError(msg?.id, -32600, "Invalid request");
   const isNotification = msg.id === undefined;
   if (isNotification) return null;
@@ -110,7 +114,7 @@ export async function handleRpc(owner: TokenOwner, msg: RpcReq): Promise<Record<
       if (!tool) return rpcError(msg.id, -32602, "Unknown tool");
       const args = (msg.params?.arguments && typeof msg.params.arguments === "object" ? msg.params.arguments : {}) as Record<string, unknown>;
       try {
-        const data = await tool.run(await callerFor(owner), args);
+        const data = await tool.run(await callerFor(owner, clientIp), args);
         return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: JSON.stringify(data) }], isError: false } };
       } catch (e) {
         // The procedure's own message (e.g. "two-factor required"), never a stack.
@@ -146,7 +150,7 @@ export async function handleMcpPost(req: Request, res: Response): Promise<void> 
   }
   const body = req.body as RpcReq | RpcReq[] | undefined;
   if (Array.isArray(body)) { res.status(400).json(rpcError(null, -32600, "Batches are not supported")); return; }
-  const reply = await handleRpc(owner, body ?? {});
+  const reply = await handleRpc(owner, body ?? {}, clientIpOf(req));
   if (!reply) { res.status(202).end(); return; }
   res.json(reply);
 }

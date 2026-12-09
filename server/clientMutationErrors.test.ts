@@ -67,6 +67,7 @@ const HANDLED_ELSEWHERE = new Set<string>([
   "components/usip/settings/BrandingSection.tsx::brandVoice.save",
   "components/usip/settings/BrandingSection.tsx::workspace.updateBranding",
   "components/usip/settings/GuidedMailboxSetup.tsx::sendingAccounts.testConfig",
+  "components/usip/settings/GuidedMailboxSetup.tsx::sendingAccounts.testImap",
   "components/usip/settings/SocialAccountsSection.tsx::unipile.generateConnectLink",
   "components/usip/settings/SocialAccountsSection.tsx::unipile.disconnectAccount",
   "pages/usip/SettingsHub.tsx::profile.updateMe",

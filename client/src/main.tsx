@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
 import { getLoginUrl } from "./const";
-import { MFA_REQUIRED_EVENT, isMfaRequiredError, returnPathFor, shouldRedirectToLogin } from "./lib/authRedirect";
+import { IP_NOT_ALLOWED_EVENT, MFA_REQUIRED_EVENT, isIpNotAllowedError, isMfaRequiredError, returnPathFor, shouldRedirectToLogin } from "./lib/authRedirect";
 import { shouldRetryQuery } from "./lib/queryRetry";
 import { installClientErrorReporting } from "./lib/clientErrors";
 import "./index.css";
@@ -42,6 +42,12 @@ const redirectToLoginIfUnauthorized = (error: unknown) => {
 const flagMfaRequired = (error: unknown) => {
   if (!(error instanceof TRPCClientError)) return;
   if (typeof window === "undefined") return;
+  // The IP allowlist's refusal (2026-12-09) takes over the screen the same
+  // way, with IpNotAllowedGate, and names the address it saw.
+  if (isIpNotAllowedError(error.message)) {
+    window.dispatchEvent(new CustomEvent(IP_NOT_ALLOWED_EVENT, { detail: error.message }));
+    return;
+  }
   if (!isMfaRequiredError(error.message)) return;
   window.dispatchEvent(new Event(MFA_REQUIRED_EVENT));
 };

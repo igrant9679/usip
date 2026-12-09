@@ -1,5 +1,5 @@
 /**
- * Settings → Security, for the two controls that now actually bite.
+ * Settings → Security, for the controls that now actually bite.
  *
  * Until 2026-09-20 `sessionTimeoutMin`, `enforce2fa` and `ipAllowlist` were
  * stored and read by nothing at all — the tab carried an honest "Not enforced
@@ -12,14 +12,20 @@
  *     token and the cookie at the two mint sites in `passwordAuth.ts`. That
  *     keeps the whole feature out of `sdk.ts` and `context.ts`.
  *
- * `ipAllowlist` is deliberately still inert. Until 2026-10-24 nothing set
- * `trust proxy`, so `x-forwarded-for` was caller-controlled at whichever hop
- * we picked. `_core/clientIp.ts` now sets one trusted hop for the rate
- * limiters, but a limiter that guesses the hop count wrong costs a shared
- * bucket, while an allowlist that guesses wrong either waves anyone through or
- * locks out every member including the admin who would turn it off. Enforcing
- * it needs the hop count confirmed against live traffic first, which is why
- * the banner on that one field stays.
+ * `ipAllowlist` — ENFORCED since 2026-12-09 (rough-edges review), in the
+ * same gate as `enforce2fa`. It waited on the proxy hop count: until
+ * 2026-10-24 nothing set `trust proxy`, so `x-forwarded-for` was whatever the
+ * caller wrote. `_core/clientIp.ts` trusts one hop, and the live responses
+ * carry Railway's edge headers (`Server: railway-hikari`, `x-railway-edge`)
+ * and no CDN's, so `req.ip` is the address that edge saw. The ways a wrong
+ * count could still fail are each guarded:
+ *   · too few hops reads the edge's own, internal address for everyone —
+ *     `settings.save` refuses a list while the saver's address is internal;
+ *   · a list that leaves out the admin saving it is refused, and a
+ *     super_admin is never blocked, so somebody can always fix the list;
+ *   · a database fault suspends it, like the 2FA rule (below).
+ * Calls made inside the server (background jobs) carry no address and are
+ * not judged by it; the Claude connector passes its caller's address in.
  *
  * Deliberately FAIL-OPEN, mirroring `_core/workspaceArchive`: a database fault
  * must not lock a workspace out of its own product. That is also why a policy
@@ -30,13 +36,14 @@ import { workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 
 /**
- * Only `enforce2fa` — deliberately. `sessionTimeoutMin` is not in here because
+ * `enforce2fa` and `ipAllowlist`, the two the gate reads on every request.
+ * `sessionTimeoutMin` is deliberately not in here because
  * nothing reads it per request: it is resolved once at sign-in, from the
  * member's own workspaces, by `sessionLifetimeForUser` in passwordAuth. A
  * field on this object that no caller consults would be exactly the inert
  * setting this change exists to remove.
  */
-export type WsSecurityPolicy = { enforce2fa: boolean };
+export type WsSecurityPolicy = { enforce2fa: boolean; ipAllowlist: string[] };
 
 const cache = new Map<number, { at: number; policy: WsSecurityPolicy }>();
 const TTL_MS = 60_000;
@@ -57,13 +64,16 @@ export async function securityPolicyFor(workspaceId: number): Promise<WsSecurity
     const db = await getDb();
     if (!db) return null;
     const rows = await db
-      .select({ enforce2fa: workspaceSettings.enforce2fa })
+      .select({ enforce2fa: workspaceSettings.enforce2fa, ipAllowlist: workspaceSettings.ipAllowlist })
       .from(workspaceSettings)
       .where(eq(workspaceSettings.workspaceId, workspaceId))
       .limit(1);
     const row = rows[0];
     if (!row) return null;
-    const policy: WsSecurityPolicy = { enforce2fa: !!row.enforce2fa };
+    const policy: WsSecurityPolicy = {
+      enforce2fa: !!row.enforce2fa,
+      ipAllowlist: Array.isArray(row.ipAllowlist) ? (row.ipAllowlist as unknown[]).filter((e): e is string => typeof e === "string" && e.trim() !== "") : [],
+    };
     cache.set(workspaceId, { at: Date.now(), policy });
     return policy;
   } catch (e) {

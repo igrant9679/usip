@@ -13,6 +13,7 @@ import {
   senderPools,
   sendingAccountDailyStats,
   sendingAccounts,
+  unipileAccounts,
   workspaceSettings,
 } from "../../drizzle/schema";
 import { router } from "../_core/trpc";
@@ -65,6 +66,10 @@ export async function testSmtpConnection(params: {
   oauthAccessToken?: string | null;
   /** Decrypted SendGrid key. Only read when provider === "sendgrid". */
   sendgridApiKey?: string | null;
+  /** Set on a mailbox made by Sign in with Microsoft (services/microsoftBridge). */
+  unipileAccountId?: string | null;
+  /** That connection's status ("OK" when it works), or null if it is missing. */
+  unipileStatus?: string | null;
 }): Promise<{ ok: boolean; error?: string }> {
   const { provider } = params;
 
@@ -76,11 +81,18 @@ export async function testSmtpConnection(params: {
     return verifySendGridKey(params.sendgridApiKey ?? "");
   }
 
+  // A Google or Outlook mailbox sends one way only: through the Microsoft
+  // sign-in bridge, which sets unipileAccountId (emailAdapter's factory). A
+  // typed address or a pasted token is never used to send, so this said "ok"
+  // for mailboxes that could not send a thing, and failed every bridged one,
+  // which carry no token (rough-edges review, 2026-12-09).
   if (provider === "outlook_oauth" || provider === "google_oauth") {
-    if (!params.oauthAccessToken) {
-      return { ok: false, error: "This mailbox is linked without OAuth credentials yet — reconnect it or use SMTP/IMAP." };
+    if (params.unipileAccountId) {
+      return params.unipileStatus === "OK"
+        ? { ok: true }
+        : { ok: false, error: "The Microsoft sign-in for this mailbox needs reconnecting: Settings, Connected accounts." };
     }
-    return { ok: true };
+    return { ok: false, error: OAUTH_MAILBOX_CANNOT_SEND };
   }
 
   // ── Field validation common to generic_smtp + amazon_ses ────────────
@@ -130,6 +142,76 @@ export async function testSmtpConnection(params: {
     const msg = raw.split("\n")[0].slice(0, 240);
     return { ok: false, error: `SMTP connect failed: ${msg}` };
   }
+}
+
+/** Why a Google or Outlook mailbox without a Microsoft sign-in cannot send. */
+export const OAUTH_MAILBOX_CANNOT_SEND =
+  "This mailbox can't send: Velocity sends from Outlook through Sign in with Microsoft, and from Gmail over SMTP with an app password. Remove it and connect it again one of those ways.";
+
+/**
+ * Log in to an IMAP server and out again (rough-edges review, 2026-12-09).
+ * The wizard's Test IMAP Connection only checked that the fields were filled
+ * in, so a wrong password or host surfaced later as replies that never
+ * arrived. Through the same SSRF guard as the SMTP test: this logs in to
+ * whatever host it is given.
+ */
+export async function testImapConnection(params: {
+  host: string;
+  port: number;
+  secure: boolean;
+  username: string;
+  password: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const host = params.host.trim();
+  if (!host) return { ok: false, error: "IMAP host is required" };
+  if (!params.username.trim()) return { ok: false, error: "IMAP username is required" };
+  if (!params.password) return { ok: false, error: "IMAP password is required" };
+  if (!(params.port >= 1 && params.port <= 65535)) return { ok: false, error: "Invalid IMAP port" };
+  try {
+    await assertPublicHost(host);
+  } catch (e) {
+    return { ok: false, error: `IMAP host refused: ${e instanceof Error ? e.message : String(e)}` };
+  }
+  const { ImapFlow } = await import("imapflow");
+  const client = new ImapFlow({
+    host, port: params.port, secure: params.secure,
+    auth: { user: params.username.trim(), pass: params.password },
+    logger: false,
+    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000,
+  });
+  // A failed connect leaves the client to emit "error" later; without a
+  // listener that would be an unhandled event.
+  client.on("error", () => undefined);
+  try {
+    await client.connect();
+    return { ok: true };
+  } catch (e) {
+    const err = e as { authenticationFailed?: boolean; responseText?: string; code?: string; message?: string };
+    if (err.authenticationFailed) {
+      return { ok: false, error: "The IMAP server refused the username or password. Gmail and some others need an app password here." };
+    }
+    if (err.code === "ENOTFOUND") return { ok: false, error: `Couldn't find ${host}. Check the IMAP host.` };
+    if (err.code === "ECONNREFUSED" || err.code === "ETIMEDOUT" || err.code === "ECONNRESET") {
+      return { ok: false, error: `Couldn't reach ${host} on port ${params.port}. Check the host, port and encryption.` };
+    }
+    const msg = String(err.responseText || err.message || e).split("\n")[0].slice(0, 240);
+    return { ok: false, error: `IMAP connect failed: ${msg}` };
+  } finally {
+    await client.logout().catch(() => undefined);
+  }
+}
+
+/** A Microsoft-bridged mailbox's connection status, or null if it is missing. */
+async function unipileStatusOf(workspaceId: number, unipileAccountId: string | null | undefined): Promise<string | null> {
+  if (!unipileAccountId) return null;
+  const db = await getDb();
+  if (!db) return null;
+  const [row] = await db
+    .select({ status: unipileAccounts.status })
+    .from(unipileAccounts)
+    .where(and(eq(unipileAccounts.workspaceId, workspaceId), eq(unipileAccounts.unipileAccountId, unipileAccountId)))
+    .limit(1);
+  return row?.status ?? null;
 }
 
 // ─── Rotation engine ─────────────────────────────────────────────────────────
@@ -659,6 +741,12 @@ export const sendingAccountsRouter = router({
       // and mapped to the encrypted column — spreading it straight through would
       // write a column that does not exist, which fails at runtime, not compile.
       const { sendgridApiKey, ...cols } = input;
+      // The guided wizard made these from a typed address alone: a mailbox
+      // that could never send (rough-edges review, 2026-12-09). Outlook comes
+      // in through Sign in with Microsoft, which makes its own row.
+      if ((cols.provider === "google_oauth" || cols.provider === "outlook_oauth") && !cols.oauthAccessToken && !cols.oauthRefreshToken) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: OAUTH_MAILBOX_CANNOT_SEND });
+      }
       const [result] = await db.insert(sendingAccounts).values({
         workspaceId: ctx.workspace.id,
         ...cols,
@@ -869,6 +957,7 @@ export const sendingAccountsRouter = router({
       let oauthAccessToken: string | null | undefined;
       let usingStoredSecret = false;
       let stored: { host: string | null; port: number | null; username: string | null } | null = null;
+      let bridgedId: string | null = null;
       // Testing a SAVED SendGrid account without retyping the key: resolve it
       // the same way a real send does — the account's own copy if it has one,
       // otherwise the WORKSPACE key from Settings → Integrations. Reading only
@@ -901,6 +990,7 @@ export const sendingAccountsRouter = router({
             stored = { host: existing.smtpHost, port: existing.smtpPort, username: existing.smtpUsername };
           }
           oauthAccessToken = readStoredSecret(existing.oauthAccessToken);
+          bridgedId = existing.unipileAccountId ?? null;
         }
       }
       return testSmtpConnection({
@@ -912,8 +1002,21 @@ export const sendingAccountsRouter = router({
         sesRegion: input.sesRegion ?? null,
         oauthAccessToken: oauthAccessToken ?? null,
         sendgridApiKey: sendgridApiKey ?? null,
+        unipileAccountId: bridgedId,
+        unipileStatus: await unipileStatusOf(ctx.workspace.id, bridgedId),
       });
     }),
+
+  /** The wizard's Test IMAP Connection: a real login, not a field check. */
+  testImap: adminWsProcedure
+    .input(z.object({
+      host: z.string().max(255),
+      port: z.number().int(),
+      secure: z.boolean(),
+      username: z.string().max(320),
+      password: z.string().max(500),
+    }))
+    .mutation(async ({ input }) => testImapConnection(input)),
 
   testConnection: workspaceProcedure
     .input(z.object({ id: z.number().int() }))
@@ -943,6 +1046,8 @@ export const sendingAccountsRouter = router({
         // "Check deliverability" reported "API key is required" for every
         // picker-linked mailbox while sending through them worked fine.
         sendgridApiKey: await resolveSendgridKey(db, ctx.workspace.id, undefined, account.id),
+        unipileAccountId: account.unipileAccountId,
+        unipileStatus: await unipileStatusOf(ctx.workspace.id, account.unipileAccountId),
       });
 
       // Reputation is DERIVED in sendingAccounts.deliverability from email_log;

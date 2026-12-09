@@ -20,6 +20,7 @@ import { getDb } from "../db";
 import { resolveCompanyLogo } from "../services/company/logoService";
 import { sdk } from "./sdk";
 import { workspaceDoorRefusal } from "./workspace";
+import { clientIpOf } from "./clientIp";
 
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml", "image/x-icon", "image/vnd.microsoft.icon", "image/avif"]);
 
@@ -70,7 +71,7 @@ export async function serveAccountLogo(req: Request, res: Response): Promise<voi
    * the membership check, which let in an invitation nobody had accepted, a
    * member of an archived workspace and one the 2FA requirement stops.
    */
-  if (await workspaceDoorRefusal(db, user, row.workspaceId)) {
+  if (await workspaceDoorRefusal(db, user, row.workspaceId, clientIpOf(req))) {
     res.status(404).end();
     return;
   }

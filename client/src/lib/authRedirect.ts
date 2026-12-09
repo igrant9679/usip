@@ -18,6 +18,7 @@
  *
  * Pure, so every case is testable without a browser or a router.
  */
+import { ipFromNotAllowedMessage } from "@shared/ipAllowlist";
 import { MFA_REQUIRED_ERR_MSG } from "@shared/const";
 import { safeReturnPath } from "@shared/returnPath";
 
@@ -94,3 +95,16 @@ export function isMfaRequiredError(message: string): boolean {
  * string.
  */
 export const MFA_REQUIRED_EVENT = "usip:mfa-required";
+
+/**
+ * The workspace's IP allowlist refused this call (2026-12-09). Matched by
+ * prefix because the refusal ends with the caller's address. Like the 2FA
+ * refusal it does not send anyone to the login page: signing in again from
+ * the same network changes nothing.
+ */
+export function isIpNotAllowedError(message: string): boolean {
+  return ipFromNotAllowedMessage(message) !== null;
+}
+
+/** Window event main.tsx raises on that error; IpNotAllowedGate listens. Its detail is the message. */
+export const IP_NOT_ALLOWED_EVENT = "usip:ip-not-allowed";

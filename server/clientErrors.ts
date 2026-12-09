@@ -24,7 +24,7 @@ import type { Express, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { lt } from "drizzle-orm";
 import { clientErrors } from "../drizzle/schema";
-import { rateLimitKey } from "./_core/clientIp";
+import { clientIpOf, rateLimitKey } from "./_core/clientIp";
 import { sdk } from "./_core/sdk";
 import { workspaceDoorRefusal } from "./_core/workspace";
 import { getDb } from "./db";
@@ -112,7 +112,7 @@ export async function handleClientError(req: Request, res: Response): Promise<vo
   const workspaceId = Number(Array.isArray(headerVal) ? headerVal[0] : headerVal);
   const db = await getDb();
 
-  if (!user || !Number.isInteger(workspaceId) || workspaceId <= 0 || !db || (await workspaceDoorRefusal(db, user, workspaceId))) {
+  if (!user || !Number.isInteger(workspaceId) || workspaceId <= 0 || !db || (await workspaceDoorRefusal(db, user, workspaceId, clientIpOf(req)))) {
     // Not stored: nothing ties it to a workspace that may read it.
     console.warn(`[ClientError] ${report.kind} on ${report.path ?? "?"}: ${report.message}`);
     res.status(204).end();

@@ -10,6 +10,8 @@ import { getDb } from "../db";
 import { protectedProcedure } from "./trpc";
 import { mergeRequestContext } from "./requestContext";
 import { mfaGateExemptPath, securityPolicyFor } from "./securityPolicy";
+import { clientIpOf } from "./clientIp";
+import { ipMatchesAllowlist, ipNotAllowedMessage } from "@shared/ipAllowlist";
 import { autoAuditSkipped, writeAutoAudit } from "./autoAudit";
 import { MFA_REQUIRED_ERR_MSG, WORKSPACE_UNAVAILABLE_ERR_MSG } from "@shared/const";
 import { isAdminRole, rankOf, ROLE_RANK } from "@shared/roleRank";
@@ -179,6 +181,13 @@ export async function workspaceGateRefusal(
   member: { role: string },
   user: { mfaTotpEnabledAt?: unknown },
   path?: string,
+  /**
+   * The caller's address as `clientIpOf` read it. Omitted, or "unknown", for
+   * a call made inside the server (a background job running as its member):
+   * those have no network address to judge, and every real HTTP request has
+   * one (`req.ip`, else the socket peer), so this is not a way around it.
+   */
+  clientIp?: string,
 ): Promise<string | null> {
   /**
    * Archive ENFORCEMENT (2026-08-12, owner-approved — shipped together with
@@ -216,9 +225,27 @@ export async function workspaceGateRefusal(
    * Ordering matters: the archive gate stays ABOVE this one. Its message
    * names the way back (Settings → Danger Zone) and must not be masked.
    */
-  if (member.role !== "super_admin" && !(path && mfaGateExemptPath(path))) {
+  if (member.role !== "super_admin") {
     const policy = await securityPolicyFor(workspace.id);
-    if (policy && policy.enforce2fa && !user.mfaTotpEnabledAt) return MFA_REQUIRED_ERR_MSG;
+    /**
+     * `ipAllowlist` ENFORCEMENT (2026-12-09, rough-edges review). Above the
+     * 2FA rule, so a member who is outside the list is told that, not asked
+     * to set up an app that would not let them in either. Guards against a
+     * lockout, as for 2FA: super_admin is exempt (the `if` around this),
+     * `settings.save` refuses a list that leaves out the admin saving it or
+     * that is saved while the app reads an internal address (a miscounted
+     * proxy hop), and securityPolicyFor fails open.
+     */
+    if (
+      policy && policy.ipAllowlist.length > 0
+      && clientIp && clientIp !== "unknown"
+      && !ipMatchesAllowlist(clientIp, policy.ipAllowlist)
+    ) {
+      return ipNotAllowedMessage(clientIp);
+    }
+    if (!(path && mfaGateExemptPath(path)) && policy && policy.enforce2fa && !user.mfaTotpEnabledAt) {
+      return MFA_REQUIRED_ERR_MSG;
+    }
   }
 
   return null;
@@ -233,6 +260,8 @@ export async function workspaceDoorRefusal(
   db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   user: { id: number; mfaTotpEnabledAt?: unknown },
   workspaceId: number,
+  /** `clientIpOf(req)`, for the IP allowlist. Every door passes it. */
+  clientIp: string,
 ): Promise<string | null> {
   const [found] = await db
     .select({ ws: workspaces, mb: workspaceMembers })
@@ -246,7 +275,7 @@ export async function workspaceDoorRefusal(
     ))
     .limit(1);
   if (!found) return "Not a member of that workspace";
-  return workspaceGateRefusal(found.ws, found.mb, user);
+  return workspaceGateRefusal(found.ws, found.mb, user, undefined, clientIp);
 }
 
 /**
@@ -258,7 +287,7 @@ export const workspaceProcedure = protectedProcedure.use(async ({ ctx, next, pat
   const headerStr = Array.isArray(headerVal) ? headerVal[0] : headerVal;
   const { workspace, member } = await resolveWorkspace(ctx.user.id, headerStr);
 
-  const refused = await workspaceGateRefusal(workspace, member, ctx.user, path);
+  const refused = await workspaceGateRefusal(workspace, member, ctx.user, path, clientIpOf(ctx.req));
   if (refused) throw new TRPCError({ code: "FORBIDDEN", message: refused });
 
   /**

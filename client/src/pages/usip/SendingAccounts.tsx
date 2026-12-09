@@ -372,11 +372,22 @@ function AccountFormDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {(Object.entries(PROVIDER_LABELS) as [Provider, string][]).map(([k, v]) => (
-                    <SelectItem key={k} value={k}>{v}</SelectItem>
-                  ))}
+                  {/* A new Outlook mailbox comes from Sign in with Microsoft
+                      (Settings, Connected accounts): a pasted token is never
+                      used to send (rough-edges review, 2026-12-09). Kept for
+                      editing a mailbox that already has it. */}
+                  {(Object.entries(PROVIDER_LABELS) as [Provider, string][])
+                    .filter(([k]) => editId || k !== "outlook_oauth")
+                    .map(([k, v]) => (
+                      <SelectItem key={k} value={k}>{v}</SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
+              {!editId && (
+                <p className="text-[11px] text-muted-foreground" data-outlook-note="">
+                  Outlook: connect it with Sign in with Microsoft under Connected accounts, and it appears here.
+                </p>
+              )}
             </div>
 
             {/* From email / name */}

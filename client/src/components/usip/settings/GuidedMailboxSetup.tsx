@@ -271,7 +271,10 @@ export function GuidedMailboxSetup({
   const [acct, setAcct] = useState<MailboxAccount | null>(account ?? null);
   const [provider, setProvider] = useState<"google" | "outlook" | "imap" | "sendgrid" | null>(null);
   const [tos, setTos] = useState(false);
-  const [modal, setModal] = useState<null | "choice" | "smtp" | "csv" | "oauth" | "sendgrid">(null);
+  const [modal, setModal] = useState<null | "choice" | "smtp" | "csv" | "microsoft" | "sendgrid">(null);
+  // Which servers the SMTP form starts filled in with: Google's from the
+  // Google tile, Microsoft's from "Use SMTP instead".
+  const [smtpPreset, setSmtpPreset] = useState<EspPreset | null>(null);
 
   // Reset when (re)opened.
   useEffect(() => {
@@ -281,6 +284,7 @@ export function GuidedMailboxSetup({
       setProvider(null);
       setTos(false);
       setModal(null);
+      setSmtpPreset(null);
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -386,7 +390,11 @@ export function GuidedMailboxSetup({
                 setProvider={setProvider}
                 tos={tos}
                 setTos={setTos}
-                onLink={() => setModal(provider === "imap" ? "choice" : "oauth")}
+                onLink={() => {
+                  if (provider === "google") { setSmtpPreset("gmail"); setModal("smtp"); return; }
+                  setSmtpPreset(null);
+                  setModal(provider === "imap" ? "choice" : "microsoft");
+                }}
               />
             )}
             {step === "linked" && acct && <LinkedStep acct={acct} onCloseWizard={onClose} />}
@@ -478,11 +486,11 @@ export function GuidedMailboxSetup({
         </div>
 
         {/* ── overlays ── */}
-        <OauthLinkDialog
-          open={modal === "oauth"}
-          provider={provider === "google" ? "google_oauth" : "outlook_oauth"}
+        <MicrosoftSignInDialog
+          open={modal === "microsoft"}
           onBack={() => setModal(null)}
-          onLinked={onLinked}
+          onUseSmtp={() => { setSmtpPreset("outlook"); setModal("smtp"); }}
+          onOpened={onClose}
         />
         <SmtpImapChoiceDialog
           open={modal === "choice"}
@@ -496,7 +504,7 @@ export function GuidedMailboxSetup({
           onOpenChange={(v) => { if (!v) setModal(null); }}
           onLinked={() => { setModal(null); utils.sendingAccounts.list.invalidate(); onClose(); }}
         />
-        <SmtpImapFormDialog open={modal === "smtp"} onCancel={() => setModal("choice")} onLinked={onLinked} />
+        <SmtpImapFormDialog open={modal === "smtp"} preset={smtpPreset} onCancel={() => setModal(smtpPreset ? null : "choice")} onLinked={onLinked} />
         <CsvImportDialog open={modal === "csv"} onCancel={() => setModal("choice")} onLinked={onLinked} />
       </div>
     </TooltipProvider>
@@ -622,7 +630,7 @@ function ProviderStep({
   const kw = "font-medium text-sky-700 dark:text-sky-400";
   const cards = [
     // Real marks from Brandfetch, with the hand-drawn glyphs as the fallback.
-    { id: "google" as const, title: "Google", sub: "Gmail / GSuite", icon: <ProviderLogo provider="google_oauth" pixels={36} className="size-9 border-0" fallback={<GoogleGlyph className="size-9" />} /> },
+    { id: "google" as const, title: "Google", sub: "Gmail / Google Workspace", icon: <ProviderLogo provider="google_oauth" pixels={36} className="size-9 border-0" fallback={<GoogleGlyph className="size-9" />} /> },
     { id: "outlook" as const, title: "Outlook", sub: "Hotmail, Live, MSN", icon: <ProviderLogo provider="outlook_oauth" pixels={36} className="size-9 border-0" fallback={<OutlookGlyph className="size-9" />} /> },
     { id: "imap" as const, title: "Other", sub: "Any provider, IMAP", icon: <Mail className="size-9 text-foreground/80" strokeWidth={1.25} /> },
   ];
@@ -677,58 +685,59 @@ function ProviderStep({
   );
 }
 
-/* ─────────────── OAuth-less Google/Outlook link (TODO oauth) ──────────── */
+/* ───────────────────── Outlook: Sign in with Microsoft ──────────────────── */
 
-function OauthLinkDialog({
-  open, provider, onBack, onLinked,
+/**
+ * Outlook connects through Microsoft's own sign-in, in a new tab; the
+ * connection's webhook then makes the mailbox (services/microsoftBridge), so
+ * it appears in the list a moment after the person finishes. This replaced a
+ * dialog that saved a typed address as a mailbox with no way to send
+ * (rough-edges review, 2026-12-09). Google has no equivalent bridge, so the
+ * Google tile opens the SMTP form with Google's servers filled in instead.
+ */
+function MicrosoftSignInDialog({
+  open, onBack, onUseSmtp, onOpened,
 }: {
   open: boolean;
-  provider: "google_oauth" | "outlook_oauth";
   onBack: () => void;
-  onLinked: (a: MailboxAccount) => void;
+  onUseSmtp: () => void;
+  onOpened: () => void;
 }) {
-  const [email, setEmail] = useState("");
-  const utils = trpc.useUtils();
-  const create = trpc.sendingAccounts.create.useMutation({
-    onError: (e: any) => toast.error(e?.message ?? "Could not link mailbox"),
+  const link = trpc.unipile.generateConnectLink.useMutation({
+    onError: (e: any) => toast.error("Couldn't start the Microsoft sign-in", { description: e?.message }),
   });
-  const label = provider === "google_oauth" ? "Google" : "Outlook";
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const link = async () => {
-    const fromEmail = email.trim().toLowerCase();
-    const r = await create.mutateAsync({
-      name: fromEmail,
-      provider,
-      fromEmail,
-      dailySendLimit: 50,
-      hourlySendLimit: 6,
-      delaySeconds: 600,
-    } as any);
-    const list = await utils.sendingAccounts.list.fetch();
-    const created = (list as any[]).find((a) => a.id === (r as any).id) ?? { id: (r as any).id, fromEmail, provider, aliases: [], isDefault: false };
-    toast.success(`${fromEmail} linked`);
-    onLinked(created);
-    setEmail("");
+  const start = async () => {
+    const { url } = await link.mutateAsync({ origin: window.location.origin, returnTo: "connected-accounts" });
+    window.open(url, "_blank", "noopener,noreferrer");
+    toast.success("Microsoft sign-in opened in a new tab", {
+      description: "Finish there. The mailbox appears in your list within a minute, and you can set its signature and limits from its row.",
+    });
+    onOpened();
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onBack()}>
       <DialogContent className="sm:max-w-md z-[100]" overlayClassName="z-[95]">
         <DialogHeader>
-          <DialogTitle>Link your {label} mailbox</DialogTitle>
+          <DialogTitle>Sign in with Microsoft</DialogTitle>
           <DialogDescription>
-            Enter the {label} address to link. Full {label} OAuth consent isn't connected yet — sending
-            through this mailbox activates once credentials are added (or connect it via SMTP/IMAP instead).
+            Outlook mailboxes connect through Microsoft's own sign-in, so Velocity never sees your
+            password. A new tab opens: choose Microsoft / Outlook there and sign in.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-1.5">
-          <Label>Email address</Label>
-          <Input aria-label="Email address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" autoFocus />
-        </div>
-        <div className="flex justify-end gap-2 pt-1">
-          <Button variant="outline" size="sm" onClick={onBack}>Back</Button>
-          <Button size="sm" disabled={!valid || create.isPending} onClick={link} className="gap-1.5">
-            {create.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null} Link mailbox
-          </Button>
+        <p className="text-xs text-muted-foreground" data-microsoft-after="">
+          When you finish, the mailbox appears in your list within a minute. Set its signature,
+          sending limits and opt-out from its row, the same three steps as here.
+        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button type="button" onClick={onUseSmtp} className="text-xs font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-400">
+            Use SMTP instead
+          </button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={onBack}>Back</Button>
+            <Button size="sm" disabled={link.isPending} onClick={() => void start().catch(() => undefined)} className="gap-1.5">
+              {link.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null} Open Microsoft sign-in
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -801,6 +810,20 @@ function SmtpImapChoiceDialog({
 
 const ENCRYPTIONS = ["SSL", "TLS", "None"] as const;
 
+/**
+ * Each provider's servers, with the encryption that goes with each port: 465
+ * is TLS from the first byte ("SSL"), 587 upgrades ("TLS"). The presets set
+ * only the hosts and ports until 2026-12-09, so a Gmail preset saved port 465
+ * with the form's default "TLS", and a mailbox that sends with that times out.
+ */
+const ESP_PRESETS = {
+  gmail: { smtpHost: "smtp.gmail.com", smtpPort: "465", smtpEnc: "SSL", imapHost: "imap.gmail.com", imapPort: "993", imapEnc: "SSL" },
+  outlook: { smtpHost: "smtp.office365.com", smtpPort: "587", smtpEnc: "TLS", imapHost: "outlook.office365.com", imapPort: "993", imapEnc: "SSL" },
+  zoho: { smtpHost: "smtp.zoho.com", smtpPort: "465", smtpEnc: "SSL", imapHost: "imap.zoho.com", imapPort: "993", imapEnc: "SSL" },
+  yahoo: { smtpHost: "smtp.mail.yahoo.com", smtpPort: "465", smtpEnc: "SSL", imapHost: "imap.mail.yahoo.com", imapPort: "993", imapEnc: "SSL" },
+} as const;
+type EspPreset = keyof typeof ESP_PRESETS;
+
 function EncryptionPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="inline-flex overflow-hidden rounded-md border border-border">
@@ -853,9 +876,11 @@ function Sect({ title, sub, children, aside }: { title: string; sub: string; chi
 }
 
 function SmtpImapFormDialog({
-  open, onCancel, onLinked,
+  open, preset, onCancel, onLinked,
 }: {
   open: boolean;
+  /** Servers to start from (the Google tile passes "gmail"). */
+  preset?: EspPreset | null;
   onCancel: () => void;
   onLinked: (a: MailboxAccount) => void;
 }) {
@@ -879,8 +904,12 @@ function SmtpImapFormDialog({
     imapEnc: "SSL",
   });
   const set = (k: string, v: any) => setF((p) => ({ ...p, [k]: v }));
+  useEffect(() => {
+    if (open && preset) setF((p) => ({ ...p, espProvider: preset, ...ESP_PRESETS[preset] }));
+  }, [open, preset]);
 
   const testConfig = trpc.sendingAccounts.testConfig.useMutation();
+  const testImap = trpc.sendingAccounts.testImap.useMutation();
   const create = trpc.sendingAccounts.create.useMutation({
     onError: (e: any) => toast.error(e?.message ?? "Could not connect mailbox"),
   });
@@ -926,11 +955,27 @@ function SmtpImapFormDialog({
     }
   };
 
-  // TODO(imap-verify): no IMAP client library server-side — field validation only.
-  const runImapTest = () => {
-    setImapTest(imapReady ? "ok" : "fail");
-    if (imapReady) toast.success("IMAP details look valid — live verification runs on first sync");
-    else toast.error("Fill the IMAP fields first");
+  // A real login since 2026-12-09 (sendingAccounts.testImap); it only
+  // checked that the fields were filled in, so a wrong password surfaced as
+  // replies that never arrived. Same settings the mailbox is saved with.
+  const runImapTest = async () => {
+    if (!imapReady) { toast.error("Fill the IMAP fields first"); return; }
+    setImapTest(null);
+    try {
+      const r = await testImap.mutateAsync({
+        host: f.imapHost.trim(),
+        port: Number(f.imapPort) || 993,
+        secure: f.imapEnc !== "None",
+        username: imapEmailV.trim(),
+        password: imapPassV,
+      });
+      setImapTest(r.ok ? "ok" : "fail");
+      if (r.ok) toast.success("IMAP connection verified");
+      else toast.error(r.error ?? "IMAP connection failed");
+    } catch (e: any) {
+      setImapTest("fail");
+      toast.error(e?.message ?? "IMAP connection failed");
+    }
   };
 
   const connectSave = async () => {
@@ -942,7 +987,9 @@ function SmtpImapFormDialog({
       fromName: `${f.firstName} ${f.lastName}`.trim() || undefined,
       smtpHost: f.smtpHost.trim(),
       smtpPort: Number(f.smtpPort) || 587,
-      smtpSecure: f.smtpEnc === "SSL",
+      // Port 465 only speaks TLS from the first byte: saved otherwise, every
+      // send times out while the SMTP test (which reads the port) passes.
+      smtpSecure: f.smtpEnc === "SSL" || Number(f.smtpPort) === 465,
       smtpUsername: (f.diffUsername ? f.username : f.email).trim(),
       smtpPassword: f.password,
       imapHost: f.imapHost.trim() || undefined,
@@ -976,11 +1023,23 @@ function SmtpImapFormDialog({
             aside={
               <>
                 <div className="mb-1.5 font-semibold">Steps to connect SMTP</div>
-                <ol className="list-decimal space-y-1 pl-4">
-                  <li>Ensure your email account is enabled for SMTP.</li>
-                  <li>Ensure that 2FA is not enabled on your email account.</li>
-                  <li>If 2FA is enabled, please use app-password instead of email password.</li>
-                </ol>
+                {f.espProvider === "gmail" ? (
+                  <ol className="list-decimal space-y-1 pl-4" data-gmail-steps="">
+                    <li>Google needs an app password here, not your Google password.</li>
+                    <li>Turn on 2-Step Verification for the Google account.</li>
+                    <li>
+                      Create an app password at{" "}
+                      <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer" className="font-medium underline underline-offset-2">myaccount.google.com/apppasswords</a>{" "}
+                      and paste it as the password below.
+                    </li>
+                  </ol>
+                ) : (
+                  <ol className="list-decimal space-y-1 pl-4">
+                    <li>Ensure your email account is enabled for SMTP.</li>
+                    <li>Ensure that 2FA is not enabled on your email account.</li>
+                    <li>If 2FA is enabled, please use app-password instead of email password.</li>
+                  </ol>
+                )}
               </>
             }
           >
@@ -996,17 +1055,8 @@ function SmtpImapFormDialog({
                     value={f.espProvider}
                     onChange={(e) => {
                       const v = e.target.value;
-                      const presets: Record<string, { h: string; p: string; ih: string }> = {
-                        gmail: { h: "smtp.gmail.com", p: "465", ih: "imap.gmail.com" },
-                        outlook: { h: "smtp.office365.com", p: "587", ih: "outlook.office365.com" },
-                        zoho: { h: "smtp.zoho.com", p: "465", ih: "imap.zoho.com" },
-                        yahoo: { h: "smtp.mail.yahoo.com", p: "465", ih: "imap.mail.yahoo.com" },
-                      };
-                      const preset = presets[v];
-                      setF((p) => ({
-                        ...p, espProvider: v,
-                        ...(preset ? { smtpHost: preset.h, smtpPort: preset.p, imapHost: preset.ih, imapPort: "993" } : {}),
-                      }));
+                      const chosen = v in ESP_PRESETS ? ESP_PRESETS[v as EspPreset] : null;
+                      setF((p) => ({ ...p, espProvider: v, ...(chosen ?? {}) }));
                     }}
                     className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-[13px]"
                   >
@@ -1108,8 +1158,8 @@ function SmtpImapFormDialog({
                   <Label>Encryption</Label>
                   <div><EncryptionPicker value={f.imapEnc} onChange={(v) => set("imapEnc", v)} /></div>
                 </div>
-                <Button variant="outline" size="sm" disabled={!imapReady} onClick={runImapTest} className="gap-1.5 border-sky-300 text-sky-700 hover:bg-sky-50 hover:text-sky-800 dark:border-sky-800 dark:text-sky-300 dark:hover:bg-sky-950/40">
-                  {imapTest === "ok" ? <CheckCircle2 className="size-3.5 text-emerald-600" /> : imapTest === "fail" ? <XCircle className="size-3.5 text-rose-600" /> : null}
+                <Button variant="outline" size="sm" disabled={!imapReady || testImap.isPending} onClick={() => void runImapTest()} className="gap-1.5 border-sky-300 text-sky-700 hover:bg-sky-50 hover:text-sky-800 dark:border-sky-800 dark:text-sky-300 dark:hover:bg-sky-950/40">
+                  {testImap.isPending ? <Loader2 className="size-3.5 animate-spin" /> : imapTest === "ok" ? <CheckCircle2 className="size-3.5 text-emerald-600" /> : imapTest === "fail" ? <XCircle className="size-3.5 text-rose-600" /> : null}
                   Test IMAP Connection
                 </Button>
               </div>

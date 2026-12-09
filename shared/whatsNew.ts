@@ -18,6 +18,24 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "ip-allowlist-works", at: "2026-12-09T22:05:00Z",
+    title: "The IP allowlist now works",
+    body: "Settings, Security: add your office or VPN addresses and members connecting from anywhere else are blocked from the workspace. Your own address must be on the list to save it, and super admins are never blocked, so nobody gets locked out.",
+    href: "/v2/settings/security",
+  },
+  {
+    id: "mailbox-connect-that-sends", at: "2026-12-09T22:05:00Z",
+    title: "Connecting Gmail and Outlook mailboxes",
+    body: "Link mailbox: Outlook opens Sign in with Microsoft, and Gmail connects with an app password, so every mailbox you connect can send. Test IMAP now signs in to check the details.",
+    href: "/v2/settings/mailboxes",
+  },
+  {
+    id: "integrations-only-what-works", at: "2026-12-09T22:05:00Z",
+    title: "Integrations lists only what Velocity uses",
+    body: "The payments, custom webhook and maps tiles are gone: nothing used what they saved. Saving a key now keeps the form open until the save finishes, so a failed save loses nothing.",
+    href: "/v2/settings/integrations",
+  },
+  {
     id: "show-more-history", at: "2026-12-09T21:45:00Z",
     title: "See further back",
     body: "Past meetings, completed calls, the AI call log and the audit log each have Show more, so they no longer stop at the latest few. The leads CSV exports every match, up to 100,000.",

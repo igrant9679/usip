@@ -30,6 +30,17 @@ const PROVIDERS = [
 ] as const;
 type Provider = (typeof PROVIDERS)[number];
 
+/**
+ * The only providers `save` stores anything for, because something reads
+ * them: the SendGrid key (sending) and the Turnstile pair (public forms).
+ * Stripe, Custom Webhook and Google Maps took keys and a URL that nothing in
+ * the product ever used (rough-edges review, 2026-12-09). Their tiles are
+ * gone, and this refusal stops a stale tab or a direct call from storing a
+ * secret for nothing. Rows saved before then are left alone (and can still be
+ * removed); deleting a workspace's data is the owner's call, not a deploy's.
+ */
+export const SAVABLE_PROVIDERS: ReadonlySet<string> = new Set([SENDGRID_PROVIDER, TURNSTILE_PROVIDER]);
+
 /** Seed default read-only integrations for a workspace if they don't exist. */
 async function ensureDefaults(workspaceId: number) {
   const db = await getDb();
@@ -85,6 +96,10 @@ export const integrationsRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
       await checkPermission(ctx, "manage_integrations");
+
+      if (!SAVABLE_PROVIDERS.has(input.provider)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Velocity doesn't connect to this service, so there is nothing to save for it." });
+      }
 
       // The SendGrid key is a live credential: encrypt it, and never let the
       // plaintext reach the generic config column.
