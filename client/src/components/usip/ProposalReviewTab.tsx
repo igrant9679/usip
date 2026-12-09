@@ -63,13 +63,13 @@ export function ProposalReviewTab({ proposal, onRefetch }: { proposal: any; onRe
 
   return (
     <div className="max-w-3xl space-y-6">
-      <section className="rounded-lg border bg-card p-4">
+      <section className="rounded-xl border bg-card p-4">
         <h3 className="text-sm font-semibold text-foreground">Ready to send?</h3>
         <p className="mb-3 text-xs text-muted-foreground">An unanswered [CONFIRM] stops the send; the rest are for you to weigh.</p>
         <ReadinessList proposalId={proposal.id} />
       </section>
 
-      <section className="rounded-lg border bg-card p-4" data-proposal-reviewers="">
+      <section className="rounded-xl border bg-card p-4" data-proposal-reviewers="">
         <h3 className="text-sm font-semibold text-foreground">Read it as the client would</h3>
         <p className="mb-3 text-xs text-muted-foreground">The AI reads the draft as one of the client's buyers and ties each point to a section. It changes nothing.</p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Reviewer">
@@ -128,7 +128,7 @@ function OutcomeSection({ proposal, reasons, onRefetch }: { proposal: any; reaso
   });
   const won = proposal.status === "accepted";
   return (
-    <section className="rounded-lg border bg-card p-4" data-proposal-outcome="">
+    <section className="rounded-xl border bg-card p-4" data-proposal-outcome="">
       <h3 className="text-sm font-semibold text-foreground">{won ? "Why we won" : "Why we lost"}</h3>
       <p className="mb-3 text-xs text-muted-foreground">It adds up on the Proposals page, so you can see what wins and what loses.</p>
       <div className="flex flex-wrap items-center gap-2">
@@ -162,7 +162,7 @@ function WinSection({ proposal, plan, onSaved }: { proposal: any; plan: ReturnTy
     onError: (e) => toast.error(e.message),
   });
   return (
-    <section className="rounded-lg border bg-card p-4" data-proposal-win="">
+    <section className="rounded-xl border bg-card p-4" data-proposal-win="">
       <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><Trophy className="size-4 text-amber-500" /> Use this win</h3>
       <p className="mb-2 text-xs text-muted-foreground">Keep the sections that won it: the AI follows their structure and tone when it writes the same section next time, never their facts.</p>
       <ul className="grid gap-1 sm:grid-cols-2">
