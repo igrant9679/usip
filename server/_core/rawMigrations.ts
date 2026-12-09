@@ -5647,6 +5647,17 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `proposal_milestones` MODIFY COLUMN `owner` enum('our_team','client','both') NOT NULL DEFAULT 'our_team'",
     ],
   },
+  // ── 0451: a proposal's client brief, requirement check and build run ─────
+  // Proposals step 2 (MissionForge review P3-P4). Plain ADD COLUMN (errno
+  // 1060 tolerated).
+  {
+    name: "0451_proposal_brief_build.sql",
+    statements: [
+      "ALTER TABLE `proposals` ADD COLUMN `briefText` mediumtext NULL",
+      "ALTER TABLE `proposals` ADD COLUMN `requirementCheck` json NULL",
+      "ALTER TABLE `proposals` ADD COLUMN `buildState` json NULL",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

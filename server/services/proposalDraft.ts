@@ -225,6 +225,8 @@ export async function buildSectionDraft(
     block("section", `${label}\n${def.instruction || "Write this section of the proposal."}`, ` target_words="${def.targetWords}"`),
     block("proposal", facts),
     block("win_themes", winThemes.map((t) => `- ${t}`).join("\n")),
+    // The client's own brief, when the proposal was started from one (step 2).
+    block("client_brief", p.briefText ? clip(p.briefText, 6000) : ""),
     block("milestones", milestoneText),
     block("pricing", pricingText),
     block("case_studies", csText),

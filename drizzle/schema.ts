@@ -4291,6 +4291,14 @@ export const proposals = mysqlTable(
      */
     templateId: int("templateId"),
     sectionPlan: json("sectionPlan").$type<unknown[] | null>(),
+    /**
+     * Migration 0451 (proposals step 2): the client's brief or RFP as text,
+     * the last check of the draft against the requirements, and the state
+     * of a "Build it for me" run (services/proposalBrief.ts).
+     */
+    briefText: mediumtext("briefText"),
+    requirementCheck: json("requirementCheck").$type<unknown>(),
+    buildState: json("buildState").$type<unknown>(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },
