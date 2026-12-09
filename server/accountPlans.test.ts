@@ -157,6 +157,11 @@ describe("editing and tasks", () => {
     const plan = (await caller(2).accountPlans.get({ accountId: 10 }))!.content;
     expect(plan.actions.map((a) => !!a.taskId)).toEqual([true, true, false]);
     expect((await caller(2).accountPlans.toTasks({ accountId: 10, indexes: [0, 1] })).made).toBe(0);
+    // Save keeps the links toTasks made and drops any other task id sent.
+    const linked = plan.actions[0].taskId;
+    await caller(2).accountPlans.save({ accountId: 10, content: { ...plan, actions: plan.actions.map((a, i) => ({ ...a, taskId: i === 2 ? 9001 : a.taskId })) } });
+    const after = (await caller(2).accountPlans.get({ accountId: 10 }))!.content.actions;
+    expect(after.map((a) => a.taskId)).toEqual([linked, plan.actions[1].taskId, null]);
     expect(rows("tasks")).toHaveLength(2);
     await expect(caller(4).accountPlans.toTasks({ accountId: 10, indexes: [2] })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });

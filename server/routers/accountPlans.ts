@@ -49,7 +49,14 @@ export const accountPlansRouter = router({
   save: repProcedure.input(acct.extend({ content: contentInput })).mutation(async ({ ctx, input }) => {
     const db = await dbOrThrow();
     await assertRowInWorkspace(db, "account", input.accountId, ctx.workspace.id);
-    await savePlan(db, ctx.workspace.id, ctx.user.id, input.accountId, planContentOf(input.content));
+    // A task link comes only from toTasks: keep the ones the stored plan
+    // already has and drop any other id the browser sends.
+    const [row] = await db.select({ content: accountPlans.content }).from(accountPlans)
+      .where(and(eq(accountPlans.workspaceId, ctx.workspace.id), eq(accountPlans.accountId, input.accountId))).limit(1);
+    const known = new Set(row ? planContentOf(row.content).actions.map((a) => a.taskId).filter((x): x is number => x != null) : []);
+    const content = planContentOf(input.content);
+    content.actions = content.actions.map((a) => ({ ...a, taskId: a.taskId != null && known.has(a.taskId) ? a.taskId : null }));
+    await savePlan(db, ctx.workspace.id, ctx.user.id, input.accountId, content);
     return { ok: true };
   }),
 
