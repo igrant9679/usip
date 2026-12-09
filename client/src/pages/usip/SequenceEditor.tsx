@@ -283,12 +283,16 @@ export default function SequenceEditor() {
             <Link href="/v2/sequences" className="hover:text-foreground hover:underline">Sequences</Link><span>›</span>
             <span className="text-foreground truncate max-w-[240px]">{seq.name}</span>
           </div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <Send className="size-4" style={{ color: accent }} />
+          {/* The actions wrap under the name on a phone (record phone sweep,
+              2026-12-08): in one row they ran 136px off the screen. */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 mb-1.5">
+           <div className="flex items-center gap-2 min-w-0 flex-1">
+            <Send className="size-4 shrink-0" style={{ color: accent }} />
             <h1 className="text-base font-semibold tracking-tight truncate max-w-[300px]">{seq.name}</h1>
-            <Star className="size-4 text-muted-foreground" />
+            <Star className="size-4 shrink-0 text-muted-foreground" />
             {statusBadge}
-            <div className="flex-1" />
+           </div>
+           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" size="sm" className="h-7 gap-1.5"><Share2 className="size-3.5" /> Share</Button>
             {/* The bulk enrol picker from legacy /sequences (U14). */}
             <Button variant="outline" size="sm" className="h-7 gap-1.5" disabled={seq.status === "archived"} onClick={() => setEnrollOpen(true)}><Users className="size-3.5" /> Add contacts</Button>
@@ -327,11 +331,12 @@ export default function SequenceEditor() {
                 <Archive className="size-3.5" /> Archive
               </ConfirmButton>
             )}
+           </div>
           </div>
-          {/* tabs */}
-          <div {...tablistProps("Sequence sections")} className="flex items-center gap-1">
+          {/* tabs: they scroll sideways on a phone rather than run off it */}
+          <div {...tablistProps("Sequence sections")} className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {TABS.map((t) => (
-              <button {...tabProps(tab === t)} key={t} onClick={() => setTab(t)} className={cn("relative px-3 py-2 text-[13px] transition-colors", tab === t ? "font-semibold" : "text-muted-foreground hover:text-foreground")} style={tab === t ? { color: accent } : undefined}>
+              <button {...tabProps(tab === t)} key={t} onClick={() => setTab(t)} className={cn("relative shrink-0 whitespace-nowrap px-3 py-2 text-[13px] transition-colors", tab === t ? "font-semibold" : "text-muted-foreground hover:text-foreground")} style={tab === t ? { color: accent } : undefined}>
                 {t}{tab === t && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full" style={{ backgroundColor: accent }} />}
               </button>
             ))}

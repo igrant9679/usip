@@ -72,6 +72,7 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
 
   return (
     <div
+      data-page-body=""
       style={{
         opacity: visible ? 1 : 0,
         transform: visible ? "translateY(0)" : "translateY(6px)",

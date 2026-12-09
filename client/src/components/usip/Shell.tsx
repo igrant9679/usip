@@ -1237,28 +1237,47 @@ export function QueryError({ message, onRetry, what, compact }: { message?: stri
  *  is tracked locally so the tint can deepen on the dynamic accent colour
  *  (which can't be expressed with a static Tailwind hover class). */
 /** One pill of a strip; ModuleHub draws its tabs with it too (layout step 4). */
-export function SubNavPill({ href, label, title, active, accent }: { href: string; label: string; title?: string; active: boolean; accent: string }) {
-  const [hover, setHover] = useState(false);
-  const bg = active ? `${accent}30` : hover ? `${accent}1f` : `${accent}12`;
-  const border = active ? accent : hover ? `${accent}66` : `${accent}3a`;
+/**
+ * One tab of a page's navigation row (owner, 2026-12-08: "make the inner
+ * buttons wider and stand out so people know that they are part of the
+ * navigation"). The tinted pills with a dot read as filter chips; a tab is a
+ * full-size button now: 40px tall, 14px text, a border and a card face, and
+ * the tab you are on filled in the palette colour. On a wide screen the tabs
+ * share the row (up to 16rem each); on a phone the row scrolls sideways.
+ * `accent` is kept for callers; the fill is the palette's primary so its
+ * text colour is the one tuned for it, in light and dark.
+ */
+export const SUB_NAV_ROW = "relative flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+export const SUB_NAV_TAB = "inline-flex shrink-0 items-center justify-center whitespace-nowrap h-10 px-5 min-w-[8.5rem] md:flex-1 md:max-w-[16rem] rounded-lg border text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+export function SubNavPill({ href, label, title, active }: { href: string; label: string; title?: string; active: boolean; accent?: string }) {
   return (
     <Link
       href={href}
       title={title}
       aria-current={active ? "page" : undefined}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      data-sub-nav-tab=""
       className={cn(
-        "inline-flex items-center gap-2 text-[13px] px-4 py-2 rounded-lg border transition-all",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        active ? "font-semibold shadow-sm" : "font-medium",
+        SUB_NAV_TAB,
+        active
+          ? "bg-primary text-primary-foreground border-primary font-semibold shadow-sm"
+          : "bg-card text-foreground/80 border-border font-medium shadow-xs hover:border-primary/50 hover:bg-primary/5 hover:text-foreground",
       )}
-      style={{ backgroundColor: bg, borderColor: border, color: accent }}
     >
-      <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: accent, opacity: active ? 1 : 0.55 }} />
       {label}
     </Link>
   );
+}
+
+/** A tab row that scrolls sideways on a phone opens with the current tab in view. */
+export function useActiveTabInView<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    const row = ref.current;
+    const tab = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!row || !tab || row.scrollWidth <= row.clientWidth) return;
+    row.scrollLeft = Math.max(0, tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2);
+  });
+  return ref;
 }
 
 /** Secondary navigation strip for related pages — replaces the cramped inline
@@ -1270,9 +1289,10 @@ export function SubNav({ items }: { items: Array<{ href: string; label: string; 
   // Inside the Settings hub its rail is the navigation (layout step 3): a
   // page's strip there would be a second list of the same sections.
   const embedded = useContext(ShellEmbedContext);
+  const rowRef = useActiveTabInView<HTMLElement>();
   if (embedded) return null;
   return (
-    <nav className="flex items-center gap-2 px-4 md:px-6 py-3.5 flex-wrap shrink-0" aria-label="Section navigation">
+    <nav ref={rowRef} className={cn(SUB_NAV_ROW, "px-4 md:px-6 py-3.5 shrink-0")} aria-label="Section navigation">
       {items.map((it) => (
         <SubNavPill key={it.href} href={it.href} label={it.label} title={it.title} active={loc === it.href} accent={accent} />
       ))}

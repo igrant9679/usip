@@ -186,7 +186,7 @@ export function CommunicationsResumeLink() {
   if (!c.canChange || !c.state || c.state === "on") return null;
   return (
     <>
-      <button type="button" data-communications-switch="status-bar" onClick={c.open} disabled={c.pending} className="font-semibold underline underline-offset-2">
+      <button type="button" data-communications-switch="status-bar" onClick={c.open} disabled={c.pending} className="tap font-semibold underline underline-offset-2">
         {c.state === "paused" ? "Resume all" : "Pause or resume"}
       </button>
       {c.dialog}

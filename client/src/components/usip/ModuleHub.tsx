@@ -22,7 +22,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { HeaderTabsContext, type HeaderTabsOffer } from "@/components/usip/HeaderTabs";
 import { useLocation, useParams } from "wouter";
-import { Shell, ShellEmbedContext, ShellTitleOwnedContext, SubNavPill, useAccentColor } from "@/components/usip/Shell";
+import { Shell, ShellEmbedContext, ShellTitleOwnedContext, SubNavPill, SUB_NAV_ROW, useAccentColor, useActiveTabInView } from "@/components/usip/Shell";
+import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { isAdminRole } from "@shared/roleRank";
 import { moduleTabHref, pickModuleTab } from "@/lib/moduleRoutes";
@@ -39,9 +40,11 @@ export type ModuleTab = {
 
 function ModuleTabBar({ name, home, tabs, current, inHeader }: { name: string; home: string; tabs: readonly ModuleTab[]; current: ModuleTab; inHeader?: boolean }) {
   const accent = useAccentColor();
+  const rowRef = useActiveTabInView<HTMLElement>();
   return (
     <nav
-      className={inHeader ? "flex items-center gap-2 px-4 pt-0.5 pb-2 flex-wrap" : "flex items-center gap-2 px-4 md:px-6 pt-3.5 pb-1 flex-wrap shrink-0"}
+      ref={rowRef}
+      className={cn(SUB_NAV_ROW, inHeader ? "px-4 pt-1 pb-2.5" : "px-4 md:px-6 pt-3.5 pb-1 shrink-0")}
       aria-label={`${name} tabs`}
       data-module-tabs={name}
       data-module-tabs-in={inHeader ? "header" : "hub"}

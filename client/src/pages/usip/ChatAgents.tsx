@@ -158,7 +158,7 @@ export default function ChatAgents() {
             <MessageSquare className="size-4" style={{ color: accent }} />
             <span className="text-sm font-semibold">Chat agents</span>
             <div className="flex-1" />
-            <Button size="sm" className="h-7 gap-1 text-white" style={{ backgroundColor: accent }}
+            <Button size="sm" className="h-7 gap-1 text-white dark:text-primary-foreground" style={{ backgroundColor: accent }}
               disabled={create.isPending} onClick={() => create.mutate({ name: "Website chat" } as any)}>
               <Plus className="size-3.5" /> New
             </Button>
@@ -200,7 +200,7 @@ export default function ChatAgents() {
                 {form.status === "published" ? (
                   <Button variant="outline" size="sm" className="h-8" onClick={() => setField("status", "draft")}>Unpublish</Button>
                 ) : (
-                  <Button size="sm" className="h-8 gap-1 text-white" style={{ backgroundColor: accent }} onClick={() => setField("status", "published")}><Globe className="size-3.5" /> Publish</Button>
+                  <Button size="sm" className="h-8 gap-1 text-white dark:text-primary-foreground" style={{ backgroundColor: accent }} onClick={() => setField("status", "published")}><Globe className="size-3.5" /> Publish</Button>
                 )}
                 <Button size="sm" className="h-8" disabled={update.isPending} onClick={save}>Save</Button>
               </div>
@@ -451,7 +451,7 @@ export default function ChatAgents() {
                   )}>
                   <Trash2 className="size-4" /> Delete agent
                 </Button>
-                <Button size="sm" disabled={update.isPending} onClick={save} style={{ backgroundColor: accent }} className="text-white">Save changes</Button>
+                <Button size="sm" disabled={update.isPending} onClick={save} style={{ backgroundColor: accent }} className="text-white dark:text-primary-foreground">Save changes</Button>
               </div>
             </div>
           )}
@@ -591,7 +591,7 @@ function KnowledgeSection({ agentId, accent }: { agentId: number; accent: string
               onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
           </Field>
           <div className="flex gap-2">
-            <Button size="sm" className="h-8 text-white" style={{ backgroundColor: accent }}
+            <Button size="sm" className="h-8 text-white dark:text-primary-foreground" style={{ backgroundColor: accent }}
               disabled={!draft.title.trim() || !draft.body.trim() || save.isPending}
               onClick={() => save.mutate({ id: draft.id, agentId, title: draft.title.trim(), body: draft.body.trim(), sortOrder: rows.length })}>
               Save

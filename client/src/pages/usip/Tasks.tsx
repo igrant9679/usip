@@ -82,7 +82,7 @@ function TaskItem({ t, onToggle, onCancel, members }: { t: TaskRow; onToggle: ()
   const href = entityHref(t);
   return (
     <li className="p-3 flex items-center gap-3">
-      <button aria-label={t.status === "done" ? "Mark not done" : "Mark done"} onClick={onToggle} className="size-5 rounded-md border flex items-center justify-center shrink-0">
+      <button aria-label={t.status === "done" ? "Mark not done" : "Mark done"} onClick={onToggle} className="tap size-5 rounded-md border flex items-center justify-center shrink-0">
         {t.status === "done" && <Check className="size-3" />}
       </button>
       <div className="flex-1 min-w-0">
@@ -96,7 +96,7 @@ function TaskItem({ t, onToggle, onCancel, members }: { t: TaskRow; onToggle: ()
       </div>
       <StatusPill tone={PRIORITY_TONE[t.priority] ?? "muted"}>{t.priority}</StatusPill>
       <div className="text-xs text-muted-foreground w-24 text-right">{fmtDate(t.dueAt as any)}</div>
-      <button onClick={onCancel} className="text-muted-foreground hover:text-foreground" title="Cancel">
+      <button onClick={onCancel} className="tap text-muted-foreground hover:text-foreground" title="Cancel">
         <X className="size-4" />
       </button>
     </li>

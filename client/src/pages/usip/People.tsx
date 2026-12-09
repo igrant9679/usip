@@ -190,7 +190,7 @@ function FilterGroup({
           <span className="truncate text-left">{label}</span>
           {count ? (
             <span
-              className="ml-0.5 inline-flex items-center justify-center rounded-full text-white text-[10px] font-semibold size-4 shrink-0"
+              className="ml-0.5 inline-flex items-center justify-center rounded-full text-white dark:text-primary-foreground text-[10px] font-semibold size-4 shrink-0"
               style={{ backgroundColor: "var(--people-accent, hsl(var(--foreground)))" }}
             >
               {count}
@@ -1005,7 +1005,7 @@ export default function People() {
                 {t.l}
                 {t.v === "saved" && total > 0 && <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{fmtNum(total)}</span>}
                 {t.v === "net-new" && needsReview > 0 && (
-                  <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full text-white tabular-nums" style={{ backgroundColor: accent }}
+                  <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full text-white dark:text-primary-foreground tabular-nums" style={{ backgroundColor: accent }}
                     title={`${needsReview} discovered ${needsReview === 1 ? "person is" : "people are"} waiting for review`}>{needsReview}</span>
                 )}
               </span>
