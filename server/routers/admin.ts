@@ -41,7 +41,7 @@ import { settingsForMember } from "../_core/safeProjections";
 import { adminWsProcedure, assertOutranks, isAdminRole, leavesNoActiveSuperAdmin, roleRank, workspaceProcedure } from "../_core/workspace";
 import { invalidateSecurityPolicyCache } from "../_core/securityPolicy";
 import { clientIpOf } from "../_core/clientIp";
-import { IP_ALLOWLIST_MAX, invalidAllowlistEntries, ipMatchesAllowlist, isInternalIp, normalizeAllowlist } from "@shared/ipAllowlist";
+import { IP_ALLOWLIST_MAX, invalidAllowlistEntries, ipMatchesAllowlist, isInternalIp, normalizeAllowlist, readStoredAllowlist, storeAllowlist } from "@shared/ipAllowlist";
 import { getRevenueSettings, invalidateRevenueSettings } from "../services/workspaceRevenue";
 import { isSupportedCurrency } from "@shared/revenueSettings";
 import { getRequestClientIp } from "../_core/requestContext";
@@ -299,7 +299,9 @@ export const settingsRouter = router({
     // ciphertext of every BYOK key. See _core/safeProjections.ts.
     return {
       ...settingsForMember(s, { isAdmin: isAdminRole(ctx.member.role) }),
-      ipAllowlist: Array.isArray(s.ipAllowlist) ? s.ipAllowlist : [],
+      ipAllowlist: readStoredAllowlist(s.ipAllowlist).entries,
+      /** False for a list saved before enforcement began: nothing checks it until it is saved again. */
+      ipAllowlistEnforced: readStoredAllowlist(s.ipAllowlist).enforced,
       /**
        * The address THIS request arrived from, shown beside the IP allowlist
        * (enforced since 2026-12-09). It is the same derivation the gate uses
@@ -461,7 +463,7 @@ export const settingsRouter = router({
       }
       // Stored as "1,2,3,4,5" (JS weekdays, 0 = Sunday).
       if (input.sendWindowDays !== undefined) patch.sendWindowDays = formatSendDays(input.sendWindowDays);
-      if (allowlist !== undefined) patch.ipAllowlist = allowlist;
+      if (allowlist !== undefined) patch.ipAllowlist = storeAllowlist(allowlist);
       if (input.outboundPaused !== undefined) {
         delete patch.outboundPaused;
         patch.outboundPausedAt = input.outboundPaused ? new Date() : null;

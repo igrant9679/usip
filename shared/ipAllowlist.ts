@@ -183,3 +183,41 @@ export function ipFromNotAllowedMessage(message: string): string | null {
 
 /** The most entries a list may hold. */
 export const IP_ALLOWLIST_MAX = 200;
+
+/**
+ * How a list is stored, and which lists bite (2026-12-09, right after
+ * enforcement shipped). A list saved on the Security tab since enforcement is
+ * stored as `{ entries, enforcedSince }`, and only that shape is enforced. A
+ * bare array is what the field saved before July 2026, when it was editable
+ * and nothing checked it (and every later save carried it forward): enforcing
+ * it now would block members with a list nobody has looked at in months. So
+ * it stays inert until an admin saves it again on the tab, which says so and
+ * puts it through the same lockout guards as any new list.
+ */
+export type StoredAllowlist = { entries: string[]; enforcedSince: string };
+
+/** The stored list's entries, and whether it was saved since enforcement began. */
+export function readStoredAllowlist(raw: unknown): { entries: string[]; enforced: boolean } {
+  const strings = (v: unknown[]) => v.filter((e): e is string => typeof e === "string" && e.trim() !== "");
+  if (Array.isArray(raw)) return { entries: strings(raw), enforced: false };
+  if (raw && typeof raw === "object" && Array.isArray((raw as { entries?: unknown }).entries)) {
+    const entries = strings((raw as { entries: unknown[] }).entries);
+    return { entries, enforced: entries.length > 0 };
+  }
+  return { entries: [], enforced: false };
+}
+
+/**
+ * The entries the gate enforces: those of a list saved since enforcement
+ * began that it can read. A list with nothing readable enforces nothing,
+ * rather than matching nobody and blocking everyone.
+ */
+export function enforcedAllowlist(raw: unknown): string[] {
+  const r = readStoredAllowlist(raw);
+  return r.enforced ? normalizeAllowlist(r.entries).filter((e) => parseAllowlistEntry(e) !== null) : [];
+}
+
+/** What settings.save stores: the enforced shape, or an empty list. */
+export function storeAllowlist(entries: readonly string[], at: Date = new Date()): StoredAllowlist | string[] {
+  return entries.length > 0 ? { entries: [...entries], enforcedSince: at.toISOString() } : [];
+}
