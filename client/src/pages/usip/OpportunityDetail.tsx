@@ -31,6 +31,8 @@ import { OPPORTUNITY_DELETE_SCOPE } from "@shared/dealDelete";
 import { FORECAST_CATEGORIES, FORECAST_CATEGORY_LABEL, type ForecastCategory } from "@shared/forecastCategory";
 import { FailedLoadsBanner, NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
 import { formatAmount, getDisplayCurrency } from "@shared/money";
+import { DebriefPanel } from "@/components/usip/DebriefPanel";
+import { StageSuggestions } from "@/components/usip/StageSuggestions";
 
 function fmt$(n: any) {
   // Full, comma-grouped amount to match the list pages (e.g. $1,250,000).
@@ -260,6 +262,8 @@ export default function OpportunityDetail() {
 
   const overview = (
     <div className="space-y-5">
+    {/* Stage moves suggested from the client's email (MissionForge review E4). */}
+    <StageSuggestions opportunityId={o.id} />
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       <DetailSection title="Deal" className="md:col-span-2">
         <div className="space-y-2 text-sm">
@@ -353,6 +357,11 @@ export default function OpportunityDetail() {
         </div>
       </DetailSection>
     </div>
+    {/* Debrief a call (MissionForge review, step 5): say or type what
+        happened; nothing is kept until it is ticked and saved. */}
+    <DetailSection title="Debrief a call">
+      <DebriefPanel opportunityId={o.id} />
+    </DetailSection>
     <CustomFieldsPanel entityType="opportunity" entityId={o.id} />
     <RelatedTasks entityType="opportunity" entityId={o.id} />
     </div>

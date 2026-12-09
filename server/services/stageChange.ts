@@ -45,7 +45,7 @@ import { affectedRowsOf } from "../_core/claim";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
-export type StageChangeSource = "board" | "alerts" | "approval" | "proposal" | "proposal_portal";
+export type StageChangeSource = "board" | "alerts" | "approval" | "proposal" | "proposal_portal" | "email" | "debrief";
 
 export type StageChangeResult = {
   /** False when the stage was already this one, or another move landed first. */

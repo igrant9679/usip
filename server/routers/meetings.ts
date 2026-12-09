@@ -10,7 +10,7 @@
  */
 import { TRPCError } from "@trpc/server";
 import { activeTaskStatuses } from "@shared/taskStatus";
-import { and, desc, eq, gt, gte, inArray, isNull, like, lt, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gt, gte, inArray, isNull, like, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { calendarAccounts, calendarEvents, meetings, prospects, tasks, users, workspaceMembers, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
@@ -110,7 +110,10 @@ export const meetingsRouter = router({
       // shows the live ones and fifteen past, and a calendar that shows weeks.
       const statuses = input?.statuses ?? (input?.status ? [input.status] : null);
       if (statuses && !statuses.length) return [];
-      const rows = await db.select().from(meetings)
+      // Not the transcript (up to 500 KB a meeting): the list only needs to
+      // know there are minutes (step 5).
+      const { transcript: _transcript, ...listColumns } = getTableColumns(meetings);
+      const rows = await db.select(listColumns).from(meetings)
         .where(and(
           eq(meetings.workspaceId, ctx.workspace.id),
           statuses ? inArray(meetings.status, statuses) : undefined,
@@ -133,7 +136,7 @@ export const meetingsRouter = router({
           .where(and(eq(emailReplies.workspaceId, ctx.workspace.id), inArr(emailReplies.meetingId, ids)));
         for (const l of links) if (l.meetingId && !sourceByMeeting.has(l.meetingId)) sourceByMeeting.set(l.meetingId, l.id);
       }
-      return rows.map((m) => ({ ...m, sourceReplyId: sourceByMeeting.get(m.id) ?? null }));
+      return rows.map(({ minutes, ...m }) => ({ ...m, hasMinutes: minutes != null, sourceReplyId: sourceByMeeting.get(m.id) ?? null }));
     }),
 
   stats: workspaceProcedure.query(async ({ ctx }) => {

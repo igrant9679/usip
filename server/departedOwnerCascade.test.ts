@@ -334,6 +334,13 @@ const SURFACES: Array<{
     gate: /const owner = await activeOwnerOrNull\(workspaceId, c\.ownerUserId\);[\s\S]*const notify = owner \?\? \(await workspaceNotifyUserId\(workspaceId\)\);/,
   },
   {
+    what: "a suggested stage move is announced to the deal's owner only while they are a member",
+    file: "server/services/stageSuggestions.ts",
+    start: "const owner = await activeOwnerOrNull(workspaceId, deal.ownerUserId ?? null);",
+    end: 'relatedType: "opportunity"',
+    gate: /const owner = await activeOwnerOrNull\(workspaceId, deal\.ownerUserId \?\? null\);[\s\S]*const notify = owner \?\? \(await workspaceNotifyUserId\(workspaceId\)\);/,
+  },
+  {
     what: "a classified reply's task is not owned by a departed rep",
     file: "server/services/replyClassifier.ts",
     start: "async function createReplyTask(",
@@ -470,8 +477,9 @@ describe("every session-less path that names a member gates on active membership
     // campaign's owner, while they are an active member (audit A57).
     // 2026-11-07: 42, with activities.addNote — a mention notifies only an
     // active member of this workspace (audit X1.1).
-    // 2026-12-09: 43, with the Follow-up Autopilot (MissionForge review E3).
-    expect(SURFACES.length).toBe(43);
+    // 2026-12-09: 43, with the Follow-up Autopilot (MissionForge review E3),
+    // and 44 with suggested stage moves (E4).
+    expect(SURFACES.length).toBe(44);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

@@ -82,9 +82,10 @@ describe("the page uses it", () => {
 
   it("every autopilot row has an awaitable setter", () => {
     const rows = between("const autopilots = [", "const onCount = ");
-    // 13 since 2026-12-09: Follow-up Autopilot (MissionForge review E3).
-    expect((rows.match(/ set: \(m: string\) => /g) ?? []).length).toBe(13);
-    expect((rows.match(/ setAsync: \(m: string\) => set\w+\.mutateAsync\(/g) ?? []).length).toBe(13);
+    // 13 since 2026-12-09: Follow-up Autopilot (MissionForge review E3);
+    // 14 with Stage Moves (E4).
+    expect((rows.match(/ set: \(m: string\) => /g) ?? []).length).toBe(14);
+    expect((rows.match(/ setAsync: \(m: string\) => set\w+\.mutateAsync\(/g) ?? []).length).toBe(14);
   });
 
   it("Start (a campaign) and Run now (enrolment) ask first", () => {

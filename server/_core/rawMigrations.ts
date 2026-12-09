@@ -5682,6 +5682,21 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE UNIQUE INDEX `uq_follow_up_key` ON `follow_up_drafts` (`workspaceId`, `key`)",
     ],
   },
+  // ── 0454: stage suggestions and meeting minutes ──────────────────────────
+  // MissionForge review E4 and section 4 (step 5): a stage move suggested
+  // from a client's email, waiting for a decision; and a meeting's
+  // transcript and the minutes someone ticked and saved.
+  {
+    name: "0454_stage_suggestions_minutes.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `stage_suggestions` (`id` int AUTO_INCREMENT NOT NULL, `workspaceId` int NOT NULL, `opportunityId` int NOT NULL, `fromStage` varchar(60) NOT NULL, `toStage` varchar(60) NOT NULL, `signal` varchar(16) NOT NULL DEFAULT 'other', `quote` varchar(500), `reason` varchar(300), `source` varchar(16) NOT NULL DEFAULT 'email', `emailReplyId` int, `status` varchar(16) NOT NULL DEFAULT 'suggested', `decidedBy` int, `decidedAt` timestamp NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`))",
+      "CREATE INDEX `ix_stage_sugg_deal` ON `stage_suggestions` (`workspaceId`, `opportunityId`, `status`)",
+      "CREATE INDEX `ix_stage_sugg_reply` ON `stage_suggestions` (`workspaceId`, `emailReplyId`)",
+      "ALTER TABLE `meetings` ADD COLUMN `transcript` mediumtext NULL",
+      "ALTER TABLE `meetings` ADD COLUMN `minutes` json NULL",
+      "ALTER TABLE `workspace_settings` ADD COLUMN `stageMoveAutopilotMode` enum('off','approval','auto') NOT NULL DEFAULT 'off'",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------
