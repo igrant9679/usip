@@ -25,6 +25,10 @@ const INTERNAL = "Internal: classifies, scores, extracts or summarises for the r
 const ANON = "Website visitors are anonymous until they prove their email; for a proven one the router places the block in the prompt (researchBlock), not this option.";
 
 const EXCLUDED: Record<string, string> = {
+  // Proposals step 2 (2026-12-09): reading the client's own brief and checking a draft against it. The drafter they feed passes research.
+  "server/services/proposalBrief.ts::readBrief": "Reads the client's brief for its facts and outline: the brief is the source, not research on a market.",
+  "server/services/proposalBrief.ts::readBrief#2": "Copies the brief's requirements word for word; research would only add noise.",
+  "server/services/proposalBrief.ts::checkRequirements": "Rates the written draft against the brief's requirements; it writes nothing for the client.",
   "server/llmStreamRoute.ts::/api/llm/stream": "Generic passthrough with no client callers; a caller can pass research in its own body.",
   "server/services/chatAgent.ts::runChatTurn": ANON,
   "server/routers/cs.ts::generateQbrPrep": "QBR prep for existing customers, not research on a prospect's market.",

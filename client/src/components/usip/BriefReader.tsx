@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
+import { invalidateProposalReads } from "@/lib/entityCache";
 import { FileUp } from "lucide-react";
 import { toast } from "sonner";
 
@@ -34,8 +35,11 @@ export function BriefReader({ proposalId, onResult }: { proposalId?: number; onR
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const utils = trpc.useUtils();
   const read = trpc.proposals.readBrief.useMutation({
     onSuccess: (r) => {
+      // With a proposal, the brief's text is now saved on it.
+      if (proposalId) void invalidateProposalReads(utils);
       onResult(r as BriefResult);
       toast.success(`Read the brief: ${r.requirements.length} ${r.requirements.length === 1 ? "requirement" : "requirements"}${r.truncated ? " (the first 120,000 characters)" : ""}`);
       setText(""); setFile(null);

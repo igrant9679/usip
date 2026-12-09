@@ -1086,7 +1086,7 @@ function BuildPanel({ proposal, plan, sectionMap, locked, onRefetch }: {
           <ConfirmButton size="sm" variant="outline" destructive={false} disabled={!empty.length || build.isPending}
             ariaLabel="Build it for me" title={`Draft ${empty.length} empty ${empty.length === 1 ? "section" : "sections"}?`}
             description={`The AI writes ${empty.map((x) => x.label).join(", ")}. Sections that already have text are not touched, each draft is kept in History, and nothing is sent to the client.`}
-            confirmLabel="Draft them" onConfirm={() => build.mutate({ proposalId: proposal.id })}>
+            confirmLabel="Draft them" count={{ n: empty.length, one: "empty section" }} onConfirm={() => build.mutate({ proposalId: proposal.id })}>
             <Sparkles className="size-3.5" /> {empty.length ? `Build it for me (${empty.length} empty)` : "Every section has text"}
           </ConfirmButton>
         </div>
