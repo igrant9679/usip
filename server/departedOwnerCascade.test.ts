@@ -327,6 +327,13 @@ const SURFACES: Array<{
     gate: /\(await activeOwnerOrNull\(agent\.workspaceId, agent\.bookingUserId\)\) \?\?\s*\(await activeOwnerOrNull\(agent\.workspaceId, agent\.createdByUserId\)\)/,
   },
   {
+    what: "a follow-up draft is sent from, or announced to, a member who is still here",
+    file: "server/services/followUpAutopilot.ts",
+    start: "const owner = await activeOwnerOrNull(workspaceId, c.ownerUserId);",
+    end: "relatedType: \"email_draft\"",
+    gate: /const owner = await activeOwnerOrNull\(workspaceId, c\.ownerUserId\);[\s\S]*const notify = owner \?\? \(await workspaceNotifyUserId\(workspaceId\)\);/,
+  },
+  {
     what: "a classified reply's task is not owned by a departed rep",
     file: "server/services/replyClassifier.ts",
     start: "async function createReplyTask(",
@@ -463,7 +470,8 @@ describe("every session-less path that names a member gates on active membership
     // campaign's owner, while they are an active member (audit A57).
     // 2026-11-07: 42, with activities.addNote — a mention notifies only an
     // active member of this workspace (audit X1.1).
-    expect(SURFACES.length).toBe(42);
+    // 2026-12-09: 43, with the Follow-up Autopilot (MissionForge review E3).
+    expect(SURFACES.length).toBe(43);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

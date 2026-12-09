@@ -294,7 +294,10 @@ describe("the sweep runs on the existing sequence tick", () => {
     // leads and lead_score_history. Its score-threshold enrolments insert the
     // same rows a rep's Recompute does, and the bulk-job tick already makes
     // them every 15 s while a "Recompute all" runs; it never advances one.
-    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(44);
+    // 45 since 2026-12-09 (MissionForge review E3): the hourly Follow-up
+    // Autopilot, which writes email_drafts and follow_up_drafts and sends a
+    // draft only through deliverEmailDraft's claim; no sequence table.
+    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(45);
   });
 });
 

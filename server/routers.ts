@@ -59,6 +59,7 @@ import { websiteVisitorsRouter } from "./routers/websiteVisitors";
 import { proposalsRouter } from "./routers/proposals";
 import { proposalLibraryRouter } from "./routers/proposalLibrary";
 import { introductionsRouter } from "./routers/introductions";
+import { relationshipHealthRouter } from "./routers/relationshipHealth";
 import { unipileRouter } from "./routers/unipile";
 import { areRouter } from "./routers/are";
 import { pageDescriptionsRouter } from "./routers/pageDescriptions";
@@ -198,6 +199,7 @@ export const appRouter = router({
   proposals: proposalsRouter,
   proposalLibrary: proposalLibraryRouter,
   introductions: introductionsRouter,
+  relationshipHealth: relationshipHealthRouter,
   are: areRouter,
   pageDescriptions: pageDescriptionsRouter,
   csAi: csAiRouter,

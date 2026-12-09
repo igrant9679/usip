@@ -5669,6 +5669,19 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE INDEX `ix_intro_ws_email` ON `introductions` (`workspaceId`, `introducedEmail`)",
     ],
   },
+  // ── 0453: follow-up drafts ───────────────────────────────────────────────
+  // MissionForge review E3 (step 4): the Follow-up Autopilot dial, and the
+  // keys that make each follow-up draft written once. The unique index is
+  // what stops a second run or worker drafting the same follow-up twice.
+  {
+    name: "0453_follow_up_drafts.sql",
+    statements: [
+      "ALTER TABLE `workspace_settings` ADD COLUMN `followUpAutopilotMode` enum('off','approval','auto') NOT NULL DEFAULT 'off'",
+      "ALTER TABLE `workspace_settings` ADD COLUMN `followUpAutopilotLastRunAt` timestamp NULL",
+      "CREATE TABLE IF NOT EXISTS `follow_up_drafts` (`id` int AUTO_INCREMENT NOT NULL, `workspaceId` int NOT NULL, `key` varchar(160) NOT NULL, `kind` varchar(16) NOT NULL, `draftId` int NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`))",
+      "CREATE UNIQUE INDEX `uq_follow_up_key` ON `follow_up_drafts` (`workspaceId`, `key`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

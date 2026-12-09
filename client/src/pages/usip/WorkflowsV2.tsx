@@ -133,6 +133,8 @@ export default function WorkflowsV2() {
   const setOptAp = trpc.optimization.setSettings.useMutation({ onSuccess: () => utils.optimization.getSettings.invalidate(), onError: (e) => toast.error(e.message) });
   const chatFollowAp = trpc.chatAgents.getFollowUpSettings.useQuery(undefined as any, { retry: false });
   const setChatFollowAp = trpc.chatAgents.setFollowUpSettings.useMutation({ onSuccess: () => utils.chatAgents.getFollowUpSettings.invalidate(), onError: (e) => toast.error(e.message) });
+  const followUpAp = trpc.relationshipHealth.getFollowUpSettings.useQuery();
+  const setFollowUpAp = trpc.relationshipHealth.setFollowUpSettings.useMutation({ onSuccess: () => utils.relationshipHealth.getFollowUpSettings.invalidate(), onError: (e) => toast.error(forbiddenMessage(e, "Only admins can change Follow-up Autopilot")) });
   const setSweepAp = trpc.prospects.setSweepSettings.useMutation({ onSuccess: () => invalidatePeopleReads(utils), onError: (e) => toast.error(e.message) });
   const setChatAp = trpc.chatAgents.setAutopilotSettings.useMutation({ onSuccess: () => utils.chatAgents.getAutopilotSettings.invalidate(), onError: (e) => toast.error(forbiddenMessage(e, "Only admins can change the Chat Agent")) });
 
@@ -164,6 +166,9 @@ export default function WorkflowsV2() {
     { key: "enrichSweep", label: "Enrichment Sweep", icon: Database, blurb: "Backfill missing emails from company sites", href: "/prospects", mode: sweepAp.data?.mode ?? "off", lastRunAt: sweepAp.data?.lastRunAt, set: (m: string) => setSweepAp.mutate({ mode: m as any }), setAsync: (m: string) => setSweepAp.mutateAsync({ mode: m as any }) },
     { key: "companyBackfill", label: "Company Backfill", icon: Users, blurb: "Read missing employers off LinkedIn profiles", href: "/v2/data-enrichment", mode: backfillAp.data?.mode ?? "off", lastRunAt: backfillAp.data?.lastRunAt, set: (m: string) => setBackfillAp.mutate({ mode: m as any }), setAsync: (m: string) => setBackfillAp.mutateAsync({ mode: m as any }) },
     { key: "chat", label: "Inbound Chat Agent", icon: MessageSquare, blurb: "Qualify website visitors → book the meeting", href: "/v2/inbound/chat-agents", mode: chatAp.data?.mode ?? "off", lastRunAt: undefined, set: (m: string) => setChatAp.mutate({ mode: m as any }), setAsync: (m: string) => setChatAp.mutateAsync({ mode: m as any }) },
+    // MissionForge review E3: Approve leaves each draft in Email review;
+    // Autonomous sends it from the deal owner's own mailbox.
+    { key: "followUps", label: "Follow-up Autopilot", icon: Mail, blurb: "Draft a follow-up after a meeting, a proposal left unanswered for 5 days, or a deal gone quiet for 21; each written once", href: "/v2/inbox?tab=waiting", mode: followUpAp.data?.mode ?? "off", lastRunAt: followUpAp.data?.lastRunAt, set: (m: string) => setFollowUpAp.mutate({ mode: m as any }), setAsync: (m: string) => setFollowUpAp.mutateAsync({ mode: m as any }) },
     { key: "chatFollowUp", label: "Chat Follow-up", icon: Mail, blurb: "Email visitors who left the chat without booking", href: "/v2/inbound/chat-agents", mode: chatFollowAp.data?.mode ?? "off", lastRunAt: undefined, set: (m: string) => setChatFollowAp.mutate({ mode: m as any }), setAsync: (m: string) => setChatFollowAp.mutateAsync({ mode: m as any }) },
     { key: "optimization", label: "Continuous Optimisation", icon: Zap, blurb: "Measure what works and tune sequences", href: "/v2/analytics/campaign-results", mode: optAp.data?.mode ?? "off", lastRunAt: (optAp.data as any)?.lastRunAt, set: (m: string) => setOptAp.mutate({ mode: m as any }), setAsync: (m: string) => setOptAp.mutateAsync({ mode: m as any }) },
     // Phase 3: the best-fit campaign router. Approve = suggests picks for
