@@ -357,7 +357,7 @@ const SURFACES: Array<{
   {
     what: "the Monday brief is drafted to the owner only while they are a member",
     file: "server/services/mondayBrief.ts",
-    start: "export async function runMondayBriefsAllWorkspaces(",
+    start: "  for (const { workspaceId } of rows) {",
     end: "return drafted;",
     gate: /const to = await workspaceNotifyUserId\(workspaceId\);\n    if \(to == null\) continue;/,
   },
