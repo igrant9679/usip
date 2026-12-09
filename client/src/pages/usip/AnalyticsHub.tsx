@@ -18,6 +18,7 @@ export const ANALYTICS_TABS: readonly ModuleTab[] = [
   { id: "reports", label: "Reports", title: "Row-level reports over any object, exportable", Page: lazyChunk(() => import("@/pages/usip/Reports")) },
   { id: "dashboards", label: "Dashboards", title: "Your own CRM metric dashboards", Page: lazyChunk(() => import("@/pages/usip/Dashboards")) },
   { id: "quota", label: "Quota", title: "Set per-rep quotas and see attainment", Page: lazyChunk(() => import("@/pages/usip/Quota")) },
+  { id: "monday-brief", label: "Monday brief", title: "Last week's numbers, what's going quiet, this week's deadlines, everyone's top three", Page: lazyChunk(() => import("@/pages/usip/MondayBrief")) },
 ];
 
 export default function AnalyticsHub() {

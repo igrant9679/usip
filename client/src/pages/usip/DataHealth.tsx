@@ -11,6 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocation } from "wouter";
 import { StuckDraftsCard } from "@/components/usip/StuckDraftsCard";
+import { MissingBasicsSection } from "@/components/usip/MissingBasicsSection";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -921,6 +922,10 @@ export default function DataHealth() {
       </PageHeader>
 
       <div className="p-4 md:p-6 space-y-8">
+        {/* Clean-up (MissionForge review, step 6): records missing an owner,
+            people or a next step. Duplicates and merges are below. */}
+        <MissingBasicsSection />
+
         {/* KPI Summary Row */}
         <section>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">

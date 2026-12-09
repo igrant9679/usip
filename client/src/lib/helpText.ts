@@ -119,7 +119,8 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/analytics": { body: "The autonomous funnel — sourced through closed-won, all time, plus pipeline and outreach performance." },
   "/v2/analytics/reports": { body: "Build your own report over any records in the system.", article: "reports-builder" },
   "/v2/analytics#email": { body: "The Email section of Overview: sends, opens, clicks, replies and bounces, with sequence and CRM email and Revenue Engine email counted apart, a daily chart and every send." },
-  "/v2/analytics/quota": { body: "Set revenue, deal and activity quotas per rep and period, and see attainment as it stands." },
+  "/v2/analytics/quota": { body: "Set revenue, deal and activity quotas per rep and period, and see attainment as it stands. The tick on each bar is where an even pace would put you today." },
+  "/v2/analytics/monday-brief": { body: "Last week's numbers, relationships going quiet, this week's deadlines and each person's top three. Put it in your drafts, or have it drafted to the owner every Monday; it is never sent by itself." },
   "/v2/analytics/dashboards": { body: "Saved charts and numbers you want to check regularly." },
 
   // ── Inbound ──

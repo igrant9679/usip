@@ -57,6 +57,7 @@ import { runConversationAutopilotAllWorkspaces } from "../services/replyClassifi
 import { runDealAutopilotAllWorkspaces } from "../services/dealAutopilot";
 import { runFollowUpAutopilotAllWorkspaces } from "../services/followUpAutopilot";
 import { runAgreementRemindersAllWorkspaces } from "../services/agreements";
+import { runMondayBriefsAllWorkspaces } from "../services/mondayBrief";
 import { deliverEmailDraft } from "../routers/sequences";
 import { runSocialAutopilotAllWorkspaces } from "../services/socialAutopilot";
 import { runPipelineAlertsCron } from "../routers/pipelineAlerts";
@@ -637,6 +638,15 @@ async function startServer() {
   };
   setTimeout(runAgreementReminders, 11 * 60 * 1000); // first run 11 minutes after boot
   setInterval(runAgreementReminders, 6 * 60 * 60 * 1000); // every 6 hours
+
+  // The Monday brief (MissionForge review, step 6): workspaces with it on
+  // Draft get it in the email drafts on Monday morning, their own time; it
+  // is never sent by itself. Hourly, claimed once a week per workspace.
+  const runMondayBriefs = () => {
+    runMondayBriefsAllWorkspaces().catch((e) => console.error("[MondayBrief] cron run failed:", e));
+  };
+  setTimeout(runMondayBriefs, 13 * 60 * 1000); // first run 13 minutes after boot
+  setInterval(runMondayBriefs, 60 * 60 * 1000); // hourly
 
   // Social Autopilot (outbound): for every workspace with socialAutopilotMode
   // != 'off', auto-send connection invitations to un-invited LinkedIn leads
