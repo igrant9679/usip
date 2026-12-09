@@ -197,6 +197,11 @@ describe("checking the draft against the requirements", () => {
     expect(h.llm[0].messages[1].content).toContain("1. Mobile first");
     expect(h.llm[0].messages[1].content).toContain("Written by Sam");
   });
+  it("a status the model made up counts as missing", async () => {
+    h.replies.push({ results: [{ n: 1, status: "done", section: "goals", evidence: "x" }, { n: 2, status: "yes", section: null, evidence: "" }] });
+    const c = await checkRequirements(h.db, 2, 90);
+    expect(c.items.map((i) => i.status)).toEqual(["missing", "missing"]);
+  });
   it("with nothing written, every requirement is missing and no AI is called", async () => {
     h.db.rowsOf("proposal_sections").length = 0;
     const c = await checkRequirements(h.db, 2, 90);
