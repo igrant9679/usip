@@ -134,6 +134,8 @@ export default function WorkflowsV2() {
   const chatFollowAp = trpc.chatAgents.getFollowUpSettings.useQuery(undefined as any, { retry: false });
   const setChatFollowAp = trpc.chatAgents.setFollowUpSettings.useMutation({ onSuccess: () => utils.chatAgents.getFollowUpSettings.invalidate(), onError: (e) => toast.error(e.message) });
   const followUpAp = trpc.relationshipHealth.getFollowUpSettings.useQuery();
+  const stageMoveAp = trpc.debrief.getStageMoveSettings.useQuery();
+  const setStageMoveAp = trpc.debrief.setStageMoveSettings.useMutation({ onSuccess: () => utils.debrief.getStageMoveSettings.invalidate(), onError: (e) => toast.error(forbiddenMessage(e, "Only admins can change Stage Moves")) });
   const setFollowUpAp = trpc.relationshipHealth.setFollowUpSettings.useMutation({ onSuccess: () => utils.relationshipHealth.getFollowUpSettings.invalidate(), onError: (e) => toast.error(forbiddenMessage(e, "Only admins can change Follow-up Autopilot")) });
   const setSweepAp = trpc.prospects.setSweepSettings.useMutation({ onSuccess: () => invalidatePeopleReads(utils), onError: (e) => toast.error(e.message) });
   const setChatAp = trpc.chatAgents.setAutopilotSettings.useMutation({ onSuccess: () => utils.chatAgents.getAutopilotSettings.invalidate(), onError: (e) => toast.error(forbiddenMessage(e, "Only admins can change the Chat Agent")) });
@@ -159,6 +161,10 @@ export default function WorkflowsV2() {
     { key: "meetings", label: "Meeting Autopilot", icon: CalendarClock, blurb: "Propose times + a drafted invite; Approve waits for you, Autonomous sends each new invite", href: "/v2/meetings", mode: meetAp.data?.mode ?? "off", lastRunAt: meetAp.data?.lastRunAt, set: (m: string) => setMeetAp.mutate({ mode: m as any }), setAsync: (m: string) => setMeetAp.mutateAsync({ mode: m as any }) },
     { key: "conversations", label: "Conversation Autopilot", icon: MessageSquare, blurb: "Classify replies + act", href: "/v2/inbox", mode: convAp.data?.mode ?? "off", lastRunAt: convAp.data?.lastRunAt, set: (m: string) => setConvAp.mutate({ mode: m as any }), setAsync: (m: string) => setConvAp.mutateAsync({ mode: m as any }) },
     { key: "deals", label: "Deal Autopilot", icon: KanbanSquare, blurb: "Advance deals toward close", href: "/pipeline", mode: dealAp.data?.mode ?? "off", lastRunAt: dealAp.data?.lastRunAt, set: (m: string) => setDealAp.mutate({ mode: m as any }), setAsync: (m: string) => setDealAp.mutateAsync({ mode: m as any }) },
+    // MissionForge review E4: a client email that agrees to a meeting, asks for
+    // a proposal or accepts terms. Approve suggests the move on the deal;
+    // Autonomous makes it. Forward to an open stage only, never won or lost.
+    { key: "stageMoves", label: "Stage Moves", icon: KanbanSquare, blurb: "Move a deal forward when the client's email agrees to a meeting, asks for a proposal or accepts terms (never to won or lost)", href: "/pipeline", mode: stageMoveAp.data?.mode ?? "off", lastRunAt: undefined, set: (m: string) => setStageMoveAp.mutate({ mode: m as any }), setAsync: (m: string) => setStageMoveAp.mutateAsync({ mode: m as any }) },
     { key: "social", label: "Social Autopilot", icon: Share2, blurb: "Auto-invite leads → opener on accept", href: "/v2/inbox?tab=social", mode: socialAp.data?.mode ?? "off", lastRunAt: socialAp.data?.lastRunAt, set: (m: string) => setSocialAp.mutate({ mode: m as any }), setAsync: (m: string) => setSocialAp.mutateAsync({ mode: m as any }) },
     // No schedule of its own: it fires when a LinkedIn enrichment detects a
     // company change, so the Enrichment Sweep is what supplies its triggers.

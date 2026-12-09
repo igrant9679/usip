@@ -42,6 +42,7 @@ import {
 } from "lucide-react";
 import { CLOSED_MEETING_STATUSES, liveMeetingStatuses } from "@shared/meetingStatus";
 import { invalidateMeetingReads } from "@/lib/entityCache";
+import { DebriefPanel } from "@/components/usip/DebriefPanel";
 
 /** How many past meetings the page lists. */
 const PAST_SHOWN = 15;
@@ -59,6 +60,8 @@ const CALENDAR_NOTE: Record<ProposalOwner["calendar"], string> = {
 };
 
 type Meeting = {
+  /** Minutes were saved for it (step 5). */
+  hasMinutes?: boolean;
   id: number;
   title: string;
   status: string;
@@ -129,6 +132,7 @@ export default function MeetingsV2() {
   const bookingUrl = bookingLink.data?.slug ? `${window.location.origin}/b/${bookingLink.data.slug}` : "";
   const [copied, setCopied] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
+  const [minutesFor, setMinutesFor] = useState<{ id: number; title: string } | null>(null);
 
   const invalidateAll = () => {
     invalidateMeetingReads(utils);
@@ -655,6 +659,11 @@ export default function MeetingsV2() {
                     <div className="min-w-0 flex-1"><div className="text-sm truncate">{m.title}</div><ContactLine m={m} /></div>
                     <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] capitalize", m.status === "completed" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" : m.status === "no_show" ? "bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300" : "bg-secondary text-muted-foreground")}>{(m.disposition || (m.attendeeResponse === "declined" ? "declined" : m.status)).replace(/_/g, " ")}</span>
                     <div className="shrink-0 text-[11px] w-32 text-right tabular-nums text-muted-foreground">{fmtDateTime(m.scheduledAt)}</div>
+                    {m.status !== "cancelled" && (
+                      <Button variant="outline" size="sm" className="h-7 shrink-0" onClick={() => setMinutesFor({ id: m.id, title: m.title })}>
+                        {m.hasMinutes ? "Minutes ✓" : "Minutes"}
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -663,6 +672,17 @@ export default function MeetingsV2() {
         </div>
       </ListPage>
 
+      {/* Meeting minutes (MissionForge review, step 5): a transcript or notes
+          read into minutes, decisions and actions; nothing kept until ticked. */}
+      <Dialog open={!!minutesFor} onOpenChange={(o) => { if (!o) setMinutesFor(null); }}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Minutes: {minutesFor?.title}</DialogTitle>
+            <DialogDescription>Paste or upload the transcript, or type your notes. You choose what is kept.</DialogDescription>
+          </DialogHeader>
+          {minutesFor && <DebriefPanel meetingId={minutesFor.id} onSaved={() => invalidateMeetingReads(utils)} />}
+        </DialogContent>
+      </Dialog>
       <NewMeetingDialog open={newOpen} onOpenChange={setNewOpen} onCreate={(v) => create.mutate(v)} pending={create.isPending} />
     </Shell>
   );

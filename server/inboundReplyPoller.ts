@@ -16,6 +16,7 @@ import { simpleParser } from "mailparser";
 import { getDb } from "./db";
 import { stageIndexFor } from "./_core/stageSemantics";
 import { accountForEmail, detectIntroduction, ownMailboxEmails, recordInboxIntroduction, type Person } from "./services/introductions";
+import { suggestStageFromEmail } from "./services/stageSuggestions";
 import {
   sendingAccounts,
   emailReplies,
@@ -614,6 +615,17 @@ export async function processInboundReply(data: InboundReplyData) {
       }
     } catch (e) {
       console.warn("[InboundPoller] introduction check failed:", (e as Error).message);
+    }
+  }
+
+  // 7c. A stage move (step 5, E4): an email from someone on an open deal that
+  //     agrees to a meeting, asks for a proposal or accepts terms. Nothing is
+  //     read while the Deals dial is Off; Approve suggests, Auto moves.
+  if (emailReplyId && (matchedContactId || matchedAccountId)) {
+    try {
+      await suggestStageFromEmail(db, data.workspaceId, emailReplyId);
+    } catch (e) {
+      console.warn("[InboundPoller] stage suggestion failed:", (e as Error).message);
     }
   }
 

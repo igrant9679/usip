@@ -30,6 +30,9 @@ const EXCLUDED: Record<string, string> = {
   "server/services/proposalBrief.ts::readBrief#2": "Copies the brief's requirements word for word; research would only add noise.",
   "server/services/proposalBrief.ts::checkRequirements": "Rates the written draft against the brief's requirements; it writes nothing for the client.",
   // Inbox step 3 (2026-12-09).
+  // Step 5 (2026-12-09): reading what happened, not writing to anyone. The follow-up draft passes research.
+  "server/services/stageSuggestions.ts::readStageMove": "Decides whether a client's email or call notes move the deal on; it writes nothing to anyone.",
+  "server/services/meetingMinutes.ts::extractMinutes": "Turns a transcript or notes into minutes the member ticks; only what was said, nothing written to the client.",
   "server/services/introductions.ts::readPastedIntroduction": "Reads who introduced whom out of an email the member pasted; it writes nothing to anyone.",
   "server/llmStreamRoute.ts::/api/llm/stream": "Generic passthrough with no client callers; a caller can pass research in its own body.",
   "server/services/chatAgent.ts::runChatTurn": ANON,

@@ -658,6 +658,11 @@ export const meetings = mysqlTable(
     relatedId: int("relatedId"),
     // denormalized attendee info so the list renders without joins
     contactName: varchar("contactName", { length: 200 }),
+    // Migration 0454 (MissionForge review, step 5): the transcript someone
+    // pasted or uploaded, and the minutes they ticked and saved
+    // ({ summary, minutes[], decisions[], actions[], savedAt, savedBy }).
+    transcript: mediumtext("transcript"),
+    minutes: json("minutes"),
     contactEmail: varchar("contactEmail", { length: 320 }),
     company: varchar("company", { length: 200 }),
     title: varchar("title", { length: 240 }).notNull(),
@@ -2271,6 +2276,10 @@ export const workspaceSettings = mysqlTable("workspace_settings", {
   // owner's own mailbox through the usual send checks.
   followUpAutopilotMode: mysqlEnum("followUpAutopilotMode", ["off", "approval", "auto"]).default("off").notNull(),
   followUpAutopilotLastRunAt: timestamp("followUpAutopilotLastRunAt"),
+  // Stage moves from email (migration 0454, MissionForge review E4): its own
+  // dial, not the Deals one, because a workspace that put Deals on Auto for
+  // next steps never chose to have stages moved by email.
+  stageMoveAutopilotMode: mysqlEnum("stageMoveAutopilotMode", ["off", "approval", "auto"]).default("off").notNull(),
 
   // ── Self-optimisation (migration 0128) ──────────────────────────────────
   // Governs the continuous-optimisation layer, which differs from every other
@@ -7347,6 +7356,35 @@ export const introductions = mysqlTable(
   (t) => ({
     byStatus: index("ix_intro_ws_status").on(t.workspaceId, t.status),
     byIntroduced: index("ix_intro_ws_email").on(t.workspaceId, t.introducedEmail),
+  }),
+);
+
+/**
+ * A stage move suggested from a client's email (migration 0454, MissionForge
+ * review E4): waits as "suggested" until someone accepts or dismisses it, or
+ * is "applied" straight away when the Deals dial is on Auto.
+ */
+export const stageSuggestions = mysqlTable(
+  "stage_suggestions",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    opportunityId: int("opportunityId").notNull(),
+    fromStage: varchar("fromStage", { length: 60 }).notNull(),
+    toStage: varchar("toStage", { length: 60 }).notNull(),
+    signal: varchar("signal", { length: 16 }).default("other").notNull(), // meeting | proposal | terms | other
+    quote: varchar("quote", { length: 500 }),
+    reason: varchar("reason", { length: 300 }),
+    source: varchar("source", { length: 16 }).default("email").notNull(),
+    emailReplyId: int("emailReplyId"),
+    status: varchar("status", { length: 16 }).default("suggested").notNull(), // suggested | applied | dismissed
+    decidedBy: int("decidedBy"),
+    decidedAt: timestamp("decidedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({
+    byDeal: index("ix_stage_sugg_deal").on(t.workspaceId, t.opportunityId, t.status),
+    byReply: index("ix_stage_sugg_reply").on(t.workspaceId, t.emailReplyId),
   }),
 );
 
