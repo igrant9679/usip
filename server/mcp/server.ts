@@ -1,0 +1,156 @@
+/**
+ * The Claude connector (MissionForge review section 5, step 6): a remote MCP
+ * server at /api/mcp, Streamable HTTP, stateless JSON responses.
+ *
+ * Read-only. Every tool calls an existing app procedure as the token's
+ * person in the token's workspace, through the same middleware a signed-in
+ * screen goes through: role checks, the workspace's two-factor rule and the
+ * workspace scoping all apply unchanged. Nothing here writes, sends or
+ * spends credits. A person makes and revokes their own tokens in Settings,
+ * Profile.
+ */
+import type { Express, Request, Response } from "express";
+import rateLimit from "express-rate-limit";
+import { rateLimitKey } from "../_core/clientIp";
+import { getDb } from "../db";
+import { resolveToken, type TokenOwner } from "../services/mcpTokens";
+
+export const MCP_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
+const LIMIT = (n: unknown, d: number, max: number) => Math.max(1, Math.min(max, Number.isInteger(n) ? Number(n) : d));
+const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+type Caller = ReturnType<(typeof import("../routers"))["appRouter"]["createCaller"]>;
+
+type Tool = {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  run: (c: Caller, args: Record<string, unknown>) => Promise<unknown>;
+};
+
+const pick = <T extends Record<string, unknown>>(row: T, keys: string[]) => Object.fromEntries(keys.filter((k) => k in row).map((k) => [k, row[k]]));
+
+export const MCP_TOOLS: Tool[] = [
+  {
+    name: "this_week",
+    description: "Last week's numbers, relationships going quiet, this week's deadlines and each person's top three tasks.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    run: async (c) => (await c.mondayBrief.preview()).brief,
+  },
+  {
+    name: "find",
+    description: "Find people, companies and leads by name, email or company.",
+    inputSchema: { type: "object", properties: { query: { type: "string", description: "What to look for" } }, required: ["query"], additionalProperties: false },
+    run: async (c, a) => c.search.records({ q: str(a.query) }),
+  },
+  {
+    name: "deals",
+    description: "Deals, newest first. Optionally only open ones, or matching a name.",
+    inputSchema: { type: "object", properties: { search: { type: "string" }, openOnly: { type: "boolean" }, limit: { type: "integer", minimum: 1, maximum: 50 } }, additionalProperties: false },
+    run: async (c, a) => (await c.opportunities.list({ search: str(a.search) || undefined, openOnly: a.openOnly === true ? true : undefined, limit: LIMIT(a.limit, 20, 50) }) as Array<Record<string, unknown>>)
+      .map((d) => pick(d, ["id", "name", "accountId", "stage", "value", "closeDate", "nextStep", "ownerUserId", "updatedAt"])),
+  },
+  {
+    name: "people",
+    description: "Contacts, matching a name or email.",
+    inputSchema: { type: "object", properties: { search: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 50 } }, additionalProperties: false },
+    run: async (c, a) => (await c.contacts.list({ search: str(a.search) || undefined, limit: LIMIT(a.limit, 20, 50) }) as Array<Record<string, unknown>>)
+      .map((p) => pick(p, ["id", "firstName", "lastName", "title", "email", "phone", "accountId"])),
+  },
+  {
+    name: "tasks",
+    description: "Open tasks, soonest due first: yours, or everyone's if your role allows.",
+    inputSchema: { type: "object", properties: { everyone: { type: "boolean" }, limit: { type: "integer", minimum: 1, maximum: 50 } }, additionalProperties: false },
+    run: async (c, a) => (await c.tasks.list({ mine: a.everyone === true ? undefined : true, status: "open", order: "soonest", limit: LIMIT(a.limit, 20, 50) }) as Array<Record<string, unknown>>)
+      .map((t) => pick(t, ["id", "title", "type", "priority", "dueAt", "relatedType", "relatedId", "ownerUserId"])),
+  },
+  {
+    name: "approvals",
+    description: "Emails waiting for someone to approve them. Read-only: approving stays in Velocity.",
+    inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 50 } }, additionalProperties: false },
+    run: async (c, a) => (await c.emailDrafts.list({ status: "pending_review", limit: LIMIT(a.limit, 20, 50) }) as Array<Record<string, unknown>>)
+      .map((d) => ({ ...pick(d, ["id", "subject", "toEmail", "createdAt"]), preview: String(d.body ?? "").slice(0, 300) })),
+  },
+];
+
+type RpcReq = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
+const rpcError = (id: RpcReq["id"], code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
+
+async function callerFor(owner: TokenOwner): Promise<Caller> {
+  const { appRouter } = await import("../routers");
+  return appRouter.createCaller({
+    user: owner.user,
+    req: { protocol: "https", headers: { "x-workspace-id": String(owner.workspaceId) }, ip: undefined },
+    res: { clearCookie: () => undefined, cookie: () => undefined },
+  } as never);
+}
+
+/** One JSON-RPC message, answered. Null for a notification (no reply). */
+export async function handleRpc(owner: TokenOwner, msg: RpcReq): Promise<Record<string, unknown> | null> {
+  if (!msg || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") return rpcError(msg?.id, -32600, "Invalid request");
+  const isNotification = msg.id === undefined;
+  if (isNotification) return null;
+  switch (msg.method) {
+    case "initialize": {
+      const asked = String(msg.params?.protocolVersion ?? "");
+      const protocolVersion = (MCP_PROTOCOL_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_PROTOCOL_VERSIONS[0];
+      return { jsonrpc: "2.0", id: msg.id, result: {
+        protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "velocity", version: "1.0.0" },
+        instructions: "Velocity, read-only: this week, find, deals, people, tasks and approvals, as the person who made the token.",
+      } };
+    }
+    case "ping":
+      return { jsonrpc: "2.0", id: msg.id, result: {} };
+    case "tools/list":
+      return { jsonrpc: "2.0", id: msg.id, result: { tools: MCP_TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema, annotations: { readOnlyHint: true } })) } };
+    case "tools/call": {
+      const tool = MCP_TOOLS.find((t) => t.name === msg.params?.name);
+      if (!tool) return rpcError(msg.id, -32602, "Unknown tool");
+      const args = (msg.params?.arguments && typeof msg.params.arguments === "object" ? msg.params.arguments : {}) as Record<string, unknown>;
+      try {
+        const data = await tool.run(await callerFor(owner), args);
+        return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: JSON.stringify(data) }], isError: false } };
+      } catch (e) {
+        // The procedure's own message (e.g. "two-factor required"), never a stack.
+        const message = e instanceof Error ? e.message.slice(0, 300) : "That didn't work.";
+        return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: message }], isError: true } };
+      }
+    }
+    default:
+      return rpcError(msg.id, -32601, "Method not found");
+  }
+}
+
+const mcpLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: rateLimitKey,
+  handler: (_req: Request, res: Response) => { res.status(429).json(rpcError(null, -32000, "Too many requests. Wait a minute.")); },
+  skip: () => process.env.NODE_ENV === "test",
+});
+
+export async function handleMcpPost(req: Request, res: Response): Promise<void> {
+  const auth = String(req.headers.authorization ?? "");
+  const raw = /^Bearer\s+(\S+)$/i.exec(auth)?.[1] ?? "";
+  const db = await getDb();
+  const owner = db && raw ? await resolveToken(db, raw) : null;
+  if (!owner) {
+    res.setHeader("WWW-Authenticate", 'Bearer realm="velocity"');
+    res.status(401).json(rpcError(null, -32001, "A valid Velocity connector token is required. Make one in Settings, Profile."));
+    return;
+  }
+  const body = req.body as RpcReq | RpcReq[] | undefined;
+  if (Array.isArray(body)) { res.status(400).json(rpcError(null, -32600, "Batches are not supported")); return; }
+  const reply = await handleRpc(owner, body ?? {});
+  if (!reply) { res.status(202).end(); return; }
+  res.json(reply);
+}
+
+export function registerMcpRoutes(app: Express) {
+  app.post("/api/mcp", mcpLimiter, (req, res) => { void handleMcpPost(req, res).catch(() => res.status(500).json(rpcError(null, -32603, "Internal error"))); });
+  // No server-sent stream and no sessions: GET and DELETE are not offered.
+  app.get("/api/mcp", (_req, res) => { res.setHeader("Allow", "POST"); res.status(405).end(); });
+  app.delete("/api/mcp", (_req, res) => { res.setHeader("Allow", "POST"); res.status(405).end(); });
+}

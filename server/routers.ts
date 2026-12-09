@@ -66,6 +66,7 @@ import { agreementSignRouter, agreementsRouter } from "./routers/agreements";
 import { accountPlansRouter } from "./routers/accountPlans";
 import { qualificationRouter } from "./routers/qualification";
 import { mondayBriefRouter } from "./routers/mondayBrief";
+import { mcpTokensRouter } from "./routers/mcpTokens";
 import { unipileRouter } from "./routers/unipile";
 import { areRouter } from "./routers/are";
 import { pageDescriptionsRouter } from "./routers/pageDescriptions";
@@ -213,6 +214,7 @@ export const appRouter = router({
   accountPlans: accountPlansRouter,
   qualification: qualificationRouter,
   mondayBrief: mondayBriefRouter,
+  mcpTokens: mcpTokensRouter,
   are: areRouter,
   pageDescriptions: pageDescriptionsRouter,
   csAi: csAiRouter,

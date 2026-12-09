@@ -4572,6 +4572,28 @@ export const dealQualifications = mysqlTable(
 );
 export type DealQualification = typeof dealQualifications.$inferSelect;
 
+/* Claude connector tokens (migration 0460, MissionForge review section 5):
+   only the SHA-256 of a token is stored; tokenHint is its last four
+   characters, to tell tokens apart in the list. */
+export const mcpTokens = mysqlTable(
+  "mcp_tokens",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    userId: int("userId").notNull(),
+    name: varchar("name", { length: 80 }).notNull(),
+    tokenHash: char("tokenHash", { length: 64 }).notNull(),
+    tokenHint: varchar("tokenHint", { length: 8 }).notNull(),
+    lastUsedAt: timestamp("lastUsedAt"),
+    revokedAt: timestamp("revokedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({
+    byHash: uniqueIndex("uq_mcp_token_hash").on(t.tokenHash),
+    byOwner: index("ix_mcp_token_owner").on(t.workspaceId, t.userId),
+  }),
+);
+
 /* ══════════════════════════════════════════════════════════════════════════════
    AUTONOMOUS REVENUE ENGINE (ARE) — Round 19
    Tables: icp_profiles, are_campaigns, prospect_queue, prospect_intelligence,

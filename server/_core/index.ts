@@ -66,6 +66,7 @@ import { runWarmupEngine } from "../services/warmupEngine";
 import { runReportScheduler } from "../services/reportScheduler";
 import { runDashboardReportSchedules } from "../services/dashboardReportScheduler";
 import { registerEmailTrackingRoutes } from "../emailTracking";
+import { registerMcpRoutes } from "../mcp/server";
 import { startInboundReplyPoller } from "../inboundReplyPoller";
 import { expireInvitations, sendExpiryWarningEmails } from "../inviteExpiry";
 import { registerUnipileWebhookRoutes } from "../unipileWebhook";
@@ -155,6 +156,8 @@ async function startServer() {
   registerClientErrorRoute(app);
   registerScimRoutes(app);
   registerEmailTrackingRoutes(app);
+  // The Claude connector (MissionForge review, step 6): read-only MCP, bearer token.
+  registerMcpRoutes(app);
   // SendGrid Inbound Parse webhook — replies to SendGrid-sent campaign mail
   // collect in Velocity instead of a human inbox (owner ask 2026-08-13).
   const { registerSendGridInboundRoute } = await import("../sendgridInbound");

@@ -126,6 +126,7 @@ import { BackupCodesPanel } from "@/components/usip/settings/BackupCodesPanel";
 import { confirmAction } from "@/components/usip/Common";
 import { isAdminRole } from "@shared/roleRank";
 import { tablistProps, tabProps } from "@/lib/tabs";
+import { ClaudeConnectorCard } from "@/components/usip/ClaudeConnectorCard";
 
 /* ───────────────────────── section registry ───────────────────────────── */
 
@@ -173,7 +174,7 @@ const GROUPS: HubGroup[] = [
     label: "You",
     description: "Your own profile, sign-in, signature, alerts and accounts.",
     items: [
-      { id: "profile", label: "Profile", icon: User, internal: true, description: "Name, title, quota, password, two-factor and where you are signed in.", keywords: ["name", "title", "login email", "password", "quota", "annual quota", "linkedin", "mfa", "2fa", "two-factor", "authenticator", "backup codes", "sessions", "sign out everywhere"] },
+      { id: "profile", label: "Profile", icon: User, internal: true, description: "Name, title, quota, password, two-factor and where you are signed in.", keywords: ["name", "title", "login email", "password", "quota", "annual quota", "linkedin", "mfa", "2fa", "two-factor", "authenticator", "backup codes", "sessions", "sign out everywhere", "claude", "connector", "mcp", "token"] },
       { id: "appearance", label: "Appearance", icon: Monitor, internal: true, description: "Colour theme and dark mode.", keywords: ["theme", "dark mode", "light mode", "colour", "color", "palette"] },
       { id: "signature", label: "Email signature", icon: PenLine, internal: true, description: "The signature on the email you send.", keywords: ["signature", "email signature", "sign-off", "sign off", "footer"] },
       { id: "notifications", label: "Notifications", icon: Bell, internal: true, description: "Mute any alert, per channel, for you only.", keywords: ["alerts", "email notifications", "in-app", "bell", "mute", "notification preferences"] },
@@ -991,6 +992,9 @@ function MfaTab({ me, onEditPassword: _onEditPassword }: { me: any; onEditPasswo
       </section>
 
       <SessionsCard />
+
+      {/* The Claude connector (MissionForge review, step 6): your own read-only tokens. */}
+      <ClaudeConnectorCard />
 
       <TotpSetupDialog open={totpOpen} onClose={() => setTotpOpen(false)} />
       <TotpDisconnectDialog open={disconnectOpen} onClose={() => setDisconnectOpen(false)} hasPassword={!!me?.hasPassword} />
