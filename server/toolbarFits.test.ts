@@ -57,4 +57,21 @@ describe("toolbars that fit", () => {
     expect(ai).toContain('aria-label="Research with AI" title="Research with AI"');
     expect(ai).toContain("<span className={narrowLabel ? TB_LABEL : undefined}>Research with AI</span>");
   });
+
+  // A sweep of every list page and tab at 1024 (2026-12-08) found one more:
+  // Pipeline's seven header controls ran 241px past the edge, hiding New
+  // opportunity. The view toggle, switcher and Autopilot dial stay; the rest fold.
+  it("Pipeline keeps its view toggle, switcher and dial, pins New opportunity, and folds the rest", () => {
+    const page = read("client/src/pages/usip/Pipeline.tsx");
+    const start = page.indexOf('<HeaderActions bare keep={1} desktopKeep={pipelines && pipelines.length > 1 ? 3 : 2} label="More pipeline actions"');
+    expect(start).toBeGreaterThan(-1);
+    const block = page.slice(start, page.indexOf("</HeaderActions>", start));
+    expect(block).toContain('pinned={<Button onClick={() => setAddOpen(true)} data-tour-id="pipeline-new-button"><Plus className="size-4" /> New opportunity</Button>}>');
+    const order = ['data-tour-id="pipeline-view-toggle"', "{pipelines && pipelines.length > 1 && (", 'aria-label="Deal Autopilot"', "Analyze with AI", 'title="Configure pipelines"', '{can("export_data") && ('];
+    const at = order.map((s) => block.indexOf(s));
+    for (const i of at) expect(i).toBeGreaterThan(-1);
+    for (let i = 1; i < at.length; i++) expect(at[i]).toBeGreaterThan(at[i - 1]);
+    // One New opportunity button in the header, the pinned one.
+    expect(page.match(/data-tour-id="pipeline-new-button"/g)?.length).toBe(1);
+  });
 });

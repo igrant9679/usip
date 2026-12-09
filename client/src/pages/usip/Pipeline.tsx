@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { fmt$ } from "@/components/usip/Common";
 import { EmptyNote, PageHeader, Shell, StatCard } from "@/components/usip/Shell";
+import { HeaderActions } from "@/components/usip/HeaderActions";
 import { ForecastCall } from "@/pages/usip/Forecast";
 import { RecordDrawer } from "@/components/usip/RecordDrawer";
 import { NewOpportunityDialog } from "@/components/usip/NewOpportunityDialog";
@@ -752,80 +753,86 @@ export default function Pipeline() {
       <PageHeader title="Pipeline" description="Every deal by stage, with the Deal Autopilot, at-risk alerts and the weighted forecast. Drag a deal or use its Move menu, filter by owner and close date, and get AI next steps." pageKey="pipeline"
         icon={<KanbanSquare className="size-5" />}
       >
-        {/* Pipeline switcher (multi-pipeline support) */}
-        {pipelines && pipelines.length > 1 && (
-          <select
-            className="text-sm bg-secondary rounded-md px-2 py-1.5 border"
-            value={String(pipelineId ?? "")}
-            onChange={(e) => setSelectedPipelineId(Number(e.target.value))}
-            title="Pipeline"
-          >
-            {pipelines.map((p) => (
-              <option key={p.id} value={String(p.id)}>{p.name}{p.isDefault ? " (default)" : ""}</option>
+        {/* Toolbars that fit (owner, 2026-12-08): at 1024 the seven header
+            controls ran past the edge and hid New opportunity. The view toggle,
+            the pipeline switcher and the Autopilot dial stay; Analyze with AI,
+            Configure and the CSV export fold into More; New opportunity is pinned. */}
+        <HeaderActions bare keep={1} desktopKeep={pipelines && pipelines.length > 1 ? 3 : 2} label="More pipeline actions"
+          pinned={<Button onClick={() => setAddOpen(true)} data-tour-id="pipeline-new-button"><Plus className="size-4" /> New opportunity</Button>}>
+          {/* View toggle */}
+          <div {...tablistProps("Pipeline view")} className="flex items-center border rounded-md overflow-hidden text-sm" data-tour-id="pipeline-view-toggle">
+            {(["board", "forecast"] as const).map((v) => (
+              <button {...tabProps(view === v)}
+                key={v}
+                onClick={() => setView(v)}
+                className={`px-3 py-1.5 capitalize transition-colors ${
+                  view === v
+                    ? "bg-primary text-primary-foreground font-semibold"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                {v === "forecast" ? <><TrendingUp className="size-3 inline mr-1" />Forecast</> : "Board"}
+              </button>
             ))}
-          </select>
-        )}
-        <Button variant="ghost" size="sm" onClick={() => navigate("/v2/settings/pipelines")} title="Configure pipelines">
-          Configure
-        </Button>
-        {/* The Deal Autopilot dial, from /v2/deals (U13). */}
-        <div className="flex items-center gap-1.5">
-          <Bot className="size-3.5 text-muted-foreground" aria-hidden />
-          <Select value={mode} onValueChange={(v) => setMode.mutate({ mode: v as "off" | "approval" | "auto" })}>
-            <SelectTrigger aria-label="Deal Autopilot" className="h-8 w-[168px] text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="off">Autopilot: Off</SelectItem>
-              <SelectItem value="approval">Autopilot: Approve</SelectItem>
-              <SelectItem value="auto">Autopilot: Autonomous</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        {/* Spends AI: says how many calls and asks first (batch rule on spending). */}
-        <Button variant="outline" size="sm" disabled={analyze.isPending}
-          title={`Drafts a next step and win probability for up to ${ANALYZE_LIMIT} open deals, as tasks for you to review. Deals are not changed.`}
-          onClick={() => confirmAction({
-            title: `Analyze up to ${ANALYZE_LIMIT} open deals with AI?`,
-            count: { n: ANALYZE_LIMIT, one: "open deal", upTo: true },
-            cost: { kind: "ai", calls: ANALYZE_LIMIT, what: "at most, one per deal" },
-            description: `One AI call per deal, up to ${ANALYZE_LIMIT}, counted in this workspace's AI spend (Settings → Billing and credits) and held to its caps. Each result is a draft task for you to review in Tasks; no deal is changed.`,
-            confirmLabel: "Analyze",
-            destructive: false,
-          }, () => analyze.mutate({ limit: ANALYZE_LIMIT }))}>
-          <Sparkles className="size-3.5" /> {analyze.isPending ? "Analyzing…" : "Analyze with AI"}
-        </Button>
-        {/* View toggle */}
-        <div {...tablistProps("Pipeline view")} className="flex items-center border rounded-md overflow-hidden text-sm" data-tour-id="pipeline-view-toggle">
-          {(["board", "forecast"] as const).map((v) => (
-            <button {...tabProps(view === v)}
-              key={v}
-              onClick={() => setView(v)}
-              className={`px-3 py-1.5 capitalize transition-colors ${
-                view === v
-                  ? "bg-primary text-primary-foreground font-semibold"
-                  : "text-muted-foreground hover:bg-muted"
-              }`}
+          </div>
+          {/* Pipeline switcher (multi-pipeline support) */}
+          {pipelines && pipelines.length > 1 && (
+            <select
+              className="text-sm bg-secondary rounded-md px-2 py-1.5 border"
+              value={String(pipelineId ?? "")}
+              onChange={(e) => setSelectedPipelineId(Number(e.target.value))}
+              title="Pipeline"
             >
-              {v === "forecast" ? <><TrendingUp className="size-3 inline mr-1" />Forecast</> : "Board"}
-            </button>
-          ))}
-        </div>
-        {can("export_data") && (
-        <Button variant="outline" onClick={async () => {
-          // What the board holds — this pipeline, this owner filter (R39) —
-          // every deal, from the server: a won or lost column shows only its
-          // latest (X4.1).
-          const rows = await utils.opportunities.boardExport.fetch(boardInput).catch((e) => { toast.error(e.message); return []; });
-          if (!rows.length) return;
-          const cols = ["id", "name", "stage", "value", "winProb", "closeDate", "accountName", "createdAt"];
-          // One CSV cell rule (R63): quotes doubled, formulas neutralised.
-          const lines = [cols.join(","), ...rows.map((r: any) => cols.map((c) => csvCell(r[c])).join(","))];
-          const blob = new Blob([lines.join("\n")], { type: "text/csv" });
-          const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `pipeline-${Date.now()}.csv`; a.click();
-        }} disabled={!filteredOpps.length}>
-          <Download className="size-4" /> Export CSV
-        </Button>
-        )}
-        <Button onClick={() => setAddOpen(true)} data-tour-id="pipeline-new-button"><Plus className="size-4" /> New opportunity</Button>
+              {pipelines.map((p) => (
+                <option key={p.id} value={String(p.id)}>{p.name}{p.isDefault ? " (default)" : ""}</option>
+              ))}
+            </select>
+          )}
+          {/* The Deal Autopilot dial, from /v2/deals (U13). */}
+          <div className="flex items-center gap-1.5">
+            <Bot className="size-3.5 text-muted-foreground" aria-hidden />
+            <Select value={mode} onValueChange={(v) => setMode.mutate({ mode: v as "off" | "approval" | "auto" })}>
+              <SelectTrigger aria-label="Deal Autopilot" className="h-8 w-[168px] text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="off">Autopilot: Off</SelectItem>
+                <SelectItem value="approval">Autopilot: Approve</SelectItem>
+                <SelectItem value="auto">Autopilot: Autonomous</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {/* Spends AI: says how many calls and asks first (batch rule on spending). */}
+          <Button variant="outline" size="sm" disabled={analyze.isPending}
+            title={`Drafts a next step and win probability for up to ${ANALYZE_LIMIT} open deals, as tasks for you to review. Deals are not changed.`}
+            onClick={() => confirmAction({
+              title: `Analyze up to ${ANALYZE_LIMIT} open deals with AI?`,
+              count: { n: ANALYZE_LIMIT, one: "open deal", upTo: true },
+              cost: { kind: "ai", calls: ANALYZE_LIMIT, what: "at most, one per deal" },
+              description: `One AI call per deal, up to ${ANALYZE_LIMIT}, counted in this workspace's AI spend (Settings → Billing and credits) and held to its caps. Each result is a draft task for you to review in Tasks; no deal is changed.`,
+              confirmLabel: "Analyze",
+              destructive: false,
+            }, () => analyze.mutate({ limit: ANALYZE_LIMIT }))}>
+            <Sparkles className="size-3.5" /> {analyze.isPending ? "Analyzing…" : "Analyze with AI"}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => navigate("/v2/settings/pipelines")} title="Configure pipelines">
+            Configure
+          </Button>
+          {can("export_data") && (
+          <Button variant="outline" onClick={async () => {
+            // What the board holds — this pipeline, this owner filter (R39) —
+            // every deal, from the server: a won or lost column shows only its
+            // latest (X4.1).
+            const rows = await utils.opportunities.boardExport.fetch(boardInput).catch((e) => { toast.error(e.message); return []; });
+            if (!rows.length) return;
+            const cols = ["id", "name", "stage", "value", "winProb", "closeDate", "accountName", "createdAt"];
+            // One CSV cell rule (R63): quotes doubled, formulas neutralised.
+            const lines = [cols.join(","), ...rows.map((r: any) => cols.map((c) => csvCell(r[c])).join(","))];
+            const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+            const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `pipeline-${Date.now()}.csv`; a.click();
+          }} disabled={!filteredOpps.length}>
+            <Download className="size-4" /> Export CSV
+          </Button>
+          )}
+        </HeaderActions>
       </PageHeader>
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
