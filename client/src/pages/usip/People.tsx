@@ -1081,7 +1081,7 @@ export default function People() {
           {/* ── centre column ── */}
           <section className="flex-1 min-w-0 flex flex-col min-h-0">
             {/* toolbar */}
-            <div className="shrink-0 border-b border-border px-3 py-1.5 flex items-center gap-0.5 flex-nowrap min-w-0 overflow-x-auto bg-card/40 [&_button]:h-7 [&_button]:px-1.5 [&_button]:gap-1 [&_button]:text-[11px] [&_button]:shrink-0 [&_button]:whitespace-nowrap [&_button_svg]:size-3">
+            <div className="@container/tb shrink-0 border-b border-border px-3 py-1.5 flex items-center gap-0.5 flex-nowrap min-w-0 overflow-x-auto bg-card/40 [&_button]:h-7 [&_button]:px-1.5 [&_button]:gap-1 [&_button]:text-[11px] [&_button]:shrink-0 [&_button]:whitespace-nowrap [&_button_svg]:size-3">
               <DefaultViewMenu
                 views={views}
                 activeViewId={activeViewId}
@@ -1112,8 +1112,8 @@ export default function People() {
                   Sort and Research with AI stay and the rest fold (2026-12-08):
                   five actions beside the search ran off the right edge. */}
               <HeaderActions bare keep={0} desktopKeep={2} label="More people actions">
-                <SortMenu current={{ field: sortField, dir: sortDir }} onApply={(field, dir) => { setSortField(field); setSortDir(dir); }} />
-                <ResearchAiMenu />
+                <SortMenu narrowLabel current={{ field: sortField, dir: sortDir }} onApply={(field, dir) => { setSortField(field); setSortDir(dir); }} />
+                <ResearchAiMenu narrowLabel />
                 <CreateWorkflowMenu />
                 <Button variant="outline" size="sm" onClick={() => setSettings({ open: true, mode: "create" })}>Save as new search</Button>
                 <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setSettings({ open: true, mode: "settings" })}>

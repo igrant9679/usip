@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { ArrowUpDown, ChevronDown, Info } from "lucide-react";
 import { SORT_FIELDS, type SortField, type SortDir } from "./peopleShared";
+import { TB_LABEL } from "./toolbarLabel";
 
 /** The trigger names the sort in effect (R96): it said "Sort" whatever it was. */
 export function sortLabel(current?: { field: SortField; dir: SortDir }): string {
@@ -27,7 +28,8 @@ export function sortLabel(current?: { field: SortField; dir: SortDir }): string 
   return `Sort: ${label} ${current.dir === "asc" ? "↑" : "↓"}`;
 }
 
-export function SortMenu({ onApply, current }: { onApply: (field: SortField, dir: SortDir) => void; current?: { field: SortField; dir: SortDir } }) {
+/** `narrowLabel`: as on ResearchAiMenu, the label hides when the toolbar is under 42rem. */
+export function SortMenu({ onApply, current, narrowLabel = false }: { onApply: (field: SortField, dir: SortDir) => void; current?: { field: SortField; dir: SortDir }; narrowLabel?: boolean }) {
   const [open, setOpen] = useState(false);
   const [field, setField] = useState<SortField | "">("");
   const [dir, setDir] = useState<SortDir>("desc");
@@ -42,8 +44,8 @@ export function SortMenu({ onApply, current }: { onApply: (field: SortField, dir
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1.5">
-          <ArrowUpDown className="size-4" /> {sortLabel(current)} <ChevronDown className="size-3.5 opacity-60" />
+        <Button variant="outline" size="sm" className="gap-1.5" aria-label={sortLabel(current)} title={sortLabel(current)}>
+          <ArrowUpDown className="size-4" /> <span className={narrowLabel ? TB_LABEL : undefined}>{sortLabel(current)}</span> <ChevronDown className="size-3.5 opacity-60" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-3 space-y-3">
