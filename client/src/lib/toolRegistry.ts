@@ -31,7 +31,7 @@
  */
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity, AlertTriangle, BarChart3, Bell, Bot, Building2, CalendarClock,
+  Activity, AlertTriangle, BarChart3, Bell, BookOpen, Bot, Building2, CalendarClock,
   CalendarDays, ClipboardCheck, ClipboardList, Database, FileText,
   Filter, GitFork, Globe, Heart, HelpCircle, Home, Inbox, KanbanSquare, Magnet,
   LayoutDashboard, LayoutTemplate, Linkedin, ListChecks, Mail, MailOpen, MailWarning, Megaphone,
@@ -229,6 +229,8 @@ export const TOOLS: Tool[] = [
     description: "Client-facing proposals, with their versioned pricing, and portal links the client accepts from.", keywords: ["quotes"] },
   { href: "/products", label: "Product catalog", icon: Package, group: "Close", tabOf: "/proposals",
     description: "Your sellable catalog, used to price proposals.", keywords: ["products", "sku", "price"] },
+  { href: "/proposals/library", label: "Proposal library", icon: BookOpen, group: "Close", tabOf: "/proposals",
+    description: "Case studies, services, team bios and standing instructions the AI uses to draft proposal sections.", keywords: ["case studies", "boilerplate", "content library", "bios"] },
   { href: "/customers", label: "Customers", icon: Heart, group: "Close", primary: true,
     description: "Won accounts — health, notes, and expansion.", keywords: ["customer success", "accounts"] },
   { href: "/renewals", label: "Renewals", icon: CalendarClock, group: "Close", tabOf: "/customers",

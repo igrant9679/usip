@@ -4276,6 +4276,14 @@ export const proposals = mysqlTable(
     skipAutoExtend: boolean("skipAutoExtend").default(false).notNull(),
     // Pipeline integration
     linkedOpportunityId: int("linkedOpportunityId"),  // fk to opportunities
+    /**
+     * Migration 0449 (proposals step 1, 2026-12-08): the brief the drafter
+     * works from. winThemes: the two or three reasons we win, one per line.
+     * aiInstructions: this proposal's own instructions for the drafter, read
+     * before everything else.
+     */
+    winThemes: text("winThemes"),
+    aiInstructions: text("aiInstructions"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },
@@ -4375,6 +4383,41 @@ export const proposalScoreHistory = mysqlTable(
   }),
 );
 export type ProposalScoreHistory = typeof proposalScoreHistory.$inferSelect;
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Proposal library (Migration 0449, proposals step 1, 2026-12-08): what the
+   proposal drafter may draw on, per workspace. kind:
+     case_study   — client, challenge and result (title = the headline)
+     service      — what we sell, in the client's terms
+     team         — a person's role and experience (title = name)
+     instructions — the workspace's standing instructions for the drafter
+                    (one row; body is the text)
+   Modelled on MissionForge's Library (server/proposals.js), commercial terms.
+   ────────────────────────────────────────────────────────────────────────── */
+export const proposalLibrary = mysqlTable(
+  "proposal_library",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    kind: varchar("kind", { length: 24 }).notNull(),
+    title: varchar("title", { length: 255 }).notNull(),
+    /** The client a case study is about, or a team member's role. */
+    subtitle: varchar("subtitle", { length: 255 }),
+    body: text("body"),
+    /** A case study's measurable result, one line. */
+    outcome: text("outcome"),
+    /** Words that say when this entry is relevant: industry, service, size. */
+    tags: varchar("tags", { length: 500 }),
+    sortOrder: int("sortOrder").default(0).notNull(),
+    createdBy: int("createdBy"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (t) => ({
+    byWorkspaceKind: index("ix_plib_ws_kind").on(t.workspaceId, t.kind),
+  }),
+);
+export type ProposalLibraryItem = typeof proposalLibrary.$inferSelect;
 
 /* ══════════════════════════════════════════════════════════════════════════════
    AUTONOMOUS REVENUE ENGINE (ARE) — Round 19

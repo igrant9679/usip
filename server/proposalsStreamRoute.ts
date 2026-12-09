@@ -3,57 +3,20 @@
  *
  *   POST /api/proposals/:id/section/:key/stream
  *     Headers: x-workspace-id (required)
- *     Body:    { context: { clientName, orgAbbr?, projectType?, description?, budget? } }
+ *     Body:    { mode?: "draft" | "refine", instruction?: string, currentDraft?: string }
  *     Returns: text/event-stream — same event shape as /api/llm/stream
  *
- * Mirrors the prompt-building logic of `proposals.generateSectionContent` in
- * server/routers/proposals.ts:812. If that prompt changes, update both —
- * intentional duplication to keep the streaming path independent of the
- * tRPC router file.
+ * The brief is built on the server from the proposal, its library and what is
+ * already written (services/proposalDraft.ts, proposals step 1, 2026-12-08);
+ * the client no longer sends the facts. proposals.generateSectionContent uses
+ * the same builder.
  */
 import type { Express, Request, Response } from "express";
-import { and, eq } from "drizzle-orm";
-import { proposals, workspaces } from "../drizzle/schema";
 import { resolveStreamAuth } from "./_core/streamHelpers";
 import { streamLLM } from "./_core/llmStream";
 import { researchUseForProposal } from "./services/research/recipient";
-
-// Keep in sync with SECTION_LABELS in routers/proposals.ts. Local copy avoids
-// importing from the tRPC router file (which would pull in the whole router).
-const SECTION_LABELS: Record<string, string> = {
-  executive_summary: "Executive Summary",
-  firm_overview: "Firm Overview",
-  our_approach: "Our Approach",
-  timeline_narrative: "Timeline Narrative",
-  pricing: "Pricing",
-  case_studies: "Case Studies",
-  references: "References",
-  terms: "Terms & Conditions",
-};
-
-type Context = {
-  clientName?: string;
-  orgAbbr?: string;
-  projectType?: string;
-  description?: string;
-  budget?: number;
-};
-
-function buildPrompt(sectionKey: string, ctx: Context, companyName: string): { system: string; user: string } {
-  const label = SECTION_LABELS[sectionKey] ?? sectionKey;
-  const system =
-    `You are an expert proposal writer for ${companyName}. ` +
-    "Write compelling, professional proposal content in clear, concise prose. " +
-    "Use markdown formatting (headers, bullets where appropriate). " +
-    "Do not include placeholder text — write real, polished content.";
-  const user = `Write the "${label}" section for a proposal to ${ctx.clientName ?? "the client"}${ctx.orgAbbr ? ` (${ctx.orgAbbr})` : ""}.
-${ctx.projectType ? `Project type: ${ctx.projectType}` : ""}
-${ctx.description ? `Project description: ${ctx.description}` : ""}
-${typeof ctx.budget === "number" ? `Budget: $${ctx.budget.toLocaleString()}` : ""}
-
-Write 2-4 paragraphs of professional proposal content for this section. Be specific and persuasive.`;
-  return { system, user };
-}
+import { buildSectionDraft } from "./services/proposalDraft";
+import { proposalSectionDef } from "@shared/proposalSections";
 
 export function registerProposalsStreamRoutes(app: Express) {
   app.post(
@@ -68,33 +31,28 @@ export function registerProposalsStreamRoutes(app: Express) {
       // ── Proposal access check ───────────────────────────────────────────
       const proposalId = Number(req.params.id);
       const sectionKey = String(req.params.key);
-      if (!Number.isFinite(proposalId) || !SECTION_LABELS[sectionKey]) {
+      if (!Number.isFinite(proposalId) || !proposalSectionDef(sectionKey)) {
         res.status(400).json({ error: "Invalid proposal id or section key" });
         return;
       }
 
-      const [proposal] = await db
-        .select({ id: proposals.id })
-        .from(proposals)
-        .where(
-          and(eq(proposals.id, proposalId), eq(proposals.workspaceId, workspaceId)),
-        )
-        .limit(1);
-      if (!proposal) {
+      // ── Build the brief (also proves the proposal is in this workspace) ─
+      const body = (req.body ?? {}) as { mode?: string; instruction?: unknown; currentDraft?: unknown };
+      let brief;
+      try {
+        brief = await buildSectionDraft(db, {
+          workspaceId,
+          proposalId,
+          sectionKey,
+          mode: body.mode === "refine" ? "refine" : "draft",
+          instruction: typeof body.instruction === "string" ? body.instruction.slice(0, 2000) : null,
+          currentDraft: typeof body.currentDraft === "string" ? body.currentDraft.slice(0, 60000) : null,
+        });
+      } catch {
         res.status(404).json({ error: "Proposal not found" });
         return;
       }
-
-      // ── Build prompt ────────────────────────────────────────────────────
-      const ctx = (req.body?.context ?? {}) as Context;
-      // The proposal is written on behalf of the WORKSPACE's company — never
-      // a hardcoded tenant name (multi-company requirement).
-      const [ws] = await db
-        .select({ name: workspaces.name })
-        .from(workspaces)
-        .where(eq(workspaces.id, workspaceId))
-        .limit(1);
-      const { system, user } = buildPrompt(sectionKey, ctx, ws?.name ?? "our company");
+      const { system, user } = brief;
       // The client's market research, through the proposal's contact, account or client email.
       const research = await researchUseForProposal(workspaceId, proposalId);
 
@@ -136,7 +94,7 @@ export function registerProposalsStreamRoutes(app: Express) {
           if (res.writableEnded) break;
           send({ type: "delta", text: delta });
         }
-        if (!res.writableEnded) send({ type: "done" });
+        if (!res.writableEnded) send({ type: "done", used: brief.used });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Stream failed";
         if (!res.writableEnded) send({ type: "error", error: message });

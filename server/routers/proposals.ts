@@ -56,6 +56,8 @@ import { clientIpOf } from "../_core/clientIp";
 import { affectedRowsOf } from "../_core/claim";
 import { recordAudit } from "../audit";
 import { currentPricing, writePricingVersion } from "../services/quoteFold";
+import { buildSectionDraft, cleanDraftHtml } from "../services/proposalDraft";
+import { proposalSectionDef } from "@shared/proposalSections";
 
 // ── Section keys ─────────────────────────────────────────────────────────────
 export const SECTION_KEYS = [
@@ -463,9 +465,12 @@ export const proposalsRouter = router({
         completionDate: z.string().nullable().optional(),
         budget: z.number().nullable().optional(),
         description: z.string().optional(),
-        requirements: z.array(z.string()).optional(),
+        requirements: z.array(z.string().max(2000)).max(100).optional(),
         expiresAt: z.string().nullable().optional(),
         skipAutoExtend: z.boolean().optional(),
+        // The drafter's brief (proposals step 1, 2026-12-08).
+        winThemes: z.string().max(4000).nullable().optional(),
+        aiInstructions: z.string().max(4000).nullable().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -1020,41 +1025,42 @@ export const proposalsRouter = router({
       z.object({
         proposalId: z.number(),
         sectionKey: z.string(),
-        context: z.object({
-          clientName: z.string(),
-          orgAbbr: z.string().optional(),
-          projectType: z.string().optional(),
-          description: z.string().optional(),
-          budget: z.number().optional(),
-        }),
+        // Ignored: the brief is built on the server from the proposal itself
+        // (services/proposalDraft.ts). Kept so older clients still validate.
+        context: z.any().optional(),
+        mode: z.enum(["draft", "refine"]).optional(),
+        instruction: z.string().max(2000).optional(),
+        currentDraft: z.string().max(60000).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
       await getProposalOrThrow(db, input.proposalId, ctx.workspace.id);
-      const sectionLabel =
-        SECTION_LABELS[input.sectionKey as SectionKey] ?? input.sectionKey;
-      const { clientName, orgAbbr, projectType, description, budget } = input.context;
-      const systemPrompt = `You are an expert proposal writer for ${ctx.workspace.name}. Write compelling, professional proposal content in clear, concise prose. Use markdown formatting (headers, bullets where appropriate). Do not include placeholder text — write real, polished content.`;
-      const userPrompt = `Write the "${sectionLabel}" section for a proposal to ${clientName}${orgAbbr ? ` (${orgAbbr})` : ""}.
-${projectType ? `Project type: ${projectType}` : ""}
-${description ? `Project description: ${description}` : ""}
-${budget ? `Budget: $${budget.toLocaleString()}` : ""}
-
-Write 2-4 paragraphs of professional proposal content for this section. Be specific and persuasive.`;
+      if (!proposalSectionDef(input.sectionKey)) throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown section" });
+      // The same brief as the streaming route: everything the drafter may use,
+      // and [CONFIRM: ...] where a fact is missing (proposals step 1).
+      const brief = await buildSectionDraft(db, {
+        workspaceId: ctx.workspace.id,
+        proposalId: input.proposalId,
+        sectionKey: input.sectionKey,
+        mode: input.mode,
+        instruction: input.instruction ?? null,
+        currentDraft: input.currentDraft ?? null,
+      });
       const response = await invokeLLM({
         task: "documents",
         sendersBrand: true,
         messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
+          { role: "system", content: brief.system },
+          { role: "user", content: brief.user },
         ],
         // The client's market research, through the proposal's contact, account or client email.
         research: await researchUseForProposal(ctx.workspace.id, input.proposalId),
       });
-      const content =
-        (response as any)?.choices?.[0]?.message?.content ?? "Content generation failed.";
-      return { content };
+      const raw = (response as any)?.choices?.[0]?.message?.content;
+      if (typeof raw !== "string" || !raw.trim()) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The draft came back empty. Try again." });
+      return { content: cleanDraftHtml(raw), used: brief.used };
     }),
 
   // ── Public procedures (no auth required) ─────────────────────────────────

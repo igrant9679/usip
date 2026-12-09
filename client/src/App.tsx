@@ -118,6 +118,7 @@ const InviteAccept = lazyChunk(() => import("@/pages/InviteAccept"));
 const JoinViaLink = lazyChunk(() => import("@/pages/JoinViaLink"));
 const Proposals = lazyChunk(() => import("@/pages/usip/Proposals"));
 const ProposalDetail = lazyChunk(() => import("@/pages/usip/ProposalDetail"));
+const ProposalLibrary = lazyChunk(() => import("@/pages/usip/ProposalLibrary"));
 const ProposalPortal = lazyChunk(() => import("@/pages/ProposalPortal"));
 const AREHub = lazyChunk(() => import("@/pages/usip/AREHub"));
 const AREIcpAgent = lazyChunk(() => import("@/pages/usip/AREIcpAgent"));
@@ -643,6 +644,8 @@ function Router() {
       <Route path="/v2/settings/:section?"><AuthGate><SettingsHub /></AuthGate></Route>
       <Route path="/notification-prefs"><MovedToSettings from="/notification-prefs" /></Route>
       <Route path="/proposals"><AuthGate><Proposals /></AuthGate></Route>
+      {/* Before /proposals/:id, which would take "library" as an id. */}
+      <Route path="/proposals/library"><AuthGate><ProposalLibrary /></AuthGate></Route>
       <Route path="/proposals/:id"><AuthGate><ProposalDetail /></AuthGate></Route>
       <Route path="/are"><AuthGate><AREHub /></AuthGate></Route>
       <Route path="/are/performance"><MovedToTab from="/are/performance" /></Route>

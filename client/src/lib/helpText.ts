@@ -106,6 +106,7 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/pipeline": { body: "The deal board: every deal by stage, with the Deal Autopilot, the at-risk alerts, owner and close-date filters, the weighted forecast, CSV export and a switcher between configured pipelines.", article: "managing-pipeline" },
   "/pipeline-alerts": { body: "Warnings about deals going quiet or slipping their close date." },
   "/proposals": { body: "Proposals, with their versioned pricing, and whether the client has opened, accepted or declined them." },
+  "/proposals/library": { body: "What the AI may use when it drafts a proposal: case studies, services, team bios and the instructions it follows every time. Missing facts come back as [CONFIRM: …] for you to fill in." },
   "/products": { body: "Your product and pricing catalogue, used when building a quote." },
 
   // ── Automation and analytics ──
