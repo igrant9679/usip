@@ -5721,6 +5721,16 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE INDEX `ix_agreement_status` ON `agreements` (`status`, `workspaceId`)",
     ],
   },
+  // ── 0457: account plans ──────────────────────────────────────────────────
+  // MissionForge review section 4 (step 6): one plan per company, generated
+  // from the records and edited by the team (services/accountPlans.ts).
+  {
+    name: "0457_account_plans.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `account_plans` (`id` int AUTO_INCREMENT NOT NULL, `workspaceId` int NOT NULL, `accountId` int NOT NULL, `content` json NOT NULL, `generatedAt` timestamp NULL, `updatedBy` int NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, `updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`))",
+      "CREATE UNIQUE INDEX `uq_account_plan` ON `account_plans` (`workspaceId`, `accountId`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

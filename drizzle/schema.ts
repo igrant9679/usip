@@ -4525,6 +4525,28 @@ export const agreements = mysqlTable(
 );
 export type Agreement = typeof agreements.$inferSelect;
 
+/* Account plans (migration 0457, MissionForge review section 4): one per
+   company. content is AccountPlanContent (services/accountPlans.ts): a
+   summary, objectives, stakeholders, facts tagged public or internal, risks
+   and actions (an action made into a task keeps its taskId). */
+export const accountPlans = mysqlTable(
+  "account_plans",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    accountId: int("accountId").notNull(),
+    content: json("content").$type<unknown>().notNull(),
+    generatedAt: timestamp("generatedAt"),
+    updatedBy: int("updatedBy"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (t) => ({
+    byAccount: uniqueIndex("uq_account_plan").on(t.workspaceId, t.accountId),
+  }),
+);
+export type AccountPlan = typeof accountPlans.$inferSelect;
+
 /* ══════════════════════════════════════════════════════════════════════════════
    AUTONOMOUS REVENUE ENGINE (ARE) — Round 19
    Tables: icp_profiles, are_campaigns, prospect_queue, prospect_intelligence,

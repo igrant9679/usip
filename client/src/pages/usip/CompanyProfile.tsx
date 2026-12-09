@@ -47,6 +47,7 @@ import { RENEWAL_STAGE_LABELS } from "@shared/renewalStage";
 import { invalidateCompanyReads } from "@/lib/entityCache";
 import { RelationshipHealthCard } from "@/components/usip/RelationshipHealthCard";
 import { AgreementsPanel } from "@/components/usip/AgreementsPanel";
+import { AccountPlanPanel } from "@/components/usip/AccountPlanPanel";
 
 const RATING_STYLE: Record<string, string> = {
   excellent: "bg-emerald-100 text-emerald-800", good: "bg-blue-100 text-blue-800",
@@ -176,6 +177,12 @@ export default function CompanyProfile() {
                 the signing link, reminders to the owner. */}
             <DetailSection title="Agreements">
               <AgreementsPanel accountId={id} />
+            </DetailSection>
+
+            {/* Account plan (MissionForge review, step 6): written from the
+                records on a click, then the team's to edit and export. */}
+            <DetailSection title="Account plan">
+              <AccountPlanPanel accountId={id} companyName={c.name} />
             </DetailSection>
 
             <CustomFieldsPanel entityType="account" entityId={id} />
