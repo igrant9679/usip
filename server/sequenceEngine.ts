@@ -14,6 +14,8 @@
  */
 
 import { archivedWorkspaceIds } from "./_core/workspaceArchive";
+import { branchTargetIndex } from "@shared/sequenceBranch";
+import { conditionMet } from "./sequenceConditions";
 import { inSendWindow } from "./services/sendWindow";
 import { enrollmentRecipientZone, sequenceUsesRecipientTime } from "./services/recipientZone";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
@@ -59,8 +61,12 @@ import { startOfNextWorkspaceDay } from "./services/workspaceTimezone";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type Step = {
-  type: "email" | "wait" | "task" | "linkedin_dm" | "linkedin_invite";
+  type: "email" | "wait" | "task" | "linkedin_dm" | "linkedin_invite" | "condition";
   subject?: string;
+  /** An If / then step's question and where each answer leads (@shared/sequenceBranch). */
+  check?: string;
+  yes?: unknown;
+  no?: unknown;
   body?: string;
   note?: string; // linkedin_invite note
   waitDays?: number;
@@ -142,6 +148,13 @@ function normalizeStep(raw: Record<string, unknown>): Step {
     step.taskTitle =
       str(raw.taskTitle) ??
       (firstLine && firstLine.length > 0 ? firstLine.slice(0, 240) : undefined);
+  }
+
+  if (step.type === "condition") {
+    // Kept as stored: branchTargetIndex judges the targets when the step runs.
+    step.check = str(raw.check);
+    step.yes = raw.yes;
+    step.no = raw.no;
   }
 
   return step;
@@ -541,9 +554,12 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
       const step = steps[stepIndex];
       const nextStepIndex = stepIndex + 1;
 
-      /** Take this step. False means another tick already did. */
-      const claim = async (nextActionAt: Date): Promise<boolean> => {
-        const res = await db.update(enrollments).set({ currentStep: nextStepIndex, nextActionAt }).where(and(
+      /**
+       * Take this step and move on to step `to` (the next one, unless an
+       * If / then step names another). False means another tick already did.
+       */
+      const claim = async (nextActionAt: Date, to: number = nextStepIndex): Promise<boolean> => {
+        const res = await db.update(enrollments).set({ currentStep: to, nextActionAt }).where(and(
           eq(enrollments.id, enrollment.id),
           eq(enrollments.workspaceId, enrollment.workspaceId),
           eq(enrollments.status, "active"),
@@ -559,6 +575,16 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
       // instead of stalling on a retired step.
       if (step.enabled === false) {
         if (await claimNow()) processed++;
+        continue;
+      }
+
+      // An If / then step (rough-edges item 15): ask its question, then move
+      // to the step the answer names. Only ever forward, so every enrolment
+      // still ends; a target an edit left behind reads as the next step.
+      if (step.type === "condition") {
+        const met = await conditionMet(db, enrollment, step.check);
+        const to = branchTargetIndex(met ? step.yes : step.no, stepIndex, steps.length);
+        if (await claim(new Date(now.getTime() + STEP_GAP_MS), to)) processed++;
         continue;
       }
 

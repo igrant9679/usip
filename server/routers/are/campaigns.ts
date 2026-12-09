@@ -557,6 +557,11 @@ export const campaignsRouter = router({
         .where(and(eq(sequences.id, input.sequenceId), eq(sequences.workspaceId, ctx.workspace.id))).limit(1);
       if (!seq) throw new TRPCError({ code: "NOT_FOUND", message: "Sequence not found" });
       const raw = Array.isArray(seq.steps) ? (seq.steps as unknown[]) : [];
+      // A campaign runs one straight line, so an If / then step (item 15)
+      // would be flattened and everyone would get every email on both paths.
+      if (raw.some((s) => (s as { type?: unknown; enabled?: unknown } | null)?.type === "condition" && (s as { enabled?: unknown }).enabled !== false)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "This sequence has If / then steps, and a campaign can't branch, so everyone would get every email. Keep it as a sequence, or remove those steps first." });
+      }
       let day = 0;
       const fixedSteps: Array<{ stepIndex: number; day: number; channel: "email"; subject: string; body: string }> = [];
       for (const s of raw) {

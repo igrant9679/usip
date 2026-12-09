@@ -86,6 +86,7 @@ Whatever key the deal's pipeline defines. The SEEDED DEFAULT pipeline uses `disc
 ### Sequence (fixed multi-step flows, `/v2/sequences`)
 - Sequence `status`: `draft` | `active` | `paused` | `archived`; `visibility`: `private` | `team`
 - Enrollment `status`: `active` | `paused` | `finished` | `exited`. A reply auto-pauses the enrollment.
+- Steps (`sequences.steps`, one zod schema in `routers/sequences.ts`): `email`, `wait` (`days`), `task` (`body`), `linkedin_dm`, `linkedin_invite`, and since 2026-12-09 `condition` `{ check: opened | clicked | booked_meeting, yes, no }`, where yes/no are `"next"`, `"end"` or a later step's index (`@shared/sequenceBranch`; the engine moves `currentStep` to it; jumps only go forward). `enabled: false` retires any step. The retired canvas draws no condition step, and a sequence with a live one can't convert to a campaign.
 
 ### Revenue Engine campaign (`are_campaigns`)
 - `status`: `draft` | `active` | `paused` | `completed`. Only `active` campaigns are ticked by the engine; pausing also pauses enrichment spend. The page offers no way to set `completed`: a finished campaign is **archived** (`archivedAt`; an active one is paused first; Unarchive restores it, never re-activated), and **Clone** copies the setup, not the people, into a new draft.

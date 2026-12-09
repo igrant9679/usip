@@ -14,10 +14,12 @@
  *
  * What the projection assumes, and says: every email is sent as soon as it
  * may be (auto-send inside the workspace send window, or a reviewer who sends
- * at once), no daily cap is reached, and nobody replies.
+ * at once), no daily cap is reached, and nobody replies. At an If / then step
+ * (item 15) it follows No: nobody opens, clicks or books.
  */
 import { inWindowAt, recipientZone, validZone, type SequenceWindow } from "./recipientTime";
 import { isWithinSendWindow, nextSendWindowOpening, type SendWindow } from "./sendWindow";
+import { CONDITION_CHECK_LABELS, branchTargetIndex, branchTargetLabel, isConditionCheck } from "./sequenceBranch";
 
 export const DAY_MS = 86_400_000;
 /** Gap after a step that does not wait, so one tick never runs two steps of one enrolment. */
@@ -83,7 +85,7 @@ export function heldUntil(fromMs: number, open: (ms: number) => boolean, maxDays
   return null;
 }
 
-export type TimelineStep = { type: string; days?: number; waitDays?: number; subject?: string; enabled?: boolean };
+export type TimelineStep = { type: string; days?: number; waitDays?: number; subject?: string; enabled?: boolean; check?: unknown; yes?: unknown; no?: unknown };
 
 export type TimelineEntry = {
   index: number;
@@ -140,10 +142,20 @@ export function projectTimeline(steps: TimelineStep[], opts: TimelineOptions): {
     const label = step.type === "email" ? (step.subject || `Email step ${i + 1}`)
       : step.type === "wait" ? `Wait ${days ?? 1} day${(days ?? 1) === 1 ? "" : "s"}`
       : step.type === "task" ? "Task" : step.type === "linkedin_invite" ? "LinkedIn connection request"
-      : step.type === "linkedin_dm" ? "LinkedIn message" : step.type;
+      : step.type === "linkedin_dm" ? "LinkedIn message"
+      : step.type === "condition" ? `If they ${isConditionCheck(step.check) ? CONDITION_CHECK_LABELS[step.check] : "…"}` : step.type;
     if (step.enabled === false) {
       entries.push({ index: i, type: step.type, label, atMs: t, notes: ["Retired: skipped."], skipped: true });
       t += STEP_GAP_MS;
+      continue;
+    }
+    if (step.type === "condition") {
+      // The engine asks the question and moves on a step gap later; the
+      // preview follows No, and says where Yes would have gone.
+      const total = steps.length;
+      entries.push({ index: i, type: step.type, label, atMs: t, notes: [`Yes: ${branchTargetLabel(step.yes, i, total)}. No: ${branchTargetLabel(step.no, i, total)}. This preview follows No.`] });
+      t += STEP_GAP_MS;
+      i = branchTargetIndex(step.no, i, total) - 1;
       continue;
     }
     if (step.type === "linkedin_dm" || step.type === "linkedin_invite") {

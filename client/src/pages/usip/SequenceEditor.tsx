@@ -34,8 +34,12 @@ import {
   Send, Star, Share2, Zap, UserPlus, ChevronDown, Plus, Mail, Phone,
   CheckSquare, MessageSquare, Clock, Trash2, GripVertical, ArrowUp, ArrowDown,
   PauseCircle, PlayCircle, Archive, Eye, FlaskConical, Sparkles, AlertTriangle,
-  Loader2, Users, Activity as ActivityIcon, Settings2, X,
+  Loader2, Users, Activity as ActivityIcon, Settings2, X, GitBranch,
 } from "lucide-react";
+import {
+  CONDITION_CHECKS, CONDITION_CHECK_LABELS, branchTargetIndex, branchTargetLabel, conditionWarnings,
+  remapAfterRemove, remapAfterSwap, type BranchTarget, type ConditionCheck,
+} from "@shared/sequenceBranch";
 import { pressable } from "@/lib/pressable";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { sanitizeEmailHtml } from "@/lib/sanitizeHtml";
@@ -71,7 +75,9 @@ type Step =
   | { type: "wait"; days: number; enabled?: boolean }
   | { type: "task"; body: string; enabled?: boolean }
   | { type: "linkedin_dm"; body?: string; enabled?: boolean }
-  | { type: "linkedin_invite"; note?: string; enabled?: boolean };
+  | { type: "linkedin_invite"; note?: string; enabled?: boolean }
+  /** If / then (rough-edges item 15): see @shared/sequenceBranch. */
+  | { type: "condition"; check: ConditionCheck; yes: BranchTarget; no: BranchTarget; enabled?: boolean };
 
 /**
  * One email step, not two (audit 2026-10-20, O39): "Automatic email" and
@@ -85,10 +91,19 @@ const STEP_OPTIONS: { key: string; label: string; icon: any; make: () => Step }[
   { key: "li_invite", label: "LinkedIn — connection request", icon: UserPlus, make: () => ({ type: "linkedin_invite", note: "" }) },
   { key: "li_dm", label: "LinkedIn — message", icon: MessageSquare, make: () => ({ type: "linkedin_dm", body: "" }) },
   { key: "wait", label: "Wait / delay", icon: Clock, make: () => ({ type: "wait", days: 2 }) },
+  { key: "condition", label: "If / then (branch)", icon: GitBranch, make: () => ({ type: "condition", check: "opened", yes: "next", no: "next" }) },
 ];
 
-function stepMeta(s: Step): { icon: any; label: string; summary: string } {
+function stepMeta(s: Step, at?: number, total?: number): { icon: any; label: string; summary: string } {
   switch (s.type) {
+    case "condition": {
+      const q = `If they ${CONDITION_CHECK_LABELS[s.check] ?? "…"}`;
+      return {
+        icon: GitBranch,
+        label: "If / then",
+        summary: at === undefined || total === undefined ? q : `${q}: yes → ${branchTargetLabel(s.yes, at, total)}, no → ${branchTargetLabel(s.no, at, total)}`,
+      };
+    }
     case "email": return { icon: Mail, label: "Email", summary: s.subject || "Untitled email" };
     case "wait": return { icon: Clock, label: "Wait", summary: `Wait ${s.days} day${s.days === 1 ? "" : "s"}` };
     case "task": return { icon: CheckSquare, label: "Task", summary: s.body || "Action item" };
@@ -233,7 +248,7 @@ export default function SequenceEditor() {
     toast.error(`Step ${at + 1} has A/B variants, and they belong to its place in the sequence. Remove them on the A/B tests tab first, or they would send at a different step.`);
     return true;
   };
-  const removeStep = (i: number) => { if (displacesVariants({ kind: "remove", at: i })) return; const next = steps.filter((_, idx) => idx !== i); commit(next); if (expanded === i) setExpanded(null); };
+  const removeStep = (i: number) => { if (displacesVariants({ kind: "remove", at: i })) return; const next = remapAfterRemove(steps, i); commit(next); if (expanded === i) setExpanded(null); };
   /**
    * Retire / restore a step. Retiring keeps it in the sequence (so its history
    * and copy survive) but the engine skips it — the reversible alternative to
@@ -245,7 +260,7 @@ export default function SequenceEditor() {
     );
     commit(next);
   };
-  const moveStep = (i: number, dir: -1 | 1) => { const j = i + dir; if (j < 0 || j >= steps.length) return; if (displacesVariants({ kind: "move", from: i, to: j })) return; const next = [...steps]; [next[i], next[j]] = [next[j], next[i]]; commit(next); };
+  const moveStep = (i: number, dir: -1 | 1) => { const j = i + dir; if (j < 0 || j >= steps.length) return; if (displacesVariants({ kind: "move", from: i, to: j })) return; const next = remapAfterSwap(steps, i, j); commit(next); };
   const patchStep = (i: number, patch: Partial<Step>) => { setSteps((prev) => prev.map((s, idx) => (idx === i ? ({ ...s, ...patch } as Step) : s))); };
   const commitEdits = () => updateSteps.mutate({ id, steps: steps as any });
   // A change saved at once, for controls that leave no field behind to blur.
@@ -378,7 +393,7 @@ export default function SequenceEditor() {
               ) : (
                 <div className="space-y-3">
                   {steps.map((s, i) => {
-                    const meta = stepMeta(s);
+                    const meta = stepMeta(s, i, steps.length);
                     const Icon = meta.icon;
                     const open = expanded === i;
                     // A retired step still sends nothing. It must LOOK inactive —
@@ -447,6 +462,8 @@ export default function SequenceEditor() {
                               onCommit={(patch) => commitPatch(i, patch)}
                               enrolledCount={Number(seq.enrolledCount ?? 0)}
                               hasVariants={(variantsByStep.get(i) ?? 0) > 0}
+                              allSteps={steps}
+                              index={i}
                             />
                           </div>
                         )}
@@ -788,7 +805,7 @@ const AI_LENGTHS = [
   { value: "long", label: "Long (a full paragraph)" },
 ] as const;
 
-function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachTemplate, onCommit, enrolledCount, hasVariants }: {
+function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachTemplate, onCommit, enrolledCount, hasVariants, allSteps, index }: {
   step: Step;
   onChange: (patch: Partial<Step>) => void;
   accent: string;
@@ -799,8 +816,60 @@ function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachT
   onCommit: (patch: Partial<Step>) => void;
   enrolledCount: number;
   hasVariants: boolean;
+  /** The whole sequence and this step's place in it, for an If / then step's choices. */
+  allSteps: Step[];
+  index: number;
 }) {
   const ta = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2";
+  if (step.type === "condition") {
+    /**
+     * If / then (rough-edges item 15): one question and where each answer
+     * leads. Only later steps are offered, so nobody can be sent back; the
+     * engine reads a stale target as the next step anyway.
+     */
+    const total = allSteps.length;
+    const valueOf = (t: BranchTarget): string => {
+      const to = branchTargetIndex(t, index, total);
+      return to >= total ? "end" : to === index + 1 ? "next" : String(to);
+    };
+    const parse = (v: string): BranchTarget => (v === "next" || v === "end" ? v : Number(v));
+    const later = allSteps.map((s, k) => ({ s, k })).filter(({ k }) => k > index + 1);
+    const warnings = conditionWarnings(allSteps, index);
+    const target = (which: "yes" | "no") => (
+      <label className="text-xs font-medium space-y-1 block">
+        <span>{which === "yes" ? "Yes: go to" : "No: go to"}</span>
+        <select aria-label={which === "yes" ? "Where Yes goes" : "Where No goes"} className="h-8 w-full rounded-md border bg-background px-2 text-[13px]" disabled={!!blocked}
+          value={valueOf(step[which])} onChange={(e) => onCommit({ [which]: parse(e.target.value) } as Partial<Step>)}>
+          <option value="next">{index + 1 < total ? `The next step (${index + 2})` : "The next step (none: they finish)"}</option>
+          {later.map(({ s, k }) => {
+            const m = stepMeta(s);
+            return <option key={k} value={String(k)}>{`Step ${k + 1}: ${m.label} · ${m.summary}`.slice(0, 90)}</option>;
+          })}
+          <option value="end">End the sequence</option>
+        </select>
+      </label>
+    );
+    return (
+      <div className="space-y-2" data-condition-editor>
+        <label className="text-xs font-medium space-y-1 block">
+          <span>If they…</span>
+          <select aria-label="What to check" className="h-8 w-full rounded-md border bg-background px-2 text-[13px]" disabled={!!blocked}
+            value={step.check} onChange={(e) => onCommit({ check: e.target.value as ConditionCheck } as Partial<Step>)}>
+            {CONDITION_CHECKS.map((c) => <option key={c} value={c}>{CONDITION_CHECK_LABELS[c]}</option>)}
+          </select>
+        </label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {target("yes")}
+          {target("no")}
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          Asked when someone reaches this step. Steps only send people forward, so the sequence always ends. Opens that look like mail scanners don't count.
+        </p>
+        {warnings.map((w) => <p key={w} data-branch-warning className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-300"><AlertTriangle className="size-3 mt-0.5 shrink-0" />{w}</p>)}
+        {blocked && <p className="text-[11px] text-muted-foreground">{blocked}</p>}
+      </div>
+    );
+  }
   const ring = { ["--tw-ring-color" as any]: `${accent}55` } as React.CSSProperties;
   if (step.type === "email") {
     /**

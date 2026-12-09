@@ -56,6 +56,7 @@ import { getWorkspaceTimezone } from "../services/workspaceTimezone";
 import { isValidTimezone } from "@shared/availability";
 import { addVisitorIdsToEmail } from "../services/visitorLinks";
 import { affectedRowsOf } from "../_core/claim";
+import { CONDITION_CHECKS, branchProblems } from "@shared/sequenceBranch";
 
 /** One escaper for the whole codebase — @shared/escapeHtml. The comment here
  *  used to read "duplicated from crm.ts — separate router", and duplication is
@@ -250,6 +251,9 @@ async function pickAccountForSequenceDraft(
  */
 const enabledField = { enabled: z.boolean().optional() };
 
+/** Where an If / then answer leads: the next step, the end, or a later step's index. */
+const branchTargetSchema = z.union([z.literal("next"), z.literal("end"), z.number().int().min(0).max(1000)]);
+
 const stepSchema = z.discriminatedUnion("type", [
   // `templateId` is optional provenance: it records that this step's
   // subject/body originated from an Email Builder template so the
@@ -278,7 +282,19 @@ const stepSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("task"), body: z.string(), ...enabledField }),
   z.object({ type: z.literal("linkedin_dm"), body: z.string().optional(), ...enabledField }),
   z.object({ type: z.literal("linkedin_invite"), note: z.string().optional(), ...enabledField }),
+  // An If / then step (rough-edges item 15): its question and where Yes and No
+  // lead. That every jump goes forward is checked across the whole list where
+  // steps are saved (assertBranchesValid), since one step can't see the others.
+  z.object({ type: z.literal("condition"), check: z.enum(CONDITION_CHECKS), yes: branchTargetSchema, no: branchTargetSchema, ...enabledField }),
 ]);
+
+/** Refuse a save whose If / then steps jump backwards or to no step (item 15). */
+function assertBranchesValid(steps: readonly unknown[]): void {
+  const bad = branchProblems(steps as Parameters<typeof branchProblems>[0]);
+  if (bad.length > 0) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: bad.length === 1 ? bad[0]! : `${bad[0]} (and ${bad.length - 1} more)` });
+  }
+}
 
 /* ─── Canvas ↔ list-steps sync ────────────────────────────────────────────
  *
@@ -313,7 +329,8 @@ type ListStep =
   | { type: "wait"; days: number; enabled?: boolean }
   | { type: "task"; body: string; enabled?: boolean }
   | { type: "linkedin_dm"; body?: string; enabled?: boolean }
-  | { type: "linkedin_invite"; note?: string; enabled?: boolean };
+  | { type: "linkedin_invite"; note?: string; enabled?: boolean }
+  | { type: "condition"; check: string; yes: unknown; no: unknown; enabled?: boolean };
 
 function canvasToSteps(nodes: CanvasNode[], edges: CanvasEdge[]): ListStep[] {
   if (nodes.length === 0) return [];
@@ -418,7 +435,10 @@ function stepsToCanvas(steps: ListStep[]): { nodes: CanvasNode[]; edges: CanvasE
   const nodes: CanvasNode[] = [
     { id: "start-1", type: "start", positionX: X, positionY: yFor(0), data: { label: "Sequence start" } },
   ];
-  steps.forEach((s, i) => {
+  // An If / then step is not drawn (item 15): the canvas is retired and its
+  // walk (canvasToSteps) cannot branch, so drawing one would only bring back
+  // the "doesn't branch yet" notice for a step that does.
+  steps.filter((s) => s.type !== "condition").forEach((s, i) => {
     const id = `${s.type}-${i + 1}`;
     let data: Record<string, unknown> = {};
     switch (s.type) {
@@ -786,6 +806,7 @@ export const sequencesRouter = router({
 
   create: repProcedure.input(z.object({ name: z.string().min(1), description: z.string().optional(), steps: z.array(stepSchema).default([]) })).mutation(async ({ ctx, input }) => {
     await checkPermission(ctx, "manage_sequences");
+    assertBranchesValid(input.steps);
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     const r = await db.insert(sequences).values({ ...input, workspaceId: ctx.workspace.id, ownerUserId: ctx.user.id, status: "draft" });
@@ -958,6 +979,7 @@ export const sequencesRouter = router({
     steps: z.array(stepSchema),
   })).mutation(async ({ ctx, input }) => {
     await checkPermission(ctx, "manage_sequences");
+    assertBranchesValid(input.steps);
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     const [seq] = await db.select().from(sequences).where(and(eq(sequences.id, input.id), eq(sequences.workspaceId, ctx.workspace.id)));

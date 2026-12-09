@@ -327,7 +327,7 @@ describe("Sequence Execution Engine", () => {
       expect(li).toBeGreaterThan(-1);
       expect(terminal).toBeGreaterThan(li);
       expect(src.slice(terminal, terminal + 400)).toContain("if (await claimNow()) processed++;");
-      expect(src).toMatch(/const claim = async[\s\S]{0,200}currentStep: nextStepIndex/);
+      expect(src).toMatch(/const claim = async \(nextActionAt: Date, to: number = nextStepIndex\)[\s\S]{0,200}currentStep: to, nextActionAt/);
       expect(src).toMatch(/stepIndex >= steps\.length[\s\S]{0,300}status: "finished"/);
     });
 
