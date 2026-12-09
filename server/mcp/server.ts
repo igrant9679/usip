@@ -14,6 +14,8 @@ import rateLimit from "express-rate-limit";
 import { rateLimitKey } from "../_core/clientIp";
 import { getDb } from "../db";
 import { resolveToken, type TokenOwner } from "../services/mcpTokens";
+import { OAuthError, authorizationServerMetadata, exchangeToken, protectedResourceMetadata, registerClient } from "../services/mcpOAuth";
+import { appUrl } from "../appUrl";
 
 export const MCP_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
 const LIMIT = (n: unknown, d: number, max: number) => Math.max(1, Math.min(max, Number.isInteger(n) ? Number(n) : d));
@@ -137,8 +139,9 @@ export async function handleMcpPost(req: Request, res: Response): Promise<void> 
   const db = await getDb();
   const owner = db && raw ? await resolveToken(db, raw) : null;
   if (!owner) {
-    res.setHeader("WWW-Authenticate", 'Bearer realm="velocity"');
-    res.status(401).json(rpcError(null, -32001, "A valid Velocity connector token is required. Make one in Settings, Profile."));
+    // Points an OAuth client at the sign-in (RFC 9728); a token still works as before.
+    res.setHeader("WWW-Authenticate", `Bearer realm="velocity", resource_metadata="${appUrl("/.well-known/oauth-protected-resource/api/mcp")}"`);
+    res.status(401).json(rpcError(null, -32001, "Sign in to Velocity, or use a connector token from Settings, Profile."));
     return;
   }
   const body = req.body as RpcReq | RpcReq[] | undefined;
@@ -148,7 +151,62 @@ export async function handleMcpPost(req: Request, res: Response): Promise<void> 
   res.json(reply);
 }
 
+const oauthLimiter = (max: number) => rateLimit({
+  windowMs: 60_000, max, standardHeaders: true, legacyHeaders: false, keyGenerator: rateLimitKey,
+  handler: (_req: Request, res: Response) => { res.status(429).json({ error: "slow_down", error_description: "Too many requests. Wait a minute." }); },
+  skip: () => process.env.NODE_ENV === "test",
+});
+
+/** No cookies are involved in any of these, so any origin may call them. */
+function openCors(req: Request, res: Response, next: () => void) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, MCP-Protocol-Version");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Expose-Headers", "WWW-Authenticate");
+  if (req.method === "OPTIONS") { res.status(204).end(); return; }
+  next();
+}
+
+function oauthFailure(res: Response, e: unknown) {
+  if (e instanceof OAuthError) { res.status(e.status).json({ error: e.code, error_description: e.message }); return; }
+  res.status(500).json({ error: "server_error", error_description: "That didn't work. Try again." });
+}
+
+const formOrJson = (req: Request) => (req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {});
+
+export function registerOAuthMetadataAndEndpoints(app: Express) {
+  for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/api/mcp"]) {
+    app.options(path, openCors);
+    app.get(path, openCors, (_req, res) => { res.json(protectedResourceMetadata()); });
+  }
+  app.options("/.well-known/oauth-authorization-server", openCors);
+  app.get("/.well-known/oauth-authorization-server", openCors, (_req, res) => { res.json(authorizationServerMetadata()); });
+  app.options("/api/oauth/register", openCors);
+  app.post("/api/oauth/register", openCors, oauthLimiter(10), (req, res) => {
+    void (async () => {
+      const db = await getDb();
+      if (!db) throw new OAuthError("temporarily_unavailable", "Try again in a minute.", 503);
+      const client = await registerClient(db, formOrJson(req));
+      res.setHeader("Cache-Control", "no-store");
+      res.status(201).json(client);
+    })().catch((e) => oauthFailure(res, e));
+  });
+  app.options("/api/oauth/token", openCors);
+  app.post("/api/oauth/token", openCors, oauthLimiter(30), (req, res) => {
+    void (async () => {
+      const db = await getDb();
+      if (!db) throw new OAuthError("temporarily_unavailable", "Try again in a minute.", 503);
+      const tokens = await exchangeToken(db, formOrJson(req));
+      res.setHeader("Cache-Control", "no-store");
+      res.json(tokens);
+    })().catch((e) => { res.setHeader("Cache-Control", "no-store"); oauthFailure(res, e); });
+  });
+}
+
 export function registerMcpRoutes(app: Express) {
+  registerOAuthMetadataAndEndpoints(app);
+  app.options("/api/mcp", openCors);
+  app.use("/api/mcp", (req, res, next) => (req.method === "OPTIONS" ? next() : openCors(req, res, next)));
   app.post("/api/mcp", mcpLimiter, (req, res) => { void handleMcpPost(req, res).catch(() => res.status(500).json(rpcError(null, -32603, "Internal error"))); });
   // No server-sent stream and no sessions: GET and DELETE are not offered.
   app.get("/api/mcp", (_req, res) => { res.setHeader("Allow", "POST"); res.status(405).end(); });

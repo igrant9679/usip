@@ -121,6 +121,7 @@ const ProposalDetail = lazyChunk(() => import("@/pages/usip/ProposalDetail"));
 const ProposalLibrary = lazyChunk(() => import("@/pages/usip/ProposalLibrary"));
 const ProposalPortal = lazyChunk(() => import("@/pages/ProposalPortal"));
 const AgreementSign = lazyChunk(() => import("@/pages/AgreementSign"));
+const OAuthAuthorize = lazyChunk(() => import("@/pages/OAuthAuthorize"));
 const AREHub = lazyChunk(() => import("@/pages/usip/AREHub"));
 const AREIcpAgent = lazyChunk(() => import("@/pages/usip/AREIcpAgent"));
 const ARECampaigns = lazyChunk(() => import("@/pages/usip/ARECampaigns"));
@@ -658,6 +659,8 @@ function Router() {
       <Route path="/are/settings"><AuthGate><ARESettings /></AuthGate></Route>
       <Route path="/p/:token"><ProposalPortal /></Route>
       <Route path="/sign/:token"><AgreementSign /></Route>
+      {/* The Claude connector's OAuth consent: sign in first, then choose (follow-up to step 6). */}
+      <Route path="/oauth/authorize"><AuthGate><OAuthAuthorize /></AuthGate></Route>
       <Route path="/invite/accept"><InviteAccept /></Route>
       <Route path="/join"><JoinViaLink /></Route>
 
