@@ -137,7 +137,7 @@ describe("the wizard's defaults when ARE Settings have not loaded (A17)", () => 
     const wizard = read("client/src/pages/usip/ARECampaigns.tsx");
     expect(wizard).toContain("const wsDefaults = useMemo(() => wizardDefaults(wsSettings), [wsSettings]);");
     expect(wizard).not.toContain('areDefaultAutonomyMode ?? "full"');
-    expect(wizard).toContain("Your ARE Settings defaults didn't load");
+    expect(wizard).toContain("Your Revenue Engine settings didn't load");
   });
 });
 

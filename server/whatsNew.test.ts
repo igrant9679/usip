@@ -87,7 +87,9 @@ describe("which entries show", () => {
     const at = new Date(newest.at).getTime();
     expect(unseenEntries(null, at + 1000).map((e) => e.id)).toEqual(whatsNewThisWeek(new Date(at + 1000)).map((e) => e.id));
     expect(unseenEntries(new Date(at + 1), at + 1000)).toEqual([]);
-    expect(unseenEntries(new Date(at - 1), at + 1000).map((e) => e.id)).toEqual([newest.id]);
+    // Entries shipped together share a time; all of them are new.
+    expect(unseenEntries(new Date(at - 1), at + 1000).map((e) => e.id)).toEqual(WHATS_NEW.filter((e) => e.at === newest.at).map((e) => e.id));
+    expect(unseenEntries(new Date(at - 1), at + 1000).map((e) => e.id)).toContain(newest.id);
     expect(unseenEntries(new Date(at - 1), at - 1)).toEqual([]);
     expect(unseenEntries(null, at + WHATS_NEW_WEEK_MS * 10)).toEqual([]);
   });

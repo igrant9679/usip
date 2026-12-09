@@ -32,7 +32,7 @@ const KIND_META: Record<string, { label: string; icon: any; color: string }> = {
   workflow_fired:   { label: "Workflow",       icon: Zap,           color: "text-violet-500" },
   system:           { label: "System",         icon: Bell,          color: "text-muted-foreground" },
   email_reply:      { label: "Email Reply",    icon: MailOpen,      color: "text-sky-500" },
-  are_event:        { label: "ARE Agent",      icon: Bot,           color: "text-violet-500" },
+  are_event:        { label: "Revenue Engine", icon: Bot,           color: "text-violet-500" },
 };
 
 type FilterKind = "all" | "email_reply" | "are_event" | "mention" | "system";
@@ -98,7 +98,7 @@ export function NotificationsPanel() {
             <button key={f} onClick={() => setFilter(f)}
               className={cn("px-3 py-1.5 rounded-full text-xs font-medium transition-colors",
                 filter === f ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80")}>
-              {f === "all" ? "All" : f === "email_reply" ? "Email Replies" : f === "are_event" ? "ARE Agent" : f === "mention" ? "Mentions" : "Notifications"}
+              {f === "all" ? "All" : f === "email_reply" ? "Email Replies" : f === "are_event" ? "Revenue Engine" : f === "mention" ? "Mentions" : "Notifications"}
               {f === "all" && unreadCount > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px]">{unreadCount}</Badge>}
               {f === "email_reply" && replyCount > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px]">{replyCount}</Badge>}
               {f === "are_event" && areCount > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px] bg-violet-500/20 text-violet-600">{areCount}</Badge>}

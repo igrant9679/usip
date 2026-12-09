@@ -381,7 +381,7 @@ export function AreBulkActionBar({ campaignId, selection, actions, onDone, timel
                   <Label className="text-xs">Note (optional)</Label>
                   <Input aria-label="Note (optional)" value={reason} onChange={(e) => setReason(e.target.value)} className="h-8 text-sm" />
                 </div>
-                <p className="text-[11px] text-amber-600">Adds each email to the ARE suppression list AND the site-wide email suppressions, and cancels anything scheduled for them in this campaign. No sender in Velocity will email them again.</p>
+                <p className="text-[11px] text-amber-600">Adds each email to the campaigns' suppression list and the site-wide email suppressions, and cancels anything scheduled for them in this campaign. No sender in Velocity will email them again.</p>
               </>
             )}
             {pending?.params === "regenerate" && (

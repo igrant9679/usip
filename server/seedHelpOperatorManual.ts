@@ -300,7 +300,7 @@ In batch approval, the engine enriches and then waits. On the Prospects tab, sel
 
 A reply marks the person replied, stops their remaining steps and lands in Inbox → Replies, classified. Mailboxes are polled every minute. **SendGrid senders have no inbox**: set their Reply-To to a mailbox that is connected under Settings → Mailboxes, or replies will never appear. Set a **display name** on every sender; it is the From header and fills the signature.
 
-## Workspace limits and notices (ARE Settings)
+## Workspace limits and notices (Revenue Engine settings)
 
 **Max Concurrent Campaigns** (default 5) is how many campaigns may be *active* at once. It is checked when a campaign is launched, when one is started from draft or pause, and when the Auto router accepts a proposal — never while a campaign is running, so moving the slider down will not freeze work in flight. At the limit, starting another is refused with the count and the limit, drafts are still allowed, and pausing a campaign frees a slot at once. Only an **admin** can raise it, and the reps who hit it cannot, so the message tells them to ask one. The Auto router does not fail at the limit: it leaves the proposal pending on the hub for a human.
 

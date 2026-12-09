@@ -157,7 +157,7 @@ export default function QBRs() {
 
   return (
     <Shell title="QBRs">
-      <PageHeader title="Quarterly Business Reviews" description="Prepare, schedule, and record Quarterly Business Reviews with AI-generated talking points and health summaries. Share QBR decks with customers and capture action items in one structured workflow." pageKey="qbrs"
+      <PageHeader title="QBRs" description="Quarterly business reviews: prepare, schedule and record them, with AI-generated talking points and health summaries. Share QBR decks with customers and capture action items in one structured workflow." pageKey="qbrs"
         icon={<Presentation className="size-5" />}
       >
         <Button onClick={() => setOpen(true)}><Plus className="size-4" /> Schedule QBR</Button>

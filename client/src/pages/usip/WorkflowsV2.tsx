@@ -451,7 +451,7 @@ export default function WorkflowsV2() {
 
           {/* ARE campaigns */}
           <Section icon={Activity} title="Autonomous Revenue Engine"
-            action={<Link href="/are" className="text-[11px] text-muted-foreground hover:text-foreground inline-flex items-center gap-1"><ExternalLink className="size-3" /> Open ARE hub</Link>}>
+            action={<Link href="/are" className="text-[11px] text-muted-foreground hover:text-foreground inline-flex items-center gap-1"><ExternalLink className="size-3" /> Open the Revenue Engine</Link>}>
             {/* The engine's autonomy dial uses ITS OWN vocabulary (full /
                 batch_approval), older than the Off/Approve/Auto convention
                 above. This control applies to EVERY campaign — running ones
@@ -494,7 +494,7 @@ export default function WorkflowsV2() {
               ) : campaignList.length === 0 ? (
                 <div className="text-center py-8 px-4">
                   <div className="text-sm font-medium">No campaigns yet</div>
-                  <p className="text-xs text-muted-foreground mt-1">Create an autonomous outbound campaign in the ARE hub.</p>
+                  <p className="text-xs text-muted-foreground mt-1">Create an autonomous outbound campaign in the Revenue Engine.</p>
                   <Link href="/are/campaigns"><Button size="sm" variant="outline" className="mt-3 gap-1.5"><Rocket className="size-3.5" /> New campaign</Button></Link>
                 </div>
               ) : (

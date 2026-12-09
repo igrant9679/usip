@@ -66,7 +66,7 @@ describe("toolbars that fit", () => {
     const start = page.indexOf('<HeaderActions bare keep={1} desktopKeep={pipelines && pipelines.length > 1 ? 3 : 2} label="More pipeline actions"');
     expect(start).toBeGreaterThan(-1);
     const block = page.slice(start, page.indexOf("</HeaderActions>", start));
-    expect(block).toContain('pinned={<Button onClick={() => setAddOpen(true)} data-tour-id="pipeline-new-button"><Plus className="size-4" /> New opportunity</Button>}>');
+    expect(block).toContain('pinned={<Button onClick={() => setAddOpen(true)} data-tour-id="pipeline-new-button"><Plus className="size-4" /> New deal</Button>}>');
     const order = ['data-tour-id="pipeline-view-toggle"', "{pipelines && pipelines.length > 1 && (", 'aria-label="Deal Autopilot"', "Analyze with AI", 'title="Configure pipelines"', '{can("export_data") && ('];
     const at = order.map((s) => block.indexOf(s));
     for (const i of at) expect(i).toBeGreaterThan(-1);

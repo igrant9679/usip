@@ -47,7 +47,7 @@ import { getSequenceAbVariantStats } from "../services/performanceMetrics";
 import { escapeHtml as sharedEscapeHtml } from "@shared/escapeHtml";
 import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "../services/humanCopy";
-import { renderMergeFields, resolveBookingUrl, scrubForSend } from "../mergeVars";
+import { renderMergeFields, renderSequenceOptOut, resolveBookingUrl, scrubForSend } from "../mergeVars";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { autoSendGroups, sequenceAutoSend } from "@shared/sequenceAutoSend";
 import { nextSendAt } from "@shared/recipientTime";
@@ -1924,7 +1924,7 @@ async function sendClaimedDraft(
   const senderName = senderRow?.name ?? fromAccount.fromName ?? fromAccount.name ?? "";
   const senderEmail = senderRow?.email ?? fromAccount.fromEmail ?? "";
   const [wsSettings] = await db
-    .select({ emailSignature: workspaceSettings.emailSignature, emailOpenTracking: workspaceSettings.emailOpenTracking, emailClickTracking: workspaceSettings.emailClickTracking, companyWebsite: workspaceSettings.companyWebsite, trackedSiteDomains: workspaceSettings.trackedSiteDomains })
+    .select({ emailSignature: workspaceSettings.emailSignature, emailOpenTracking: workspaceSettings.emailOpenTracking, emailClickTracking: workspaceSettings.emailClickTracking, companyWebsite: workspaceSettings.companyWebsite, trackedSiteDomains: workspaceSettings.trackedSiteDomains, optOutEnabled: workspaceSettings.emailSequenceOptOutEnabled, optOutText: workspaceSettings.emailSequenceOptOutMessage })
     .from(workspaceSettings)
     .where(eq(workspaceSettings.workspaceId, workspaceId))
     .limit(1);
@@ -2012,9 +2012,14 @@ async function sendClaimedDraft(
   // Idempotent token (workspaceId + email + HMAC), so resending the same
   // draft produces the same URL.
   const unsubscribeUrl = makeUnsubscribeUrl(getAppBaseUrl(), workspaceId, toEmail);
-  const unsubFooterHtml = unsubscribeFooterHtml(unsubscribeUrl);
+  // The workspace's own opt-out wording (Settings, "Append a sequences
+  // opt-out message") when it is on, with the same tracked link; the standard
+  // footer otherwise. Campaigns already did this; Sequences ignored the
+  // setting its label names (rough-edges review, 2026-12-09).
+  const ownOptOut = wsSettings?.optOutEnabled && wsSettings.optOutText ? renderSequenceOptOut(wsSettings.optOutText, { unsubscribeUrl }) : null;
+  const unsubFooterHtml = ownOptOut ? ownOptOut.html : unsubscribeFooterHtml(unsubscribeUrl);
   const fullBodyHtml = bodyHtmlBlock + sigHtmlBlock + unsubFooterHtml;
-  const fullBodyText = renderedBodyText + unsubscribeFooterText(unsubscribeUrl);
+  const fullBodyText = renderedBodyText + (ownOptOut ? `\n\n${ownOptOut.text}` : unsubscribeFooterText(unsubscribeUrl));
   // A signed visitor id on every link to the workspace's own site (audit
   // 2026-10-20, P5/P88/F40), so a visit from this email is known to be this
   // person's. Only while click tracking is on; never on a third-party link

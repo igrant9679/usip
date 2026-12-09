@@ -128,7 +128,8 @@ export default function MeetingsV2() {
   const all = { isLoading: live.isLoading || closed.isLoading, error: live.error ?? closed.error, refetch: () => { live.refetch(); closed.refetch(); } };
   const stats = trpc.meetings.stats.useQuery();
   const autopilot = trpc.meetings.getAutopilotSettings.useQuery();
-  const bookingLink = trpc.bookingLinks.mine.useQuery(undefined as any, { retry: false });
+  // A new link starts in the rep's own time zone, not UTC.
+  const bookingLink = trpc.bookingLinks.mine.useQuery({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }, { retry: false });
   const bookingUrl = bookingLink.data?.slug ? `${window.location.origin}/b/${bookingLink.data.slug}` : "";
   const [copied, setCopied] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
@@ -968,7 +969,9 @@ function AvailabilityDialog({ link }: { link: any }) {
   const utils = trpc.useUtils();
   const [open, setOpen] = useState(false);
   const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const [tz, setTz] = useState<string>(link?.timezone ?? "UTC");
+  // No zone saved means the link offers UTC hours; suggest the rep's own instead of UTC.
+  const [tz, setTz] = useState<string>(link?.timezone ?? browserTz ?? "UTC");
+  const noZoneSaved = !link?.timezone;
   const [startHour, setStartHour] = useState<number>(link?.startHour ?? 9);
   const [endHour, setEndHour] = useState<number>(link?.endHour ?? 17);
   const [days, setDays] = useState<number[]>(
@@ -1005,6 +1008,7 @@ function AvailabilityDialog({ link }: { link: any }) {
                 ))}
               </SelectContent>
             </Select>
+            {noZoneSaved && <p className="text-xs text-amber-700 dark:text-amber-400" data-booking-no-zone="">No time zone is saved yet, so your link offers times in UTC. Check the zone above and save.</p>}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -1055,7 +1059,7 @@ function AvailabilityDialog({ link }: { link: any }) {
           <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
           <Button
             disabled={save.isPending || startHour >= endHour || days.length === 0}
-            onClick={() => save.mutate({ timezone: tz === "UTC" ? null : tz, startHour, endHour, workDays: days })}
+            onClick={() => save.mutate({ timezone: tz, startHour, endHour, workDays: days })}
           >
             {save.isPending ? "Saving…" : "Save availability"}
           </Button>

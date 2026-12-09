@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { socialFunnelSteps, socialStepNote } from "@/lib/socialFunnel";
+import { useStageLabel } from "@/lib/stageLabels";
 
 /** The Email section (was the Email tab, 2026-12-07): its chart library loads with it, after the funnel. */
 const EmailSection = lazy(() => import("@/pages/usip/EmailAnalytics"));
@@ -62,6 +63,7 @@ function money(v: number | string | null | undefined): string {
 }
 
 export default function AnalyticsV2() {
+  const stageLabel = useStageLabel();
   const accent = useAccentColor();
 
   const dash = trpc.opportunities.dashboardStats.useQuery(undefined as any, { retry: false });
@@ -243,7 +245,7 @@ export default function AnalyticsV2() {
                   <EmptyNote icon={Trophy} title="No open deals" description="Each open deal is counted under its stage." actionLabel="Add a deal" actionHref="/pipeline?new=1" className="py-3" />
                 ) : stages.map((s: any) => (
                   <div key={s.stage} className="flex items-center gap-3">
-                    <div className="w-24 shrink-0 text-xs capitalize truncate">{String(s.stage).replace(/_/g, " ")}</div>
+                    <div className="w-24 shrink-0 text-xs truncate" title={stageLabel(s.stage)}>{stageLabel(s.stage)}</div>
                     <div className="flex-1 h-5 rounded bg-muted/40 overflow-hidden">
                       <div className="h-full rounded" style={{ width: `${Math.max(Math.round((Number(s.value ?? 0) / stageMax) * 100), 4)}%`, backgroundColor: accent }} />
                     </div>

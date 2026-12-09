@@ -16,7 +16,7 @@ import { useState } from "react";
 import { useParams, Link, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { QueryError, Shell } from "@/components/usip/Shell";
-import { isNotFoundError } from "@/components/usip/QueryState";
+import { NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
 import { DetailHeader, DetailSection, RecordLayout, LifecycleStepper } from "@/components/usip/DetailShell";
 import { IntroducedBy } from "@/components/usip/IntroducedBy";
 import { EntityDetailTabs } from "@/components/usip/EntityDetail";
@@ -149,13 +149,13 @@ export default function ProspectDetail() {
 
   // A failed load and a missing person are different facts (audit X1.6).
   if (error && !p && !isNotFoundError(error)) {
-    return <Shell title="Prospect"><QueryError what="this person" message={error.message} onRetry={() => { void refetch(); }} /></Shell>;
+    return <Shell title="Person"><QueryError what="this person" message={error.message} onRetry={() => { void refetch(); }} /></Shell>;
   }
   if (isLoading) {
-    return <Shell title="Prospect"><div className="p-4 md:p-5 text-center text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin inline mr-2" /> Loading…</div></Shell>;
+    return <Shell title="Person"><div className="p-4 md:p-5 text-center text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin inline mr-2" /> Loading…</div></Shell>;
   }
   if (!p) {
-    return <Shell title="Prospect"><div className="p-4 md:p-5 text-center text-sm text-muted-foreground">Prospect not found.</div></Shell>;
+    return <Shell title="Person"><NotFoundState what="person" backHref="/v2/people" backLabel="Back to People" /></Shell>;
   }
 
   const sourceUrls = (p.sourceUrls as string[] | null) ?? [];

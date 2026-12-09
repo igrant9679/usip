@@ -49,6 +49,7 @@ import { pressable } from "@/lib/pressable";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
+import { useStageLabel } from "@/lib/stageLabels";
 
 const ALERT_CONFIG: Record<
   string,
@@ -179,6 +180,7 @@ function MoveStageDialog({
 
 // ─── Stuck Deal Card ──────────────────────────────────────────────────────────
 function StuckDealCard({ deal, onAction }: { deal: any; onAction: () => void }) {
+  const stageLabel = useStageLabel();
   const [logOpen, setLogOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   return (
@@ -190,14 +192,14 @@ function StuckDealCard({ deal, onAction }: { deal: any; onAction: () => void }) 
             <div>
               <p className="text-sm font-semibold">{deal.name}</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Stuck in <span className="font-medium capitalize">{deal.stage?.replace(/_/g, " ")}</span> for{" "}
+                Stuck in <span className="font-medium">{stageLabel(deal.stage)}</span> for{" "}
                 <span className="font-semibold text-amber-700 dark:text-amber-400">{deal.daysInStage ?? 0} days</span>
                 {" "}(threshold: {deal.threshold} days)
               </p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <Badge variant="outline" className="text-xs text-amber-600 border-amber-400">Stuck Deal</Badge>
-              <Badge variant="secondary" className="text-xs capitalize">{deal.stage?.replace(/_/g, " ")}</Badge>
+              <Badge variant="secondary" className="text-xs">{stageLabel(deal.stage)}</Badge>
             </div>
           </div>
           <div className="flex items-center gap-3 mt-2">

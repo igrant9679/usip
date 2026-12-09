@@ -246,9 +246,9 @@ export default function OpportunityDetail() {
   }, [data]);
 
   // A failed load and a missing deal are different facts (audit X1.6).
-  if (error && !data && !isNotFoundError(error)) return <Shell title="Opportunity"><QueryError what="this deal" message={error.message} onRetry={() => { void refetch(); }} /></Shell>;
-  if (isLoading) return <Shell title="Opportunity"><div className="p-4 md:p-5 text-sm text-muted-foreground">Loading…</div></Shell>;
-  if (!data) return <Shell title="Opportunity"><NotFoundState what="deal" backHref="/pipeline" backLabel="Back to deals" /></Shell>;
+  if (error && !data && !isNotFoundError(error)) return <Shell title="Deal"><QueryError what="this deal" message={error.message} onRetry={() => { void refetch(); }} /></Shell>;
+  if (isLoading) return <Shell title="Deal"><div className="p-4 md:p-5 text-sm text-muted-foreground">Loading…</div></Shell>;
+  if (!data) return <Shell title="Deal"><NotFoundState what="deal" backHref="/pipeline" backLabel="Back to deals" /></Shell>;
 
   const { opportunity: o, account, contactRoles } = data;
   // Flags, not the key — see crm.getWithRelated.

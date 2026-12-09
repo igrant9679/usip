@@ -181,7 +181,7 @@ const _LEGACY_NAV: NavGroup[] = [
     // are tabs of the same product — discovery links added in the ARE Hub
     // page header so they remain reachable without sidebar clutter.
     items: [
-      { href: "/are", label: "ARE Hub", icon: Bot },
+      { href: "/are", label: "Revenue Engine", icon: Bot },
     ],
   },
   {

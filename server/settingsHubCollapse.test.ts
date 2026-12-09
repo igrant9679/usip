@@ -107,8 +107,9 @@ describe("the legacy Settings page stays collapsed into the hub (2026-09-15, pin
     // pinned because the mapping reads like a mistake and is not one.
     expect(tabToSection().branding).toBe("email-delivery");
     expect(settings).toContain("Email identity (From-name + signature) rides with delivery");
-    // The fields the split could have orphaned are still edited somewhere.
-    expect(settings).toContain("emailFromName");
+    // The workspace From-name was never read by any sender; the card now says
+    // where the From name is set instead (rough-edges review, 2026-12-09).
+    expect(settings).toContain('data-from-name-note=""');
     // 2026-11-08 (CONB, G51): the default signature moved to Settings → Email
     // signature, the one place signatures are edited; this card links there.
     expect(settings).toContain('<Link href="/v2/settings/signature"');

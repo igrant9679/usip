@@ -38,7 +38,8 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ARE_SOURCES, ARE_SOURCE_IDS, ARE_DEFAULT_SOURCES, DISCOVERY_OFF_NOTE, toggledSources } from "@shared/areSources";
-import { UNSENDABLE_CHANNEL_REASON, isSendableChannel } from "@shared/areSequenceSteps";
+import { isSendableChannel } from "@shared/areSequenceSteps";
+
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 import { confirmAction } from "@/components/usip/Common";
@@ -57,6 +58,10 @@ import {
   ChoiceRows, FilterGroup, FilterRail, LIST_BODY, LIST_ROW, LIST_SECTION, LIST_TD, LIST_TH,
   ListEmpty, ListHead, ListLoading, ListPage, ListPageHeader, ListPager, ListTable, ListToolbar, ListViews,
 } from "@/components/usip/ListKit";
+
+const WIZARD_CHANNELS = ["email", "linkedin", "sms", "voice"] as const;
+// Channel names as members read them (not the stored key, CSS-capitalised).
+const CHANNEL_LABEL: Record<(typeof WIZARD_CHANNELS)[number], string> = { email: "Email", linkedin: "LinkedIn", sms: "SMS", voice: "Phone" };
 
 const CAMPAIGN_PAGE = 50;
 
@@ -811,8 +816,8 @@ export default function ARECampaigns() {
                 {defaultsMissing && (
                   <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-1">
                     {defaultsFailed
-                      ? "Your ARE Settings defaults didn't load, so this campaign starts on Batch approval with no auto-approve threshold. Check ARE Settings, or choose here."
-                      : "Your ARE Settings defaults haven't loaded yet, so this starts on Batch approval with no auto-approve threshold."}
+                      ? "Your Revenue Engine settings didn't load, so this campaign starts on Batch approval with no auto-approve threshold. Check Revenue Engine settings, or choose here."
+                      : "Your Revenue Engine settings haven't loaded yet, so this starts on Batch approval with no auto-approve threshold."}
                   </p>
                 )}
               </div>
@@ -854,7 +859,7 @@ export default function ARECampaigns() {
                   />
                 </div>
                 <div>
-                  <Label className="text-xs text-muted-foreground mb-1.5 block" title="This campaign's own cap. ARE Settings' Daily Send Cap also limits every campaign together.">Daily send cap (this campaign)</Label>
+                  <Label className="text-xs text-muted-foreground mb-1.5 block" title="This campaign's own cap. The Daily Send Cap in Revenue Engine settings also limits every campaign together.">Daily send cap (this campaign)</Label>
                   <Input aria-label="Daily send cap"
                     type="number"
                     value={form.dailySendCap}
@@ -868,22 +873,20 @@ export default function ARECampaigns() {
                   {/* A "coming" tag used to sit on every non-email channel,
                       which mislabelled LinkedIn — wired and sending since
                       2026-08-15 — and promised SMS and voice were on the way
-                      when no provider exists for either. */}
-                  {(["email", "linkedin", "sms", "voice"] as const).map((ch) => (
-                    <label
-                      key={ch}
-                      className={`flex items-center gap-1.5 ${isSendableChannel(ch) ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
-                      title={isSendableChannel(ch) ? undefined : UNSENDABLE_CHANNEL_REASON[ch]}
-                    >
+                      when no provider exists for either. Then they sat here
+                      greyed "(unavailable)", ticks that could never be ticked
+                      (and "Sms", from CSS capitalising the key): only the
+                      channels the engine sends are offered now, and the line
+                      below says why there are no others (rough-edges review,
+                      2026-12-09). A stored sms:true still reads off. */}
+                  {WIZARD_CHANNELS.filter((ch) => isSendableChannel(ch)).map((ch) => (
+                    <label key={ch} className="flex items-center gap-1.5 cursor-pointer">
                       <Checkbox
                         checked={form.channelsEnabled[ch] && isSendableChannel(ch)}
                         disabled={!isSendableChannel(ch)}
                         onCheckedChange={(v) => setForm((f) => ({ ...f, channelsEnabled: { ...f.channelsEnabled, [ch]: !!v } }))}
                       />
-                      <span className="text-xs text-foreground capitalize">
-                        {ch}
-                        {!isSendableChannel(ch) && <span className="text-muted-foreground/60 ml-1">(unavailable)</span>}
-                      </span>
+                      <span className="text-xs text-foreground">{CHANNEL_LABEL[ch]}</span>
                     </label>
                   ))}
                 </div>

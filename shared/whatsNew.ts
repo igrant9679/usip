@@ -18,6 +18,28 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "booking-link-time-zone", at: "2026-12-09T20:40:00Z",
+    title: "Booking links use your time zone",
+    body: "A new booking link offers times in your own time zone, not UTC. If your link has no time zone saved yet, Meetings, Availability says so: check the zone shown and save.",
+    href: "/v2/meetings",
+  },
+  {
+    id: "stage-names-everywhere", at: "2026-12-09T20:40:00Z",
+    title: "Your stage names everywhere",
+    body: "Home, Pipeline alerts and Analytics now show the names you gave your deal stages, not their internal codes.",
+    href: "/pipeline",
+  },
+  {
+    id: "clearer-names", at: "2026-12-09T20:40:00Z",
+    title: "Clearer names",
+    body: "The Revenue Engine is called by its name everywhere, a deal is a deal on every button and page, and page headings match their tabs. The campaign form offers only the channels it can send, and the CRM card that led nowhere is gone.",
+  },
+  {
+    id: "sequence-opt-out-wording", at: "2026-12-09T20:40:00Z",
+    title: "Your opt-out wording in Sequences",
+    body: "If you turned on your own opt-out message in Settings, sequence emails now end with it in place of the standard unsubscribe line. The link in it still unsubscribes in one click.",
+  },
+  {
     id: "whats-new-banner", at: "2026-12-09T18:00:00Z",
     title: "What's new, right here",
     body: "This banner lists what changed since you last looked. Choose This week to see the last seven days, or Got it to hide it until the next change.",

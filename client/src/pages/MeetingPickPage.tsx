@@ -63,6 +63,16 @@ export default function MeetingPickPage() {
       <div className="w-full max-w-lg rounded-2xl border bg-card shadow-sm p-6">
         {view.isLoading ? (
           <div className="flex items-center justify-center py-16 text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>
+        ) : !d && view.error && view.error.data?.code !== "NOT_FOUND" ? (
+          // A network blip or server error is not a dead link: say so and
+          // offer a retry (rough-edges review, 2026-12-09).
+          <div className="text-center py-12" data-load-failed="">
+            <div className="text-sm font-medium">We couldn't load the times just now</div>
+            <p className="text-xs text-muted-foreground mt-1">Your link is probably fine. Check your connection and try again.</p>
+            <Button size="sm" variant="outline" className="mt-4" onClick={() => view.refetch()} disabled={view.isFetching}>
+              {view.isFetching ? <Loader2 className="size-3.5 animate-spin mr-1.5" /> : null}Try again
+            </Button>
+          </div>
         ) : !d ? (
           <div className="text-center py-12">
             <div className="text-sm font-medium">This link isn't valid any more</div>

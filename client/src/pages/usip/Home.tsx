@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { ResponsiveRail } from "@/components/usip/ResponsiveRail";
+import { useStageLabel } from "@/lib/stageLabels";
 
 const LS_KEY = "velocity_home_layout_v1";
 const LS_HEIGHTS = "velocity_home_heights_v1";
@@ -58,6 +59,8 @@ type Ctx = {
   calls: any[];
   convStats: any;
   attention: any;
+  /** A deal stage's admin-given label (not its key). */
+  stageLabel: (key: string | null | undefined) => string;
 };
 
 type WidgetDef = {
@@ -185,7 +188,7 @@ const WIDGETS: Record<string, WidgetDef> = {
         : (
           <div>{open.slice(0, 5).map((d: any) => (
             <MiniRow key={d.id} primary={d.name}
-              secondary={[d.stage?.replace(/_/g, " "), d.value ? `$${Number(d.value).toLocaleString()}` : null].filter(Boolean).join(" · ")}
+              secondary={[c.stageLabel(d.stage), d.value ? `$${Number(d.value).toLocaleString()}` : null].filter(Boolean).join(" · ")}
               right={<Button variant="ghost" size="sm" className="h-7 gap-1" onClick={() => c.nav("/pipeline")}>Open <ArrowRight className="size-3" /></Button>} />
           ))}</div>
         );
@@ -264,7 +267,8 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
   const deals = (trpc.opportunities.recent.useQuery({ openOnly: true, limit: 5 }).data ?? []) as any[];
   const calls = ((trpc.voiceAgents.listCalls.useQuery({ limit: 50 }).data ?? []) as any[]);
   const attention = trpc.attention.summary.useQuery().data as any;
-  const ctx: Ctx = { accent, nav: setLocation, people, companies, tasks, sequences, metrics, replies, deals, calls, convStats, attention };
+  const stageLabel = useStageLabel();
+  const ctx: Ctx = { accent, nav: setLocation, people, companies, tasks, sequences, metrics, replies, deals, calls, convStats, attention, stageLabel };
 
   const current = editing ? draft : layout;
 

@@ -327,10 +327,13 @@ describe("G68: the smaller Settings defects", () => {
     expect(asOwner).toEqual([{ table: "leads", exists: true, rows: 7 }]);
   });
 
-  it("the CRM card says what is true", () => {
+  it("there is no CRM card: it promised a connection that does not exist", () => {
+    // 2026-12-09 (rough-edges review): the honest "isn't available yet" card
+    // still offered a button to a page with no CRM on it. Velocity is the CRM.
     const hub = read("client/src/pages/usip/SettingsHub.tsx").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
     expect(hub).not.toContain("Your team has not connected a CRM");
-    expect(hub).toContain("Connecting an outside CRM such as Salesforce or HubSpot isn't available yet.");
+    expect(hub).not.toContain('<SettingsCard title="CRM connection">');
+    expect(hub).not.toContain("Connecting an outside CRM");
   });
 });
 

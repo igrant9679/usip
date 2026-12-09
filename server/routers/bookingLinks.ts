@@ -36,6 +36,7 @@ import {
   DEFAULT_HORIZON_DAYS, DEFAULT_WORK_DAYS, formatInZone, generateSlots, isValidTimezone,
 } from "@shared/availability";
 import { unguessableSlug } from "@shared/slugify";
+import { workspaceBookingZone } from "../mergeVars";
 import { isLiveMeetingStatus } from "@shared/meetingStatus";
 import { affectedRowsOf } from "../_core/claim";
 
@@ -692,8 +693,13 @@ export function bookingOutcomeLine(
 }
 
 export const bookingLinksRouter = router({
-  /** Get (or lazily create) the current rep's booking link. */
-  mine: workspaceProcedure.query(async ({ ctx }) => {
+  /**
+   * Get (or lazily create) the current rep's booking link. A new link starts
+   * in the rep's own time zone (sent by their browser), else the
+   * workspace's: it started in UTC, so a US rep's 9 to 5 was offered as
+   * 9 to 5 UTC (rough-edges review, 2026-12-09).
+   */
+  mine: workspaceProcedure.input(z.object({ timezone: z.string().max(64).optional() }).optional()).query(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     const [existing] = await db
@@ -707,11 +713,13 @@ export const bookingLinksRouter = router({
     // made that way keep their slug and keep working.
     const [u] = await db.select({ name: users.name }).from(users).where(eq(users.id, ctx.user.id));
     const slug = unguessableSlug(u?.name, `rep-${ctx.user.id}`);
+    const timezone = await workspaceBookingZone(db, ctx.workspace.id, input?.timezone);
     await db.insert(bookingLinks).values({
       workspaceId: ctx.workspace.id,
       userId: ctx.user.id,
       slug,
       title: "Book a meeting",
+      timezone,
     } as never);
     const [created] = await db
       .select()

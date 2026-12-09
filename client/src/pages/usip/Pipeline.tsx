@@ -758,7 +758,7 @@ export default function Pipeline() {
             the pipeline switcher and the Autopilot dial stay; Analyze with AI,
             Configure and the CSV export fold into More; New opportunity is pinned. */}
         <HeaderActions bare keep={1} desktopKeep={pipelines && pipelines.length > 1 ? 3 : 2} label="More pipeline actions"
-          pinned={<Button onClick={() => setAddOpen(true)} data-tour-id="pipeline-new-button"><Plus className="size-4" /> New opportunity</Button>}>
+          pinned={<Button onClick={() => setAddOpen(true)} data-tour-id="pipeline-new-button"><Plus className="size-4" /> New deal</Button>}>
           {/* View toggle */}
           <div {...tablistProps("Pipeline view")} className="flex items-center border rounded-md overflow-hidden text-sm" data-tour-id="pipeline-view-toggle">
             {(["board", "forecast"] as const).map((v) => (
@@ -917,7 +917,7 @@ export default function Pipeline() {
               {filtered ? (
                 <EmptyNote icon={Filter} title="No deals match these filters" actionLabel="Clear the filters" onAction={() => { setFilterParam("owner", null); setFilterParam("close", null); }} />
               ) : (
-                <EmptyNote icon={KanbanSquare} title="No deals yet" description="A deal shows here when you add one or convert a qualified lead." actionLabel="New opportunity" onAction={() => setAddOpen(true)} />
+                <EmptyNote icon={KanbanSquare} title="No deals yet" description="A deal shows here when you add one or convert a qualified lead." actionLabel="New deal" onAction={() => setAddOpen(true)} />
               )}
             </div>
           )}

@@ -258,7 +258,7 @@ export async function assertSendAllowed(
   if (wsSent >= wsCap) {
     throw new TRPCError({
       code: "TOO_MANY_REQUESTS",
-      message: `Workspace daily cap for manual and Sequence email reached (${wsSent}/${wsCap}). Try again tomorrow, or raise the Daily Send Cap in ARE Settings (it also caps the Revenue Engine, counted separately).`,
+      message: `Workspace daily cap for manual and Sequence email reached (${wsSent}/${wsCap}). Try again tomorrow, or raise the Daily Send Cap in Revenue Engine settings (it also caps the Revenue Engine, counted separately).`,
     });
   }
 
