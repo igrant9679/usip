@@ -5,6 +5,7 @@ import { contacts, prospects, prospectQueue } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { mergeContacts } from "../services/contactMerge";
 import { missingBasics } from "../services/missingBasics";
+import { REASSIGN_CAP, ReassignError, reassignOwners } from "../services/reassignOwners";
 import { DUPLICATE_GROUP_SCAN_CAP, healthMetricsFrom } from "../services/dataHealthMetrics";
 import { recordAudit } from "../audit";
 import { router } from "../_core/trpc";
@@ -85,6 +86,27 @@ export const dataHealthRouter = router({
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     return missingBasics(db, ctx.workspace.id);
   }),
+
+  /**
+   * Give owners to everything on a "no owner" list: one person, or shared out
+   * evenly in turn. Managers and admins only; one audit entry per run.
+   */
+  reassignOwners: managerProcedure
+    .input(z.object({ kind: z.enum(["companies", "deals"]), userIds: z.array(z.number().int().positive()).min(1).max(50) }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const result = await reassignOwners(db, ctx.workspace.id, input.kind, input.userIds).catch((e: unknown) => {
+        if (e instanceof ReassignError) throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
+        throw e;
+      });
+      await recordAudit({
+        workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update",
+        entityType: input.kind === "companies" ? "account_bulk" : "opportunity_bulk", entityId: 0,
+        after: { ownerAssigned: result.perPerson, assigned: result.assigned, skipped: result.skipped },
+      });
+      return { ...result, cap: REASSIGN_CAP };
+    }),
 
   getMetrics: workspaceProcedure.query(async ({ ctx }) => {
     const db = await getDb();
