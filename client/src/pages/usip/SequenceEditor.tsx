@@ -40,6 +40,7 @@ import {
   CONDITION_CHECKS, CONDITION_CHECK_LABELS, branchTargetIndex, branchTargetLabel, conditionWarnings,
   remapAfterRemove, remapAfterSwap, type BranchTarget, type ConditionCheck,
 } from "@shared/sequenceBranch";
+import { exitReasonLabel, stopsOnBooking } from "@shared/sequenceBookingStop";
 import { pressable } from "@/lib/pressable";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { sanitizeEmailHtml } from "@/lib/sanitizeHtml";
@@ -187,6 +188,11 @@ export default function SequenceEditor() {
   // Reply detection, from the legacy edit dialog and the canvas panel (U14).
   const saveReplyDetection = trpc.sequences.updateMeta.useMutation({
     onSuccess: (_d, v) => { invalidateSequenceReads(utils); toast.success(v.settings?.replyDetection === false ? "Replies no longer pause anyone" : "A reply pauses the person again"); },
+    onError: (e) => toast.error(e.message),
+  });
+  // Booking ends it (@shared/sequenceBookingStop).
+  const saveStopOnBooking = trpc.sequences.updateMeta.useMutation({
+    onSuccess: (_d, v) => { invalidateSequenceReads(utils); toast.success(v.settings?.stopOnBooking === false ? "People who book now keep getting steps" : "Booking a meeting stops the person again"); },
     onError: (e) => toast.error(e.message),
   });
   // Delete, from the legacy list (U14), with its words about what stays (O22).
@@ -464,6 +470,7 @@ export default function SequenceEditor() {
                               hasVariants={(variantsByStep.get(i) ?? 0) > 0}
                               allSteps={steps}
                               index={i}
+                              bookingStops={stopsOnBooking(seq.settings)}
                             />
                           </div>
                         )}
@@ -566,6 +573,21 @@ export default function SequenceEditor() {
                     checked={(seq.settings as { replyDetection?: boolean } | null)?.replyDetection !== false}
                     disabled={saveReplyDetection.isPending || seq.status === "archived"}
                     onCheckedChange={(on) => saveReplyDetection.mutate({ id, settings: { replyDetection: on } })}
+                  />
+                </div>
+              </div>
+              {/* Booking ends it (@shared/sequenceBookingStop). On unless switched off, as the engine reads it. */}
+              <div className="rounded-xl border bg-card shadow-sm p-4" data-stop-on-booking>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-semibold">Stop a person when they book a meeting</h2>
+                    <p className="text-xs text-muted-foreground mt-0.5">Whatever step they're on, they get nothing more once they've booked, and the Contacts tab shows "Booked a meeting". Switch it off for a sequence meant for people who have booked, like a reminder before the call.</p>
+                  </div>
+                  <Switch
+                    aria-label="Stop a person when they book a meeting"
+                    checked={stopsOnBooking(seq.settings)}
+                    disabled={saveStopOnBooking.isPending || seq.status === "archived"}
+                    onCheckedChange={(on) => saveStopOnBooking.mutate({ id, settings: { stopOnBooking: on } })}
                   />
                 </div>
               </div>
@@ -755,6 +777,11 @@ function ContactsTab({
                         resumes itself, not a dead end — the rep needs to see that
                         before resuming it by hand on top of the sweep. */}
                     {e?.status === "paused" && e?.resumeAt && ` · Resumes ${new Date(e.resumeAt).toLocaleDateString()}`}
+                    {/* Why the engine ended it (@shared/sequenceBookingStop): booking a
+                        meeting is the goal, not a drop-out, so it says so. */}
+                    {e?.status === "exited" && exitReasonLabel(e?.exitReason) && (
+                      <span data-exit-reason> · {exitReasonLabel(e.exitReason)}</span>
+                    )}
                   </div>
                 </div>
                 <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide", state?.pill ?? "bg-muted text-muted-foreground")}>
@@ -805,7 +832,7 @@ const AI_LENGTHS = [
   { value: "long", label: "Long (a full paragraph)" },
 ] as const;
 
-function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachTemplate, onCommit, enrolledCount, hasVariants, allSteps, index }: {
+function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachTemplate, onCommit, enrolledCount, hasVariants, allSteps, index, bookingStops }: {
   step: Step;
   onChange: (patch: Partial<Step>) => void;
   accent: string;
@@ -819,6 +846,8 @@ function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachT
   /** The whole sequence and this step's place in it, for an If / then step's choices. */
   allSteps: Step[];
   index: number;
+  /** Whether this sequence stops anyone who books, so an If / then on booking can say Yes is never reached. */
+  bookingStops: boolean;
 }) {
   const ta = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2";
   if (step.type === "condition") {
@@ -834,7 +863,7 @@ function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachT
     };
     const parse = (v: string): BranchTarget => (v === "next" || v === "end" ? v : Number(v));
     const later = allSteps.map((s, k) => ({ s, k })).filter(({ k }) => k > index + 1);
-    const warnings = conditionWarnings(allSteps, index);
+    const warnings = conditionWarnings(allSteps, index, { stopsOnBooking: bookingStops });
     const target = (which: "yes" | "no") => (
       <label className="text-xs font-medium space-y-1 block">
         <span>{which === "yes" ? "Yes: go to" : "No: go to"}</span>

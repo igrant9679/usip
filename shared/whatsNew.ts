@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "sequence-stops-on-booking", at: "2026-12-11T03:00:00Z",
+    title: "Sequences stop when someone books",
+    body: "Once a person books a meeting, their sequence stops before the next step, whatever step they're on, and a draft written before they booked isn't sent. The Contacts tab shows \"Booked a meeting\". Switch it off in a sequence's Settings if it's meant for people who have booked.",
+    href: "/v2/sequences",
+  },
+  {
     id: "sequence-if-then", at: "2026-12-09T23:00:00Z",
     title: "Sequences can branch",
     body: "Add an If / then step to a sequence: people who opened or clicked your last email, or booked a meeting, go one way and everyone else another, or finish the sequence there.",

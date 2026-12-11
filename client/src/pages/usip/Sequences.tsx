@@ -962,7 +962,8 @@ function SequencePerformancePanel({ sequenceId }: { sequenceId: number }) {
     { label: "Open Rate", value: `${row.openRate}%`, sub: `${row.uniqueOpens} unique opens`, color: row.openRate >= 30 ? "text-emerald-600" : row.openRate >= 15 ? "text-amber-600" : "text-muted-foreground" },
     { label: "Click Rate", value: `${row.clickRate}%`, sub: `${row.uniqueClicks} unique clicks`, color: row.clickRate >= 5 ? "text-emerald-600" : row.clickRate >= 2 ? "text-amber-600" : "text-muted-foreground" },
     { label: "Bounce Rate", value: `${row.bounceRate}%`, sub: `${row.bounced} bounced`, color: row.bounceRate > 5 ? "text-rose-600" : row.bounceRate > 2 ? "text-amber-600" : "text-emerald-600" },
-    { label: "Exit Rate", value: `${row.exitRate}%`, sub: `${row.exited} exited`, color: row.exitRate > 20 ? "text-rose-600" : "text-muted-foreground" },
+    // Booking stops are the goal, not exits (@shared/sequenceBookingStop).
+    { label: "Exit Rate", value: `${row.exitRate}%`, sub: `${row.exited - (row.stoppedOnBooking ?? 0)} exited${row.stoppedOnBooking ? `, ${row.stoppedOnBooking} booked` : ""}`, color: row.exitRate > 20 ? "text-rose-600" : "text-muted-foreground" },
   ];
 
   const enrollment = [

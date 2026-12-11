@@ -923,6 +923,10 @@ export const enrollments = mysqlTable(
     // selects status='active' — so before this, an away-message ended the
     // outreach permanently. NULL = no auto-resume (a rep's own pause).
     resumeAt: timestamp("resumeAt"),
+    // Migration 0463: why the engine ended it, when it did so for a reason
+    // the rep should see. "booked_meeting" = they booked a meeting
+    // (@shared/sequenceBookingStop). NULL for every other exit.
+    exitReason: varchar("exitReason", { length: 40 }),
   },
   (t) => ({
     bySeq: index("ix_enr_seq").on(t.sequenceId),

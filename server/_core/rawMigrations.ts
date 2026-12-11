@@ -5788,6 +5788,14 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
     name: "0462_whats_new_seen.sql",
     statements: ["ALTER TABLE `users` ADD COLUMN `whatsNewSeenAt` timestamp NULL"],
   },
+  // ── 0463: why an enrolment ended ─────────────────────────────────────────
+  // A sequence now stops for anyone who books a meeting, at any step
+  // (@shared/sequenceBookingStop), and the enrolment list says so. NULL on
+  // every existing row: nothing before this recorded a reason.
+  {
+    name: "0463_enrollment_exit_reason.sql",
+    statements: ["ALTER TABLE `enrollments` ADD COLUMN `exitReason` varchar(40) NULL"],
+  },
 ];
 
 // ---------------------------------------------------------------------------
