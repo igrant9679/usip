@@ -175,6 +175,8 @@ describe("sequence analytics are grouped counts, no bodies (G58)", () => {
     const [one, two] = await sequencePerformance(LSI, {});
     expect(one).toEqual({
       sequenceId: 1, sequenceName: "One", status: "active", totalEnrolled: 3, active: 1, finished: 1, exited: 1, paused: 0,
+      // Booking stops are counted apart (@shared/sequenceBookingStop); none here.
+      stoppedOnBooking: 0,
       sent: 4, uniqueOpens: 3, uniqueClicks: 1, bounced: 1, totalOpens: 6, totalClicks: 1,
       openRate: 75, clickRate: 25, bounceRate: 25, exitRate: 33,
     });

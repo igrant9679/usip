@@ -15,7 +15,7 @@
 
 import { archivedWorkspaceIds } from "./_core/workspaceArchive";
 import { branchTargetIndex } from "@shared/sequenceBranch";
-import { conditionMet } from "./sequenceConditions";
+import { conditionMet, endIfBooked } from "./sequenceConditions";
 import { inSendWindow } from "./services/sendWindow";
 import { enrollmentRecipientZone, sequenceUsesRecipientTime } from "./services/recipientZone";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
@@ -449,6 +449,9 @@ const SETTLED_DRAFT_STATUSES = new Set(["sent", "rejected"]);
  *   • A WAIT COUNTS ONCE. The step before a wait used to schedule the wait's
  *     days, and the wait step then added them again: "day 1, wait 3, wait 4"
  *     sent on days 1, 7 and 15 (O2).
+ *   • BOOKING ENDS IT. Someone who has booked a meeting since they enrolled
+ *     is exited ("booked_meeting") before their next step, unless the
+ *     sequence switches that off (@shared/sequenceBookingStop).
  *   • PAUSED IS HELD. A paused or draft sequence's enrolments are not touched;
  *     they continue where they were when it is reactivated. Only archiving a
  *     sequence ends them (O1).
@@ -515,6 +518,17 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
         ? `c:${enrollment.contactId}`
         : enrollment.leadId ? `l:${enrollment.leadId}` : `p:${enrollment.prospectId}`;
       if (people.has(person)) continue; // still due — next tick
+
+      // ── Booked a meeting? They're done (@shared/sequenceBookingStop) ─────
+      // Asked before anything else this row could do: before it waits on a
+      // draft, a window or a cap, so a draft written before they booked is
+      // never the thing that goes after it (draftSend refuses an ended
+      // enrolment). Ending is not a step, so the person is not marked for
+      // this tick and their other enrolments are still looked at.
+      if (await endIfBooked(db, enrollment, seq.settings)) {
+        processed++;
+        continue;
+      }
 
       const hold = async (until: Date) => {
         await db.update(enrollments).set({ nextActionAt: until }).where(and(

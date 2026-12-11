@@ -30,7 +30,9 @@ export function SequenceReport({ sequenceId, accent }: { sequenceId: number; acc
     { label: "Open rate", value: rate(row?.openRate, sent), sub: row ? `${row.uniqueOpens} unique opens` : "" },
     { label: "Click rate", value: rate(row?.clickRate, sent), sub: row ? `${row.uniqueClicks} unique clicks` : "" },
     { label: "Bounce rate", value: rate(row?.bounceRate, sent), sub: row ? `${row.bounced} bounced` : "" },
-    { label: "Exit rate", value: rate(row?.exitRate, row?.totalEnrolled ?? 0), sub: row ? `${row.exited} of ${row.totalEnrolled} exited, all time` : "" },
+    // People stopped because they booked a meeting are the goal, not an exit
+    // (@shared/sequenceBookingStop): counted apart, and not in the rate.
+    { label: "Exit rate", value: rate(row?.exitRate, row?.totalEnrolled ?? 0), sub: row ? `${row.exited - (row.stoppedOnBooking ?? 0)} of ${row.totalEnrolled} exited, all time${row.stoppedOnBooking ? ` · ${row.stoppedOnBooking} stopped after booking a meeting` : ""}` : "" },
   ];
   const funnel = row ? [
     { label: "Sent", value: row.sent, pct: 100 },

@@ -122,10 +122,15 @@ export function branchTargetLabel(target: unknown, at: number, total: number): s
  * and the question (it is asked a minute after the email goes, before anyone
  * has opened it).
  */
-export function conditionWarnings(steps: readonly StepLike[], at: number): string[] {
+export function conditionWarnings(steps: readonly StepLike[], at: number, opts: { stopsOnBooking?: boolean } = {}): string[] {
   const s = steps[at];
   if (!s || s.type !== "condition") return [];
   const out: string[] = [];
+  // The sequence already ends for anyone who books, before this step can ask
+  // (@shared/sequenceBookingStop), so Yes is never reached.
+  if (s.check === "booked_meeting" && opts.stopsOnBooking) {
+    out.push(`This sequence already stops anyone who books a meeting, so nobody reaches Yes here. To send people who book down Yes, switch off "Stop a person when they book a meeting" in Settings.`);
+  }
   if (s.check === "opened" || s.check === "clicked") {
     const before = steps.slice(0, at).filter((x) => x?.enabled !== false);
     const lastEmail = before.map((x) => x?.type).lastIndexOf("email");

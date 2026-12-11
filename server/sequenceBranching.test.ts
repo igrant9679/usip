@@ -241,6 +241,10 @@ describe("the engine follows the answer", () => {
   // 0 email, 1 wait, 2 IF opened → 4 else next, 3 "No path", 4 "Yes path"
   const branching = (check = "opened", yes: unknown = 4, no: unknown = "next") => [email("First"), wait(3), cond(check, yes, no), email("No path"), email("Yes path")];
   const stepOf = (id: number) => row("enrollments", id).currentStep;
+  // A sequence stops anyone who books before any step can ask
+  // (@shared/sequenceBookingStop), so a booking question is only reached in
+  // one that switches that off.
+  const KEEP_BOOKED = { settings: { ...OPEN, stopOnBooking: false } };
 
   it("someone who opened the last email goes down Yes", async () => {
     seq(1, branching());
@@ -300,7 +304,7 @@ describe("the engine follows the answer", () => {
   });
 
   it("a meeting booked since they enrolled is Yes, by their record or their email", async () => {
-    seq(1, branching("booked_meeting", "end", "next"));
+    seq(1, branching("booked_meeting", "end", "next"), KEEP_BOOKED);
     enr(11, 1, { leadId: 201 }, { currentStep: 2 });
     enr(12, 1, { prospectId: 301 }, { currentStep: 2 });
     enr(13, 1, { contactId: 101 }, { currentStep: 2 });
@@ -314,7 +318,7 @@ describe("the engine follows the answer", () => {
   });
 
   it("matches a booking by the person's email address", async () => {
-    seq(1, branching("booked_meeting", "end", "next"));
+    seq(1, branching("booked_meeting", "end", "next"), KEEP_BOOKED);
     enr(12, 1, { prospectId: 301 }, { currentStep: 2 });
     meeting(1, { contactEmail: ANN, status: "completed" });
     await processEnrollments();
@@ -322,7 +326,7 @@ describe("the engine follows the answer", () => {
   });
 
   it("an old meeting, a proposed or cancelled one, or another workspace's is not a booking", async () => {
-    seq(1, branching("booked_meeting", "end", "next"));
+    seq(1, branching("booked_meeting", "end", "next"), KEEP_BOOKED);
     enr(11, 1, { leadId: 201 }, { currentStep: 2 });
     meeting(1, { relatedType: "lead", relatedId: 201, createdAt: new Date(now() - 30 * DAY), scheduledAt: new Date(now() - 29 * DAY) });
     meeting(2, { relatedType: "lead", relatedId: 201, status: "proposed" });
@@ -333,7 +337,7 @@ describe("the engine follows the answer", () => {
   });
 
   it("an older meeting still counts when it is set for after they enrolled", async () => {
-    seq(1, branching("booked_meeting", "end", "next"));
+    seq(1, branching("booked_meeting", "end", "next"), KEEP_BOOKED);
     enr(11, 1, { leadId: 201 }, { currentStep: 2 });
     meeting(1, { relatedType: "lead", relatedId: 201, createdAt: new Date(now() - 30 * DAY), scheduledAt: new Date(now() + 2 * DAY) });
     await processEnrollments();
@@ -416,7 +420,7 @@ describe("the step editor", () => {
 
   it("offers only later steps as targets, and shows the warnings", () => {
     expect(src).toContain(".filter(({ k }) => k > index + 1)");
-    expect(src).toContain("const warnings = conditionWarnings(allSteps, index);");
+    expect(src).toContain("const warnings = conditionWarnings(allSteps, index, { stopsOnBooking: bookingStops });");
     expect(src).toContain("allSteps={steps}");
     expect(src).toContain("index={i}");
   });

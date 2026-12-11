@@ -77,7 +77,7 @@ A name enters as a **Person** (Find → People). When it engages it becomes a **
 
 ## 5. Three things get called "sequences"
 
-- **Sequences** (Engage → Sequences): fixed multi-step flows; the same steps go to everyone you enroll; a reply pauses that person.
+- **Sequences** (Engage → Sequences): fixed multi-step flows; the same steps go to everyone you enroll; a reply pauses that person, and booking a meeting ends their sequence.
 - **Revenue Engine campaigns** (Engage → Campaigns): autonomous outbound that finds people, writes to each one from a dossier, sends, and works replies.
 - A campaign's **Sequences tab**: the written steps for that campaign's people.
 
@@ -222,7 +222,7 @@ One human can be in several campaigns; each membership is its own row pointing b
 
 **Meeting**: proposed (candidate times, nothing sent) → invited → scheduled → completed, no-show, cancelled or rescheduled. Source: manual, AI, campaign reply, inbound.
 
-**Sequence**: draft, active, paused, archived. **Enrollment**: active, paused, finished, exited; a reply pauses.
+**Sequence**: draft, active, paused, archived. **Enrollment**: active, paused, finished, exited; a reply pauses, and booking a meeting exits it ("Booked a meeting") unless the sequence switches that off.
 
 **Campaign**: draft → active → paused. Only active campaigns run; pausing also stops enrichment spend. A campaign can be **archived** (paused if it was active, out of the list, everything kept, Unarchive brings it back) and **cloned** into a new draft. The page has no button that marks a campaign completed: when every prospect has finished, the owner gets a notice and archives it. Autonomy: full, batch approval (default), review and release.
 

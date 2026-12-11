@@ -19,10 +19,17 @@ import { getDb } from "../db";
 import { dayRangeBounds } from "./calendarDeadline";
 import { genuineReplyScope } from "./replyScope";
 import { getWorkspaceTimezone } from "./workspaceTimezone";
+import { BOOKED_EXIT_REASON } from "@shared/sequenceBookingStop";
 
 export type SequencePerformance = {
   sequenceId: number; sequenceName: string; status: string;
   totalEnrolled: number; active: number; finished: number; exited: number; paused: number;
+  /**
+   * Of `exited`, the people the sequence stopped because they booked a
+   * meeting (@shared/sequenceBookingStop). Booking is what a sequence is for,
+   * so these are not counted in exitRate.
+   */
+  stoppedOnBooking: number;
   sent: number; uniqueOpens: number; uniqueClicks: number; bounced: number;
   totalOpens: number; totalClicks: number;
   openRate: number; clickRate: number; bounceRate: number; exitRate: number;
@@ -60,18 +67,20 @@ export async function sequencePerformance(
     countWhere(gt(emailDrafts.clickCount, 0)),
     db.select({ seq: emailDrafts.sequenceId, opens: sql<number>`sum(${emailDrafts.openCount})`, clicks: sql<number>`sum(${emailDrafts.clickCount})` })
       .from(emailDrafts).where(and(...drafts)).groupBy(emailDrafts.sequenceId),
-    db.select({ seq: enrollments.sequenceId, status: enrollments.status, n: sql<number>`count(*)` }).from(enrollments)
+    db.select({ seq: enrollments.sequenceId, status: enrollments.status, reason: enrollments.exitReason, n: sql<number>`count(*)` }).from(enrollments)
       .where(and(eq(enrollments.workspaceId, ws), inArray(enrollments.sequenceId, ids)))
-      .groupBy(enrollments.sequenceId, enrollments.status),
+      .groupBy(enrollments.sequenceId, enrollments.status, enrollments.exitReason),
   ]);
   const by = (rows: { seq: number | null; n: number }[]) => new Map(rows.map((r) => [r.seq, Number(r.n)]));
   const [sentBy, bouncedBy, openedBy, clickedBy] = [by(sent), by(bounced), by(opened), by(clicked)];
   const totalsBy = new Map(totals.map((r) => [r.seq, { opens: Number(r.opens ?? 0), clicks: Number(r.clicks ?? 0) }]));
   const enrBy = new Map<number, Record<string, number>>();
+  const bookedBy = new Map<number, number>();
   for (const r of enr) {
     const m = enrBy.get(r.seq) ?? {};
     m[String(r.status)] = (m[String(r.status)] ?? 0) + Number(r.n);
     enrBy.set(r.seq, m);
+    if (r.status === "exited" && r.reason === BOOKED_EXIT_REASON) bookedBy.set(r.seq, (bookedBy.get(r.seq) ?? 0) + Number(r.n));
   }
 
   return seqs.map((seq) => {
@@ -82,12 +91,13 @@ export async function sequencePerformance(
     const uniqueClicks = clickedBy.get(seq.id) ?? 0;
     const b = bouncedBy.get(seq.id) ?? 0;
     const exited = e.exited ?? 0;
+    const stoppedOnBooking = bookedBy.get(seq.id) ?? 0;
     return {
       sequenceId: seq.id, sequenceName: seq.name, status: seq.status,
-      totalEnrolled, active: e.active ?? 0, finished: e.finished ?? 0, exited, paused: e.paused ?? 0,
+      totalEnrolled, active: e.active ?? 0, finished: e.finished ?? 0, exited, paused: e.paused ?? 0, stoppedOnBooking,
       sent: s, uniqueOpens, uniqueClicks, bounced: b,
       totalOpens: totalsBy.get(seq.id)?.opens ?? 0, totalClicks: totalsBy.get(seq.id)?.clicks ?? 0,
-      openRate: pct(uniqueOpens, s), clickRate: pct(uniqueClicks, s), bounceRate: pct(b, s), exitRate: pct(exited, totalEnrolled),
+      openRate: pct(uniqueOpens, s), clickRate: pct(uniqueClicks, s), bounceRate: pct(b, s), exitRate: pct(exited - stoppedOnBooking, totalEnrolled),
     };
   });
 }

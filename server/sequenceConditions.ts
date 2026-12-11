@@ -16,9 +16,10 @@
  * be answered must not send someone down the Yes path.
  */
 import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
-import { contacts, emailDrafts, leads, meetings, prospects } from "../drizzle/schema";
+import { contacts, emailDrafts, enrollments, leads, meetings, prospects } from "../drizzle/schema";
 import type { getDb } from "./db";
 import { BOOKED_MEETING_STATUSES } from "@shared/meetingStatus";
+import { BOOKED_EXIT_REASON, stopsOnBooking } from "@shared/sequenceBookingStop";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -85,4 +86,30 @@ export async function conditionMet(db: Db, e: ConditionEnrollment, check: unknow
     return !!m;
   }
   return false;
+}
+
+/**
+ * Ends the enrolment, with the reason "booked_meeting", when its sequence
+ * stops people who book (@shared/sequenceBookingStop) and this person has
+ * booked since they enrolled. True when it ended them. Asked by the engine
+ * before each step and by the sender before a sequence draft goes, so a draft
+ * written before they booked is not the thing that reaches them after.
+ *
+ * The write names the row as it was read (still active, and on the same step
+ * when one is given), so a row someone else moved on is left alone.
+ */
+export async function endIfBooked(
+  db: Db,
+  e: ConditionEnrollment & { currentStep?: number },
+  sequenceSettings: unknown,
+): Promise<boolean> {
+  if (!stopsOnBooking(sequenceSettings)) return false;
+  if (!(await conditionMet(db, e, "booked_meeting"))) return false;
+  await db.update(enrollments).set({ status: "exited", exitReason: BOOKED_EXIT_REASON, resumeAt: null }).where(and(
+    eq(enrollments.id, e.id),
+    eq(enrollments.workspaceId, e.workspaceId),
+    eq(enrollments.status, "active"),
+    e.currentStep === undefined ? undefined : eq(enrollments.currentStep, e.currentStep),
+  ));
+  return true;
 }

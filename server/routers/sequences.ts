@@ -934,6 +934,8 @@ export const sequencesRouter = router({
       sendWindowEnd: z.string().regex(/^\d{2}:\d{2}$/).optional(),
       skipWeekends: z.boolean().optional(),
       replyDetection: z.boolean().optional(),
+      /** Stop a person when they book a meeting (@shared/sequenceBookingStop). On unless false. */
+      stopOnBooking: z.boolean().optional(),
       /**
        * Review or auto-send for this sequence (audit 2026-10-20, F22): null or
        * "workspace" follows the workspace switch; a threshold or unscored
