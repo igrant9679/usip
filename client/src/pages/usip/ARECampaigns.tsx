@@ -50,7 +50,7 @@ import { ROLE_RANK, rankOf } from "@shared/roleRank";
 import { APPROVE_THRESHOLD_START, approveThresholdSummary } from "@shared/areApproveThreshold";
 import { EMPLOYEE_BANDS, employeeRangeOf, personaToTargeting, wizardDefaults, type EmployeeBand } from "./areCampaignsModel";
 import { AreSubNav } from "@/components/usip/are/AreSubNav";
-import { areAutonomyLabel, areStatusLabel } from "@shared/areCampaignLabels";
+import { areAutonomyLabel, areStatusLabel, areCampaignIsCompleted, ARE_COMPLETED_HINT } from "@shared/areCampaignLabels";
 import { invalidateCampaignReads } from "@/lib/entityCache";
 import { pressable } from "@/lib/pressable";
 import { useIsMobile } from "@/hooks/useMobile";
@@ -65,7 +65,12 @@ const CHANNEL_LABEL: Record<(typeof WIZARD_CHANNELS)[number], string> = { email:
 
 const CAMPAIGN_PAGE = 50;
 
-/** The status filter on the list (layout step 5): are.campaigns.list takes one status. */
+/**
+ * The status filter on the list (layout step 5): are.campaigns.list takes one
+ * status. "Completed" lists campaigns whose every prospect has finished with
+ * no step waiting (@shared/areCampaignLabels areCampaignIsCompleted), whatever
+ * their status, since nothing sets the status itself.
+ */
 type CampaignStatusFilter = "" | "draft" | "active" | "paused" | "completed";
 const CAMPAIGN_STATUS_CHOICES = [["", "Any status"], ["active", "Active"], ["paused", "Paused"], ["draft", "Draft"], ["completed", "Completed"]] as const;
 
@@ -515,6 +520,10 @@ export default function ARECampaigns() {
                             <div className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: STATUS_COLOR[c.status] ?? "#94A3B8" }} />
                             <span className="font-medium text-foreground truncate max-w-[260px]" title={c.name}>{c.name}</span>
                             <Badge variant="outline" className="text-[10px]">{areStatusLabel(c.status)}</Badge>
+                            {/* Every prospect finished, nothing waiting: what the Completed filter lists (@shared/areCampaignLabels). */}
+                            {c.status !== "completed" && areCampaignIsCompleted(c) && (
+                              <Badge variant="outline" data-campaign-completed className="text-[10px]" style={{ borderColor: STATUS_COLOR.completed, color: STATUS_COLOR.completed }} title={ARE_COMPLETED_HINT}>Completed</Badge>
+                            )}
                             <Badge variant="secondary" className="text-[10px]">{areAutonomyLabel(c.autonomyMode)}</Badge>
                           </div>
                         </td>

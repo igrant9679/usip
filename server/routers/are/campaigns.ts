@@ -7,7 +7,7 @@
 import { forViewer, isPlatformOwner, sourceNamesFor } from "../../services/prospectPool";
 import { isProspectDatabase } from "@shared/prospectSources";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { areCampaigns, areEngineLogs, campaignRoutingSuggestions, personas, prospectIntelligence, prospectQueue, prospects, researchSectors, sequences, workspaceSettings } from "../../../drizzle/schema";
 
@@ -108,6 +108,25 @@ const POOL_HELD_MARKER = "email steps held and re-scheduled: ";
  */
 const DISCOVERY_SUMMARY_MARKER = "Discovery slice ";
 
+/**
+ * The list's status filter. "completed" is not a status anything sets: it is
+ * a campaign whose every prospect has finished with no step waiting (the
+ * engine's sequencesEndedNoticeAt stamp), or one set to "completed" by hand,
+ * never a draft. The same question as areCampaignIsCompleted
+ * (@shared/areCampaignLabels), which the badges ask. Before 2026-12-10 the
+ * Completed filter matched the status alone and so listed nothing.
+ */
+function statusIs(status: string | undefined) {
+  if (!status) return undefined;
+  if (status === "completed") {
+    return or(
+      eq(areCampaigns.status, "completed"),
+      and(ne(areCampaigns.status, "draft"), isNotNull(areCampaigns.sequencesEndedNoticeAt)),
+    );
+  }
+  return eq(areCampaigns.status, status as "draft" | "active" | "paused" | "completed");
+}
+
 export const campaignsRouter = router({
   /** A page of campaigns, newest first; `count` is how many there are (audit 2026-10-20, A62). */
   list: workspaceProcedure
@@ -121,10 +140,7 @@ export const campaignsRouter = router({
     .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const conditions = [eq(areCampaigns.workspaceId, ctx.workspace.id), archivedIs(input.archived)];
-      if (input.status) {
-        conditions.push(eq(areCampaigns.status, input.status as "draft" | "active" | "paused" | "completed"));
-      }
+      const conditions = [eq(areCampaigns.workspaceId, ctx.workspace.id), archivedIs(input.archived), statusIs(input.status)];
       return db
         .select()
         .from(areCampaigns)
@@ -140,10 +156,7 @@ export const campaignsRouter = router({
     .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const conditions = [eq(areCampaigns.workspaceId, ctx.workspace.id), archivedIs(input.archived)];
-      if (input.status) {
-        conditions.push(eq(areCampaigns.status, input.status as "draft" | "active" | "paused" | "completed"));
-      }
+      const conditions = [eq(areCampaigns.workspaceId, ctx.workspace.id), archivedIs(input.archived), statusIs(input.status)];
       const [row] = await db.select({ n: sql<number>`count(*)` }).from(areCampaigns).where(and(...conditions));
       return { total: Number(row?.n ?? 0) };
     }),

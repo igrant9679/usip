@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "campaigns-completed-filter", at: "2026-12-11T04:00:00Z",
+    title: "Completed campaigns are listed",
+    body: "On the Campaigns page, Status: Completed now lists every campaign whose prospects have all finished with no step waiting, and those campaigns carry a Completed badge. It used to show nothing.",
+    href: "/are/campaigns",
+  },
+  {
     id: "sequence-stops-on-booking", at: "2026-12-11T03:00:00Z",
     title: "Sequences stop when someone books",
     body: "Once a person books a meeting, their sequence stops before the next step, whatever step they're on, and a draft written before they booked isn't sent. The Contacts tab shows \"Booked a meeting\". Switch it off in a sequence's Settings if it's meant for people who have booked.",

@@ -79,7 +79,7 @@ import { campaignLaunchSearches } from "@shared/discoveryQueries";
 import { launcherBudgetLine } from "@shared/spendPreview";
 import { useSourceBudgets } from "@/components/usip/SpendPreview";
 import { PERSON_REJECT_PRESETS, isRejectionKind, rejectionKindLabel, type RejectionKind } from "@shared/rejectionKind";
-import { areAutonomyLabel, areStatusLabel } from "@shared/areCampaignLabels";
+import { ARE_COMPLETED_HINT, areAutonomyLabel, areCampaignIsCompleted, areStatusLabel } from "@shared/areCampaignLabels";
 import { StepFunnelSankey, type FunnelSelection } from "@/components/usip/are/StepFunnelSankey";
 import { OutreachExplainer } from "@/components/usip/OutreachExplainer";
 import {
@@ -2886,6 +2886,12 @@ function ARECampaignDetailPage() {
           style={{ backgroundColor: statusColor + "22", color: statusColor }}>
           {areStatusLabel(campaign.status)}
         </Badge>
+        {/* Every prospect finished, nothing waiting: listed under Completed (@shared/areCampaignLabels). */}
+        {campaign.status !== "completed" && areCampaignIsCompleted(campaign) && (
+          <Badge variant="outline" data-campaign-completed className="text-[10px] px-2 py-0.5 border-0" style={{ backgroundColor: "#60A5FA22", color: "#60A5FA" }} title={ARE_COMPLETED_HINT}>
+            Completed
+          </Badge>
+        )}
         {/* Sent today against the cap, and the send window (U11). */}
         {capAndWindow.data && (
           <span className="text-[11px] text-muted-foreground tabular-nums" title={`Steps sent today in ${capAndWindow.data.timezone}, against this campaign's daily cap`}>
