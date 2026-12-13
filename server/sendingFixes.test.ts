@@ -65,12 +65,14 @@ import { appRouter } from "./routers";
 import { registerEmailTrackingRoutes } from "./emailTracking";
 import { choosePoolAccount, sendCampaignEmailViaPool, sendSystemEmail } from "./emailDelivery";
 import { isMailboxResting, LOGIN_REST_MS, mailboxFaultOf, resetMailboxRests, SERVER_REST_MS } from "./services/mailboxHealth";
+import { mailboxForPerson } from "./services/mailboxChoice";
 import { proposalSender } from "./services/meetingProposalEmail";
 import { expiryCountdown, runProposalExpiryReminders } from "./services/proposalExpiryReminder";
 import { runSocialAutopilotInvitesForWorkspace } from "./services/socialAutopilot";
 import { notifyIfEnabled } from "./services/policyNotify";
 import { _clearWorkspaceTimezoneCache } from "./services/workspaceTimezone";
 import { AccountCreateInput } from "./routers/sendingAccounts";
+import { deliverEmailDraft } from "./routers/sequences";
 import { readableMentions } from "@shared/mentions";
 
 const WS = 2, OTHER = 4, ME = 1, PAL = 3;
@@ -206,6 +208,17 @@ describe("21: a mailbox that can't sign in can't hold up campaign email", () => 
     expect(isMailboxResting(row("sending_accounts", 5))).toBe(false);
   });
 
+  it("a sequence sending from a pool skips it too", async () => {
+    mailbox(5); mailbox(6);
+    rows("campaigns").push({ id: 1, workspaceId: WS, sequenceId: 9, status: "live", senderType: "pool", senderPoolId: 4, sendingAccountId: null });
+    rows("sender_pool_members").push({ id: 1, poolId: 4, accountId: 5, position: 0 }, { id: 2, poolId: 4, accountId: 6, position: 1 });
+    for (const id of [1, 2]) rows("email_drafts").push({ id, workspaceId: WS, sequenceId: 9, subject: "Hi", body: "Hello", toContactId: 8, toLeadId: null, toProspectId: null, toEmail: null, enrollmentId: null, status: "pending_review", createdByUserId: ME, sendingAccountId: null, sentAt: null, trackingToken: null });
+    h.refuses.box5 = badLogin();
+    await expect(deliverEmailDraft({ workspaceId: WS, userId: ME, draftId: 1 })).rejects.toThrow(/not accepted/);
+    await deliverEmailDraft({ workspaceId: WS, userId: ME, draftId: 2 });
+    expect(h.tried).toEqual(["box5", "box6"]);
+  });
+
   it("an email that may have gone is never sent again from another mailbox", async () => {
     mailbox(5); mailbox(6);
     h.refuses.box5 = smtpError({ code: "ETIMEDOUT", command: "DATA" }, "timed out");
@@ -256,6 +269,9 @@ describe("22: an email to a contact or a lead leaves from the right mailbox", ()
     mailbox(5); personal(6, PAL); personal(7, ME);
     const pick = async (userId: number | null) => (await proposalSender(WS, userId))?.id;
     expect([await pick(ME), await pick(PAL), await pick(null)]).toEqual([7, 6, 5]);
+    // What contact and lead emails ask.
+    const mine = async (userId: number) => (await mailboxForPerson(h.db, { workspaceId: WS, userId })).id;
+    expect([await mine(ME), await mine(PAL)]).toEqual([7, 6]);
     row("sending_accounts", 7).enabled = false;
     expect(await pick(ME)).toBe(5);
     row("sending_accounts", 7).enabled = true;
@@ -381,6 +397,19 @@ describe("13: a client is reminded before their proposal expires", () => {
     expect(await runProposalExpiryReminders()).toBe(0);
     expect(logged()).toEqual(["Expiry reminder may not have arrived"]);
     expect(h.tried).toHaveLength(1);
+  });
+
+  it("goes from the next mailbox when one can't sign in, but tries a refused address only once", async () => {
+    mailbox(5); mailbox(6);
+    h.refuses.box5 = badLogin();
+    proposal(1);
+    expect(await runProposalExpiryReminders()).toBe(1);
+    expect(h.mail.map((m) => m.user)).toEqual(["box6"]);
+    h.tried = [];
+    h.refuses = { box6: smtpError({ code: "EENVELOPE", command: "RCPT TO", responseCode: 550 }, "no such user") };
+    proposal(2);
+    expect(await runProposalExpiryReminders()).toBe(0);
+    expect(h.tried).toEqual(["box6"]);
   });
 
   it("not to someone on a stop list, and with no mailbox and no email settings it says so", async () => {
