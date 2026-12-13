@@ -514,11 +514,11 @@ export const proposalsRouter = router({
       const price = proposalPrice(budget);
       if (price !== null && Number(price) !== Number(current.budget ?? 0) && current.linkedOpportunityId
         && (await openLinkedDeal(db, ctx.workspace.id, current.linkedOpportunityId))) {
-        const mine = and(eq(opportunities.id, current.linkedOpportunityId), eq(opportunities.workspaceId, ctx.workspace.id));
         const [deal] = await db.select({ id: opportunities.id, name: opportunities.name, stage: opportunities.stage, value: opportunities.value })
-          .from(opportunities).where(mine).limit(1);
+          .from(opportunities).where(and(eq(opportunities.id, current.linkedOpportunityId), eq(opportunities.workspaceId, ctx.workspace.id))).limit(1);
         if (deal && Number(deal.value ?? 0) !== Number(price)) {
-          await db.update(opportunities).set({ value: price, updatedAt: new Date() }).where(mine);
+          await db.update(opportunities).set({ value: price, updatedAt: new Date() })
+            .where(and(eq(opportunities.id, current.linkedOpportunityId), eq(opportunities.workspaceId, ctx.workspace.id)));
           const { noteAmountChange } = await import("./pipelineAlerts");
           await noteAmountChange(db, ctx.workspace.id, deal, Number(deal.value ?? 0), Number(price));
           await recordAudit({
