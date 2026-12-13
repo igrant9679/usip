@@ -356,6 +356,8 @@ export function makeSqlFakeDb(opts: {
       $returningId() { return Promise.resolve(inserted.map((r) => ({ id: r.id }))); },
       // mysql2's own shape, [ResultSetHeader, FieldPacket[]] (audit N6).
       then(res: (v: unknown) => void) { res([{ affectedRows: inserted.length, insertId: inserted[0]?.id }, []]); },
+      // `.values(…).catch(() => {})`, as best-effort writes do: nothing here rejects.
+      catch() { return Promise.resolve([{ affectedRows: inserted.length, insertId: inserted[0]?.id }, []]); },
     };
     return chain;
   };

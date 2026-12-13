@@ -9,6 +9,7 @@
  * - See summary counts by reason
  * - Export the list, or import one, as CSV (audit 2026-10-20, F27)
  * - See which person an opt-out is about (F7)
+ * - See and take people off the do-not-contact list (sweep 2026-12-12)
  */
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
@@ -59,6 +60,8 @@ import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { pressable } from "@/lib/pressable";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DoNotContactList } from "@/components/usip/settings/DoNotContactList";
 
 const REASON_LABELS: Record<string, { label: string; color: string }> = {
   unsubscribe: { label: "Unsubscribed", color: "bg-yellow-500/15 text-yellow-700 border-yellow-300" },
@@ -170,8 +173,9 @@ export function EmailSuppressions() {
   const importLines = importText ? importText.split(/\r?\n/).filter((l) => l.trim()).length : 0;
 
   const removeMutation = trpc.emailSuppressions.remove.useMutation({
-    onSuccess: () => {
-      toast.success("Suppression removed — sending re-enabled for this address");
+    onSuccess: (r) => {
+      if (r.stillStopped) toast.info(`Removed. Still not emailed: ${r.stillStopped}.`);
+      else toast.success("Suppression removed — sending re-enabled for this address");
       setRemoveTarget(null);
       utils.emailSuppressions.list.invalidate();
       utils.emailSuppressions.summary.invalidate();
@@ -224,6 +228,15 @@ export function EmailSuppressions() {
           </Card>
         ))}
       </div>
+
+      {/* Two lists, both asked before every send; only the first used to show (sweep 2026-12-12). */}
+      <Tabs defaultValue="addresses">
+      <TabsList className="mb-4">
+        <TabsTrigger value="addresses">Email addresses</TabsTrigger>
+        <TabsTrigger value="do-not-contact">Do not contact{summary?.doNotContact ? ` (${summary.doNotContact})` : ""}</TabsTrigger>
+      </TabsList>
+      <TabsContent value="do-not-contact"><DoNotContactList /></TabsContent>
+      <TabsContent value="addresses">
 
       {/* Filters */}
       <div className="flex flex-wrap gap-3 mb-4">
@@ -339,6 +352,9 @@ export function EmailSuppressions() {
         </div>
       )}
 
+      </TabsContent>
+      </Tabs>
+
       {/* Add Suppression Dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="sm:max-w-md">
@@ -447,7 +463,7 @@ export function EmailSuppressions() {
             <DialogTitle>Remove Suppression?</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            This will re-enable sending to this address. Only do this if the contact has explicitly re-opted in.
+            This takes the address off this list. Only do this if the contact has explicitly re-opted in. If they are also on the Do not contact list, they stay blocked until you take them off that too.
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRemoveTarget(null)}>Cancel</Button>

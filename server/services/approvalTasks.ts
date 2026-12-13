@@ -27,6 +27,7 @@ import { sendWorkspaceEmail } from "../emailDelivery";
 import { textToHtml } from "../mergeVars";
 import { affectedRowsOf } from "../_core/claim";
 import { utcDayStart } from "@shared/timeWindows";
+import { describeSuppression, findSuppression, recordSuppressionTarget } from "./suppression";
 
 export type ApprovalTaskKind = "chat_follow_up" | "social_invite";
 export interface ApprovalTaskRow {
@@ -115,10 +116,11 @@ export async function sendChatFollowUpTask(workspaceId: number, taskId: number, 
   if (!to) return { ok: false, reason: "no_recipient" };
   // The SAME suppression gate the Auto branch applies — an approved click
   // must not out-rank an unsubscribe (audit 2026-09-20).
-  const { isEmailSuppressed } = await import("../routers/emailSuppressions");
-  if (await isEmailSuppressed(workspaceId, to)) {
+  // Both stop lists, as there (sweep 2026-12-12).
+  const stopped = await findSuppression(workspaceId, await recordSuppressionTarget(workspaceId, { relatedType: t.relatedType, relatedId: t.relatedId, email: to }), "email", { domain: false });
+  if (stopped) {
     await closeTask(workspaceId, taskId, "suppressed");
-    return { ok: false, reason: "recipient is on the suppression list" };
+    return { ok: false, reason: `not sent: this person's ${describeSuppression(stopped)}` };
   }
   // Claim before sending (at-most-once, same rule as the Auto branch).
   const claimed = await db.update(tasks).set({ status: "in_progress" } as never)
@@ -160,6 +162,13 @@ export async function sendSocialInviteTask(workspaceId: number, taskId: number, 
   const [dup] = await db.select({ id: unipileInvites.id }).from(unipileInvites)
     .where(and(eq(unipileInvites.workspaceId, workspaceId), eq(unipileInvites.recipientProviderId, slug))).limit(1);
   if (dup) { await closeTask(workspaceId, taskId, "already_invited"); return { ok: false, reason: "already_invited" }; }
+  // An approval must not out-rank an opt-out here either (sweep 2026-12-12):
+  // the task may have been drafted before the person said stop.
+  const stopped = await findSuppression(workspaceId, { ...(await recordSuppressionTarget(workspaceId, { relatedType: t.relatedType, relatedId: t.relatedId })), linkedinUrl: url }, "linkedin");
+  if (stopped) {
+    await closeTask(workspaceId, taskId, "suppressed");
+    return { ok: false, reason: `not sent: this person's ${describeSuppression(stopped)}` };
+  }
   const { checkLinkedInAction, recordLinkedInAction } = await import("./linkedin/activityGate");
   const gate = await checkLinkedInAction({ workspaceId, unipileAccountId: account.id, kind: "invite" });
   if (!gate.allowed) return { ok: false, reason: `held by LinkedIn limits: ${gate.message}` };

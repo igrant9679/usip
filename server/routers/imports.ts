@@ -171,7 +171,7 @@ export function assertRequiredFieldsMapped(
     message:
       `Required fields not mapped: ${missing.map((f) => f.label).join(", ")}. ` +
       (destination === "prospects"
-        ? `Prospects need a name and a company — the enrichment sweeper resolves the company to a domain before it can find an address.`
+        ? `People need a name and a company: without the company there is nothing to look an address up by.`
         : `A CRM contact needs a name, a company and an email address.`),
   });
 }

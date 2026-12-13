@@ -1865,7 +1865,7 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">Block invalid emails from sequences</div>
             <div className="text-xs text-muted-foreground mt-0.5">
-              When enabled, contacts with a Reoon verification status of <span className="font-mono text-rose-600">invalid</span> cannot be enrolled in any sequence. Contacts with <span className="font-mono text-yellow-600">risky</span> or <span className="font-mono text-yellow-600">accept_all</span> status are still allowed.
+              When enabled, people and contacts whose email was checked and came back <span className="font-mono text-rose-600">invalid</span> cannot be enrolled in any sequence, by hand or by a rule. Those with <span className="font-mono text-yellow-600">risky</span> or <span className="font-mono text-yellow-600">accept_all</span> status are still allowed.
             </div>
           </div>
           <label className="flex items-center gap-2 shrink-0 pt-0.5 cursor-pointer">

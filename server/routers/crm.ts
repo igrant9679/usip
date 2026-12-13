@@ -52,7 +52,8 @@ import { FORECAST_CATEGORIES } from "@shared/forecastCategory";
 import { activeOwnerOrNull } from "../_core/activeMembers";
 import { assertOwnerInWorkspace, assertRecordInWorkspace, assertRowInWorkspace } from "../services/foreignIds";
 import { closedStageKeys, defaultPipelineId, invalidateStageIndex, resolvedStageFor, stageIndexFor, stageResolver } from "../_core/stageSemantics";
-import { isSuppressed, makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
+import { makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
+import { describeSuppression, findSuppression, leadLinkedinUrl } from "../services/suppression";
 import { assertSendAllowed } from "../sendLimits";
 import {
   boardDealsWhere, changeOpportunityStage, moveDealsOffStage, moveDealsToPipeline, rekeyStageDeals, restampStageDeals,
@@ -896,6 +897,8 @@ export const contactsRouter = router({
           firstName: contacts.firstName,
           lastName: contacts.lastName,
           title: contacts.title,
+          linkedinUrl: contacts.linkedinUrl,
+          personProspectId: contacts.personProspectId,
           accountName: accounts.name,
         })
         .from(contacts)
@@ -976,13 +979,19 @@ export const contactsRouter = router({
           continue;
         }
         // Suppression check — skip silently with a clear reason in the
-        // result array. Recipients on the suppression list (unsubscribed,
-        // bounced, or admin-added) never receive outbound mail.
-        if (await isSuppressed(ctx.workspace.id, contact.email)) {
+        // result array. BOTH lists, by address, profile and person (sweep
+        // 2026-12-12). Not by company domain: a rep writing to a customer is
+        // not prospecting them, the same rule My Mailbox follows (O34).
+        const stopped = await findSuppression(
+          ctx.workspace.id,
+          { email: contact.email, linkedinUrl: contact.linkedinUrl, personId: contact.personProspectId },
+          "email", { domain: false },
+        );
+        if (stopped) {
           results.push({
             contactId: contact.id,
             status: "skipped",
-            reason: "Recipient is on the email suppression list (unsubscribed or bounced)",
+            reason: `Not sent: this person's ${describeSuppression(stopped)}`,
           });
           continue;
         }
@@ -1794,10 +1803,14 @@ export const leadsRouter = router({
       // Suppression check — refuse to send if lead.email is on the
       // workspace's suppression list. Surface a clear error rather than
       // silently dropping (the lead path sends to a single recipient).
-      if (await isSuppressed(ctx.workspace.id, lead.email)) {
+      // Both lists, by address and profile; not by company domain (O34).
+      const stopped = await findSuppression(
+        ctx.workspace.id, { email: lead.email, linkedinUrl: leadLinkedinUrl(lead.customFields) }, "email", { domain: false },
+      );
+      if (stopped) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: `${lead.email} has unsubscribed or is on the suppression list.`,
+          message: `Not sent: this person's ${describeSuppression(stopped)}.`,
         });
       }
 

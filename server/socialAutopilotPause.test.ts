@@ -5,13 +5,14 @@
  * other automated sender; a held opener becomes a task so the accept is kept.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { leads, tasks, unipileAccounts, unipileInvites, unipileMessages, workspaceSettings } from "../drizzle/schema";
+import { areSuppressionList, leads, tasks, unipileAccounts, unipileInvites, unipileMessages, workspaceSettings } from "../drizzle/schema";
 
 type Row = Record<string, any>;
 const state = {
   mode: "auto" as string,
   paused: false,
   inWindow: true,
+  stopList: [] as Row[],
   inserts: [] as { table: unknown; v: Row }[],
 };
 
@@ -25,6 +26,7 @@ const fakeDb: any = {
         if (table === unipileInvites) return cols && "n" in cols ? [{ n: 0 }] : [];
         if (table === leads) return [{ id: 77, firstName: "Dana", lastName: "Reyes", title: "VP Ops", company: "Acme", ownerUserId: 5721, customFields: { linkedinUrl: "https://www.linkedin.com/in/dana-reyes" } }];
         if (table === tasks) return [];
+        if (table === areSuppressionList) return state.stopList;
         return [];
       };
       const q: any = { where: () => q, orderBy: () => q, limit: () => Promise.resolve(rows()), then: (r: any, j: any) => Promise.resolve(rows()).then(r, j) };
@@ -65,6 +67,7 @@ beforeEach(() => {
   state.mode = "auto";
   state.paused = false;
   state.inWindow = true;
+  state.stopList = [];
   state.inserts = [];
   sendMessage.mockClear();
   sendLinkedInInvitation.mockClear();
@@ -106,6 +109,17 @@ describe("the hourly connection invites", () => {
     expect(await runSocialAutopilotInvitesForWorkspace(4)).toMatchObject({ sent: 1 });
     expect(sendLinkedInInvitation).toHaveBeenCalledTimes(1);
     expect(reactToPost).toHaveBeenCalledTimes(1);
+  });
+
+  it("skip someone on the do-not-contact list: no invite, no like, and no task to approve (sweep 2026-12-12)", async () => {
+    state.stopList = [{ email: null, linkedinUrl: "https://www.linkedin.com/in/dana-reyes", companyDomain: null, reason: "unsubscribe", prospectId: null }];
+    for (const mode of ["auto", "approval"]) {
+      state.mode = mode;
+      expect(await runSocialAutopilotInvitesForWorkspace(4)).toEqual({ sent: 0, tasked: 0, skipped: 1 });
+    }
+    expect(sendLinkedInInvitation).not.toHaveBeenCalled();
+    expect(reactToPost).not.toHaveBeenCalled();
+    expect(taskTitles()).toEqual([]);
   });
 
   it("send nothing while outbound is paused: no invite, no like, no task", async () => {

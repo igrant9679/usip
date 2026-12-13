@@ -14,7 +14,8 @@ import { emailSuppressions, areSuppressionList, contacts, prospects } from "../.
 import { getDb } from "../db";
 import { adminWsProcedure, workspaceProcedure } from "../_core/workspace";
 import { isSuppressed, normalizeSuppressionEmail } from "../unsubscribe";
-import { normaliseAreSuppression, suppressionPersonId } from "../services/suppression";
+import { describeSuppression, findSuppression, normaliseAreSuppression, suppressionPersonId } from "../services/suppression";
+import { recordAudit } from "../audit";
 import { parseCSVText } from "../services/csv";
 import { csvCell } from "@shared/csvCell";
 
@@ -236,12 +237,23 @@ export const emailSuppressionsRouter = {
       return { ok: true };
     }),
 
-  /** Remove a suppression by id */
+  /**
+   * Remove a suppression by id, and say whether anything else still stops the
+   * person. The page said "sending re-enabled" whatever was left: the same
+   * address can be here twice (unsubscribed AND bounced) and on the
+   * do-not-contact list, which campaigns and sequences also ask
+   * (sweep 2026-12-12). Those are left alone: each is removed on its own.
+   */
   remove: adminWsProcedure
     .input(z.object({ id: z.number().int() }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const [row] = await db
+        .select({ email: emailSuppressions.email, prospectId: emailSuppressions.prospectId })
+        .from(emailSuppressions)
+        .where(and(eq(emailSuppressions.id, input.id), eq(emailSuppressions.workspaceId, ctx.workspace.id)))
+        .limit(1);
       await db
         .delete(emailSuppressions)
         .where(
@@ -250,7 +262,61 @@ export const emailSuppressionsRouter = {
             eq(emailSuppressions.workspaceId, ctx.workspace.id)
           )
         );
-      return { ok: true };
+      const still = row ? await findSuppression(ctx.workspace.id, { email: row.email, personId: row.prospectId }, "email") : null;
+      return { ok: true, stillStopped: still ? describeSuppression(still) : null };
+    }),
+
+  /**
+   * The do-not-contact list (are_suppression_list): people who told a campaign
+   * or a LinkedIn message to stop, people opted out with no address on file,
+   * and whole companies. Every sender asks it, and no page showed it
+   * (sweep 2026-12-12). Newest first; `search` matches the address, profile or
+   * domain.
+   */
+  doNotContact: workspaceProcedure
+    .input(z.object({
+      limit: z.number().int().min(1).max(201).default(50),
+      offset: z.number().int().min(0).default(0),
+      search: z.string().trim().max(320).optional(),
+    }))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const q = input.search ? `%${escapeLike(input.search.toLowerCase())}%` : null;
+      const rows = await db.select().from(areSuppressionList)
+        .where(and(
+          eq(areSuppressionList.workspaceId, ctx.workspace.id),
+          q ? or(like(areSuppressionList.email, q), like(areSuppressionList.linkedinUrl, q), like(areSuppressionList.companyDomain, q)) : undefined,
+        ))
+        .orderBy(desc(areSuppressionList.addedAt), desc(areSuppressionList.id))
+        .limit(input.limit)
+        .offset(input.offset);
+      const personIds = Array.from(new Set(rows.map((r) => r.prospectId).filter((v): v is number => !!v)));
+      const people = personIds.length
+        ? await db.select({ id: prospects.id, firstName: prospects.firstName, lastName: prospects.lastName }).from(prospects)
+            .where(and(eq(prospects.workspaceId, ctx.workspace.id), inArray(prospects.id, personIds)))
+        : [];
+      const nameOf = new Map(people.map((p) => [p.id, [p.firstName, p.lastName].filter(Boolean).join(" ").trim() || null]));
+      return rows.map((r) => ({ ...r, personName: r.prospectId ? nameOf.get(r.prospectId) ?? null : null }));
+    }),
+
+  /** Take one entry off the do-not-contact list. Audited: it can let sends start again. */
+  removeDoNotContact: adminWsProcedure
+    .input(z.object({ id: z.number().int() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const mine = and(eq(areSuppressionList.id, input.id), eq(areSuppressionList.workspaceId, ctx.workspace.id));
+      const [row] = await db.select().from(areSuppressionList).where(mine).limit(1);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "That entry is no longer on the list." });
+      await db.delete(areSuppressionList).where(mine);
+      await recordAudit({
+        workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "delete",
+        entityType: "do_not_contact", entityId: row.id,
+        before: { email: row.email, linkedinUrl: row.linkedinUrl, companyDomain: row.companyDomain, reason: row.reason, prospectId: row.prospectId },
+      });
+      const still = await findSuppression(ctx.workspace.id, { email: row.email, linkedinUrl: row.linkedinUrl, companyDomain: row.companyDomain, personId: row.prospectId }, "email");
+      return { ok: true as const, stillStopped: still ? describeSuppression(still) : null };
     }),
 
   /** Summary counts by reason */
@@ -261,8 +327,11 @@ export const emailSuppressionsRouter = {
       .select()
       .from(emailSuppressions)
       .where(eq(emailSuppressions.workspaceId, ctx.workspace.id));
-    const counts = { unsubscribe: 0, bounce: 0, spam_complaint: 0, manual: 0, total: rows.length };
+    const counts = { unsubscribe: 0, bounce: 0, spam_complaint: 0, manual: 0, total: rows.length, doNotContact: 0 };
     for (const r of rows) counts[r.reason]++;
+    const dnc = await db.select({ id: areSuppressionList.id }).from(areSuppressionList)
+      .where(eq(areSuppressionList.workspaceId, ctx.workspace.id));
+    counts.doNotContact = dnc.length;
     return counts;
   }),
 

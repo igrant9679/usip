@@ -1129,6 +1129,16 @@ export async function autoEnrollByTriggers(event: AutoEnrollEvent): Promise<void
 
     if (existing.length > 0) continue; // already enrolled
 
+    // Opted out, or an address this workspace keeps out of sequences: the
+    // checks a rep's own enrolment makes (sweep 2026-12-12). A check that
+    // fails enrols no one: the trigger fires again on the next change.
+    const { automaticEnrolmentRefusal } = await import("./services/enrollmentGuard");
+    const refused = await automaticEnrolmentRefusal(db, workspaceId, { contactId, leadId }).catch((e) => `the check failed (${(e as Error)?.message ?? e})`);
+    if (refused) {
+      console.log(`[SequenceEngine] Not auto-enrolled ${contactId ? `contact:${contactId}` : `lead:${leadId}`} in sequence:${seq.id}: ${refused}`);
+      continue;
+    }
+
     // Auto-enroll
     await db.insert(enrollments).values({
       workspaceId,

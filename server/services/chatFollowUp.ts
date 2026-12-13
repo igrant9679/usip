@@ -32,7 +32,7 @@ import { buildBrandContext } from "./brandContext";
 import type { ResearchUse } from "./research/context";
 import { researchUseForRecipient } from "./research/recipient";
 import { scrubUnsupportedClaims, transcriptText, type ChatMessage } from "./chatAgent";
-import { isEmailSuppressed } from "../routers/emailSuppressions";
+import { findSuppression, recordSuppressionTarget } from "./suppression";
 import { sendWorkspaceEmail } from "../emailDelivery";
 import { resolveBookingUrl, textToHtml } from "../mergeVars";
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
@@ -53,6 +53,8 @@ export interface FollowUpCandidate {
   followUpAt: Date | string | null;
   updatedAt: Date | string;
   messageCount: number;
+  /** The lead this visitor became, when one was made. */
+  leadId?: number | null;
 }
 
 function ms(v: Date | string): number {
@@ -286,7 +288,9 @@ export async function runChatFollowUps(): Promise<FollowUpRunResult> {
       for (const s of due) {
         const email = String(s.visitorEmail);
         try {
-          if (await isEmailSuppressed(agent.workspaceId, email)) {
+          // Both stop lists (sweep 2026-12-12). They came to us, so their company's domain doesn't count.
+          const who = await recordSuppressionTarget(agent.workspaceId, { relatedType: s.leadId ? "lead" : null, relatedId: s.leadId ?? null, email });
+          if (await findSuppression(agent.workspaceId, who, "email", { domain: false })) {
             await db.update(chatSessions).set({ followUpAt: now } as never)
               .where(eq(chatSessions.id, s.id));
             out.suppressed += 1;
