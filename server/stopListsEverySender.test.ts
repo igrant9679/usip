@@ -48,6 +48,7 @@ import { sendProposalEmail } from "./services/meetingProposalEmail";
 import { previewMeetingCandidates } from "./services/meetingScheduler";
 import { writeFollowUpDraft } from "./services/followUpAutopilot";
 import { sendChatFollowUpTask, sendSocialInviteTask } from "./services/approvalTasks";
+import { runChatFollowUps } from "./services/chatFollowUp";
 import { handleNewRelation } from "./services/socialAutopilot";
 import { classifyAndHandleSocialMessage } from "./services/replyClassifier";
 import { automaticEnrolmentRefusal, isBadPeopleEmail } from "./services/enrollmentGuard";
@@ -126,6 +127,22 @@ describe("one-off emails ask both lists (item 1)", () => {
     expect(await chatTask()).toMatchObject({ ok: false, reason: expect.stringMatching(/^not sent: this person's/) });
     expect(h.sent).toEqual([]);
     expect(rows("tasks").find((t) => t.id === 40)).toMatchObject({ status: "done", disposition: "suppressed" });
+  });
+
+  it("the chat agent's own follow-up is not emailed, and the visitor isn't asked about again", async () => {
+    h.reply = JSON.stringify({ subject: "Still keen?", body: "Happy to help with the numbers you asked about." });
+    const left = new Date(Date.now() - 3 * 3_600_000);
+    const chat = { agentId: 6, workspaceId: WS, visitorEmail: "ann@acme.example", visitorName: "Ann", meetingId: null, status: "open", followUpAt: null, updatedAt: left, messageCount: 4, leadId: 70, messages: [{ role: "user", content: "What does it cost?" }, { role: "assistant", content: "It depends." }, { role: "user", content: "On what?" }, { role: "assistant", content: "Seats." }] };
+    rows("chat_agents").push({ id: 6, workspaceId: WS, status: "published", followUpMode: "auto", followUpDelayMin: 30, displayName: "Vee", persona: "", bookingUserId: 1, createdByUserId: 1 });
+    // The control: nobody stopped them, so it goes.
+    rows("chat_sessions").push({ id: 90, ...chat });
+    expect(await runChatFollowUps()).toMatchObject({ sent: 1, suppressed: 0 });
+    expect(h.sent).toHaveLength(1);
+    stopByProfile();
+    rows("chat_sessions").push({ id: 91, ...chat });
+    expect(await runChatFollowUps()).toMatchObject({ sent: 0, suppressed: 1 });
+    expect(h.sent).toHaveLength(1);
+    expect(rows("chat_sessions").find((s) => s.id === 91).followUpAt).toBeInstanceOf(Date);
   });
 
   it("a follow-up draft is not written", async () => {

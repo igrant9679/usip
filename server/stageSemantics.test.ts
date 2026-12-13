@@ -566,7 +566,7 @@ describe("every mutation that changes the answer drops the memo", () => {
 
 describe("the reports builder can ask the semantic question", () => {
   const server = read("server/routers/reports.ts");
-  const client = read("client/src/pages/usip/Reports.tsx");
+  const client = read("client/src/lib/reportFilters.ts");
 
   it("the filter op enum carries all three", () => {
     for (const op of ["is_won", "is_lost", "is_open"]) {
@@ -576,7 +576,7 @@ describe("the reports builder can ask the semantic question", () => {
 
   it("the client op list carries all three, so server and client cannot drift", () => {
     for (const op of ["is_won", "is_lost", "is_open"]) {
-      expect(client, `Reports.tsx OPS is missing ${op}`).toContain(`value: "${op}"`);
+      expect(client, `reportFilters.ts is missing ${op}`).toContain(`value: "${op}"`);
     }
   });
 

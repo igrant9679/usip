@@ -20,6 +20,32 @@ import { checkAndPromoteAbVariants } from "./routers/sequences";
 const MAX_PER_WORKSPACE = 50;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * The two checks every workspace gets each night, whoever has the AI pipeline
+ * on. They ran at the end of that batch, after its early return, so with the
+ * pipeline off everywhere no stuck-deal rule fired and no A/B winner was
+ * marked (sweep 2026-12-12). Each is its own try: one failing leaves the other.
+ */
+async function runNightlyChecks(): Promise<void> {
+  // Deals stuck in a stage: fire the deal_stuck workflow rules
+  try {
+    const agingResult = await checkDealAging();
+    console.log(`[NightlyBatch] Deal aging check: ${agingResult.rulesChecked} rules, ${agingResult.dealsMatched} deals matched, ${agingResult.actionsTriggered} actions triggered`);
+  } catch (agingErr) {
+    console.warn("[NightlyBatch] Deal aging check failed:", agingErr);
+  }
+
+  // Feature Batch I: Auto-promote A/B test winners when threshold is met
+  try {
+    const abResult = await checkAndPromoteAbVariants();
+    if (abResult.promoted > 0) {
+      console.log(`[NightlyBatch] A/B auto-promotion: ${abResult.promoted} variant(s) promoted to winner`);
+    }
+  } catch (abErr) {
+    console.warn("[NightlyBatch] A/B auto-promotion check failed:", abErr);
+  }
+}
+
 export async function runNightlyBatch(): Promise<{
   workspacesProcessed: number;
   totalTriggered: number;
@@ -27,6 +53,8 @@ export async function runNightlyBatch(): Promise<{
 }> {
   const db = await getDb();
   if (!db) return { workspacesProcessed: 0, totalTriggered: 0, totalSkipped: 0 };
+
+  await runNightlyChecks();
 
   console.log("[NightlyBatch] Starting nightly AI pipeline batch...");
 
@@ -151,24 +179,6 @@ export async function runNightlyBatch(): Promise<{
     `[NightlyBatch] Done. Workspaces: ${summary.workspacesProcessed}, ` +
       `Triggered: ${totalTriggered}, Skipped: ${totalSkipped}, Errors: ${totalErrors}`,
   );
-
-  // Feature Batch G: Check for deals stuck in a stage and fire deal_stuck workflow rules
-  try {
-    const agingResult = await checkDealAging();
-    console.log(`[NightlyBatch] Deal aging check: ${agingResult.rulesChecked} rules, ${agingResult.dealsMatched} deals matched, ${agingResult.actionsTriggered} actions triggered`);
-  } catch (agingErr) {
-    console.warn("[NightlyBatch] Deal aging check failed:", agingErr);
-  }
-
-  // Feature Batch I: Auto-promote A/B test winners when threshold is met
-  try {
-    const abResult = await checkAndPromoteAbVariants();
-    if (abResult.promoted > 0) {
-      console.log(`[NightlyBatch] A/B auto-promotion: ${abResult.promoted} variant(s) promoted to winner`);
-    }
-  } catch (abErr) {
-    console.warn("[NightlyBatch] A/B auto-promotion check failed:", abErr);
-  }
 
   // Feature 54: Notify the workspace owner with a batch summary
   try {

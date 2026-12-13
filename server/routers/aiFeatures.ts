@@ -48,6 +48,7 @@ import { invokeLLM, contentText } from "../_core/llm";
 import { router } from "../_core/trpc";
 import { adminWsProcedure, repProcedure, workspaceProcedure } from "../_core/workspace";
 import { CHURN_ESTIMATE_PREFIX } from "@shared/customerHealth";
+import { npsOf } from "@shared/nps";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -98,7 +99,7 @@ Health score: ${cust.healthScore}/100 (${cust.healthTier})
 Usage score: ${cust.usageScore}/100
 Engagement score: ${cust.engagementScore}/100
 Support score: ${cust.supportScore}/100
-NPS score: ${cust.npsScore} (-100 to +100)
+NPS score: ${npsOf(cust) == null ? "never surveyed" : `${npsOf(cust)} (-100 to +100)`}
 Renewal stage: ${renewalStage}
 Days to renewal: ${daysToRenewal !== null ? daysToRenewal : "unknown"}
 Tier: ${cust.tier}
@@ -158,7 +159,7 @@ churnRiskScore: 0=no risk, 100=certain churn. Be calibrated — a healthy custom
         const daysToRenewal = daysUntilContractEnd(cust.contractEnd);
         const renewalStage = renewalStageFor({ current: cust.renewalStage, contractEnd: cust.contractEnd });
         const prompt = `Customer success AI. Churn risk JSON only.
-Customer: ${acct?.name ?? "Unknown"}, ARR $${Number(cust.arr ?? 0).toLocaleString()}, health ${cust.healthScore}/100 (${cust.healthTier}), NPS ${cust.npsScore}, renewal stage ${renewalStage}, days to renewal ${daysToRenewal ?? "unknown"}.
+Customer: ${acct?.name ?? "Unknown"}, ARR $${Number(cust.arr ?? 0).toLocaleString()}, health ${cust.healthScore}/100 (${cust.healthTier}), NPS ${npsOf(cust) ?? "never surveyed"}, renewal stage ${renewalStage}, days to renewal ${daysToRenewal ?? "unknown"}.
 Return: { "churnRiskScore": <0-100>, "rationale": "<one sentence>" }`;
         const res = await invokeLLM({ task: "scoring", messages: [{ role: "user", content: prompt }], response_format: { type: "json_object" }, max_tokens: 100 });
         const parsed = JSON.parse(contentText(res.choices?.[0]?.message?.content) || "{}");

@@ -204,6 +204,13 @@ const SURFACES: Array<{
     gate: /const territoryOwner = await activeOwnerOrNull\(ws, territory\?\.ownerUserId\);/,
   },
   {
+    what: "a company created by an import, discovery or a form is not routed to a departed rep",
+    file: "server/services/companyRouting.ts",
+    start: "const hit = await applyTerritoryRules(db, workspaceId,",
+    end: "} catch (e) {",
+    gate: /const owner = await activeOwnerOrNull\(workspaceId, hit\.ownerUserId\);\s*return \{[^;]*\.\.\.\(owner \? \{ ownerUserId: owner \} : \{\}\) \};/,
+  },
+  {
     what: "the stuck-deal digest is mailed to a member who is still here",
     file: "server/routers/pipelineAlerts.ts",
     start: "sendDigest: workspaceProcedure",

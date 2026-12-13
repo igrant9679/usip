@@ -160,7 +160,6 @@ export default function CustomFields() {
                         <code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono text-muted-foreground">{def.fieldKey}</code>
                         <Badge variant="outline" className="text-xs capitalize">{def.fieldType}</Badge>
                         {def.required && <Badge className="text-xs bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300 border-0">Required</Badge>}
-                        {def.showInList && <Badge variant="secondary" className="text-xs">In list</Badge>}
                       </div>
                       {def.options && def.options.length > 0 && (
                         <div className="flex gap-1 mt-1 flex-wrap">
@@ -254,10 +253,6 @@ export default function CustomFields() {
                 <div className="flex items-center gap-2">
                   <Switch checked={form.required} onCheckedChange={(v) => setForm((f) => ({ ...f, required: v }))} id="req" />
                   <Label htmlFor="req" className="cursor-pointer">Required</Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Switch checked={form.showInList} onCheckedChange={(v) => setForm((f) => ({ ...f, showInList: v }))} id="sil" />
-                  <Label htmlFor="sil" className="cursor-pointer">Show in list view</Label>
                 </div>
               </div>
               <div className="space-y-1.5">

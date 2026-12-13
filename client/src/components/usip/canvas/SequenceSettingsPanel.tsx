@@ -2,7 +2,7 @@
  * SequenceSettingsPanel — slide-in right panel for editing sequence-level config:
  * - Sequence name and description
  * - What stops a person (said, not toggled: see "What stops someone" below)
- * - Sending settings (timezone, send window, skip weekends, reply detection, max steps)
+ * - Sending settings (timezone, send window, skip weekends, reply detection)
  */
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,6 @@ export interface SequenceSettings {
   sendWindowEnd?: string;
   skipWeekends?: boolean;
   replyDetection?: boolean;
-  maxSteps?: number;
 }
 
 interface Props {
@@ -198,16 +197,6 @@ export function SequenceSettingsPanel({ open, readOnly, name, description, setti
               onCheckedChange={(v) => patchSettings({ replyDetection: v })}
             />
           </div>
-          <Field label="Max steps per contact">
-            <Input
-              type="number"
-              min={1}
-              max={50}
-              value={draftSettings.maxSteps ?? 10}
-              disabled={readOnly}
-              onChange={(e) => patchSettings({ maxSteps: Number(e.target.value) })}
-            />
-          </Field>
         </Section>
       </div>
 

@@ -65,6 +65,7 @@
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { getDb } from "../db";
 import { safeFetch } from "./scraper/ssrfGuard";
+import { customWebhookBody } from "./webhookBody";
 import { safeWebhookHeaders } from "./webhookHeaders";
 import { archivedWorkspaceIds, isWorkspaceArchived } from "../_core/workspaceArchive";
 import { notifyIfEnabled } from "./policyNotify";
@@ -190,8 +191,8 @@ async function runAction(
       case "webhook": {
         const url = p.url;
         if (!url) return "webhook: no url";
-        const body = p.body ? JSON.stringify(p.body)
-          : JSON.stringify({ event: "workflow_fired", ruleId: rule.id, ruleName: rule.name, payload: ctx.payload, firedAt: new Date().toISOString() });
+        const body = customWebhookBody(p.body)
+          ?? JSON.stringify({ event: "workflow_fired", ruleId: rule.id, ruleName: rule.name, payload: ctx.payload, firedAt: new Date().toISOString() });
         // Through the SSRF guard (audit 2026-10-20): the URL is whatever a
         // member typed into the rule, and a plain fetch would POST to cloud
         // metadata or the private network.

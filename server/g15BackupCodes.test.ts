@@ -57,7 +57,10 @@ beforeAll(async () => {
   await new Promise((r) => server.once("listening", r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
-afterAll(() => { server?.close(); });
+// The clock stands still, mid-step. A test that uses the code before this one
+// failed whenever a 30-second step ended between making it and checking it.
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: Math.floor(Date.now() / 30_000) * 30_000 + 5_000 }); });
+afterAll(() => { vi.useRealTimers(); server?.close(); });
 
 async function login(body: Record<string, unknown>) {
   const res = await fetch(`${base}/api/auth/password-login`, {

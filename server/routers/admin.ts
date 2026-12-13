@@ -898,7 +898,7 @@ export const teamRouter = router({
 <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px">
   <h2 style="margin-bottom:8px">You're invited!</h2>
   <p>Hi ${recipientName},</p>
-  <p><strong>${escapeHtml(ctx.workspace.name)}</strong> has invited you to join their workspace on USIP as a <strong>${input.role}</strong>.</p>
+  <p><strong>${escapeHtml(ctx.workspace.name)}</strong> has invited you to join their workspace on Velocity as a <strong>${input.role}</strong>.</p>
   <p style="margin:24px 0">
     <a href="${inviteUrl}" style="background:#2563eb;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600">Accept invitation</a>
   </p>
@@ -1594,7 +1594,7 @@ export const teamRouter = router({
 <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px">
   <h2 style="margin-bottom:8px">Invitation reminder</h2>
   <p>Hi ${recipientName},</p>
-  <p>This is a reminder that you have been invited to join <strong>${escapeHtml(ctx.workspace.name)}</strong> on USIP as a <strong>${row.role}</strong>.</p>
+  <p>This is a reminder that you have been invited to join <strong>${escapeHtml(ctx.workspace.name)}</strong> on Velocity as a <strong>${row.role}</strong>.</p>
   <p style="margin:24px 0">
     <a href="${resendUrl}" style="background:#2563eb;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600">Accept invitation</a>
   </p>

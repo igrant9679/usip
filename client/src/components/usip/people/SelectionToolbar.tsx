@@ -41,12 +41,11 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
-  X, Mail, Send, Workflow as WorkflowIcon, ListPlus, Download, Sparkles,
+  X, Mail, Send, ListPlus, Download, Sparkles,
   MoreHorizontal, Search, ChevronDown, Plus, Loader2, Activity, ListChecks,
   CheckSquare, UserX, Trash2, PhoneCall, ShieldCheck,
 } from "lucide-react";
 import { ResearchAiMenu } from "./ResearchAiMenu";
-import { WorkflowSelectionMenu } from "./CreateWorkflowMenu";
 import { useEnrichJob } from "./LinkedInEnrichment";
 import { confirmAction } from "@/components/usip/Common";
 import { confirmPaidLookup, useSourceBudgets } from "@/components/usip/SpendPreview";
@@ -174,14 +173,6 @@ export function SelectionToolbar({
       <CreateTasksMenu selectedIds={selectedIds} matching={matching} />
 
       <QueueAiCallMenu selectedIds={idsReady && actIds.length <= 200 ? actIds : []} tooMany={!!matching && n > 200} />
-
-      <WorkflowSelectionMenu
-        trigger={
-          <Button variant="ghost" size="sm" className="gap-1.5">
-            <WorkflowIcon className="size-4" /> Workflow <ChevronDown className="size-3 opacity-60" />
-          </Button>
-        }
-      />
 
       <AddToListMenu selectedIds={selectedIds} matching={matching} />
 
@@ -420,7 +411,12 @@ const LIST_TABS = [
 
 /** Exported so the People table's row Actions can reuse it with a compact
  *  trigger (single-prospect add) — same backend, same popover. */
-export function AddToListMenu({ selectedIds, trigger, matching }: { selectedIds: number[]; trigger?: ReactNode; matching?: MatchingSelection }) {
+export function AddToListMenu({ selectedIds, trigger, matching, of = "people" }: {
+  selectedIds: number[]; trigger?: ReactNode; matching?: MatchingSelection;
+  /** A Companies list takes companies (sweep 2026-12-12): the ids are company ids. */
+  of?: "people" | "companies";
+}) {
+  const recordType = of === "companies" ? "account" as const : "prospect" as const;
   const { user } = useAuth();
   const count = matching ? matching.total : selectedIds.length;
   // All matching: added on the server by the filter, as a job (F30).
@@ -447,14 +443,14 @@ export function AddToListMenu({ selectedIds, trigger, matching }: { selectedIds:
 
   const listsQ = trpc.recordLists.list.useQuery(undefined, { enabled: open });
   const lists = useMemo(() => {
-    const all = ((listsQ.data ?? []) as any[]).filter((l) => l.entityType !== "companies");
+    const all = ((listsQ.data ?? []) as any[]).filter((l) => (l.entityType === "companies") === (of === "companies"));
     return all.filter((l) => {
       if (q && !String(l.name).toLowerCase().includes(q.toLowerCase())) return false;
       if (tab === "my") return l.createdByUserId === user?.id;
       if (tab === "team") return l.createdByUserId !== user?.id;
       return true;
     });
-  }, [listsQ.data, q, tab, user?.id]);
+  }, [listsQ.data, q, tab, user?.id, of]);
 
   const addMembers = trpc.recordLists.addMembers.useMutation({
     onSuccess: (r: any) => {
@@ -472,7 +468,7 @@ export function AddToListMenu({ selectedIds, trigger, matching }: { selectedIds:
   const doAdd = () => {
     if (picked == null) return;
     if (matching) { addMatching(picked, lists.find((l) => l.id === picked)?.name ?? "the list"); return; }
-    addMembers.mutate({ listId: picked, recordType: "prospect", recordIds: selectedIds });
+    addMembers.mutate({ listId: picked, recordType, recordIds: selectedIds });
   };
   const startNaming = () => { setNewName(q.trim()); setNaming(true); };
   // Create the named list and add the selection to it in one step.
@@ -480,12 +476,12 @@ export function AddToListMenu({ selectedIds, trigger, matching }: { selectedIds:
     const name = newName.trim();
     if (!name) return;
     try {
-      const r = await createList.mutateAsync({ name, entityType: "people" });
+      const r = await createList.mutateAsync({ name, entityType: of });
       if (matching) {
         invalidateListReads(utils);
         addMatching(r.id, name);
       } else {
-        await addMembers.mutateAsync({ listId: r.id, recordType: "prospect", recordIds: selectedIds });
+        await addMembers.mutateAsync({ listId: r.id, recordType, recordIds: selectedIds });
       }
       setNaming(false);
       setNewName("");

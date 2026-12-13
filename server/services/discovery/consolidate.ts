@@ -42,6 +42,7 @@ import { COUNTRY_CODES, regionCountry } from "../prospectSources/bridge";
 import { extractLinkedInIdentifier } from "../linkedinLookup";
 import { describeSuppression, findSuppression } from "../suppression";
 import { getDb } from "../../db";
+import { routeNewCompany } from "../companyRouting";
 import {
   accounts,
   discoveryLogs,
@@ -344,6 +345,7 @@ export async function persistCompanies(
     if (hit) { accountsMatched++; continue; }
     await db.insert(accounts).values({
       workspaceId, name: name.slice(0, 200), domain: domain ?? undefined, ...normalizedAccountFields(name, domain),
+      ...(await routeNewCompany(db, workspaceId, { name, region: r.location })),
     } as never);
     accountsCreated++;
   }

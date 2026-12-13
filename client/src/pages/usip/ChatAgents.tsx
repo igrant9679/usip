@@ -9,7 +9,7 @@
  * The mode selector here is the real control; the Autonomy Control Center's
  * single "Inbound Chat" row is a bulk shortcut over the same field.
  */
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -76,8 +76,20 @@ export default function ChatAgents() {
   const [copied, setCopied] = useState<"url" | "embed" | null>(null);
   const [openSession, setOpenSession] = useState<number | null>(null);
 
+  /**
+   * Boxes typed into and not saved yet. A switch saves itself and reads the
+   * agent back, and that used to replace the whole form, so flipping one threw
+   * away the typing beside it (sweep 2026-12-12). A read-back now leaves these.
+   */
+  const typed = useRef(new Set<string>());
   useEffect(() => {
-    if (detail.data) setForm({ ...detail.data, qualifyingQuestions: detail.data.qualifyingQuestions ?? [] });
+    if (!detail.data) return;
+    const fresh: any = { ...detail.data, qualifyingQuestions: detail.data.qualifyingQuestions ?? [] };
+    setForm((f: any) => {
+      if (f?.id !== fresh.id) { typed.current.clear(); return fresh; }
+      for (const k of Array.from(typed.current)) fresh[k] = f[k];
+      return fresh;
+    });
   }, [detail.data]);
 
   /**
@@ -90,6 +102,11 @@ export default function ChatAgents() {
   const deepQ = trpc.chatAgents.sessionByToken.useQuery(
     { token: deepToken },
     { enabled: isAdmin && !!deepToken, retry: false },
+  );
+  // A rep opens only the conversation they were handed, and only to read.
+  const handedQ = trpc.chatAgents.handedTranscript.useQuery(
+    { token: deepToken },
+    { enabled: !isAdmin && !!deepToken, retry: false },
   );
   useEffect(() => {
     if (!deepQ.data) return;
@@ -105,7 +122,7 @@ export default function ChatAgents() {
   const embedCode = form?.slug
     ? `<script src="${window.location.origin}/v/chat.js" data-agent="${form.slug}" async></script>`
     : "";
-  const patch = (k: string, v: any) => setForm((f: any) => ({ ...f, [k]: v }));
+  const patch = (k: string, v: any) => { typed.current.add(k); setForm((f: any) => ({ ...f, [k]: v })); };
 
   const copy = (text: string, which: "url" | "embed") => {
     navigator.clipboard?.writeText(text);
@@ -115,6 +132,9 @@ export default function ChatAgents() {
 
   const save = () => {
     if (!form) return;
+    // Sent now; a failed save marks them unsaved again.
+    const sent = Array.from(typed.current);
+    typed.current.clear();
     update.mutate({
       id: form.id,
       name: form.name, displayName: form.displayName, greeting: form.greeting,
@@ -123,14 +143,50 @@ export default function ChatAgents() {
       qualifyThreshold: form.qualifyThreshold,
       autoCreateLead: form.autoCreateLead, autoRoute: form.autoRoute,
       autoEnrollSequenceId: form.autoEnrollSequenceId ?? null,
-    } as any);
+    } as any, { onError: () => { for (const k of sent) typed.current.add(k); } });
   };
 
   /** Mode and publish state are one-click toggles — save immediately. */
   const setField = (k: string, v: any) => {
-    patch(k, v);
+    typed.current.delete(k);
+    setForm((f: any) => ({ ...f, [k]: v }));
     if (form?.id) update.mutate({ id: form.id, [k]: v } as any);
   };
+
+  if (!isAdmin && deepToken) {
+    const chat = handedQ.data;
+    return (
+      <Shell title="Website chat">
+        <div className="mx-auto max-w-2xl p-4 md:p-6 space-y-4">
+          {handedQ.isLoading ? (
+            <p className="text-sm text-muted-foreground">Loading the conversation…</p>
+          ) : !chat ? (
+            <p className="text-sm text-muted-foreground">{handedQ.error?.message ?? "Couldn't open this conversation."}</p>
+          ) : (
+            <>
+              <div>
+                <h1 className="text-lg font-semibold">{chat.visitorName || chat.visitorEmail || "Anonymous visitor"}</h1>
+                <p className="text-sm text-muted-foreground">
+                  {[chat.visitorCompany, chat.visitorEmail, chat.visitorPhone].filter(Boolean).join(" · ") || "No contact details given"}
+                </p>
+                {chat.summary && <p className="mt-2 text-sm">{chat.summary}</p>}
+              </div>
+              <div className="rounded-lg border bg-card p-3 space-y-1.5">
+                {chat.messages.length === 0 && <p className="text-xs text-muted-foreground">Nothing was said.</p>}
+                {chat.messages.map((m, i) => (
+                  <div key={i} className="text-sm">
+                    <span className="font-medium">{m.role === "visitor" ? "Visitor" : chat.agentName}:</span>{" "}
+                    <span className="text-muted-foreground">{m.role === "visitor" ? m.text : renderChatInline(m.text)}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">This is a record of the chat. To reply, email or call them.</p>
+            </>
+          )}
+        </div>
+      </Shell>
+    );
+  }
 
   if (!isAdmin) {
     return (

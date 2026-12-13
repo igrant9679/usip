@@ -16,6 +16,7 @@ import { canonicalizeCompanyDisplayName, cleanPlaceholder, normalizeJobTitle } f
 import { stripNameCredentials } from "../services/enrichment/personName";
 import { buildCompanyCanonicalizer } from "../services/enrichment/companyCanonical";
 import { normalizedAccountFields } from "../services/company/normalize";
+import { routeNewCompany } from "../services/companyRouting";
 import { describeWriteError } from "../services/dbWriteError";
 import { assertOwnerInWorkspace } from "../services/foreignIds";
 import { normalizeLinkedinUrl } from "../services/suppression";
@@ -978,6 +979,8 @@ export const importsRouter = router({
           // are the two fields `contacts` has no column for.
           const region = [sample.mapped.state?.trim(), sample.mapped.country?.trim()]
             .filter(Boolean).join(", ").slice(0, 80) || null;
+          const companyIndustry = sample.mapped.industry?.trim()?.slice(0, 80) || null;
+          const routed = await routeNewCompany(db, wsId, { name, industry: companyIndustry, region });
           toCreate.push({
             key,
             values: {
@@ -987,9 +990,12 @@ export const importsRouter = router({
               // Identity-index columns (roadmap P1.4): without these the
               // matcher and the duplicate report can never see this row.
               ...normalizedAccountFields(name, domain),
-              industry: sample.mapped.industry?.trim()?.slice(0, 80) || null,
+              industry: companyIndustry,
               region,
-              ownerUserId: input.postImportActions?.ownerUserId ?? userId,
+              // A territory rule's rep, then whoever is importing; an owner
+              // picked on the import itself beats both.
+              ...routed,
+              ownerUserId: input.postImportActions?.ownerUserId ?? routed.ownerUserId ?? userId,
             },
           });
         }

@@ -8,6 +8,7 @@
  * list the engine runs (services/workflowEngine.ts runAction) and says, per
  * action, what it would do or why it couldn't, and touches nothing.
  */
+import { customWebhookBody } from "./webhookBody";
 
 type Action = { type?: string; params?: Record<string, any> };
 
@@ -37,7 +38,7 @@ export function describeRuleActions(
         const host = hostOf(p.url);
         if (!p.url) problems.push("webhook: no URL set");
         else if (!host) problems.push(`webhook: "${String(p.url).slice(0, 120)}" is not an http(s) URL`);
-        else plan.push(`Would POST the event to ${host}`);
+        else plan.push(customWebhookBody(p.body) ? `Would POST the rule's own JSON to ${host}` : `Would POST the event to ${host}`);
         break;
       }
       case "post_slack":

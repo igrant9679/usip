@@ -146,6 +146,12 @@ export function makeSqlFakeDb(opts: {
       const p = params[pi.i++];
       return v != null && String(v).toLowerCase() !== String(p);
     }
+    // lower(col) [not] regexp ?: NULL matches neither, as in MySQL.
+    if ((m = clause.match(new RegExp(`^lower\\(${REF}\\) (not )?regexp \\?$`, "i")))) {
+      const v = lookup(ctx, m[1]);
+      const p = params[pi.i++];
+      return v != null && new RegExp(String(p)).test(String(v).toLowerCase()) !== !!m[2];
+    }
     if ((m = clause.match(new RegExp(`^${REF} <> \\?$`)))) return !same(lookup(ctx, m[1]), params[pi.i++]);
     if ((m = clause.match(new RegExp(`^${REF} = ${REF}$`)))) return same(lookup(ctx, m[1]), lookup(ctx, m[2]));
     if ((m = clause.match(new RegExp(`^${REF} < \\?$`)))) return cmp(lookup(ctx, m[1]), params[pi.i++]) < 0;

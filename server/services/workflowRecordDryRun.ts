@@ -19,6 +19,7 @@ import { isOutboundPaused } from "./outboundPause";
 import { hostOf } from "./workflowDryRun";
 import { stageResolver } from "../_core/stageSemantics";
 import { UPDATE_FIELD_ALLOWED, dryRunRecordTypesFor, payloadField, type DryRunRecordType } from "@shared/workflowTriggers";
+import { customWebhookBody } from "./webhookBody";
 import type { getDb } from "../db";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -255,7 +256,7 @@ export async function dryRunRuleAgainstRecord(
       }
       case "webhook": {
         const host = hostOf(p.url);
-        steps.push(host ? { action: type, ok: true, text: `Would POST this payload to ${host}.` } : { action: type, ok: false, text: p.url ? "The webhook URL is not an http(s) URL." : "No webhook URL is set." });
+        steps.push(host ? { action: type, ok: true, text: customWebhookBody(p.body) ? `Would POST the rule's own JSON to ${host}.` : `Would POST this payload to ${host}.` } : { action: type, ok: false, text: p.url ? "The webhook URL is not an http(s) URL." : "No webhook URL is set." });
         break;
       }
       case "post_slack":

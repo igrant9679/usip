@@ -168,7 +168,7 @@ describe("cs.kpis", () => {
     h.db = makeDb([customer({})], cap);
     const out = await appRouter.createCaller(makeCtx()).cs.kpis();
     expect(Object.keys(out!).sort()).toEqual(
-      ["arr", "atRisk", "avgNps", "churnedArrThisQuarter", "churnedThisQuarter", "expansion", "npsBand", "renewing90", "total"],
+      ["arr", "atRisk", "avgNps", "churnedArrThisQuarter", "churnedThisQuarter", "expansion", "npsBand", "npsSurveyed", "renewing90", "total"],
     );
   });
 });

@@ -25,6 +25,7 @@ import {
 } from "./matchingService";
 import { cleanScrapedField, usableDomainOrNull } from "../../../shared/fieldHygiene";
 import { companyDomainFromUrl, companyFromUrl, looksLikeUrl } from "./nameRepair";
+import { routeNewCompany } from "../companyRouting";
 
 const insertId = (res: unknown): number => Number((res as { insertId?: number }[])[0]?.insertId ?? 0);
 
@@ -252,6 +253,7 @@ export async function createWorkspaceAccount(ws: number, input: CompanyInput, so
     globalOrganizationId: orgId,
     hqCity: input.hqCity ?? null, hqState: input.hqState ?? null, hqCountry: input.hqCountry ?? null,
     sourceType, dataStatus: "partial", logoStatus: "unknown", crmSyncStatus: "not_synced",
+    ...(await routeNewCompany(db, ws, { name, hqState: input.hqState, hqCountry: input.hqCountry })),
   } as never);
   const accountId = insertId(res);
   if (domain) {

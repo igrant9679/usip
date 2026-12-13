@@ -95,7 +95,7 @@ export async function sendExpiryWarningEmails(): Promise<void> {
       ? Math.round((member.inviteExpiresAt.getTime() - now.getTime()) / 3_600_000)
       : 48;
     const recipientName = member.userName ?? member.userEmail.split("@")[0];
-    const workspaceName = member.workspaceName ?? "USIP";
+    const workspaceName = member.workspaceName ?? "Velocity";
     // The ONE public origin (server/appUrl.ts). The old chain fell through to
     // the identity provider, so invite links pointed at a domain that 404s.
     const appOrigin = publicAppOrigin();
@@ -111,7 +111,7 @@ export async function sendExpiryWarningEmails(): Promise<void> {
 <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px">
   <h2 style="margin-bottom:8px">Invitation expiring soon</h2>
   <p>Hi ${recipientName},</p>
-  <p>Your invitation to join <strong>${workspaceName}</strong> on USIP will expire in approximately <strong>${hoursLeft} hour${hoursLeft === 1 ? "" : "s"}</strong>.</p>
+  <p>Your invitation to join <strong>${workspaceName}</strong> on Velocity will expire in approximately <strong>${hoursLeft} hour${hoursLeft === 1 ? "" : "s"}</strong>.</p>
   <p style="margin:24px 0">
     <a href="${inviteUrl}" style="background:#2563eb;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600">Accept invitation now</a>
   </p>

@@ -168,7 +168,7 @@ Rules:
 - Reference the SPECIFIC thing they said they were dealing with. A generic "just following up" is worse than no email.
 - Under 90 words. No pleasantries padding, no bullet lists.
 - State NO specifics that are not in the conversation or "About us" above — no client names, no savings figures, no prices.
-- One clear ask: book a time.${opts.bookingUrl ? ` Use this exact link: ${opts.bookingUrl}` : ""}
+- One clear ask: ${opts.bookingUrl ? `book a time. Use this exact link: ${opts.bookingUrl}` : "reply to this email."}
 - Plain text, no markdown, no signature block — the mail system adds that.
 
 Return JSON: { "subject": "<short, specific, lowercase-ish>", "body": "<the email>" }
@@ -281,9 +281,10 @@ export async function runChatFollowUps(): Promise<FollowUpRunResult> {
       }
       if (!due.length) continue;
 
-      const bookingUrl = await resolveBookingUrl(
-        agent.workspaceId, agent.bookingUserId ?? agent.createdByUserId,
-      ).catch(() => "");
+      // "Nobody" books nobody here either: the follow-up carried its creator's link.
+      const bookingUrl = agent.bookingUserId
+        ? await resolveBookingUrl(agent.workspaceId, agent.bookingUserId).catch(() => "")
+        : "";
 
       for (const s of due) {
         const email = String(s.visitorEmail);

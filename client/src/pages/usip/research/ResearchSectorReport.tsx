@@ -140,7 +140,7 @@ export default function ResearchSectorReport() {
           )}
         </Section>
 
-        <Section title="Targeting" description="What Create campaign and Find Prospects search with.">
+        <Section title="Targeting" description="What Create campaign and Find Prospects search with. Organization types are for the people reading this: no search uses them.">
           <div className="grid gap-3 md:grid-cols-2 text-sm">
             <div className="space-y-1"><div className="text-xs text-muted-foreground">Job titles</div><Chips items={c.targeting.titles} /></div>
             <div className="space-y-1"><div className="text-xs text-muted-foreground">Industries</div><Chips items={c.targeting.industries} /></div>

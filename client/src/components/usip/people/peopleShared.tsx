@@ -124,13 +124,17 @@ export function genericInboxBadge(email?: string | null) {
   );
 }
 
-/** ICP-fit pill from a 0–100 confidence score. */
+/** Where the High and Medium bands start: scoreConfidence's own cut-offs (server/services/discovery/consolidate.ts). */
+export const CONFIDENCE_HIGH = 80;
+export const CONFIDENCE_MEDIUM = 55;
+
+/** Pill for the 0–100 data confidence score: how complete and well-sourced the record is (it was labelled ICP fit). */
 export function fitBadge(score?: number | null) {
   if (score === null || score === undefined) return <span className="text-xs text-muted-foreground">—</span>;
-  const color = score >= 70 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"
-    : score >= 40 ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
+  const color = score >= CONFIDENCE_HIGH ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"
+    : score >= CONFIDENCE_MEDIUM ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
     : "bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300";
-  return <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ${color}`} title="ICP-fit confidence score">{score}</span>;
+  return <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ${color}`} title="Data confidence: how complete and well-sourced this record is">{score}</span>;
 }
 
 /** Compact human number for the stats strip (1.2k etc.). */

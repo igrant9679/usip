@@ -303,8 +303,13 @@ describe("dashboards (G5, G28)", () => {
   it("the report email escapes what members typed", () => {
     const src = read("server/routers/operations.ts");
     const fn = src.slice(src.indexOf("export async function sendDashboardScheduleEmail"), src.indexOf("export async function sendDashboardScheduleEmail") + 4000);
-    expect(fn).toContain('${escapeHtml(r?.title ?? "Widget")}');
-    expect(fn).toContain("${escapeHtml(valStr)}");
+    // Each widget's rows are written by services/dashboardEmail since the
+    // 2026-12-12 sweep; sweepReportsAlerts.test.ts renders names with markup in them.
+    expect(fn).toContain("renderWidgetHtml(");
+    const widgets = read("server/services/dashboardEmail.ts");
+    expect(widgets).toContain('const title = escapeHtml(String(data?.title ?? "Widget"));');
+    expect(widgets).toContain("${escapeHtml(l.label)}");
+    expect(widgets).toContain("${escapeHtml(l.value)}");
     expect(fn).toContain("${escapeHtml(dash.name)}");
     expect(fn).toContain("eq(dashboardWidgets.workspaceId, workspaceId)");
   });

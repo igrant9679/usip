@@ -314,7 +314,7 @@ export default function ResearchSector() {
           <TagInput label="Industries" hint="LinkedIn industry names." value={t.industries} disabled={ro} onChange={(v) => setT({ industries: v })} placeholder="Primary and Secondary Education…" />
           <TagInput label="Geographies" value={t.geographies} disabled={ro} onChange={(v) => setT({ geographies: v })} placeholder="United States, Texas…" />
           <TagInput label="Keywords" value={t.keywords} disabled={ro} onChange={(v) => setT({ keywords: v })} placeholder="title I, federal grants…" />
-          <TagInput label="Organization types" value={t.organizationTypes} disabled={ro} onChange={(v) => setT({ organizationTypes: v })} placeholder="School district, County government…" />
+          <TagInput label="Organization types" hint="For people reading the report. No search uses these; put them in Keywords to search by them." value={t.organizationTypes} disabled={ro} onChange={(v) => setT({ organizationTypes: v })} placeholder="School district, County government…" />
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label>Min employees</Label>

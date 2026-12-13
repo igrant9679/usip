@@ -31,13 +31,14 @@ import { confirmAction } from "@/components/usip/Common";
 import {
   BarChart3, ChevronLeft, ChevronRight, Clock, Download, FolderOpen, Link2, Loader2, Play, Plus, Save, SlidersHorizontal, Sparkles, Trash2, X,
 } from "lucide-react";
+import { filterOnField, reportOpsFor, runnableFilters, type ReportFilter } from "@/lib/reportFilters";
 import { reportHref, scheduleStatus } from "@/lib/reportLinks";
 import { PhoneRailButton, ResponsiveRail } from "@/components/usip/ResponsiveRail";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
 import { formatCalendarDate } from "@shared/calendarDate";
 
-type Filter = { field: string; op: string; value?: string };
+type Filter = ReportFilter;
 type Spec = {
   object: string;
   columns: string[];
@@ -71,24 +72,6 @@ const OBJECT_LABELS: Record<string, string> = {
   // offered it, so only the presets reached it (G54).
   emails: "Emails",
 };
-
-const OPS: Array<{ value: string; label: string; needsValue: boolean }> = [
-  { value: "eq", label: "equals", needsValue: true },
-  { value: "neq", label: "not equal", needsValue: true },
-  { value: "contains", label: "contains", needsValue: true },
-  { value: "gt", label: ">", needsValue: true },
-  { value: "gte", label: "≥", needsValue: true },
-  { value: "lt", label: "<", needsValue: true },
-  { value: "lte", label: "≤", needsValue: true },
-  { value: "is_empty", label: "is empty", needsValue: false },
-  { value: "not_empty", label: "is not empty", needsValue: false },
-  // Semantic stage ops — they resolve against the workspace's pipeline flags,
-  // so they keep meaning the right thing after a stage is renamed. Server side:
-  // server/routers/reports.ts filterSchema.
-  { value: "is_won", label: "is won", needsValue: false },
-  { value: "is_lost", label: "is lost", needsValue: false },
-  { value: "is_open", label: "is open", needsValue: false },
-];
 
 /**
  * A cell as text. Dates are read on the workspace's calendar (audit X1.4): in
@@ -124,6 +107,7 @@ export default function Reports() {
   const schema = trpc.reports.schema.useQuery();
   const saved = trpc.reports.list.useQuery();
   const presets = trpc.reports.presets.useQuery();
+  const members = trpc.workspace.members.useQuery();
   const [schedFor, setSchedFor] = useState<Record<string, any> | null>(null);
 
   const [spec, setSpec] = useState<Spec>({ object: "deals", columns: [], filters: [], limit: 200 });
@@ -149,9 +133,10 @@ export default function Reports() {
   const objSchema = schema.data?.[spec.object];
   // Seed default columns once the schema arrives / object changes.
   const effectiveColumns = spec.columns.length ? spec.columns : (objSchema?.defaultColumns ?? []);
+  const kindOf = (field: string) => objSchema?.columns.find((c) => c.key === field)?.kind;
   const runnableSpec = useMemo(
-    () => ({ ...spec, columns: effectiveColumns, offset: page * spec.limit }) as Spec & { offset: number },
-    [spec, effectiveColumns, page],
+    () => ({ ...spec, filters: runnableFilters(spec.filters, spec.object, kindOf), columns: effectiveColumns, offset: page * spec.limit }) as Spec & { offset: number },
+    [spec, effectiveColumns, page, objSchema],
   );
 
   // Typing a filter value re-ran the report on every keystroke (G54, X4.3):
@@ -363,12 +348,17 @@ export default function Reports() {
                 </div>
                 <div className="space-y-2">
                   {spec.filters.map((f, i) => {
-                    const op = OPS.find((o) => o.value === f.op);
+                    const kind = kindOf(f.field) ?? "text";
+                    const ops = reportOpsFor(spec.object, f.field, kind, f.op);
+                    const op = ops.find((o) => o.value === f.op);
                     const patch = (p: Partial<Filter>) => setSpec((s) => ({ ...s, filters: s.filters.map((x, j) => (j === i ? { ...x, ...p } : x)) }));
                     return (
                       <div key={i} className="space-y-1 rounded-md border border-border/70 p-1.5">
                         <div className="flex items-center gap-1">
-                          <select aria-label={`Filter ${i + 1} field`} value={f.field} onChange={(e) => patch({ field: e.target.value })} className={cn(selectCls, "min-w-0 flex-1")}>
+                          <select aria-label={`Filter ${i + 1} field`} value={f.field} onChange={(e) => {
+                            const next = columnsMeta.find((c) => c.key === e.target.value);
+                            if (next) patch(filterOnField(f, next, kind, spec.object));
+                          }} className={cn(selectCls, "min-w-0 flex-1")}>
                             {columnsMeta.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
                           </select>
                           <button type="button" aria-label="Remove filter" className="shrink-0 rounded-md p-1 text-muted-foreground hover:text-rose-600" onClick={() => setSpec((s) => ({ ...s, filters: s.filters.filter((_, j) => j !== i) }))}>
@@ -377,12 +367,30 @@ export default function Reports() {
                         </div>
                         <div className="flex items-center gap-1">
                           <select aria-label={`Filter ${i + 1} operator`} value={f.op} onChange={(e) => patch({ op: e.target.value })} className={cn(selectCls, "w-28 shrink-0")}>
-                            {OPS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                            {ops.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                           </select>
-                          {op?.needsValue !== false && (
-                            <Input aria-label={`Filter ${i + 1} value`} value={f.value ?? ""} onChange={(e) => patch({ value: e.target.value })} placeholder="value" className="h-8 min-w-0 flex-1 text-xs" />
-                          )}
+                          {op?.needsValue !== false && (kind === "user" ? (
+                            <select aria-label={`Filter ${i + 1} person`} value={f.value ?? ""} onChange={(e) => patch({ value: e.target.value })} className={cn(selectCls, "min-w-0 flex-1")}>
+                              <option value="">Pick a person</option>
+                              {/* Someone who has since left the workspace: kept, so the saved report still says who. */}
+                              {f.value && !(members.data ?? []).some((m: any) => String(m.id) === f.value) && <option value={f.value}>{`User #${f.value}`}</option>}
+                              {(members.data ?? []).map((m: any) => <option key={m.id} value={String(m.id)}>{m.name ?? m.email ?? `User #${m.id}`}</option>)}
+                            </select>
+                          ) : (
+                            <Input
+                              aria-label={`Filter ${i + 1} value`}
+                              type={kind === "date" && (!f.value || /^\d{4}-\d{2}-\d{2}$/.test(f.value)) ? "date" : "text"}
+                              inputMode={kind === "number" ? "decimal" : undefined}
+                              value={f.value ?? ""}
+                              onChange={(e) => patch({ value: e.target.value })}
+                              placeholder="value"
+                              className="h-8 min-w-0 flex-1 text-xs"
+                            />
+                          ))}
                         </div>
+                        {(kind === "date" || kind === "user") && op?.needsValue !== false && !f.value?.trim() && (
+                          <p className="text-[11px] text-muted-foreground">Not used until you pick a {kind === "date" ? "date" : "person"}.</p>
+                        )}
                       </div>
                     );
                   })}

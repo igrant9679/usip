@@ -63,15 +63,17 @@ export function tourFormFrom(initial: any): TourFormState {
 
 export function stepDraftsFrom(initial: any): StepDraft[] {
   if (!initial?.steps?.length) return [defaultStep(0)];
-  return initial.steps.map((s: any) => ({
+  return initial.steps.map((s: any, i: number) => ({
     ...(typeof s.id === "number" ? { id: s.id } : {}),
-    sortOrder: s.sortOrder,
+    sortOrder: s.sortOrder ?? i,
     targetDataTourId: s.targetDataTourId ?? "",
     targetSelector: s.targetSelector ?? "",
     title: s.title ?? "",
     bodyMarkdown: s.bodyMarkdown ?? "",
     visualTreatment: s.visualTreatment ?? "spotlight",
-    advanceCondition: s.advanceCondition ?? "next_button",
+    // The two the tour player acts on; "form field filled" and "route changed"
+    // were offered and never did anything (sweep 2026-12-12).
+    advanceCondition: s.advanceCondition === "element_clicked" ? "element_clicked" : "next_button",
     skipAllowed: s.skipAllowed ?? true,
     backAllowed: s.backAllowed ?? true,
   }));

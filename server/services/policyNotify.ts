@@ -55,6 +55,12 @@ export interface PolicyNotice {
    * separate switch of their own — see salesReadyCrossed.
    */
   alsoRequire?: boolean;
+  /**
+   * Never by email, whatever the switches say. For a notice that has only ever
+   * shown in the app: starting its email is the owner's call (sweep
+   * 2026-12-12, items 34 and 35).
+   */
+  inAppOnly?: boolean;
 }
 
 /**
@@ -110,7 +116,7 @@ export async function notifyIfEnabled(notice: PolicyNotice): Promise<boolean> {
 
     const wantInApp = isInAppEnabled(settings?.policy, notice.event)
       && memberWantsInApp(member?.prefs, notice.event);
-    const wantEmail = isEmailEnabled(settings?.policy, notice.event)
+    const wantEmail = !notice.inAppOnly && isEmailEnabled(settings?.policy, notice.event)
       && memberWantsEmail(member?.prefs, notice.event);
     if (!wantInApp && !wantEmail) return false;
 
@@ -188,9 +194,9 @@ async function sendPolicyEmail(notice: PolicyNotice, userId: number): Promise<vo
    */
   const title = escapeHtml(notice.title);
   const body = notice.body ? escapeHtml(notice.body) : "";
-  const link = notice.relatedType && notice.relatedId
-    ? appUrl(`/notifications?related=${encodeURIComponent(notice.relatedType)}&id=${notice.relatedId}`)
-    : appUrl("/notifications");
+  // The Notifications tab, where the notice opens its record. "/notifications"
+  // was never a page, so every alert email's link opened "not found".
+  const link = appUrl("/v2/inbox?tab=notifications");
 
   await sendWorkspaceEmail(notice.workspaceId, {
     to,

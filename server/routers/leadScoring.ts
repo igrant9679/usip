@@ -47,6 +47,7 @@ import { notifyIfEnabled } from "../services/policyNotify";
 import { isOutboundPaused } from "../services/outboundPause";
 import { gradeForTier } from "@shared/leadTier";
 import { componentMaxes, tierThresholdProblem } from "@shared/leadScoreModel";
+import { companyPlace, sameCountry, sameState } from "@shared/places";
 import { normalizeRoutingConditions, routingConditionsMatch, routingConditionsProblem } from "@shared/leadRouting";
 import { takeEngagedLeads, noteLeadEngagement } from "../services/leadRescoreQueue";
 import { activeJob, cancelJob, enqueueJob, getJob as getBulkJob, registerJobKind } from "../services/jobs/runner";
@@ -1083,7 +1084,7 @@ export async function routeLeadOwner(workspaceId: number, payload: RoutingPayloa
     const territoryOwner = (rule: RoutingRule, p: RoutingPayload): number | null => {
       for (const t of territory) {
         if (rule.strategy === "geography" ? !(t.country || t.state) : !t.industry) continue;
-        if (!same(t.industry, p.industry) || !same(t.country, p.country) || !same(t.state, p.state)) continue;
+        if (!same(t.industry, p.industry) || (t.country?.trim() && !sameCountry(t.country, p.country)) || (t.state?.trim() && !sameState(t.state, p.state))) continue;
         if (t.companyContains && !company.includes(t.companyContains.toLowerCase())) continue;
         if (t.ownerUserId != null && active.has(t.ownerUserId)) return t.ownerUserId;
       }
@@ -1122,26 +1123,27 @@ export async function routeLeadOwner(workspaceId: number, payload: RoutingPayloa
  * fired, with nothing to tell the admin who built it.
  *
  * Leads don't carry that data, but the matching Account does: accounts have
- * `industry` and `region` (which is where CSV import now puts state +
- * country). Enrich here rather than at each call site so all three paths
+ * `industry` and where the company is: the headquarters fields the Companies
+ * page shows, else `region`, where CSV import puts state + country (sweep
+ * 2026-12-12: only `region` was read, whole, so "Texas" never matched a
+ * company in "Texas, United States"). Enrich here rather than at each call site so all three paths
  * — CRM lead create, webform submit, landing-page submit — benefit alike.
  */
 async function enrichRoutingPayload(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, payload: RoutingPayload): Promise<RoutingPayload> {
   if (payload.company && (!payload.industry || (!payload.country && !payload.state))) {
     try {
       const [acct] = await db
-        .select({ industry: accounts.industry, region: accounts.region })
+        .select({ industry: accounts.industry, region: accounts.region, hqState: accounts.hqState, hqCountry: accounts.hqCountry })
         .from(accounts)
         .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.name, payload.company)))
         .limit(1);
       if (acct) {
+        const place = companyPlace(acct);
         return {
           ...payload,
           industry: payload.industry ?? acct.industry ?? null,
-          // region is a free-text "State, Country" string; expose it to BOTH
-          // condition fields so either spelling of a rule can match it.
-          country: payload.country ?? acct.region ?? null,
-          state: payload.state ?? acct.region ?? null,
+          country: payload.country ?? place.country,
+          state: payload.state ?? place.state,
         };
       }
     } catch (e) {
@@ -1188,7 +1190,7 @@ export async function previewRouting(workspaceId: number, input: RoutingPayload)
   const territoryOwner = (rule: RoutingRule, p: RoutingPayload): number | null => {
     for (const t of territory) {
       if (rule.strategy === "geography" ? !(t.country || t.state) : !t.industry) continue;
-      if (!same(t.industry, p.industry) || !same(t.country, p.country) || !same(t.state, p.state)) continue;
+      if (!same(t.industry, p.industry) || (t.country?.trim() && !sameCountry(t.country, p.country)) || (t.state?.trim() && !sameState(t.state, p.state))) continue;
       if (t.companyContains && !company.includes(t.companyContains.toLowerCase())) continue;
       if (t.ownerUserId != null && active.has(t.ownerUserId)) return t.ownerUserId;
     }

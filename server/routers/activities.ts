@@ -11,6 +11,7 @@ import { ATTACHMENT_MAX_BASE64, ATTACHMENT_MAX_BYTES, attachmentType } from "../
 import { router } from "../_core/trpc";
 import { adminWsProcedure, repProcedure, workspaceProcedure } from "../_core/workspace";
 import { generateTasksForWorkspace } from "../services/taskAutopilot";
+import { notifyIfEnabled } from "../services/policyNotify";
 import { getWorkspaceTimezone } from "../services/workspaceTimezone";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { assertOwnerInWorkspace, assertRecordInWorkspace, assertRelatedInWorkspace } from "../services/foreignIds";
@@ -554,14 +555,17 @@ export const activitiesRouter = router({
       const here = await activeMemberIds(ctx.workspace.id, mentioned);
       for (const uid of mentioned) {
         if (uid === ctx.user.id || !here.has(uid)) continue;
-        await db.insert(notifications).values({
+        // Through the mention switch, as crmNotes.create is.
+        await notifyIfEnabled({
           workspaceId: ctx.workspace.id,
           userId: uid,
+          event: "mention",
           kind: "mention",
           title: `${ctx.user.name ?? "Someone"} mentioned you`,
           body: input.body.slice(0, 240),
           relatedType: input.relatedType,
           relatedId: input.relatedId,
+          inAppOnly: true,
         });
       }
       return { ok: true, mentioned };

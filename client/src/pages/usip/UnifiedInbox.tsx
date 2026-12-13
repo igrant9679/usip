@@ -374,6 +374,12 @@ export function SocialChatsPanel({ className }: { className?: string }) {
             {/* Chat list */}
             <ScrollArea className="flex-1 min-h-0">
               <div className="p-2 space-y-1">
+                {(inboxData?.failed?.length ?? 0) > 0 && (
+                  <div role="status" className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                    Couldn&rsquo;t read {inboxData!.failed.join(" and ")}. Its conversations are missing from this list.{" "}
+                    <button type="button" className="underline" onClick={() => refetchInbox()}>Try again</button>
+                  </div>
+                )}
                 {inboxLoading ? (
                   <div className="flex items-center justify-center h-20">
                     <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />

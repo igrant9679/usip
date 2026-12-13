@@ -19,6 +19,7 @@ import { and, eq, like, sql } from "drizzle-orm";
 import { getDb } from "../db";
 import { accounts, leads, prospects } from "../../drizzle/schema";
 import { businessDomainFromEmail, normalizedAccountFields } from "./company/normalize";
+import { routeNewCompany } from "./companyRouting";
 
 /** ONE free-mail vocabulary (roadmap P5.2): this file kept a private copy
  *  of the consumer-domain list — now delegated to the shared definition in
@@ -66,6 +67,7 @@ export async function bridgeLeadToRecords(workspaceId: number, leadId: number): 
         ...normalizedAccountFields(company || domain!, domain),
         ownerUserId: lead.ownerUserId ?? null,
         notes: "Created automatically from a web-form lead (form-enrichment bridge).",
+        ...(await routeNewCompany(db, workspaceId, { name: company || domain! })),
       } as never);
       const id = Number((r as { insertId?: number }[])[0]?.insertId ?? 0);
       if (id) { account = { id }; out.createdAccount = true; }

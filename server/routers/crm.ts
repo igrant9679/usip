@@ -26,7 +26,6 @@ import {
   territories,
   unipileAccounts,
   users,
-  notifications,
   workspaceMembers,
   workspaceSettings,
   proposals,
@@ -54,6 +53,7 @@ import { assertOwnerInWorkspace, assertRecordInWorkspace, assertRowInWorkspace }
 import { closedStageKeys, defaultPipelineId, invalidateStageIndex, resolvedStageFor, stageIndexFor, stageResolver } from "../_core/stageSemantics";
 import { makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
 import { describeSuppression, findSuppression, leadLinkedinUrl } from "../services/suppression";
+import { notifyIfEnabled } from "../services/policyNotify";
 import { assertSendAllowed } from "../sendLimits";
 import {
   boardDealsWhere, changeOpportunityStage, moveDealsOffStage, moveDealsToPipeline, rekeyStageDeals, restampStageDeals,
@@ -78,6 +78,8 @@ import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
 import { renderMergeFields, resolveBookingUrl, scrubForSend } from "../mergeVars";
 import { businessDomainFromEmail, normalizedAccountFields } from "../services/company/normalize";
 import { accountMatchesForLead, findContactByEmail } from "../services/crmMatching";
+import { applyTerritoryRules } from "../services/companyRouting";
+import { companyPlace } from "@shared/places";
 import { ACTIVE_ENROLLMENT_STATUSES } from "../services/crossEngineEnrollment";
 import { noteAmountChange } from "./pipelineAlerts";
 import { assertOutboundNotPaused } from "../services/outboundPause";
@@ -472,12 +474,9 @@ export const accountsRouter = router({
       if (!resolvedTerritoryId) {
         const routed = await applyTerritoryRules(db, ctx.workspace.id, {
           industry: input.industry ?? null,
-          // `region` is the only geography an account carries (free text like
-          // "CA, US"). It was passed as country only, so any territory rule
-          // built on "State equals" could never match and silently never
-          // fired. Expose it to both fields so either spelling works.
-          country: input.region ?? null,
-          state: input.region ?? null,
+          // The headquarters fields, else `region` read as "State, Country"
+          // (sweep 2026-12-12).
+          ...companyPlace(input),
           company: input.name,
         });
         if (routed) {
@@ -3107,35 +3106,6 @@ function productWriteError(e: unknown): TRPCError {
 /* Territory routing rules — auto-assign accounts/leads to a territory/owner */
 /* ──────────────────────────────────────────────────────────────────────── */
 
-/**
- * Apply territory rules to a candidate account/lead payload. Returns the
- * matched rule's territoryId + ownerUserId or nulls if no rule matched.
- * First-match-wins by priority (lower priority value = higher precedence).
- *
- * Matching ignores case and surrounding spaces (audit 2026-10-20, R42): it
- * was `===`, so a rule for "Software" never matched an account in
- * "software". The same rule Lead Routing applies to these rules.
- */
-export async function applyTerritoryRules(
-  db: Pick<NonNullable<Awaited<ReturnType<typeof getDb>>>, "select">,
-  workspaceId: number,
-  payload: { industry?: string | null; country?: string | null; state?: string | null; company?: string | null },
-): Promise<{ territoryId: number | null; ownerUserId: number | null } | null> {
-  const rules = await db.select().from(crmTerritoryRules)
-    .where(and(eq(crmTerritoryRules.workspaceId, workspaceId), eq(crmTerritoryRules.active, true)))
-    .orderBy(crmTerritoryRules.priority, crmTerritoryRules.id);
-  const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
-  const company = norm(payload.company);
-  for (const r of rules) {
-    if (norm(r.industry) && norm(r.industry) !== norm(payload.industry)) continue;
-    if (norm(r.country) && norm(r.country) !== norm(payload.country)) continue;
-    if (norm(r.state) && norm(r.state) !== norm(payload.state)) continue;
-    if (norm(r.companyContains) && !company.includes(norm(r.companyContains))) continue;
-    return { territoryId: r.territoryId ?? null, ownerUserId: r.ownerUserId ?? null };
-  }
-  return null;
-}
-
 export const crmTerritoryRulesRouter = router({
   list: workspaceProcedure.query(async ({ ctx }) => {
     const db = await getDb();
@@ -3238,14 +3208,18 @@ export const crmNotesRouter = router({
         const members = await db.select({ userId: workspaceMembers.userId }).from(workspaceMembers)
           .where(and(eq(workspaceMembers.workspaceId, ctx.workspace.id), inArray(workspaceMembers.userId, mentioned)));
         for (const { userId } of members) {
-          await db.insert(notifications).values({
+          // Through the mention switch (Settings, Notifications): these rows
+          // were written straight in, so turning it off muted nothing here.
+          await notifyIfEnabled({
             workspaceId: ctx.workspace.id,
             userId,
+            event: "mention",
             kind: "mention",
             title: `${ctx.user.name ?? "Someone"} mentioned you`,
             body: input.body.slice(0, 240),
             relatedType: input.entityType,
             relatedId: input.entityId,
+            inAppOnly: true,
           });
         }
       }

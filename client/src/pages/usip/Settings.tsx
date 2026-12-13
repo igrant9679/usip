@@ -557,7 +557,7 @@ function GeneralTab({
               disabled={!canEdit}
             />
             <Label htmlFor="nightly-enabled" className="cursor-pointer">
-              {nightlyEnabled ? "Enabled — runs every night at midnight (workspace timezone)" : "Disabled"}
+              {nightlyEnabled ? "Enabled — runs every night at midnight, server time (UTC)" : "Disabled"}
             </Label>
           </div>
           <div className="space-y-2 max-w-sm">
@@ -1756,6 +1756,16 @@ function WorkspaceMessagingSection({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
+/** Whose verification key is in use, in words: it always said "environment variable" (sweep 2026-12-12). */
+function reoonKeyLine(k: { source: "workspace" | "linked" | "env" | "none"; sharedFrom?: string | null; sharedKeyNote?: string | null; verificationEnabled: boolean } | undefined): string {
+  if (!k) return "Checking the key…";
+  const key = k.source === "workspace" ? "Using this workspace's own key."
+    : k.source === "linked" ? `Using the key ${k.sharedFrom ?? "another workspace"} shares.`
+    : k.source === "env" ? "Using the platform's shared key."
+    : k.sharedKeyNote ?? "No key yet. Add one under Integrations.";
+  return k.verificationEnabled ? key : `${key} Verification is switched off.`;
+}
+
 function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
   const utils = trpc.useUtils();
   const settingsQ = trpc.settings.get.useQuery();
@@ -1794,6 +1804,7 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
       toast.error((e as Error).message);
     }
   };
+  const keyQ = trpc.reoon.get.useQuery();
   const [blockInvalid, setBlockInvalid] = useState(false);
   const [reverifyInterval, setReverifyInterval] = useState<string>("disabled");
   const [reverifyRisky, setReverifyRisky] = useState(true);
@@ -1844,7 +1855,7 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
           <ShieldCheck className="size-5 text-primary shrink-0" />
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">Reoon Email Verifier</div>
-            <div className="text-xs text-muted-foreground">API key configured via environment variable REOON_API_KEY</div>
+            <div className="text-xs text-muted-foreground">{reoonKeyLine(keyQ.data)}</div>
           </div>
           <div className="text-right shrink-0">
             {balanceQ.isLoading ? (

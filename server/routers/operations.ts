@@ -40,6 +40,7 @@ import { router } from "../_core/trpc";
 import { adminWsProcedure, assertOwnerOrManager, managerProcedure, rankOf, repProcedure, ROLE_RANK, workspaceProcedure } from "../_core/workspace";
 import { activeMemberEmails, activeRecipients, revokedMemberEmails } from "../services/reportScheduler";
 import { escapeHtml } from "@shared/escapeHtml";
+import { renderWidgetHtml } from "../services/dashboardEmail";
 import { csvCell } from "@shared/csvCell";
 import { filtersNotApplied } from "@shared/dashboardPresets";
 import { assertInWorkspace } from "../services/foreignIds";
@@ -56,6 +57,7 @@ import { centsToDecimal, computeQuoteTotals, formatMoney } from "@shared/quoteTo
 import { LIVE_TRIGGER_IDS, type LiveTrigger } from "@shared/workflowTriggers";
 import { wallTimeToUtcMs, zonedDowHour } from "@shared/availability";
 import { getWorkspaceTimezone } from "../services/workspaceTimezone";
+import { appUrl } from "../appUrl";
 import { activitiesWhere, activityCountsByType } from "../services/activityMetrics";
 import { dayRangeBounds } from "../services/calendarDeadline";
 import { addMonths, closedIn, instantMonthKey, loadMetricDeals, monthKey, monthLabel, monthToDateRanges, zonedYmd } from "../services/dealMetrics";
@@ -825,19 +827,13 @@ export async function sendDashboardScheduleEmail(
     if (!dash) return { ok: false, reason: "not_found", message: "Dashboard not found." };
     const widgets = await db.select().from(dashboardWidgets)
       .where(and(eq(dashboardWidgets.dashboardId, sched.dashboardId), eq(dashboardWidgets.workspaceId, workspaceId)));
-    const resolved = await Promise.all(widgets.map((w) => resolveWidgetData(workspaceId, w, {})));
+    // With each widget's saved filters, as the page applies them, and written
+    // out by type (services/dashboardEmail): every chart used to arrive as a dash.
+    const resolved = await Promise.all(widgets.map((w) => resolveWidgetData(workspaceId, w, (w.filters as WidgetFilters | null) ?? {})));
     const sentAt = new Date();
-    const widgetHtml = resolved.map((r: any) => {
-      const val = r?.value;
-      let valStr = "\u2014";
-      if (val !== null && val !== undefined) {
-        if (typeof val === "object" && "formatted" in val) valStr = String(val.formatted);
-        else if (typeof val === "number") valStr = val.toLocaleString();
-        else valStr = JSON.stringify(val);
-      }
-      return `<tr><td style="padding:8px 12px;border-bottom:1px solid #eee;font-size:14px;color:#555">${escapeHtml(r?.title ?? "Widget")}</td><td style="padding:8px 12px;border-bottom:1px solid #eee;font-size:14px;font-weight:600;text-align:right">${escapeHtml(valStr)}</td></tr>`;
-    }).join("");
-    const html = `<!DOCTYPE html><html><body style="font-family:sans-serif;background:#f9f9f9;padding:24px"><div style="max-width:600px;margin:0 auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)"><div style="background:#14B89A;padding:20px 24px"><h2 style="margin:0;color:#fff;font-size:18px">${escapeHtml(dash.name)} \u2014 Dashboard Report</h2><p style="margin:4px 0 0;color:rgba(255,255,255,.8);font-size:13px">${sentAt.toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}</p></div><table style="width:100%;border-collapse:collapse">${widgetHtml}</table><p style="padding:16px 24px;font-size:12px;color:#aaa;margin:0">Sent by USIP Sales Intelligence Platform</p></div></body></html>`;
+    const tz = await getWorkspaceTimezone(workspaceId);
+    const widgetHtml = resolved.map((r) => renderWidgetHtml(r, tz)).join("");
+    const html = `<!DOCTYPE html><html><body style="font-family:sans-serif;background:#f9f9f9;padding:24px"><div style="max-width:600px;margin:0 auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)"><div style="background:#14B89A;padding:20px 24px"><h2 style="margin:0;color:#fff;font-size:18px">${escapeHtml(dash.name)} \u2014 Dashboard Report</h2><p style="margin:4px 0 0;color:rgba(255,255,255,.8);font-size:13px">${sentAt.toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric",timeZone:tz})}</p></div><table style="width:100%;border-collapse:collapse">${widgetHtml}</table><p style="padding:16px 24px;font-size:12px;color:#aaa;margin:0">Sent by Velocity \u00b7 <a href="${appUrl("/v2/analytics/dashboards")}" style="color:#aaa">open your dashboards</a></p></div></body></html>`;
     const [cfg] = await db.select().from(smtpConfigs).where(and(eq(smtpConfigs.workspaceId, workspaceId), eq(smtpConfigs.enabled, true)));
     if (!cfg) return { ok: false, reason: "not_found", message: "No active SMTP config. Configure SMTP in Settings \u2192 Email Delivery." };
     let password: string;
@@ -868,7 +864,7 @@ export async function sendDashboardScheduleEmail(
         await transporter.sendMail({
           from: cfg.fromName ? `"${cfg.fromName}" <${cfg.fromEmail}>` : cfg.fromEmail,
           to,
-          subject: `${dash.name} \u2014 Dashboard Report (${sentAt.toLocaleDateString()})`,
+          subject: `${dash.name} \u2014 Dashboard Report (${sentAt.toLocaleDateString("en-US", { timeZone: tz })})`,
           html,
         });
       } catch (e) {
@@ -883,7 +879,7 @@ export async function sendDashboardScheduleEmail(
         fromEmail: cfg.fromEmail,
         fromName: cfg.fromName,
         to: [to],
-        subject: `${dash.name} — Dashboard Report (${sentAt.toLocaleDateString()})`,
+        subject: `${dash.name} — Dashboard Report (${sentAt.toLocaleDateString("en-US", { timeZone: tz })})`,
         bodyHtml: html,
         status: "sent",
         sentAt,

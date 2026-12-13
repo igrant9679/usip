@@ -116,6 +116,7 @@ describe("the emailed report renders dates in the workspace's zone", () => {
     columns: [{ key: "closeDate", label: "Close date", kind: "date" as const }],
     // 2026-01-05T08:00Z is Sun 4 Jan, 22:00 in Honolulu.
     rows: [{ closeDate: new Date("2026-01-05T08:00:00Z") }],
+    truncated: false, total: 1, offset: 0, totals: {}, totalKinds: {},
   };
 
   it("prints the local calendar day, not the UTC one", () => {

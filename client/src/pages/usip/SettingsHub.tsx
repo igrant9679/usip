@@ -196,7 +196,7 @@ const GROUPS: HubGroup[] = [
       { id: "system-activity", label: "Audit log", icon: Activity, internal: true, description: "Who changed what, and when.", keywords: ["audit", "history", "activity log", "who changed", "system activity"] },
       { id: "engine-status", label: "Engine status", icon: Gauge, internal: true, adminOnly: true, description: "Is every engine running: last runs, queues and errors.", keywords: ["health", "monitoring", "errors", "cron", "queue", "engines"] },
       { id: "tour-builder", label: "Tour builder", icon: Zap, href: "/tour-builder", description: "Write the guided tours (opens its own editor).", keywords: ["tours", "onboarding", "guide"] },
-      { id: "danger", label: "Danger zone", icon: AlertTriangle, internal: true, description: "Archive or delete the workspace.", keywords: ["delete workspace", "archive", "danger"] },
+      { id: "danger", label: "Danger zone", icon: AlertTriangle, internal: true, description: "Transfer, export or archive the workspace.", keywords: ["delete workspace", "archive", "transfer", "export", "danger"] },
     ],
   },
   {
