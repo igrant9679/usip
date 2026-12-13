@@ -121,7 +121,8 @@ describe("30: Management level finds people by their job title", () => {
   });
 
   it("the same titles read the same in the database's pattern and in code", async () => {
-    const titles = ["Product Owner", "Owner", "Co-Founder", "Partner Manager", "Managing Partner", "Senior Director", "Sr. Engineer", "Junior Analyst", "Head of Marketing", "Directory Clerk", "Managerial Assistant"];
+    const titles = ["Product Owner", "Owner", "Co-Founder", "Partner Manager", "Managing Partner", "Senior Director", "Sr. Engineer", "Junior Analyst", "Head of Marketing", "Directory Clerk", "Managerial Assistant",
+      "Executive Assistant to CEO", "Office of the Chief of Police", "Regional President", "SVP & Chief People Officer", "HR Business Partner", "CIO & Partner", "Partner/CIO", "Jr. Analyst", "CFO at JR Works", "Process Owner", "Owner/CFO"];
     titles.forEach((t, i) => person(i + 1, t));
     for (const level of MANAGEMENT_LEVELS) {
       expect(await found(level), level).toEqual(titles.map((t, i) => (isAtLevel(level, { title: t }) ? i + 1 : 0)).filter(Boolean));
@@ -130,6 +131,23 @@ describe("30: Management level finds people by their job title", () => {
     expect(isAtLevel("partner", { title: "Partner Manager" })).toBe(false);
     expect(isAtLevel("partner", { title: "Managing Partner" })).toBe(true);
     expect(isAtLevel("director", { title: "Directory Clerk" })).toBe(false);
+    // Shapes found in the live workspaces: working for a level is not being at it.
+    const levels = (title: string) => MANAGEMENT_LEVELS.filter((l) => isAtLevel(l, { title }));
+    expect(levels("Executive Assistant to CEO")).toEqual([]);
+    expect(levels("AVP Corporate Secretary, Assistant to the CEO")).toEqual([]);
+    expect(levels("Technical Advisor, Office of the Chief Information Officer")).toEqual([]);
+    expect(levels("Senior Vice-President and Chief People Officer")).toEqual(["c-level", "vp", "senior"]);
+    expect(levels("Vice  President")).toEqual(["vp"]);
+    expect(levels("Founder, President and CEO")).toEqual(["c-level", "owner"]);
+    expect(levels("Co-President")).toEqual(["c-level"]);
+    expect(levels("HR Business Partner")).toEqual([]);
+    expect(levels("Delivery Partner at Acme")).toEqual([]);
+    expect(levels("Partner Relationship Manager - Enterprise")).toEqual(["manager"]);
+    for (const t of ["Partner", "Partner, Acme LLP", "Managing Partner & CIO", "CIO & Partner", "Board Trustee / Partner", "Partner/CIO", "Deputy Head and Founding Partner"]) expect(isAtLevel("partner", { title: t }), t).toBe(true);
+    expect(levels("JR Automation, Director of Operations")).toEqual(["director"]);
+    expect(levels("IT Intern, Architecture")).toEqual(["entry"]);
+    expect(levels("Portfolio Owner")).toEqual([]);
+    expect(levels("CFO for Founder-Led Companies")).toEqual(["c-level"]);
     // Older MySQL reads no \b; the patterns must stay without it.
     for (const r of Object.values(LEVEL_RULES)) expect(r.title + (r.notTitle ?? "")).not.toContain("\\");
   });
