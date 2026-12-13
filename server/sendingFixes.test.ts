@@ -13,7 +13,7 @@ const h = vi.hoisted(() => {
   if (!process.env.ENCRYPTION_KEY && !process.env.JWT_SECRET) process.env.ENCRYPTION_KEY = "s".repeat(64);
   return {
     db: null as any,
-    /** What each mailbox's server says: an error for its username, or nothing. */
+    /** What a mail server says: an error for a mailbox's username or for a recipient, or nothing. */
     refuses: {} as Record<string, Error | undefined>,
     tried: [] as string[],
     mail: [] as { user: string; to: string; subject: string; html: string }[],
@@ -40,7 +40,7 @@ vi.mock("nodemailer", () => ({
       verify: async () => true,
       sendMail: async (m: any) => {
         h.tried.push(o.auth.user);
-        const no = h.refuses[o.auth.user];
+        const no = h.refuses[o.auth.user] ?? h.refuses[m.to];
         if (no) throw no;
         h.mail.push({ user: o.auth.user, to: m.to, subject: m.subject, html: m.html });
         return { messageId: `<${h.mail.length}@x.example>` };
@@ -70,6 +70,7 @@ import { proposalSender } from "./services/meetingProposalEmail";
 import { expiryCountdown, runProposalExpiryReminders } from "./services/proposalExpiryReminder";
 import { runSocialAutopilotInvitesForWorkspace } from "./services/socialAutopilot";
 import { notifyIfEnabled } from "./services/policyNotify";
+import { emailSavedReport } from "./services/reportScheduler";
 import { _clearWorkspaceTimezoneCache } from "./services/workspaceTimezone";
 import { AccountCreateInput } from "./routers/sendingAccounts";
 import { deliverEmailDraft } from "./routers/sequences";
@@ -263,6 +264,15 @@ describe("22: an email to a contact or a lead leaves from the right mailbox", ()
     const r = await caller().leads.sendAdHocEmailBulk({ leadIds: [70], subject: "Hi", body: "Hello" } as any);
     expect(r).toMatchObject({ sent: 0, failed: 1 });
     expect(r.results[0].error).toMatch(/switched off/);
+  });
+
+  it("a proposal may go from the sender's own mailbox, not from a colleague's", async () => {
+    mailbox(5); personal(7, ME);
+    rows("proposals").push({ id: 1, workspaceId: WS, title: "Site", clientName: "Ann", clientEmail: "ann@acme.example", status: "draft", shareToken: "tok", expiresAt: null });
+    const from7 = (as: number) => caller(as).proposals.sendToClient({ id: 1, origin: "https://app.example", sendingAccountId: 7 } as any).then(() => "sent", (e: Error) => e.message);
+    expect(await from7(PAL)).toMatch(/disabled or no longer in this workspace/);
+    // Mine is taken; the personal mailbox's own transport isn't available in a test.
+    expect(await from7(ME)).not.toMatch(/disabled or no longer in this workspace/);
   });
 
   it("the person's own mailbox comes first, unless it is off or was connected in another workspace", async () => {
@@ -531,6 +541,14 @@ describe("25: Social Autopilot reaches older leads, at the pace the limits allow
     expect(h.invites).toEqual([]);
   });
 
+  it("on Approve nobody is suggested twice: not while their suggestion waits, nor from a second lead", async () => {
+    mode("approval"); account("a1", ME);
+    lead(101); lead(102); lead(103, { customFields: { linkedinUrl: "https://www.linkedin.com/in/P102/" } });
+    suggestion(1, 101, "open");
+    expect(await run()).toMatchObject({ tasked: 1 });
+    expect(rows("tasks").map((t) => t.relatedId)).toEqual([101, 103]);
+  });
+
   it("on Approve at most 80 wait at once", async () => {
     mode("approval"); account("a1", ME);
     for (let i = 1; i <= 75; i++) suggestion(i, 9000 + i, "open");
@@ -579,9 +597,9 @@ describe("34 and 35: alert emails come from the System Sender, and mentions are 
   it("a prospect note's email leaves out the line the Inbox opens it by", async () => {
     systemSender(6);
     policy({ mention: { inApp: true, email: true } });
-    await notifyIfEnabled({ workspaceId: WS, userId: PAL, event: "mention", kind: "mention", title: "T", body: '{"campaignId":1,"prospectId":2}\nSee this' });
+    await notifyIfEnabled({ workspaceId: WS, userId: PAL, event: "mention", kind: "mention", title: "T", body: '{"campaignId":1,"prospectId":2}\nSee this, @[Pal](user:3)' });
     await mailOut(1);
-    expect(h.mail[0].html).toContain("<p>See this</p>");
+    expect(h.mail[0].html).toContain("<p>See this, @Pal</p>");
     expect(h.mail[0].html).not.toContain("campaignId");
     expect(rows("notifications")[0].body).toContain('{"campaignId":1,"prospectId":2}'); // the bell still needs it
     expect(readableMentions("a @[B C](user:9) d @[E](user:1)")).toBe("a @B C d @E");
@@ -591,6 +609,12 @@ describe("34 and 35: alert emails come from the System Sender, and mentions are 
     systemSender(6);
     expect(await sendSystemEmail(WS, { to: ["a@x.example", "b@x.example", "c@x.example", "a@x.example"], subject: "R", html: "<p>R</p>" })).toMatchObject({ ok: true, delivered: 3 });
     expect(h.mail.map((m) => m.to)).toEqual(["a@x.example", "b@x.example", "c@x.example"]);
+    // One address refused: the others still get it, and the report says two.
+    h.mail = [];
+    h.refuses = { "b@x.example": smtpError({ code: "EENVELOPE", command: "RCPT TO", responseCode: 550 }, "no such user") };
+    rows("saved_reports").push({ id: 7, workspaceId: WS, ownerUserId: ME, name: "Pipeline", object: "deals", config: { object: "deals", columns: ["name"], filters: [], limit: 50 }, scheduleFreq: "daily", scheduleRecipients: "a@x.example, b@x.example, c@x.example", scheduleLastSentAt: null });
+    expect(await emailSavedReport(7, WS)).toMatchObject({ ok: true, sentTo: 2 });
+    expect(h.mail.map((m) => m.to)).toEqual(["a@x.example", "c@x.example"]);
     h.refuses.box6 = badLogin();
     expect(await sendSystemEmail(WS, { to: "a@x.example", subject: "R", html: "<p>R</p>" })).toMatchObject({ ok: false });
   });
