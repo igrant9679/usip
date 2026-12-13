@@ -222,6 +222,14 @@ describe("28 and 29: lead routing sees the source and the place the app shows", 
     expect(routingConditionsMatch(when("source", "chat"), { source: "landing:chat" })).toBe(false);
   });
 
+  it("a rule written with a code matches the full name, and the other way round", () => {
+    expect(routingConditionsMatch(when("state", "TX"), { state: "Texas" })).toBe(true);
+    expect(routingConditionsMatch(when("state", "Texas"), { state: "tx" })).toBe(true);
+    expect(routingConditionsMatch(when("country", "US"), { country: "United States" })).toBe(true);
+    expect(routingConditionsMatch(when("state", "TX"), { state: "Ohio" })).toBe(false);
+    expect(routingConditionsMatch(when("state", "TX", "neq"), { state: "Texas" })).toBe(false);
+  });
+
   it("a landing page and a chat hand the router the source they save", () => {
     const lp = read("server/routers/landingPages.ts"), chat = read("server/routers/chatAgents.ts");
     expect(lp).toMatch(/routeLeadOwner\(page\.workspaceId, \{\s*title: null, company, source: `landing:\$\{page\.slug\}`/);
