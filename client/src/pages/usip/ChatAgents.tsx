@@ -171,7 +171,7 @@ export default function ChatAgents() {
                 </p>
                 {chat.summary && <p className="mt-2 text-sm">{chat.summary}</p>}
               </div>
-              <div className="rounded-lg border bg-card p-3 space-y-1.5">
+              <div className="rounded-xl border bg-card p-3 space-y-1.5">
                 {chat.messages.length === 0 && <p className="text-xs text-muted-foreground">Nothing was said.</p>}
                 {chat.messages.map((m, i) => (
                   <div key={i} className="text-sm">

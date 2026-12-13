@@ -174,9 +174,9 @@ describe("27: a new company gets its territory wherever it comes from", () => {
 
   it("by industry and by state, and nothing when no rule matches", async () => {
     territoryRule({ industry: "Education", territoryId: 8 });
-    territoryRule({ state: "Texas", territoryId: 9 });
+    territoryRule({ state: "TX", territoryId: 9 });
     await findOrCreateAccount(h.db, WS, { companyName: "One", companyDomain: null, industry: "education", ownerUserId: REP } as never);
-    await createWorkspaceAccount(WS, { name: "Two", domain: null, hqState: "TX" } as never, "prospect");
+    await createWorkspaceAccount(WS, { name: "Two", domain: null, hqState: "Texas" } as never, "prospect");
     await findOrCreateAccount(h.db, WS, { companyName: "Three", companyDomain: null, industry: "Retail", ownerUserId: REP } as never);
     expect(added("One").territoryId).toBe(8);
     expect(added("Two").territoryId).toBe(9);

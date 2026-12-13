@@ -46,8 +46,9 @@ describe("naming and renaming lists", () => {
     const menu = read("client/src/components/usip/people/SelectionToolbar.tsx");
     expect(menu).not.toContain('q.trim() || "New list"');
     expect(menu).toContain('placeholder="Name the new list"');
-    expect(menu).toContain('const r = await createList.mutateAsync({ name, entityType: "people" });');
-    expect(menu).toContain('await addMembers.mutateAsync({ listId: r.id, recordType: "prospect", recordIds: selectedIds });');
+    // `of` is the page's own kind, people unless it is Companies (sweep 2026-12-12).
+    expect(menu).toContain("const r = await createList.mutateAsync({ name, entityType: of });");
+    expect(menu).toContain("await addMembers.mutateAsync({ listId: r.id, recordType, recordIds: selectedIds });");
   });
 
   it("Rename is on the Lists page menu and on the list's own page", () => {
