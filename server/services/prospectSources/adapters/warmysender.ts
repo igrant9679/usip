@@ -262,6 +262,14 @@ export function describeToolResult(result: unknown): string {
   const r = result as Record<string, unknown>;
   const keys = (o: unknown) => Object.keys(o && typeof o === "object" ? (o as Record<string, unknown>) : {}).slice(0, 12).join(", ");
   const parts: string[] = [];
+  // The rows first, count and field names: live on 2026-12-12 an export came
+  // back with rows we could not match, and only the outer keys were reported.
+  const payload = unwrapToolResult(result);
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+    for (const [k, v] of Object.entries(payload as Record<string, unknown>)) {
+      if (Array.isArray(v) && k !== "content") parts.push(`${k} [${v.length}]${v[0] && typeof v[0] === "object" ? ` {${Object.keys(v[0] as object).slice(0, 40).join(", ")}}` : ""}`);
+    }
+  }
   if (r.structuredContent && typeof r.structuredContent === "object") parts.push(`structuredContent {${keys(r.structuredContent)}}`);
   const content = Array.isArray(r.content) ? (r.content as Array<Record<string, unknown>>) : [];
   for (let i = 0; i < content.length; i++) {
@@ -426,6 +434,59 @@ export function mapLeadRow(row: Record<string, unknown>): ProspectRecord[] {
     });
   }
   return out;
+}
+
+const baseLeadId = (id: string) => id.replace(/#\d+$/, "");
+
+/**
+ * An export's rows as records carrying the ids WE asked for.
+ *
+ * Live on 2026-12-12 export_leads answered a paid export with rows in which
+ * none of the fields read as an id held the one asked for, so the person was
+ * bought and dropped. The id is now taken, in order, from the field we know,
+ * from ANY field whose value is an id we asked for, and last from the name:
+ * one asked-for person with exactly that name (and that company, when two
+ * share the name). Never from a row's position: that could put one person's
+ * address on another.
+ */
+export function matchExportRows(rows: Array<Record<string, unknown>>, externalIds: string[], previews: ProspectRecord[] = []): ProspectRecord[] {
+  const asked = new Set(externalIds.map(baseLeadId).filter(Boolean));
+  const name = (r: ProspectRecord) => canonicalText(`${r.firstName ?? ""} ${r.lastName ?? ""}`).trim();
+  const company = (r: ProspectRecord) => canonicalText(r.companyName ?? "").trim();
+  const left = previews.filter((p) => asked.has(baseLeadId(p.externalId)));
+  const out: ProspectRecord[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) continue;
+    const held = Object.values(row).map((v) => (typeof v === "string" || typeof v === "number" ? String(v).trim() : "")).find((v) => asked.has(v));
+    const mapped = mapLeadRow(row);
+    for (let i = 0; i < mapped.length; i++) {
+      const r = mapped[i];
+      if (asked.has(baseLeadId(r.externalId))) { out.push(r); continue; }
+      if (held) { out.push({ ...r, externalId: mapped.length > 1 ? `${held}#${i}` : held }); continue; }
+      const n = name(r);
+      if (!n) continue;
+      const named = left.filter((p) => name(p) === n);
+      const hits = named.length > 1 ? named.filter((p) => company(p) && company(p) === company(r)) : named;
+      if (hits.length !== 1) continue;
+      left.splice(left.indexOf(hits[0]), 1);
+      out.push({ ...r, externalId: hits[0].externalId });
+    }
+  }
+  return out;
+}
+
+/** What an export says it charged, in whichever of its counters says most; null when it says nothing. */
+export function exportCharge(payload: unknown): number | null {
+  if (!payload || typeof payload !== "object") return null;
+  const p = payload as Record<string, unknown>;
+  const num = (names: string[]) => { const v = pick(p, names); return typeof v === "number" && Number.isFinite(v) ? v : null; };
+  const plan = num(["plan_charged"]), addon = num(["addon_charged"]);
+  const all = [
+    num(["units_spent", "charged", "credits_used", "new_leads", "spent", "units_used", "leads_used", "used"]),
+    num(["credits_charged"]),
+    plan == null && addon == null ? null : (plan ?? 0) + (addon ?? 0),
+  ].filter((x): x is number => x != null);
+  return all.length ? Math.max(0, ...all) : null;
 }
 
 /* ─── Argument building from the captured schema ───────────────────────── */
@@ -957,11 +1018,22 @@ export function createWarmySenderSource(deps?: { fetchImpl?: typeof fetch }): Pr
         return { ok: false, reason: /scope/i.test(msg) ? "insufficient_scope" : /allowance|credit|limit/i.test(msg) ? "budget_exhausted" : "http", message: msg.slice(0, 300) };
       }
       const rows = extractLeadRows(payload);
-      const records: ProspectRecord[] = [];
-      for (let i = 0; i < rows.length; i++) records.push(...mapLeadRow(rows[i]));
-      const got = new Set(records.map((r) => r.externalId.replace(/#\d+$/, "")));
-      const failed = externalIds.filter((id) => !got.has(id.replace(/#\d+$/, "")));
+      const records = matchExportRows(rows, externalIds, ctx?.previews);
+      const got = new Set(records.map((r) => baseLeadId(r.externalId)));
+      const failed = externalIds.filter((id) => !got.has(baseLeadId(id)));
+      const stated = exportCharge(payload);
+      const { recordSpend } = await import("../../spend");
+      const spent = (quantity: number) => recordSpend({
+        workspaceId: c.workspaceId, vendor: "warmysender", meter: "leads", quantity,
+        keySource: "workspace", feature: ctx?.campaignId ? "are.discovery" : "sourceSearch",
+      });
       if (failed.length === externalIds.length) {
+        // Charged for people we could not read: counted all the same.
+        if (stated) await spent(stated);
+        const short = pick(payload && typeof payload === "object" ? payload : {}, ["shortfall"]);
+        if (rows.length === 0 && typeof short === "number" && short > 0 && !stated) {
+          return { ok: false, reason: "budget_exhausted", message: `export_leads exported none of the ${externalIds.length} asked for: ${short} did not fit the allowance or credits left today.` };
+        }
         // The vendor said ok and handed back none of the people asked for. It
         // charges one unit per NEW lead exported, so asking again blind may
         // pay for people we never receive: a terminal failure marks the key
@@ -969,20 +1041,16 @@ export function createWarmySenderSource(deps?: { fetchImpl?: typeof fetch }): Pr
         const job = pick(payload && typeof payload === "object" ? payload : {}, ["job_id", "jobId"]);
         return {
           ok: false, reason: "not_implemented",
+          ...(stated ? { unitsSpent: stated } : {}),
           message: `export_leads answered without any of the ${externalIds.length} lead${externalIds.length === 1 ? "" : "s"} asked for` +
             `${job != null ? " (it started a job; asynchronous exports are not read)" : ""}: ${describeToolResult(res.result)}. ` +
             "Check WarmySender → credits → Usage history before testing the connection again.",
         };
       }
-      const charged = pick(payload ?? {}, ["units_spent", "charged", "credits_used", "new_leads", "spent", "units_used", "leads_used", "used"]);
-      const unitsSpent = typeof charged === "number" ? charged : records.filter((r) => r.email && !r.emailIsMasked).length;
+      const unitsSpent = stated ?? records.filter((r) => r.email && !r.emailIsMasked).length;
       // One unit per NEW lead delivered (their billing). Counted here, the one
       // place both the campaign engine and Source search acquire through.
-      const { recordSpend } = await import("../../spend");
-      await recordSpend({
-        workspaceId: c.workspaceId, vendor: "warmysender", meter: "leads", quantity: unitsSpent,
-        keySource: "workspace", feature: ctx?.campaignId ? "are.discovery" : "sourceSearch",
-      });
+      await spent(unitsSpent);
       return { ok: true, records, unitsSpent, failedExternalIds: failed } as AcquisitionResult & { ok: true };
     },
 

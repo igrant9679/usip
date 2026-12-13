@@ -185,6 +185,9 @@ export interface SearchContext {
   cursor?: string | null;
   campaignId?: number | null;
   runId?: number | null;
+  /** acquire() only: the previews being bought, so an answer that leaves out
+   *  our ids can still be matched to the person by name. */
+  previews?: ProspectRecord[];
 }
 
 /** THE provider interface. */

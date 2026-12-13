@@ -186,7 +186,7 @@ export async function runWaterfall(opts: WaterfallOptions): Promise<WaterfallRes
       const ids = toTake.map((x) => x.record.externalId);
       let acq;
       try {
-        acq = await s.acquire(ids, e.credentials, ctx);
+        acq = await s.acquire(ids, e.credentials, { ...ctx, previews: toTake.map((x) => x.record) });
       } catch (err) {
         acq = { ok: false as const, reason: "unavailable" as const, message: (err as Error)?.message ?? String(err) };
       }
@@ -195,7 +195,9 @@ export async function runWaterfall(opts: WaterfallOptions): Promise<WaterfallRes
         if (acq.held) outcome.held = true;
         if (acq.retryAfterSeconds != null) outcome.retryAfterSeconds = acq.retryAfterSeconds;
         if (acq.unitsSpent) outcome.unitsSpent += acq.unitsSpent;
-        if (hold) await release(opts.workspaceId, hold);
+        // A failure can still have been billed (an export we could not read).
+        if (hold && acq.unitsSpent) await commit(opts.workspaceId, hold, acq.unitsSpent);
+        else if (hold) await release(opts.workspaceId, hold);
         await noteFailure(opts.workspaceId, s, acq);
         if (acq.reason === "budget_exhausted" && periods.length > 0) await markExhausted(opts.workspaceId, s.slug, "leads", periods);
         // Keep the masked previews out of the batch: an unacquired preview
