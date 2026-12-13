@@ -306,10 +306,11 @@ export const emailSuppressionsRouter = {
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const mine = and(eq(areSuppressionList.id, input.id), eq(areSuppressionList.workspaceId, ctx.workspace.id));
-      const [row] = await db.select().from(areSuppressionList).where(mine).limit(1);
+      const [row] = await db.select().from(areSuppressionList)
+        .where(and(eq(areSuppressionList.id, input.id), eq(areSuppressionList.workspaceId, ctx.workspace.id))).limit(1);
       if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "That entry is no longer on the list." });
-      await db.delete(areSuppressionList).where(mine);
+      await db.delete(areSuppressionList)
+        .where(and(eq(areSuppressionList.id, input.id), eq(areSuppressionList.workspaceId, ctx.workspace.id)));
       await recordAudit({
         workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "delete",
         entityType: "do_not_contact", entityId: row.id,

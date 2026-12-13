@@ -30,6 +30,11 @@ vi.mock("./db", () => ({
   getDb: vi.fn().mockResolvedValue(mockDb),
 }));
 
+// The stop-list and bad-address checks before an automatic enrolment read
+// several tables; stopListsEverySender.test.ts runs them on the SQL fake. Here
+// nobody is stopped, so these tests stay about which trigger matches.
+vi.mock("./services/enrollmentGuard", () => ({ automaticEnrolmentRefusal: async () => null }));
+
 vi.mock("../drizzle/schema", () => ({
   enrollments: { id: "id", workspaceId: "workspaceId", sequenceId: "sequenceId", contactId: "contactId", leadId: "leadId", status: "status", currentStep: "currentStep", nextActionAt: "nextActionAt" },
   sequences: { id: "id", workspaceId: "workspaceId", status: "status" },
