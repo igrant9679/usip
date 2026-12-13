@@ -11,7 +11,7 @@ import type { TrpcContext } from "./_core/context";
 
 const h = vi.hoisted(() => {
   if (!process.env.ENCRYPTION_KEY && !process.env.JWT_SECRET) process.env.ENCRYPTION_KEY = "c".repeat(64);
-  return { db: null as any, wsId: 2, llm: [] as any[], replies: [] as unknown[], suppressed: new Set<string>() };
+  return { db: null as any, wsId: 2, llm: [] as any[], replies: [] as unknown[] };
 });
 
 vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: async () => h.db, checkPermission: async () => {} }));
@@ -20,10 +20,6 @@ vi.mock("./_core/activeMembers", async (a) => ({
   ...(await a<typeof import("./_core/activeMembers")>()),
   activeOwnerOrNull: async (_ws: number, u: number | null | undefined) => (u === 99 ? null : u ?? null),
   workspaceNotifyUserId: async () => 1,
-}));
-vi.mock("./routers/emailSuppressions", async (a) => ({
-  ...(await a<typeof import("./routers/emailSuppressions")>()),
-  isEmailSuppressed: async (_ws: number, email: string) => h.suppressed.has(email),
 }));
 vi.mock("./services/research/recipient", async (a) => ({
   ...(await a<typeof import("./services/research/recipient")>()),
@@ -75,7 +71,6 @@ beforeEach(() => {
   h.db = makeSqlFakeDb({ roles: { 2: "admin", 4: "rep" }, wsId: () => h.wsId });
   h.llm = [];
   h.replies = [];
-  h.suppressed = new Set();
   rows("workspaces").push({ id: 2, name: "LSI Media" }, { id: 4, name: "CommunityForce" });
   rows("users").push({ id: ME, name: "Sam Rep" }, { id: TEAMMATE, name: "Tea Mate" });
   rows("sending_accounts").push({ id: 11, workspaceId: 2, name: "Sam", fromEmail: "sam@lsi.example", enabled: true });
@@ -280,10 +275,16 @@ describe("Follow-up Autopilot", () => {
   it("skips a suppressed address and anyone emailed in the last three days, without spending AI", async () => {
     meeting();
     const [c] = await followUpCandidates(h.db, 2, NOW);
-    h.suppressed.add("pat@pike.example");
-    expect((await writeFollowUpDraft(h.db, 2, c, NOW)).skipped).toBe("suppressed");
-    h.suppressed.clear();
-    rows("follow_up_drafts").length = 0;
+    // Either stop list: the email one, and the "do not contact" one (sweep 2026-12-12).
+    for (const [list, row] of [
+      ["email_suppressions", { reason: "unsubscribe", email: "pat@pike.example" }],
+      ["are_suppression_list", { reason: "manual", email: "pat@pike.example" }],
+    ] as const) {
+      rows(list).push({ id: 900, workspaceId: 2, prospectId: null, ...row });
+      expect((await writeFollowUpDraft(h.db, 2, c, NOW)).skipped, list).toBe("suppressed");
+      rows(list).length = 0;
+      rows("follow_up_drafts").length = 0;
+    }
     rows("email_log").push({ id: 5, workspaceId: 2, toEmail: "pat@pike.example", status: "sent", sentAt: ago(1) });
     expect((await writeFollowUpDraft(h.db, 2, c, NOW)).skipped).toBe("emailed recently");
     expect(h.llm).toHaveLength(0);

@@ -39,7 +39,7 @@
  * it arrived from. Bounces are never matched by person, by the rule above.
  */
 import { and, eq, inArray, or } from "drizzle-orm";
-import { areSuppressionList, contacts, emailSuppressions, prospectQueue, prospects } from "../../drizzle/schema";
+import { areSuppressionList, contacts, emailSuppressions, leads, prospectQueue, prospects } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { normalizeSuppressionEmail } from "../unsubscribe";
 
@@ -125,6 +125,48 @@ export function normaliseAreSuppression<T extends SuppressionTarget>(row: T): T 
     linkedinUrl: li ? `https://www.linkedin.com/${li}` : null,
     companyDomain: domain,
   };
+}
+
+/**
+ * Who a CRM record is, as findSuppression wants it: the address about to be
+ * used, plus the LinkedIn profile and People row read from the record.
+ *
+ * Both lists can name a person without naming the address in hand: someone who
+ * told a campaign to stop is on the do-not-contact list by their LinkedIn
+ * profile or People row. The one-off senders (a contact's or lead's email, a
+ * meeting proposal, a chat follow-up, an approved task) asked the older
+ * isSuppressed instead, which reads email_suppressions by address only, so
+ * that person still got them (sweep 2026-12-12).
+ */
+export async function recordSuppressionTarget(
+  workspaceId: number,
+  rec: { relatedType?: string | null; relatedId?: number | null; email?: string | null },
+): Promise<SuppressionTarget> {
+  const out: SuppressionTarget = { email: rec.email ?? null };
+  const id = Number(rec.relatedId);
+  if (!rec.relatedType || !(id > 0)) return out;
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable — suppression could not be checked");
+  if (rec.relatedType === "contact") {
+    const [c] = await db.select({ email: contacts.email, linkedinUrl: contacts.linkedinUrl, companyDomain: contacts.companyDomain, person: contacts.personProspectId })
+      .from(contacts).where(and(eq(contacts.id, id), eq(contacts.workspaceId, workspaceId))).limit(1);
+    if (c) return { email: rec.email ?? c.email, linkedinUrl: c.linkedinUrl, companyDomain: c.companyDomain, personId: c.person ?? null };
+  } else if (rec.relatedType === "lead") {
+    const [l] = await db.select({ email: leads.email, customFields: leads.customFields })
+      .from(leads).where(and(eq(leads.id, id), eq(leads.workspaceId, workspaceId))).limit(1);
+    if (l) return { email: rec.email ?? l.email, linkedinUrl: leadLinkedinUrl(l.customFields) };
+  } else if (rec.relatedType === "prospect") {
+    const [p] = await db.select({ email: prospects.email, linkedinUrl: prospects.linkedinUrl, companyDomain: prospects.companyDomain })
+      .from(prospects).where(and(eq(prospects.id, id), eq(prospects.workspaceId, workspaceId))).limit(1);
+    if (p) return { email: rec.email ?? p.email, linkedinUrl: p.linkedinUrl, companyDomain: p.companyDomain, personId: id };
+  }
+  return out;
+}
+
+/** A lead's LinkedIn profile: kept in its custom fields, not a column. */
+export function leadLinkedinUrl(customFields: unknown): string | null {
+  const v = (customFields as { linkedinUrl?: unknown } | null | undefined)?.linkedinUrl;
+  return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
 /** Bounces stop email only; every other reason stops every channel. */

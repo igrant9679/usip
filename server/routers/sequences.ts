@@ -15,6 +15,7 @@ import { enrollmentStepCounts, sequencePerformance, stepAnalytics } from "../ser
 import { buildBrandContext } from "../services/brandContext";
 import { makeUnsubscribeUrl, unsubscribeFooter, unsubscribeHeaders } from "../unsubscribe";
 import { describeSuppression, findSuppression } from "../services/suppression";
+import { isBadPeopleEmail } from "../services/enrollmentGuard";
 import {
   EDITABLE_DRAFT_STATUSES,
   MANUAL_SEND_FROM,
@@ -627,9 +628,10 @@ export async function screenEnrollmentCandidates(
     enrollableContactIds = enrollableContactIds.filter((id) => allowed.has(id));
   }
   // Prospects: missing email is always disqualifying (engine has
-  // no way to deliver). emailStatus="unavailable" is also a hard
-  // fail when the workspace flag is on (Discovery v2 marks that
-  // state when verification ruled the address bad). Other states
+  // no way to deliver). An emailStatus the verifiers write for a bad
+  // address is also a hard fail when the workspace flag is on; this
+  // looked for "unavailable" alone, which nothing writes, so "invalid"
+  // went through (sweep 2026-12-12). Other states
   // (verified / unverified / null) are allowed through and the
   // engine's per-send suppression/bounce checks handle edge cases.
   if (prospectIds.length > 0) {
@@ -642,7 +644,7 @@ export async function screenEnrollmentCandidates(
     const allowed = new Set<number>();
     for (const r of rows) {
       if (!r.email) { blockedInvalidEmail++; continue; }
-      if (blockInvalid && r.emailStatus === "unavailable") { blockedInvalidEmail++; continue; }
+      if (blockInvalid && isBadPeopleEmail(r.emailStatus)) { blockedInvalidEmail++; continue; }
       allowed.add(r.id);
     }
     enrollableProspectIds = enrollableProspectIds.filter((id) => allowed.has(id));

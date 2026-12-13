@@ -280,6 +280,11 @@ async function runAction(
             eq(col, ctx.relatedId),
           )).limit(1);
         if (existing) return null; // already enrolled — not an error, just a no-op
+        // Opted out, or an address this workspace keeps out of sequences: the
+        // checks a rep's own enrolment makes (sweep 2026-12-12). The run says which.
+        const { automaticEnrolmentRefusal } = await import("./enrollmentGuard");
+        const refused = await automaticEnrolmentRefusal(db, ws, { [`${target}Id`]: ctx.relatedId });
+        if (refused) return `enroll_sequence: skipped, ${refused}`;
 
         await db.insert(enrollments).values({
           workspaceId: ws,

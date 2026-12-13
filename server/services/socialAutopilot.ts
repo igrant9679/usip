@@ -45,6 +45,7 @@ import { utcDayStart } from "@shared/timeWindows";
 import { inSendWindow } from "./sendWindow";
 import { isOutboundPaused, OUTBOUND_PAUSED_MESSAGE } from "./outboundPause";
 import { researchUseFor, type RecipientRef } from "./research/recipient";
+import { describeSuppression, findSuppression, leadLinkedinUrl, recordSuppressionTarget } from "./suppression";
 
 /**
  * Why Velocity may not message prospects on its own here right now, or null
@@ -259,6 +260,18 @@ export async function handleNewRelation(payload: NewRelationPayload): Promise<st
       title = c.title ?? null;
       company = (c.companyName as string | null) ?? null;
     }
+  }
+
+  // Nothing to someone on either stop list, and no task suggesting it
+  // (sweep 2026-12-12): the autopilot read neither list.
+  const stopped = await findSuppression(
+    workspaceId,
+    { ...(await recordSuppressionTarget(workspaceId, { relatedType: linkedContactId ? "contact" : null, relatedId: linkedContactId })), linkedinUrl: publicId || providerId },
+    "linkedin",
+  );
+  if (stopped) {
+    console.log(`[SocialAutopilot] no opener to ${name}: their ${describeSuppression(stopped)}`);
+    return "suppressed";
   }
 
   const opener = await generateOpener(workspaceId, { name, title, company, ref: { contactId: linkedContactId } });
@@ -511,7 +524,7 @@ export async function runSocialAutopilotInvitesForWorkspace(
     .select({
       id: leads.id, firstName: leads.firstName, lastName: leads.lastName,
       title: leads.title, company: leads.company, ownerUserId: leads.ownerUserId,
-      customFields: leads.customFields,
+      email: leads.email, customFields: leads.customFields,
     })
     .from(leads)
     .where(and(
@@ -543,8 +556,10 @@ export async function runSocialAutopilotInvitesForWorkspace(
 
   for (const lead of candidates) {
     if (budget <= 0) break;
-    const url = (lead.customFields as any)?.linkedinUrl as string | undefined;
+    const url = leadLinkedinUrl(lead.customFields);
     if (!url) { out.skipped++; continue; }
+    // Either stop list: no invite, no like on their posts, no task to approve (sweep 2026-12-12).
+    if (await findSuppression(workspaceId, { email: lead.email, linkedinUrl: url }, "linkedin")) { out.skipped++; continue; }
     const slug = url.replace(/\/+$/, "").split("/").pop() || url;
 
     const [dup] = await db

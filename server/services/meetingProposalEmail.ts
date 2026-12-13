@@ -16,7 +16,8 @@ import { activities, sendingAccounts, unipileAccounts, users, workspaceSettings 
 import { getDb } from "../db";
 import { createEmailAdapter } from "../emailAdapter";
 import { assertSendAllowed } from "../sendLimits";
-import { isSuppressed, makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
+import { makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
+import { findSuppression, recordSuppressionTarget } from "./suppression";
 import { appBaseUrl } from "../appUrl";
 import { escapeHtml } from "@shared/escapeHtml";
 import { formatInZone } from "@shared/availability";
@@ -153,7 +154,11 @@ export async function sendProposalEmail(input: {
   token: string;
 }): Promise<ProposalEmailResult> {
   const { workspaceId, meeting: m } = input;
-  if (await isSuppressed(workspaceId, m.contactEmail)) return { ok: false, reason: "suppressed" };
+  // Both stop lists, by address, profile and person; a rep may propose a time
+  // to a customer, so not by company domain. The Autopilot's own pick checks
+  // the domain too (meetingScheduler).
+  const who = await recordSuppressionTarget(workspaceId, { relatedType: m.relatedType, relatedId: m.relatedId, email: m.contactEmail });
+  if (await findSuppression(workspaceId, who, "email", { domain: false })) return { ok: false, reason: "suppressed" };
   const account = await proposalSender(workspaceId, m.ownerUserId);
   if (!account) return { ok: false, reason: "no_mailbox" };
   try {

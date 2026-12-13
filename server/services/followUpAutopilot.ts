@@ -25,7 +25,7 @@ import { heldMeetingStatuses } from "@shared/meetingStatus";
 import { contentText, invokeLLM } from "../_core/llm";
 import { insertIdOf } from "../_core/insertId";
 import { activeOwnerOrNull, workspaceNotifyUserId } from "../_core/activeMembers";
-import { isEmailSuppressed } from "../routers/emailSuppressions";
+import { findSuppression, recordSuppressionTarget } from "./suppression";
 import { researchUseForRecipient } from "./research/recipient";
 import { accountsWithOpenDeals, dealRecipient, healthForAccounts } from "./relationshipHealth";
 
@@ -103,7 +103,12 @@ export async function writeFollowUpDraft(db: Db, workspaceId: number, c: Candida
   } catch {
     return { draftId: null, skipped: "already drafted" };
   }
-  if (await isEmailSuppressed(workspaceId, c.toEmail).catch(() => false)) return { draftId: null, skipped: "suppressed" };
+  // Both stop lists. These are customers and open deals, so their company's
+  // domain doesn't count. A failed check still drafts: a person approves the
+  // draft, and sending it asks again.
+  const stopped = await recordSuppressionTarget(workspaceId, { relatedType: c.toContactId ? "contact" : null, relatedId: c.toContactId ?? null, email: c.toEmail })
+    .then((who) => findSuppression(workspaceId, who, "email", { domain: false })).catch(() => null);
+  if (stopped) return { draftId: null, skipped: "suppressed" };
   const [recent] = await db.select({ id: emailLog.id }).from(emailLog)
     .where(and(eq(emailLog.workspaceId, workspaceId), eq(emailLog.toEmail, c.toEmail), gte(emailLog.sentAt, new Date(now - RECENT_EMAIL_DAYS * DAY)))).limit(1);
   if (recent) return { draftId: null, skipped: "emailed recently" };

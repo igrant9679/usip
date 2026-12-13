@@ -430,7 +430,7 @@ export function ImportContactsPanel() {
                   <strong>Tip:</strong> Export your contacts from Google Contacts, HubSpot, Salesforce,
                   or LinkedIn Sales Navigator as CSV. Include at minimum:{" "}
                   {requiredFieldsFor("contacts").map((f) => f.label).join(", ")} — or, with no email
-                  column, import into Prospects and let the sweeper find one.
+                  column, import into People instead.
                 </AlertDescription>
               </Alert>
 
@@ -643,8 +643,8 @@ export function ImportContactsPanel() {
                     </p>
                     <p className="text-xs">
                       {destination === "prospects"
-                        ? "Prospects need a name and a company — the enrichment sweeper resolves the company to a domain before it can find an address."
-                        : "A CRM contact needs a name, a company and an email address. If your file has no email column, import into Prospects instead and let the sweeper find one."}
+                        ? "People need a name and a company: without the company there is nothing to look an address up by."
+                        : "A CRM contact needs a name, a company and an email address. If your file has no email column, import into People instead."}
                     </p>
                   </AlertDescription>
                 </Alert>
@@ -681,18 +681,18 @@ export function ImportContactsPanel() {
                   <SelectTrigger className="w-full sm:w-80"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="contacts">CRM Contacts — ready to use</SelectItem>
-                    <SelectItem value="prospects">Prospects — clean them first</SelectItem>
+                    <SelectItem value="prospects">People — not contacts yet</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
                   {destination === "contacts"
                     ? "Rows become contacts immediately and are linked onto the People tab as part of the import. Nothing verifies their email addresses."
-                    : "Rows join the prospect backlog — which is the People tab — and the enrichment sweeper finds and verifies an address for each one; only those that come back verified are promoted to contacts, where your segment rules can enrol them."}
+                    : "Rows go on the People tab without becoming contacts. Addresses in your file are kept as they are and are not checked: select people on the People tab and use Verify emails. An auto-enroll rule can pick them up as soon as they match its segment."}
                 </p>
                 {destination === "prospects" && (
                   <p className="text-xs text-muted-foreground">
-                    Cleaning runs on a daily cap (Settings → Prospects), so a large list is worked through over
-                    several days rather than all at once.
+                    When the enrichment sweep is on (Settings → Enrichment sweep), it looks for an address for people who
+                    have none and whose company website is known, up to its daily cap. Those it verifies become contacts.
                   </p>
                 )}
               </div>
@@ -1017,7 +1017,7 @@ export function ImportContactsPanel() {
                 <h2 className="text-xl font-bold">Import Complete</h2>
                 <p className="text-muted-foreground mt-1">
                   {destination === "prospects"
-                    ? "Your rows joined the prospect backlog — they are on the People tab now. The enrichment sweeper finds and verifies an email for each (on its daily cap)."
+                    ? "Your people are on the People tab now. Addresses from your file are not checked yet: select people there and use Verify emails. The enrichment sweep, when it is on, looks for addresses for people who have none."
                     : importResult.peopleLinkMode === "background"
                     ? "Your contacts have been added. This was a large import, so linking to the People tab is finishing in the background — every row will appear there."
                     : `Your contacts have been added and are on the People tab${importResult.peopleLinked ? ` — ${importResult.peopleLinked} linked${importResult.peopleCreated ? ` (${importResult.peopleCreated} new People records)` : ""}` : ""}.`}

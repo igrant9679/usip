@@ -18,6 +18,18 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "stop-lists-everywhere", at: "2026-12-13T03:15:00Z",
+    title: "Someone who says stop is stopped everywhere",
+    body: "An email you send from a contact or lead, a meeting proposal, a chat follow-up and the Social Autopilot now check both of Velocity's stop lists, as sequences and campaigns do. Some checked only one, or none. \"Stop\" in a LinkedIn reply now counts too, when the Conversation Autopilot is on.",
+    href: "/v2/settings/suppressions",
+  },
+  {
+    id: "do-not-contact-tab", at: "2026-12-13T03:15:00Z",
+    title: "See who is on the do-not-contact list",
+    body: "Suppressions has a Do not contact tab: people who told a campaign to stop, people with no email address, and whole companies. It was never shown before. An admin can take someone off, and removing an address now tells you if something else still stops them.",
+    href: "/v2/settings/suppressions",
+  },
+  {
     id: "sequence-stops-at-booking", at: "2026-12-13T02:41:00Z",
     title: "Booking a meeting stops a sequence right away",
     body: "A person's sequence now ends the moment their meeting is booked, so the Contacts tab shows \"Booked a meeting\" straight away. It used to show them as Active until their next step came due.",

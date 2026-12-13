@@ -17,7 +17,7 @@ import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { activeOwnerOrNull } from "../_core/activeMembers";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { genuineReplyScope } from "./replyScope";
-import { emailReplies, emailSuppressions, enrollments, tasks, unipileAccounts, unipileMessages, workspaceSettings } from "../../drizzle/schema";
+import { areSuppressionList, emailReplies, emailSuppressions, enrollments, prospects, tasks, unipileAccounts, unipileMessages, workspaceSettings } from "../../drizzle/schema";
 import { inSendWindow } from "./sendWindow";
 import { getDb } from "../db";
 import { invokeLLM, contentText } from "../_core/llm";
@@ -28,7 +28,7 @@ import { sendWorkspaceEmail } from "../emailDelivery";
 import { resolveBookingUrl } from "../mergeVars";
 import { sendMessage } from "../lib/unipile";
 import { normalizeSuppressionEmail } from "../unsubscribe";
-import { suppressionPersonId } from "./suppression";
+import { findSuppression, normaliseAreSuppression, normalizeLinkedinUrl, recordSuppressionTarget, suppressionPersonId } from "./suppression";
 import { resumeAreProspectAfterAutoReply } from "./are/stepHold";
 import { escapeHtml } from "@shared/escapeHtml";
 import { startOfWorkspaceDay } from "./workspaceTimezone";
@@ -470,6 +470,56 @@ async function socialTask(db: any, workspaceId: number, msg: any, ownerUserId: n
 }
 
 /**
+ * "Stop contacting me", said in a LinkedIn message: the person goes on the
+ * do-not-contact list, which every sender on every channel asks. The label
+ * was written and nothing else (sweep 2026-12-12), while the same words in an
+ * email had always suppressed them and the help said both did.
+ *
+ * Who they are: the contact or lead the conversation is linked to, and the
+ * profile we wrote to. Returns false when that can't be tied to anyone we
+ * would contact again, so the caller can ask a person to do it. Throws nothing.
+ */
+async function suppressSocialSender(workspaceId: number, msg: any): Promise<boolean> {
+  try {
+    const db = await getDb();
+    if (!db) return false;
+    const who = await recordSuppressionTarget(workspaceId, {
+      relatedType: msg.linkedContactId ? "contact" : msg.linkedLeadId ? "lead" : null,
+      relatedId: msg.linkedContactId ?? msg.linkedLeadId ?? null,
+    });
+    if (String(msg.provider ?? "").toLowerCase() === "linkedin") {
+      const { socialReplyProfileUrls } = await import("../sequenceEngine");
+      const urls = await socialReplyProfileUrls({ workspaceId, chatId: msg.chatId, senderProviderId: msg.senderProviderId ?? null });
+      if (urls.length) {
+        // The People row with that profile, so the opt-out holds at any address they have.
+        if (!who.personId) {
+          const [p] = await db.select({ id: prospects.id, email: prospects.email }).from(prospects)
+            .where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.linkedinUrl, urls))).limit(1);
+          if (p) { who.personId = p.id; who.email = who.email ?? p.email; }
+        }
+        who.linkedinUrl = who.linkedinUrl ?? urls[0];
+      }
+    }
+    const profile = normalizeLinkedinUrl(who.linkedinUrl);
+    if (!who.email && !profile && !who.personId) return false;
+    // LinkedIn's internal member id and nothing else: recorded, but our records
+    // hold the public profile name, so no later check would recognise them.
+    const unknownMember = !who.email && !who.personId && /^in\/aco[a-z0-9_-]{10,}$/i.test(profile ?? "");
+    if (!who.personId) who.personId = await suppressionPersonId(workspaceId, { reason: "unsubscribe", email: who.email });
+    // Already stopped everywhere: nothing to add. Not by company domain, which is about the company.
+    if (await findSuppression(workspaceId, who, "any", { domain: false })) return !unknownMember;
+    await db.insert(areSuppressionList).values(normaliseAreSuppression({
+      workspaceId, email: who.email ?? null, linkedinUrl: who.linkedinUrl ?? null, companyDomain: null,
+      reason: "unsubscribe" as const, prospectId: who.personId ?? null,
+    }) as never);
+    return !unknownMember;
+  } catch (e) {
+    console.error(`[SocialClassifier] opt-out from message ${msg.id} was not recorded:`, e);
+    return false;
+  }
+}
+
+/**
  * Classify + act on ONE inbound social (LinkedIn/WhatsApp/…) message — the
  * Conversation Autopilot's social channel. Mirrors the email-reply flow: a
  * "willing_to_meet" message spawns a meeting proposal, owned by the rep whose
@@ -619,6 +669,10 @@ Classes (pick exactly one):
       await socialTask(db, workspaceId, msg, owner, `Re-verify contact — ${name} may have left`, "normal", "crm_update"); action = "task_created"; break;
     case "not_interested":
       await socialTask(db, workspaceId, msg, owner, `${name} not interested (${chan}) — review`, "low", "follow_up"); action = "marked"; break;
+    case "unsubscribe":
+      if (await suppressSocialSender(workspaceId, msg)) { action = "suppressed"; break; }
+      // Nothing to match them by, or it failed: someone has to do it by hand.
+      await socialTask(db, workspaceId, msg, owner, `${name} asked to stop (${chan}) — add them to Suppressions`, "high", "crm_update"); action = "task_created"; break;
     case "out_of_office":
       // Noted, not snoozed. Since 2026-10-26 the messaging webhook pauses the
       // replier's enrolments (sequenceEngine.pauseEnrollmentsForSocialReply,

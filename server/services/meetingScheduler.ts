@@ -48,6 +48,7 @@ import { activeMemberIds } from "../_core/activeMembers";
 import { liveMeetingStatuses, remindableMeetingStatuses } from "@shared/meetingStatus";
 import { affectedRowsOf } from "../_core/claim";
 import { stopSequencesForBooking } from "../sequenceConditions";
+import { findSuppression } from "./suppression";
 import { startOfWorkspaceDay } from "./workspaceTimezone";
 
 // Every offerable time derives from the workspace's configured zone rather than
@@ -1305,6 +1306,15 @@ async function meetingCandidatePool(
 }
 
 /**
+ * On either stop list, by address, profile, person or company? Asked of each
+ * candidate as it is reached, so the run moves on to the next person. The pick
+ * never asked (sweep 2026-12-12): on Autonomous it proposed to people who had
+ * told a campaign to stop, and the email check read only the other list.
+ */
+const mayNotMeet = async (workspaceId: number, p: any): Promise<boolean> =>
+  !!(await findSuppression(workspaceId, { email: p.email, linkedinUrl: p.linkedinUrl, companyDomain: p.companyDomain, personId: p.id }, "email"));
+
+/**
  * Who a run of `limit` would propose to, without writing or sending anything:
  * the same pick and the same skips as the run (audit 2026-10-20, O29). The
  * Meetings page shows it before Find meetings sends in Autonomous.
@@ -1319,7 +1329,7 @@ export async function previewMeetingCandidates(
   const out: Array<{ id: number; name: string; email: string; company: string | null }> = [];
   for (const p of candidates) {
     if (out.length >= limit) break;
-    if (busy.has(p.id) || busyEmails.has(emailOf(p))) continue;
+    if (busy.has(p.id) || busyEmails.has(emailOf(p)) || (await mayNotMeet(workspaceId, p))) continue;
     busy.add(p.id);
     busyEmails.add(emailOf(p));
     out.push({ id: p.id, name: [p.firstName, p.lastName].filter(Boolean).join(" ") || p.email, email: p.email, company: p.company ?? null });
@@ -1364,7 +1374,7 @@ export async function runMeetingAutopilotForWorkspace(
   let proposed = 0, sent = 0, skipped = 0;
   for (const p of candidates) {
     if (proposed >= limit) break;
-    if (busy.has(p.id) || busyEmails.has(emailOf(p))) { skipped++; continue; }
+    if (busy.has(p.id) || busyEmails.has(emailOf(p)) || (await mayNotMeet(workspaceId, p))) { skipped++; continue; }
     const id = await proposeMeetingForProspect(workspaceId, p, ownerFor(p), "ai");
     if (!id) continue;
     proposed++;
