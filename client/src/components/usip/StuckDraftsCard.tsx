@@ -49,7 +49,7 @@ export function StuckDraftsCard() {
     {
       key: "autosend", icon: UserX, count: d.autoSendHeld.count, href: d.autoSendHeld.href,
       label: "Auto-send held for the sender",
-      detail: "The sequence has nobody to send as, or its sender has no mailbox of their own connected.",
+      detail: "The sequence has nobody to send as, or its sender has no mailbox of their own. Only one they signed in to with Microsoft counts; Google and SMTP mailboxes belong to the whole workspace. Send these by hand.",
     },
     {
       key: "held", icon: PauseCircle, count: d.heldByPause.count, href: d.heldByPause.href,

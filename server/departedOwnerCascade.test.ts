@@ -508,7 +508,7 @@ describe("every session-less path that names a member gates on active membership
     // 2026-12-09: 43, with the Follow-up Autopilot (MissionForge review E3),
     // and 44 with suggested stage moves (E4); 46 with agreements (step 6):
     // reminders and the signed notice; 47 with the Monday brief (step 6).
-    expect(SURFACES.length).toBe(47);
+    expect(SURFACES.length).toBe(48);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

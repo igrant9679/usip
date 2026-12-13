@@ -18,6 +18,48 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "people-by-level", at: "2026-12-13T07:00:00Z",
+    title: "Management level finds people by their job title",
+    body: "Most people we find have no level on file, so the filter used to miss them. It now reads the job title when the level is blank: a VP of Sales is under VP. The score once called ICP fit is now Data confidence, which is what it measures: how complete and well sourced the record is.",
+    href: "/v2/people",
+  },
+  {
+    id: "territories-everywhere", at: "2026-12-13T07:00:00Z",
+    title: "Territories and routing see every new company and lead",
+    body: "A company now gets its territory however it arrives: an import, discovery, a web form or a person you promote. Lead rules match a state or country however it was written (TX or Texas), and the page or chat a lead came from. Companies already here keep the territory they have.",
+    href: "/v2/settings/territories",
+  },
+  {
+    id: "companies-add-to-list", at: "2026-12-13T07:00:00Z",
+    title: "Add ticked companies to a list",
+    body: "On Companies, tick some rows and choose Add to list to put them on a list you have or a new one. The button used to just open the Lists page.",
+    href: "/v2/companies",
+  },
+  {
+    id: "report-dates-and-totals", at: "2026-12-13T07:00:00Z",
+    title: "Report dates and emailed totals are right",
+    body: "A report's date filters now use your workspace's days and include the last day, and you pick a date instead of typing one. Emailed reports carry the same totals as the page, and an emailed dashboard writes out every chart and table, where some used to show only a dash.",
+    href: "/v2/analytics/reports",
+  },
+  {
+    id: "social-inbox-every-account", at: "2026-12-13T07:00:00Z",
+    title: "The social inbox shows every connected account",
+    body: "The newest chats across all your accounts come first, so a busy account no longer hides a quiet one. If an account can't be read, the page says which. Whoever is handed a website chat can now open its transcript too.",
+    href: "/v2/inbox?tab=social",
+  },
+  {
+    id: "workflow-nightly-checks", at: "2026-12-13T07:00:00Z",
+    title: "Stuck-deal workflows and A/B winners run every night",
+    body: "Both used to run only where the nightly pipeline was switched on. A workflow's webhook with no body typed now sends the event's details, where it could send nothing.",
+    href: "/v2/workflows",
+  },
+  {
+    id: "no-dead-controls", at: "2026-12-13T07:00:00Z",
+    title: "Controls that did nothing are gone or now work",
+    body: "The People page's empty Lists filter, Show in list view on custom fields and the sequence step limit are gone. A recorded tour now opens as steps you can edit, and NPS stays blank until a customer has answered. The mention switch in Settings, Notifications now mutes mentions inside Velocity.",
+    href: "/v2/settings/notifications",
+  },
+  {
     id: "proposal-keeps-deal-value", at: "2026-12-13T04:30:00Z",
     title: "Proposals leave your deal's value alone",
     body: "Accepting a proposal with no budget used to turn its deal into a $0 win, and saving any change to a proposal overwrote the deal's value. The value now moves only when you change the proposal's budget and the deal is still open. An RFP deadline also stays on the day you picked; it used to slip back a day with each save.",
