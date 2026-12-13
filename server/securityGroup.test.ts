@@ -426,7 +426,8 @@ describe("deleting customer-success data (R11)", () => {
   });
   it("the page offers each only to those who can use it", () => {
     const src = read("client/src/pages/usip/Customers.tsx");
-    expect(src).toContain("{isAdminRole(current?.role) && (list?.length ?? 0) > 0 && (");
+    // By every customer record, not the rows the filters show (sweep 2026-12-12, item 14).
+    expect(src).toContain("{isAdminRole(current?.role) && (kpis?.recordCount ?? 0) > 0 && (");
     expect(src).toContain('rankOf(current?.role) >= rankOf("manager")');
   });
 });

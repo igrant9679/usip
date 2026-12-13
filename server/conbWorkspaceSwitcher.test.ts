@@ -183,9 +183,9 @@ describe("invitations waiting for you: the server", () => {
   it("the emailed link goes through the same function", () => {
     const admin = read("server/routers/admin.ts");
     const link = admin.slice(admin.indexOf("  finaliseAcceptance: protectedProcedure"), admin.indexOf("  myInvitations: protectedProcedure"));
-    expect(link).toContain("return acceptInviteByToken(db, ctx.user, input.token);");
+    expect(link).toContain("await acceptInviteByToken(db, ctx.user, input.token);");
     const inbox = admin.slice(admin.indexOf("  acceptMyInvitation: protectedProcedure"), admin.indexOf("   * Protected: set a password for a pending invite user."));
-    expect(inbox).toContain("const res = await acceptInviteByToken(db, ctx.user, row.token);");
+    expect(inbox).toContain("await acceptInviteByToken(db, ctx.user, row.token);");
   });
 });
 

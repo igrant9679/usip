@@ -95,7 +95,8 @@ describe("R67 and G40: what the portal reads", () => {
     rows("proposal_milestones").push({ id: 3, proposalId: 1, name: "Kickoff", milestoneDate: null, description: "d", owner: "client", sortOrder: 0 });
     const out: any = await caller(null).proposals.getByShareToken({ token: "tok-1" });
     expect(Object.keys(out.proposal).sort()).toEqual(
-      ["acceptedAt", "budget", "clientName", "description", "expiresAt", "orgAbbr", "outline", "projectType", "rfpDeadline", "status", "title"],
+      // `timezone` since 2026-12-12: the deadline is a day in the sender's workspace.
+      ["acceptedAt", "budget", "clientName", "description", "expiresAt", "orgAbbr", "outline", "projectType", "rfpDeadline", "status", "timezone", "title"],
     );
     // The outline is the section names in order (templates, 2026-12-09), never the drafter's instructions.
     expect(out.proposal.outline.every((s: any) => Object.keys(s).sort().join() === "key,label")).toBe(true);

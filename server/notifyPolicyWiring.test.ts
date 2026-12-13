@@ -519,7 +519,9 @@ describe("the email leg", () => {
     expect(lookup, "the address lookup is not scoped to the workspace")
       .toMatch(/eq\(workspaceMembers\.workspaceId, notice\.workspaceId\)/);
     expect(lookup).toMatch(/eq\(workspaceMembers\.userId, userId\)/);
-    expect(src).toMatch(/const to = \(row\?\.notifEmail \?\? row\?\.loginEmail \?\? ""\)\.trim\(\);/);
+    // A blank alert address is no address (sweep 2026-12-12, item 20): "" used
+    // to win over the login email, and the alert went nowhere.
+    expect(src).toMatch(/const to = \(row\?\.notifEmail\?\.trim\(\) \|\| row\?\.loginEmail \|\| ""\)\.trim\(\);/);
     expect(src).toMatch(/if \(!to\) return;/);
   });
 
