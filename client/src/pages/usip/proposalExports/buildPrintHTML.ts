@@ -1,5 +1,6 @@
 import { escapeHtml } from "@shared/escapeHtml";
 import { DEFAULT_PROPOSAL_SECTIONS, htmlToExportText, proposalSectionLabel } from "@shared/proposalSections";
+import { formatCalendarDate } from "@shared/calendarDate";
 /**
  * Proposal PDF export — print-ready HTML generator.
  *
@@ -31,19 +32,14 @@ export type ProposalMilestone = {
   sortOrder?: number;
 };
 
-export type PricingItem = {
-  id?: string | number;
-  phase?: string;
-  description?: string;
-  hours?: number;
-  fee?: number;
-};
-
-export type PricingTable = {
-  items: PricingItem[];
-  showHours?: boolean;
-  paymentTerms?: string;
-  optionalAddons?: string;
+/** The proposal's current pricing version, as the client's page shows it. */
+export type ExportPricing = {
+  lineItems: Array<{ name: string; description: string | null; quantity: number; unitPrice: unknown; discountPct: unknown; lineTotal: unknown }>;
+  subtotal: unknown;
+  discountTotal: unknown;
+  total: unknown;
+  notes?: string | null;
+  terms?: string | null;
 };
 
 export type CaseStudy = {
@@ -93,26 +89,20 @@ const DEFAULTS = {
 // document a customer receives.
 const esc = escapeHtml;
 
-const fmtDate = (d: string | Date | null | undefined): string => {
+/** "2027-01-05" is a day on the calendar, the same one for every reader; anything else is an instant. */
+export const exportDate = (d: string | Date | null | undefined): string => {
   if (!d) return "";
-  try {
-    const date = typeof d === "string" ? new Date(d) : d;
-    if (isNaN(date.getTime())) return "";
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  } catch {
-    return "";
-  }
+  if (typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)) return formatCalendarDate(d, "en-US");
+  const date = new Date(d);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
+const fmtDate = exportDate;
 
-const fmtMoney = (n: number | undefined): string =>
-  "$" + (Number(n) || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
-
-function computePricing(pt: PricingTable | null | undefined) {
-  const items = pt?.items ?? [];
-  const subtotal = items.reduce((s, i) => s + (Number(i.fee) || 0), 0);
-  const totalHours = items.reduce((s, i) => s + (Number(i.hours) || 0), 0);
-  return { subtotal, totalHours, total: subtotal };
-}
+/** Cents are kept: a price in a document the client signs is the exact price. */
+export const exportMoney = (n: unknown): string => {
+  const v = Number(n) || 0;
+  return "$" + v.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
+};
 
 const OWNER_LABEL: Record<string, string> = {
   our_team: "Our Team",
@@ -166,34 +156,23 @@ function renderSection(text: string | null | undefined): string {
   return html;
 }
 
-function renderPricingTable(pt: PricingTable | null | undefined): string {
-  if (!pt?.items?.length) return "";
-  const showHours = pt.showHours !== false;
-  const { subtotal, totalHours } = computePricing(pt);
-  const rows = pt.items
-    .map(
-      (it) => `<tr>
-    <td><strong>${esc(it.phase || "")}</strong></td>
-    <td>${esc(it.description || "")}</td>
-    ${showHours ? `<td style="text-align:center">~${esc(String(it.hours || 0))} hrs</td>` : ""}
-    <td style="text-align:right"><strong>${esc(fmtMoney(it.fee))}</strong></td>
-  </tr>`,
-    )
-    .join("");
-  const colCount = showHours ? 4 : 3;
-  const totalRow = `<tr class="total">
-    <td colspan="${colCount - 2}"><strong>TOTAL FIXED FEE</strong></td>
-    ${showHours ? `<td style="text-align:center"><strong>~${totalHours} hrs</strong></td>` : ""}
-    <td style="text-align:right"><strong>${esc(fmtMoney(subtotal))}</strong></td>
-  </tr>`;
-  const tbl = `<table class="ptable"><thead><tr>
-    <th>Phase</th><th>Description</th>
-    ${showHours ? '<th style="text-align:center">Est. Hours</th>' : ""}
-    <th style="text-align:right">Fixed Fee</th>
-  </tr></thead><tbody>${rows}${totalRow}</tbody></table>`;
-  const pay = pt.paymentTerms ? `<div class="paybox">${renderSection(pt.paymentTerms)}</div>` : "";
-  const opt = pt.optionalAddons ? renderSection(pt.optionalAddons) : "";
-  return tbl + pay + opt;
+function renderPricing(p: ExportPricing): string {
+  const hasDiscount = p.lineItems.some((l) => Number(l.discountPct) > 0);
+  const cols = hasDiscount ? 5 : 4;
+  const rows = p.lineItems.map((l) => `<tr>
+    <td><strong>${esc(l.name)}</strong>${l.description ? `<br>${esc(l.description)}` : ""}</td>
+    <td style="text-align:right">${esc(String(l.quantity))}</td>
+    <td style="text-align:right">${esc(exportMoney(l.unitPrice))}</td>
+    ${hasDiscount ? `<td style="text-align:right">${Number(l.discountPct) > 0 ? esc(`${Number(l.discountPct)}%`) : ""}</td>` : ""}
+    <td style="text-align:right"><strong>${esc(exportMoney(l.lineTotal))}</strong></td>
+  </tr>`).join("");
+  const sum = (label: string, value: string, cls = "") => `<tr${cls ? ` class="${cls}"` : ""}><td colspan="${cols - 1}" style="text-align:right">${label}</td><td style="text-align:right">${esc(value)}</td></tr>`;
+  const discounted = Number(p.discountTotal) > 0;
+  const totals = `${discounted ? sum("Subtotal", exportMoney(p.subtotal)) + sum("Discount", `-${exportMoney(p.discountTotal)}`) : ""}${sum("<strong>TOTAL</strong>", exportMoney(p.total), "total")}`;
+  const box = [p.notes ? `<h3>Notes</h3>${renderSection(p.notes)}` : "", p.terms ? `<h3>Terms</h3>${renderSection(p.terms)}` : ""].join("");
+  return `<table class="ptable"><thead><tr>
+    <th>Item</th><th style="text-align:right">Qty</th><th style="text-align:right">Price</th>${hasDiscount ? '<th style="text-align:right">Discount</th>' : ""}<th style="text-align:right">Amount</th>
+  </tr></thead><tbody>${rows}${totals}</tbody></table>${box ? `<div class="paybox">${box}</div>` : ""}`;
 }
 
 function renderCaseStudies(cs: CaseStudy[] | null | undefined): string {
@@ -288,12 +267,13 @@ export function buildPrintHTML(opts: {
   proposal: PrintableProposal;
   sections?: ProposalSectionMap;
   milestones?: ProposalMilestone[];
-  pricingTable?: PricingTable;
+  /** The current pricing version. It prints in the pricing section, as on the client's page. */
+  pricing?: ExportPricing | null;
   caseStudies?: CaseStudy[];
   /** The proposal's sections in order (its plan); omitted = the default eight. */
   outline?: ExportOutline;
 }): string {
-  const { proposal, sections, milestones, pricingTable, caseStudies } = opts;
+  const { proposal, sections, milestones, pricing, caseStudies } = opts;
   const sender = {
     org: proposal.senderOrg ?? DEFAULTS.senderOrg,
     name: proposal.senderName ?? DEFAULTS.senderName,
@@ -344,11 +324,14 @@ export function buildPrintHTML(opts: {
   // section, or close the document when the plan has none.
   const renderedSections: string[] = [];
   let milestonesShown = false;
+  let pricingShown = !pricing?.lineItems.length;
   for (const s of exportOutline(opts.outline, sections)) {
     const body = htmlToExportText(sections?.[s.key]);
     const isTimeline = s.key === "timeline_narrative";
-    if (!body.trim() && !(isTimeline && milestones?.length)) continue;
+    const priced = s.key === "pricing" && !pricingShown;
+    if (!body.trim() && !(isTimeline && milestones?.length) && !priced) continue;
     renderedSections.push(`<h2 class="sh">${nextNum()}. ${esc(s.label)}</h2>${renderSection(body)}`);
+    if (priced) { renderedSections.push(renderPricing(pricing!)); pricingShown = true; }
     if (isTimeline && milestones?.length) {
       renderedSections.push(`<h3>Milestone Summary</h3>${renderMilestones(milestones)}`);
       milestonesShown = true;
@@ -357,8 +340,8 @@ export function buildPrintHTML(opts: {
   if (milestones?.length && !milestonesShown) {
     renderedSections.push(`<h2 class="sh">${nextNum()}. Milestones</h2>${renderMilestones(milestones)}`);
   }
-  if (pricingTable?.items?.length) {
-    renderedSections.push(`<h2 class="sh">${nextNum()}. Pricing</h2>${renderPricingTable(pricingTable)}`);
+  if (!pricingShown) {
+    renderedSections.push(`<h2 class="sh">${nextNum()}. Pricing</h2>${renderPricing(pricing!)}`);
   }
   if (caseStudies?.length) {
     renderedSections.push(`<h2 class="sh">${nextNum()}. Case Studies</h2>${renderCaseStudies(caseStudies)}`);

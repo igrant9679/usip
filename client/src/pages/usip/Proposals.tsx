@@ -987,7 +987,7 @@ export default function Proposals() {
                       {p.rfpDeadline && (
                         <span className="flex items-center gap-1">
                           <Calendar className="size-3" />
-                          Due {new Date(p.rfpDeadline).toLocaleDateString()}
+                          Due {new Date(p.rfpDeadline).toLocaleDateString(undefined, { timeZone: timezone })}
                         </span>
                       )}
                       {(p as any).expiresAt && (

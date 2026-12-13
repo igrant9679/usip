@@ -18,11 +18,11 @@
  */
 
 import { htmlToExportText } from "@shared/proposalSections";
-import { exportOutline, type ExportOutline } from "./buildPrintHTML";
+import { exportDate, exportMoney, exportOutline, type ExportOutline } from "./buildPrintHTML";
 import type {
   ProposalSectionMap,
   ProposalMilestone,
-  PricingTable,
+  ExportPricing,
   CaseStudy,
   PrintableProposal,
 } from "./buildPrintHTML";
@@ -98,27 +98,7 @@ export function loadDocxFromCdn(): Promise<DocxLib> {
   });
 }
 
-function fmtDate(d: string | Date | null | undefined): string {
-  if (!d) return "";
-  try {
-    const date = typeof d === "string" ? new Date(d) : d;
-    if (isNaN(date.getTime())) return "";
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  } catch {
-    return "";
-  }
-}
-
-function fmtMoney(n: number | undefined): string {
-  return "$" + (Number(n) || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
-}
-
-function computePricing(pt: PricingTable | null | undefined) {
-  const items = pt?.items ?? [];
-  const subtotal = items.reduce((s, i) => s + (Number(i.fee) || 0), 0);
-  const totalHours = items.reduce((s, i) => s + (Number(i.hours) || 0), 0);
-  return { subtotal, totalHours };
-}
+const fmtDate = exportDate;
 
 const OWNER_LABEL: Record<string, string> = {
   our_team: "Our Team",
@@ -146,7 +126,8 @@ export async function downloadProposalDocx(opts: {
   proposal: PrintableProposal;
   sections?: ProposalSectionMap;
   milestones?: ProposalMilestone[];
-  pricingTable?: PricingTable;
+  /** The current pricing version. It goes in the pricing section, as on the client's page. */
+  pricing?: ExportPricing | null;
   caseStudies?: CaseStudy[];
   /** The proposal's sections in order (its plan); omitted = the default eight. */
   outline?: ExportOutline;
@@ -184,7 +165,7 @@ export async function downloadProposalDocx(opts: {
     LevelFormat,
   } = D;
 
-  const { proposal, sections, milestones, pricingTable, caseStudies } = opts;
+  const { proposal, sections, milestones, pricing, caseStudies } = opts;
   const sender = {
     org: proposal.senderOrg ?? DEFAULTS.senderOrg,
     name: proposal.senderName ?? DEFAULTS.senderName,
@@ -389,84 +370,48 @@ export async function downloadProposalDocx(opts: {
     ],
   });
 
-  // ── Pricing table from structured data ─────────────────────────────────
-  const pricingTableChildren = (pt: PricingTable | null | undefined): (Paragraph | Table)[] => {
-    if (!pt?.items?.length) return [Blank()];
-    const showHours = pt.showHours !== false;
-    const { subtotal, totalHours } = computePricing(pt);
-    const colWidths = showHours ? [2000, 4800, 1400, 1160] : [2200, 5800, 1360];
-    const hRow = new TableRow({
-      children: showHours
-        ? [HdrCell("Phase", 2000), HdrCell("Description", 4800), HdrCell("Est. Hours", 1400), HdrCell("Fixed Fee", 1160)]
-        : [HdrCell("Phase", 2200), HdrCell("Description", 5800), HdrCell("Fixed Fee", 1360)],
-    });
-    const dRows = pt.items.map((it, i) => {
+  // ── The current pricing version ────────────────────────────────────────
+  const pricingChildren = (p: ExportPricing): (Paragraph | Table)[] => {
+    const hasDiscount = p.lineItems.some((l) => Number(l.discountPct) > 0);
+    const widths = hasDiscount ? [4560, 900, 1400, 1100, 1400] : [5360, 900, 1500, 1600];
+    const heads = hasDiscount ? ["Item", "Qty", "Price", "Discount", "Amount"] : ["Item", "Qty", "Price", "Amount"];
+    const rows = p.lineItems.map((l, i) => {
       const even = i % 2 === 0;
-      return new TableRow({
-        children: showHours
-          ? [
-              DataCell([TBold(it.phase || "", { size: 19 })], 2000, even),
-              DataCell([T(it.description || "", { size: 19 })], 4800, even),
-              DataCell([T(`~${it.hours || 0} hrs`, { size: 19 })], 1400, even),
-              DataCell([TBold(fmtMoney(it.fee), { size: 19 })], 1160, even),
-            ]
-          : [
-              DataCell([TBold(it.phase || "", { size: 19 })], 2200, even),
-              DataCell([T(it.description || "", { size: 19 })], 5800, even),
-              DataCell([TBold(fmtMoney(it.fee), { size: 19 })], 1360, even),
-            ],
+      const cells = [
+        [TBold(l.name, { size: 19 }), ...(l.description ? [T(`  ${l.description}`, { size: 18 })] : [])],
+        [T(String(l.quantity), { size: 19 })],
+        [T(exportMoney(l.unitPrice), { size: 19 })],
+        ...(hasDiscount ? [[T(Number(l.discountPct) > 0 ? `${Number(l.discountPct)}%` : "", { size: 19 })]] : []),
+        [TBold(exportMoney(l.lineTotal), { size: 19 })],
+      ];
+      return new TableRow({ children: cells.map((kids, k) => DataCell(kids, widths[k], even)) });
+    });
+    const last = widths[widths.length - 1];
+    const sumRow = (label: string, value: string, strong: boolean) => {
+      const cell = (text: string, size: number, span?: number) => new TableCell({
+        children: [new Paragraph({ children: [(strong ? TBold : T)(text, { size: 19 })], spacing: { after: 0 } })],
+        width: { size, type: WidthType.DXA },
+        margins: M,
+        ...(span ? { columnSpan: span } : {}),
+        ...(strong ? { shading: { fill: BLBLUE, type: ShadingType.CLEAR }, borders: { top: { style: BorderStyle.SINGLE, size: 8, color: BLUE } } } : {}),
       });
-    });
-    const totalRow = new TableRow({
-      children: showHours
-        ? [
-            new TableCell({
-              children: [new Paragraph({ children: [TBold("TOTAL FIXED FEE", { size: 19 })], spacing: { after: 0 } })],
-              width: { size: 6800, type: WidthType.DXA },
-              margins: M,
-              columnSpan: 2,
-              shading: { fill: BLBLUE, type: ShadingType.CLEAR },
-              borders: { top: { style: BorderStyle.SINGLE, size: 8, color: BLUE } },
-            }),
-            new TableCell({
-              children: [new Paragraph({ children: [TBold(`~${totalHours} hrs`, { size: 19 })], spacing: { after: 0 } })],
-              width: { size: 1400, type: WidthType.DXA },
-              margins: M,
-              shading: { fill: BLBLUE, type: ShadingType.CLEAR },
-              borders: { top: { style: BorderStyle.SINGLE, size: 8, color: BLUE } },
-            }),
-            new TableCell({
-              children: [new Paragraph({ children: [TBold(fmtMoney(subtotal), { size: 19 })], spacing: { after: 0 } })],
-              width: { size: 1160, type: WidthType.DXA },
-              margins: M,
-              shading: { fill: BLBLUE, type: ShadingType.CLEAR },
-              borders: { top: { style: BorderStyle.SINGLE, size: 8, color: BLUE } },
-            }),
-          ]
-        : [
-            new TableCell({
-              children: [new Paragraph({ children: [TBold("TOTAL FIXED FEE", { size: 19 })], spacing: { after: 0 } })],
-              width: { size: 8000, type: WidthType.DXA },
-              margins: M,
-              columnSpan: 2,
-              shading: { fill: BLBLUE, type: ShadingType.CLEAR },
-              borders: { top: { style: BorderStyle.SINGLE, size: 8, color: BLUE } },
-            }),
-            new TableCell({
-              children: [new Paragraph({ children: [TBold(fmtMoney(subtotal), { size: 19 })], spacing: { after: 0 } })],
-              width: { size: 1360, type: WidthType.DXA },
-              margins: M,
-              shading: { fill: BLBLUE, type: ShadingType.CLEAR },
-              borders: { top: { style: BorderStyle.SINGLE, size: 8, color: BLUE } },
-            }),
-          ],
-    });
-    const table = new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: colWidths, rows: [hRow, ...dRows, totalRow] });
+      return new TableRow({ children: [cell(label, W - last, widths.length - 1), cell(value, last)] });
+    };
+    const discounted = Number(p.discountTotal) > 0;
     return [
-      table,
+      new Table({
+        width: { size: W, type: WidthType.DXA },
+        columnWidths: widths,
+        rows: [
+          new TableRow({ children: heads.map((h, k) => HdrCell(h, widths[k])) }),
+          ...rows,
+          ...(discounted ? [sumRow("Subtotal", exportMoney(p.subtotal), false), sumRow("Discount", `-${exportMoney(p.discountTotal)}`, false)] : []),
+          sumRow("TOTAL", exportMoney(p.total), true),
+        ],
+      }),
       Blank(),
-      ...(pt.paymentTerms ? parseSec(pt.paymentTerms) : []),
-      ...(pt.optionalAddons ? parseSec(pt.optionalAddons) : []),
+      ...(p.notes ? [SubHead("Notes"), ...parseSec(p.notes)] : []),
+      ...(p.terms ? [SubHead("Terms"), ...parseSec(p.terms)] : []),
     ];
   };
 
@@ -597,11 +542,14 @@ export async function downloadProposalDocx(opts: {
   // (templates, proposals step 1); the same walk as the print export.
   const sectionChildren: (Paragraph | Table)[] = [];
   let milestonesShown = false;
+  let pricingShown = !pricing?.lineItems.length;
   for (const s of exportOutline(opts.outline, sections)) {
     const body = htmlToExportText(sections?.[s.key]);
     const isTimeline = s.key === "timeline_narrative";
-    if (!body.trim() && !(isTimeline && milestones?.length)) continue;
+    const priced = s.key === "pricing" && !pricingShown;
+    if (!body.trim() && !(isTimeline && milestones?.length) && !priced) continue;
     sectionChildren.push(SecHead(nextNum(), s.label), ...parseSec(body));
+    if (priced) { sectionChildren.push(...pricingChildren(pricing!)); pricingShown = true; }
     if (isTimeline && milestones?.length) {
       sectionChildren.push(SubHead("Milestone Summary"), ...milestoneTable(milestones));
       milestonesShown = true;
@@ -610,8 +558,8 @@ export async function downloadProposalDocx(opts: {
   if (milestones?.length && !milestonesShown) {
     sectionChildren.push(SecHead(nextNum(), "Milestones"), ...milestoneTable(milestones));
   }
-  if (pricingTable?.items?.length) {
-    sectionChildren.push(SecHead(nextNum(), "Pricing"), ...pricingTableChildren(pricingTable));
+  if (!pricingShown) {
+    sectionChildren.push(SecHead(nextNum(), "Pricing"), ...pricingChildren(pricing!));
   }
   if (caseStudies?.length) {
     sectionChildren.push(SecHead(nextNum(), "Case Studies"), ...caseStudyChildren(caseStudies));

@@ -88,7 +88,7 @@ export default function Customers() {
       <PageHeader title="Customers" description="Track customer health scores, renewal risk, NPS trends, and expansion potential post-close. Identify at-risk accounts early and surface upsell opportunities before they go cold." pageKey="customers"
         icon={<HeartHandshake className="size-5" />}
       >
-        {isAdminRole(current?.role) && (list?.length ?? 0) > 0 && (
+        {isAdminRole(current?.role) && (kpis?.recordCount ?? 0) > 0 && (
           <ConfirmButton
             size="sm"
             variant="outline"
@@ -97,8 +97,9 @@ export default function Customers() {
             disabled={resetCs.isPending}
             ariaLabel="Delete every customer-success record for this workspace"
             title="Reset ALL customer-success data?"
-            count={{ n: list?.length ?? 0, one: "customer record" }}
-            description={`This deletes every customer, QBR, support ticket, and contract amendment (${list?.length ?? 0} customer records). The underlying accounts, contacts, and opportunities stay intact. This cannot be undone.`}
+            // Every customer, churned ones too: the page and a search show only some of them (sweep 2026-12-12).
+            count={{ n: kpis?.recordCount ?? 0, one: "customer record" }}
+            description={`This deletes every customer, QBR, support ticket, and contract amendment (${kpis?.recordCount ?? 0} customer records, not only the ones listed here). The underlying accounts, contacts, and opportunities stay intact. This cannot be undone.`}
             confirmLabel="Reset CS data"
           >
             <RotateCcw className="size-3.5 mr-1" />
