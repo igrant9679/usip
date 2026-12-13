@@ -84,13 +84,13 @@ describe("the scrub sits at every template egress", () => {
     // 2026-09-03: the pool and workspace senders fill the SENDER tokens from
     // the chosen mailbox first, then scrub — the scrub is still the last
     // thing before the wire, and the fill is what stops "Best," / blank line.
-    expect(src.includes('scrubTemplateOpts(fillSenderTokens(opts, chosen), "emailDelivery.pool")'), "pool sender unscrubbed").toBe(true);
+    expect(src.includes('scrubTemplateOpts(fillSenderTokens(template, chosen), "emailDelivery.pool")'), "pool sender unscrubbed").toBe(true);
     expect(src.includes('scrubTemplateOpts(fillSenderTokens(opts, { fromName: cfg.fromName, fromEmail }), "emailDelivery.workspace")'), "workspace sender unscrubbed").toBe(true);
     expect(src.includes('scrubTemplateOpts(opts, "emailDelivery.system")'), "system sender unscrubbed").toBe(true);
     // The pool scrub must sit AFTER the account is chosen and BEFORE the adapter send.
     const pool = src.slice(src.indexOf("export async function sendCampaignEmailViaPool"), src.indexOf("export async function sendWorkspaceEmail"));
-    const chosenAt = pool.indexOf("const pick = await choosePoolAccount(workspaceId);");
-    const scrubAt = pool.indexOf('scrubTemplateOpts(fillSenderTokens(opts, chosen), "emailDelivery.pool")');
+    const chosenAt = pool.indexOf("const pick = await choosePoolAccount(workspaceId, ");
+    const scrubAt = pool.indexOf('scrubTemplateOpts(fillSenderTokens(template, chosen), "emailDelivery.pool")');
     const sendAt = pool.indexOf("await adapter.sendEmail({");
     expect(chosenAt).toBeGreaterThan(-1);
     expect(scrubAt).toBeGreaterThan(chosenAt);

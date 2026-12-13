@@ -19,10 +19,9 @@
  * control an admin reaches for after a blacklisting, a bounce spike, or a rep
  * leaving; it has to mean the same thing everywhere or it means nothing.
  *
- * Asserted over the source because the selection is DB-backed — the same
- * verdict approvalQueueRanking reached about ranking that lives in SQL. What
- * is pinned here is the FILTER on each query, which is the thing that was
- * missing, not a re-implementation of the choice.
+ * Asserted over the source: what is pinned here is the FILTER on each query,
+ * which is the thing that was missing. Since 2026-12-13 both fallbacks are
+ * services/mailboxChoice, which contact, lead and proposal emails use too.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -47,79 +46,55 @@ const resolution = (() => {
 describe("the sender-resolution block", () => {
   it("was isolated, not truncated", () => {
     expect(resolution.length).toBeGreaterThan(600);
-    // All three tiers must be inside the slice, or the counts below lie.
     expect(resolution).toContain("pickAccountForSequenceDraft");
-    expect(resolution).toContain("unipileAccounts.userId");
+    expect(resolution).toContain("No sending account available");
   });
 
-  it("still has exactly two fallback tiers plus a refusal", () => {
+  it("has exactly two fallback tiers, both services/mailboxChoice, plus a refusal", () => {
     /**
-     * Three `if (!fromAccount)` blocks: the personal mailbox, the
-     * workspace-wide pick, and finally the throw when nothing is available.
-     * The count is pinned so that adding a fourth tier — a new way to dispatch
-     * — fails here and has to be given an `enabled` filter deliberately.
+     * Three `if (!fromAccount)`: the person's own mailbox, a workspace one,
+     * and finally the throw when nothing is available. The count is pinned so
+     * that adding another way to dispatch fails here and has to be given an
+     * `enabled` filter deliberately.
      */
-    const tiers = (resolution.match(/if \(!fromAccount\) \{/g) ?? []).length;
+    const tiers = (resolution.match(/if \(!fromAccount\) /g) ?? []).length;
     expect(tiers, "a dispatch tier was added or removed").toBe(3);
-    // The last one must refuse rather than select.
-    const last = resolution.slice(resolution.lastIndexOf("if (!fromAccount) {"));
+    expect(resolution).toContain("fromAccount = (await ownMailbox(db, workspaceId, userId)) ?? undefined;");
+    expect(resolution).toContain("fromAccount = (await sharedMailbox(db, workspaceId)) ?? undefined;");
+    // Nothing here picks a mailbox with a query of its own.
+    expect(resolution).not.toContain("from(sendingAccounts)");
+    const last = resolution.slice(resolution.lastIndexOf("if (!fromAccount) "));
     expect(last).toMatch(/throw new TRPCError/);
-    expect(last).not.toMatch(/await db\s*\n?\s*\.select/);
   });
 });
 
-describe("every fallback filters on enabled", () => {
-  it("the personal-mailbox fallback does", () => {
-    const at = resolution.indexOf("unipileAccounts.userId");
-    expect(at).toBeGreaterThan(0);
-    const q = resolution.slice(Math.max(0, at - 400), at + 400);
-    expect(
-      q,
-      "\n\nThe personal-mailbox fallback selects without eq(sendingAccounts.enabled, true),\n" +
-        "so a mailbox an admin disabled still sends.\n",
-    ).toMatch(/eq\(sendingAccounts\.enabled, true\)/);
-  });
+describe("every fallback filters on enabled, and is deterministic", () => {
+  // What they pick, against a database: sendingFixes.test.ts, items 22 and 23.
+  const choice = strip(readFileSync(join(ROOT, "server/services/mailboxChoice.ts"), "utf8")).replace(/\r\n/g, "\n");
+  const body = (name: string) => {
+    const at = choice.indexOf(`export async function ${name}(`);
+    expect(at, `${name} was not found`).toBeGreaterThan(-1);
+    const end = choice.indexOf("\n}\n", at);
+    expect(end).toBeGreaterThan(at);
+    return choice.slice(at, end);
+  };
 
-  it("the workspace-wide fallback does", () => {
-    const at = resolution.lastIndexOf("const [fallback] = await db");
-    expect(at, "the workspace-wide fallback was not found").toBeGreaterThan(0);
-    const q = resolution.slice(at, at + 500);
-    expect(
-      q,
-      "\n\nThe last-resort fallback picks any sending account in the workspace.\n" +
-        "Without eq(sendingAccounts.enabled, true) that includes disabled ones —\n" +
-        "and this is the tier reached precisely BECAUSE the configured account\n" +
-        "was disabled.\n",
-    ).toMatch(/eq\(sendingAccounts\.enabled, true\)/);
-  });
+  for (const name of ["ownMailbox", "sharedMailboxes"]) {
+    it(`${name} does`, () => {
+      const q = body(name);
+      expect(
+        q,
+        "\n\nThis picks a mailbox without eq(sendingAccounts.enabled, true), so one an\n" +
+          "admin switched off still sends.\n",
+      ).toMatch(/eq\(sendingAccounts\.enabled, true\)/);
+      expect(q).toMatch(/eq\(sendingAccounts\.workspaceId, workspaceId\)/);
+      // With no ORDER BY the storage engine decided which mailbox sent.
+      expect(q).toMatch(/\.orderBy\(asc\(sendingAccounts\.id\)\)/);
+    });
+  }
 
-  it("counts the enabled filter once per fallback, so adding a tier without one fails", () => {
-    const filters = (resolution.match(/eq\(sendingAccounts\.enabled, true\)/g) ?? []).length;
-    expect(
-      filters,
-      "\n\nA fallback tier was added without an `enabled` filter, or one was removed.\n" +
-        "Every tier that can dispatch must carry it.\n",
-    ).toBe(2);
-  });
-});
-
-describe("the last-resort fallback is deterministic", () => {
-  it("orders its pick instead of taking whatever the DB returns first", () => {
-    /**
-     * `.limit(1)` with no ORDER BY let the storage engine decide which mailbox
-     * a campaign sent from — and it may answer differently after an unrelated
-     * write. A campaign's sending identity must not be incidental.
-     */
-    const at = resolution.lastIndexOf("const [fallback] = await db");
-    const q = resolution.slice(at, at + 500);
-    expect(q).toMatch(/\.orderBy\(asc\(sendingAccounts\.id\)\)/);
-    expect(q.indexOf(".orderBy(")).toBeLessThan(q.indexOf(".limit(1)"));
-  });
-
-  it("imports asc as a real import, not a free identifier", () => {
-    // esbuild bundles an undeclared identifier happily and it throws on the
-    // first send. Fourth instance of that trap in this repo.
-    expect(src).toMatch(/import \{[^}]*\basc\b[^}]*\} from "drizzle-orm"/);
+  it("the shared ones leave out every personal mailbox", () => {
+    expect(body("sharedMailboxes")).toMatch(/isNull\(sendingAccounts\.unipileAccountId\)/);
   });
 });
 

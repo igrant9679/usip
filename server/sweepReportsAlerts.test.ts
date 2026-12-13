@@ -1,7 +1,6 @@
 /**
  * The 2026-12-12 sweep, "Reports and alerts" (items 32, 33, 35 to 38), against
- * the real routers on the SQL fake. Nothing here starts an email that did not
- * go before: a mention's email half is the owner's call (item 35).
+ * the real routers on the SQL fake.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -34,7 +33,6 @@ import { _clearWorkspaceTimezoneCache } from "./services/workspaceTimezone";
 import { renderReportHtml } from "./services/reportScheduler";
 import { renderWidgetHtml, widgetLines } from "./services/dashboardEmail";
 import { customWebhookBody } from "./services/webhookBody";
-import { notifyIfEnabled } from "./services/policyNotify";
 import { runNightlyBatch } from "./nightlyBatch";
 import { npsOf, npsTotals } from "@shared/nps";
 import { filterOnField, reportOpsFor, runnableFilters } from "../client/src/lib/reportFilters";
@@ -159,11 +157,12 @@ describe("33: emailed reports and dashboards carry the right numbers", () => {
   });
 });
 
-describe("35: the mention switch mutes mentions in the app", () => {
+describe("35: the mention switch mutes mentions", () => {
   beforeEach(() => { rows("accounts").push({ id: 5, workspaceId: WS, name: "Acme", archivedAt: null, ownerUserId: ME }); });
   const mention = () => caller().activities.addNote({ relatedType: "account", relatedId: 5, body: `Hi @[Pal](user:${PAL})` });
 
-  it("on: a notice in the app and no email; off: neither", async () => {
+  it("each channel has its own switch; the email half is in sendingFixes.test.ts", async () => {
+    rows("workspace_settings")[0].notifyPolicy = { mention: { inApp: true, email: false } };
     await mention();
     expect(rows("notifications").filter((n) => n.userId === PAL && n.kind === "mention")).toHaveLength(1);
     expect(h.mail).toEqual([]);
@@ -171,19 +170,9 @@ describe("35: the mention switch mutes mentions in the app", () => {
     rows("workspace_settings")[0].notifyPolicy = { mention: { inApp: false, email: true } };
     await mention();
     expect(rows("notifications")).toEqual([]);
-    expect(h.mail).toEqual([]);
-  });
-
-  it("an in-app-only notice never becomes an email, whatever the switch says", async () => {
-    rows("workspace_settings")[0].notifyPolicy = { mention: { inApp: true, email: true } };
-    const notice = { workspaceId: WS, userId: PAL, event: "mention" as const, kind: "mention" as const, title: "T", body: "B" };
-    await notifyIfEnabled({ ...notice, inAppOnly: true });
-    await notifyIfEnabled({ ...notice, title: "Emailed" });
-    // The email leaves after the call returns; the in-app-only one's would be here first.
+    // The email leaves after the call returns.
     await vi.waitFor(() => expect(h.mail).toHaveLength(1));
-    expect(h.mail[0].subject).toBe("Emailed");
-    // Its link opens a page that exists.
-    expect(JSON.stringify(h.mail[0])).toContain("/v2/inbox?tab=notifications");
+    expect(h.mail[0].subject).toBe("Me mentioned you");
   });
 });
 

@@ -1047,7 +1047,7 @@ export default function SendingAccounts() {
               <div className="flex-1">
                 <p className="text-sm font-medium">Create a Sender Pool</p>
                 <p className="text-xs text-muted-foreground">
-                  Group multiple accounts for round-robin, weighted, or random rotation with automatic daily-limit failover.
+                  Spread campaign email across several accounts. Each email goes from the one that has sent the least today.
                 </p>
               </div>
               <Button variant="outline" size="sm" className="gap-1 flex-shrink-0" asChild>

@@ -60,6 +60,7 @@ import { runAgreementRemindersAllWorkspaces } from "../services/agreements";
 import { runMondayBriefsAllWorkspaces } from "../services/mondayBrief";
 import { deliverEmailDraft } from "../routers/sequences";
 import { runSocialAutopilotAllWorkspaces } from "../services/socialAutopilot";
+import { runProposalExpiryReminders } from "../services/proposalExpiryReminder";
 import { runPipelineAlertsCron } from "../routers/pipelineAlerts";
 import { runSegmentEnrollmentForAllWorkspaces } from "../routers/segmentRules"; // eslint-disable-line
 import { runWarmupEngine } from "../services/warmupEngine";
@@ -437,6 +438,11 @@ async function startServer() {
   const runProposalFollowup = guardOverlap("ProposalFollowup", () => callScheduledRoute("proposal-followup"));
   setTimeout(runProposalFollowup, 10 * 60 * 1000); // 10 min after boot
   setInterval(runProposalFollowup, 24 * 60 * 60 * 1000); // daily
+  // A client's expiry reminder waits for the workspace's send window, so it
+  // asks every hour; it sends one per proposal per day.
+  const runExpiryReminders = guardOverlap("ProposalExpiryReminder", runProposalExpiryReminders);
+  setTimeout(runExpiryReminders, 11 * 60 * 1000);
+  setInterval(runExpiryReminders, 60 * 60 * 1000); // hourly
   // The digest endpoint has NO dedupe of its own — repeat calls repeat the
   // whole digest — and this app redeploys often. So: hourly tick, act only
   // inside one UTC hour on Mondays, which caps a restart-duplicate at the
@@ -654,14 +660,12 @@ async function startServer() {
   // Social Autopilot (outbound): for every workspace with socialAutopilotMode
   // != 'off', auto-send connection invitations to un-invited LinkedIn leads
   // (or draft tasks in 'approval'). Hard-capped per workspace/day. Each accept
-  // then fires the opener → meeting loop. Every 60 min.
-  const runSocialAutopilot = () => {
-    runSocialAutopilotAllWorkspaces().catch((e) =>
-      console.error("[SocialAutopilot] cron run failed:", e)
-    );
-  };
+  // then fires the opener → meeting loop. Every 10 min: each LinkedIn account
+  // sends at most one per run (the gap its limits ask for), so the limits set
+  // the pace rather than the clock.
+  const runSocialAutopilot = guardOverlap("SocialAutopilot", runSocialAutopilotAllWorkspaces);
   setTimeout(runSocialAutopilot, 7 * 60 * 1000); // first run 7 minutes after boot
-  setInterval(runSocialAutopilot, 60 * 60 * 1000); // every 60 minutes
+  setInterval(runSocialAutopilot, 10 * 60 * 1000); // every 10 minutes
 
   // Optimisation analyzers: derive "here's a tweak worth making" proposals from
   // measured outcomes and queue them for review. GENERATE ONLY — nothing here

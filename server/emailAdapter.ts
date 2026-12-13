@@ -10,6 +10,7 @@ import { simpleParser } from "mailparser";
 import type { SendingAccount } from "../drizzle/schema";
 import { senderDisplayName } from "./mergeVars";
 import { applyAccountSendDefaults } from "./services/sending/accountDefaults";
+import { noteMailboxFault, noteMailboxWorked } from "./services/mailboxHealth";
 import type { EmailLogMeta } from "./services/email/logSend";
 import { recordEmailsSent } from "./usageCounters";
 import { createDecipheriv, createCipheriv, randomBytes, randomUUID } from "crypto";
@@ -605,8 +606,12 @@ export function createEmailAdapter(account: SendingAccount): EmailAdapter {
         status: "failed",
         failureReason: err instanceof Error ? err.message : String(err),
       });
+      // A login its server refused rests the mailbox, so the next email takes
+      // another one (sweep 2026-12-12, item 21).
+      await noteMailboxFault(account, err);
       throw err;
     }
+    await noteMailboxWorked(account);
     await recordEmailsSent(account.workspaceId, 1);
     const { logEmailSend } = await import("./services/email/logSend");
     await logEmailSend({ ...logCommon, status: "sent", messageId: result?.messageId ?? null, rfcMessageId: result?.rfcMessageId ?? null });

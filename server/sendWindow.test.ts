@@ -261,9 +261,12 @@ describe("every sender that goes out on its own waits for the window", () => {
   });
 
   it("proposal expiry reminders to clients wait for the window (and the pause) too", () => {
-    const s = read("server/emailTracking.ts").replace(/\r\n/g, "\n");
-    expect(s).toContain("          if (alreadySent.length > 0) continue;\n          // An automatic email to the client: it waits for the workspace send");
-    expect(s).toContain("          if (!(await inSendWindow(rp.workspaceId))) continue;\n          // Build reminder email");
+    // Behaviour: sendingFixes.test.ts, item 13.
+    const s = read("server/services/proposalExpiryReminder.ts").replace(/\r\n/g, "\n");
+    const wait = s.indexOf("await inSendWindow(");
+    const send = s.indexOf("await send(db, p, ");
+    expect(wait).toBeGreaterThan(-1);
+    expect(send).toBeGreaterThan(wait);
   });
 
   it("the Help Center says what waits, and that what a person clicks does not", () => {

@@ -1,6 +1,8 @@
 /**
- * SenderPools -- Named pools of sending accounts with rotation strategy configuration.
- * Supports round-robin, weighted, and random rotation with daily-limit failover.
+ * SenderPools -- Named pools of sending accounts. A pool always sends from the
+ * member that has sent the least today (emailDelivery.choosePoolAccount). The
+ * rotation choice, the weights and the order were saved and read by nothing,
+ * so they are gone (sweep 2026-12-12, item 23).
  */
 import { useState } from "react";
 import { PageHeader, Shell } from "@/components/usip/Shell";
@@ -25,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
 import { confirmAction } from "@/components/usip/Common";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { isAdminRole, rankOf, ROLE_RANK } from "@shared/roleRank";
@@ -34,7 +35,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  GripVertical,
   Layers,
   Plus,
   RefreshCw,
@@ -45,54 +45,21 @@ import { FailedLoadsBanner } from "@/components/usip/QueryState";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type RotationStrategy = "round_robin" | "weighted" | "random";
-
 interface PoolMemberForm {
   accountId: number;
-  weight: number;
-  priority: number;
 }
 
 interface PoolForm {
   name: string;
   description: string;
-  rotationStrategy: RotationStrategy;
   members: PoolMemberForm[];
 }
 
 const defaultPoolForm: PoolForm = {
   name: "",
   description: "",
-  rotationStrategy: "round_robin",
   members: [],
 };
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-const STRATEGY_LABELS: Record<RotationStrategy, string> = {
-  round_robin: "Round-robin",
-  weighted: "Weighted",
-  random: "Random",
-};
-
-const STRATEGY_DESCRIPTIONS: Record<RotationStrategy, string> = {
-  round_robin: "Cycles through accounts in order, skipping any that have hit their daily limit.",
-  weighted: "Distributes sends proportionally by weight. Higher weight = more sends assigned.",
-  random: "Picks a random available account for each send. Good for natural variation.",
-};
-
-function StrategyBadge({ strategy }: { strategy: RotationStrategy }) {
-  const map: Record<RotationStrategy, string> = {
-    round_robin: "bg-blue-100 text-blue-700 border-blue-200",
-    weighted: "bg-purple-100 text-purple-700 border-purple-200",
-    random: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  };
-  return (
-    <Badge className={`${map[strategy]} text-xs`}>
-      {STRATEGY_LABELS[strategy]}
-    </Badge>
-  );
-}
 
 // ─── Pool Form Dialog ─────────────────────────────────────────────────────────
 
@@ -132,46 +99,21 @@ function PoolFormDialog({
     if (form.members.find((m) => m.accountId === accountId)) return;
     setForm((f) => ({
       ...f,
-      members: [
-        ...f.members,
-        { accountId, weight: 1, priority: f.members.length + 1 },
-      ],
+      members: [...f.members, { accountId }],
     }));
   }
 
   function removeMember(accountId: number) {
     setForm((f) => ({
       ...f,
-      members: f.members
-        .filter((m) => m.accountId !== accountId)
-        .map((m, i) => ({ ...m, priority: i + 1 })),
+      members: f.members.filter((m) => m.accountId !== accountId),
     }));
-  }
-
-  function setWeight(accountId: number, weight: number) {
-    setForm((f) => ({
-      ...f,
-      members: f.members.map((m) =>
-        m.accountId === accountId ? { ...m, weight } : m
-      ),
-    }));
-  }
-
-  function moveMember(accountId: number, dir: -1 | 1) {
-    const idx = form.members.findIndex((m) => m.accountId === accountId);
-    if (idx < 0) return;
-    const next = idx + dir;
-    if (next < 0 || next >= form.members.length) return;
-    const arr = [...form.members];
-    [arr[idx], arr[next]] = [arr[next], arr[idx]];
-    setForm((f) => ({ ...f, members: arr.map((m, i) => ({ ...m, priority: i + 1 })) }));
   }
 
   function handleSubmit() {
     const payload = {
       name: form.name,
       description: form.description || undefined,
-      rotationStrategy: form.rotationStrategy,
       members: form.members,
     };
     if (editId) {
@@ -185,7 +127,6 @@ function PoolFormDialog({
     (a) => !form.members.find((m) => m.accountId === a.id)
   );
   const isBusy = createMutation.isPending || updateMutation.isPending;
-  const totalWeight = form.members.reduce((s, m) => s + m.weight, 0);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -215,23 +156,6 @@ function PoolFormDialog({
             />
           </div>
 
-          {/* Rotation strategy */}
-          <div className="space-y-1.5">
-            <Label>Rotation strategy</Label>
-            <Select
-              value={form.rotationStrategy}
-              onValueChange={(v) => setForm((f) => ({ ...f, rotationStrategy: v as RotationStrategy }))}
-            >
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {(Object.entries(STRATEGY_LABELS) as [RotationStrategy, string][]).map(([k, v]) => (
-                  <SelectItem key={k} value={k}>{v}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">{STRATEGY_DESCRIPTIONS[form.rotationStrategy]}</p>
-          </div>
-
           {/* Add accounts */}
           <div className="space-y-2">
             <Label>Accounts in pool</Label>
@@ -257,37 +181,17 @@ function PoolFormDialog({
               </div>
             ) : (
               <div className="space-y-2">
-                {form.members.map((m, idx) => {
+                {form.members.map((m) => {
                   const acct = accounts.find((a) => a.id === m.accountId);
                   if (!acct) return null;
-                  const pct = totalWeight > 0 ? Math.round((m.weight / totalWeight) * 100) : 0;
                   return (
                     <div key={m.accountId} className="border rounded-lg p-3 space-y-2">
                       <div className="flex items-center gap-2">
-                        <GripVertical className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium truncate">{acct.name}</p>
                           <p className="text-xs text-muted-foreground">{acct.fromEmail}</p>
                         </div>
                         <div className="flex items-center gap-1">
-                          <Button aria-label="Move up"
-                            size="icon"
-                            variant="ghost"
-                            className="h-6 w-6"
-                            disabled={idx === 0}
-                            onClick={() => moveMember(m.accountId, -1)}
-                          >
-                            <ChevronUp className="w-3 h-3" />
-                          </Button>
-                          <Button aria-label="Move down"
-                            size="icon"
-                            variant="ghost"
-                            className="h-6 w-6"
-                            disabled={idx === form.members.length - 1}
-                            onClick={() => moveMember(m.accountId, 1)}
-                          >
-                            <ChevronDown className="w-3 h-3" />
-                          </Button>
                           <Button aria-label="Remove from pool"
                             size="icon"
                             variant="ghost"
@@ -298,23 +202,6 @@ function PoolFormDialog({
                           </Button>
                         </div>
                       </div>
-
-                      {/* Weight slider (only for weighted strategy) */}
-                      {form.rotationStrategy === "weighted" && (
-                        <div className="space-y-1">
-                          <div className="flex justify-between text-xs text-muted-foreground">
-                            <span>Weight: {m.weight}</span>
-                            <span>{pct}% of sends</span>
-                          </div>
-                          <Slider aria-label="Sending weight"
-                            min={1}
-                            max={10}
-                            step={1}
-                            value={[m.weight]}
-                            onValueChange={([v]) => setWeight(m.accountId, v)}
-                          />
-                        </div>
-                      )}
                     </div>
                   );
                 })}
@@ -372,7 +259,6 @@ function PoolCard({ pool, canDelete }: { pool: any; canDelete: boolean }) {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-medium text-sm">{pool.name}</span>
-              <StrategyBadge strategy={pool.rotationStrategy as RotationStrategy} />
               <Badge className="bg-zinc-100 text-zinc-600 border-zinc-200 text-xs">
                 {pool.memberCount ?? 0} accounts
               </Badge>
@@ -433,9 +319,6 @@ function PoolCard({ pool, canDelete }: { pool: any; canDelete: boolean }) {
                         acct.connectionStatus === "error" ? "bg-red-500" : "bg-zinc-400"
                       }`} />
                       <span className="flex-1 truncate font-medium">{acct.name}</span>
-                      {pool.rotationStrategy === "weighted" && (
-                        <span className="text-muted-foreground">w:{m.weight}</span>
-                      )}
                       <span className="text-muted-foreground">
                         {(acct.sentToday ?? 0)}/{acct.dailySendLimit} ({sentPct}%)
                       </span>
@@ -539,7 +422,7 @@ export default function SenderPools() {
               <div>
                 <p className="font-medium">No sender pools yet</p>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Create a pool to enable rotation across multiple accounts in campaigns.
+                  Create a pool to spread campaign email across several accounts.
                 </p>
               </div>
               {canEdit && accounts.length >= 2 && (
@@ -557,20 +440,19 @@ export default function SenderPools() {
           </div>
         )}
 
-        {/* Strategy guide */}
+        {/* How a pool sends */}
         <Card className="border-dashed">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2">
-              <Zap className="w-4 h-4 text-primary" /> Rotation strategy guide
+              <Zap className="w-4 h-4 text-primary" /> How a pool sends
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 pt-0">
-            {(Object.entries(STRATEGY_DESCRIPTIONS) as [RotationStrategy, string][]).map(([k, v]) => (
-              <div key={k} className="flex items-start gap-2 text-xs">
-                <StrategyBadge strategy={k} />
-                <span className="text-muted-foreground">{v}</span>
-              </div>
-            ))}
+          <CardContent className="pt-0">
+            <p className="text-xs text-muted-foreground">
+              Each campaign email goes from the account in the pool that has sent the least today. An account is
+              skipped while it is switched off, at its daily or hourly limit, or can't sign in.
+              With more than one pool, campaigns use the first one created.
+            </p>
           </CardContent>
         </Card>
       </div>

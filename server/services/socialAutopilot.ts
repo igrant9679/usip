@@ -22,7 +22,7 @@
  * (the one that received the acceptance), never a shared/system identity.
  */
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
-import { and, desc, eq, gte, inArray, like, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, like, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import {
   activities,
@@ -432,6 +432,8 @@ export async function handleNewRelation(payload: NewRelationPayload): Promise<st
 // dedupes against unipile_invites; only active (new/working) leads; off by default.
 
 const INVITE_HARD_CAP = 20; // per workspace/day — LinkedIn throttles invites hard
+/** The suggested-invite tasks, as services/approvalTasks lists them. */
+const INVITE_TASK_TITLE = "Send LinkedIn invite to %";
 
 /** Short, personalized connection-request note (<200 chars, LinkedIn's limit). */
 export async function generateInviteNote(
@@ -478,6 +480,86 @@ async function warmBeforeInvite(workspaceId: number, accountId: string, identifi
   }
 }
 
+/** Leads read at a time, newest first. */
+const LEAD_PAGE = 200;
+/** On Approve, how many suggested invites may wait at once. */
+const WAITING_INVITES_MAX = INVITE_HARD_CAP * 4;
+/** How long a lead LinkedIn refused an invite to is left alone. */
+const FAILED_LEAD_REST_MS = 24 * 60 * 60_000;
+/** lead id → when it may be tried again. In this process's memory. */
+const failedLeadUntil = new Map<number, number>();
+
+type InviteLead = {
+  id: number; firstName: string | null; lastName: string | null; title: string | null; company: string | null;
+  ownerUserId: number | null; email: string | null; url: string; slug: string;
+};
+
+/** The profile's slug, what unipile_invites and the send call the person. */
+const profileSlug = (url: string) => url.replace(/\/+$/, "").split("/").pop() || url;
+
+/**
+ * Every new or working lead with a LinkedIn profile who has not been invited,
+ * newest first, however far back (sweep 2026-12-12, item 25). This read the
+ * newest few dozen leads once: after those were invited, nobody older was
+ * ever reached, whatever the day's allowance.
+ *
+ * A lead whose suggested invite a person has already dealt with is left out:
+ * closing the suggestion was their answer. On Approve one still waiting is
+ * left out too, so nobody is suggested twice.
+ */
+async function* leadsToInvite(workspaceId: number, mode: string): AsyncGenerator<InviteLead> {
+  const db = await getDb();
+  if (!db) return;
+  const seen = new Set<string>();
+  let before: number | null = null;
+  for (;;) {
+    const page = await db
+      .select({
+        id: leads.id, firstName: leads.firstName, lastName: leads.lastName,
+        title: leads.title, company: leads.company, ownerUserId: leads.ownerUserId,
+        email: leads.email, customFields: leads.customFields,
+      })
+      .from(leads)
+      .where(and(
+        eq(leads.workspaceId, workspaceId),
+        sql`JSON_UNQUOTE(JSON_EXTRACT(${leads.customFields}, '$.linkedinUrl')) IS NOT NULL`,
+        inArray(leads.status, ["new", "working"]),
+        before === null ? undefined : lt(leads.id, before),
+      ))
+      .orderBy(desc(leads.id))
+      .limit(LEAD_PAGE);
+    if (!page.length) return;
+    before = page[page.length - 1].id;
+
+    const found = page.flatMap((l) => {
+      const url = leadLinkedinUrl(l.customFields);
+      return url ? [{ ...l, url, slug: profileSlug(url) }] : [];
+    });
+    if (found.length) {
+      const invited = await db.select({ slug: unipileInvites.recipientProviderId }).from(unipileInvites)
+        .where(and(eq(unipileInvites.workspaceId, workspaceId), inArray(unipileInvites.recipientProviderId, found.map((l) => l.slug))));
+      for (const i of invited) seen.add(String(i.slug).toLowerCase());
+      const suggested = await db.select({ leadId: tasks.relatedId }).from(tasks).where(and(
+        eq(tasks.workspaceId, workspaceId),
+        eq(tasks.relatedType, "lead"),
+        inArray(tasks.relatedId, found.map((l) => l.id)),
+        eq(tasks.type, "social_touch"),
+        eq(tasks.source, "ai"),
+        like(tasks.title, INVITE_TASK_TITLE),
+        mode === "approval" ? undefined : notInArray(tasks.status, activeTaskStatuses()),
+      ));
+      const answered = new Set(suggested.map((t) => t.leadId));
+      for (const l of found) {
+        const key = l.slug.toLowerCase();
+        if (seen.has(key) || answered.has(l.id)) continue;
+        seen.add(key); // the same person on two leads is one invite
+        yield l;
+      }
+    }
+    if (page.length < LEAD_PAGE) return;
+  }
+}
+
 /** Auto-send (or draft) connection invitations for one workspace. */
 export async function runSocialAutopilotInvitesForWorkspace(
   workspaceId: number,
@@ -494,8 +576,8 @@ export async function runSocialAutopilotInvitesForWorkspace(
   const mode = ws?.mode ?? "off";
   if (mode === "off") return out;
   // Auto mode invites (and likes posts) on its own: not while paused or
-  // outside the send window; the next hourly run picks up. Approval mode
-  // only drafts tasks, so it carries on.
+  // outside the send window; the next run picks up. Approval mode only drafts
+  // tasks, so it carries on.
   if (mode === "auto" && (await autoSendHold(workspaceId))) return out;
 
   const cap = Math.min(ws?.cap ?? INVITE_HARD_CAP, INVITE_HARD_CAP);
@@ -507,6 +589,20 @@ export async function runSocialAutopilotInvitesForWorkspace(
     .from(unipileInvites)
     .where(and(eq(unipileInvites.workspaceId, workspaceId), gte(unipileInvites.sentAt, since)));
   let budget = cap - Number(sentToday ?? 0);
+  if (mode === "approval") {
+    // The day's suggestions count against the same cap, and only so many wait
+    // at once: each run used to file a full day's worth again.
+    const invite = and(
+      eq(tasks.workspaceId, workspaceId), eq(tasks.type, "social_touch"), eq(tasks.source, "ai"),
+      like(tasks.title, INVITE_TASK_TITLE),
+    );
+    const [{ n: filedToday }] = await db.select({ n: sql<number>`count(*)` }).from(tasks)
+      // Not the ones already sent: they are in sentToday.
+      .where(and(invite, gte(tasks.createdAt, since), or(isNull(tasks.disposition), ne(tasks.disposition, "sent"))));
+    const [{ n: waiting }] = await db.select({ n: sql<number>`count(*)` }).from(tasks)
+      .where(and(invite, inArray(tasks.status, activeTaskStatuses())));
+    budget = Math.min(budget - Number(filedToday ?? 0), WAITING_INVITES_MAX - Number(waiting ?? 0));
+  }
   if (budget <= 0) return out;
 
   // Workspace LinkedIn accounts, indexed by owning rep.
@@ -519,112 +615,48 @@ export async function runSocialAutopilotInvitesForWorkspace(
   for (const a of accts) if (a.userId != null) acctByUser.set(a.userId, a.id);
   const fallback = accts[0];
 
-  // Candidate leads: a LinkedIn URL in customFields, still active, not yet invited.
-  const candidates = await db
-    .select({
-      id: leads.id, firstName: leads.firstName, lastName: leads.lastName,
-      title: leads.title, company: leads.company, ownerUserId: leads.ownerUserId,
-      email: leads.email, customFields: leads.customFields,
-    })
-    .from(leads)
-    .where(and(
-      eq(leads.workspaceId, workspaceId),
-      sql`JSON_UNQUOTE(JSON_EXTRACT(${leads.customFields}, '$.linkedinUrl')) IS NOT NULL`,
-      sql`${leads.status} in ('new','working')`,
-    ))
-    .orderBy(desc(leads.createdAt))
-    .limit(budget * 4);
+  /**
+   * On Auto, the accounts that may invite right now (migration 0167): the
+   * trailing WEEK, the day, the hours and the gap between actions are each
+   * account's own. One that may not is held for this run, and the others
+   * carry on (sweep 2026-12-12, item 25): the first refusal ended the run, so
+   * the 90-second gap after one invite was the end of that hour.
+   */
+  const ready = new Set<string>();
+  const checkAccount = async (unipileAccountId: string) => {
+    const gate = await checkLinkedInAction({ workspaceId, unipileAccountId, kind: "invite" });
+    if (gate.allowed) ready.add(unipileAccountId); else ready.delete(unipileAccountId);
+  };
+  if (mode === "auto") for (const id of new Set(accts.map((a) => a.id))) await checkAccount(id);
 
-  // A draft/open invite TASK is not an invite, so the unipileInvites dedupe
-  // below cannot see it — in approval mode every hourly tick re-tasked the
-  // same leads until someone approved one (audit 2026-09-20).
-  const pendingTasked = new Set<number>();
-  if (candidates.length) {
-    const open = await db
-      .select({ relatedId: tasks.relatedId })
-      .from(tasks)
-      .where(and(
-        eq(tasks.workspaceId, workspaceId),
-        eq(tasks.relatedType, "lead"),
-        inArray(tasks.relatedId, candidates.map((l: any) => l.id)),
-        eq(tasks.type, "social_touch"),
-        eq(tasks.source, "ai"),
-        inArray(tasks.status, activeTaskStatuses()),
-      ));
-    for (const t of open) if (t.relatedId != null) pendingTasked.add(t.relatedId);
-  }
+  if (mode === "approval" || ready.size > 0) {
+    for await (const lead of leadsToInvite(workspaceId, mode)) {
+      const name = `${lead.firstName ?? ""} ${lead.lastName ?? ""}`.trim() || "there";
+      const owned = lead.ownerUserId != null ? acctByUser.get(lead.ownerUserId) : undefined;
+      const account = owned ?? fallback.id;
+      if (mode === "auto" && (!ready.has(account) || (failedLeadUntil.get(lead.id) ?? 0) > Date.now())) continue;
+      // Either stop list: no invite, no like on their posts, no task to approve (sweep 2026-12-12).
+      if (await findSuppression(workspaceId, { email: lead.email, linkedinUrl: lead.url }, "linkedin")) { out.skipped++; continue; }
 
-  for (const lead of candidates) {
-    if (budget <= 0) break;
-    const url = leadLinkedinUrl(lead.customFields);
-    if (!url) { out.skipped++; continue; }
-    // Either stop list: no invite, no like on their posts, no task to approve (sweep 2026-12-12).
-    if (await findSuppression(workspaceId, { email: lead.email, linkedinUrl: url }, "linkedin")) { out.skipped++; continue; }
-    const slug = url.replace(/\/+$/, "").split("/").pop() || url;
-
-    const [dup] = await db
-      .select({ id: unipileInvites.id })
-      .from(unipileInvites)
-      .where(and(eq(unipileInvites.workspaceId, workspaceId), eq(unipileInvites.recipientProviderId, slug)))
-      .limit(1);
-    if (dup) { out.skipped++; continue; }
-
-    const name = `${lead.firstName ?? ""} ${lead.lastName ?? ""}`.trim() || "there";
-    const ownerAcct = (lead.ownerUserId != null && acctByUser.get(lead.ownerUserId)) || fallback.id;
-    const ownerUserId = (lead.ownerUserId != null && acctByUser.has(lead.ownerUserId)) ? lead.ownerUserId : fallback.userId;
-
-    if (mode === "approval") {
-      if (pendingTasked.has(lead.id)) { out.skipped++; continue; }
-      await db.insert(tasks).values({
-        workspaceId, title: `Send LinkedIn invite to ${name}`, description: url,
-        type: "social_touch", priority: "normal", status: "open",
-        dueAt: new Date(Date.now() + 86400000), ownerUserId: lead.ownerUserId ?? null,
-        relatedType: "lead", relatedId: lead.id, source: "ai",
-      } as never);
-      out.tasked++; budget--; continue;
-    }
-
-    // auto
-    /**
-     * Account limits, per sending account (migration 0167). The workspace
-     * budget above cannot see them: it counts a day, while the ceiling that
-     * gets accounts restricted is the trailing WEEK, and it says nothing about
-     * spacing, hours, or how much OTHER work the same account has done today.
-     *
-     * A refusal ends the loop rather than skipping to the next lead — every
-     * remaining candidate on this account would hit the identical verdict, and
-     * spinning through them would burn the run for nothing.
-     */
-    const gate = await checkLinkedInAction({ workspaceId, unipileAccountId: ownerAcct, kind: "invite" });
-    if (!gate.allowed) {
-      console.log(`[SocialAutopilot] invites held for ${ownerAcct}: ${gate.message}`);
-      out.skipped++;
-      break;
-    }
-
-    // Warming touch: like the lead's most recent post just before inviting —
-    // best-effort, never blocks the invite (wrong/absent post just no-ops).
-    await warmBeforeInvite(workspaceId, ownerAcct, slug);
-    const note = await generateInviteNote(workspaceId, { name, title: lead.title, company: lead.company, ref: { leadId: lead.id } });
-    try {
-      await sendLinkedInInvitation({ accountId: ownerAcct, providerId: slug, message: note });
-      await recordLinkedInAction({
-        workspaceId, unipileAccountId: ownerAcct, kind: "invite",
-        source: "social_autopilot", targetIdentifier: slug,
-      });
-      await db.insert(unipileInvites).values({
-        workspaceId, userId: ownerUserId ?? fallback.userId ?? 0, unipileAccountId: ownerAcct,
-        recipientProviderId: slug, recipientName: name, message: note, status: "pending",
-        linkedLeadId: lead.id,
-      } as never);
-      await db.insert(activities).values({
-        workspaceId, type: "linkedin", relatedType: "lead", relatedId: lead.id,
-        subject: "LinkedIn connection request sent (Social Autopilot)", body: note,
-      } as never);
-      out.sent++; budget--;
-    } catch (err) {
-      console.error(`[SocialAutopilot] invite send failed for lead ${lead.id}:`, err);
-      out.skipped++;
+      if (mode === "approval") {
+        await db.insert(tasks).values({
+          workspaceId, title: `Send LinkedIn invite to ${name}`, description: lead.url,
+          type: "social_touch", priority: "normal", status: "open",
+          dueAt: new Date(Date.now() + 86400000), ownerUserId: lead.ownerUserId ?? null,
+          relatedType: "lead", relatedId: lead.id, source: "ai",
+        } as never);
+        out.tasked++;
+      } else if (await inviteLead(workspaceId, lead, name, account, owned ? lead.ownerUserId : fallback.userId)) {
+        out.sent++;
+        await checkAccount(account);
+      } else {
+        // Often the account, not the person: it stops for this run, and the
+        // person is not tried again today, so one bad profile can't hold up the rest.
+        out.skipped++;
+        ready.delete(account);
+        failedLeadUntil.set(lead.id, Date.now() + FAILED_LEAD_REST_MS);
+      }
+      if (out.sent + out.tasked >= budget || (mode === "auto" && ready.size === 0)) break;
     }
   }
 
@@ -632,6 +664,42 @@ export async function runSocialAutopilotInvitesForWorkspace(
     .set({ socialAutopilotLastRunAt: new Date() } as never)
     .where(eq(workspaceSettings.workspaceId, workspaceId));
   return out;
+}
+
+/** Like their latest post, write the note and send one invite. False when LinkedIn refused it. */
+async function inviteLead(workspaceId: number, lead: InviteLead, name: string, accountId: string, userId: number | null): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  // Warming touch: like the lead's most recent post just before inviting —
+  // best-effort, never blocks the invite (wrong/absent post just no-ops).
+  await warmBeforeInvite(workspaceId, accountId, lead.slug);
+  const note = await generateInviteNote(workspaceId, { name, title: lead.title, company: lead.company, ref: { leadId: lead.id } });
+  try {
+    await sendLinkedInInvitation({ accountId, providerId: lead.slug, message: note });
+  } catch (err) {
+    console.error(`[SocialAutopilot] invite send failed for lead ${lead.id}:`, err);
+    return false;
+  }
+  await recordLinkedInAction({
+    workspaceId, unipileAccountId: accountId, kind: "invite",
+    source: "social_autopilot", targetIdentifier: lead.slug,
+  });
+  try {
+    await db.insert(unipileInvites).values({
+      workspaceId, userId: userId ?? 0, unipileAccountId: accountId,
+      recipientProviderId: lead.slug, recipientName: name, message: note, status: "pending",
+      linkedLeadId: lead.id,
+    } as never);
+    await db.insert(activities).values({
+      workspaceId, type: "linkedin", relatedType: "lead", relatedId: lead.id,
+      subject: "LinkedIn connection request sent (Social Autopilot)", body: note,
+    } as never);
+  } catch (err) {
+    // It went. With no row to say so, keep the next run from inviting them again.
+    failedLeadUntil.set(lead.id, Date.now() + FAILED_LEAD_REST_MS);
+    console.error(`[SocialAutopilot] invite to lead ${lead.id} sent; recording it failed:`, err);
+  }
+  return true;
 }
 
 /** Cron entry: run auto-invites for every workspace with Social Autopilot on. */

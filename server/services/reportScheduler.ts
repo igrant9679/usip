@@ -258,7 +258,7 @@ export async function emailSavedReport(reportId: number, workspaceId: number): P
     html: renderReportHtml(r.name, result, tz),
   });
   if (!send.ok) return outcome({ ok: false, reason: send.reason });
-  return outcome({ ok: true, sentTo: recipients.length });
+  return outcome({ ok: true, sentTo: send.delivered ?? recipients.length });
 }
 
 /** Hourly cron tick (registered in _core/index.ts). */

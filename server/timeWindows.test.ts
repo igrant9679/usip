@@ -67,10 +67,7 @@ describe("utcDayStart", () => {
  * non-budget uses belong here: a dedupe marker drifting by a few hours costs
  * nothing, a spend cap doing so costs money or a sending domain.
  */
-const LOCAL_MIDNIGHT_ALLOWED: Record<string, string> = {
-  "server/emailTracking.ts":
-    "Dedupe window for 'already logged a reminder activity today' — an idempotency marker, not a budget.",
-};
+const LOCAL_MIDNIGHT_ALLOWED: Record<string, string> = {};
 
 describe("no budget window uses local midnight", () => {
   function sourceFiles(dir: string): string[] {

@@ -159,6 +159,10 @@ export function makeSqlFakeDb(opts: {
     if ((m = clause.match(new RegExp(`^${REF} <= \\?$`)))) { const v = lookup(ctx, m[1]); const p = params[pi.i++]; return v != null && cmp(v, p) <= 0; }
     if ((m = clause.match(new RegExp(`^${REF} >= \\?$`)))) { const v = lookup(ctx, m[1]); const p = params[pi.i++]; return v != null && cmp(v, p) >= 0; }
     if ((m = clause.match(new RegExp(`^${REF} is null$`, "i")))) return lookup(ctx, m[1]) == null;
+    // JSON_UNQUOTE(JSON_EXTRACT(col, '$.key')) IS NOT NULL: the object has that key.
+    if ((m = clause.match(new RegExp(`^JSON_UNQUOTE\\(JSON_EXTRACT\\(${REF}, '\\$\\.(\\w+)'\\)\\) IS NOT NULL$`, "i")))) {
+      return (lookup(ctx, m[1]) as Row | null)?.[m[2]] !== undefined;
+    }
     if ((m = clause.match(new RegExp(`^${REF} is not null$`, "i")))) return lookup(ctx, m[1]) != null;
     if ((m = clause.match(new RegExp(`^${REF} (not )?like \\?$`)))) {
       const v = lookup(ctx, m[1]);

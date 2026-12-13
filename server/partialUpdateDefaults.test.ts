@@ -137,9 +137,9 @@ describe("personas (same flaw)", () => {
 });
 
 describe("sender pools (same flaw)", () => {
-  it("renaming a weighted pool keeps it weighted", async () => {
-    rows("sender_pools").push({ id: 6, workspaceId: WS, name: "Pool", description: null, rotationStrategy: "weighted" });
+  it("renaming a switched-off pool keeps it off, and its description", async () => {
+    rows("sender_pools").push({ id: 6, workspaceId: WS, name: "Pool", description: "West", enabled: false });
     await caller().senderPools.update({ id: 6, name: "Pool B" });
-    expect(row("sender_pools", 6)).toMatchObject({ name: "Pool B", rotationStrategy: "weighted" });
+    expect(row("sender_pools", 6)).toMatchObject({ name: "Pool B", description: "West", enabled: false });
   });
 });

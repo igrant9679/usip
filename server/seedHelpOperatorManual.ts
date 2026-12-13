@@ -338,7 +338,7 @@ All on the **Autopilots** page (sidebar: *Automate and measure → Autopilots*);
 | Meeting Autopilot | proposed meetings with candidate times 9:00–16:00, spread across proposals and around the owner's live calendar; edit, regenerate, reassign, approve | Autonomous: sends each new invite as it is drafted, inside the send window; the queue still needs approval |
 | Conversation Autopilot | classifies every reply with a suggested answer | acts per class: willing-to-meet gets your booking link, unsubscribe goes on suppression, referral becomes a task |
 | Deal Autopilot | draft next-step tasks carrying a suggested win probability | writes next step + win probability onto the deal and opens follow-up tasks |
-| Social Autopilot | draft invite tasks | sends LinkedIn invites within caps, opener on accept |
+| Social Autopilot | draft invite tasks (up to 80 waiting) | sends LinkedIn invites at the pace the LinkedIn limits allow, opener on accept |
 | Job-change Autopilot | re-engagement tasks when a move is detected | starts the re-engage sequence |
 | Chat agent | chats, captures the lead, qualified visitor becomes a task | books the meeting itself |
 | Chat follow-up | drafts one follow-up to a visitor who left an email and did not book | sends that email |
@@ -364,7 +364,8 @@ A sane starting posture: everything that only does work (tasks, deals, sweeps, b
 | Chat follow-up | 15 min | one follow-up per abandoned qualified chat |
 | Task autopilot, campaign routing, warmup, calendar and OneNote sync, company-name verification | 30 min | |
 | Meeting autopilot | 45 min | propose meetings for ready prospects |
-| Segment rules, scheduled reports, campaign proposals, meeting reminders, deal autopilot, social autopilot | hourly | |
+| Social autopilot | 10 min | LinkedIn invites, or invite tasks on Approve |
+| Segment rules, scheduled reports, campaign proposals, meeting reminders, proposal expiry reminders, deal autopilot | hourly | |
 | Enrichment sweep, company backfill, photo and logo backfill, brand reconcile | 6 h | data-quality backfills |
 | Attribution of optimisations | 12 h | judge and revert |
 | Optimisation, nightly AI batch, LinkedIn job-change check, hygiene backfills | daily | |
@@ -680,7 +681,8 @@ Dials are admin-only wherever you change them: the Autopilots page, the feature'
 - **Segment** — a saved rule-based audience of people in People that stays current.
 - **Send window** — the hours and days Velocity may send to prospects on its own.
 - **Sender display name** — the From name and the signature on every send.
-- **Sender pool** — a group of senders campaigns rotate through.
+- **Sender pool** — a group of senders campaigns share: each email goes from the one that has sent the least today.
+- **Default mailbox** — the one that sends whatever nobody sends from a mailbox of their own (contact, lead, sequence and proposal email). Set it in Settings → Mailboxes, in the row's menu.
 - **Sequence** — a fixed multi-step flow you enroll people into.
 - **Signals** — opens, clicks, replies, bounces and unsubscribes.
 - **Step performance** — per-step sends, opens, replies and meetings for a campaign.

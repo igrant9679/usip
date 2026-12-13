@@ -154,7 +154,7 @@ function useEntityItems(type: EntityPickerType): { items: EntityItem[]; loading:
           items: rows.map((p: any) => ({
             id: p.id,
             label: p.name,
-            meta: p.rotationStrategy,
+            meta: `${Number(p.memberCount ?? 0)} account${Number(p.memberCount ?? 0) === 1 ? "" : "s"}`,
             status: undefined,
           })),
           loading: senderPools.isLoading,

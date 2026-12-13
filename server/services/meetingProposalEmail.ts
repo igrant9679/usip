@@ -11,13 +11,14 @@
  * made only when the prospect confirms (meetingScheduler.confirmProposalPick).
  */
 import { randomBytes } from "crypto";
-import { and, asc, eq, isNotNull } from "drizzle-orm";
-import { activities, sendingAccounts, unipileAccounts, users, workspaceSettings } from "../../drizzle/schema";
+import { and, eq } from "drizzle-orm";
+import { activities, users, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { createEmailAdapter } from "../emailAdapter";
 import { assertSendAllowed } from "../sendLimits";
 import { makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
 import { findSuppression, recordSuppressionTarget } from "./suppression";
+import { ownMailbox, sharedMailbox, type Mailbox } from "./mailboxChoice";
 import { appBaseUrl } from "../appUrl";
 import { escapeHtml } from "@shared/escapeHtml";
 import { formatInZone } from "@shared/availability";
@@ -47,38 +48,16 @@ export type ProposalEmailResult =
   | { ok: true; fromEmail: string; messageId: string | null }
   | { ok: false; reason: "no_mailbox" | "suppressed" | "send_limit" | "send_failed"; detail?: string };
 
-type Account = typeof sendingAccounts.$inferSelect;
-
 /**
- * The mailbox the proposal goes from: the owner's own connected mailbox,
- * else the workspace's first enabled one (the same precedence and the same
- * `enabled` rule as a person's email from a record). Exported for the booking
- * confirmation (services/bookingConfirmationEmail), which goes the same way.
+ * The mailbox the proposal goes from: the owner's own connected mailbox, else
+ * the workspace's default or oldest one, never a colleague's
+ * (services/mailboxChoice). Exported for the booking confirmation
+ * (services/bookingConfirmationEmail), which goes the same way.
  */
-export async function proposalSender(workspaceId: number, ownerUserId: number | null): Promise<Account | null> {
+export async function proposalSender(workspaceId: number, ownerUserId: number | null): Promise<Mailbox | null> {
   const db = await getDb();
   if (!db) return null;
-  if (ownerUserId) {
-    const [personal] = await db
-      .select({ sa: sendingAccounts })
-      .from(sendingAccounts)
-      .innerJoin(unipileAccounts, eq(sendingAccounts.unipileAccountId, unipileAccounts.unipileAccountId))
-      .where(and(
-        eq(sendingAccounts.workspaceId, workspaceId),
-        eq(unipileAccounts.userId, ownerUserId),
-        isNotNull(sendingAccounts.unipileAccountId),
-        eq(sendingAccounts.enabled, true),
-      ))
-      .limit(1);
-    if (personal) return personal.sa;
-  }
-  const [fallback] = await db
-    .select()
-    .from(sendingAccounts)
-    .where(and(eq(sendingAccounts.workspaceId, workspaceId), eq(sendingAccounts.enabled, true)))
-    .orderBy(asc(sendingAccounts.id))
-    .limit(1);
-  return fallback ?? null;
+  return (await ownMailbox(db, workspaceId, ownerUserId)) ?? (await sharedMailbox(db, workspaceId));
 }
 
 /** The owner's signature, else the workspace's. */

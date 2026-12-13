@@ -21,10 +21,11 @@
 import { and, eq } from "drizzle-orm";
 import { isEmailEnabled, isInAppEnabled, memberWantsEmail, memberWantsInApp } from "@shared/notifyPolicy";
 import { escapeHtml } from "@shared/escapeHtml";
+import { readableMentions } from "@shared/mentions";
 import { notifications, users, workspaceMembers, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { appUrl } from "../appUrl";
-import { sendWorkspaceEmail } from "../emailDelivery";
+import { sendSystemEmail } from "../emailDelivery";
 import { activeOwnerOrNull } from "../_core/activeMembers";
 
 /**
@@ -55,12 +56,6 @@ export interface PolicyNotice {
    * separate switch of their own — see salesReadyCrossed.
    */
   alsoRequire?: boolean;
-  /**
-   * Never by email, whatever the switches say. For a notice that has only ever
-   * shown in the app: starting its email is the owner's call (sweep
-   * 2026-12-12, items 34 and 35).
-   */
-  inAppOnly?: boolean;
 }
 
 /**
@@ -116,7 +111,7 @@ export async function notifyIfEnabled(notice: PolicyNotice): Promise<boolean> {
 
     const wantInApp = isInAppEnabled(settings?.policy, notice.event)
       && memberWantsInApp(member?.prefs, notice.event);
-    const wantEmail = !notice.inAppOnly && isEmailEnabled(settings?.policy, notice.event)
+    const wantEmail = isEmailEnabled(settings?.policy, notice.event)
       && memberWantsEmail(member?.prefs, notice.event);
     if (!wantInApp && !wantEmail) return false;
 
@@ -158,9 +153,9 @@ export async function notifyIfEnabled(notice: PolicyNotice): Promise<boolean> {
  * public submit handlers and unattended crons, and SMTP is slow enough that
  * awaiting it would put a mail round-trip inside a prospect's form POST.
  *
- * Silently does nothing when the workspace has no SMTP configured —
- * `sendWorkspaceEmail` returns `{ok:false}` rather than throwing, which is the
- * right shape here: email is opt-in infrastructure, not a requirement.
+ * Silently does nothing when the workspace has neither a System Sender nor
+ * Email Delivery settings — `sendSystemEmail` returns `{ok:false}` rather than
+ * throwing, which is the right shape here: email is opt-in infrastructure, not a requirement.
  */
 async function sendPolicyEmail(notice: PolicyNotice, userId: number): Promise<void> {
   const db = await getDb();
@@ -193,12 +188,16 @@ async function sendPolicyEmail(notice: PolicyNotice, userId: number): Promise<vo
    * more attributes.
    */
   const title = escapeHtml(notice.title);
-  const body = notice.body ? escapeHtml(notice.body) : "";
+  // A prospect note's notice starts with the line the Inbox opens it by.
+  const body = escapeHtml(readableMentions((notice.body ?? "").replace(/^\{"campaignId":[^\n]*\}\n/, "")).trim());
   // The Notifications tab, where the notice opens its record. "/notifications"
   // was never a page, so every alert email's link opened "not found".
   const link = appUrl("/v2/inbox?tab=notifications");
 
-  await sendWorkspaceEmail(notice.workspaceId, {
+  // From the System Sender chosen in Settings, as invitations and reports are
+  // (sweep 2026-12-12, item 34): this used the Email Delivery settings alone,
+  // so a workspace with only a System Sender emailed no alerts at all.
+  await sendSystemEmail(notice.workspaceId, {
     to,
     subject: notice.title.slice(0, 200),
     html:

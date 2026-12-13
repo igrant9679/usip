@@ -204,9 +204,6 @@ describe("computeSlots (meeting autopilot)", () => {
  * rather than banning the call.
  */
 const HOST_CLOCK_ALLOWED: Record<string, string> = {
-  "server/emailTracking.ts":
-    "Local-midnight dedupe window for 'already logged a reminder today' — an " +
-    "idempotency marker, not an offerable time. Also allowlisted in timeWindows.test.ts.",
   "server/_core/index.ts":
     "setHours(24,0,0,0) schedules the nightly AI batch at the host's next " +
     "midnight. A background job's CADENCE may follow the container clock — " +
