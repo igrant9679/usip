@@ -345,13 +345,15 @@ describe("the screens use the workspace's days", () => {
     expect(at).toBeGreaterThan(-1);
     const button = src.slice(src.lastIndexOf("<Button", at), at);
     expect(button).toContain("disabled={zoneLoading}");
-    expect(button).toContain("rfpDeadline: deadlineDayOf(proposal.rfpDeadline, timezone)");
-    expect(button).toContain("expiresAt: deadlineDayOf(proposal.expiresAt, timezone)");
-    expect(button).toContain("setEditing(true)");
-    // Before that they are blank, not read in a zone that may not be the workspace's yet.
-    const init = src.slice(src.indexOf("const [form, setForm] = useState({"), src.indexOf("const updateMutation = trpc.proposals.update"));
-    expect(init).toContain('rfpDeadline: "",');
-    expect(init).toContain('expiresAt: "",');
+    // Pressing it reads the proposal again, and what it read is what a save is
+    // compared with (sweep 2026-12-12).
+    expect(button).toMatch(/const start = fromProposal\(\);\s+setForm\(start\);\s+setOpened\(start\);\s+setEditing\(true\);/);
+    const from = src.slice(src.indexOf("const fromProposal = () => ({"), src.indexOf("const [form, setForm] = useState("));
+    expect(from).toContain("rfpDeadline: deadlineDayOf(proposal.rfpDeadline, timezone)");
+    expect(from).toContain("expiresAt: deadlineDayOf(proposal.expiresAt, timezone)");
+    // What it held before that is never shown: the form opens only by pressing Edit.
+    expect(src).toContain("const [editing, setEditing] = useState(false);");
+    expect(src.match(/setEditing\(true\)/g)).toHaveLength(1);
   });
 
   it("the dates shown beside those pickers are the same days", () => {
