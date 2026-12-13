@@ -259,7 +259,7 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
   const setDefault = trpc.sendingAccounts.setDefault.useMutation({
     onSuccess: () => {
       utils.sendingAccounts.list.invalidate();
-      toast.success(`${a.fromEmail} is now the default sender`);
+      toast.success(`${a.fromEmail} is now the default mailbox`, { description: "Email nobody sends from a mailbox of their own leaves from it. Campaigns still share their email across the pool." });
     },
     // adminWsProcedure — reps get FORBIDDEN; surface it plainly.
     onError: (e: any) => toast.error(forbiddenMessage(e, "Only admins can change the default mailbox")),

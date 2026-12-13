@@ -19,7 +19,6 @@ import {
   notifications,
   workspaces,
   opportunities,
-  sendingAccounts,
   activities,
   users,
   proposalScoreHistory,
@@ -32,6 +31,7 @@ import {
   proposalTemplates,
 } from "../../drizzle/schema";
 import { createEmailAdapter } from "../emailAdapter";
+import { mailboxesFor, sendFromWorkspaceMailbox } from "../services/mailboxChoice";
 import { getDb } from "../db";
 import { appUrl } from "../appUrl";
 import { invokeLLM } from "../_core/llm";
@@ -138,19 +138,6 @@ async function logProposalActivity(
 }
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
-
-/**
- * The mailboxes a proposal can be sent from, in the order the send picks its
- * default: this workspace's enabled sending accounts, oldest first (R70). The
- * Send-from picker lists exactly these, so "Auto" names the one used.
- */
-function proposalSenders(db: Db, workspaceId: number) {
-  return db
-    .select()
-    .from(sendingAccounts)
-    .where(and(eq(sendingAccounts.workspaceId, workspaceId), eq(sendingAccounts.enabled, true)))
-    .orderBy(asc(sendingAccounts.id));
-}
 
 /**
  * An accepted proposal's content is what the client agreed to, so it is
@@ -911,7 +898,7 @@ export const proposalsRouter = router({
       // the Send-from picker (audit 2026-10-20, R70). The picker read another
       // list, so "Auto (x)" could name a mailbox this never used, and a picked
       // mailbox that was disabled was swapped silently for the workspace SMTP.
-      const senders = await proposalSenders(db, ctx.workspace.id);
+      const senders = await mailboxesFor(db, ctx.workspace.id, ctx.user.id);
       const sendingAcc = input.sendingAccountId != null
         ? senders.find((a) => a.id === input.sendingAccountId)
         : senders[0];
@@ -1772,7 +1759,7 @@ export const proposalsRouter = router({
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
       // The send's own list and order (R70): the first row is the one "Auto" uses.
-      const rows = await proposalSenders(db, ctx.workspace.id);
+      const rows = await mailboxesFor(db, ctx.workspace.id, ctx.user.id);
       return rows.map((a) => ({ id: a.id, name: a.name, fromEmail: a.fromEmail, fromName: a.fromName, provider: a.provider }));
     }),
   /**
@@ -2066,32 +2053,26 @@ Reason: ${input.reason}`,
       // Send email to client if possible
       if (proposal.clientEmail) {
         try {
-          const [sendingAcc] = await db
-            .select()
-            .from(sendingAccounts)
-            .where(and(eq(sendingAccounts.workspaceId, ctx.workspace.id), eq(sendingAccounts.enabled, true)))
-            .limit(1);
           const subject = `Your proposal has been extended — "${proposal.title}"`;
           const html = `<p>Hi ${proposal.clientName ?? "there"},</p>
 <p>Great news — your extension request has been approved. The proposal <strong>${proposal.title}</strong> is now valid until <strong>${newDate.toLocaleDateString("en-US", { timeZone: tz })}</strong>.</p>
 ${input.note ? `<p>${input.note}</p>` : ""}
 ${proposal.shareToken ? `<p><a href="${appUrl(`/p/${proposal.shareToken}`)}">View proposal &rarr;</a></p>` : ""}
 <p>Best regards,<br/>${ctx.user.name ?? "The team"}</p>`;
-          if (sendingAcc) {
-            const adapter = createEmailAdapter(sendingAcc);
-            await adapter.sendEmail({
-              fromEmail: sendingAcc.fromEmail,
-              fromName: sendingAcc.fromName ?? ctx.user.name ?? "Velocity",
-              to: proposal.clientEmail,
-              subject,
-              bodyHtml: html,
-              logMeta: {
-                source: "proposal",
-                sourceLabel: `Proposal #${proposal.id}`,
-                userId: ctx.user.id,
-              },
-            });
-          } else {
+          const to = proposal.clientEmail;
+          const from = await sendFromWorkspaceMailbox(db, ctx.workspace.id, ctx.user.id, (mailbox) => ({
+            fromEmail: mailbox.fromEmail,
+            fromName: mailbox.fromName ?? ctx.user.name ?? "Velocity",
+            to,
+            subject,
+            bodyHtml: html,
+            logMeta: {
+              source: "proposal",
+              sourceLabel: `Proposal #${proposal.id}`,
+              userId: ctx.user.id,
+            },
+          }));
+          if (!from) {
             const { sendWorkspaceEmail } = await import("../emailDelivery");
             await sendWorkspaceEmail(ctx.workspace.id, {
               to: proposal.clientEmail, subject, html,
@@ -2163,32 +2144,26 @@ ${proposal.shareToken ? `<p><a href="${appUrl(`/p/${proposal.shareToken}`)}">Vie
       // Send decline email to client if possible
       if (proposal.clientEmail) {
         try {
-          const [sendingAcc] = await db
-            .select()
-            .from(sendingAccounts)
-            .where(and(eq(sendingAccounts.workspaceId, ctx.workspace.id), eq(sendingAccounts.enabled, true)))
-            .limit(1);
           const subject = `Regarding your extension request — "${proposal.title}"`;
           const html = `<p>Hi ${proposal.clientName ?? "there"},</p>
 <p>Thank you for your interest in <strong>${proposal.title}</strong>. Unfortunately, we are unable to extend the proposal at this time.</p>
 ${input.reason ? `<p>${input.reason}</p>` : ""}
 <p>Please don\'t hesitate to reach out if you have any questions.</p>
 <p>Best regards,<br/>${ctx.user.name ?? "The team"}</p>`;
-          if (sendingAcc) {
-            const adapter = createEmailAdapter(sendingAcc);
-            await adapter.sendEmail({
-              fromEmail: sendingAcc.fromEmail,
-              fromName: sendingAcc.fromName ?? ctx.user.name ?? "Velocity",
-              to: proposal.clientEmail,
-              subject,
-              bodyHtml: html,
-              logMeta: {
-                source: "proposal",
-                sourceLabel: `Proposal #${proposal.id}`,
-                userId: ctx.user.id,
-              },
-            });
-          } else {
+          const to = proposal.clientEmail;
+          const from = await sendFromWorkspaceMailbox(db, ctx.workspace.id, ctx.user.id, (mailbox) => ({
+            fromEmail: mailbox.fromEmail,
+            fromName: mailbox.fromName ?? ctx.user.name ?? "Velocity",
+            to,
+            subject,
+            bodyHtml: html,
+            logMeta: {
+              source: "proposal",
+              sourceLabel: `Proposal #${proposal.id}`,
+              userId: ctx.user.id,
+            },
+          }));
+          if (!from) {
             const { sendWorkspaceEmail } = await import("../emailDelivery");
             await sendWorkspaceEmail(ctx.workspace.id, {
               to: proposal.clientEmail, subject, html,

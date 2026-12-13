@@ -258,7 +258,7 @@ describe("R5 · one capped request, a result per lead", () => {
       { id: 42, workspaceId: OTHER, firstName: "Not", lastName: "Ours", email: "x@other.example", status: "new" },
       { id: 43, workspaceId: WS, firstName: "Jo", lastName: "Roe", email: "jo@acme.example", status: "new" },
     );
-    rows("sending_accounts").push({ id: 3, workspaceId: WS, name: "SMTP", fromEmail: "olu@w.example", fromName: "Olu", provider: "smtp" });
+    rows("sending_accounts").push({ id: 3, workspaceId: WS, name: "SMTP", fromEmail: "olu@w.example", fromName: "Olu", provider: "smtp", enabled: true });
   });
 
   it("each lead gets the single send's checks and its own result", async () => {

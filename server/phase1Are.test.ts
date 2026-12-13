@@ -391,8 +391,13 @@ describe("gate (ARE): a double tick sends once", () => {
     });
 
     it("an error that proves nothing left stays retryable", async () => {
-      h.transport = async () => { throw Object.assign(new Error("Invalid login"), { code: "EAUTH" }); };
+      h.transport = async () => { throw Object.assign(new Error("No recipients"), { code: "EENVELOPE" }); };
       expect((await send()).reason).toMatch(/^Pool send failed:/);
+    });
+
+    it("a mailbox that can't sign in holds the email rather than failing it (sweep 2026-12-12, item 21)", async () => {
+      h.transport = async () => { throw Object.assign(new Error("Invalid login"), { code: "EAUTH" }); };
+      expect(await send()).toMatchObject({ ok: false, blocked: "hourly" });
     });
   });
 });

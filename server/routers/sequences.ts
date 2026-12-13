@@ -3,9 +3,9 @@ import { inSendWindow } from "../services/sendWindow";
 import { TRPCError } from "@trpc/server";
 import { assertOwnerInWorkspace } from "../services/foreignIds";
 import { createHash } from "crypto";
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { accounts, activities, campaigns, chatAgents, contacts, emailDrafts, emailReplies, enrollments, forms, landingPages, leads, priorityScoreResults, prospects, segmentSequenceRules, senderPoolMembers, sendingAccounts, sequenceAbVariants, sequenceEdges, sequenceNodes, sequences, unipileAccounts, users, workspaceMembers, workspaces, workspaceSettings } from "../../drizzle/schema";
+import { accounts, activities, campaigns, chatAgents, contacts, emailDrafts, emailReplies, enrollments, forms, landingPages, leads, priorityScoreResults, prospects, segmentSequenceRules, senderPoolMembers, sendingAccounts, sequenceAbVariants, sequenceEdges, sequenceNodes, sequences, users, workspaceMembers, workspaces, workspaceSettings } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
 import { checkPermission, getDb } from "../db";
 import { createEmailAdapter } from "../emailAdapter";
@@ -15,6 +15,8 @@ import { enrollmentStepCounts, sequencePerformance, stepAnalytics } from "../ser
 import { buildBrandContext } from "../services/brandContext";
 import { makeUnsubscribeUrl, unsubscribeFooter, unsubscribeHeaders } from "../unsubscribe";
 import { describeSuppression, findSuppression } from "../services/suppression";
+import { isMailboxResting } from "../services/mailboxHealth";
+import { ownMailbox, sharedMailbox } from "../services/mailboxChoice";
 import { isBadPeopleEmail } from "../services/enrollmentGuard";
 import {
   EDITABLE_DRAFT_STATUSES,
@@ -123,7 +125,6 @@ async function pickAccountForSequenceDraft(
       senderType: campaigns.senderType,
       sendingAccountId: campaigns.sendingAccountId,
       senderPoolId: campaigns.senderPoolId,
-      rotationStrategy: campaigns.rotationStrategy,
     })
     .from(campaigns)
     .where(
@@ -156,12 +157,11 @@ async function pickAccountForSequenceDraft(
     return acct ?? null;
   }
 
-  // senderType=pool: pick a member per the campaign's rotation strategy.
+  // senderType=pool: the member that has sent the least today.
   if (camp.senderType === "pool" && camp.senderPoolId) {
     const members = await db
       .select({
         accountId: senderPoolMembers.accountId,
-        weight: senderPoolMembers.weight,
         position: senderPoolMembers.position,
       })
       .from(senderPoolMembers)
@@ -188,37 +188,21 @@ async function pickAccountForSequenceDraft(
     const { accountsSentToday } = await import("../sendLimits");
     const sentToday = await accountsSentToday(workspaceId, accountIds);
 
-    // Filter out accounts at/over their dailySendLimit.
+    // Leave out accounts at or over their dailySendLimit, and ones that can't
+    // sign in (services/mailboxHealth), which would always have sent the least.
     const eligible = accountRows.filter((a) => {
       const used = sentToday.get(a.id) ?? 0;
-      return used < (a.dailySendLimit ?? 500);
+      return used < (a.dailySendLimit ?? 500) && !isMailboxResting(a);
     });
     if (eligible.length === 0) {
       console.warn(
-        `[pickAccountForSequenceDraft] all pool ${camp.senderPoolId} members at/over daily limit`,
+        `[pickAccountForSequenceDraft] all pool ${camp.senderPoolId} members at/over daily limit or unable to sign in`,
       );
       return null;
     }
 
-    const strat = camp.rotationStrategy ?? "round_robin";
-
-    if (strat === "random") {
-      return eligible[Math.floor(Math.random() * eligible.length)];
-    }
-    if (strat === "weighted") {
-      const memberWeight = new Map(members.map((m) => [m.accountId, m.weight]));
-      const totalW = eligible.reduce(
-        (s, a) => s + (memberWeight.get(a.id) ?? 10),
-        0,
-      );
-      let pick = Math.random() * totalW;
-      for (const a of eligible) {
-        pick -= memberWeight.get(a.id) ?? 10;
-        if (pick <= 0) return a;
-      }
-      return eligible[eligible.length - 1];
-    }
-    // round_robin: lowest sent-today count (ties broken by position).
+    // The mailbox that has sent the least today (ties broken by position), as
+    // the campaign pool picks.
     const memberPosition = new Map(members.map((m) => [m.accountId, m.position]));
     eligible.sort((a, b) => {
       const aSent = sentToday.get(a.id) ?? 0;
@@ -1885,26 +1869,7 @@ async function sendClaimedDraft(
    * blacklisting, a bounce spike, or a rep leaving. It has to mean that
    * everywhere, or it means nothing.
    */
-  if (!fromAccount) {
-    const [personal] = await db
-      .select({ sa: sendingAccounts })
-      .from(sendingAccounts)
-      .innerJoin(unipileAccounts, eq(sendingAccounts.unipileAccountId, unipileAccounts.unipileAccountId))
-      .where(
-        and(
-          eq(sendingAccounts.workspaceId, workspaceId),
-          // The sender's account in THIS workspace (audit 2026-10-20, O33),
-          // not one they connected in another.
-          eq(unipileAccounts.workspaceId, workspaceId),
-          eq(unipileAccounts.userId, userId),
-          isNotNull(sendingAccounts.unipileAccountId),
-          eq(sendingAccounts.enabled, true),
-        ),
-      )
-      .orderBy(asc(sendingAccounts.id))
-      .limit(1);
-    if (personal) fromAccount = personal.sa;
-  }
+  if (!fromAccount) fromAccount = (await ownMailbox(db, workspaceId, userId)) ?? undefined;
   if (!fromAccount && opts.ownMailboxOnly && draft.sequenceId) {
     // HELD, not substituted (O13): the workspace's first mailbox is somebody
     // else's, often the owner's, while the name and signature below are this
@@ -1915,20 +1880,9 @@ async function sendClaimedDraft(
       message: `${NO_OWN_MAILBOX} ${who?.name || "The sequence's sender"} has no mailbox of their own connected. Only one they signed in to with Microsoft counts (Settings → Mailboxes → Link mailbox → Outlook); Google and SMTP mailboxes belong to the whole workspace. Until then, send this by hand.`,
     });
   }
-  if (!fromAccount) {
-    // Ordered, because `.limit(1)` with no ORDER BY let the row the database
-    // happened to return decide which mailbox a campaign sent from.
-    // A workspace mailbox, never another rep's bridged personal one (audit
-    // 2026-10-20, O33): that is theirs, and the step above already took the
-    // sender's own. This can only send less.
-    const [fallback] = await db
-      .select()
-      .from(sendingAccounts)
-      .where(and(eq(sendingAccounts.workspaceId, workspaceId), eq(sendingAccounts.enabled, true), isNull(sendingAccounts.unipileAccountId)))
-      .orderBy(asc(sendingAccounts.id))
-      .limit(1);
-    if (fallback) fromAccount = fallback;
-  }
+  // A workspace mailbox, the default first, never another rep's bridged
+  // personal one (audit 2026-10-20, O33): services/mailboxChoice.
+  if (!fromAccount) fromAccount = (await sharedMailbox(db, workspaceId)) ?? undefined;
   if (fromAccount && draft.sequenceId && !sequenceSenderPicked) {
     /**
      * Loud, because the campaign's sender is a deliberate choice — a warmed

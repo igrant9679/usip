@@ -75,7 +75,8 @@ export const NOTIFY_EVENTS: readonly NotifyEvent[] = [
     key: "mention",
     label: "Someone @mentions me",
     defaults: { inApp: true, email: true },
-    // routers/are/prospects.ts, on a prospect note containing @name.
+    // routers/are/prospects.ts on a prospect note, routers/crm.ts and
+    // routers/activities.ts on a note on any other record.
     wired: true,
   },
 ];

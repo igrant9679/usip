@@ -2,7 +2,8 @@
  * sendingAccounts.ts — tRPC router for multi-provider sending accounts + sender pools
  *
  * Sending accounts: outlook_oauth | amazon_ses | generic_smtp
- * Sender pools: named groups with round_robin | weighted | random rotation
+ * Sender pools: named groups; a campaign email goes from the member that has
+ * sent the least today (emailDelivery.choosePoolAccount)
  */
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
@@ -214,61 +215,6 @@ async function unipileStatusOf(workspaceId: number, unipileAccountId: string | n
   return row?.status ?? null;
 }
 
-// ─── Rotation engine ─────────────────────────────────────────────────────────
-
-export interface PoolMemberWithAccount {
-  memberId: number;
-  accountId: number;
-  weight: number;
-  position: number;
-  dailySendLimit: number;
-  sentToday: number;
-  enabled: boolean;
-}
-
-/**
- * Pick the next available account from a pool, respecting daily send limits.
- * Returns null when all accounts are at or over their daily limit.
- */
-export function pickAccountFromPool(
-  strategy: "round_robin" | "weighted" | "random",
-  members: PoolMemberWithAccount[],
-  lastUsedIndex: number,
-): { accountId: number; newLastUsedIndex: number } | null {
-  const available = members.filter(
-    (m) => m.enabled && m.sentToday < m.dailySendLimit,
-  );
-  if (available.length === 0) return null;
-
-  if (strategy === "round_robin") {
-    const sorted = [...members].sort((a, b) => a.position - b.position);
-    const startIdx = (lastUsedIndex + 1) % sorted.length;
-    for (let i = 0; i < sorted.length; i++) {
-      const idx = (startIdx + i) % sorted.length;
-      const m = sorted[idx];
-      if (m.enabled && m.sentToday < m.dailySendLimit) {
-        return { accountId: m.accountId, newLastUsedIndex: idx };
-      }
-    }
-    return null;
-  }
-
-  if (strategy === "weighted") {
-    const pool: PoolMemberWithAccount[] = [];
-    for (const m of available) {
-      for (let w = 0; w < m.weight; w++) pool.push(m);
-    }
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
-    const newIdx = members.findIndex((m) => m.accountId === chosen.accountId);
-    return { accountId: chosen.accountId, newLastUsedIndex: newIdx };
-  }
-
-  // random
-  const chosen = available[Math.floor(Math.random() * available.length)];
-  const newIdx = members.findIndex((m) => m.accountId === chosen.accountId);
-  return { accountId: chosen.accountId, newLastUsedIndex: newIdx };
-}
-
 // ─── Input schemas ───────────────────────────────────────────────────────────
 
 // Exported so provider acceptance is tested against THIS schema, not a copy.
@@ -310,7 +256,6 @@ export const AccountCreateInput = z.object({
   /* Mailbox setup flow (migration 0118) */
   isDefault: z.boolean().optional(),
   hourlySendLimit: z.number().int().min(1).max(1000).optional(),
-  delaySeconds: z.number().int().min(0).max(86_400).optional(),
   signature: z.string().max(8000).nullable().optional(),
   signatureCompleted: z.boolean().optional(),
   sendingLimitsCompleted: z.boolean().optional(),
@@ -322,19 +267,14 @@ export const AccountCreateInput = z.object({
 
 const PoolMemberInput = z.object({
   accountId: z.number().int(),
-  weight: z.number().int().min(1).max(100).default(10),
   /** UI uses "priority"; DB column is `position`. Either key accepted. */
   priority: z.number().int().optional(),
   position: z.number().int().optional(),
 });
 
-// rotationStrategy carries no default here for the reason AccountCreateInput's
-// dailySendLimit doesn't: update takes PoolFields.partial(), which would fill it
-// in and turn a weighted pool round-robin on a rename (same flaw as audit N4).
 const PoolFields = z.object({
   name: z.string().min(1).max(120),
   description: z.string().optional(),
-  rotationStrategy: z.enum(["round_robin", "weighted", "random"]),
   /**
    * Members can be set in one shot when creating/updating a pool. The
    * UI takes this path; the separate addMember/removeMember endpoints
@@ -342,10 +282,6 @@ const PoolFields = z.object({
    */
   members: z.array(PoolMemberInput).optional(),
 });
-const PoolCreateInput = PoolFields.extend({
-  rotationStrategy: PoolFields.shape.rotationStrategy.default("round_robin"),
-});
-
 // ─── Sending Accounts Router ─────────────────────────────────────────────────
 
 /**
@@ -839,6 +775,12 @@ export const sendingAccountsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      // A workspace mailbox of this workspace: an id that matched nothing
+      // used to clear the default and set none.
+      const [mailbox] = await db.select({ id: sendingAccounts.id }).from(sendingAccounts)
+        .where(and(eq(sendingAccounts.id, input.id), eq(sendingAccounts.workspaceId, ctx.workspace.id), isNull(sendingAccounts.unipileAccountId)))
+        .limit(1);
+      if (!mailbox) throw new TRPCError({ code: "NOT_FOUND", message: "That mailbox is not in this workspace." });
       await db
         .update(sendingAccounts)
         .set({ isDefault: false })
@@ -868,7 +810,6 @@ export const sendingAccountsRouter = router({
         imapPort: z.number().int().min(1).max(65535).optional(),
         dailySendLimit: z.number().int().min(1).max(10000).optional(),
         hourlySendLimit: z.number().int().min(1).max(1000).optional(),
-        delaySeconds: z.number().int().min(0).max(86_400).optional(),
       })).min(1).max(100),
     }))
     .mutation(async ({ ctx, input }) => {
@@ -898,7 +839,6 @@ export const sendingAccountsRouter = router({
           imapPort: row.imapPort ?? 993,
           dailySendLimit: row.dailySendLimit ?? 50,
           hourlySendLimit: row.hourlySendLimit ?? 6,
-          delaySeconds: row.delaySeconds ?? 600,
           connectionStatus: "untested",
         } as never);
         created++;
@@ -1200,7 +1140,7 @@ export const senderPoolsRouter = router({
   }),
 
   create: managerProcedure
-    .input(PoolCreateInput)
+    .input(PoolFields)
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
@@ -1246,7 +1186,6 @@ export const senderPoolsRouter = router({
               workspaceId: ctx.workspace.id,
               poolId,
               accountId: m.accountId,
-              weight: m.weight ?? 10,
               position: m.position ?? m.priority ?? idx,
             };
           })
@@ -1279,7 +1218,7 @@ export const senderPoolsRouter = router({
         .limit(1);
       if (!existing) throw new TRPCError({ code: "NOT_FOUND" });
 
-      // Pool fields (name / description / rotationStrategy). Skip the
+      // Pool fields (name / description). Skip the
       // db.update call entirely if there's nothing to set — empty SET
       // throws on some MySQL versions.
       if (Object.keys(rest).length > 0) {
@@ -1319,7 +1258,6 @@ export const senderPoolsRouter = router({
                 workspaceId: ctx.workspace.id,
                 poolId: id,
                 accountId: m.accountId,
-                weight: m.weight ?? 10,
                 position: m.position ?? m.priority ?? idx,
               };
             })
@@ -1390,7 +1328,6 @@ export const senderPoolsRouter = router({
         .select({
           id: senderPoolMembers.id,
           accountId: senderPoolMembers.accountId,
-          weight: senderPoolMembers.weight,
           position: senderPoolMembers.position,
           account: {
             id: sendingAccounts.id,

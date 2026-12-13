@@ -999,7 +999,6 @@ function SmtpImapFormDialog({
       imapPassword: imapPassV || undefined,
       dailySendLimit: 50,
       hourlySendLimit: 6,
-      delaySeconds: 600,
     } as any);
     const list = await utils.sendingAccounts.list.fetch();
     const created = (list as any[]).find((a) => a.id === (r as any).id) ?? { id: (r as any).id, fromEmail, provider: "generic_smtp", aliases: [], isDefault: false };
@@ -1191,7 +1190,6 @@ type CsvRow = {
   imapPort?: number;
   dailySendLimit?: number;
   hourlySendLimit?: number;
-  delaySeconds?: number;
 };
 
 function parseMailboxCsv(text: string): { rows: CsvRow[]; skipped: number; error?: string } {
@@ -1212,7 +1210,6 @@ function parseMailboxCsv(text: string): { rows: CsvRow[]; skipped: number; error
   const iIPort = idx("imap port");
   const iDaily = idx("daily");
   const iHourly = idx("hourly");
-  const iDelay = idx("delay", "interval");
   const num = (v?: string) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : undefined; };
 
   const rows: CsvRow[] = [];
@@ -1232,7 +1229,6 @@ function parseMailboxCsv(text: string): { rows: CsvRow[]; skipped: number; error
       imapPort: iIPort >= 0 ? num(c[iIPort]) : undefined,
       dailySendLimit: iDaily >= 0 ? num(c[iDaily]) : undefined,
       hourlySendLimit: iHourly >= 0 ? num(c[iHourly]) : undefined,
-      delaySeconds: iDelay >= 0 ? num(c[iDelay]) : undefined,
     });
   }
   if (rows.length === 0) return { rows, skipped, error: "No valid email accounts found in the CSV." };
@@ -1298,7 +1294,7 @@ function CsvImportDialog({
           <ol className="list-decimal space-y-0.5 pl-5">
             <li>Download <a href="/mailbox-import-sample.csv" download className="font-medium text-sky-700 hover:underline dark:text-sky-400">Sample CSV</a> file</li>
             <li>Fill details for all connection fields. (Email account, SMTP host, etc.)</li>
-            <li>Fill details for email account settings. (Sending interval, daily limit, etc.)</li>
+            <li>Fill details for email account settings. (Daily and hourly limits.)</li>
             <li>Email account field should be valid and not left blank.</li>
             <li>Import your CSV file and click on Connect.</li>
           </ol>
@@ -1450,24 +1446,23 @@ function InfoTip({ text }: { text: string }) {
   );
 }
 
-/** 3-column read-only limits summary (wizard limits step + configuration overview). */
+/** Read-only limits summary (wizard limits step + configuration overview). */
 function LimitsSummary({
-  daily, hourly, delay, className,
+  daily, hourly, className,
 }: {
-  daily: string | number; hourly: string | number; delay: string | number; className?: string;
+  daily: string | number; hourly: string | number; className?: string;
 }) {
   const n = (v: string | number) => (Number(v) > 0 ? Number(v) : 0);
   return (
     <div className={cn("overflow-hidden rounded-lg border border-border bg-card", className)}>
-      <div className="grid grid-cols-3 border-b border-border/70 text-center text-xs text-muted-foreground">
-        {["Emails sent per day", "Emails sent per hour", "Delay between emails"].map((h) => (
+      <div className="grid grid-cols-2 border-b border-border/70 text-center text-xs text-muted-foreground">
+        {["Emails sent per day", "Emails sent per hour"].map((h) => (
           <div key={h} className="px-3 py-2.5">{h}</div>
         ))}
       </div>
-      <div className="grid grid-cols-3 text-center text-[13px] font-medium tabular-nums">
+      <div className="grid grid-cols-2 text-center text-[13px] font-medium tabular-nums">
         <div className="px-3 py-4">{n(daily)}</div>
         <div className="px-3 py-4">{n(hourly)}</div>
-        <div className="px-3 py-4">{n(delay)} secs</div>
       </div>
     </div>
   );
@@ -1476,13 +1471,11 @@ function LimitsSummary({
 function LimitsStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<string, unknown>) => Promise<void> }) {
   const [daily, setDaily] = useState(String(acct.dailySendLimit ?? 50));
   const [hourly, setHourly] = useState(String(acct.hourlySendLimit ?? 6));
-  const [delay, setDelay] = useState(String(acct.delaySeconds ?? 600));
   const [editorOpen, setEditorOpen] = useState(false);
 
   const normalized = () => ({
     dailySendLimit: Math.max(1, Number(daily) || 50),
     hourlySendLimit: Math.max(1, Number(hourly) || 6),
-    delaySeconds: Math.max(0, Number(delay) || 600),
   });
 
   // The Complete button (in the wizard's bottom bar) fires this event so the
@@ -1491,7 +1484,7 @@ function LimitsStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<str
     const handler = () => { void save(normalized()); };
     window.addEventListener("mailbox-limits-complete", handler);
     return () => window.removeEventListener("mailbox-limits-complete", handler);
-  }, [daily, hourly, delay]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [daily, hourly]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // …and persist on UNMOUNT too, the way SignatureStep does. That event only
   // fires from Complete, so "Skip this step", Previous, jumping via the step
@@ -1505,8 +1498,7 @@ function LimitsStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<str
       const v = latest.current;
       if (
         v.dailySendLimit !== (acct.dailySendLimit ?? 50) ||
-        v.hourlySendLimit !== (acct.hourlySendLimit ?? 6) ||
-        v.delaySeconds !== (acct.delaySeconds ?? 600)
+        v.hourlySendLimit !== (acct.hourlySendLimit ?? 6)
       ) {
         void save(v);
       }
@@ -1521,7 +1513,7 @@ function LimitsStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<str
         recommend utilizing the Velocity default limits to minimize risk.
       </p>
 
-      <LimitsSummary daily={daily} hourly={hourly} delay={delay} className="mt-6" />
+      <LimitsSummary daily={daily} hourly={hourly} className="mt-6" />
 
       <div className="mt-5 rounded-lg border border-border bg-card">
         <button
@@ -1553,19 +1545,9 @@ function LimitsStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<str
             <Input aria-label="Email sent per hour (optional)" inputMode="numeric" value={hourly} onChange={(e) => setHourly(e.target.value.replace(/\D/g, ""))} />
             <p className="text-xs text-muted-foreground">Recommended hourly limit: 6 emails.</p>
           </div>
-          <div className="space-y-1.5">
-            <Label className="flex items-center gap-1.5">
-              Delay between emails in seconds (optional)
-              <InfoTip text="This is the time (in seconds) between sending consecutive emails. This helps ensure compliance, prevent spam, and maintain a good sender reputation." />
-            </Label>
-            <Input aria-label="Delay between emails in seconds (optional)" inputMode="numeric" value={delay} onChange={(e) => setDelay(e.target.value.replace(/\D/g, ""))} />
-            <p className="text-xs text-muted-foreground">
-              Recommended delay: 600 sec. The current delay will allow you to send at most {Number(delay) > 0 ? Math.max(1, Math.floor(3600 / Number(delay))) : "—"} emails/hour.
-            </p>
-          </div>
           <button
             type="button"
-            onClick={() => { setDaily("50"); setHourly("6"); setDelay("600"); }}
+            onClick={() => { setDaily("50"); setHourly("6"); }}
             className="inline-flex items-center gap-1.5 text-[13px] font-medium text-sky-700 hover:underline dark:text-sky-400"
           >
             <RotateCcw className="size-3.5" /> Reset to default
@@ -1681,7 +1663,6 @@ function OverviewStep({ acct, goTo }: { acct: MailboxAccount; goTo: (s: WizardSt
           <LimitsSummary
             daily={acct.dailySendLimit ?? 50}
             hourly={acct.hourlySendLimit ?? 6}
-            delay={acct.delaySeconds ?? 600}
             className="mt-3"
           />
         </OverviewModule>

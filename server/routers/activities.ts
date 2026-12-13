@@ -17,6 +17,7 @@ import { assertOutboundNotPaused } from "../services/outboundPause";
 import { assertOwnerInWorkspace, assertRecordInWorkspace, assertRelatedInWorkspace } from "../services/foreignIds";
 import { activeMemberIds } from "../_core/activeMembers";
 import { deadlineFrom } from "../services/calendarDeadline";
+import { readableMentions } from "@shared/mentions";
 import { affectedRowsOf } from "../_core/claim";
 
 const TASK_TYPES = ["call", "email", "meeting", "linkedin", "todo", "follow_up", "social_touch", "manual_email", "meeting_prep", "crm_update", "generic_action"] as const;
@@ -562,10 +563,9 @@ export const activitiesRouter = router({
           event: "mention",
           kind: "mention",
           title: `${ctx.user.name ?? "Someone"} mentioned you`,
-          body: input.body.slice(0, 240),
+          body: readableMentions(input.body).slice(0, 240),
           relatedType: input.relatedType,
           relatedId: input.relatedId,
-          inAppOnly: true,
         });
       }
       return { ok: true, mentioned };

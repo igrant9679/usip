@@ -299,7 +299,9 @@ describe("the sweep runs on the existing sequence tick", () => {
     // draft only through deliverEmailDraft's claim; no sequence table.
     // 46 with agreement reminders (step 6): agreements and notifications only.
     // 47 with the Monday brief (step 6): drafts for review only, never sent.
-    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(47);
+    // 48 since 2026-12-13: the hourly proposal expiry reminder, which touches
+    // only proposals' activities and notifications.
+    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(48);
   });
 });
 

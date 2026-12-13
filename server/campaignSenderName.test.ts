@@ -86,8 +86,8 @@ describe("the send boundary fills, then scrubs, then names the sender in the Fro
 
   it("the pool fills sender tokens from the CHOSEN account, before the scrub, before the send", () => {
     const pool = delivery.slice(delivery.indexOf("export async function sendCampaignEmailViaPool"), delivery.indexOf("export async function sendWorkspaceEmail"));
-    const chosenAt = pool.indexOf("const pick = await choosePoolAccount(workspaceId);");
-    const fillAt = pool.indexOf('scrubTemplateOpts(fillSenderTokens(opts, chosen), "emailDelivery.pool")');
+    const chosenAt = pool.indexOf("const pick = await choosePoolAccount(workspaceId, ");
+    const fillAt = pool.indexOf('scrubTemplateOpts(fillSenderTokens(template, chosen), "emailDelivery.pool")');
     const sendAt = pool.indexOf("await adapter.sendEmail({");
     expect(chosenAt).toBeGreaterThan(-1);
     expect(fillAt).toBeGreaterThan(chosenAt);
@@ -117,7 +117,7 @@ describe("the send boundary fills, then scrubs, then names the sender in the Fro
   });
 
   it("the pool's selection is ONE exported rule, and the send uses it", () => {
-    expect(delivery).toContain("export async function choosePoolAccount(workspaceId: number): Promise<PoolPick>");
+    expect(delivery).toContain("export async function choosePoolAccount(workspaceId: number, ");
     const helper = delivery.slice(delivery.indexOf("export async function choosePoolAccount"), delivery.indexOf("export async function sendWorkspaceEmail"));
     for (const s of ["senderPools", "senderPoolMembers", "dailySendLimit ?? 500", "getAccountSentLastHour", 'return { kind: "account", account: chosen };']) expect(helper).toContain(s);
     // The send itself no longer carries a private copy of the selection.

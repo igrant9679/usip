@@ -164,11 +164,18 @@ describe("O33: removing a Unipile account", () => {
     const at = src.indexOf("let fromAccount: typeof sendingAccounts.$inferSelect | undefined;");
     expect(at).toBeGreaterThan(0);
     const resolution = src.slice(at, src.indexOf("const adapter = createEmailAdapter(fromAccount);", at));
-    const personal = resolution.slice(resolution.indexOf("const [personal]"), resolution.indexOf("if (personal) fromAccount"));
-    expect(personal).toContain("eq(unipileAccounts.workspaceId, workspaceId)");
-    expect(personal).toContain("eq(unipileAccounts.userId, userId)");
-    const fallback = resolution.slice(resolution.indexOf("const [fallback]"), resolution.indexOf("if (fallback) fromAccount"));
-    expect(fallback).toContain("isNull(sendingAccounts.unipileAccountId)");
-    expect(fallback).toContain("eq(sendingAccounts.enabled, true)");
+    expect(resolution).toContain("await ownMailbox(db, workspaceId, userId)");
+    expect(resolution).toContain("await sharedMailbox(db, workspaceId)");
+    // Both are services/mailboxChoice since 2026-12-13; behaviour in sendingFixes.test.ts, item 22.
+    const choice = strip(readFileSync(join(root, "server/services/mailboxChoice.ts"), "utf8").replace(/\r\n/g, "\n"));
+    const body = (name: string) => {
+      const from = choice.indexOf(`export async function ${name}(`);
+      expect(from, name).toBeGreaterThan(-1);
+      return choice.slice(from, choice.indexOf("\n}\n", from));
+    };
+    expect(body("ownMailbox")).toContain("eq(unipileAccounts.workspaceId, workspaceId)");
+    expect(body("ownMailbox")).toContain("eq(unipileAccounts.userId, userId)");
+    expect(body("sharedMailboxes")).toContain("isNull(sendingAccounts.unipileAccountId)");
+    expect(body("sharedMailboxes")).toContain("eq(sendingAccounts.enabled, true)");
   });
 });

@@ -18,6 +18,30 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "right-mailbox", at: "2026-12-13T16:08:00Z",
+    title: "Emails leave from the right mailbox",
+    body: "An email to a contact or lead never leaves from a mailbox that is switched off, or from a colleague's. Set as default now works: that mailbox sends whatever nobody sends from their own. One that can't sign in is skipped and you are told, so it can't hold up your campaigns. Settings that did nothing (pool rotation, weights, delay) are gone.",
+    href: "/v2/settings/mailboxes",
+  },
+  {
+    id: "social-autopilot-reach", at: "2026-12-13T16:08:00Z",
+    title: "Social Autopilot reaches your older leads",
+    body: "It used to look only at your newest leads, and sent about one LinkedIn invite an hour. It now works back through every new or working lead with a profile, at the pace your LinkedIn limits allow. On Approve you still approve each invite, and it won't suggest someone again once you have closed the suggestion.",
+    href: "/v2/workflows",
+  },
+  {
+    id: "proposal-reminders-run", at: "2026-12-13T16:08:00Z",
+    title: "Proposal reminders go out every day",
+    body: "In the last two days before a sent proposal expires, the client gets one reminder a day. The job behind them often stopped early, and a reminder that failed was logged as sent. Now a failure tells you and is tried again every hour.",
+    href: "/proposals",
+  },
+  {
+    id: "alerts-system-sender", at: "2026-12-13T16:08:00Z",
+    title: "Alert emails come from your System Sender",
+    body: "Alerts about leads, deals and tasks come from the System Sender chosen in Settings, as team invitations do. Being mentioned in a note on any record now sends an email as well. Switch either off under Notifications.",
+    href: "/v2/settings/notifications",
+  },
+  {
     id: "people-by-level", at: "2026-12-13T04:20:00Z",
     title: "Management level finds people by their job title",
     body: "Most people we find have no level on file, so the filter used to miss them. It now reads the job title when the level is blank: a VP of Sales is under VP. The score once called ICP fit is now Data confidence, which is what it measures: how complete and well sourced the record is.",

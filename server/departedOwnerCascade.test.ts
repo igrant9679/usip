@@ -183,6 +183,20 @@ const SURFACES: Array<{
     gate: /const ownerUserId = await workspaceNotifyUserId\(proposal\.workspaceId\);\s*if \(!ownerUserId\) continue;/,
   },
   {
+    what: "a proposal about to expire tells an active member",
+    file: "server/services/proposalExpiryReminder.ts",
+    start: "export async function runProposalExpiryReminders(",
+    end: "db.insert(notifications)",
+    gate: /const userId = await workspaceNotifyUserId\(p\.workspaceId\);/,
+  },
+  {
+    what: "a mailbox that can't sign in is reported to an active member",
+    file: "server/services/mailboxHealth.ts",
+    start: "export async function noteMailboxFault(",
+    end: "db.insert(notifications)",
+    gate: /const userId = await workspaceNotifyUserId\(account\.workspaceId\);\s*if \(!userId\) return;/,
+  },
+  {
     what: "a client accepting a proposal from a share link raises a task somebody owns",
     file: "server/routers/proposals.ts",
     start: `if (proposal.status === "accepted") return { ok: true, alreadyAccepted: true };`,
@@ -508,7 +522,9 @@ describe("every session-less path that names a member gates on active membership
     // 2026-12-09: 43, with the Follow-up Autopilot (MissionForge review E3),
     // and 44 with suggested stage moves (E4); 46 with agreements (step 6):
     // reminders and the signed notice; 47 with the Monday brief (step 6).
-    expect(SURFACES.length).toBe(48);
+    // 2026-12-13: 50, with the two notices the sending fixes added (a mailbox
+    // that can't sign in; a proposal about to expire).
+    expect(SURFACES.length).toBe(50);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

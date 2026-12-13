@@ -155,7 +155,7 @@ describe("every sender gates on the shared counter", () => {
   });
 
   it("the sequence picker no longer counts drafts", () => {
-    const fn = between(seqRouter, 'camp.senderType === "pool"', "const strat =");
+    const fn = between(seqRouter, 'camp.senderType === "pool"', "const memberPosition =");
     expect(fn).toContain("accountsSentToday(");
     expect(fn).not.toContain("emailDrafts.sendingAccountId");
   });

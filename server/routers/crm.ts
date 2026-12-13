@@ -21,10 +21,8 @@ import {
   prospects,
   tasks,
   enrollments,
-  sendingAccounts,
   sequences,
   territories,
-  unipileAccounts,
   users,
   workspaceMembers,
   workspaceSettings,
@@ -82,6 +80,8 @@ import { applyTerritoryRules } from "../services/companyRouting";
 import { companyPlace } from "@shared/places";
 import { ACTIVE_ENROLLMENT_STATUSES } from "../services/crossEngineEnrollment";
 import { noteAmountChange } from "./pipelineAlerts";
+import { mailboxForPerson } from "../services/mailboxChoice";
+import { readableMentions } from "@shared/mentions";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { addVisitorIdsToEmail } from "../services/visitorLinks";
 import { LEAD_GRADES, LEAD_LIST_COLUMNS, LEAD_ORDER, LEAD_STATUSES, leadWhere, searchLeads } from "../services/leadSearch";
@@ -826,66 +826,8 @@ export const contactsRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
       // ── 1. Resolve sending account ────────────────────────────────────
-      let fromAccount: typeof sendingAccounts.$inferSelect | undefined;
-
-      if (input.fromAccountId) {
-        const [explicit] = await db
-          .select()
-          .from(sendingAccounts)
-          .where(
-            and(
-              eq(sendingAccounts.id, input.fromAccountId),
-              eq(sendingAccounts.workspaceId, ctx.workspace.id),
-            ),
-          )
-          .limit(1);
-        if (!explicit) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Specified sending account not found in this workspace.",
-          });
-        }
-        fromAccount = explicit;
-      }
-
-      if (!fromAccount) {
-        // Prefer the current user's bridged personal Microsoft mailbox.
-        const [personal] = await db
-          .select({ sa: sendingAccounts })
-          .from(sendingAccounts)
-          .innerJoin(
-            unipileAccounts,
-            eq(sendingAccounts.unipileAccountId, unipileAccounts.unipileAccountId),
-          )
-          .where(
-            and(
-              eq(sendingAccounts.workspaceId, ctx.workspace.id),
-              eq(unipileAccounts.userId, ctx.user.id),
-              isNotNull(sendingAccounts.unipileAccountId),
-            ),
-          )
-          .limit(1);
-        if (personal) fromAccount = personal.sa;
-      }
-
-      if (!fromAccount) {
-        // Last resort: any workspace SMTP account.
-        const [fallback] = await db
-          .select()
-          .from(sendingAccounts)
-          .where(eq(sendingAccounts.workspaceId, ctx.workspace.id))
-          .limit(1);
-        if (fallback) fromAccount = fallback;
-      }
-
-      if (!fromAccount) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message:
-            "No sending account available. Connect your personal mailbox in Connected Accounts, or have an admin add a workspace SMTP account.",
-        });
-      }
-
+      // Never a mailbox that is switched off, nor a colleague's (services/mailboxChoice).
+      const fromAccount = await mailboxForPerson(db, { workspaceId: ctx.workspace.id, userId: ctx.user.id, accountId: input.fromAccountId });
       const adapter = createEmailAdapter(fromAccount);
 
       // ── 2. Fetch target contacts (with linked account name for merge fields)
@@ -1813,60 +1755,8 @@ export const leadsRouter = router({
         });
       }
 
-      // ── Resolve sending account (same precedence as contacts path) ────
-      let fromAccount: typeof sendingAccounts.$inferSelect | undefined;
-      if (input.fromAccountId) {
-        const [explicit] = await db
-          .select()
-          .from(sendingAccounts)
-          .where(
-            and(
-              eq(sendingAccounts.id, input.fromAccountId),
-              eq(sendingAccounts.workspaceId, ctx.workspace.id),
-            ),
-          )
-          .limit(1);
-        if (!explicit) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Specified sending account not found in this workspace.",
-          });
-        }
-        fromAccount = explicit;
-      }
-      if (!fromAccount) {
-        const [personal] = await db
-          .select({ sa: sendingAccounts })
-          .from(sendingAccounts)
-          .innerJoin(
-            unipileAccounts,
-            eq(sendingAccounts.unipileAccountId, unipileAccounts.unipileAccountId),
-          )
-          .where(
-            and(
-              eq(sendingAccounts.workspaceId, ctx.workspace.id),
-              eq(unipileAccounts.userId, ctx.user.id),
-              isNotNull(sendingAccounts.unipileAccountId),
-            ),
-          )
-          .limit(1);
-        if (personal) fromAccount = personal.sa;
-      }
-      if (!fromAccount) {
-        const [fallback] = await db
-          .select()
-          .from(sendingAccounts)
-          .where(eq(sendingAccounts.workspaceId, ctx.workspace.id))
-          .limit(1);
-        if (fallback) fromAccount = fallback;
-      }
-      if (!fromAccount) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message:
-            "No sending account available. Connect your personal mailbox in Connected Accounts, or have an admin add a workspace SMTP account.",
-        });
-      }
+      // ── Resolve sending account (the contacts path's rule) ────────────
+      const fromAccount = await mailboxForPerson(db, { workspaceId: ctx.workspace.id, userId: ctx.user.id, accountId: input.fromAccountId });
       const adapter = createEmailAdapter(fromAccount);
 
       // Sender + signature precedence (user override → workspace default).
@@ -3216,10 +3106,9 @@ export const crmNotesRouter = router({
             event: "mention",
             kind: "mention",
             title: `${ctx.user.name ?? "Someone"} mentioned you`,
-            body: input.body.slice(0, 240),
+            body: readableMentions(input.body).slice(0, 240),
             relatedType: input.entityType,
             relatedId: input.entityId,
-            inAppOnly: true,
           });
         }
       }

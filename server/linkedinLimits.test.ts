@@ -238,10 +238,17 @@ describe("paused means refused, not unlimited", () => {
 });
 
 describe("every LinkedIn action path passes the gate", () => {
-  it("gates invites, and stops the run rather than spinning through leads", () => {
-    expect(social).toContain('checkLinkedInAction({ workspaceId, unipileAccountId: ownerAcct, kind: "invite" })');
-    const inviteBlock = social.slice(social.indexOf('kind: "invite" })'));
-    expect(inviteBlock.slice(0, 400)).toContain("break;");
+  it("gates invites per account, and stops the run once no account may send", () => {
+    // Behaviour: sendingFixes.test.ts, item 25.
+    expect(social).toContain('checkLinkedInAction({ workspaceId, unipileAccountId, kind: "invite" })');
+    const run = fnBody(social, "export async function runSocialAutopilotInvitesForWorkspace(", "invites");
+    const asked = run.indexOf("await checkAccount(id);");
+    const held = run.indexOf("!ready.has(account)");
+    const sent = run.indexOf("await inviteLead(");
+    expect(asked).toBeGreaterThan(-1);
+    expect(held).toBeGreaterThan(asked);
+    expect(sent).toBeGreaterThan(held);
+    expect(run).toContain('(mode === "auto" && ready.size === 0)) break;');
   });
 
   it("gates opener messages", () => {

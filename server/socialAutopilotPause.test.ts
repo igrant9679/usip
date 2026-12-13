@@ -25,7 +25,7 @@ const fakeDb: any = {
         if (table === unipileMessages) return cols && "n" in cols ? [{ n: 0 }] : [];
         if (table === unipileInvites) return cols && "n" in cols ? [{ n: 0 }] : [];
         if (table === leads) return [{ id: 77, firstName: "Dana", lastName: "Reyes", title: "VP Ops", company: "Acme", ownerUserId: 5721, customFields: { linkedinUrl: "https://www.linkedin.com/in/dana-reyes" } }];
-        if (table === tasks) return [];
+        if (table === tasks) return cols && "n" in cols ? [{ n: 0 }] : [];
         if (table === areSuppressionList) return state.stopList;
         return [];
       };
