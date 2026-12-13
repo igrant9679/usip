@@ -18,13 +18,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "sequence-stops-at-booking", at: "2026-12-13T02:30:00Z",
+    id: "sequence-stops-at-booking", at: "2026-12-13T02:41:00Z",
     title: "Booking a meeting stops a sequence right away",
     body: "A person's sequence now ends the moment their meeting is booked, so the Contacts tab shows \"Booked a meeting\" straight away. It used to show them as Active until their next step came due.",
     href: "/v2/sequences",
   },
   {
-    id: "auto-enroll-leaves-out-exits", at: "2026-12-13T02:30:00Z",
+    id: "auto-enroll-leaves-out-exits", at: "2026-12-13T02:41:00Z",
     title: "Auto-enroll rules don't put people back",
     body: "Once someone leaves a sequence, because you took them out or they booked a meeting, its auto-enroll rules leave them out. A rule could start them again at step 1 within the hour. You can still enrol them yourself.",
     href: "/v2/lists/auto-enroll",
