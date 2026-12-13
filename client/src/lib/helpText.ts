@@ -162,7 +162,7 @@ export const FIELD_HELP: Record<string, HelpEntry> = {
     article: "website-chat-agent",
   },
   "chat.bookingUser": {
-    body: "Whose calendar gets booked, and who owns any handoff task. Check that person's booking page has the right hours AND time zone — an unset zone means UTC, which offers US prospects 4am slots.",
+    body: "Whose calendar gets booked, and who owns any handoff task. With nobody chosen the agent can't book, and handoffs go to whoever created it. Check that person's booking page has the right hours AND time zone — an unset zone means UTC, which offers US prospects 4am slots.",
     article: "booking-links",
   },
 

@@ -15,7 +15,7 @@ import {
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 import { instrumentPool } from "./_core/slowQuery";
-import { PERMISSION_KEYS, defaultGranted } from "@shared/permissions";
+import { NEEDS_ADMIN, PERMISSION_KEYS, defaultGranted } from "@shared/permissions";
 import { isAdminRole } from "@shared/roleRank";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -208,7 +208,8 @@ export type PermissionCtx = { workspace: { id: number }; user: { id: number }; m
  *      an admin; an explicit grant hands a rep something their role would not.
  *   2. Otherwise the role default from `@shared/permissions`:
  *      - super_admin / admin → everything
- *      - manager / rep → everything except RESTRICTED_BY_DEFAULT
+ *      - manager / rep → everything except NEEDS_ADMIN (which a row cannot
+ *        grant them either) and RESTRICTED_BY_DEFAULT
  *        (export_data, manage_api_keys — access_billing left that list on
  *        2026-09-20 when the key was first enforced; see shared/permissions.ts)
  *
@@ -241,6 +242,9 @@ async function resolvePermission(
 ): Promise<{ granted: boolean; source: "row" | "default" | "no-db" }> {
   const db = await getDb();
   if (!db) return { granted: true, source: "no-db" };
+
+  // A row cannot hand a manager or rep what only an admin may do.
+  if (!isAdminRole(ctx.member.role as string) && NEEDS_ADMIN.indexOf(feature) !== -1) return { granted: false, source: "default" };
 
   // Import memberPermissions lazily to avoid circular deps
   const { memberPermissions } = await import("../drizzle/schema");
@@ -330,6 +334,7 @@ export async function resolvePermissionMap(ctx: PermissionCtx): Promise<Record<s
   // typo could be stored, and nothing has ever deleted one.
   for (const r of rows) {
     if (out[r.feature] === undefined) continue;
+    if (!isElevated && NEEDS_ADMIN.indexOf(r.feature) !== -1) continue;
     out[r.feature] = !!r.granted;
   }
   return out;

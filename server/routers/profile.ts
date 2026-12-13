@@ -14,7 +14,7 @@ import { getDb } from "../db";
 import { loginHistory, users, workspaceMembers } from "../../drizzle/schema";
 import { publicProcedure, router } from "../_core/trpc";
 import { workspaceProcedure } from "../_core/workspace";
-import { revokeAllSessions, revokeSessionJti, useTotpStep } from "../_core/sessionRevocation";
+import { revokeAllAccess, revokeAllSessions, revokeSessionJti, useTotpStep } from "../_core/sessionRevocation";
 import { listLiveSessions, sessionTokenOf } from "../_core/sessionRecords";
 import { reissueSessionCookie } from "../passwordAuth";
 import { escapeHtml } from "@shared/escapeHtml";
@@ -433,14 +433,15 @@ export const profileRouter = router({
 
   /**
    * "Sign out everywhere": every session this account holds ends, on every
-   * device (the session version every token carries moves on). This browser
+   * device (the session version every token carries moves on), and so does
+   * every Claude connection they made. This browser
    * is given a fresh session so the person is not thrown out of the page
    * they pressed it on, exactly as after changing their own password.
    */
   signOutEverywhere: workspaceProcedure.mutation(async ({ ctx }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    await revokeAllSessions(db, ctx.user.id);
+    await revokeAllAccess(db, ctx.user.id);
     await reissueSessionCookie(db, ctx.req, ctx.res, ctx.user.id);
     return { ok: true as const };
   }),

@@ -1,22 +1,16 @@
 /**
- * /invite/accept — Public invitation acceptance page.
+ * /invite/accept — the page an invitation email opens.
  *
- * Flow A — New invite:
- * 1. Read ?token= from URL.
- * 2. Call team.acceptInvitePreview (public) to validate the token and fetch
- *    workspace/role info.
- * 3. Show a branded card with workspace name, role, and expiry.
- * 4. "Sign in to accept" button builds a login URL that encodes a returnPath
- *    back to this page so the OAuth callback redirects here after login.
- * 5. On return (user is now signed in), show a "Create your password" step.
- *    The user can set a password or skip it.
- * 6. After the password step, call team.finaliseAcceptance (protected),
- *    then redirect to the dashboard.
- *
- * Flow B — Password-setup resend (passwordSetupOnly = true):
- * Same as Flow A steps 1–5, but step 6 skips finaliseAcceptance and redirects
- * directly to the dashboard. Used when an admin sends a "set your password"
- * email to a member who already accepted via OAuth but skipped the password step.
+ * 1. Read ?token= and ask team.acceptInvitePreview (public) which workspace,
+ *    role and address it is for, and whether that address has an account.
+ * 2. Somebody new creates a password here and is in: /api/auth/register claims
+ *    the invitation with it.
+ * 3. Somebody who already has an account signs in (they come back here) and
+ *    presses Accept invitation. They are never asked for a new password:
+ *    until 2026-12-12 they were, told it was saved, and never joined.
+ * 4. Somebody signed in to an account with no password may set one, or skip,
+ *    and is then joined.
+ * Joining is team.finaliseAcceptance, and it opens the workspace they joined.
  */
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
@@ -25,6 +19,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { setActiveWorkspaceId } from "@/lib/activeWorkspace";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,7 +35,7 @@ const ROLE_LABELS: Record<string, string> = {
 export default function InviteAccept() {
   usePageTitle("Accept invitation");
   const [, navigate] = useLocation();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, logout } = useAuth();
 
   // Extract token from URL
   const params = new URLSearchParams(window.location.search);
@@ -131,6 +126,8 @@ export default function InviteAccept() {
   // Step 3: finalise mutation (protected — only called after password step for new invites)
   const finaliseMutation = trpc.team.finaliseAcceptance.useMutation({
     onSuccess: (data) => {
+      // Open the workspace they just joined, not whichever they were last in.
+      setActiveWorkspaceId(data.workspaceId);
       setFinalised(true);
       setFinalResult({ workspaceName: data.workspaceName, role: data.role });
     },
@@ -144,12 +141,11 @@ export default function InviteAccept() {
   const [finaliseError, setFinaliseError] = useState<string | null>(null);
   const [autoFinaliseAttempted, setAutoFinaliseAttempted] = useState(false);
 
-  // Determine if this is a password-setup-only flow (member already accepted via OAuth)
-  const passwordSetupOnly = previewQuery.data?.passwordSetupOnly === true;
+  // Somebody who signs in to Velocity already: no password step, they accept.
+  const hasAccount = previewQuery.data?.hasAccount === true;
 
-  // When password step is done:
-  // - For new invites: call finaliseAcceptance
-  // - For password-setup-only: redirect directly to dashboard
+  // After the password step (set or skipped), join. Somebody with an account
+  // has no such step and presses Accept invitation themselves.
   useEffect(() => {
     if (
       !authLoading &&
@@ -162,15 +158,9 @@ export default function InviteAccept() {
       passwordStep === "done"
     ) {
       setAutoFinaliseAttempted(true);
-      if (passwordSetupOnly) {
-        // Skip finaliseAcceptance — member already accepted; just go to dashboard
-        setFinalised(true);
-        setFinalResult({ workspaceName: previewQuery.data.workspaceName, role: previewQuery.data.role });
-      } else {
-        finaliseMutation.mutate({ token });
-      }
+      finaliseMutation.mutate({ token });
     }
-  }, [authLoading, user, token, finalised, autoFinaliseAttempted, previewQuery.data, passwordStep, passwordSetupOnly]);
+  }, [authLoading, user, token, finalised, autoFinaliseAttempted, previewQuery.data, passwordStep]);
 
   // Redirect to dashboard 3 seconds after successful acceptance
   useEffect(() => {
@@ -230,16 +220,11 @@ export default function InviteAccept() {
           <CardHeader className="text-center">
             <CheckCircle2 className="mx-auto h-12 w-12 text-green-500 mb-2" />
             <CardTitle role="heading" aria-level={1}>
-              {passwordSetupOnly ? "Password saved!" : `Welcome to ${finalResult.workspaceName}!`}
+              {`Welcome to ${finalResult.workspaceName}!`}
             </CardTitle>
             <CardDescription>
-              {passwordSetupOnly
-                ? "Your password has been set. You can now sign in directly from the login page."
-                : <>
-                    You have successfully joined as a{" "}
-                    <strong>{ROLE_LABELS[finalResult.role] ?? finalResult.role}</strong>.
-                  </>
-              }
+              You have successfully joined as a{" "}
+              <strong>{ROLE_LABELS[finalResult.role] ?? finalResult.role}</strong>.
               {" "}Redirecting you to the dashboard…
             </CardDescription>
           </CardHeader>
@@ -285,9 +270,12 @@ export default function InviteAccept() {
 
   const preview = previewQuery.data!;
   const returnPath = `/invite/accept?token=${encodeURIComponent(token)}`;
+  // Only the invited address can accept, so say which account this is now
+  // instead of letting them press Accept and be refused.
+  const wrongAccount = !!user && !!preview.userEmail && user.email?.toLowerCase() !== preview.userEmail.toLowerCase();
 
   // ── Password creation step (shown after sign-in, before finalise) ──────────
-  if (user && passwordStep === "pending") {
+  if (user && !wrongAccount && !hasAccount && passwordStep === "pending") {
     const handleSetPassword = () => {
       setPasswordError(null);
       if (password.length < 8) {
@@ -309,13 +297,10 @@ export default function InviteAccept() {
               <Lock className="h-7 w-7 text-primary" />
             </div>
             <CardTitle role="heading" aria-level={1} className="text-2xl">
-              {passwordSetupOnly ? "Set Your Password" : "Create Your Password"}
+              Create Your Password
             </CardTitle>
             <CardDescription className="text-base mt-1">
-              {passwordSetupOnly
-                ? "Set a password so you can sign in directly."
-                : "Set a password for your new account so you can sign in."
-              }
+              Set a password for your account so you can sign in.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5 pt-4">
@@ -386,17 +371,15 @@ export default function InviteAccept() {
                 "Set password & continue"
               )}
             </Button>
-            {!passwordSetupOnly && (
-              <Button
-                variant="ghost"
-                className="w-full text-muted-foreground"
-                onClick={() => setPasswordStep("done")}
-                disabled={setInvitePasswordMutation.isPending}
-              >
-                <SkipForward className="mr-2 h-4 w-4" />
-                Skip for now
-              </Button>
-            )}
+            <Button
+              variant="ghost"
+              className="w-full text-muted-foreground"
+              onClick={() => setPasswordStep("done")}
+              disabled={setInvitePasswordMutation.isPending}
+            >
+              <SkipForward className="mr-2 h-4 w-4" />
+              Skip for now
+            </Button>
             <p className="text-center text-xs text-muted-foreground">
               You can always set or change your password later in your account settings.
             </p>
@@ -417,48 +400,34 @@ export default function InviteAccept() {
       <Card className="w-full max-w-md shadow-lg">
         <CardHeader className="text-center pb-2">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
-            {passwordSetupOnly ? (
-              <Lock className="h-7 w-7 text-primary" />
-            ) : (
-              <Building2 className="h-7 w-7 text-primary" />
-            )}
+            <Building2 className="h-7 w-7 text-primary" />
           </div>
           <CardTitle role="heading" aria-level={1} className="text-2xl">
-            {passwordSetupOnly ? "Set Your Password" : "You're Invited!"}
+            You're Invited!
           </CardTitle>
           <CardDescription className="text-base mt-1">
-            {passwordSetupOnly
-              ? <>
-                  Set a password for your account at{" "}
-                  <strong className="text-foreground">{preview.workspaceName}</strong> so you can sign in directly.
-                </>
-              : <>
-                  You have been invited to join{" "}
-                  <strong className="text-foreground">{preview.workspaceName}</strong>
-                </>
-            }
+            You have been invited to join{" "}
+            <strong className="text-foreground">{preview.workspaceName}</strong>
           </CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-5 pt-4">
           {/* Role badge */}
-          {!passwordSetupOnly && (
-            <div className="flex items-center justify-center gap-2">
-              <UserCheck className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">Your role:</span>
-              <Badge variant="secondary" className="text-sm font-medium">
-                {ROLE_LABELS[preview.role] ?? preview.role}
-              </Badge>
-            </div>
-          )}
+          <div className="flex items-center justify-center gap-2">
+            <UserCheck className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm text-muted-foreground">Your role:</span>
+            <Badge variant="secondary" className="text-sm font-medium">
+              {ROLE_LABELS[preview.role] ?? preview.role}
+            </Badge>
+          </div>
 
           {/* Invited email */}
           {preview.userEmail && (
             <p className="text-center text-sm text-muted-foreground">
-              {passwordSetupOnly
-                ? <>This link was sent to{" "}<span className="font-medium text-foreground">{preview.userEmail}</span>. Please sign in with that account.</>
-                : <>This invite was sent to{" "}<span className="font-medium text-foreground">{preview.userEmail}</span>. Please sign in with that email address.</>
-              }
+              This invite was sent to{" "}<span className="font-medium text-foreground">{preview.userEmail}</span>.
+              {wrongAccount
+                ? <> You're signed in as <span className="font-medium text-foreground">{user?.email}</span>.</>
+                : user ? null : " Please sign in with that email address."}
             </p>
           )}
 
@@ -472,29 +441,24 @@ export default function InviteAccept() {
           )}
 
           {/* CTA */}
-          {user ? (
-            // User is signed in but finalise hasn't run yet (shouldn't normally show)
+          {user && wrongAccount ? (
+            <Button className="w-full" variant="outline" disabled={authLoading}
+              onClick={() => { void logout().then(() => { window.location.href = `/?returnPath=${encodeURIComponent(returnPath)}`; }); }}>
+              Sign in as {preview.userEmail}
+            </Button>
+          ) : user ? (
             <Button
               className="w-full"
-              onClick={() => {
-                if (passwordSetupOnly) {
-                  setPasswordStep("pending");
-                } else {
-                  setAutoFinaliseAttempted(false);
-                  finaliseMutation.mutate({ token });
-                }
-              }}
+              onClick={() => finaliseMutation.mutate({ token })}
               disabled={finaliseMutation.isPending}
             >
               {finaliseMutation.isPending ? (
                 <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Accepting…</>
-              ) : passwordSetupOnly ? (
-                "Set Password"
               ) : (
-                "Accept Invitation"
+                "Accept invitation"
               )}
             </Button>
-          ) : accountExists ? (
+          ) : accountExists || hasAccount ? (
             // Email already has a real account — they should sign in, not register.
             <div className="space-y-3">
               <p className="text-center text-sm text-muted-foreground">
@@ -545,7 +509,7 @@ export default function InviteAccept() {
                 {registering ? (
                   <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating account…</>
                 ) : (
-                  passwordSetupOnly ? "Set password & continue" : "Create account & join"
+                  "Create account & join"
                 )}
               </Button>
               <p className="text-center text-xs text-muted-foreground">
@@ -561,12 +525,9 @@ export default function InviteAccept() {
             </div>
           )}
 
-          {!user ? null : (
+          {user && !wrongAccount && (
             <p className="text-center text-xs text-muted-foreground">
-              {passwordSetupOnly
-                ? "Password is required to sign in to your account."
-                : "By accepting, you agree to join this workspace and its data policies."
-              }
+              By accepting, you agree to join this workspace and its data policies.
             </p>
           )}
         </CardContent>

@@ -3,7 +3,7 @@ import { useLocation, useParams, Link } from "wouter";
 import { deadlineDayOf } from "@/lib/localDay";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
 import { zonedDayKey } from "@shared/availability";
-import { storedToCalendarDate } from "@shared/calendarDate";
+import { formatCalendarDate, storedToCalendarDate } from "@shared/calendarDate";
 import { trpc } from "@/lib/trpc";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -123,26 +123,32 @@ function StatusBadge({ status }: { status: ProposalStatus }) {
 function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => void }) {
   const { timezone, isLoading: zoneLoading } = useWorkspaceTimezone();
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({
+  const fromProposal = () => ({
     title: proposal.title,
     clientName: proposal.clientName,
     clientEmail: proposal.clientEmail ?? "",
     clientWebsite: proposal.clientWebsite ?? "",
     orgAbbr: proposal.orgAbbr ?? "",
     projectType: proposal.projectType ?? "",
-    // Deadlines are filled in when Edit is pressed, once the workspace's zone is
-    // known, because saving writes them back; a completion date is a calendar
+    // Read again when Edit is pressed, once the workspace's zone is known,
+    // because saving a changed one writes it back; a completion date is a calendar
     // day (R29). Any other zone moved an expiry forward a day per edit.
-    rfpDeadline: "",
+    rfpDeadline: deadlineDayOf(proposal.rfpDeadline, timezone),
     completionDate: storedToCalendarDate(proposal.completionDate) ?? "",
-    expiresAt: "",
+    expiresAt: deadlineDayOf(proposal.expiresAt, timezone),
     skipAutoExtend: proposal.skipAutoExtend ?? false,
     budget: proposal.budget ? String(proposal.budget) : "",
     description: proposal.description ?? "",
   });
+  const [form, setForm] = useState(fromProposal);
+
+  // What the form held when Edit was pressed: only what changed is saved, so a
+  // new description no longer rewrites the budget, the deal or the dates, and
+  // the activity names the fields that did change (sweep 2026-12-12).
+  const [opened, setOpened] = useState(form);
 
   const utils = trpc.useUtils();
-  // The budget is copied onto the linked deal, so deal reads go stale too (R31).
+  // A changed budget is copied onto the linked deal while it is open, so deal reads go stale too (R31).
   const updateMutation = trpc.proposals.update.useMutation({
     onSuccess: () => { toast.success("Proposal updated"); setEditing(false); onRefetch(); invalidateDealReads(utils); },
     onError: (e) => toast.error(e.message),
@@ -228,7 +234,12 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
           <Textarea aria-label="Description" value={form.description} onChange={(e) => setForm(f => ({ ...f, description: e.target.value }))} className="mt-1 min-h-[80px]" />
         </div>
         <Button
-          onClick={() => updateMutation.mutate({ id: proposal.id, ...form, budget: form.budget ? parseFloat(form.budget) : null, rfpDeadline: form.rfpDeadline || null, completionDate: form.completionDate || null, expiresAt: form.expiresAt || null, skipAutoExtend: form.skipAutoExtend })}
+          onClick={() => {
+            const all = { ...form, budget: form.budget ? parseFloat(form.budget) : null, rfpDeadline: form.rfpDeadline || null, completionDate: form.completionDate || null, expiresAt: form.expiresAt || null };
+            const changed = Object.fromEntries(Object.entries(all).filter(([k]) => form[k as keyof typeof form] !== opened[k as keyof typeof form])) as Partial<typeof all>;
+            if (Object.keys(changed).length === 0) { setEditing(false); return; }
+            updateMutation.mutate({ id: proposal.id, ...changed });
+          }}
           disabled={updateMutation.isPending}
           className="bg-primary hover:bg-primary/90 text-primary-foreground"
         >
@@ -254,7 +265,9 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
           size="sm"
           disabled={zoneLoading}
           onClick={() => {
-            setForm((f) => ({ ...f, rfpDeadline: deadlineDayOf(proposal.rfpDeadline, timezone), expiresAt: deadlineDayOf(proposal.expiresAt, timezone) }));
+            const start = fromProposal();
+            setForm(start);
+            setOpened(start);
             setEditing(true);
           }}
           className="gap-1.5"
@@ -286,7 +299,7 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
           />
         )}
         {proposal.rfpDeadline && <InfoCard label="RFP Deadline" value={new Date(proposal.rfpDeadline).toLocaleDateString(undefined, { timeZone: timezone })} icon={Calendar} />}
-        {proposal.completionDate && <InfoCard label="Completion Date" value={new Date(proposal.completionDate).toLocaleDateString()} icon={Calendar} />}
+        {proposal.completionDate && <InfoCard label="Completion Date" value={formatCalendarDate(proposal.completionDate)} icon={Calendar} />}
         {proposal.sentAt && (
           <InfoCard label="Sent to Client" value={new Date(proposal.sentAt).toLocaleString()} icon={Send} />
         )}
@@ -1788,6 +1801,9 @@ export default function ProposalDetail() {
     { id: proposalId },
     { enabled: !!current && proposalId > 0 },
   );
+  // For the exports, which print the price the client sees.
+  const pricingQ = trpc.proposals.pricing.useQuery({ proposalId }, { enabled: !!current && proposalId > 0 });
+  const { timezone } = useWorkspaceTimezone();
   // A change on any tab refreshes every screen showing the proposal (the
   // list, the deal that links it), not only this one (audit X1.7).
   const utils = trpc.useUtils();
@@ -1859,8 +1875,9 @@ export default function ProposalDetail() {
     clientEmail: proposal.clientEmail,
     clientWebsite: proposal.clientWebsite,
     projectType: proposal.projectType,
-    rfpDeadline: proposal.rfpDeadline,
-    completionDate: proposal.completionDate,
+    // Days, not instants: the workspace's deadline day whoever exports it.
+    rfpDeadline: deadlineDayOf(proposal.rfpDeadline, timezone) || null,
+    completionDate: storedToCalendarDate(proposal.completionDate),
     senderOrg: current?.name,
   };
 
@@ -1877,18 +1894,29 @@ export default function ProposalDetail() {
     sortOrder: m.sortOrder,
   }));
 
+  // The exports left the pricing out and didn't say so (sweep 2026-12-12). A
+  // document without its price is not exported as if it were whole.
+  const pricingReady = () => {
+    if (pricingQ.data) return true;
+    toast.error(pricingQ.isLoading ? "The pricing is still loading. Try again in a moment." : "The pricing couldn't be loaded, so nothing was exported. Refresh and try again.");
+    return false;
+  };
+
   function handleExportPdf() {
+    if (!pricingReady()) return;
     const html = buildPrintHTML({
       proposal: printable,
       sections: sectionMap,
       outline: exportPlan,
       milestones: exportMilestones,
+      pricing: pricingQ.data?.current ?? null,
     });
     openPrintWindow(html);
     toast.success("Opening print preview… use Save as PDF to download.");
   }
 
   async function handleExportDocx() {
+    if (!pricingReady()) return;
     try {
       toast.loading("Building Word document…", { id: "docx-export" });
       const filename = await downloadProposalDocx({
@@ -1896,6 +1924,7 @@ export default function ProposalDetail() {
         sections: sectionMap,
         outline: exportPlan,
         milestones: exportMilestones,
+        pricing: pricingQ.data?.current ?? null,
       });
       toast.success(`Downloaded ${filename}`, { id: "docx-export" });
     } catch (e) {

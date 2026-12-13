@@ -322,6 +322,24 @@ async function runAction(
           if (!Number.isFinite(n)) return `update_field: "${raw}" is not a number`;
           val = n;
         }
+        // A deal's stage moves through the one stage-change service (sweep
+        // 2026-12-12): writing the column alone left the won or lost date,
+        // the win %, the history, the new customer and the win-back task
+        // undone, so a win could count in the wrong quarter or in none. It
+        // also refuses a stage the deal's pipeline doesn't have.
+        if (entity === "opportunity" && field === "stage") {
+          const { changeOpportunityStage } = await import("./stageChange");
+          const ruleName = String(rule?.name ?? "").trim() || "a workflow rule";
+          try {
+            await changeOpportunityStage(db, {
+              workspaceId: ws, opportunityId: ctx.relatedId, toStage: raw, actorUserId: null,
+              actorName: `The workflow "${ruleName}"`, source: "workflow", note: `Moved by the workflow "${ruleName}"`.slice(0, 500), fireRules: false,
+            });
+          } catch (e) {
+            return `update_field: ${(e as Error).message}`;
+          }
+          return null;
+        }
         const table = entity === "opportunity" ? opportunities : entity === "lead" ? leads : contacts;
         const idCol = entity === "opportunity" ? opportunities.id : entity === "lead" ? leads.id : contacts.id;
         const wsCol = entity === "opportunity" ? opportunities.workspaceId : entity === "lead" ? leads.workspaceId : contacts.workspaceId;

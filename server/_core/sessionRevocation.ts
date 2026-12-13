@@ -58,6 +58,21 @@ export async function revokeAllSessions(db: Db, userId: number): Promise<void> {
     .where(eq(users.id, userId));
 }
 
+/**
+ * End every way in to this account: its browser sessions AND its Claude
+ * connections, which act as the person without ever holding a session. For the
+ * moments that say "signed out everywhere" or take the account back (Sign out
+ * everywhere, an emailed password reset, an admin resetting the password or
+ * the 2FA). They used to end the sessions and leave the connections working
+ * (sweep 2026-12-12). Someone changing their own password or 2FA keeps their
+ * connections: that is revokeAllSessions.
+ */
+export async function revokeAllAccess(db: Db, userId: number): Promise<void> {
+  await revokeAllSessions(db, userId);
+  const { revokeAllConnections } = await import("../services/mcpTokens");
+  await revokeAllConnections(db, userId);
+}
+
 /** End one session by its token id, and sweep the rows whose tokens have expired anyway. */
 export async function revokeSessionJti(db: Db, jti: string, userId: number, expiresAt: Date): Promise<void> {
   await db.delete(revokedSessions).where(lt(revokedSessions.expiresAt, new Date()));

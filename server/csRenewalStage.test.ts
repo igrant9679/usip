@@ -165,10 +165,13 @@ describe("cs.kpis", () => {
     // the ARR and the customers churned this quarter, which the Customers ARR
     // card shows. Every key a reader had is still here with the same meaning;
     // this pin still fails if one is renamed or dropped.
+    //
+    // 2026-12-12 (sweep, item 14): `recordCount` ADDED, every customer record
+    // whatever its state, because "Reset CS data" deletes churned ones too.
     h.db = makeDb([customer({})], cap);
     const out = await appRouter.createCaller(makeCtx()).cs.kpis();
     expect(Object.keys(out!).sort()).toEqual(
-      ["arr", "atRisk", "avgNps", "churnedArrThisQuarter", "churnedThisQuarter", "expansion", "npsBand", "renewing90", "total"],
+      ["arr", "atRisk", "avgNps", "churnedArrThisQuarter", "churnedThisQuarter", "expansion", "npsBand", "recordCount", "renewing90", "total"],
     );
   });
 });

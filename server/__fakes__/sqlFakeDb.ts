@@ -239,6 +239,14 @@ export function makeSqlFakeDb(opts: {
         }
         return undefined;
       };
+      // A flag about one row, `CASE WHEN col IS [NOT] NULL THEN 1 ELSE 0 END`
+      // (the Team list's invitePending): answered row by row, not added up.
+      const rowFlag = (v: unknown) => (is(v, SQL)
+        ? render(v as SQL).sql.match(/^case when (`\w+`\.`\w+`) is (not )?null then 1 else 0 end$/i) : null);
+      const cell = (q: Row, v: unknown): unknown => {
+        const f = rowFlag(v);
+        return f ? Number((lookup(q, f[1]) != null) === !!f[2]) : pick(q, v);
+      };
       // An aggregate over rows: SUM(col) adds the column; a counted CASE on one
       // column against literals (`= 'x'`, `<> 'x'`, `in ('x','y')`) counts the
       // rows it matches; anything else counts every row.
@@ -282,7 +290,7 @@ export function makeSqlFakeDb(opts: {
           for (const [k, v] of Object.entries(projection ?? {})) r[k] = is(v, SQL) ? aggregate(qs, v) : pick(qs[0], v);
           return r;
         });
-      } else if (projection && Object.values(projection).some((v) => is(v, SQL))) {
+      } else if (projection && Object.values(projection).some((v) => is(v, SQL) && !rowFlag(v))) {
         // An aggregate with no GROUP BY (`select({ c: count() })`): one row.
         const r: Row = {};
         for (const [k, v] of Object.entries(projection)) r[k] = is(v, SQL) ? aggregate(ctxs.map((c) => c.q), v) : pick(ctxs[0]?.q ?? {}, v);
@@ -290,7 +298,7 @@ export function makeSqlFakeDb(opts: {
       } else if (projection) {
         out = ctxs.map((c) => {
           const r: Row = {};
-          for (const [k, v] of Object.entries(projection)) r[k] = pick(c.q, v);
+          for (const [k, v] of Object.entries(projection)) r[k] = cell(c.q, v);
           return r;
         });
       } else {

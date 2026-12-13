@@ -8,7 +8,7 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { ownedWorkNounPhrase, summariseReassigned, totalOwnedWork } from "@shared/ownedWork";
-import { PERMISSION_KEYS, roleTemplate } from "@shared/permissions";
+import { NEEDS_ADMIN, PERMISSION_KEYS, roleTemplate } from "@shared/permissions";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +36,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { isAdminRole, rankOf, ROLES, type Role } from "@shared/roleRank";
+import { inviteStateOf } from "@/lib/inviteState";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { inviteResult, roleLabel } from "@/lib/teamMessages";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
@@ -43,27 +44,6 @@ import { FailedLoadsBanner } from "@/components/usip/QueryState";
 
 function roleTone(r: Role) {
   return r === "super_admin" ? "danger" : r === "admin" ? "warning" : r === "manager" ? "info" : "muted";
-}
-
-type InviteState = "active" | "pending" | "expired" | "deactivated";
-
-/**
- * Derive a member's invitation lifecycle state for display. A member with a
- * real loginMethod (or a password) has accepted and is ACTIVE — even if an
- * invite token is still outstanding (a stale token from an acceptance path
- * that bypassed finaliseAcceptance, or an admin-issued password-setup link).
- * Only invite/expired_invite loginMethods are genuinely pending. We also
- * treat a pending invite whose inviteExpiresAt has passed as expired even
- * before the nightly expireInvitations job flips loginMethod to
- * "expired_invite", so the badge never lags reality.
- */
-function inviteStateOf(m: any): InviteState {
-  if (m.deactivatedAt) return "deactivated";
-  const pendingMethod = m.loginMethod === "invite" || m.loginMethod === "expired_invite";
-  if (!pendingMethod || m.hasPassword) return "active";
-  const expiredByDate = m.inviteExpiresAt && new Date(m.inviteExpiresAt).getTime() <= Date.now();
-  if (m.loginMethod === "expired_invite" || expiredByDate) return "expired";
-  return "pending";
 }
 
 type Tab = "members" | "login_history" | "links" | "settings";
@@ -344,9 +324,9 @@ export default function Team() {
   const PERMISSION_DESCRIPTIONS: Record<string, { label: string; description: string }> = {
     export_data: { label: "Export data", description: "Can download report CSVs and the workspace data export" },
     manage_sequences: { label: "Manage sequences", description: "Can create, edit, fork, and delete email sequences (pausing a running sequence stays available to everyone)" },
-    manage_integrations: { label: "Manage integrations", description: "Can connect and disconnect external integrations" },
+    manage_integrations: { label: "Manage integrations", description: "Can connect, test and disconnect integrations" },
     access_billing: { label: "Access billing", description: "Can open Settings → Billing and credits" },
-    manage_api_keys: { label: "Manage API keys", description: "Can create and revoke API keys for the workspace" },
+    manage_api_keys: { label: "Manage API keys", description: "Can add, share and remove the keys for AI, email checking and prospect sources" },
   };
   const PERMISSION_FEATURES: { key: string; label: string; description: string }[] =
     PERMISSION_KEYS.map((key) => ({ key, ...PERMISSION_DESCRIPTIONS[key] }));
@@ -367,7 +347,15 @@ export default function Team() {
     setPermsDirty(true);
   }
 
+  /**
+   * Only an admin ever passes these two, whatever the switch said: for a
+   * manager or rep it is shown off and fixed, with the reason, instead of
+   * moving and changing nothing (sweep 2026-12-12).
+   */
+  const adminOnlyHere = (key: string) => NEEDS_ADMIN.indexOf(key) !== -1 && !isAdminRole(editTarget?.role ?? "rep");
+
   function getPermValue(key: string): boolean {
+    if (adminOnlyHere(key)) return false;
     // Every key falls through to the server's EFFECTIVE answer — rows layered
     // over the role defaults. Reading the raw rows here rendered every unset
     // key as off, so a new rep appeared fully restricted while the server
@@ -628,12 +616,10 @@ export default function Team() {
                     {filtered.map((m: any) => {
                       const isInactive = Boolean(m.deactivatedAt);
                       const editable = canChange(m.role, m.userId);
-                      const isPendingInvite = m.loginMethod === "invite";
-                      const isExpiredInvite = m.loginMethod === "expired_invite";
                       const inviteState = inviteStateOf(m);
-                      // member who signed in via any real OAuth method but never set a password — eligible for password-setup resend
-                      const pendingInviteMethods = ["invite", "expired_invite"];
-                      const missedPasswordStep = !pendingInviteMethods.includes(m.loginMethod ?? "") && !m.hasPassword && !isInactive;
+                      const inviteOpen = inviteState === "pending" || inviteState === "expired";
+                      // Joined, and has no password to sign in with: offer the setup email.
+                      const missedPasswordStep = inviteState === "active" && !Number(m.hasPassword);
                       return (
                         <tr key={m.memberId} className={`border-b ${isInactive ? "opacity-60" : ""}`}>
                           {isAdmin && (
@@ -799,7 +785,7 @@ export default function Team() {
                                         <span className="hidden sm:inline ml-1">Edit</span>
                                       </Button>
                                     )}
-                                    {editable && !isPendingInvite && !isExpiredInvite && (
+                                    {editable && !inviteOpen && (
                                       <Button
                                         size="sm"
                                         variant="ghost"
@@ -810,7 +796,7 @@ export default function Team() {
                                         <span className="hidden sm:inline ml-1">Set Password</span>
                                       </Button>
                                     )}
-                                    {(isPendingInvite || isExpiredInvite) && editable && (
+                                    {inviteOpen && editable && (
                                       <>
                                         <Button
                                           size="sm"
@@ -840,7 +826,7 @@ export default function Team() {
                                         variant="ghost"
                                         title="Send password setup email"
                                         disabled={resendPasswordSetup.isPending}
-                                        onClick={() => resendPasswordSetup.mutate({ memberId: m.memberId, origin: window.location.origin })}
+                                        onClick={() => resendPasswordSetup.mutate({ memberId: m.memberId })}
                                       >
                                         <Mail className="size-3.5" />
                                         <span className="hidden sm:inline ml-1">Send Password Setup</span>
@@ -854,7 +840,7 @@ export default function Team() {
                                         disabled={resetMfa.isPending}
                                         onClick={() => confirmAction({
                                           title: `Reset 2FA for ${m.name ?? m.email}?`,
-                                          description: "Their authenticator app stops working for Velocity and they are signed out everywhere. They sign in with their password, and set up an app again if this workspace requires one.",
+                                          description: "Their authenticator app stops working for Velocity and they are signed out everywhere, Claude included. They sign in with their password, and set up an app again if this workspace requires one.",
                                           confirmLabel: "Reset 2FA",
                                         }, () => resetMfa.mutate({ memberId: m.memberId }))}
                                       >
@@ -885,7 +871,7 @@ export default function Team() {
                                         size="sm"
                                         variant="ghost"
                                         className="text-rose-600"
-                                        title={(isPendingInvite || isExpiredInvite)
+                                        title={inviteOpen
                                           ? "Permanently delete this invitation — as if never sent"
                                           : "Permanently delete this member — as if never invited"}
                                         onClick={() => { setDeleteTarget(m); setDeleteReassignTo(defaultReassignFor(m)); }}
@@ -1251,8 +1237,12 @@ export default function Team() {
                         <div className="space-y-0.5">
                           <div className="text-sm font-medium">{label}</div>
                           <div className="text-xs text-muted-foreground">{description}</div>
+                          {adminOnlyHere(key) && (
+                            <div className="text-xs text-muted-foreground">Only an admin can do this. Make them an admin to allow it.</div>
+                          )}
                         </div>
                         <Switch aria-label={label}
+                          disabled={adminOnlyHere(key)}
                           checked={getPermValue(key)}
                           onCheckedChange={(v) => togglePerm(key, v)}
                         />
@@ -1358,7 +1348,7 @@ export default function Team() {
                     if (!editTarget) return;
                     const changed: Record<string, boolean> = {};
                     for (const k of PERMISSION_KEYS) {
-                      if (permsTouched[k]) changed[k] = localPerms[k] ?? false;
+                      if (permsTouched[k] && !adminOnlyHere(k)) changed[k] = localPerms[k] ?? false;
                     }
                     setPermissions.mutate({ memberId: editTarget.memberId, permissions: changed });
                   }}
@@ -1596,8 +1586,8 @@ export default function Team() {
             <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-rose-700 dark:text-rose-300">
               <p className="font-medium">This permanently removes them — as if they were never invited.</p>
               <p className="text-xs mt-1">
-                {(deleteTarget && (deleteTarget.loginMethod === "invite" || deleteTarget.loginMethod === "expired_invite"))
-                  ? "The invitation and its placeholder account are deleted. A future invite to this email starts completely fresh."
+                {(deleteTarget && ["pending", "expired"].includes(inviteStateOf(deleteTarget)))
+                  ? "The invitation is deleted, with the placeholder account behind it if they have never used Velocity. A future invite to this email starts completely fresh."
                   : "Their account is removed from this workspace and the user record is deleted if they belong to no other workspace. This cannot be undone — use Deactivate instead if you might restore them."}
               </p>
             </div>

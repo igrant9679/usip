@@ -259,8 +259,8 @@ export default function ProposalPortal() {
         const label = isExpired
           ? "This proposal has expired and is no longer available for acceptance."
           : daysLeft <= 1
-          ? `This proposal expires today (${expDate.toLocaleDateString()}). Please review and accept before it closes.`
-          : `This proposal expires in ${daysLeft} days on ${expDate.toLocaleDateString()}. Please review and accept before it closes.`;
+          ? `This proposal expires today (${expDate.toLocaleDateString(undefined, { timeZone: proposal.timezone })}). Please review and accept before it closes.`
+          : `This proposal expires in ${daysLeft} days on ${expDate.toLocaleDateString(undefined, { timeZone: proposal.timezone })}. Please review and accept before it closes.`;
         return (
           <div className={`sticky top-[57px] z-10 border-b px-6 py-3 flex items-center gap-3 text-sm font-medium ${isExpired ? "bg-red-50 border-red-200 text-red-800" : "bg-orange-50 border-orange-200 text-orange-800"}`}>
             {isExpired ? <AlertTriangle className="size-4 shrink-0 text-red-600" /> : <Timer className="size-4 shrink-0 text-orange-600" />}
@@ -293,7 +293,7 @@ export default function ProposalPortal() {
             {proposal.rfpDeadline && (
               <span className="flex items-center gap-1.5">
                 <Calendar className="size-4 text-teal-500" />
-                Due {new Date(proposal.rfpDeadline).toLocaleDateString()}
+                Due {new Date(proposal.rfpDeadline).toLocaleDateString(undefined, { timeZone: proposal.timezone })}
               </span>
             )}
           </div>
@@ -329,7 +329,7 @@ export default function ProposalPortal() {
                       <CheckCircle2 className="size-3.5 text-emerald-500" />
                       Extension Approved
                       {extensionStatus?.newExpiresAt && (
-                        <> — new deadline: {new Date(extensionStatus.newExpiresAt).toLocaleDateString()}</>
+                        <> — new deadline: {new Date(extensionStatus.newExpiresAt).toLocaleDateString(undefined, { timeZone: proposal.timezone })}</>
                       )}
                     </span>
                   );

@@ -45,7 +45,7 @@ import { affectedRowsOf } from "../_core/claim";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
-export type StageChangeSource = "board" | "alerts" | "approval" | "proposal" | "proposal_portal" | "email" | "debrief";
+export type StageChangeSource = "board" | "alerts" | "approval" | "proposal" | "proposal_portal" | "email" | "debrief" | "workflow";
 
 export type StageChangeResult = {
   /** False when the stage was already this one, or another move landed first. */
@@ -88,6 +88,12 @@ export async function changeOpportunityStage(
      * F28). Left out or blank, the loss is recorded as "Not given".
      */
     lostReason?: string | null;
+    /**
+     * False when a workflow rule made the move: rules that fire on a stage
+     * change would otherwise run on each other's moves, round in a circle
+     * when two of them undo each other.
+     */
+    fireRules?: boolean;
   },
 ): Promise<StageChangeResult> {
   const { workspaceId, opportunityId, toStage } = input;
@@ -236,8 +242,9 @@ export async function changeOpportunityStage(
     console.warn(`[stageChange] audit failed for opportunity ${opportunityId}:`, e);
   }
 
-  // "When a deal is won" is the rule people build first; every path fires it.
-  void import("./workflowEngine")
+  // "When a deal is won" is the rule people build first; every path fires it,
+  // except a rule's own move (fireRules above).
+  if (input.fireRules !== false) void import("./workflowEngine")
     .then((m) => m.fireStageChanged(
       workspaceId, opportunityId, before.stage ?? null, toStage,
       {

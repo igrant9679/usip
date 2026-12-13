@@ -65,19 +65,29 @@ export type PermissionKey = typeof PERMISSION_KEYS[number];
  */
 export const RESTRICTED_BY_DEFAULT: string[] = ["export_data", "manage_api_keys"];
 
+/**
+ * Keys a role has to be admin for, whatever the row says. Every place that
+ * checks these two is an admin-only procedure as well, so for a manager or a
+ * rep the switch moved, saved, and changed nothing, and "Manage integrations"
+ * showed as ON for every rep (sweep 2026-12-12, item 20). Connecting services
+ * and entering keys stays an admin's job; on an admin the switch takes it away.
+ */
+export const NEEDS_ADMIN: string[] = ["manage_integrations", "manage_api_keys"];
+
 export function isPermissionKey(k: string): boolean {
   return PERMISSION_KEYS.indexOf(k as PermissionKey) !== -1;
 }
 
 /**
- * The role fallback, taken when no override row exists.
+ * The role fallback, taken when no override row exists (and, for the
+ * NEEDS_ADMIN keys, whatever row exists: see there).
  *
  * Takes a BOOLEAN, never a role string: every rank decision stays inside
  * `server/_core/workspace.ts` (roleRank.test.ts enforces the single rank map),
  * and this file stays importable from the client, which has no roles module.
  */
 export function defaultGranted(feature: string, isElevated: boolean): boolean {
-  return isElevated || RESTRICTED_BY_DEFAULT.indexOf(feature) === -1;
+  return isElevated || (RESTRICTED_BY_DEFAULT.indexOf(feature) === -1 && NEEDS_ADMIN.indexOf(feature) === -1);
 }
 
 /**

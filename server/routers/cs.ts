@@ -172,7 +172,7 @@ export const csRouter = router({
     const promoters = cs.filter((c) => c.npsScore >= 50).length;
     const detractors = cs.filter((c) => c.npsScore <= 0).length;
     const npsBand = cs.length === 0 ? 0 : Math.round(((promoters - detractors) / cs.length) * 100);
-    return { arr, expansion, atRisk, renewing90, avgNps, npsBand, total: cs.length, churnedArrThisQuarter: revenue.churnedArr, churnedThisQuarter: revenue.churned };
+    return { arr, expansion, atRisk, renewing90, avgNps, npsBand, total: cs.length, recordCount: all.length, churnedArrThisQuarter: revenue.churnedArr, churnedThisQuarter: revenue.churned };
   }),
 
   /** Renewals kanban grouped by renewalStage. */

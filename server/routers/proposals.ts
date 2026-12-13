@@ -205,6 +205,15 @@ async function acceptCurrentPricing(db: Db, workspaceId: number, proposalId: num
  * (audit 2026-10-20, R25): accepting a proposal does not turn a lost deal
  * into a win, or move the date a won one closed.
  */
+/**
+ * The price a proposal puts on its deal, or null when it names none. Accepting
+ * one with no budget wrote "0" over the deal's own value, so a $40,000 deal
+ * was won at $0 (sweep 2026-12-12). A budget of 0 is no price either.
+ */
+export function proposalPrice(budget: unknown): string | null {
+  return budget != null && Number(budget) > 0 ? String(budget) : null;
+}
+
 async function openLinkedDeal(db: Db, workspaceId: number, opportunityId: number) {
   const [opp] = await db
     .select({ pipelineId: opportunities.pipelineId, stage: opportunities.stage })
@@ -479,7 +488,7 @@ export const proposalsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
-      await getProposalOrThrow(db, input.id, ctx.workspace.id);
+      const current = await getProposalOrThrow(db, input.id, ctx.workspace.id);
       // The contact and company it links to are this workspace's (audit
       // 2026-10-20, X1.1): create checked them (proposalLinks), update stored
       // whatever ids it was sent. Null clears a link, as before.
@@ -487,25 +496,35 @@ export const proposalsRouter = router({
       await assertRowInWorkspace(db, "account", input.accountId, ctx.workspace.id);
       const { id, rfpDeadline, completionDate, budget, expiresAt, skipAutoExtend, ...rest } = input;
       const patch: Record<string, unknown> = { ...rest };
-      if (rfpDeadline !== undefined) patch.rfpDeadline = rfpDeadline ? new Date(rfpDeadline) : null;
-      if (completionDate !== undefined)
-        patch.completionDate = completionDate ? new Date(completionDate) : null;
+      const tz = await getWorkspaceTimezone(ctx.workspace.id);
+      // As create stores them (R29). `new Date("2027-01-05")` is midnight UTC,
+      // which is the 4th in New York: every save moved the RFP deadline back a
+      // day, and the client was shown the wrong one (sweep 2026-12-12).
+      if (rfpDeadline !== undefined) patch.rfpDeadline = deadlineFrom(rfpDeadline, tz);
+      if (completionDate !== undefined) patch.completionDate = calendarDayFrom(completionDate);
       if (budget !== undefined) patch.budget = budget != null ? String(budget) : null;
-      if (expiresAt !== undefined) patch.expiresAt = deadlineFrom(expiresAt, await getWorkspaceTimezone(ctx.workspace.id));
+      if (expiresAt !== undefined) patch.expiresAt = deadlineFrom(expiresAt, tz);
       if (skipAutoExtend !== undefined) patch.skipAutoExtend = skipAutoExtend;
       await db.update(proposals).set(patch).where(eq(proposals.id, id));
-      // Sync budget to linked opportunity if budget changed
-      if (budget !== undefined && budget != null) {
-        const [updated] = await db
-          .select({ linkedOpportunityId: proposals.linkedOpportunityId })
-          .from(proposals)
-          .where(eq(proposals.id, id))
-          .limit(1);
-        if (updated?.linkedOpportunityId) {
-          await db
-            .update(opportunities)
-            .set({ value: String(budget), updatedAt: new Date() })
-            .where(eq(opportunities.id, updated.linkedOpportunityId));
+      // A CHANGED budget moves the linked deal's value, while that deal is
+      // open. The page sends every field, so saving a new description wrote
+      // the proposal's budget over whatever the deal was worth, closed deals
+      // included (sweep 2026-12-12). Audited and alerted like any other change
+      // of the amount (R38).
+      const price = proposalPrice(budget);
+      if (price !== null && Number(price) !== Number(current.budget ?? 0) && current.linkedOpportunityId
+        && (await openLinkedDeal(db, ctx.workspace.id, current.linkedOpportunityId))) {
+        const [deal] = await db.select({ id: opportunities.id, name: opportunities.name, stage: opportunities.stage, value: opportunities.value })
+          .from(opportunities).where(and(eq(opportunities.id, current.linkedOpportunityId), eq(opportunities.workspaceId, ctx.workspace.id))).limit(1);
+        if (deal && Number(deal.value ?? 0) !== Number(price)) {
+          await db.update(opportunities).set({ value: price, updatedAt: new Date() })
+            .where(and(eq(opportunities.id, current.linkedOpportunityId), eq(opportunities.workspaceId, ctx.workspace.id)));
+          const { noteAmountChange } = await import("./pipelineAlerts");
+          await noteAmountChange(db, ctx.workspace.id, deal, Number(deal.value ?? 0), Number(price));
+          await recordAudit({
+            workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "opportunity", entityId: deal.id,
+            before: { value: deal.value }, after: { value: price, source: "proposal_budget", proposalId: id },
+          });
         }
       }
       // Log activity
@@ -1047,7 +1066,8 @@ export const proposalsRouter = router({
       // through the one stage-change service (R21), which also makes a
       // repeated accept a no-op for the deal.
       let opportunityId = proposal.linkedOpportunityId ?? null;
-      const oppValue = proposal.budget ? String(proposal.budget) : "0";
+      const price = proposalPrice(proposal.budget);
+      const oppValue = price ?? "0";
       if (opportunityId) {
         // A deal already closed is left as it is, value and all.
         const existingOpp = await openLinkedDeal(db, ctx.workspace.id, opportunityId);
@@ -1063,7 +1083,8 @@ export const proposalsRouter = router({
             actorName: ctx.user.name ?? null,
             source: "proposal",
             note: `Proposal "${proposal.title}" accepted`,
-            alsoSet: { value: oppValue },
+            // With no price on the proposal the deal keeps its own value.
+            ...(price !== null ? { alsoSet: { value: price } } : {}),
           });
         }
       } else if (proposal.accountId) {
@@ -1200,7 +1221,7 @@ export const proposalsRouter = router({
       ]);
       // The fields the portal shows, not the internal row (R67); the pricing
       // section is the current quote version's table (F34).
-      return { proposal: portalView(proposal), sections: sections.map(portalSection), milestones: milestones.map(portalMilestone), pricing: portalPricing(pricing) };
+      return { proposal: { ...portalView(proposal), timezone: await getWorkspaceTimezone(proposal.workspaceId) }, sections: sections.map(portalSection), milestones: milestones.map(portalMilestone), pricing: portalPricing(pricing) };
     }),
 
   /**
@@ -1393,7 +1414,8 @@ export const proposalsRouter = router({
       // A linked deal is closed won whether or not the proposal has an account
       // (R25), through the one stage-change service (R21).
       let opportunityId = proposal.linkedOpportunityId ?? null;
-      const oppValue = proposal.budget ? String(proposal.budget) : "0";
+      const price = proposalPrice(proposal.budget);
+      const oppValue = price ?? "0";
       if (opportunityId) {
         const existingOpp = await openLinkedDeal(db, proposal.workspaceId, opportunityId);
         if (existingOpp) {
@@ -1406,7 +1428,8 @@ export const proposalsRouter = router({
             actorName: proposal.clientName ?? null,
             source: "proposal_portal",
             note: `Proposal "${proposal.title}" accepted on the client portal`,
-            alsoSet: { value: oppValue },
+            // With no price on the proposal the deal keeps its own value.
+            ...(price !== null ? { alsoSet: { value: price } } : {}),
           });
         }
       } else if (proposal.accountId) {

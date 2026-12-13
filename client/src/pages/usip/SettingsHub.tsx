@@ -1099,7 +1099,7 @@ function SessionsCard() {
           disabled={signOutAll.isPending}
           onClick={() => confirmAction({
             title: "Sign out everywhere?",
-            description: "Every session on every other device and browser ends now, including any you can't see in this list. This browser stays signed in.",
+            description: "Every session on every other device and browser ends now, including any you can't see in this list. Claude is disconnected too; connect it again in Settings if you use it. This browser stays signed in.",
             confirmLabel: "Sign out everywhere",
           }, () => signOutAll.mutate())}
         >

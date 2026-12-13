@@ -2472,7 +2472,7 @@ export const chatAgents = mysqlTable(
     /** Score (0-100) at or above which a visitor counts as qualified. */
     qualifyThreshold: int("qualifyThreshold").default(60).notNull(),
     // ── Outcomes ──
-    /** Whose calendar gets booked; falls back to createdByUserId. */
+    /** Whose calendar gets booked. Null: nobody's, the agent cannot book. */
     bookingUserId: int("bookingUserId"),
     autoCreateLead: boolean("autoCreateLead").default(true).notNull(),
     autoRoute: boolean("autoRoute").default(true).notNull(),

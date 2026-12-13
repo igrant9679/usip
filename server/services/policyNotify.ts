@@ -176,7 +176,7 @@ async function sendPolicyEmail(notice: PolicyNotice, userId: number): Promise<vo
     ))
     .limit(1);
 
-  const to = (row?.notifEmail ?? row?.loginEmail ?? "").trim();
+  const to = (row?.notifEmail?.trim() || row?.loginEmail || "").trim();
   if (!to) return;
 
   /**
