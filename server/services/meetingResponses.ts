@@ -18,6 +18,7 @@ import { getDb } from "../db";
 import { createCalendarAdapter, type CalendarAdapter } from "../calendarAdapter";
 import { attributeMeetingBookingToAre } from "../routers/are/execution";
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
+import { stopSequencesForBooking } from "../sequenceConditions";
 
 export type AttendeeResponse = "none" | "accepted" | "tentative" | "declined";
 
@@ -90,6 +91,7 @@ export async function syncInviteResponses(limit = 200): Promise<{
       if (answer === "accepted") {
         out.accepted++;
         await attributeMeetingBookingToAre(m.workspaceId, { id: m.id, contactEmail: m.contactEmail });
+        await stopSequencesForBooking(db, m.workspaceId, m.id);
       } else if (answer === "declined") out.declined++;
       else if (answer === "tentative") out.tentative++;
     } catch (e) {

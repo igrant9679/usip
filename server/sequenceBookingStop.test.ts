@@ -234,7 +234,7 @@ describe("the engine stops someone who books, at any step", () => {
     meeting(1, { relatedType: "contact", relatedId: 101 });
     await processEnrollments();
     booked(11);
-    expect(await draftHoldReason(h.db, row("email_drafts", 1))).toBe("the person's enrolment has ended");
+    expect(await draftHoldReason(h.db, row("email_drafts", 1))).toBe("the person has booked a meeting, so their sequence has ended");
   });
 
   it("every enrolment the person has ends in the same pass, in each sequence that stops on booking", async () => {

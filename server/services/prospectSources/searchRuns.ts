@@ -343,9 +343,11 @@ async function promoteHeldResults(
     const periods = periodsFor(s, creds);
     const hold = periods.length ? await reserve(workspaceId, s.slug, "leads", needs.length, periods) : null;
     if (periods.length && !hold) { errors.push(`${s.displayName}: allowance exhausted for this period`); failed += needs.length; needs.forEach((r) => finalRecords.delete(r.id)); continue; }
-    const acq = await s.acquire(needs.map((r) => r.externalId), creds, { runId });
+    const acq = await s.acquire(needs.map((r) => r.externalId), creds, { runId, previews: needs.map((r) => r.normalized as ProspectRecord) });
     if (!acq.ok) {
-      if (hold) await commit(workspaceId, hold, 0);
+      // A failure can still have been billed (an export we could not read).
+      if (hold) await commit(workspaceId, hold, acq.unitsSpent ?? 0);
+      unitsSpent += acq.unitsSpent ?? 0;
       errors.push(`${s.displayName}: ${acq.message}`); failed += needs.length; needs.forEach((r) => finalRecords.delete(r.id));
       continue;
     }

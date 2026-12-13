@@ -107,7 +107,7 @@ export default function SegmentRules() {
 
   return (
     <Shell title="Auto-enroll rules">
-      <PageHeader title="Auto-enroll rules" description="Every hour, each enabled rule enrols the people its segment matches into its sequence, skipping anyone already enrolled, without a usable address, suppressed or in a campaign. Nothing is enrolled while outbound is paused." pageKey="segment-rules"
+      <PageHeader title="Auto-enroll rules" description="Every hour, each enabled rule enrols the people its segment matches into its sequence, skipping anyone who is or has been in that sequence, without a usable address, suppressed or in a campaign. Nothing is enrolled while outbound is paused." pageKey="segment-rules"
         icon={<SlidersHorizontal className="size-5" />}
       >
         {isAdmin && (
@@ -268,7 +268,7 @@ export default function SegmentRules() {
 
         <div className="border border-border rounded-lg p-4 bg-muted/30 text-sm text-muted-foreground space-y-1">
           <p className="font-medium text-foreground">How it works</p>
-          <p>Every hour, Velocity evaluates all enabled rules. People matching the segment's filter criteria who are not already enrolled in the linked sequence are automatically enrolled. Dry run shows who that would be now, without enrolling anyone.</p>
+          <p>Every hour, Velocity evaluates all enabled rules. People matching the segment's filter criteria who have never been in the linked sequence are automatically enrolled. Someone who finished, was taken out or booked a meeting is not put back; you can still enrol them by hand. Dry run shows who that would be now, without enrolling anyone.</p>
           <p>Use <strong>Run now</strong> to trigger an immediate evaluation without waiting for the next hourly cycle.</p>
         </div>
       </div>

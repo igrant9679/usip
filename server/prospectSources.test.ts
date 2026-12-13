@@ -18,7 +18,7 @@ import {
 } from "../shared/prospectSources";
 import { ARE_SOURCE_IDS } from "../shared/areSources";
 import {
-  MAX_TITLE_SEARCHES, buildSearchLeadsArgs, createWarmySenderSource, describeToolResult, extractCursor, extractLeadRows, fitJoin,
+  MAX_TITLE_SEARCHES, buildSearchLeadsArgs, createWarmySenderSource, describeToolResult, extractCursor, exportCharge, extractLeadRows, fitJoin,
   leadCounters, looksMasked, mapLeadRow, monthlyPeriodKeyForAnniversary, paramNameFor, parseMcpBody, parseTitleCursor, planSearchLeadsCalls, unwrapToolResult,
   warmySenderBudgetPeriods, warmySenderCapabilities,
 } from "./services/prospectSources/adapters/warmysender";
@@ -399,7 +399,7 @@ describe("WarmySender adapter", () => {
     expect(unwrapToolResult({ content: [reminder, { type: "text", text: '[{"id":"x"}]' }] })).toEqual([{ id: "x" }]);
     expect(unwrapToolResult({ content: [reminder] })).toEqual({ text: reminder.text });
     const shape = describeToolResult({ content: [reminder, rows] });
-    expect(shape).toBe("text (55 chars, not JSON); text JSON {leads, charged}");
+    expect(shape).toBe("leads [1] {id, firstName, lastName, email}; text (55 chars, not JSON); text JSON {leads, charged}");
     expect(shape).not.toContain("pat@");
     expect(describeToolResult({ structuredContent: { job_id: "j1", status: "queued" } })).toBe("structuredContent {job_id, status}");
     expect(extractLeadRows({ exported: [{ id: "a" }] })).toEqual([{ id: "a" }]);
@@ -455,6 +455,84 @@ describe("WarmySender adapter", () => {
     answer = { structuredContent: { leads: [{ id: "OTHER", firstName: "A", lastName: "B", email: "a@b.gov" }] } };
     const other = await src.acquire(["L1"], c, ctx);
     expect(!other.ok && other.reason === "not_implemented").toBe(true);
+  });
+
+  it("acquire(): an export whose rows don't carry our id where we look is matched anyway, never by position (live 2026-12-12)", async () => {
+    let answer: Record<string, unknown> = {};
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      const headers = { "content-type": "application/json", "mcp-session-id": "s-rows" };
+      if (body.method !== "tools/call") return new Response(body.id ? JSON.stringify({ jsonrpc: "2.0", id: body.id, result: {} }) : "", { status: body.id ? 200 : 202, headers });
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id: body.id, result: answer }), { status: 200, headers });
+    }) as unknown as typeof fetch;
+    const src = createWarmySenderSource({ fetchImpl });
+    const c = creds("warmysender");
+    c.secrets = { apiKey: "ws_export_rows" };
+    const who = (externalId: string, firstName: string, lastName: string, companyName = "Acme") => ({ ...rec(externalId), externalId, firstName, lastName, companyName });
+    const previews = [who("L1", "Pat", "Lee"), who("L2", "Sam", "Roe")];
+    const top = { exported: 2, plan_charged: 2, addon_charged: 0, credits_charged: 0, credits_remaining: 10, shortfall: 0 };
+
+    // The id under a name of their own, beside an id that is not ours.
+    answer = { structuredContent: { ...top, rows: [
+      { id: "saved-9", source_record: "L2", contact_name: "Sam Roe", company: "Acme", email: "sam@acme.com" },
+      { id: "saved-8", source_record: "L1", contact_name: "Pat Lee", company: "Acme", email: "pat@acme.com" },
+    ] } };
+    const byField = await src.acquire(["L1", "L2"], c, {});
+    if (!byField.ok) throw new Error(byField.message);
+    expect(byField.records.map((r) => [r.externalId, r.email])).toEqual([["L2", "sam@acme.com"], ["L1", "pat@acme.com"]]);
+    expect(byField.unitsSpent).toBe(2);
+
+    // No id anywhere: by name, in whatever order the rows come.
+    answer = { structuredContent: { ...top, rows: [
+      { contact_name: "Sam Roe", company: "Acme", email: "sam@acme.com" },
+      { contact_name: "Pat Lee", company: "Acme", email: "pat@acme.com" },
+    ] } };
+    const byName = await src.acquire(["L1", "L2"], c, { previews });
+    if (!byName.ok) throw new Error(byName.message);
+    expect(byName.records.map((r) => [r.externalId, r.email])).toEqual([["L2", "sam@acme.com"], ["L1", "pat@acme.com"]]);
+
+    // One name on two asked-for people: the company decides, and where it can't, neither gets the address.
+    const twins = [who("L1", "Pat", "Lee", "Acme"), who("L2", "Pat", "Lee", "Beta")];
+    answer = { structuredContent: { ...top, rows: [{ contact_name: "Pat Lee", company: "Beta", email: "pat@beta.com" }] } };
+    const beta = await src.acquire(["L1", "L2"], c, { previews: twins });
+    if (!beta.ok) throw new Error(beta.message);
+    expect(beta.records.map((r) => r.externalId)).toEqual(["L2"]);
+    expect(beta.failedExternalIds).toEqual(["L1"]);
+    answer = { structuredContent: { ...top, rows: [{ contact_name: "Pat Lee", email: "pat@who.com" }] } };
+    expect((await src.acquire(["L1", "L2"], c, { previews: twins })).ok).toBe(false);
+
+    // A stranger's row is still nobody's, and what it cost and looked like is said.
+    answer = { structuredContent: { ...top, plan_charged: 1, rows: [{ ref: "Z", contact_name: "Ann Other", email: "ann@x.com" }] } };
+    const other = await src.acquire(["L1"], c, { previews: previews.slice(0, 1) });
+    expect(other).toMatchObject({ ok: false, reason: "not_implemented", unitsSpent: 1 });
+    expect(!other.ok && other.message).toContain("rows [1] {ref, contact_name, email}; structuredContent {");
+    expect(!other.ok && other.message).not.toContain("ann@x.com");
+
+    // Nothing exported and nothing charged because it did not fit: an allowance answer, not a broken key.
+    answer = { structuredContent: { ...top, exported: 0, plan_charged: 0, shortfall: 1, rows: [] } };
+    expect(await src.acquire(["L1"], c, { previews })).toMatchObject({ ok: false, reason: "budget_exhausted" });
+    answer = { structuredContent: { ...top, exported: 0, plan_charged: 0, shortfall: 0, rows: [] } };
+    expect(await src.acquire(["L1"], c, { previews })).toMatchObject({ ok: false, reason: "not_implemented" });
+  });
+
+  it("an export's charge is the most any of its counters says", () => {
+    expect(exportCharge({ plan_charged: 1, addon_charged: 1, credits_charged: 1 })).toBe(2);
+    expect(exportCharge({ plan_charged: 0, addon_charged: 0, credits_charged: 3 })).toBe(3);
+    expect(exportCharge({ plan_charged: 0, addon_charged: 0, credits_charged: 0 })).toBe(0);
+    expect(exportCharge({ leads_used: 4 })).toBe(4);
+    expect(exportCharge({ rows: [] })).toBeNull();
+  });
+
+  it("a failed buy that was billed is committed, not released", async () => {
+    const ws = fakeSource("warmysender", {
+      acquisition: "on_demand", calls: [],
+      search: async () => ({ ok: true, records: [rec("a")], nextCursor: null, totalAvailable: 1, alreadyCharged: false, unitsSpent: 0 }),
+      acquire: async (_ids: string[], _c: unknown, ctx: any) => ({ ok: false, reason: "not_implemented", message: `saw ${ctx.previews.length} previews`, unitsSpent: 1 }),
+    });
+    const r = await runWaterfall({ workspaceId: 1, criteria: CRIT, target: 1, sources: [eligible(ws)], deduper: new Deduper(), mode: "acquire" });
+    expect(r.perSource[0].error).toBe("acquire: saw 1 previews");
+    expect(h.committed).toHaveLength(1);
+    expect(h.released).toBe(0);
   });
 
   it("the executor turns that stop into an invalid key: no blind exports next tick", async () => {

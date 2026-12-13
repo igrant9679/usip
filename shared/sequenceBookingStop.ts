@@ -8,8 +8,10 @@
  * them was an If / then step on "booked a meeting" placed by hand, and that
  * only caught people at the step where it sat.
  *
- * Now processEnrollments asks, before every step it is about to run, whether
- * the person has booked (the same question an If / then step asks:
+ * Two things stop them now. The moment a meeting is booked, every path that
+ * books one ends the person's active enrolments (stopSequencesForBooking,
+ * server/sequenceConditions.ts; 2026-12-12). And processEnrollments asks,
+ * before every step it is about to run, whether the person has booked (the same question an If / then step asks:
  * conditionMet(…, "booked_meeting") in server/sequenceConditions.ts, which
  * counts scheduled, rescheduled, completed and no-show meetings since they
  * enrolled, matched by their record or their email). If they have, the
@@ -21,8 +23,9 @@
  * after they book. A sequence written FOR people who have booked (a reminder
  * before the call, a follow-up after it) switches it off.
  *
- * The check runs when a step comes due, so nothing more is sent after the
- * booking; between steps the person still reads as Active until then.
+ * The step check stands behind the first: it catches someone whose sequence
+ * or enrolment was paused when they booked, and anyone who booked before
+ * 2026-12-12, who reads as Active until their next step comes due.
  */
 
 /** Whether this sequence stops a person who books. On unless switched off. */

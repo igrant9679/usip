@@ -188,6 +188,40 @@ describe("auto-enrol on People, with a dry run first (P21, F42)", () => {
     expect(row("segment_sequence_rules", 1).lastRunSummary).toMatchObject({ matched: 7, enrolled: 3, subject: "people" });
   });
 
+  it("someone who left the sequence is not put back: taken out by a rep, or ended by booking a meeting (2026-12-12)", async () => {
+    rows("enrollments").push(
+      { id: 901, workspaceId: WS, sequenceId: 3, prospectId: 1, contactId: null, leadId: null, status: "exited", exitReason: "booked_meeting" },
+      { id: 902, workspaceId: WS, sequenceId: 3, prospectId: 2, contactId: null, leadId: null, status: "exited", exitReason: null },
+      // Another sequence's exit says nothing about this one.
+      { id: 903, workspaceId: WS, sequenceId: 4, prospectId: 3, contactId: null, leadId: null, status: "exited", exitReason: "booked_meeting" },
+    );
+    row("segment_sequence_rules", 1).enabled = true;
+    const p = await caller().segmentRules.preview({ segmentId: 5, sequenceId: 3 });
+    expect(p).toMatchObject({ matched: 7, wouldEnrol: 1, alreadyEnrolled: 3 });
+    const r = await runSegmentEnrollmentForWorkspace(WS);
+    expect(r).toMatchObject({ enrolled: 1 });
+    expect(rows("enrollments").filter((e) => e.sequenceId === 3 && e.status === "active").map((e) => e.prospectId).sort()).toEqual([3, 5]);
+    // The next hour changes nothing.
+    expect(await runSegmentEnrollmentForWorkspace(WS)).toMatchObject({ enrolled: 0 });
+    // A rep can still put them back by hand.
+    const back = await caller().sequences.bulkEnroll({ sequenceId: 3, prospectIds: [2] } as any);
+    expect(back).toMatchObject({ enrolled: 1 });
+  });
+
+  it("the same on a segment still on contacts, in the count and in the run", async () => {
+    rows("contacts").push(
+      { id: 11, workspaceId: WS, firstName: "C1", lastName: "Lee", title: "VP Sales", email: "c1@beta.example" },
+      { id: 12, workspaceId: WS, firstName: "C2", lastName: "Lee", title: "VP Sales", email: "c2@beta.example" },
+    );
+    rows("audience_segments").push({ id: 6, workspaceId: WS, name: "Old VPs", matchType: "all", subject: "contacts", rules: [vp] });
+    row("segment_sequence_rules", 1).segmentId = 6;
+    row("segment_sequence_rules", 1).enabled = true;
+    rows("enrollments").push({ id: 904, workspaceId: WS, sequenceId: 3, prospectId: null, contactId: 11, leadId: null, status: "exited", exitReason: "booked_meeting" });
+    expect(await caller().segmentRules.preview({ segmentId: 6, sequenceId: 3 })).toMatchObject({ matched: 2, wouldEnrol: 1, alreadyEnrolled: 1 });
+    expect(await runSegmentEnrollmentForWorkspace(WS)).toMatchObject({ enrolled: 1 });
+    expect(rows("enrollments").filter((e) => e.contactId === 11)).toHaveLength(1);
+  });
+
   it("enrols no one while outbound is paused, and says so on each rule", async () => {
     row("segment_sequence_rules", 1).enabled = true;
     rows("workspace_settings").push({ workspaceId: WS, outboundPausedAt: new Date() });

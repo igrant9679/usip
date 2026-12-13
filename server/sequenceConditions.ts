@@ -16,7 +16,7 @@
  * be answered must not send someone down the Yes path.
  */
 import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
-import { contacts, emailDrafts, enrollments, leads, meetings, prospects } from "../drizzle/schema";
+import { contacts, emailDrafts, enrollments, leads, meetings, prospects, sequences } from "../drizzle/schema";
 import type { getDb } from "./db";
 import { BOOKED_MEETING_STATUSES } from "@shared/meetingStatus";
 import { BOOKED_EXIT_REASON, stopsOnBooking } from "@shared/sequenceBookingStop";
@@ -91,8 +91,9 @@ export async function conditionMet(db: Db, e: ConditionEnrollment, check: unknow
 /**
  * Ends the enrolment, with the reason "booked_meeting", when its sequence
  * stops people who book (@shared/sequenceBookingStop) and this person has
- * booked since they enrolled. True when it ended them. Asked by the engine
- * before each step and by the sender before a sequence draft goes, so a draft
+ * booked since they enrolled. True when it ended them. Asked the moment a
+ * meeting is booked (stopSequencesForBooking, below), by the engine before
+ * each step and by the sender before a sequence draft goes, so a draft
  * written before they booked is not the thing that reaches them after.
  *
  * The write names the row as it was read (still active, and on the same step
@@ -112,4 +113,69 @@ export async function endIfBooked(
     e.currentStep === undefined ? undefined : eq(enrollments.currentStep, e.currentStep),
   ));
   return true;
+}
+
+/**
+ * Ends the person's running sequences as soon as their meeting is booked
+ * (owner ask 2026-12-12), rather than when their next step comes due. Called
+ * by every path that writes a booked status (scheduled, rescheduled,
+ * completed, no-show) onto a meeting; sequenceBookingNow.test.ts reads the
+ * server for one that doesn't.
+ *
+ * It finds the enrolments the meeting could be about, by the meeting's record
+ * and by the email address on it, and asks endIfBooked about each: the one
+ * rule, so nobody is ended here whom the next step would not have ended. Only
+ * active enrolments of active sequences, as the engine reads them: a paused
+ * sequence holds its people, and a paused person stays as the rep left them.
+ * Both are asked again at their next step if they run on.
+ *
+ * Returns how many ended. Never throws: a booking that has happened is not
+ * undone by this, and the step check still stands behind it.
+ */
+export async function stopSequencesForBooking(db: Db, workspaceId: number, meetingId: number): Promise<number> {
+  try {
+    const [m] = await db
+      .select({ status: meetings.status, relatedType: meetings.relatedType, relatedId: meetings.relatedId, contactEmail: meetings.contactEmail })
+      .from(meetings)
+      .where(and(eq(meetings.id, meetingId), eq(meetings.workspaceId, workspaceId)))
+      .limit(1);
+    if (!m || !BOOKED_MEETING_STATUSES.includes(m.status)) return 0;
+
+    const people = { contact: new Set<number>(), lead: new Set<number>(), prospect: new Set<number>() };
+    if (m.relatedId && (m.relatedType === "contact" || m.relatedType === "lead" || m.relatedType === "prospect")) {
+      people[m.relatedType].add(m.relatedId);
+    }
+    const email = m.contactEmail?.trim();
+    if (email) {
+      const byContact = await db.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.email, email)));
+      const byLead = await db.select({ id: leads.id }).from(leads).where(and(eq(leads.workspaceId, workspaceId), eq(leads.email, email)));
+      const byProspect = await db.select({ id: prospects.id }).from(prospects).where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.email, email)));
+      for (const r of byContact) people.contact.add(r.id);
+      for (const r of byLead) people.lead.add(r.id);
+      for (const r of byProspect) people.prospect.add(r.id);
+    }
+    const who = [
+      people.contact.size ? inArray(enrollments.contactId, Array.from(people.contact)) : undefined,
+      people.lead.size ? inArray(enrollments.leadId, Array.from(people.lead)) : undefined,
+      people.prospect.size ? inArray(enrollments.prospectId, Array.from(people.prospect)) : undefined,
+    ].filter((x): x is NonNullable<typeof x> => !!x);
+    if (who.length === 0) return 0;
+
+    const running = await db
+      .select({ enrollment: enrollments, settings: sequences.settings })
+      .from(enrollments)
+      .innerJoin(sequences, and(eq(sequences.id, enrollments.sequenceId), eq(sequences.workspaceId, enrollments.workspaceId)))
+      .where(and(
+        eq(enrollments.workspaceId, workspaceId),
+        eq(enrollments.status, "active"),
+        eq(sequences.status, "active"),
+        or(...who),
+      ));
+    let ended = 0;
+    for (const r of running) if (await endIfBooked(db, r.enrollment, r.settings)) ended++;
+    return ended;
+  } catch (e) {
+    console.error(`[Sequences] meeting ${meetingId} is booked, but its sequences were not stopped at once (the next step will):`, e instanceof Error ? e.message : e);
+    return 0;
+  }
 }

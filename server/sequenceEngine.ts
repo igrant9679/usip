@@ -449,9 +449,10 @@ const SETTLED_DRAFT_STATUSES = new Set(["sent", "rejected"]);
  *   • A WAIT COUNTS ONCE. The step before a wait used to schedule the wait's
  *     days, and the wait step then added them again: "day 1, wait 3, wait 4"
  *     sent on days 1, 7 and 15 (O2).
- *   • BOOKING ENDS IT. Someone who has booked a meeting since they enrolled
- *     is exited ("booked_meeting") before their next step, unless the
- *     sequence switches that off (@shared/sequenceBookingStop).
+ *   • BOOKING ENDS IT. Booking a meeting exits the person at once
+ *     (stopSequencesForBooking); anyone that missed is exited here
+ *     ("booked_meeting") before their next step, unless the sequence switches
+ *     that off (@shared/sequenceBookingStop).
  *   • PAUSED IS HELD. A paused or draft sequence's enrolments are not touched;
  *     they continue where they were when it is reactivated. Only archiving a
  *     sequence ends them (O1).
