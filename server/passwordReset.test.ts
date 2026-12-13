@@ -161,7 +161,7 @@ describe("the routes keep their guarantees", () => {
   });
 
   it("keeps the link out of the sending workspace's email log", () => {
-    expect(minting).toMatch(/logPreview: `Password reset link sent to/);
+    expect(minting).toMatch(/logPreview: `Password \$\{purpose\} link sent to/);
   });
 
   it("reset-password checks the expiry", () => {
