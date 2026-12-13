@@ -66,11 +66,17 @@ function strArray(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
-/** The booking link whose calendar this agent offers, if the rep has one. */
+/**
+ * The booking link whose calendar this agent offers, if the rep has one.
+ * ONLY the person chosen under "Whose calendar it books": nobody chosen means
+ * the agent cannot book, which is what that choice says. It used to fall back
+ * to whoever created the agent and book them (sweep 2026-12-12, item 19).
+ * Leads and handoffs still fall back to the creator: those need a person.
+ */
 async function linkForAgent(agent: typeof chatAgents.$inferSelect) {
   const db = await getDb();
   if (!db) return null;
-  const userId = agent.bookingUserId ?? agent.createdByUserId;
+  const userId = agent.bookingUserId;
   if (!userId) return null;
   // The agent inherits its host from a row written at create time. If that
   // person has left, stop OFFERING their calendar — `bookSlotForLink` refuses
@@ -178,7 +184,8 @@ export const chatAgentsRouter = router({
         "What's your timeline?",
       ],
       qualifyThreshold: input.qualifyThreshold ?? 60,
-      bookingUserId: input.bookingUserId ?? ctx.user.id,
+      // Not said: the creator's own calendar. Said "nobody" (null): nobody's.
+      bookingUserId: input.bookingUserId === undefined ? ctx.user.id : input.bookingUserId,
       autoCreateLead: input.autoCreateLead ?? true,
       autoRoute: input.autoRoute ?? true,
       autoEnrollSequenceId: input.autoEnrollSequenceId ?? null,

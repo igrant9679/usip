@@ -36,7 +36,7 @@ import {
 } from "../../drizzle/schema";
 import { checkPermission, getDb, resolvePermissionMap } from "../db";
 import { assertAccountEditableHere } from "../_core/accountScope";
-import { revokeAllSessions } from "../_core/sessionRevocation";
+import { revokeAllAccess } from "../_core/sessionRevocation";
 import { settingsForMember } from "../_core/safeProjections";
 import { adminWsProcedure, assertOutranks, isAdminRole, leavesNoActiveSuperAdmin, roleRank, workspaceProcedure } from "../_core/workspace";
 import { invalidateSecurityPolicyCache } from "../_core/securityPolicy";
@@ -58,7 +58,7 @@ import {
   type OwnableScope,
   type OwnedWork,
 } from "@shared/ownedWork";
-import { isPermissionKey } from "@shared/permissions";
+import { NEEDS_ADMIN, isPermissionKey } from "@shared/permissions";
 import { liveMeetingStatuses } from "@shared/meetingStatus";
 import { defaultMemberNotifyPrefs, defaultNotifyPolicy, memberWantsEmail, memberWantsInApp, pickKnownNotifyPrefs } from "@shared/notifyPolicy";
 import { invalidateArchivedWorkspaceCache } from "../_core/workspaceArchive";
@@ -610,6 +610,18 @@ async function teamTarget(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, wo
 }
 
 /**
+ * Invited and not joined yet. The token on the membership is what "has not
+ * accepted" means everywhere access is decided (_core/workspace.ts); the login
+ * method only says whether the ACCOUNT has ever been used. Someone who already
+ * had an account was read by that alone as having joined (sweep 2026-12-12,
+ * item 15), so nobody could resend their invitation or copy its link.
+ */
+const PENDING_LOGIN_METHODS = ["invite", "expired_invite"];
+function inviteStillOpen(row: { inviteToken?: string | null; loginMethod?: string | null }): boolean {
+  return row.inviteToken != null || PENDING_LOGIN_METHODS.includes(row.loginMethod ?? "");
+}
+
+/**
  * Accept the invitation a token names, for the signed-in user (the body of
  * team.finaliseAcceptance, shared since 2026-11-08 so the pending-invites
  * inbox goes through the same path: audit U10). Checks the token is live and
@@ -621,7 +633,7 @@ async function acceptInviteByToken(
   db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   user: typeof users.$inferSelect,
   token: string,
-): Promise<{ ok: true; workspaceName: string; role: string }> {
+): Promise<{ ok: true; workspaceId: number; workspaceName: string; role: string; memberId: number; newAccount: boolean }> {
   const { workspaces } = await import("../../drizzle/schema");
   const [row] = await db
     .select({
@@ -661,17 +673,14 @@ async function acceptInviteByToken(
   // that is not waiting is not written to.
   const { isEmailVerificationPending, markEmailVerified } = await import("../services/accountEmailVerification");
   if (isEmailVerificationPending(user)) await markEmailVerified(db, row.userId);
-  // If the member's loginMethod is already a real method (oauth, google, etc.),
-  // the OAuth merge already handled the acceptance — just clear the token and return.
-  // This covers: (a) the invite-placeholder merge in the OAuth callback, and
-  // (b) the resendPasswordSetup flow where loginMethod is already "oauth".
-  const pendingMethods = ["invite", "expired_invite"];
-  if (!pendingMethods.includes(row.loginMethod ?? "")) {
-    // Already accepted — just clear the token if it's still set
+  // The account is already in use (somebody who was in Velocity before this
+  // invitation): joining is clearing the token, and the account is not touched.
+  const joined = { ok: true as const, workspaceId: row.workspaceId, workspaceName: row.workspaceName, role: row.role, memberId: row.memberId };
+  if (!PENDING_LOGIN_METHODS.includes(row.loginMethod ?? "")) {
     await db.update(workspaceMembers)
       .set({ inviteToken: null, inviteExpiresAt: null })
       .where(eq(workspaceMembers.id, row.memberId));
-    return { ok: true, workspaceName: row.workspaceName, role: row.role };
+    return { ...joined, newAccount: false };
   }
   // Mark accepted: update users.loginMethod, clear invite token
   await db.update(users)
@@ -696,7 +705,7 @@ async function acceptInviteByToken(
     entityId: row.memberId,
     after: { loginMethod: "oauth", inviteAccepted: true },
   });
-  return { ok: true, workspaceName: row.workspaceName, role: row.role };
+  return { ...joined, newAccount: true };
 }
 
 export const teamRouter = router({
@@ -1471,7 +1480,7 @@ export const teamRouter = router({
       const hash = await bcrypt.hash(input.password, 12);
       await db.update(users).set({ passwordHash: hash }).where(eq(users.id, member.userId));
       // The member's existing sessions end with the old password.
-      await revokeAllSessions(db, member.userId);
+      await revokeAllAccess(db, member.userId);
       await recordAudit({
         workspaceId: ctx.workspace.id,
         actorUserId: ctx.user.id,
@@ -1522,7 +1531,7 @@ export const teamRouter = router({
 
   /**
    * Resend the invitation email to a pending (not-yet-accepted) member.
-   * Guard: user must still have loginMethod = "invite".
+   * Refused once they have joined (inviteStillOpen).
    */
   resendInvitation: adminWsProcedure
     .input(z.object({ memberId: z.number().int(), origin: z.string().url().optional() }))
@@ -1537,16 +1546,16 @@ export const teamRouter = router({
           email: users.email,
           name: users.name,
           loginMethod: users.loginMethod,
+          inviteToken: workspaceMembers.inviteToken,
         })
         .from(workspaceMembers)
         .innerJoin(users, eq(workspaceMembers.userId, users.id))
         .where(and(eq(workspaceMembers.id, input.memberId), eq(workspaceMembers.workspaceId, ctx.workspace.id)));
       if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Member not found" });
-      // A pending invite is either still "invite" or has been flipped to
-      // "expired_invite" by the nightly expiry job. BOTH are resendable —
-      // an expired invite is precisely the one you need to resend. Only a
-      // genuinely accepted member (a real loginMethod) is blocked.
-      if (!["invite", "expired_invite"].includes(row.loginMethod ?? "")) {
+      // An expired invitation is precisely the one you need to resend, and so
+      // is one to somebody who had an account already: only a member who has
+      // joined is refused.
+      if (!inviteStillOpen(row)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Member has already accepted their invitation and signed in" });
       }
       if (row.deactivatedAt) {
@@ -1665,26 +1674,26 @@ export const teamRouter = router({
     }),
 
   /**
-   * Send a "set your password" email to a member who completed OAuth
-   * but skipped the password-creation step (loginMethod = "oauth", passwordHash = null).
+   * Send a "set your password" email to a member who has no password yet
+   * (they joined through a sign-in provider that has since been removed).
    *
-   * Generates a fresh invite token so the member can revisit /invite/accept?token=...
-   * and set their password without going through the full invite flow again.
-   * The token is scoped to password setup only — finaliseAcceptance will be a no-op
-   * because loginMethod is already "oauth".
+   * The link is the account's own password link (emailPasswordReset), the same
+   * one "Forgot password?" sends. It used to be an INVITATION token written on
+   * the membership, and that token is what "has not accepted" means: from the
+   * moment this was pressed the member was refused at every request until they
+   * used the link, and using it never cleared it (sweep 2026-12-12, item 16).
    */
   resendPasswordSetup: adminWsProcedure
-    .input(z.object({ memberId: z.number().int(), origin: z.string().url().optional() }))
+    .input(z.object({ memberId: z.number().int() }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       const [row] = await db
         .select({
           userId: workspaceMembers.userId,
-          role: workspaceMembers.role,
           deactivatedAt: workspaceMembers.deactivatedAt,
+          inviteToken: workspaceMembers.inviteToken,
           email: users.email,
-          name: users.name,
           loginMethod: users.loginMethod,
           passwordHash: users.passwordHash,
         })
@@ -1695,57 +1704,18 @@ export const teamRouter = router({
       if (row.deactivatedAt) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Cannot send password setup to a deactivated member" });
       }
-      // Allow any real loginMethod ("oauth", "google", "facebook", "microsoft", "apple", "email", etc.)
-      // Pending invite methods ("invite", "expired_invite") mean the member hasn't signed in yet.
-      const pendingInviteMethods = ["invite", "expired_invite"];
-      if (pendingInviteMethods.includes(row.loginMethod ?? "")) {
+      if (inviteStillOpen(row)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Member has not yet accepted their invitation. Use \"Resend Invite\" instead." });
       }
       if (row.passwordHash) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Member has already set a password" });
       }
-      // Issue a fresh invite token so the member can reach /invite/accept?token=...
-      // The InviteAccept page shows the password-creation step when the user is already
-      // signed in (loginMethod = oauth) and the token is still valid.
-      const newToken = crypto.randomBytes(32).toString("hex");
-      const [wsSettings3] = await db
-        .select({ inviteExpiryDays: workspaceSettings.inviteExpiryDays })
-        .from(workspaceSettings)
-        .where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
-      const expiryDays3 = wsSettings3?.inviteExpiryDays ?? 7;
-      const newExpiresAt3 = expiryDays3 && expiryDays3 > 0
-        ? new Date(Date.now() + expiryDays3 * 86400_000)
-        : null;
-      await db.update(workspaceMembers)
-        .set({ inviteToken: newToken, inviteExpiresAt: newExpiresAt3 })
-        .where(and(eq(workspaceMembers.id, input.memberId), eq(workspaceMembers.workspaceId, ctx.workspace.id)));
-      // Send password-setup email
       let emailSent = false;
       let emailError: string | null = null;
       try {
-        const { sendSystemEmail } = await import("../emailDelivery");
-        const appOrigin = input.origin ?? publicAppOrigin();
-        const setupUrl = `${appOrigin}/invite/accept?token=${newToken}`;
-        const recipientName = escapeHtml(row.name ?? row.email?.split("@")[0]);
-        const sent = await sendSystemEmail(ctx.workspace.id, {
-          to: row.email!,
-          subject: `Action required: Set your password for ${ctx.workspace.name}`,
-          html: `
-<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px">
-  <h2 style="margin-bottom:8px">Set your password</h2>
-  <p>Hi ${recipientName},</p>
-  <p>You joined <strong>${escapeHtml(ctx.workspace.name)}</strong> on USIP but haven't set a local password yet.</p>
-  <p>Setting a password lets you sign in directly at <em>usipsales-8xkycm4e.manus.space/login</em> without needing to go through the Manus sign-in portal every time.</p>
-  <p style="margin:24px 0">
-    <a href="${setupUrl}" style="background:#2563eb;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600">Set my password</a>
-  </p>
-  <p style="color:#6b7280;font-size:13px">Or copy this link: <a href="${setupUrl}">${setupUrl}</a></p>
-  ${newExpiresAt3 ? `<p style="color:#6b7280;font-size:13px">This link expires on ${newExpiresAt3.toLocaleDateString()}.</p>` : ""}
-  <p style="color:#9ca3af;font-size:12px">If you did not expect this email, you can safely ignore it.</p>
-</div>`,
-        });
-        emailSent = sent.ok;
-        if (!sent.ok) emailError = sent.reason ?? "The email could not be sent.";
+        const { emailPasswordReset } = await import("../passwordAuth");
+        emailSent = await emailPasswordReset(db, row.userId, "setup");
+        if (!emailSent) emailError = "check that a system sender is set in Settings → Messaging";
       } catch (e) { emailError = e instanceof Error ? e.message : String(e); }
       await recordAudit({
         workspaceId: ctx.workspace.id,
@@ -1780,9 +1750,8 @@ export const teamRouter = router({
         .innerJoin(users, eq(workspaceMembers.userId, users.id))
         .where(and(eq(workspaceMembers.id, input.memberId), eq(workspaceMembers.workspaceId, ctx.workspace.id)));
       if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Member not found" });
-      // Both "invite" and "expired_invite" are pending (un-accepted) — allow
-      // copying a link for either. Only a genuinely accepted member is blocked.
-      if (!["invite", "expired_invite"].includes(row.loginMethod ?? "")) {
+      // A link for any invitation still open; only a member who has joined is refused.
+      if (!inviteStillOpen(row)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Member has already accepted their invitation" });
       }
       if (row.deactivatedAt) {
@@ -2016,21 +1985,15 @@ export const teamRouter = router({
           workspaceName: workspaces.name,
           role: workspaceMembers.role,
           inviteExpiresAt: workspaceMembers.inviteExpiresAt,
-          loginMethod: users.loginMethod,
           userName: users.name,
           userEmail: users.email,
+          passwordHash: users.passwordHash,
         })
         .from(workspaceMembers)
         .innerJoin(users, eq(workspaceMembers.userId, users.id))
         .innerJoin(workspaces, eq(workspaceMembers.workspaceId, workspaces.id))
         .where(eq(workspaceMembers.inviteToken, input.token));
       if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Invite link is invalid or has already been used." });
-      // "invite" / "expired_invite" = pending invite, needs full acceptance flow.
-      // Any other loginMethod = member already accepted (via OAuth merge or resendPasswordSetup);
-      // the token was re-issued by an admin so the member can set a password — treat as
-      // password-setup-only (skip finaliseAcceptance, just set password then go to dashboard).
-      const pendingMethods = ["invite", "expired_invite"];
-      const passwordSetupOnly = !pendingMethods.includes(row.loginMethod ?? "");
       const now = new Date();
       if (row.inviteExpiresAt && row.inviteExpiresAt <= now) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "This invitation link has expired. Please ask an admin to resend your invitation." });
@@ -2041,8 +2004,10 @@ export const teamRouter = router({
         userName: row.userName,
         userEmail: row.userEmail,
         expiresAt: row.inviteExpiresAt,
-        // Signal to the client that this is a password-setup-only flow
-        passwordSetupOnly,
+        // Somebody who signs in here already: they are asked to accept, never
+        // for a new password. Until 2026-12-12 they were sent down a "set your
+        // password" path that skipped the acceptance, so they never joined.
+        hasAccount: row.passwordHash != null,
       };
     }),
 
@@ -2055,7 +2020,20 @@ export const teamRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      return acceptInviteByToken(db, ctx.user, input.token);
+      const { newAccount, memberId, ...joined } = await acceptInviteByToken(db, ctx.user, input.token);
+      // A first sign-in is recorded where the account is claimed; somebody who
+      // already had one is recorded here, in the workspace they joined.
+      if (!newAccount) {
+        await recordAudit({
+          workspaceId: joined.workspaceId,
+          actorUserId: ctx.user.id,
+          action: "update",
+          entityType: "workspace_member",
+          entityId: memberId,
+          after: { inviteAccepted: true, via: "invitation_link" },
+        });
+      }
+      return joined;
     }),
 
   /**
@@ -2123,7 +2101,7 @@ export const teamRouter = router({
           message: "Confirm your email address first: open the invitation email and accept from there, which confirms it too.",
         });
       }
-      const res = await acceptInviteByToken(db, ctx.user, row.token);
+      const { newAccount: _newAccount, memberId: _memberId, ...res } = await acceptInviteByToken(db, ctx.user, row.token);
       // Joined from inside the app: said in the joined workspace's log.
       await recordAudit({
         workspaceId: row.workspaceId,
@@ -2133,13 +2111,12 @@ export const teamRouter = router({
         entityId: input.memberId,
         after: { inviteAccepted: true, via: "pending_invitations" },
       });
-      return { ...res, workspaceId: row.workspaceId };
+      return res;
     }),
 
   /**
-   * Protected: set a password for a pending invite user.
-   * Called from the InviteAccept page after OAuth sign-in but before
-   * finaliseAcceptance. Token is re-validated; password hashed with bcrypt.
+   * Protected: set a first password for an invited user who has none.
+   * Called from the InviteAccept page before finaliseAcceptance. Token is re-validated; password hashed with bcrypt.
    * Skippable — user can proceed without setting a password.
    */
   setInvitePassword: protectedProcedure
@@ -2156,7 +2133,7 @@ export const teamRouter = router({
           memberId: workspaceMembers.id,
           workspaceId: workspaceMembers.workspaceId,
           userId: workspaceMembers.userId,
-          loginMethod: users.loginMethod,
+          passwordHash: users.passwordHash,
           userEmail: users.email,
           inviteExpiresAt: workspaceMembers.inviteExpiresAt,
         })
@@ -2165,9 +2142,6 @@ export const teamRouter = router({
         .innerJoin(workspaces, eq(workspaceMembers.workspaceId, workspaces.id))
         .where(eq(workspaceMembers.inviteToken, input.token));
       if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Invite link is invalid or has already been used." });
-      // Any loginMethod is allowed here: "invite", "expired_invite", "oauth", "google", etc.
-      // The token was issued by an admin specifically to let this member set a password.
-      // No loginMethod guard needed — the token itself is the authorisation.
       const now = new Date();
       if (row.inviteExpiresAt && row.inviteExpiresAt <= now) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "This invitation link has expired." });
@@ -2179,6 +2153,12 @@ export const teamRouter = router({
           code: "FORBIDDEN",
           message: `This invite was sent to ${row.userEmail}. Please sign in with that email address.`,
         });
+      }
+      // A FIRST password only. Somebody who has one changes it on their
+      // profile, which asks for the current one; an invitation from another
+      // workspace must not be a way round that.
+      if (row.passwordHash) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Your account already has a password. Accept the invitation, or change your password in your profile." });
       }
       const hash = await bcrypt.hash(input.password, 12);
       await db.update(users)
@@ -2266,7 +2246,7 @@ export const teamRouter = router({
       const { clearBackupCodes } = await import("../services/mfaBackupCodes");
       await clearBackupCodes(db, member.userId);
       // Sessions minted under the old second factor end with it.
-      await revokeAllSessions(db, member.userId);
+      await revokeAllAccess(db, member.userId);
       await recordAudit({
         workspaceId: ctx.workspace.id,
         actorUserId: ctx.user.id,
@@ -2505,7 +2485,15 @@ export const teamRouter = router({
         });
       }
 
-      const entries = Object.entries(input.permissions);
+      // For a manager or rep the admin-only keys are never stored: granting one
+      // would report a power they don't get, and a stored "no" would follow
+      // them if they are made an admin later.
+      const below = !isAdminRole(member.role as string);
+      const refused = below ? Object.entries(input.permissions).filter(([k, v]) => v && NEEDS_ADMIN.indexOf(k) !== -1) : [];
+      if (refused.length > 0) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Only an admin can manage API keys or integrations. Make them an admin to allow it." });
+      }
+      const entries = Object.entries(input.permissions).filter(([k]) => !(below && NEEDS_ADMIN.indexOf(k) !== -1));
       if (entries.length === 0) return { ok: true };
 
       // Upsert each feature permission

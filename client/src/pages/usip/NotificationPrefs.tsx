@@ -33,7 +33,7 @@ type ChannelPref = { inApp: boolean; email: boolean };
 export default function NotificationPrefs() {
   const me = trpc.team.getNotifPrefs.useQuery();
   const update = trpc.team.updateNotifPrefs.useMutation({
-    onSuccess: () => { me.refetch(); toast.success("Preferences saved"); },
+    onSuccess: () => { setDirty(false); me.refetch(); toast.success("Preferences saved"); },
     onError: (e) => toast.error(e.message),
   });
 
@@ -63,8 +63,9 @@ export default function NotificationPrefs() {
   };
 
   const handleSave = () => {
-    update.mutate({ notifEmail: email || undefined, notifPrefs: prefs as any });
-    setDirty(false);
+    // null clears the address. A blank box used to be sent as "unchanged", so
+    // it said saved and alerts kept going to the old one (sweep 2026-12-12).
+    update.mutate({ notifEmail: email.trim() || null, notifPrefs: prefs as any });
   };
 
   return (

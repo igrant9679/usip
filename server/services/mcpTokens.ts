@@ -47,6 +47,17 @@ export async function revokeToken(db: Db, workspaceId: number, userId: number, i
   return affectedRowsOf(res) === 1;
 }
 
+/**
+ * End every Claude connection this person has, in every workspace: the tokens
+ * they made and the apps they signed in. Part of "signed out everywhere"
+ * (_core/sessionRevocation revokeAllAccess).
+ */
+export async function revokeAllConnections(db: Db, userId: number): Promise<void> {
+  const now = new Date();
+  await db.update(mcpTokens).set({ revokedAt: now } as never).where(and(eq(mcpTokens.userId, userId), isNull(mcpTokens.revokedAt)));
+  await db.update(oauthGrants).set({ revokedAt: now } as never).where(and(eq(oauthGrants.userId, userId), isNull(oauthGrants.revokedAt)));
+}
+
 /** tokenId for a connector token, grantId for an OAuth sign-in. */
 export type TokenOwner = { tokenId: number | null; grantId?: number | null; workspaceId: number; user: typeof users.$inferSelect };
 

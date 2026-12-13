@@ -18,6 +18,42 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "proposal-keeps-deal-value", at: "2026-12-13T04:30:00Z",
+    title: "Proposals leave your deal's value alone",
+    body: "Accepting a proposal with no budget used to turn its deal into a $0 win, and saving any change to a proposal overwrote the deal's value. The value now moves only when you change the proposal's budget and the deal is still open. An RFP deadline also stays on the day you picked; it used to slip back a day with each save.",
+    href: "/proposals",
+  },
+  {
+    id: "proposal-exports-have-pricing", at: "2026-12-13T04:30:00Z",
+    title: "Proposal PDF and Word files include your pricing",
+    body: "The pricing table was left out of both, without a word. It is now in the pricing section, with the same totals the client sees on their page.",
+    href: "/proposals",
+  },
+  {
+    id: "workflow-stage-moves-count", at: "2026-12-13T04:30:00Z",
+    title: "A workflow that moves a deal does the whole job",
+    body: "When a workflow sets a deal's stage, the deal now gets its closing date, win chance and history, and a win makes the customer record, as when you move it yourself.",
+    href: "/v2/workflows",
+  },
+  {
+    id: "join-from-the-invitation", at: "2026-12-13T04:30:00Z",
+    title: "Join another workspace from the invitation email",
+    body: "If you already use Velocity, the link in an invitation now asks you to sign in and accept, then opens the workspace you joined. It used to ask for a new password and never join you. Until someone accepts, Users and teams shows them as invited, with Resend and Copy link.",
+    href: "/v2/settings/users-teams",
+  },
+  {
+    id: "sign-out-includes-claude", at: "2026-12-13T04:30:00Z",
+    title: "Sign out everywhere disconnects Claude too",
+    body: "So does an admin resetting someone's password or two-factor sign-in. Connect Claude again in Settings afterwards if you use it.",
+    href: "/v2/settings/profile",
+  },
+  {
+    id: "clear-your-alert-address", at: "2026-12-13T04:30:00Z",
+    title: "You can remove a personal alert address",
+    body: "Clear the box in Settings, Notifications and save, and alerts go back to your sign-in address. It used to say saved and keep sending to the old one.",
+    href: "/v2/settings/notifications",
+  },
+  {
     id: "stop-lists-everywhere", at: "2026-12-13T04:30:00Z",
     title: "Someone who says stop is stopped everywhere",
     body: "An email you send from a contact or lead, a meeting proposal, a chat follow-up and the Social Autopilot now check both of Velocity's stop lists, as sequences and campaigns do. Some checked only one, or none. \"Stop\" in a LinkedIn reply now counts too, when the Conversation Autopilot is on.",

@@ -277,6 +277,22 @@ describe("G17: a public booking is not an invite relay", () => {
       expect(rows("meetings")).toHaveLength(1);
     });
 
+    // "Nobody — the agent cannot book" used to book whoever made the agent (sweep 2026-12-12, item 19).
+    it("with nobody's calendar chosen it can't book, and its creator's calendar is left alone", async () => {
+      Object.assign(rows("chat_agents")[0], { bookingUserId: null, createdByUserId: 22 });
+      session({ qualified: true, score: 70 });
+      const r = await refusal(anon().chatAgents.book({ token: "tok-70", startAt: (await slots())[0] }));
+      expect(r).toMatchObject({ code: "NOT_FOUND", message: expect.stringMatching(/No availability/) });
+      expect(rows("meetings")).toHaveLength(0);
+    });
+
+    it("a new agent books its creator unless nobody is chosen", async () => {
+      rows("chat_agents").length = 0;
+      await admin().chatAgents.create({ name: "a" });
+      await admin().chatAgents.create({ name: "b", bookingUserId: null });
+      expect(rows("chat_agents").map((x) => [x.name, x.bookingUserId ?? null])).toEqual([["a", 20], ["b", null]]);
+    });
+
     it("the per-address cap reaches the chat's bookings too", async () => {
       rows("meetings").push(
         { id: 900, workspaceId: WS, ownerUserId: 22, contactEmail: "vee@visitor.example", status: "scheduled", source: "inbound", createdAt: new Date(), title: "t" },

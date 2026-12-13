@@ -323,7 +323,8 @@ describe("role permission templates", () => {
     // silently revoked manage_sequences, view_all_leads and manage_integrations
     // from a member the server was granting all three.
     const denied = Object.entries(TEMPLATES.rep).filter(([, v]) => !v).map(([k]) => k).sort();
-    expect(denied).toEqual(["export_data", "manage_api_keys"]);
+    // manage_integrations joined them on 2026-12-12: only an admin ever passes it.
+    expect(denied).toEqual(["export_data", "manage_api_keys", "manage_integrations"]);
   });
 
   it("manager and rep resolve identically — neither role is elevated", () => {
@@ -334,7 +335,7 @@ describe("role permission templates", () => {
     const unelevated = {
       export_data: false,
       manage_sequences: true,
-      manage_integrations: true,
+      manage_integrations: false,
       access_billing: true,
       manage_api_keys: false,
     };

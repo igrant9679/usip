@@ -224,7 +224,11 @@ export function pickResetSenderWorkspace(userId: number, rows: ResetSenderCandid
   return pending.slice().sort((a, b) => time(a.createdAt) - time(b.createdAt))[0] ?? null;
 }
 
-export async function emailPasswordReset(db: LiveDb, userId: number): Promise<boolean> {
+/**
+ * @param purpose "setup" is the same link in the words for somebody who has
+ *   never had a password (Team → Send Password Setup).
+ */
+export async function emailPasswordReset(db: LiveDb, userId: number, purpose: "reset" | "setup" = "reset"): Promise<boolean> {
   const [user] = await db
     .select({ id: users.id, email: users.email, name: users.name })
     .from(users)
@@ -269,21 +273,24 @@ export async function emailPasswordReset(db: LiveDb, userId: number): Promise<bo
   const { appUrl } = await import("./appUrl");
   const link = appUrl(`/reset-password?token=${encodeURIComponent(token)}`);
   const who = user.name?.trim() || user.email.split("@")[0];
+  const words = purpose === "setup"
+    ? { subject: "Set your Velocity password", title: "Set your password", intro: "your account has no password yet. Choose one to sign in with your email address.", button: "Choose a password →", ignore: "If you weren't expecting this, ignore this email", after: "nothing about your account has changed." }
+    : { subject: "Reset your Velocity password", title: "Reset your password", intro: "we received a request to reset your password.", button: "Choose a new password →", ignore: "If you didn't ask for this, ignore this email", after: "your password has not changed." };
   const sent = await sendSystemEmail(member.workspaceId, {
     to: user.email,
-    subject: "Reset your Velocity password",
+    subject: words.subject,
     // The link is the credential: the sending workspace's Emails page shows
     // that a reset went out, never the link itself.
-    logPreview: `Password reset link sent to ${user.email} (link withheld from the log).`,
+    logPreview: `Password ${purpose} link sent to ${user.email} (link withheld from the log).`,
     html: `
 <div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#0f172a">
-  <h2 style="margin:0 0 8px;font-size:18px">Reset your password</h2>
-  <p style="margin:0 0 16px;color:#475569;font-size:14px">Hi ${escapeHtml(who)}, we received a request to reset your password.</p>
+  <h2 style="margin:0 0 8px;font-size:18px">${words.title}</h2>
+  <p style="margin:0 0 16px;color:#475569;font-size:14px">Hi ${escapeHtml(who)}, ${words.intro}</p>
   <p style="margin:24px 0">
-<a href="${link}" style="display:inline-block;background:#0f766e;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px">Choose a new password →</a>
+<a href="${link}" style="display:inline-block;background:#0f766e;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px">${words.button}</a>
   </p>
   <p style="margin:0 0 8px;color:#64748b;font-size:12px">This link works once and expires in 1 hour.</p>
-  <p style="margin:0;color:#64748b;font-size:12px"><strong>If you didn't ask for this, ignore this email</strong> — your password has not changed.</p>
+  <p style="margin:0;color:#64748b;font-size:12px"><strong>${words.ignore}</strong> — ${words.after}</p>
 </div>`,
   });
   return sent.ok;
@@ -471,6 +478,10 @@ export function registerPasswordAuthRoutes(app: Express) {
         passwordResetExpiresAt: null,
       })
       .where(eq(users.id, user.id));
+    // ...and so do the Claude connections: whoever had the account may have
+    // made one, and it outlives every session.
+    await (await import("./services/mcpTokens")).revokeAllConnections(db, user.id)
+      .catch((e) => console.error("[ResetPassword] connections not ended:", e instanceof Error ? e.message : e));
     // The way out of a sign-in lock (G9): the reset proved the mailbox.
     if (user.email) clearFailures(signInKey(user.email));
     // ...and so it confirms the address of an account still waiting on its

@@ -202,7 +202,7 @@ describe("team.acceptInvitePreview", () => {
       role: "rep",
       userName: "Alice",
       userEmail: "alice@acme.com",
-      passwordSetupOnly: false,
+      hasAccount: false,
     });
   });
 
@@ -257,22 +257,17 @@ describe("team.acceptInvitePreview", () => {
   });
 
   /**
-   * `passwordSetupOnly` tells the client to skip `finaliseAcceptance` entirely
-   * and just set a password. It is derived from `loginMethod`, and BOTH pending
-   * spellings must count as pending — `expired_invite` is what the nightly job
-   * rewrites `invite` to, so missing it would send every expired-then-resent
-   * invitee down the wrong branch.
+   * `hasAccount` is whether they sign in already, read from the password. It
+   * replaced `passwordSetupOnly` (sweep 2026-12-12), which was read from the
+   * login method and told the page to skip the acceptance, so anyone who
+   * already used Velocity set a password and never joined.
    */
-  it("marks only NON-pending loginMethods as password-setup-only", async () => {
-    for (const pending of ["invite", "expired_invite"]) {
-      h.db = makeDb({ selects: [[inviteRow({ loginMethod: pending })]], rec: rec() });
+  it("says whether the invited person signs in already", async () => {
+    for (const [passwordHash, hasAccount] of [[null, false], ["hash", true]] as const) {
+      h.db = makeDb({ selects: [[inviteRow({ passwordHash })]], rec: rec() });
       const out = await appRouter.createCaller(publicCtx()).team.acceptInvitePreview({ token: "t" });
-      expect(out.passwordSetupOnly, `${pending} is a pending invite`).toBe(false);
-    }
-    for (const accepted of ["oauth", "google", "manus"]) {
-      h.db = makeDb({ selects: [[inviteRow({ loginMethod: accepted })]], rec: rec() });
-      const out = await appRouter.createCaller(publicCtx()).team.acceptInvitePreview({ token: "t" });
-      expect(out.passwordSetupOnly, `${accepted} has already accepted`).toBe(true);
+      expect(out.hasAccount).toBe(hasAccount);
+      expect(JSON.stringify(out), "never the hash").not.toContain("hash\"");
     }
   });
 });
@@ -287,7 +282,7 @@ describe("team.finaliseAcceptance", () => {
       .createCaller(makeCtx(42, "alice@acme.com"))
       .team.finaliseAcceptance({ token: "abc123" });
 
-    expect(out).toEqual({ ok: true, workspaceName: "Acme Corp", role: "rep" });
+    expect(out).toEqual({ ok: true, workspaceId: 1, workspaceName: "Acme Corp", role: "rep" });
 
     /**
      * ⚠️ THE OLD FILE ASSERTED `passwordHash: null` HERE. The procedure writes
@@ -374,7 +369,7 @@ describe("team.finaliseAcceptance", () => {
       .createCaller(makeCtx(42, "alice@acme.com"))
       .team.finaliseAcceptance({ token: "abc123" });
 
-    expect(out).toEqual({ ok: true, workspaceName: "Acme Corp", role: "rep" });
+    expect(out).toEqual({ ok: true, workspaceId: 1, workspaceName: "Acme Corp", role: "rep" });
     expect(r.updates).toHaveLength(1);
     expect(r.updates[0].table).toBe(workspaceMembers);
     expect(r.updates.some((u) => u.table === users), "must not rewrite the user row").toBe(false);

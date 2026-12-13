@@ -226,7 +226,8 @@ export default function ChatAgents() {
                     ))}
                   </select>
                   <p className="text-[11px] text-muted-foreground">
-                    This rep's <b>/b/…</b> availability is what visitors are offered, and every handoff task lands on them.
+                    This rep's <b>/b/…</b> availability is what visitors are offered, and every handoff task lands on them
+                    (with nobody chosen, handoffs go to whoever created the agent).
                     {" "}Check their booking page has the right working hours <b>and time zone</b> — an unset zone means UTC, which offers US prospects 4am.
                   </p>
                 </Field>

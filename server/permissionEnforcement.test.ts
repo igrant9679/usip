@@ -31,7 +31,7 @@ import { describe, it, expect, vi } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, sep } from "node:path";
 import { getTableName } from "drizzle-orm";
-import { PERMISSION_KEYS, RESTRICTED_BY_DEFAULT, defaultGranted, roleTemplate } from "../shared/permissions";
+import { NEEDS_ADMIN, PERMISSION_KEYS, RESTRICTED_BY_DEFAULT, defaultGranted, roleTemplate } from "../shared/permissions";
 import type { TrpcContext } from "./_core/context";
 
 const ROOT = join(__dirname, "..");
@@ -406,7 +406,8 @@ describe("the resolver", () => {
     expect(rep).toEqual({
       export_data: false,
       manage_sequences: true,
-      manage_integrations: true,
+      // 2026-12-12: an admin's, like the keys. It said true here while every place that checks it refuses a rep.
+      manage_integrations: false,
       access_billing: true,
       manage_api_keys: false,
     });
@@ -423,6 +424,44 @@ describe("the resolver", () => {
     expect(map.manage_sequences).toBe(false);
     // A stored row for the removed view_all_leads switch is not answered at all (G51).
     expect((map as Record<string, unknown>).view_all_leads).toBeUndefined();
+  });
+});
+
+/**
+ * 2026-12-12 sweep, item 20: every procedure that checks these two is
+ * admin-only as well, so on a rep the switch moved, saved and did nothing.
+ */
+describe("the two keys only an admin holds", () => {
+  const granted = [{ feature: "manage_integrations", granted: true }, { feature: "manage_api_keys", granted: true }, { feature: "export_data", granted: true }];
+
+  it("a row can't hand them to a rep or a manager, and the page is told so", async () => {
+    for (const role of ["rep", "manager"]) {
+      h.db = makeDb(role, granted);
+      expect(await resolvePermissionMap(permCtx(role)), role).toMatchObject({ manage_integrations: false, manage_api_keys: false, export_data: true });
+      for (const key of NEEDS_ADMIN) {
+        // This fake answers any permission read with the first row, so ask with only that key stored.
+        h.db = makeDb(role, [{ feature: key, granted: true }]);
+        await expect(checkPermission(permCtx(role), key), `${role} ${key}`).rejects.toThrow(new RegExp(`Your role \\(${role}\\)`));
+      }
+    }
+  });
+
+  it("and on an admin the switch still takes one away", async () => {
+    h.db = makeDb("admin", [{ feature: "manage_integrations", granted: false }]);
+    expect(await resolvePermissionMap(permCtx("admin"))).toMatchObject({ manage_integrations: false, manage_api_keys: true });
+    await expect(checkPermission(permCtx("admin"), "manage_integrations")).rejects.toThrow(/You do not have permission/);
+  });
+
+  it("every place that checks them is admin-only, which is what makes them an admin's", () => {
+    for (const { rel, src } of serverSources()) {
+      for (const key of NEEDS_ADMIN) {
+        for (const m of src.matchAll(new RegExp(`checkPermission\\(ctx, "${key}"\\)`, "g"))) {
+          const before = src.slice(0, m.index);
+          const procs = before.match(/^ {2}\w+: \w*[pP]rocedure\b/gm) ?? [];
+          expect(procs[procs.length - 1], `${rel}: ${key}`).toMatch(/adminWsProcedure$/);
+        }
+      }
+    }
   });
 });
 
