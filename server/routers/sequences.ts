@@ -1912,7 +1912,7 @@ async function sendClaimedDraft(
     const [who] = await db.select({ name: users.name }).from(users).where(eq(users.id, userId)).limit(1);
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
-      message: `${NO_OWN_MAILBOX} ${who?.name || "The sequence's sender"} has no mailbox of their own connected. Connect one in Settings → Mailboxes, set a sender on the campaign, or send this by hand.`,
+      message: `${NO_OWN_MAILBOX} ${who?.name || "The sequence's sender"} has no mailbox of their own connected. Only one they signed in to with Microsoft counts (Settings → Mailboxes → Link mailbox → Outlook); Google and SMTP mailboxes belong to the whole workspace. Until then, send this by hand.`,
     });
   }
   if (!fromAccount) {

@@ -167,11 +167,12 @@ describe("cs.kpis", () => {
     // this pin still fails if one is renamed or dropped.
     //
     // 2026-12-12 (sweep, item 14): `recordCount` ADDED, every customer record
-    // whatever its state, because "Reset CS data" deletes churned ones too.
+    // whatever its state, because "Reset CS data" deletes churned ones too;
+    // and `npsSurveyed` (item 38), how many customers the two NPS figures are over.
     h.db = makeDb([customer({})], cap);
     const out = await appRouter.createCaller(makeCtx()).cs.kpis();
     expect(Object.keys(out!).sort()).toEqual(
-      ["arr", "atRisk", "avgNps", "churnedArrThisQuarter", "churnedThisQuarter", "expansion", "npsBand", "recordCount", "renewing90", "total"],
+      ["arr", "atRisk", "avgNps", "churnedArrThisQuarter", "churnedThisQuarter", "expansion", "npsBand", "npsSurveyed", "recordCount", "renewing90", "total"],
     );
   });
 });

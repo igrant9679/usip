@@ -84,7 +84,6 @@ import {
   GraduationCap,
   Globe,
   Target,
-  ListChecks,
   CheckCircle2,
   Workflow,
   Lock,
@@ -105,6 +104,8 @@ import {
   type ViewFilters,
   type TierValue,
   fitBadge,
+  CONFIDENCE_HIGH,
+  CONFIDENCE_MEDIUM,
   emailStatusBadge,
   genericInboxBadge,
   fmtNum,
@@ -117,6 +118,7 @@ import {
 import { DefaultViewMenu } from "@/components/usip/people/DefaultViewMenu";
 import { ResearchAiMenu } from "@/components/usip/people/ResearchAiMenu";
 import { CreateWorkflowMenu } from "@/components/usip/people/CreateWorkflowMenu";
+import { MANAGEMENT_LEVELS } from "@shared/managementLevel";
 import { SortMenu } from "@/components/usip/people/SortMenu";
 import { AddToListMenu } from "@/components/usip/people/SelectionToolbar";
 import { AddToMenu } from "@/components/usip/AddToMenu";
@@ -241,7 +243,7 @@ function CheckRow({ checked, onChange, label, hint }: { checked: boolean; onChan
   );
 }
 
-const SENIORITY_OPTIONS = ["c-level", "vp", "director", "manager", "senior", "entry", "owner", "partner"];
+const SENIORITY_OPTIONS = MANAGEMENT_LEVELS;
 
 const cap = (s: string) => s.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -525,7 +527,7 @@ export default function People() {
     if (qText.linkedinQ) f.push({ id: "linkedinQ", group: "Work URLs", label: qText.linkedinQ });
     if (hasPhone) f.push({ id: "hasPhone", group: "Contact info", label: "Has phone" });
     if (hasLinkedin) f.push({ id: "hasLinkedin", group: "Contact info", label: "Has LinkedIn" });
-    tiers.forEach((t) => f.push({ id: `tier:${t}`, group: "ICP fit", label: cap(t) }));
+    tiers.forEach((t) => f.push({ id: `tier:${t}`, group: "Data confidence", label: cap(t) }));
     seniorities.forEach((s) => f.push({ id: `sen:${s}`, group: "Management level", label: cap(s) }));
     return f;
   }, [emailStatus, hasEmail, missingEmail, verification, promoted, companyId, companyName, enrolled, qText, hasPhone, hasLinkedin, tiers, seniorities]);
@@ -737,7 +739,7 @@ export default function People() {
   };
 
   /* ── pinned groups render first ── */
-  const groupOrder = ["quick", "lists", "sequence", "emailStatus", "verification", "saved", "jobTitles", "seniority", "company", "location", "industry", "education", "linkedinUrl", "fit", "contactInfo"];
+  const groupOrder = ["quick", "sequence", "emailStatus", "verification", "saved", "jobTitles", "seniority", "company", "location", "industry", "education", "linkedinUrl", "fit", "contactInfo"];
 
   // More Filters "+" → open THAT group in the rail and scroll to it. The
   // dialog used to be a static catalogue whose + icons did nothing.
@@ -769,12 +771,6 @@ export default function People() {
               placeholder="Name, title, company, email…"
               className="h-7 text-[13px]"
             />
-          </FilterGroup>
-        );
-      case "lists":
-        return (
-          <FilterGroup key={id} {...common} label="Lists" icon={ListChecks}>
-            <p className="text-xs text-muted-foreground">No saved lists yet. Save a search to create one.</p>
           </FilterGroup>
         );
       case "emailStatus":
@@ -901,16 +897,17 @@ export default function People() {
         );
       case "fit":
         return (
-          <FilterGroup key={id} {...common} label="ICP fit score" icon={Target} count={tiers.size}>
+          <FilterGroup key={id} {...common} label="Data confidence" icon={Target} count={tiers.size}>
             <div className="space-y-0.5">
               {[
-                { v: "high", l: "High (70–100)" },
-                { v: "medium", l: "Medium (40–69)" },
-                { v: "low", l: "Low (0–39)" },
+                { v: "high", l: `High (${CONFIDENCE_HIGH}–100)` },
+                { v: "medium", l: `Medium (${CONFIDENCE_MEDIUM}–${CONFIDENCE_HIGH - 1})` },
+                { v: "low", l: `Low (0–${CONFIDENCE_MEDIUM - 1})` },
               ].map((o) => (
                 <CheckRow key={o.v} checked={tiers.has(o.v)} onChange={() => toggleIn(tiers, setTiers, o.v)} label={o.l} />
               ))}
             </div>
+            <p className="text-[11px] text-muted-foreground">How complete and well-sourced the record is, not how well the person matches your ICP.</p>
           </FilterGroup>
         );
       case "sequence":
@@ -1493,10 +1490,10 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
             )}
           </Section>
 
-          <Section title="Fit & signals">
+          <Section title="Data confidence & signals">
             <div className="flex flex-wrap items-center gap-2">
               {fitBadge(d.confidenceScore)}
-              {d.confidenceTier && <Badge variant="outline" className="text-[10px] capitalize">{d.confidenceTier} fit</Badge>}
+              {d.confidenceTier && <Badge variant="outline" className="text-[10px] capitalize">{d.confidenceTier} confidence</Badge>}
               {d.verificationStatus && <Badge variant="secondary" className="text-[10px] capitalize">{d.verificationStatus.replace(/_/g, " ")}</Badge>}
               {d.seniority && <Badge variant="outline" className="text-[10px] capitalize">{d.seniority}</Badge>}
             </div>
@@ -1696,7 +1693,7 @@ function AiEmptyState({
       <div className="mt-6 rounded-xl border bg-card/50 p-4 text-left">
         <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Quick filters</div>
         <div className="flex flex-wrap gap-2">
-          <QuickChip icon={Target} label="High ICP fit" onClick={quick.highFit} />
+          <QuickChip icon={Target} label="High data confidence" onClick={quick.highFit} />
           <QuickChip icon={Mail} label="Has email" onClick={quick.hasEmail} />
           <QuickChip icon={CheckCircle2} label="Verified email" onClick={quick.verified} />
           <QuickChip icon={Layers} label="C-level & VP" onClick={quick.cLevel} />
@@ -1751,8 +1748,8 @@ function MoreFiltersDialog({ open, onClose, count, onPick }: { open: boolean; on
     {
       title: "Engagement",
       items: [
-        { label: "ICP fit score", group: "fit" }, { label: "Lead or contact", group: "saved" },
-        { label: "Stage", group: "verification" }, { label: "Lists", group: "lists" },
+        { label: "Data confidence", group: "fit" }, { label: "Lead or contact", group: "saved" },
+        { label: "Stage", group: "verification" },
         { label: "Sequence", group: "sequence" },
       ],
     },

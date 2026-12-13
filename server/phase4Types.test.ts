@@ -106,9 +106,10 @@ describe("Tour builder: a New button, step counts, and steps on edit (X3.4)", ()
   it("the New button is inside the header; an edit loads the whole tour", () => {
     const s = read("client/src/pages/usip/TourBuilder.tsx");
     expect(s).not.toMatch(/\n\s+actions=\{/);
-    expect(s).toMatch(/pageKey="tour-builder"\n\s+>\n[\s\S]{0,200}<Button[\s\S]{0,200}New Tour\n\s+<\/Button>\n\s+<\/PageHeader>/);
+    expect(s).toMatch(/pageKey="tour-builder"\n\s+>\n[\s\S]{0,200}<Button[\s\S]{0,240}New Tour\n\s+<\/Button>\n\s+<\/PageHeader>/);
     expect(s).toContain("trpc.tours.get.useQuery({ id: editing?.id ?? 0 }, { enabled: !!editing })");
-    expect(s).toContain("initial={editing ? fullTour.data : null}");
+    // Or a recording's steps, for a new tour (sweep 2026-12-12).
+    expect(s).toContain("initial={editing ? fullTour.data : recorded ? { steps: recorded } : null}");
     expect(s).toContain("{tour.stepCount} step");
     expect(s).toContain("{tour.pageKey && (");
   });

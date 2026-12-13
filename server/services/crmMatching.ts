@@ -10,6 +10,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { accounts, contacts } from "../../drizzle/schema";
 import { businessDomainFromEmail, normalizeCompanyName, normalizedAccountFields } from "./company/normalize";
+import { routeNewCompany } from "./companyRouting";
 
 /** Reads only — a transaction handle is fine. */
 type ReadDb = Pick<NonNullable<Awaited<ReturnType<typeof import("../db").getDb>>>, "select">;
@@ -63,6 +64,8 @@ export async function findOrCreateAccount(
       ...normalizedAccountFields(identity.companyName, identity.companyDomain),
       industry: identity.industry ?? undefined,
       ownerUserId: identity.ownerUserId,
+      // A territory rule's rep comes first, as on lead conversion.
+      ...(await routeNewCompany(db, workspaceId, { name: identity.companyName, industry: identity.industry })),
     })
     .$returningId();
   return created.id;

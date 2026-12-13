@@ -20,6 +20,7 @@ import { workspaceProcedure, adminWsProcedure } from "../_core/workspace";
 import { getDb } from "../db";
 import { prospects, accounts } from "../../drizzle/schema";
 import { normalizedAccountFields } from "../services/company/normalize";
+import { routeNewCompany } from "../services/companyRouting";
 import { recordAudit } from "../audit";
 import {
   textSearch,
@@ -222,6 +223,7 @@ export const placesSearchRouter = router({
             domain: domain ?? undefined,
             ...normalizedAccountFields(hit.name, domain),
             industry: hit.primaryType ?? undefined,
+            ...(await routeNewCompany(db, ctx.workspace.id, { name: hit.name, industry: hit.primaryType ?? null })),
           } as never);
           created++;
           if (domain) existingDomains.add(domain);

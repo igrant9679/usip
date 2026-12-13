@@ -766,7 +766,7 @@ export const pipelineAlertsRouter = router({
   <thead><tr style="background:#f5f5f5"><th style="padding:6px 8px;text-align:left">Deal</th><th style="padding:6px 8px;text-align:left">Stage</th><th style="padding:6px 8px;text-align:right">Days Stuck</th><th style="padding:6px 8px;text-align:right">Value</th></tr></thead>
   <tbody>${rows}</tbody>
 </table>
-<p style="font-family:sans-serif;color:#666;font-size:12px;margin-top:16px">Sent by USIP Pipeline Alerts</p>`;
+<p style="font-family:sans-serif;color:#666;font-size:12px;margin-top:16px">Sent by Velocity Pipeline Alerts</p>`;
 
     // Send via workspace SMTP (Email Delivery settings — Settings → Email Delivery)
     const { sendSystemEmail } = await import("../emailDelivery");

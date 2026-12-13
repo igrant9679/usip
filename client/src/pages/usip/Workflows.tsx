@@ -406,7 +406,7 @@ function ActionParams({ act, index, entity, options, onChange }: {
       fields = [text("message", "message", "Message")];
       break;
     case "webhook":
-      fields = [text("url", "webhook URL", "https://…"), text("body", "body", "JSON body (optional)")];
+      fields = [text("url", "webhook URL", "https://…"), text("body", "body", "Your own JSON (blank sends the event)")];
       break;
   }
   // Anything else a saved rule carries stays editable, so a save never drops it.
@@ -680,7 +680,7 @@ function defaultParams(actionType: string): Record<string, string> {
     case "enroll_sequence": return { sequenceId: "" };
     case "post_slack": return { channel: "#sales", message: "" };
     case "notify_teams": return { message: "" };
-    case "webhook": return { url: "", body: "{}" };
+    case "webhook": return { url: "", body: "" };
     default: return {};
   }
 }

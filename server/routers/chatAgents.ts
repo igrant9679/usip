@@ -22,7 +22,7 @@ import { randomUUID } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, gte, like, sql } from "drizzle-orm";
 import { router, publicProcedure } from "../_core/trpc";
-import { adminWsProcedure } from "../_core/workspace";
+import { adminWsProcedure, workspaceProcedure } from "../_core/workspace";
 import { activeOwnerOrNull, isActiveMember } from "../_core/activeMembers";
 import { getDb } from "../db";
 import { isWorkspaceLive } from "../_core/workspaceArchive";
@@ -42,6 +42,7 @@ import { researchContextFor } from "../services/research/context";
 import { researchUseForRecipient } from "../services/research/recipient";
 import { getChatFunnelStats } from "../services/performanceMetrics";
 import { slugify } from "@shared/slugify";
+import { escapeLike } from "../services/peopleFilter";
 import { assertOwnerInWorkspace, assertRowInWorkspace, sequenceInWorkspace } from "../services/foreignIds";
 
 /** When no more codes may go out (the per-chat or per-address limits): never leave them waiting for one. */
@@ -349,6 +350,41 @@ export const chatAgentsRouter = router({
           eq(chatSessions.workspaceId, ctx.workspace.id),
         ));
       return row ?? null;
+    }),
+
+  /**
+   * The one conversation a rep was handed (sweep 2026-12-12). The handoff task
+   * links to its transcript and transcripts are an admin's, so the rep who
+   * opened the link read "Admins only". Read-only, and only for the person it
+   * was given to: whoever owns the handoff task or the lead it made.
+   */
+  handedTranscript: workspaceProcedure
+    .input(z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const ws = ctx.workspace.id;
+      const [row] = await db.select().from(chatSessions)
+        .where(and(eq(chatSessions.token, input.token), eq(chatSessions.workspaceId, ws)));
+      const [lead] = row?.leadId
+        ? await db.select({ ownerUserId: leads.ownerUserId }).from(leads).where(and(eq(leads.id, row.leadId), eq(leads.workspaceId, ws)))
+        : [];
+      const [task] = row && lead?.ownerUserId !== ctx.user.id
+        ? await db.select({ id: tasks.id }).from(tasks)
+          .where(and(eq(tasks.workspaceId, ws), eq(tasks.ownerUserId, ctx.user.id), like(tasks.description, `%chat-agents?session=${escapeLike(input.token)}%`)))
+          .limit(1)
+        : [];
+      if (!row || (lead?.ownerUserId !== ctx.user.id && !task)) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "This chat isn't one of yours. Whoever it was given to can open it, and so can an admin." });
+      }
+      const [agent] = await db.select({ displayName: chatAgents.displayName }).from(chatAgents)
+        .where(and(eq(chatAgents.id, row.agentId), eq(chatAgents.workspaceId, ws)));
+      return {
+        agentName: agent?.displayName ?? "Chat agent",
+        visitorName: row.visitorName, visitorEmail: row.visitorEmail, visitorCompany: row.visitorCompany, visitorPhone: row.visitorPhone,
+        summary: row.aiSummary, leadId: row.leadId, updatedAt: row.updatedAt,
+        messages: (Array.isArray(row.messages) ? row.messages : []) as Array<{ role: string; text: string }>,
+      };
     }),
 
   /** Transcripts for one agent (most recent first). */
@@ -860,7 +896,7 @@ async function createLeadForSession(
         company: visitor.company, email: visitor.email, phone: visitor.phone, source: `chat:${agent.slug}`,
       });
       const routed = await routeLeadOwner(agent.workspaceId, {
-        title: null, company: visitor.company, source: "chat", score,
+        title: null, company: visitor.company, source: `chat:${agent.slug}`, score,
         industry: null, country: null, state: null, city: null,
       } as any);
       if (routed) ownerUserId = routed;
@@ -991,7 +1027,7 @@ async function handoffToRep(
   const copy = HANDOFF_COPY[reason] ?? HANDOFF_COPY.qualified;
   // No email means the rep has no way to reach them — say so in the task rather
   // than letting someone discover it after they open it.
-  const reachable = visitor.email ? `Email: ${visitor.email}` : "Email: — (NOT REACHABLE — reply in the chat)";
+  const reachable = visitor.email ? `Email: ${visitor.email}` : "Email: — (none given, so there is no way to write back)";
 
   try {
     await db.insert(tasks).values({

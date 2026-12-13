@@ -159,6 +159,8 @@ export interface UnipileChat {
   account_id: string;
   provider: string;
   name?: string;
+  /** When the chat last moved, ISO. */
+  timestamp?: string;
   unread_count?: number;
   last_message?: {
     text?: string;

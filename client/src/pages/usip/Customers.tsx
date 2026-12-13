@@ -12,6 +12,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { pressable } from "@/lib/pressable";
 import { churnRiskFor, HEALTH_TIER_TONE } from "@shared/customerHealth";
+import { npsOf } from "@shared/nps";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { RecordRenewalOrChurn } from "@/components/usip/RecordRenewalOrChurn";
 
@@ -85,7 +86,7 @@ export default function Customers() {
 
   return (
     <Shell title="Customers">
-      <PageHeader title="Customers" description="Track customer health scores, renewal risk, NPS trends, and expansion potential post-close. Identify at-risk accounts early and surface upsell opportunities before they go cold." pageKey="customers"
+      <PageHeader title="Customers" description="Track customer health scores, renewal risk and NPS after the sale, and spot at-risk accounts early." pageKey="customers"
         icon={<HeartHandshake className="size-5" />}
       >
         {isAdminRole(current?.role) && (kpis?.recordCount ?? 0) > 0 && (
@@ -112,11 +113,12 @@ export default function Customers() {
         {kpis && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <StatCard label="ARR" value={fmt$(kpis.arr)} hint={kpis.churnedArrThisQuarter > 0 ? `${fmt$(kpis.churnedArrThisQuarter)} churned this quarter` : undefined} />
-            <StatCard label="Expansion" value={fmt$(kpis.expansion)} tone="success" />
+            {/* Nothing in Velocity writes this figure yet; only a workspace that has one sees it. */}
+            {kpis.expansion > 0 && <StatCard label="Expansion" value={fmt$(kpis.expansion)} tone="success" />}
             <StatCard label="At-risk" value={kpis.atRisk} tone={kpis.atRisk > 0 ? "warning" : "default"} />
             <StatCard label="Renewing 90d" value={kpis.renewing90} />
-            <StatCard label="Avg NPS" value={kpis.avgNps} />
-            <StatCard label="NPS band" value={kpis.npsBand} />
+            <StatCard label="Avg NPS" value={kpis.avgNps ?? "—"} hint={kpis.npsSurveyed > 0 ? `${kpis.npsSurveyed} of ${kpis.total} surveyed` : "Nobody surveyed yet"} />
+            <StatCard label="NPS band" value={kpis.npsBand ?? "—"} />
           </div>
         )}
 
@@ -141,7 +143,7 @@ export default function Customers() {
                         <td className="px-3 py-2"><StatusPill tone={TIER_TONE[c.healthTier] ?? "muted"}>{c.healthTier}</StatusPill></td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums">{c.healthScore}</td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums whitespace-nowrap">{fmt$(Number(c.arr ?? 0))}</td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums">{c.npsScore}</td>
+                        <td className="px-3 py-2 text-right font-mono tabular-nums">{npsOf(c) ?? "—"}</td>
                         {/* contractEnd, not renewalDate — the latter is not a
                             column, so this cell was always empty. */}
                         <td className="px-3 py-2 text-right text-xs text-muted-foreground">{fmtDate(c.contractEnd)}</td>
@@ -207,14 +209,16 @@ export default function Customers() {
                     <SliderRow key={`e-${detail.data.id}`} label="Engagement" value={detail.data.engagementScore} onCommit={(v) => updateHealth.mutate({ id: detail.data!.id, engagement: v })} />
                     <SliderRow key={`s-${detail.data.id}`} label="Support" value={detail.data.supportScore} onCommit={(v) => updateHealth.mutate({ id: detail.data!.id, support: v })} />
                   </div>
-                  <div className="px-3 py-2 border-t flex items-center gap-3 text-xs">
+                  {Number(detail.data.expansionPotential ?? 0) > 0 && <div className="px-3 py-2 border-t flex items-center gap-3 text-xs">
                     <TrendingUp className="size-3 text-emerald-600" />
                     <span className="text-muted-foreground">Expansion potential</span>
                     <span className="ml-auto font-mono font-semibold text-emerald-700">{fmt$(Number(detail.data.expansionPotential ?? 0))}</span>
-                  </div>
+                  </div>}
                 </Section>
                 <Section title="NPS trend">
-                  <NpsSparkline history={(detail.data as any).npsHistory ?? []} current={detail.data.npsScore ?? 0} />
+                  {npsOf(detail.data) == null
+                    ? <p className="p-3 text-xs text-muted-foreground">No score yet. Add one below.</p>
+                    : <NpsSparkline history={(detail.data as any).npsHistory ?? []} current={detail.data.npsScore ?? 0} />}
                 </Section>
                 <Section title="Submit NPS">
                   {/* An empty box is not a score of 0 (R58): Number("") is 0,

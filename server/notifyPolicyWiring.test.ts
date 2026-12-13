@@ -275,7 +275,7 @@ describe("the shared gate", () => {
     // Each channel = workspace policy AND the member's own channel switch;
     // the insert runs only under wantInApp, the mail only under wantEmail.
     expect(src).toMatch(/const wantInApp = isInAppEnabled\(settings\?\.policy, notice\.event\)\s*&& memberWantsInApp\(member\?\.prefs, notice\.event\);/);
-    expect(src).toMatch(/const wantEmail = isEmailEnabled\(settings\?\.policy, notice\.event\)\s*&& memberWantsEmail\(member\?\.prefs, notice\.event\);/);
+    expect(src).toMatch(/const wantEmail = !notice\.inAppOnly && isEmailEnabled\(settings\?\.policy, notice\.event\)\s*&& memberWantsEmail\(member\?\.prefs, notice\.event\);/);
     expect(src).toMatch(/if \(!wantInApp && !wantEmail\) return false;/);
     expect(src).toMatch(/if \(wantInApp\) \{\s*await db\.insert\(notifications\)/);
     expect(src).toMatch(/if \(wantEmail\) \{\s*void sendPolicyEmail/);
@@ -487,7 +487,7 @@ describe("the email leg", () => {
   });
 
   it("is gated on the policy's email flag AND the member's email switch, not the in-app pair", () => {
-    expect(src).toMatch(/const wantEmail = isEmailEnabled\(settings\?\.policy, notice\.event\)\s*&& memberWantsEmail\(member\?\.prefs, notice\.event\);/);
+    expect(src).toMatch(/const wantEmail = !notice\.inAppOnly && isEmailEnabled\(settings\?\.policy, notice\.event\)\s*&& memberWantsEmail\(member\?\.prefs, notice\.event\);/);
     expect(src).toMatch(/if \(wantEmail\) \{\s*void sendPolicyEmail/);
   });
 

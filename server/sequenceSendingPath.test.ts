@@ -269,6 +269,10 @@ describe("a sequence draft goes out as its sequence's sender, never the owner in
     const r = await refusal(deliverEmailDraft({ workspaceId: LSI, userId: REP, draftId: 600, claimFrom: ["pending_review"], ownMailboxOnly: true }));
     expect(r.code).toBe("PRECONDITION_FAILED");
     expect(r.message).toMatch(/^Not sent automatically: User 21 has no mailbox of their own connected/);
+    // The way out it names has to work (sweep 2026-12-12, item 24): a Google or
+    // SMTP mailbox has no owner, and a sequence's "campaign sender" is retired.
+    expect(r.message).toContain("Only one they signed in to with Microsoft counts");
+    expect(r.message).not.toContain("on the campaign");
     expect(h.emails).toHaveLength(0);
     // Back in the queue, saying why.
     expect(row("email_drafts", 600)).toMatchObject({ status: "pending_review", sendError: r.message });

@@ -19,7 +19,6 @@ import { trpc } from "@/lib/trpc";
 import {
   ArrowDown,
   ArrowUp,
-  Copy,
   Edit,
   GraduationCap,
   Loader2,
@@ -46,7 +45,7 @@ import { defaultStep, stepDraftsFrom, tourFormFrom, tourSavePayload, type StepDr
 
 /* ─── Record Mode ────────────────────────────────────────────────────────── */
 
-function RecorderPanel() {
+function RecorderPanel({ onUse }: { onUse: (steps: RecordedStep[]) => void }) {
   const [recording, setRecording] = useState(recorderIsRecording());
   const [steps, setSteps] = useState<RecordedStep[]>(getRecorderSteps());
 
@@ -87,12 +86,11 @@ function RecorderPanel() {
                     size="sm"
                     variant="outline"
                     className="gap-1.5"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(json);
-                      toast.success("Step JSON copied");
-                    }}
+                    disabled={recording}
+                    title={recording ? "Stop recording first" : undefined}
+                    onClick={() => onUse(steps)}
                   >
-                    <Copy className="h-3.5 w-3.5" /> Copy JSON
+                    <Plus className="h-3.5 w-3.5" /> Make a tour from these
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => clearRecorderSteps()}>
                     Clear
@@ -105,7 +103,7 @@ function RecorderPanel() {
             Click <strong>Start recording</strong>, then click through the app — each click captures the
             element&rsquo;s <code className="bg-violet-100 dark:bg-violet-900 px-1 rounded font-mono">data-tour-id</code>{" "}
             (or a CSS selector) and the route. Recording continues across pages; come back here and{" "}
-            <strong>Stop</strong>, then <strong>Copy JSON</strong> to paste the steps into a new tour.
+            <strong>Stop</strong>, then <strong>Make a tour from these</strong> to open a new tour with the steps in it.
             Avoid clicking destructive buttons while recording — clicks fire normally.
           </p>
           {steps.length > 0 && (
@@ -248,8 +246,6 @@ function StepCard({
                 <SelectContent>
                   <SelectItem value="next_button">Next button click</SelectItem>
                   <SelectItem value="element_clicked">Target element clicked</SelectItem>
-                  <SelectItem value="form_field_filled">Form field filled</SelectItem>
-                  <SelectItem value="route_changed">Route changed</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -422,6 +418,8 @@ function TourForm({
 export default function TourBuilderPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const [isNew, setIsNew] = useState(false);
+  /** A new tour's steps when it starts from a recording, not from blank. */
+  const [recorded, setRecorded] = useState<RecordedStep[] | null>(null);
 
   const { data: tours, refetch } = trpc.tours.list.useQuery({ type: "all", status: "all" });
   // The list rows carry no steps; editing opens the whole tour (G20: an edit
@@ -472,7 +470,7 @@ export default function TourBuilderPage() {
           </h2>
           <TourForm
             key={editing?.id ?? "new"}
-            initial={editing ? fullTour.data : null}
+            initial={editing ? fullTour.data : recorded ? { steps: recorded } : null}
             onSave={(data) => {
               if (isNew) {
                 createMut.mutate(data);
@@ -504,7 +502,7 @@ export default function TourBuilderPage() {
         {/* PageHeader takes its actions as children; an `actions` prop was dropped, so there was no New button (X3.4). */}
         <Button
           className="bg-violet-600 hover:bg-violet-700 text-white"
-          onClick={() => { setIsNew(true); setEditing(null); }}
+          onClick={() => { setRecorded(null); setIsNew(true); setEditing(null); }}
         >
           <Plus className="h-4 w-4 mr-1" /> New Tour
         </Button>
@@ -575,7 +573,7 @@ export default function TourBuilderPage() {
         </div>
 
         {/* Record mode — capture steps by clicking through the app */}
-        <RecorderPanel />
+        <RecorderPanel onUse={(s) => { setRecorded(s); setEditing(null); setIsNew(true); }} />
       </div>
     </Shell>
   );

@@ -34,6 +34,7 @@ import {
   searchLinkedIn,
   sendLinkedInInvitation,
   sendMessage,
+  type UnipileChat,
   type UnipileLinkedInSearchHit,
 } from "../lib/unipile";
 import { router } from "../_core/trpc";
@@ -271,18 +272,17 @@ export const unipileRouter = router({
           ),
         );
 
-      if (!accounts.length) return { chats: [], hasMore: false };
+      if (!accounts.length) return { chats: [], hasMore: false, failed: [] as string[] };
 
       // Filter by provider if requested
       const targetAccounts = input.provider
         ? accounts.filter((a) => a.provider === input.provider)
         : accounts;
 
-      if (!targetAccounts.length) return { chats: [], hasMore: false };
+      if (!targetAccounts.length) return { chats: [], hasMore: false, failed: [] as string[] };
 
-      // Fetch chats from Unipile for each account (parallel, up to 3 accounts)
       const chatResults = await Promise.allSettled(
-        targetAccounts.slice(0, 5).map((acc) =>
+        targetAccounts.map((acc) =>
           listChats({
             accountId: acc.unipileAccountId,
             limit: input.limit,
@@ -291,12 +291,19 @@ export const unipileRouter = router({
         ),
       );
 
+      /**
+       * Newest first across every account, THEN cut (sweep 2026-12-12). The
+       * lists were joined account by account and cut, so one busy account
+       * filled the page and the next never appeared. An account that could not
+       * be read is named, instead of looking like one with no conversations.
+       */
+      const movedAt = (c: UnipileChat) => Date.parse(c.timestamp ?? c.last_message?.created_at ?? "") || 0;
       const allChats = chatResults
-        .filter((r) => r.status === "fulfilled")
-        .flatMap((r) => (r as PromiseFulfilledResult<{ items: unknown[] }>).value.items)
-        .slice(0, input.limit);
-
-      return { chats: allChats, hasMore: allChats.length === input.limit };
+        .flatMap((r) => (r.status === "fulfilled" ? r.value.items : []))
+        .sort((a, b) => movedAt(b) - movedAt(a));
+      const failed = targetAccounts.filter((_, i) => chatResults[i]!.status === "rejected").map((a) => a.displayName || a.provider);
+      const chats = allChats.slice(0, input.limit);
+      return { chats, hasMore: allChats.length > input.limit, failed };
     }),
 
   /**

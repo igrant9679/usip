@@ -271,9 +271,9 @@ export const smtpConfigRouter = router({
           from: cfg.fromName ? `"${cfg.fromName}" <${cfg.fromEmail}>` : cfg.fromEmail,
           to: input.toEmail,
           replyTo: cfg.replyTo ?? undefined,
-          subject: "USIP SMTP Test — Connection Verified",
-          text: "This is a test email from your USIP SMTP configuration. If you received this, your SMTP settings are working correctly.",
-          html: `<p>This is a test email from your <strong>USIP SMTP configuration</strong>.</p><p>If you received this, your SMTP settings are working correctly.</p><p style="color:#888;font-size:12px;">Sent from USIP Sales Intelligence Platform</p>`,
+          subject: "Velocity SMTP Test — Connection Verified",
+          text: "This is a test email from your Velocity SMTP configuration. If you received this, your SMTP settings are working correctly.",
+          html: `<p>This is a test email from your <strong>Velocity SMTP configuration</strong>.</p><p>If you received this, your SMTP settings are working correctly.</p><p style="color:#888;font-size:12px;">Sent from Velocity</p>`,
         });
         // Update test status
         await db.update(smtpConfigs).set({ lastTestedAt: new Date(), lastTestStatus: "ok", lastTestError: null })

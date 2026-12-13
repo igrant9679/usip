@@ -58,6 +58,23 @@ export default function LandingPage() {
 
   const accent = page.data?.themeColor || "#14B89A";
   usePageTitle(page.data?.headline);
+  // The page's own description for search results (sweep 2026-12-12): it was
+  // saved and used nowhere, so every page described itself as Velocity.
+  const description = (page.data as { seoDescription?: string | null } | undefined)?.seoDescription?.trim() ?? "";
+  useEffect(() => {
+    if (!description) return;
+    let tag = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const made = !tag;
+    const before = tag?.content ?? "";
+    if (!tag) {
+      tag = document.createElement("meta");
+      tag.name = "description";
+      document.head.appendChild(tag);
+    }
+    tag.content = description;
+    const el = tag;
+    return () => { if (made) el.remove(); else el.content = before; };
+  }, [description]);
   const fields: Field[] = useMemo(() => {
     const f = page.data?.formFields;
     return Array.isArray(f) && f.length ? (f as Field[]) : [];

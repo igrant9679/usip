@@ -39,6 +39,7 @@ import { useIsMobile } from "@/hooks/useMobile";
 import { urlParam, useUrlState } from "@/lib/urlState";
 import { HeaderActions } from "@/components/usip/HeaderActions";
 import { RecordCards } from "@/components/usip/RecordCards";
+import { AddToListMenu } from "@/components/usip/people/SelectionToolbar";
 import { invalidateCompanyReads } from "@/lib/entityCache";
 
 const RATING_STYLE: Record<string, string> = {
@@ -456,7 +457,9 @@ export default function Companies() {
                     : bulkEnrich.mutate({ accountIds: [...checked] }))}>
                   {matchingJob != null ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Enrich
                 </Button>
-                <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => setLocation("/v2/lists")}><ListPlus className="size-4" /> Add to list</Button>
+                {matchingAll
+                  ? <Button variant="ghost" size="sm" className="gap-1.5" disabled title="Tick the companies to add them to a list"><ListPlus className="size-4" /> Add to list</Button>
+                  : <AddToListMenu of="companies" selectedIds={[...checked]} />}
                 <Button variant="ghost" size="sm" className="gap-1.5" disabled={matchingAll || checked.size !== 2} onClick={doMerge} title={checked.size !== 2 ? "Tick exactly two companies to merge them" : undefined}><GitMerge className="size-4" /> Merge</Button>
               </BulkBar>
             )}

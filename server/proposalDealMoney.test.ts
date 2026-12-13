@@ -110,12 +110,14 @@ describe("saving a proposal's Overview (items 9 and 10)", () => {
     }
   });
 
-  it("the page sends only what changed, and the client reads the workspace's day", () => {
+  it("the page sends only what changed, and the client reads the workspace's day", async () => {
     const page = read("client/src/pages/usip/ProposalDetail.tsx");
     expect(page).toContain("updateMutation.mutate({ id: proposal.id, ...changed })");
     expect(page).toContain("const start = fromProposal();");
     const portal = read("client/src/pages/ProposalPortal.tsx");
     expect(portal).toContain("Due {new Date(proposal.rfpDeadline).toLocaleDateString(undefined, { timeZone: proposal.timezone })}");
+    const served: any = await caller().proposals.getByShareToken({ token: "tok" });
+    expect(served.proposal.timezone).toBe("America/New_York");
   });
 });
 

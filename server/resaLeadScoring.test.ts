@@ -308,7 +308,7 @@ describe("routing's Test a lead changes nothing and agrees with the router (F41)
     rows("accounts").push({ id: 1, workspaceId: WS, name: "Acme", industry: "SaaS", region: "US" });
     rule(1, { conditions: { all: [{ field: "industry", op: "eq", value: "saas" }] }, targetUserIds: [REP_B] });
     const r = await caller(REP).leadRouting.testLead({ lead: { company: "Acme" } });
-    expect(r.payload).toMatchObject({ company: "Acme", industry: "SaaS", country: "US" });
+    expect(r.payload).toMatchObject({ company: "Acme", industry: "SaaS", country: "United States" });
     expect(r.pick).toEqual({ ruleId: 1, ownerUserId: REP_B });
     const none = await caller(REP).leadRouting.testLead({ lead: { company: "Nobody Inc" } });
     expect(none.pick).toBeNull();

@@ -204,6 +204,13 @@ const SURFACES: Array<{
     gate: /const territoryOwner = await activeOwnerOrNull\(ws, territory\?\.ownerUserId\);/,
   },
   {
+    what: "a company created by an import, discovery or a form is not routed to a departed rep",
+    file: "server/services/companyRouting.ts",
+    start: "const hit = await applyTerritoryRules(db, workspaceId,",
+    end: "} catch (e) {",
+    gate: /const owner = await activeOwnerOrNull\(workspaceId, hit\.ownerUserId\);\s*return \{[^;]*\.\.\.\(owner \? \{ ownerUserId: owner \} : \{\}\) \};/,
+  },
+  {
     what: "the stuck-deal digest is mailed to a member who is still here",
     file: "server/routers/pipelineAlerts.ts",
     start: "sendDigest: workspaceProcedure",
@@ -501,7 +508,7 @@ describe("every session-less path that names a member gates on active membership
     // 2026-12-09: 43, with the Follow-up Autopilot (MissionForge review E3),
     // and 44 with suggested stage moves (E4); 46 with agreements (step 6):
     // reminders and the signed notice; 47 with the Monday brief (step 6).
-    expect(SURFACES.length).toBe(47);
+    expect(SURFACES.length).toBe(48);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

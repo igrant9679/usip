@@ -14,6 +14,7 @@ import { adminWsProcedure, managerProcedure, repProcedure, workspaceProcedure } 
 import { renewalStageFor, type RenewalStage } from "@shared/renewalStage";
 // The one score → tier reading (R58), shared with the pages that colour it.
 import { calcHealth } from "@shared/customerHealth";
+import { npsOf, npsTotals } from "@shared/nps";
 import { affectedRowsOf } from "../_core/claim";
 
 /**
@@ -168,11 +169,9 @@ export const csRouter = router({
     // Counted off the DERIVED stage — the stored column never moved, so this
     // read 0 in every real workspace while contracts expired (2026-09-20).
     const renewing90 = cs.filter((c) => ["thirty", "sixty", "ninety", "at_risk"].includes(withStage(c).renewalStage)).length;
-    const avgNps = cs.length === 0 ? 0 : Math.round(cs.reduce((s, c) => s + c.npsScore, 0) / cs.length);
-    const promoters = cs.filter((c) => c.npsScore >= 50).length;
-    const detractors = cs.filter((c) => c.npsScore <= 0).length;
-    const npsBand = cs.length === 0 ? 0 : Math.round(((promoters - detractors) / cs.length) * 100);
-    return { arr, expansion, atRisk, renewing90, avgNps, npsBand, total: cs.length, recordCount: all.length, churnedArrThisQuarter: revenue.churnedArr, churnedThisQuarter: revenue.churned };
+    // Over the customers who have a score, null when none has (sweep 2026-12-12).
+    const nps = npsTotals(cs);
+    return { arr, expansion, atRisk, renewing90, avgNps: nps.avg, npsBand: nps.band, npsSurveyed: nps.surveyed, total: cs.length, recordCount: all.length, churnedArrThisQuarter: revenue.churnedArr, churnedThisQuarter: revenue.churned };
   }),
 
   /** Renewals kanban grouped by renewalStage. */
@@ -370,7 +369,7 @@ export const csRouter = router({
         task: "documents",
         messages: [
           { role: "system", content: "You prepare quarterly business review briefs. Output JSON only." },
-          { role: "user", content: `Customer: ${a?.name}\nARR: $${c?.arr}\nHealth: ${c?.healthTier} (score ${c?.healthScore})\nNPS: ${c?.npsScore}\nUsage: ${c?.usageScore} Engagement: ${c?.engagementScore} Support: ${c?.supportScore}\n\nReturn JSON {wins:[string],risks:[string],asks:[string],agenda:[string]} — 3 items each.` },
+          { role: "user", content: `Customer: ${a?.name}\nARR: $${c?.arr}\nHealth: ${c?.healthTier} (score ${c?.healthScore})\nNPS: ${(c && npsOf(c)) ?? "never surveyed"}\nUsage: ${c?.usageScore} Engagement: ${c?.engagementScore} Support: ${c?.supportScore}\n\nReturn JSON {wins:[string],risks:[string],asks:[string],agenda:[string]} — 3 items each.` },
         ],
         response_format: {
           type: "json_schema",

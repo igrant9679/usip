@@ -11,6 +11,7 @@ import { and, asc, eq, inArray, isNull, like, ne, or, sql, type SQL } from "driz
 import { z } from "zod";
 import { prospects } from "../../drizzle/schema";
 import { getDb } from "../db";
+import { levelRule } from "@shared/managementLevel";
 
 /**
  * A People search term as a LIKE pattern that means what was typed: % and _
@@ -47,6 +48,23 @@ export function emailStatusCondition(status: string): SQL {
   return status === "unknown"
     ? or(isNull(prospects.emailStatus), eq(prospects.emailStatus, "unknown"))!
     : eq(prospects.emailStatus, status);
+}
+
+/**
+ * One management level: the Seniority on file, or the job title for someone
+ * with none (sweep 2026-12-12). Only an import fills Seniority, so a discovered
+ * "VP of Sales" was never under VP. A word that isn't a level is looked for in
+ * the column, as before.
+ */
+export function seniorityCondition(level: string): SQL {
+  const rule = levelRule(level);
+  if (!rule) return like(prospects.seniority, contains(level));
+  const byTitle: SQL[] = [
+    or(isNull(prospects.seniority), eq(prospects.seniority, ""))!,
+    sql`lower(${prospects.title}) regexp ${rule.title}`,
+  ];
+  if (rule.notTitle) byTitle.push(sql`lower(${prospects.title}) not regexp ${rule.notTitle}`);
+  return or(...rule.column.map((c) => like(prospects.seniority, contains(c))), and(...byTitle))!;
 }
 
 /**
@@ -117,7 +135,7 @@ export function peopleFilterConditions(ws: number, input: PeopleFilter): { condi
   }
   if (input.tiers?.length) conditions.push(inArray(prospects.confidenceTier, input.tiers));
   if (input.seniorities?.length) {
-    conditions.push(or(...input.seniorities.map((s) => like(prospects.seniority, contains(s))))!);
+    conditions.push(or(...input.seniorities.map(seniorityCondition))!);
   }
   return { conditions, promotedConds };
 }

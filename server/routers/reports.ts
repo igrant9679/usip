@@ -27,6 +27,7 @@ import { stageIndexFor } from "../_core/stageSemantics";
 import type { StageIndex } from "@shared/stageSemantics";
 import { router } from "../_core/trpc";
 import { assertOwnerOrManager, workspaceProcedure } from "../_core/workspace";
+import { startOfCalendarDay } from "../services/calendarDeadline";
 import { getWorkspaceTimezone } from "../services/workspaceTimezone";
 import { foldSlots, REPORT_BUCKETS, slotSecondsFor, type ReportBucket } from "@shared/reportBuckets";
 
@@ -205,22 +206,50 @@ function colOrThrow(def: ObjectDef, field: string): ColDef {
   return c;
 }
 
-function filterToSql(def: ObjectDef, f: z.infer<typeof filterSchema>, idx: StageIndex | null = null): SQL {
-  const { col, kind } = colOrThrow(def, f.field);
+const DAY_MS = 86_400_000;
+
+/**
+ * A date filter is about DAYS. Each end was the typed day at midnight UTC, so
+ * "Close date ≤ 31 December" left the 31st out, "equals" matched nothing, and
+ * "is empty" threw (sweep 2026-12-12). Now a day runs from its start to the
+ * next day's: in the workspace's zone for an instant, on the calendar for a
+ * close date (stored at noon UTC). A typed time is still compared as that time.
+ */
+function dateFilterToSql(c: ColDef, op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte", v: string, tz: string): SQL {
+  const { col, calendar } = c;
+  const raw = v.trim();
+  const parsed = new Date(raw);
+  if (!raw || Number.isNaN(parsed.getTime())) throw new TRPCError({ code: "BAD_REQUEST", message: raw ? `"${v}" is not a date` : `Pick a date for the "${c.label}" filter.` });
+  if (raw.includes(":")) return { eq, neq: ne, gt, gte, lt, lte }[op](col, parsed);
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : parsed.toISOString().slice(0, 10);
+  const startOf = (d: string) => (calendar ? new Date(`${d}T00:00:00Z`) : startOfCalendarDay(d, tz)!);
+  const start = startOf(day);
+  const next = startOf(new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10));
+  switch (op) {
+    case "eq": return and(gte(col, start), lt(col, next))!;
+    case "neq": return or(lt(col, start), gte(col, next))!;
+    case "gt": return gte(col, next);
+    case "gte": return gte(col, start);
+    case "lt": return lt(col, start);
+    case "lte": return lt(col, next);
+  }
+}
+
+function filterToSql(def: ObjectDef, f: z.infer<typeof filterSchema>, idx: StageIndex | null = null, tz = "UTC"): SQL {
+  const cdef = colOrThrow(def, f.field);
+  const { col, kind } = cdef;
   const v = f.value ?? "";
-  const typed = (): string | number | Date => {
+  const typed = (): string | number => {
     if (kind === "number" || kind === "user") {
       const n = Number(v);
       if (!Number.isFinite(n)) throw new TRPCError({ code: "BAD_REQUEST", message: `"${v}" is not a number` });
       return n;
     }
-    if (kind === "date") {
-      const d = new Date(v);
-      if (Number.isNaN(d.getTime())) throw new TRPCError({ code: "BAD_REQUEST", message: `"${v}" is not a date` });
-      return d;
-    }
     return v;
   };
+  if (kind === "date" && (f.op === "eq" || f.op === "neq" || f.op === "gt" || f.op === "gte" || f.op === "lt" || f.op === "lte")) {
+    return dateFilterToSql(cdef, f.op, v, tz);
+  }
   switch (f.op) {
     case "eq": return eq(col, typed());
     case "neq": return ne(col, typed());
@@ -229,8 +258,10 @@ function filterToSql(def: ObjectDef, f: z.infer<typeof filterSchema>, idx: Stage
     case "gte": return gte(col, typed());
     case "lt": return lt(col, typed());
     case "lte": return lte(col, typed());
-    case "is_empty": return or(isNull(col), eq(col, "" as never))!;
-    case "not_empty": return and(isNotNull(col), ne(col, "" as never))!;
+    // Only text can be "". Comparing a date with it threw, so the built-in
+    // "Upcoming close dates" report never ran; on a number it read 0 as empty.
+    case "is_empty": return kind === "text" ? or(isNull(col), eq(col, ""))! : isNull(col);
+    case "not_empty": return kind === "text" ? and(isNotNull(col), ne(col, ""))! : isNotNull(col);
     case "is_won":
     case "is_lost":
     case "is_open": {
@@ -285,7 +316,8 @@ export async function runSpec(workspaceId: number, spec: ReportSpec): Promise<Re
   // question — most specs never touch the deal stage.
   const wantsStageFlags = spec.filters.some((f) => f.op === "is_won" || f.op === "is_lost" || f.op === "is_open");
   const idx = spec.object === "deals" && wantsStageFlags ? await stageIndexFor(db, workspaceId) : null;
-  const where = and(eq(def.wsCol, workspaceId), ...spec.filters.map((f) => filterToSql(def, f, idx)));
+  const filterTz = spec.filters.some((f) => def.columns[f.field]?.kind === "date") ? await getWorkspaceTimezone(workspaceId) : "UTC";
+  const where = and(eq(def.wsCol, workspaceId), ...spec.filters.map((f) => filterToSql(def, f, idx, filterTz)));
 
   const offset = spec.offset ?? 0;
 

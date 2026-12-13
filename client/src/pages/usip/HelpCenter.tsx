@@ -87,7 +87,7 @@ function BrowseTab() {
     { enabled: debouncedQuery.length >= 2 },
   );
   const { data: allArticles } = trpc.helpCenter.listArticles.useQuery(
-    { status: "published", categoryId: selectedCategory ?? undefined, limit: 20 },
+    { status: "published", categoryId: selectedCategory ?? undefined, limit: 500 },
     { enabled: debouncedQuery.length < 2 },
   );
 

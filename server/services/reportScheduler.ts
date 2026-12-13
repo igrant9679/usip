@@ -130,9 +130,12 @@ function renderChartHtml(result: Awaited<ReturnType<typeof runSpec>>, tz: string
   if (result.rows.length === 0) return "";
   if (result.grouped) {
     const series = result.rows.slice(0, 12).map((r) => ({ label: String(r.group ?? "(empty)"), value: Number(r.agg) || 0 }));
-    const total = result.rows.reduce((s, r) => s + (Number(r.agg) || 0), 0);
     const aggLabel = result.columns[1]?.label ?? "Value";
-    const summary = `<p style="font-size:12px;color:#334155;margin:0 0 4px"><b>${result.rows.length}</b> groups · total ${esc(aggLabel.toLowerCase())} <b>${total.toLocaleString()}</b>${result.rows.length > 12 ? " · chart shows top 12" : ""}</p>`;
+    // Over every matching row, as on the page. This added the groups' averages
+    // together and called it a total, and counted only the groups in the email.
+    const overall = result.totals?.agg == null ? null : Number(result.totals.agg).toLocaleString(undefined, { maximumFractionDigits: 1 });
+    const isAvg = result.totalKinds?.agg === "avg";
+    const summary = `<p style="font-size:12px;color:#334155;margin:0 0 4px"><b>${result.total.toLocaleString()}</b> group${result.total === 1 ? "" : "s"}${overall == null ? "" : ` · ${isAvg ? `${esc(aggLabel.toLowerCase())} over all rows` : `total ${esc(aggLabel.toLowerCase())}`} <b>${overall}</b>`}${result.rows.length > 12 ? " · chart shows the first 12" : ""}</p>`;
     return summary + renderBarsHtml(aggLabel, series);
   }
   const dateCol = result.columns.find((c) => c.kind === "date");
@@ -167,10 +170,11 @@ export function renderReportHtml(name: string, result: Awaited<ReturnType<typeof
       return `<td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:13px">${esc(text)}</td>`;
     }).join("")}</tr>`,
   ).join("");
-  const more = result.rows.length > rows.length ? `<p style="color:#64748b;font-size:12px">Showing ${rows.length} of ${result.rows.length} rows — open the report in Velocity for everything.</p>` : "";
+  const noun = result.grouped ? "group" : "row";
+  const more = result.total > rows.length ? `<p style="color:#64748b;font-size:12px">Showing ${rows.length} of ${result.total.toLocaleString()} ${noun}s — open the report in Velocity for everything.</p>` : "";
   return `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:720px">
     <h2 style="font-size:16px;margin:0 0 2px">${esc(name)}</h2>
-    <p style="color:#64748b;font-size:12px;margin:0 0 12px">Scheduled report from Velocity · ${result.rows.length} row${result.rows.length === 1 ? "" : "s"} · dates in ${esc(zone)}</p>
+    <p style="color:#64748b;font-size:12px;margin:0 0 12px">Scheduled report from Velocity · ${result.total.toLocaleString()} ${noun}${result.total === 1 ? "" : "s"} · dates in ${esc(zone)}</p>
     ${renderChartHtml(result, zone)}
     <table style="border-collapse:collapse;width:100%"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
     ${more}

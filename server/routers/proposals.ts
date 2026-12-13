@@ -2081,7 +2081,7 @@ ${proposal.shareToken ? `<p><a href="${appUrl(`/p/${proposal.shareToken}`)}">Vie
             const adapter = createEmailAdapter(sendingAcc);
             await adapter.sendEmail({
               fromEmail: sendingAcc.fromEmail,
-              fromName: sendingAcc.fromName ?? ctx.user.name ?? "USIP",
+              fromName: sendingAcc.fromName ?? ctx.user.name ?? "Velocity",
               to: proposal.clientEmail,
               subject,
               bodyHtml: html,
@@ -2178,7 +2178,7 @@ ${input.reason ? `<p>${input.reason}</p>` : ""}
             const adapter = createEmailAdapter(sendingAcc);
             await adapter.sendEmail({
               fromEmail: sendingAcc.fromEmail,
-              fromName: sendingAcc.fromName ?? ctx.user.name ?? "USIP",
+              fromName: sendingAcc.fromName ?? ctx.user.name ?? "Velocity",
               to: proposal.clientEmail,
               subject,
               bodyHtml: html,

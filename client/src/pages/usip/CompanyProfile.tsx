@@ -43,6 +43,7 @@ import { pressable } from "@/lib/pressable";
 import { formatAmount } from "@shared/money";
 import { RecordRenewalOrChurn } from "@/components/usip/RecordRenewalOrChurn";
 import { HEALTH_TIER_TONE } from "@shared/customerHealth";
+import { npsOf } from "@shared/nps";
 import { RENEWAL_STAGE_LABELS } from "@shared/renewalStage";
 import { invalidateCompanyReads } from "@/lib/entityCache";
 import { RelationshipHealthCard } from "@/components/usip/RelationshipHealthCard";
@@ -423,7 +424,7 @@ export function CustomerHealthCard({ accountId, accountName }: { accountId: numb
         <Detail icon={RefreshCw} label="Renewal" value={RENEWAL_STAGE_LABELS[cust.renewalStage as keyof typeof RENEWAL_STAGE_LABELS] ?? cust.renewalStage} />
       </div>
       <div className="mt-2 text-xs text-muted-foreground">
-        Usage {cust.usageScore} · Engagement {cust.engagementScore} · Support {cust.supportScore} · NPS {cust.npsScore}
+        Usage {cust.usageScore} · Engagement {cust.engagementScore} · Support {cust.supportScore} · NPS {npsOf(cust) ?? "—"}
         {churned && cust.churnReason ? ` · Churned: ${cust.churnReason}` : ""}
       </div>
       <div className="mt-3"><RecordRenewalOrChurn customer={cust} accountName={accountName} /></div>

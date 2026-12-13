@@ -99,7 +99,7 @@ export default function Deliverability() {
 
   const accounts = (accountsQ.data ?? []) as SendingAccount[];
   const suppr = supprQ.data as { unsubscribe: number; bounce: number; spam_complaint: number; manual: number; total: number } | undefined;
-  const pools = (poolsQ.data ?? []) as { id: number; name?: string | null; rotationStrategy?: string | null; enabled?: boolean | null; members?: any[] }[];
+  const pools = (poolsQ.data ?? []) as { id: number; name?: string | null; rotationStrategy?: string | null; enabled?: boolean | null; memberCount?: number | string | null }[];
 
   // A handful of mailboxes, so a .find beats building a Map (and stays ES5-safe).
   const rateRows = ratesQ.data?.rows ?? [];
@@ -279,7 +279,7 @@ export default function Deliverability() {
                         <ShieldCheck className="size-4 shrink-0" style={{ color: accent }} />
                         <div className="min-w-0 flex-1">
                           <div className="text-[13px] font-medium truncate">{p.name || `Pool ${p.id}`}</div>
-                          <div className="text-[11px] text-muted-foreground">{(p.members?.length ?? 0)} account{(p.members?.length ?? 0) === 1 ? "" : "s"}{p.rotationStrategy ? ` · ${p.rotationStrategy.replace(/_/g, " ")}` : ""}</div>
+                          <div className="text-[11px] text-muted-foreground">{Number(p.memberCount ?? 0)} account{Number(p.memberCount ?? 0) === 1 ? "" : "s"}{p.rotationStrategy ? ` · ${p.rotationStrategy.replace(/_/g, " ")}` : ""}</div>
                         </div>
                         {p.enabled === false ? <Badge variant="outline" className="text-[10px]">Off</Badge> : <Badge variant="secondary" className="text-[10px]">Active</Badge>}
                       </div>

@@ -250,7 +250,7 @@ export default function BrandVoicePage() {
                   <Input aria-label="From Name"
                     value={form.fromName}
                     onChange={(e) => setField("fromName", e.target.value)}
-                    placeholder="e.g. Alex from USIP"
+                    placeholder="e.g. Alex from Acme"
                   />
                 </div>
                 <div className="space-y-1.5">

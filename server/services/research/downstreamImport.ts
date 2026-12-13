@@ -55,6 +55,7 @@ import { cleanPersonaResearch } from "@shared/researchShape";
 import { icpLabels } from "@shared/icpShape";
 import { RESEARCH_SOURCES } from "@shared/researchSource";
 import { markDownstreamAccounts } from "./accountSource";
+import { routeNewCompany } from "../companyRouting";
 
 export type ItemState = "new" | "updated" | "unchanged" | "conflict" | "deleted";
 
@@ -602,6 +603,7 @@ export async function commitDownstream(db: Db, workspaceId: number, userId: numb
             // Sourced by Research (2026-10-16), in the sector its segment became.
             sourceType: RESEARCH_SOURCES.downstream,
             researchSectorId: sectorIdByRef.get(o.segmentRef) ?? null,
+            ...(await routeNewCompany(db, workspaceId, { name: mapped.name, hqState: mapped.state })),
           })
           .$returningId())[0].id;
         counts.accountsCreated++;

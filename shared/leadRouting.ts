@@ -9,6 +9,8 @@
  * (a number); and "contains" with a blank value matched every lead.
  */
 
+import { sameCountry, sameState } from "./places";
+
 export type RoutingFieldType = "text" | "number";
 
 export const ROUTING_FIELDS: ReadonlyArray<{ v: string; l: string; type: RoutingFieldType }> = [
@@ -72,6 +74,19 @@ export function routingConditionsProblem(spec: RoutingConditionSpec): string | n
   return null;
 }
 
+/**
+ * The kind of a lead captured by a page or a chat agent (sweep 2026-12-12).
+ * Leads are saved as "landing:spring" or "chat:helper", and the router was
+ * handed "landing_page" or "chat" instead, so a rule on the source a person
+ * can see never fired. The router is handed the saved source now, and a rule
+ * written for the old word still matches every page or every agent.
+ */
+export function sourceKind(source: string): string | null {
+  if (source.startsWith("landing:")) return "landing_page";
+  if (source.startsWith("chat:")) return "chat";
+  return null;
+}
+
 function compare(c: RoutingCondition, actual: unknown): boolean {
   if (routingFieldType(c.field) === "number") {
     const a = Number(actual), b = Number(c.value);
@@ -89,10 +104,14 @@ function compare(c: RoutingCondition, actual: unknown): boolean {
   }
   const a = String(actual ?? "").trim().toLowerCase();
   const b = String(c.value ?? "").trim().toLowerCase();
+  const equal = a === b
+    || (c.field === "state" && sameState(a, b))
+    || (c.field === "country" && sameCountry(a, b))
+    || (c.field === "source" && sourceKind(a) === b);
   switch (c.op) {
-    case "eq": return a === b;
-    case "neq": return a !== b;
-    case "contains": return a.includes(b);
+    case "eq": return equal;
+    case "neq": return !equal;
+    case "contains": return a.includes(b) || (c.field === "source" && (sourceKind(a) ?? "").includes(b));
     // Rules saved before the editor offered only text operators on text.
     case "gt": return Number(a) > Number(b);
     case "gte": return Number(a) >= Number(b);

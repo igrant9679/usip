@@ -343,7 +343,7 @@ export const landingPagesRouter = router({
             // Rules on Score see the score the lead is created with (audit P13).
             const { total: score } = await createTimeScore(page.workspaceId, { company, email, phone, source: `landing:${page.slug}` });
             const routed = await routeLeadOwner(page.workspaceId, {
-              title: null, company, source: "landing_page", score, industry: null, country: null, state: null, city: null,
+              title: null, company, source: `landing:${page.slug}`, score, industry: null, country: null, state: null, city: null,
             } as any);
             if (routed) ownerUserId = routed;
           } catch (e) { console.error("[landingPages.submit] routing failed:", e); }
