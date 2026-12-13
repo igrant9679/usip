@@ -39,6 +39,7 @@ import { unguessableSlug } from "@shared/slugify";
 import { workspaceBookingZone } from "../mergeVars";
 import { isLiveMeetingStatus } from "@shared/meetingStatus";
 import { affectedRowsOf } from "../_core/claim";
+import { stopSequencesForBooking } from "../sequenceConditions";
 
 /**
  * Availability bounds. The generator's own defaults live in
@@ -400,6 +401,8 @@ export async function bookSlotForLink(link: BookingLink, opts: BookSlotOpts) {
   if (!result.sent) {
     await db.update(meetings).set({ status: "scheduled" } as never)
       .where(and(eq(meetings.workspaceId, link.workspaceId), eq(meetings.id, meetingId), eq(meetings.status, "proposed")));
+    // sendMeetingInvite stops their sequences when the invite goes; here it didn't.
+    await stopSequencesForBooking(db, link.workspaceId, meetingId);
   }
 
   // No calendar invite went: the booker is emailed a confirmation instead
@@ -659,6 +662,7 @@ export async function rescheduleBookingByToken(token: string, startAtIso: string
     if (from && calendar.kind === "done") await moveMeetingEvent(db, m.workspaceId, { ...m, scheduledAt: start } as ManagedMeeting, from).catch(() => undefined);
     throw new TRPCError({ code: "CONFLICT", message: "That time was just booked by someone else — please pick another slot." });
   }
+  await stopSequencesForBooking(db, m.workspaceId, m.id);
   const who = m.contactName || m.contactEmail || "The booker";
   const tz = link.timezone ?? "UTC";
   await tellHost(m, `Meeting rescheduled: ${who}`,

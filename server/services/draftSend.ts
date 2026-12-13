@@ -31,6 +31,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { emailDrafts, enrollments, sequences } from "../../drizzle/schema";
 import { affectedRowsOf } from "../_core/claim";
 import { endIfBooked } from "../sequenceConditions";
+import { BOOKED_EXIT_REASON } from "@shared/sequenceBookingStop";
 
 export type DraftStatus = (typeof emailDrafts.$inferSelect)["status"];
 
@@ -99,6 +100,8 @@ export function isDefinitelyNotSent(err: unknown): boolean {
   return Number.isFinite(status) && status >= 400 && status < 500 && status !== 408;
 }
 
+const BOOKED_HOLD_REASON = "the person has booked a meeting, so their sequence has ended";
+
 /**
  * Why this draft must not be sent now, or null. Only sequence drafts are
  * held: a draft a person wrote by hand is theirs to send.
@@ -112,15 +115,19 @@ export async function draftHoldReason(
       .select({
         id: enrollments.id, workspaceId: enrollments.workspaceId, sequenceId: enrollments.sequenceId, status: enrollments.status,
         contactId: enrollments.contactId, leadId: enrollments.leadId, prospectId: enrollments.prospectId, startedAt: enrollments.startedAt,
+        exitReason: enrollments.exitReason,
       })
       .from(enrollments)
       .where(and(eq(enrollments.id, draft.enrollmentId), eq(enrollments.workspaceId, draft.workspaceId)))
       .limit(1);
     if (enr?.status === "paused") return "the person's enrolment is paused (they replied, or someone paused it)";
+    // Ended because they booked (usually the moment they did): say that, not
+    // only that it ended.
+    if (enr?.status === "exited" && enr.exitReason === BOOKED_EXIT_REASON) return BOOKED_HOLD_REASON;
     if (enr?.status === "exited") return "the person's enrolment has ended";
-    // Booked since this draft was written (@shared/sequenceBookingStop): the
-    // engine only asks when a step comes due, and a draft approved in between
-    // would otherwise reach someone who has already booked. Only while the
+    // Still active, but booked since this draft was written
+    // (@shared/sequenceBookingStop): a booking ends their sequences at once,
+    // and this catches one that could not be ended then. Only while the
     // sequence runs: a paused sequence's enrolments are held, not ended, and
     // the check below refuses the send anyway.
     if (enr?.status === "active") {
@@ -129,7 +136,7 @@ export async function draftHoldReason(
         .from(sequences)
         .where(and(eq(sequences.id, enr.sequenceId), eq(sequences.workspaceId, draft.workspaceId)))
         .limit(1);
-      if (run?.status === "active" && await endIfBooked(db, enr, run.settings)) return "the person has booked a meeting, so their sequence has ended";
+      if (run?.status === "active" && await endIfBooked(db, enr, run.settings)) return BOOKED_HOLD_REASON;
     }
   }
   if (draft.sequenceId) {

@@ -590,12 +590,19 @@ export async function liveEnrolledCounts(
  * someone an ARE campaign is working, and anyone suppressed. bulkEnroll and
  * the segment auto-enrol rules both enrol through this, and report what
  * each check skipped.
+ *
+ * `anyPastEnrollment` is the auto-enrol rules' question: has this person EVER
+ * been in this sequence? Someone who left it (a rep's Exit, or they booked a
+ * meeting: @shared/sequenceBookingStop) still matches the segment, so counting
+ * only who is in it now had the next hourly run start them again at step 1.
+ * A rep enrolling by hand can still put someone back.
  */
 export async function screenEnrollmentCandidates(
   db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   workspaceId: number,
   sequenceId: number,
   ids: { contactIds: number[]; leadIds: number[]; prospectIds: number[] },
+  opts: { anyPastEnrollment?: boolean } = {},
 ): Promise<{
   contactIds: number[]; leadIds: number[]; prospectIds: number[];
   skipped: { alreadyEnrolled: number; invalidEmail: number; inCampaign: number; suppressed: number };
@@ -653,7 +660,7 @@ export async function screenEnrollmentCandidates(
     .where(and(
       eq(enrollments.workspaceId, workspaceId),
       eq(enrollments.sequenceId, sequenceId),
-      inArray(enrollments.status, ["active", "paused", "finished"]),
+      opts.anyPastEnrollment ? undefined : inArray(enrollments.status, ["active", "paused", "finished"]),
     ));
   const existingContactIds = new Set(existing.map((e) => e.contactId).filter((x): x is number => x != null));
   const existingLeadIds = new Set(existing.map((e) => e.leadId).filter((x): x is number => x != null));

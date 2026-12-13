@@ -24,6 +24,7 @@ import { assertOutboundNotPaused, assertOutboundNotPausedFor, isOutboundPaused }
 import { deleteMeetingEvent, hasCalendarEvent, moveMeetingEvent, type CalendarOutcome } from "../services/meetingCalendarEvent";
 import { cancelSentInvites } from "../services/cancelInvites";
 import { MEETING_STATUSES, remindableMeetingStatuses } from "@shared/meetingStatus";
+import { stopSequencesForBooking } from "../sequenceConditions";
 
 // Was a fourth hand-written copy of the enum, for this router's z.enum(). The
 // anti-drift scanner found it on its first run — exactly as the task-status
@@ -391,6 +392,7 @@ export const meetingsRouter = router({
       } as never);
       const id = Number((ins as any)[0]?.insertId ?? 0);
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "meeting", entityId: id, after: input });
+      if (scheduledAt) await stopSequencesForBooking(db, ctx.workspace.id, id);
       return { id };
     }),
 
@@ -530,6 +532,7 @@ export const meetingsRouter = router({
         ...(calendar.kind === "gone" ? { calendarEventId: null } : {}),
       } as never)
         .where(and(eq(meetings.id, input.id), eq(meetings.workspaceId, ctx.workspace.id)));
+      await stopSequencesForBooking(db, ctx.workspace.id, input.id);
       return { ok: true, calendar: calendar.kind };
     }),
 
@@ -544,6 +547,7 @@ export const meetingsRouter = router({
       if (!m) throw new TRPCError({ code: "NOT_FOUND" });
       await db.update(meetings).set({ status, disposition: input.disposition ?? null } as never)
         .where(and(eq(meetings.id, input.id), eq(meetings.workspaceId, ctx.workspace.id)));
+      await stopSequencesForBooking(db, ctx.workspace.id, input.id);
 
       const reboundTaskId = status === "no_show"
         ? await createMeetingReboundTask(db, ctx.workspace.id, m, "no_show")

@@ -581,7 +581,7 @@ export default function SequenceEditor() {
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h2 className="text-sm font-semibold">Stop a person when they book a meeting</h2>
-                    <p className="text-xs text-muted-foreground mt-0.5">Whatever step they're on, they get nothing more once they've booked, and the Contacts tab shows "Booked a meeting". Switch it off for a sequence meant for people who have booked, like a reminder before the call.</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">It stops for them as soon as they book, whatever step they're on, and the Contacts tab shows "Booked a meeting". Switch it off for a sequence meant for people who have booked, like a reminder before the call.</p>
                   </div>
                   <Switch
                     aria-label="Stop a person when they book a meeting"

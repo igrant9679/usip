@@ -47,6 +47,7 @@ import { rankOf } from "../_core/workspace";
 import { activeMemberIds } from "../_core/activeMembers";
 import { liveMeetingStatuses, remindableMeetingStatuses } from "@shared/meetingStatus";
 import { affectedRowsOf } from "../_core/claim";
+import { stopSequencesForBooking } from "../sequenceConditions";
 import { startOfWorkspaceDay } from "./workspaceTimezone";
 
 // Every offerable time derives from the workspace's configured zone rather than
@@ -860,6 +861,8 @@ export async function sendMeetingInvite(workspaceId: number, meetingId: number, 
       // Count toward the ARE campaign KPI (non-blocking, deduped, no-op for a
       // non-ARE attendee): now only for an agreed time.
       if (agreed) void attributeMeetingBookingToAre(workspaceId, { id: meetingId, contactEmail: m.contactEmail });
+      // And their sequences stop now, not at the next step.
+      if (agreed) await stopSequencesForBooking(db, workspaceId, meetingId);
       return { sent: true, scheduledAt: start.toISOString() };
     } catch (e) {
       console.error(`[MeetingScheduler] provider send failed for meeting ${meetingId}:`, e);

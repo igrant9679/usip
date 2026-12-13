@@ -129,7 +129,7 @@ export async function previewRule(db: Db, workspaceId: number, segmentId: number
   if (found.refused !== null) return { ...base, refused: found.refused, matched: 0, alreadyEnrolled: 0, wouldEnrol: 0 };
   if (subject === "people") {
     const screened = found.ids.length
-      ? await screenEnrollmentCandidates(db, workspaceId, sequenceId, { contactIds: [], leadIds: [], prospectIds: found.ids })
+      ? await screenEnrollmentCandidates(db, workspaceId, sequenceId, { contactIds: [], leadIds: [], prospectIds: found.ids }, { anyPastEnrollment: true })
       : { prospectIds: [] as number[], skipped: { alreadyEnrolled: 0, invalidEmail: 0, inCampaign: 0, suppressed: 0 } };
     const names = screened.prospectIds.length
       ? await db.select({ id: prospects.id, firstName: prospects.firstName, lastName: prospects.lastName }).from(prospects)
@@ -149,7 +149,7 @@ export async function previewRule(db: Db, workspaceId: number, segmentId: number
     ? await db.select({ contactId: enrollments.contactId }).from(enrollments).where(and(
         eq(enrollments.workspaceId, workspaceId),
         eq(enrollments.sequenceId, sequenceId),
-        inArray(enrollments.status, ["active", "paused", "finished"]),
+        // Any status, as the run counts them: someone who left is not put back.
         inArray(enrollments.contactId, found.ids),
       ))
     : [];
@@ -254,7 +254,7 @@ export async function runSegmentEnrollmentForWorkspace(workspaceId: number): Pro
     const people = found.subject === "people";
     const screened = await screenEnrollmentCandidates(db, workspaceId, rule.sequenceId, {
       contactIds: people ? [] : found.ids, leadIds: [], prospectIds: people ? found.ids : [],
-    });
+    }, { anyPastEnrollment: true });
     const skipped = screened.skipped;
     totalSkipped += peopleSkippedIn(skipped);
 
