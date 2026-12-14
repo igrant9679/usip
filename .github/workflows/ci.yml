@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
-    # Match railway.toml ([deploy] runs on Node 22) and .node-version.
+    # Match the Dockerfile (what Railway builds) and .node-version.
     # This is the Node the APP is built and tested on. It is unrelated to
     # the Node the actions themselves run on -- those are pinned to majors
     # whose runtime is node24, because the runner deprecated node20 for

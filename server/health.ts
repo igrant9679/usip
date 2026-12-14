@@ -69,14 +69,14 @@ export function healthPayload(): HealthPayload {
  * never be handed to `registerHealthRoute`, which health.test.ts pins.
  *
  * WHY IT IS WANTED: nothing else reports which Node a deploy landed on. The
- * pins that choose it (railway.toml's nixPkgs and .node-version) are read at
+ * pins that choose it (the Dockerfile's base image and .node-version) are read at
  * BUILD time, so a build that resolved a different Node than intended looks
  * identical from outside — the same gap in deploy identity that the commit
  * field above exists to close.
  *
  * `process.versions.node` rather than `process.version`, so the value is a
  * bare "22.14.0" rather than a "v"-prefixed string. The pins are MAJOR only
- * (.node-version is "22", railway.toml is nodejs_22), so the check that
+ * (.node-version is "22", the Dockerfile says node:22), so the check that
  * closes the loop is on the major — `node.split(".")[0]` — not on equality
  * with the whole string, which can never hold.
  *

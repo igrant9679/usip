@@ -1,0 +1,9 @@
+# What never goes into the image (Dockerfile). Railway builds from git, so most of these only matter to a local build.
+.git
+**/node_modules
+dist
+.env*
+!.env.example
+.manus-logs
+.claude
+reports
