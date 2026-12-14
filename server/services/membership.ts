@@ -14,6 +14,9 @@
  *   membershipState       what Velocity holds for a membership.
  *   reissueActivation     a fresh first-sign-in link for an owner who has
  *                         not used theirs.
+ *   correctOwnerAddress   the owner's address was typed wrong at the sale:
+ *                         the membership moves to the right one, until they
+ *                         have signed in.
  *
  * ONE SIGN-UP, ONE WORKSPACE. The link row is claimed FIRST, under the unique
  * key (source, externalId), and the workspace is made only by the request
@@ -34,7 +37,7 @@
  * an active membership restores it.
  */
 import crypto from "node:crypto";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, like, notExists, sql } from "drizzle-orm";
 import { membershipLinks, users, workspaceMembers, workspaces } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { affectedRowsOf, claimRow } from "../_core/claim";
@@ -45,7 +48,7 @@ import { appUrl } from "../appUrl";
 import {
   ACTIVATION_LINK_DAYS, SELF_SERVE_BLOCK_MESSAGE, SELF_SERVE_PLAN, SITE_SOURCE, defaultWorkspaceName,
   selfServeBlock, selfServeMode,
-  type MembershipSource, type MembershipStatus, type ProvisionInput, type SelfServeBlock, type UpdateInput,
+  type AddressInput, type MembershipSource, type MembershipStatus, type ProvisionInput, type SelfServeBlock, type UpdateInput,
 } from "@shared/membership";
 import type { MembershipPlan } from "@shared/prospectAllowance";
 import { createWorkspace } from "./workspaceCreation";
@@ -68,6 +71,8 @@ export type MembershipView = {
   workspaceName: string;
   plan: MembershipPlan | null;
   status: MembershipStatus;
+  /** The address on the owner's Velocity account: the only place an activation link may be sent. */
+  ownerEmail: string | null;
   /** True while the owner has not yet set a password: they still need the activation link. */
   activationPending: boolean;
   /** The owner's first-sign-in link while activationPending and the link is live; null otherwise. */
@@ -123,6 +128,7 @@ async function siteLink(db: Db, externalId: string) {
 /** What Velocity holds for a link, as the site reads it. A plan that cannot be read is said as null, never guessed. */
 async function viewOf(db: Db, link: { externalId: string; workspaceId: number; userId: number; status: string }): Promise<MembershipView> {
   const [ws] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, link.workspaceId)).limit(1);
+  const [owner] = await db.select({ email: users.email }).from(users).where(eq(users.id, link.userId)).limit(1);
   const [member] = await db
     .select({ inviteToken: workspaceMembers.inviteToken, inviteExpiresAt: workspaceMembers.inviteExpiresAt })
     .from(workspaceMembers)
@@ -142,6 +148,7 @@ async function viewOf(db: Db, link: { externalId: string; workspaceId: number; u
     workspaceName: ws?.name ?? "",
     plan,
     status: link.status === "ended" ? "ended" : "active",
+    ownerEmail: owner?.email ?? null,
     activationPending: !!token,
     activationUrl: live && token ? activationUrlFor(token) : null,
     signInUrl: appUrl("/"),
@@ -155,11 +162,71 @@ async function viewOf(db: Db, link: { externalId: string; workspaceId: number; u
  */
 async function accountFor(db: Db, email: string) {
   const rows = await db
-    .select({ id: users.id, passwordHash: users.passwordHash, loginMethod: users.loginMethod, name: users.name })
+    .select({
+      id: users.id, passwordHash: users.passwordHash, loginMethod: users.loginMethod, name: users.name,
+      emailVerifiedAt: users.emailVerifiedAt, emailVerifyTokenHash: users.emailVerifyTokenHash,
+    })
     .from(users)
     .where(eq(users.email, email));
   rows.sort((a, b) => a.id - b.id);
   return rows.find((u) => !isPlaceholder(u)) ?? rows[0] ?? null;
+}
+
+/** The account that will own a membership's workspace: the address's own, else a placeholder made for it. */
+async function ownerAccount(db: Db, email: string, name: string | null) {
+  const found = await accountFor(db, email);
+  if (found) return { account: found, isNew: false };
+  try {
+    const r = await db.insert(users).values({
+      openId: `invite:${email}`,
+      name: name ?? email.split("@")[0],
+      email,
+      loginMethod: "invite",
+    });
+    return { account: { id: insertIdOf(r), passwordHash: null, loginMethod: "invite", name, emailVerifiedAt: null, emailVerifyTokenHash: null }, isNew: true };
+  } catch (e) {
+    // Two sign-ups for one new address at once: the other made the row.
+    const other = await accountFor(db, email);
+    if (!other) throw e;
+    return { account: other, isNew: true };
+  }
+}
+
+/**
+ * Whether this owner must open a link emailed to their address before the
+ * workspace is theirs: someone who has never signed in, and someone who
+ * registered the address but never confirmed it. Anyone can register an
+ * address that is not theirs, so a paid workspace is not given to an
+ * unconfirmed account until the link sent to the address has been opened.
+ */
+function mustActivate(u: { passwordHash: string | null; loginMethod: string | null; emailVerifiedAt: Date | null; emailVerifyTokenHash: string | null }): boolean {
+  return isPlaceholder(u) || isEmailVerificationPending(u);
+}
+
+/** A lapsed invitation elsewhere marked this placeholder expired; it has a live link again. */
+async function markInvited(db: Db, userId: number): Promise<void> {
+  await db.update(users).set({ loginMethod: "invite" }).where(and(eq(users.id, userId), eq(users.loginMethod, "expired_invite")));
+}
+
+/**
+ * Remove a placeholder nothing points at any more. Left behind, it would
+ * refuse the person who really has that address when they register ("You've
+ * been invited"), with no invitation to open. One statement, so a row that
+ * gained a password, a membership or a sale in the meantime is kept.
+ */
+async function dropUnusedPlaceholder(db: Db, userId: number): Promise<void> {
+  try {
+    await db.delete(users).where(and(
+      eq(users.id, userId),
+      isNull(users.passwordHash),
+      inArray(users.loginMethod, PENDING_METHODS),
+      like(users.openId, "invite:%"),
+      notExists(db.select({ one: sql`1` }).from(workspaceMembers).where(eq(workspaceMembers.userId, userId))),
+      notExists(db.select({ one: sql`1` }).from(membershipLinks).where(eq(membershipLinks.userId, userId))),
+    ));
+  } catch (e) {
+    console.error(`[membership] could not remove unused placeholder ${userId}:`, e instanceof Error ? e.message : e);
+  }
 }
 
 /** Take the link row for this membership. True when this call made it; false when it was there already. */
@@ -235,23 +302,7 @@ export async function provisionMembership(input: ProvisionInput): Promise<Provis
 
   // The owner: their own account when the address has one, else a placeholder
   // that their activation link turns into an account (team.invite's shape).
-  let account = await accountFor(db, input.email);
-  const isNewAccount = !account;
-  if (!account) {
-    try {
-      const r = await db.insert(users).values({
-        openId: `invite:${input.email}`,
-        name: input.name ?? input.email.split("@")[0],
-        email: input.email,
-        loginMethod: "invite",
-      });
-      account = { id: insertIdOf(r), passwordHash: null, loginMethod: "invite", name: input.name };
-    } catch (e) {
-      // Two sign-ups for one new address at once: the other made the row.
-      account = await accountFor(db, input.email);
-      if (!account) throw e;
-    }
-  }
+  const { account, isNew: isNewAccount } = await ownerAccount(db, input.email, input.name);
   const userId = account.id;
 
   if (!(await claimLink(db, SITE_SOURCE, input.externalId, userId, input.email))) {
@@ -260,7 +311,7 @@ export async function provisionMembership(input: ProvisionInput): Promise<Provis
     return { ...(await viewOf(db, other)), created: false, account: "existing" };
   }
 
-  const pending = isPlaceholder(account);
+  const pending = mustActivate(account);
   const invite = pending ? newInvite() : null;
   let workspace: { id: number; name: string };
   try {
@@ -272,10 +323,7 @@ export async function provisionMembership(input: ProvisionInput): Promise<Provis
   } catch {
     throw new MembershipError(500, "failed", "The workspace could not be made. Nothing was left open; send the sign-up again.");
   }
-  // A lapsed invitation elsewhere left this placeholder marked expired; it has a live link again.
-  if (pending && account.loginMethod === "expired_invite") {
-    await db.update(users).set({ loginMethod: "invite" }).where(eq(users.id, userId));
-  }
+  if (pending) await markInvited(db, userId);
 
   await recordAudit({
     workspaceId: workspace.id,
@@ -292,6 +340,7 @@ export async function provisionMembership(input: ProvisionInput): Promise<Provis
     workspaceName: workspace.name,
     plan: input.plan,
     status: "active",
+    ownerEmail: input.email,
     activationPending: pending,
     activationUrl: invite ? activationUrlFor(invite.token) : null,
     signInUrl: appUrl("/"),
@@ -382,10 +431,86 @@ export async function reissueActivation(externalId: string): Promise<MembershipV
       eq(workspaceMembers.userId, link.userId),
       isNotNull(workspaceMembers.inviteToken),
     ));
-  if (affectedRowsOf(res) > 0) {
-    await db.update(users).set({ loginMethod: "invite" }).where(and(eq(users.id, link.userId), eq(users.loginMethod, "expired_invite")));
-  }
+  if (affectedRowsOf(res) > 0) await markInvited(db, link.userId);
   return viewOf(db, link);
+}
+
+/**
+ * The owner's address was typed wrong at the sale (owner, 2026-12-14: "yes,
+ * build the email address correction"). Until they have signed in, the
+ * workspace moves to the account of the right address, as if the sale had
+ * carried it: a new address gets a fresh first-sign-in link, and one with
+ * a Velocity account gets the workspace at once.
+ *
+ * WHAT MAKES IT SAFE
+ *   · Only while the owner's link is unused. Once they are in, the address is
+ *     theirs, and they change it in their own profile.
+ *   · It moves the MEMBERSHIP, never an account's address. Rewriting the
+ *     address on the old account would hand whatever else waits there (an
+ *     invitation to another workspace) to the new address.
+ *   · The old link stops working in the same write: whoever holds the
+ *     mistyped address may have received it.
+ *   · The workspace, its link row and its owner change together or not at all.
+ *
+ * Sent again for the address it already has, it changes nothing and answers
+ * with what is there (`changed: false`), so a lost answer can be asked for
+ * again.
+ */
+export async function correctOwnerAddress(input: AddressInput): Promise<MembershipView & { changed: boolean }> {
+  const db = await requireDb();
+  const link = await siteLink(db, input.externalId);
+  const [old] = await db.select({ email: users.email, name: users.name }).from(users).where(eq(users.id, link.userId)).limit(1);
+  const oldEmail = (old?.email ?? link.email).toLowerCase();
+  if (oldEmail === input.email) return { ...(await viewOf(db, link)), changed: false };
+
+  const [member] = await db
+    .select({ id: workspaceMembers.id, inviteToken: workspaceMembers.inviteToken })
+    .from(workspaceMembers)
+    .where(and(eq(workspaceMembers.workspaceId, link.workspaceId), eq(workspaceMembers.userId, link.userId)))
+    .limit(1);
+  // 422, not 409: a 409 here means "busy, send it again", and this never will work.
+  if (!member?.inviteToken) {
+    throw new MembershipError(422, "already_activated", "The owner has already signed in to this workspace, so its address can't be corrected here. They change it in Velocity, in their profile.");
+  }
+
+  // A name the sale did not carry was taken from the old address: take it from the new one instead.
+  const name = old?.name && old.name !== oldEmail.split("@")[0] ? old.name : null;
+  const { account, isNew } = await ownerAccount(db, input.email, name);
+  const pending = mustActivate(account);
+  const invite = pending ? newInvite() : null;
+  try {
+    const [already] = await db
+      .select({ id: workspaceMembers.id })
+      .from(workspaceMembers)
+      .where(and(eq(workspaceMembers.workspaceId, link.workspaceId), eq(workspaceMembers.userId, account.id)))
+      .limit(1);
+    if (already) throw new MembershipError(422, "already_member", "That address already belongs to someone in this workspace.");
+    await db.transaction(async (tx) => {
+      // The claim: lost when the owner signed in, or another correction landed, since the read above.
+      const won = await claimRow(tx.update(workspaceMembers)
+        .set({ userId: account.id, inviteToken: invite?.token ?? null, inviteExpiresAt: invite?.expiresAt ?? null })
+        .where(and(eq(workspaceMembers.id, member.id), eq(workspaceMembers.userId, link.userId), isNotNull(workspaceMembers.inviteToken))));
+      if (!won) throw new MembershipError(409, "in_progress", "This membership is being changed right now. Try again in a few seconds.");
+      await tx.update(membershipLinks).set({ userId: account.id, email: input.email }).where(eq(membershipLinks.id, link.id));
+      await tx.update(workspaces).set({ ownerUserId: account.id }).where(and(eq(workspaces.id, link.workspaceId), eq(workspaces.ownerUserId, link.userId)));
+    });
+  } catch (e) {
+    if (isNew) await dropUnusedPlaceholder(db, account.id);
+    throw e;
+  }
+  if (pending) await markInvited(db, account.id);
+  await dropUnusedPlaceholder(db, link.userId);
+
+  await recordAudit({
+    workspaceId: link.workspaceId,
+    actorUserId: null,
+    action: "update",
+    entityType: "workspace_member",
+    entityId: member.id,
+    before: { ownerEmail: oldEmail },
+    after: { via: "membership_site", externalId: input.externalId, ownerEmail: input.email, ownerUserId: account.id },
+  });
+  return { ...(await viewOf(db, { ...link, userId: account.id })), changed: true };
 }
 
 /** True when this workspace's membership is over, so only a renewal (or the platform owner) restores it. */

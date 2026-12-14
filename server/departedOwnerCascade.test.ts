@@ -635,6 +635,11 @@ describe("no unattended path reads workspaces.ownerUserId raw any more", () => {
     // none, the platform's sender is a workspace a platform owner OWNS, so
     // the raw column is the question. Nothing is addressed to the owner.
     ["server/services/accountEmailVerification.ts", "verificationSenderWorkspace picks the sender of a sign-up link; it addresses nothing to the owner"],
+    // 2026-12-14: correcting an address typed wrong at a membership's sale
+    // moves the workspace to the right account, and takes the ownership with
+    // it only while the column still names the account it is moving from. The
+    // raw column is the question; nothing is addressed to the owner.
+    ["server/services/membership.ts", "correctOwnerAddress rewrites the column, only where it still names the mistyped account; it addresses nothing to the owner"],
   ]);
 
   it("every raw read is either gone or allowlisted with a reason", () => {

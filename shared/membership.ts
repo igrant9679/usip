@@ -70,6 +70,8 @@ export type UpdateInput = {
   status: MembershipStatus | null;
 };
 
+export type AddressInput = { externalId: string; email: string };
+
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -91,18 +93,24 @@ export function parseExternalId(v: unknown): Parsed<string> {
 
 const PLAN_LIST = MEMBERSHIP_PLANS.join(", ");
 
+function parseEmail(v: unknown): Parsed<string> {
+  const email = str(v)?.toLowerCase() ?? null;
+  if (!email || email.length > 320 || !EMAIL_RE.test(email)) return { ok: false, error: "email is required and must be an email address." };
+  return { ok: true, value: email };
+}
+
 export function parseProvision(body: unknown): Parsed<ProvisionInput> {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const id = parseExternalId(b.externalId);
   if (!id.ok) return id;
-  const email = str(b.email)?.toLowerCase() ?? null;
-  if (!email || email.length > 320 || !EMAIL_RE.test(email)) return { ok: false, error: "email is required and must be an email address." };
+  const email = parseEmail(b.email);
+  if (!email.ok) return email;
   if (!isMembershipPlan(b.plan)) return { ok: false, error: `plan must be one of: ${PLAN_LIST}.` };
   const name = str(b.name)?.slice(0, 200) ?? null;
   const workspaceName = str(b.workspaceName);
   if (workspaceName && workspaceName.length > WORKSPACE_NAME_MAX) return { ok: false, error: `workspaceName is longer than ${WORKSPACE_NAME_MAX} characters.` };
   if (workspaceName && workspaceName.length < 2) return { ok: false, error: "workspaceName must be at least 2 characters." };
-  return { ok: true, value: { externalId: id.value, email, name, workspaceName, plan: b.plan } };
+  return { ok: true, value: { externalId: id.value, email: email.value, name, workspaceName, plan: b.plan } };
 }
 
 export function parseUpdate(body: unknown): Parsed<UpdateInput> {
@@ -118,6 +126,16 @@ export function parseUpdate(body: unknown): Parsed<UpdateInput> {
     ok: true,
     value: { externalId: id.value, plan: hasPlan ? (b.plan as MembershipPlan) : null, status: hasStatus ? (b.status as MembershipStatus) : null },
   };
+}
+
+/** A correction of the owner's address: which membership, and the right address. */
+export function parseAddress(body: unknown): Parsed<AddressInput> {
+  const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const id = parseExternalId(b.externalId);
+  if (!id.ok) return id;
+  const email = parseEmail(b.email);
+  if (!email.ok) return email;
+  return { ok: true, value: { externalId: id.value, email: email.value } };
 }
 
 /** What a new workspace is called when the site sends no name: the person's first name, or their address. */
