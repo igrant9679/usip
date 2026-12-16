@@ -13,19 +13,33 @@
  * of them right is the shape this repo keeps producing, so this is a helper
  * rather than a third copy.
  *
- * ⚠️ FAIL-OPEN when SCHEDULED_TASK_SECRET is unset. That is deliberate and
- * carried over unchanged from the icp-regen original: the external scheduler is
- * the ONLY trigger for two of the three endpoints (only ICP regen also runs on
- * an internal timer), so demanding a secret nobody has configured yet would
- * silently stop the client follow-up mail rather than protect it. An unset
- * secret is reported at boot by `_core/secretHealth.ts`, which exists for
- * exactly this class of "degrades quietly instead of failing".
+ * CLOSED whether or not SCHEDULED_TASK_SECRET is set (2026-12-16). It used to
+ * FAIL OPEN when the variable was unset, because an external scheduler (Manus)
+ * was the only trigger for two of the three endpoints and demanding a secret
+ * nobody had configured would have stopped the client follow-up mail. That
+ * scheduler is gone: the app now calls all three on its own clock
+ * (`_core/index.ts`, through `callOwnScheduledRoute` below). Production never
+ * set the variable, so for months the gate let everyone through.
+ *
+ * With no variable set, the secret is a random value made once per process.
+ * The app's own calls carry it, and nothing outside the process can know it.
+ * A value set on the host replaces it, for an external scheduler that still
+ * wants to call in. A random value rather than "trust 127.0.0.1": behind
+ * Railway's proxy the caller's address is whatever the proxy says it is.
  */
-import { timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
 
-/** Header the external scheduler presents. */
+/** Header a scheduled call presents. */
 export const SCHEDULED_SECRET_HEADER = "x-scheduled-secret";
+
+/** Made once per process; never logged, never sent anywhere but 127.0.0.1. */
+const PROCESS_SECRET = randomBytes(32).toString("hex");
+
+/** The value a scheduled call must present: the host's setting, else this process's own. */
+export function scheduledSecret(env: NodeJS.ProcessEnv = process.env): string {
+  return env.SCHEDULED_TASK_SECRET || PROCESS_SECRET;
+}
 
 /**
  * Constant-time compare. A length mismatch short-circuits — timingSafeEqual
@@ -39,11 +53,6 @@ function secretMatches(provided: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-/** True when the deployment has configured a secret at all. */
-export function scheduledSecretConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
-  return Boolean(env.SCHEDULED_TASK_SECRET);
-}
-
 /**
  * Returns true when the caller may proceed.
  *
@@ -52,15 +61,26 @@ export function scheduledSecretConfigured(env: NodeJS.ProcessEnv = process.env):
  * that runs after the work is not a check.
  */
 export function requireScheduledSecret(req: Request, res: Response, routeName: string): boolean {
-  const expected = process.env.SCHEDULED_TASK_SECRET;
-  if (!expected) return true; // see the fail-open note in the header
-
   const raw = req.headers[SCHEDULED_SECRET_HEADER];
   const provided = String((Array.isArray(raw) ? raw[0] : raw) ?? "");
-  if (!secretMatches(provided, expected)) {
+  if (!secretMatches(provided, scheduledSecret())) {
     console.warn(`[ScheduledTask] rejected a call to ${routeName} with a missing/incorrect secret`);
     res.status(401).json({ ok: false, error: "Unauthorized" });
     return false;
   }
   return true;
+}
+
+/**
+ * The app calling one of its own scheduled endpoints, with the secret this
+ * process will accept. The only caller is the scheduler in `_core/index.ts`;
+ * it goes through the endpoint rather than the function behind it so the gate
+ * and the rate limit stay the single way in.
+ */
+export function callOwnScheduledRoute(port: number, route: string): Promise<globalThis.Response> {
+  return fetch(`http://127.0.0.1:${port}/api/scheduled/${route}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", [SCHEDULED_SECRET_HEADER]: scheduledSecret() },
+    body: "{}",
+  });
 }

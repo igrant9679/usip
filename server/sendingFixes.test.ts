@@ -340,7 +340,8 @@ describe("13: a client is reminded before their proposal expires", () => {
     registerEmailTrackingRoutes({ get: () => {}, post: (p: string, ...fns: any[]) => { routes[p] = fns[fns.length - 1]; }, use: () => {} } as any);
     let body: any;
     const res: any = { json: (b: any) => { body = b; return res; }, status: () => res };
-    const headers: Record<string, string> = process.env.SCHEDULED_TASK_SECRET ? { "x-scheduled-secret": process.env.SCHEDULED_TASK_SECRET } : {};
+    // The secret the app's own scheduler sends (scheduledTaskAuth.ts).
+    const headers: Record<string, string> = { "x-scheduled-secret": (await import("./scheduledTaskAuth")).scheduledSecret() };
     await routes["/api/scheduled/proposal-followup"]({ headers, get: (k: string) => headers[k.toLowerCase()] }, res);
     return body;
   }

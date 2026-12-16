@@ -962,7 +962,9 @@ export function registerEmailTrackingRoutes(app: Express) {
 
   /* -----------------------------------------------------------------
      POST /api/scheduled/rejection-digest
-     Called by the Manus scheduled task agent weekly (Monday 9am).
+     Called by the app's own hourly tick (_core/index.ts), which acts only on
+     Mondays between 09:00 and 10:00 UTC. (The Manus scheduler that used to
+     call it is gone.)
      For every active campaign across all workspaces, builds a CSV of
      prospects rejected in the past 7 days and sends an in-app
      notification to the campaign owner (or workspace owner as fallback).
