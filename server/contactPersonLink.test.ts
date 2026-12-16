@@ -115,10 +115,12 @@ describe("upsertPersonForContact fast path", () => {
 
   it("the fold-in never writes prospects.linkedContactId — Saved must mean a deliberate save", () => {
     /**
-     * People's Saved/Net-new split keys on linkedContactId. The first drain
+     * People's Saved/Net-new split keyed on linkedContactId. The first drain
      * completed the pair bidirectionally and flipped 900 fresh imports to
-     * "Saved"; owner call: fold-in is one-directional, promotion alone
-     * writes the prospect-side link (and 0161 repaired the flipped rows).
+     * "Saved"; owner call: fold-in is one-directional, and only a save or a
+     * conversion writes the prospect-side link. (0161 was meant to repair the
+     * flipped rows and never ran: it named the wrong column. It is retired —
+     * see below.)
      */
     const src = read("server/services/personLink.ts");
     const section = src.slice(src.indexOf("CRM contacts → People"));
@@ -127,10 +129,25 @@ describe("upsertPersonForContact fast path", () => {
     // OTHER end instead: promotion reuses a person-linked contact.
     const promo = read("server/services/prospectPromotion.ts");
     expect(promo).toContain("eq(contacts.personProspectId, prospectId)");
-    // And the repair migration exists with the email-less signature.
-    const mig = read("server/_core/rawMigrations.ts");
-    expect(mig).toContain("0161_unlink_foldin_saved_status.sql");
-    expect(mig).toContain("c.`person_prospect_id` = p.`id`");
+  });
+
+  /**
+   * 0161's rule ("both sides have no email, so the fold-in made it") stopped
+   * being true: lead conversion writes the same link with no email check, and
+   * a saved person's email can be blanked later. Run now, it could undo real
+   * links. It stays in the list with no statements so the runner records it
+   * once and stops failing at boot — and must not quietly get its UPDATE back.
+   */
+  it("0161 is retired: recorded once, changes nothing", async () => {
+    const { MIGRATIONS } = await import("./_core/rawMigrations");
+    const m = MIGRATIONS.filter((x) => x.name === "0161_unlink_foldin_saved_status.sql");
+    expect(m).toHaveLength(1);
+    expect(m[0].statements).toEqual([]);
+    for (const x of MIGRATIONS) {
+      for (const st of x.statements) {
+        expect(st, x.name).not.toMatch(/SET\s+p\.`?(linkedContactId|linked_contact_id)`?\s*=\s*NULL/i);
+      }
+    }
   });
 });
 
