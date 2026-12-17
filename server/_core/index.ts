@@ -67,6 +67,7 @@ import { runWarmupEngine } from "../services/warmupEngine";
 import { runReportScheduler } from "../services/reportScheduler";
 import { runDashboardReportSchedules } from "../services/dashboardReportScheduler";
 import { registerEmailTrackingRoutes } from "../emailTracking";
+import { callOwnScheduledRoute } from "../scheduledTaskAuth";
 import { registerMcpRoutes } from "../mcp/server";
 import { startInboundReplyPoller } from "../inboundReplyPoller";
 import { expireInvitations, sendExpiryWarningEmails } from "../inviteExpiry";
@@ -424,13 +425,12 @@ async function startServer() {
    * endpoints for an external scheduler that no longer calls them, so the
    * proposal follow-up sweep and the weekly rejection digest simply never
    * ran (audit 2026-09-20). Invoked through our OWN endpoint so the secret
-   * gate and rate limiting stay the single entry point, and an external
-   * scheduler can still take over by POSTing the same routes.
+   * gate and rate limiting stay the single entry point. The call carries the
+   * secret this process accepts (its own random one unless the host sets
+   * SCHEDULED_TASK_SECRET), so an outside caller is refused either way.
    */
   const callScheduledRoute = async (route: string) => {
-    const headers: Record<string, string> = { "content-type": "application/json" };
-    if (process.env.SCHEDULED_TASK_SECRET) headers["x-scheduled-secret"] = process.env.SCHEDULED_TASK_SECRET;
-    const res = await fetch(`http://127.0.0.1:${port}/api/scheduled/${route}`, { method: "POST", headers, body: "{}" });
+    const res = await callOwnScheduledRoute(port, route);
     if (!res.ok) console.error(`[Scheduled:${route}] HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
   };
   // Proposal follow-up sweep is self-deduping (it checks for a live task per

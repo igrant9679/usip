@@ -19,9 +19,17 @@
  * These tests are per-endpoint, discover the endpoints rather than listing
  * them, and assert a floor so a scan that finds nothing fails loudly.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, sep } from "node:path";
+import type { AddressInfo } from "node:net";
+
+/** Counts the times a handler got past its gate to the database. */
+const reachedDb = vi.hoisted(() => ({ n: 0 }));
+vi.mock("./db", async (a) => ({
+  ...(await a<typeof import("./db")>()),
+  getDb: async () => { reachedDb.n++; return null; },
+}));
 
 const ROOT = join(__dirname, "..");
 
@@ -228,12 +236,43 @@ describe("requireScheduledSecret behaviour", () => {
     }
   };
 
-  it("lets the caller through when no secret is configured (documented fail-open)", async () => {
+  /**
+   * This used to be the documented fail-open: no variable, no check. The
+   * variable was never set in production, so the endpoints answered anyone
+   * (found 2026-12-14 in the boot log). Unset now means "this process's own
+   * random secret", which no outside caller can know.
+   */
+  it("refuses a caller with no header, or a guessed one, when no secret is configured", async () => {
     const { requireScheduledSecret } = await import("./scheduledTaskAuth");
     await withSecret(undefined, () => {
+      for (const headers of [{}, { "x-scheduled-secret": "" }, { "x-scheduled-secret": "undefined" }, { "x-scheduled-secret": "s3cret" }]) {
+        const res = fakeRes();
+        expect(requireScheduledSecret(req(headers), res as never, "t"), JSON.stringify(headers)).toBe(false);
+        expect(res.code, JSON.stringify(headers)).toBe(401);
+      }
+    });
+  });
+
+  it("accepts this process's own secret when none is configured", async () => {
+    const { requireScheduledSecret, scheduledSecret } = await import("./scheduledTaskAuth");
+    await withSecret(undefined, () => {
+      const own = scheduledSecret();
+      expect(own.length).toBeGreaterThanOrEqual(64); // 32 random bytes, hex
       const res = fakeRes();
-      expect(requireScheduledSecret(req({}), res as never, "t")).toBe(true);
+      expect(requireScheduledSecret(req({ "x-scheduled-secret": own }), res as never, "t")).toBe(true);
       expect(res.code).toBe(0);
+    });
+  });
+
+  it("a configured secret replaces the process's own, which then stops working", async () => {
+    const { requireScheduledSecret, scheduledSecret } = await import("./scheduledTaskAuth");
+    let own = "";
+    await withSecret(undefined, () => { own = scheduledSecret(); });
+    await withSecret("s3cret", () => {
+      expect(scheduledSecret()).toBe("s3cret");
+      const res = fakeRes();
+      expect(requireScheduledSecret(req({ "x-scheduled-secret": own }), res as never, "t")).toBe(false);
+      expect(res.code).toBe(401);
     });
   });
 
@@ -278,21 +317,117 @@ describe("requireScheduledSecret behaviour", () => {
   });
 });
 
-describe("an unset secret is reported at boot", () => {
-  it("secretHealth warns when SCHEDULED_TASK_SECRET is missing", async () => {
-    const { findSecretWarnings } = await import("./_core/secretHealth");
-    const warnings = findSecretWarnings({ JWT_SECRET: "x", ENCRYPTION_KEY: "y" } as NodeJS.ProcessEnv);
-    expect(warnings.map((w) => w.env)).toContain("SCHEDULED_TASK_SECRET");
-  });
+/**
+ * The three REAL handlers, driven the way Express drives them. The gate tests
+ * above would pass just as well if an endpoint stopped calling the gate, or
+ * called it after its first query; these would not.
+ */
+describe("the real endpoints refuse an outside caller before any database work", () => {
+  const routes = async () => {
+    const { registerEmailTrackingRoutes } = await import("./emailTracking");
+    const found: Record<string, (req: unknown, res: unknown) => Promise<unknown>> = {};
+    registerEmailTrackingRoutes({
+      get: () => {},
+      use: () => {},
+      post: (p: string, ...fns: Array<(req: unknown, res: unknown) => Promise<unknown>>) => { found[p] = fns[fns.length - 1]; },
+    } as never);
+    return Object.entries(found).filter(([p]) => p.startsWith("/api/scheduled/"));
+  };
+  const fakeRes = () => {
+    const r = { code: 200, status(c: number) { r.code = c; return r; }, json() { return r; } };
+    return r;
+  };
 
-  it("and stays quiet when it is set", async () => {
+  it.each([["with no secret configured", undefined], ["with a secret configured", "s3cret"]] as const)(
+    "every scheduled route answers 401 to a bare POST %s",
+    async (_label, value) => {
+      const prev = process.env.SCHEDULED_TASK_SECRET;
+      if (value === undefined) delete process.env.SCHEDULED_TASK_SECRET;
+      else process.env.SCHEDULED_TASK_SECRET = value;
+      try {
+        const scheduled = await routes();
+        expect(scheduled.map(([p]) => p).sort()).toEqual([
+          "/api/scheduled/icp-regen",
+          "/api/scheduled/proposal-followup",
+          "/api/scheduled/rejection-digest",
+        ]);
+        for (const [path, handler] of scheduled) {
+          reachedDb.n = 0;
+          const res = fakeRes();
+          await handler({ headers: {}, get: () => undefined }, res);
+          expect(res.code, path).toBe(401);
+          expect(reachedDb.n, `${path} reached the database before refusing`).toBe(0);
+        }
+      } finally {
+        if (prev === undefined) delete process.env.SCHEDULED_TASK_SECRET;
+        else process.env.SCHEDULED_TASK_SECRET = prev;
+      }
+    },
+  );
+
+  it("and lets the app's own call through, to the database", async () => {
+    const { scheduledSecret } = await import("./scheduledTaskAuth");
+    const [[path, handler]] = (await routes()).filter(([p]) => p.endsWith("/proposal-followup"));
+    reachedDb.n = 0;
+    const res = fakeRes();
+    const headers = { "x-scheduled-secret": scheduledSecret() };
+    await handler({ headers, get: (k: string) => (headers as Record<string, string>)[k.toLowerCase()] }, res);
+    expect(reachedDb.n, path).toBe(1);
+    expect(res.code, path).toBe(503); // the stub has no database, which is the point
+  });
+});
+
+/**
+ * Over a real socket: the helper the scheduler in `_core/index.ts` uses gets
+ * through the gate, a plain POST from anyone else does not.
+ */
+describe("the app's own scheduled calls, over HTTP", () => {
+  it.each([["with no secret configured", undefined], ["with a secret configured", "s3cret"]] as const)(
+    "callOwnScheduledRoute gets through and an outside POST is refused, %s",
+    async (_label, value) => {
+      const prev = process.env.SCHEDULED_TASK_SECRET;
+      if (value === undefined) delete process.env.SCHEDULED_TASK_SECRET;
+      else process.env.SCHEDULED_TASK_SECRET = value;
+      const express = (await import("express")).default;
+      const { requireScheduledSecret, callOwnScheduledRoute } = await import("./scheduledTaskAuth");
+      const app = express();
+      let ran = 0;
+      app.post("/api/scheduled/probe", (req, res) => {
+        if (!requireScheduledSecret(req, res, "probe")) return;
+        ran++;
+        res.json({ ok: true });
+      });
+      const server = app.listen(0, "127.0.0.1");
+      await new Promise((r) => server.once("listening", r));
+      try {
+        const port = (server.address() as AddressInfo).port;
+        const own = await callOwnScheduledRoute(port, "probe");
+        expect(own.status).toBe(200);
+        const outside = await fetch(`http://127.0.0.1:${port}/api/scheduled/probe`, { method: "POST", body: "{}" });
+        expect(outside.status).toBe(401);
+        expect(ran).toBe(1);
+      } finally {
+        await new Promise((r) => server.close(r));
+        if (prev === undefined) delete process.env.SCHEDULED_TASK_SECRET;
+        else process.env.SCHEDULED_TASK_SECRET = prev;
+      }
+    },
+  );
+
+  it("is what the scheduler in _core/index.ts calls", () => {
+    const src = stripComments(readFileSync(join(ROOT, "server/_core/index.ts"), "utf8"));
+    expect(src).toContain("callOwnScheduledRoute(port, route)");
+    // The old inline call sent no header at all when the variable was unset.
+    expect(src).not.toMatch(/fetch\(`http:\/\/127\.0\.0\.1:\$\{port\}\/api\/scheduled/);
+  });
+});
+
+describe("an unset secret is no longer a boot warning", () => {
+  it("secretHealth says nothing about SCHEDULED_TASK_SECRET, set or not", async () => {
     const { findSecretWarnings } = await import("./_core/secretHealth");
-    const warnings = findSecretWarnings({
-      JWT_SECRET: "x",
-      ENCRYPTION_KEY: "y",
-      SCHEDULED_TASK_SECRET: "z",
-    } as NodeJS.ProcessEnv);
-    expect(warnings.map((w) => w.env)).not.toContain("SCHEDULED_TASK_SECRET");
+    for (const env of [{ JWT_SECRET: "x", ENCRYPTION_KEY: "y" }, { JWT_SECRET: "x", ENCRYPTION_KEY: "y", SCHEDULED_TASK_SECRET: "z" }]) {
+      expect(findSecretWarnings(env as NodeJS.ProcessEnv).map((w) => w.env)).not.toContain("SCHEDULED_TASK_SECRET");
+    }
   });
 });
 
