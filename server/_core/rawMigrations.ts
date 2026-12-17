@@ -45,7 +45,8 @@ const TOTAL_TIMEOUT_MS = 180_000; // 3 minutes
 // Embedded SQL migrations (in application order)
 // ---------------------------------------------------------------------------
 
-const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
+/** Exported for server/rawMigrationColumns.test.ts, which checks every column they name. */
+export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
   // ── 0048: Clodura prospect tables ─────────────────────────────────────────
   {
     name: "0048_clodura_prospects.sql",
@@ -3447,21 +3448,26 @@ const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
     ],
   },
 
-  // ── 0161: fold-in pairs must not read as "Saved" on People ────────────────
-  // The People tab's Saved/Net-new split keys on prospects.linkedContactId,
-  // and af54ddc's fold-in completed the pair bidirectionally — flipping
-  // freshly folded contacts to "Saved". Owner call: Saved means a DELIBERATE
-  // save (promotion), so the fold-in is now one-directional and this repairs
-  // any pairs the first drain created. The email-less signature is the
-  // distinguisher: promotion REQUIRES a promotable (verified) email, so a
-  // pair where BOTH sides lack one can only have come from the fold-in.
+  // ── 0161: fold-in pairs must not read as "Saved" on People — RETIRED ──────
+  // Written 2026-08-12 to undo af54ddc's two-way fold-in links (about 900
+  // imported people shown as "Saved"), keyed on both sides having no email.
+  // It NEVER RAN: it named `linkedContactId`, and on `prospects` the column is
+  // `linked_contact_id`, so MySQL refused it (1054) at every boot from August
+  // to December — on every database, which is why it can be changed here.
+  //
+  // Retired 2026-12-16 rather than corrected, because its signature no longer
+  // picks out fold-in pairs only: lead conversion writes the same link with no
+  // email check (routers/crm.ts, the convert writeback), and a promoted
+  // person whose email is later blanked matches too. Run today it could undo
+  // real links, with no way to count them first. The page it protected has
+  // also changed: "Saved" lists everyone since 2026-12-06, and the old split
+  // is the Lead/contact / Not yet tiles. Any fold-in links still left show
+  // under Lead/contact; repairing them needs the rows looked at, not a rule.
+  // No statements: the runner records it once and the boot error stops.
+  // rawMigrationColumns.test.ts now catches a misnamed column before it ships.
   {
     name: "0161_unlink_foldin_saved_status.sql",
-    statements: [
-      "UPDATE `prospects` p JOIN `contacts` c ON p.`linkedContactId` = c.`id` AND c.`person_prospect_id` = p.`id` " +
-      "SET p.`linkedContactId` = NULL " +
-      "WHERE (p.`email` IS NULL OR p.`email` = '') AND (c.`email` IS NULL OR c.`email` = '')",
-    ],
+    statements: [],
   },
 
   // ── 0162: SendGrid inbound-reply routing (owner ask 2026-08-13) ───────────
