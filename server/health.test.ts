@@ -184,7 +184,7 @@ describe("the admin-only runtime payload", () => {
   });
 
   it("reports the Node this process is actually running, unprefixed", () => {
-    // "v22.14.0" would never compare equal to the pin in railway.toml /
+    // "v22.14.0" would never compare equal to the pin in the Dockerfile /
     // .node-version, which is the one comparison this field exists for.
     const p = adminRuntimePayload();
     expect(p.node).toBe(process.versions.node);

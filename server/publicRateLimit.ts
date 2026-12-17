@@ -194,11 +194,9 @@ export function runLimiters(limiters: Limiter[], req: Request, res: Response, ne
 /**
  * The `/api/scheduled/*` cron endpoints.
  *
- * `requireScheduledSecret` gates them, but it FAILS OPEN when
- * SCHEDULED_TASK_SECRET is unset — deliberately, because the external
- * scheduler is the only trigger for two of the three. While it is unset this
- * ceiling is the only thing standing between an anonymous caller and a run
- * that mails clients and walks every workspace.
+ * `requireScheduledSecret` gates them (a per-process secret when
+ * SCHEDULED_TASK_SECRET is unset, so an outside caller is always refused).
+ * This ceiling is the second line: it stops anyone hammering the gate.
  *
  * A real scheduler hits these once a day. Ten a minute leaves that untouched.
  */
