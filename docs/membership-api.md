@@ -125,6 +125,7 @@ Answer:
   "workspaceName": "Northwind Sales",
   "plan": "contributor",
   "status": "active",
+  "ownerEmail": "dana@northwind.example",
   "activationPending": true,
   "activationUrl": "https://getvelocityai.app/invite/accept?token=…",
   "signInUrl": "https://getvelocityai.app/"
@@ -132,7 +133,8 @@ Answer:
 ```
 
 - **A new address** (`account: "new"`) gets `activationUrl`: the page where the owner sets their password and lands in the workspace. **Send it by email to that address, and nowhere else** (see "The activation link is a key"). It works for 30 days and can be issued again (`/activation`).
-- **An address that already has a Velocity account** (`account: "existing"`) gets the workspace added to that account at once. `activationUrl` is null; send them to `signInUrl`.
+- **An address that already has a Velocity account** (`account: "existing"`) gets the workspace added to that account at once. `activationUrl` is null; send them to `signInUrl`. One exception: an account whose address was registered but never confirmed answers like a new one, with `activationPending: true` and an `activationUrl` to email. Anyone can register an address that is not theirs, so the workspace waits until the link sent to the address has been opened.
+- **`ownerEmail`** is the address on the owner's Velocity account, in this answer and every one below. It is the only address an `activationUrl` may be sent to.
 - **Safe to send twice.** The same `externalId` again makes nothing and changes nothing: `created` is false and the answer is what is already there, including the unused activation link. A different `plan` on a repeat is ignored; plan changes go through `/update`.
 - **Two at once.** If the same sale arrives twice in the same moment, one makes the workspace and the other gets `409 in_progress`. Send it again a few seconds later and it answers with the workspace.
 
@@ -171,6 +173,7 @@ Send `ended` when the member has actually lost access (the paid period is over, 
   "workspaceName": "Northwind Sales",
   "plan": "contributor",
   "status": "active",
+  "ownerEmail": "dana@northwind.example",
   "activationPending": false,
   "activationUrl": null,
   "signInUrl": "https://getvelocityai.app/",
@@ -188,12 +191,30 @@ Send `ended` when the member has actually lost access (the paid period is over, 
 
 Issues a fresh first-sign-in link for an owner who has not used theirs (it lapsed, or the email was lost). The old link stops working. An owner who has already set a password gets `activationUrl: null`: they sign in, or use "Forgot password" on the sign-in page.
 
+### `POST /api/membership/address`
+
+The owner's address was typed wrong at checkout, so their link went somewhere else. Send the right one.
+
+```json
+{ "externalId": "mp-user-4821", "email": "dana@northwind.example" }
+```
+
+The answer is the same shape as `/status` without `usage`, plus `changed`.
+
+- **It works until the owner has signed in** (while `activationPending` is true). After that it answers `422 already_activated`: the owner changes their own address in Velocity, in their profile.
+- **The old link stops working at once**, and a fresh one comes back in `activationUrl`. Email it to `ownerEmail`, as always.
+- **An address that already has a confirmed Velocity account** gets the workspace at once: `activationPending` is false and `activationUrl` is null.
+- **Safe to send twice.** The address it already has answers `changed: false`, with the link that is still unused.
+- `422 already_member`: that address already belongs to someone in the workspace.
+- Let a member do this only for their own membership, and limit how often: each change makes the site send an email to an address nobody has proven yet.
+
 ## The activation link is a key
 
 Whoever opens `activationUrl` sets the password for the Velocity account on that email address, and Velocity then treats the address as confirmed. MemberPress does not prove at checkout that the buyer owns the address they typed. So:
 
 - Deliver the link only in an email sent to that address (the welcome email). Receiving it is the proof.
 - Do not show it on the thank-you page, the account page, in a redirect or in any response a browser can read. Someone who signed up with another person's address would otherwise take that person's Velocity account before they ever had one.
+- Send it to `ownerEmail` from the same answer, not to the address the member has on the website by then. A member can change their address on the website; the link still opens the account on the old one.
 - Do not log it.
 
 The link still works when other invitations are waiting on the same address (a second membership bought before the first sign-in, or an invitation from a workspace admin). After signing in, the owner accepts those from the app.
@@ -205,7 +226,8 @@ The link still works when other invitations are waiting on the same address (a s
 | 400 | `invalid` | A field is missing or wrong; `error` names it | No: fix the request |
 | 401 | `unsigned`, `bad_signature`, `stale` | Headers missing, the signature does not match, or the clock is off by more than five minutes | No: fix the signing or the server clock |
 | 404 | `not_found` | No workspace was made for this `externalId` | Provision first |
-| 409 | `in_progress` | The same sale is being handled right now | Yes, after a few seconds |
+| 409 | `in_progress` | The same sale, or the same membership's address, is being handled right now | Yes, after a few seconds |
+| 422 | `already_activated`, `already_member` | `/address` only: the owner has signed in already, or the address is someone else's in that workspace | No |
 | 429 | `rate_limited` | More than 120 calls a minute from one address | Yes, after a minute |
 | 500 | `failed` | Velocity could not finish; nothing was left half-made | Yes, with a pause |
 | 503 | `not_configured`, `unavailable` | The secret is not set on Velocity, or its database is down | After it is fixed |
@@ -234,7 +256,8 @@ A small plugin (or additions to the site's own plugin) that listens to MemberPre
 | An ended member pays again | `update` with `status: "active"` (and `plan` if it changed) |
 | The member turns off auto-renew | Nothing yet: they keep access until the period ends |
 | The account page is shown | `status`, to show the plan, the usage and an "Open Velocity" button (`signInUrl`) |
-| "Email me my activation link again" is pressed | `activation`, then email the new link to the member's address |
+| "Email me my activation link again" is pressed | `activation`, then email the new link to `ownerEmail` from the answer |
+| "My address is wrong" is sent, with the right one | `address`, then email the new link to `ownerEmail` from the answer |
 
 A mapping table in the plugin from MemberPress membership (product) id to plan id:
 

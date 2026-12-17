@@ -13,6 +13,8 @@
  *      a half-made workspace is never left open;
  *   4. afterwards: plan changes, an ended membership archives and a renewed
  *      one restores, and only a workspace the site made can be reached;
+ *      an address typed wrong at the sale is corrected until the owner has
+ *      signed in, and the link that went to the wrong one stops working;
  *   5. the app's door: closed unless the owner opens it, one per account,
  *      confirmed addresses only, always on the Trial plan;
  *   6. the wiring: routes mounted, body capped, the screen has the form.
@@ -58,11 +60,11 @@ import { isPublicBodyPath } from "./_core/publicBodyLimit";
 import { claimableInvite } from "./passwordAuth";
 import { checkMembershipSignature, membershipSecretOf, registerMembershipRoutes, signMembershipRequest } from "./membershipApi";
 import {
-  MembershipError, createOwnWorkspace, membershipEnded, membershipState, provisionMembership, reissueActivation, updateMembership,
+  MembershipError, correctOwnerAddress, createOwnWorkspace, membershipEnded, membershipState, provisionMembership, reissueActivation, updateMembership,
 } from "./services/membership";
 import {
   ACTIVATION_LINK_DAYS, MEMBERSHIP_ENDED_RESTORE_MESSAGE, MEMBERSHIP_SECRET_MIN_LENGTH, SELF_SERVE_BLOCK_MESSAGE,
-  defaultWorkspaceName, membershipSigningPayload, membershipSiteUrl, parseExternalId, parseProvision, parseUpdate,
+  defaultWorkspaceName, membershipSigningPayload, membershipSiteUrl, parseAddress, parseExternalId, parseProvision, parseUpdate,
   publicPlans, selfServeBlock, selfServeMode, trialOfferLine, signInOptions, DEFAULT_MEMBERSHIP_SITE_URL,
 } from "@shared/membership";
 import { MEMBERSHIP_PLANS, PLAN_MONTHLY_LIMIT } from "@shared/prospectAllowance";
@@ -188,6 +190,13 @@ describe("the contract", () => {
     expect(parseUpdate({ externalId: "s1", plan: "gold" })).toMatchObject({ ok: false });
   });
 
+  it("a corrected address is a membership and an email address, lowercased as a sale's is", () => {
+    expect(parseAddress({ externalId: 8842, email: " Dana@Right.Example " })).toEqual({ ok: true, value: { externalId: "8842", email: "dana@right.example" } });
+    expect(parseAddress({ email: "a@b.co" })).toMatchObject({ ok: false, error: expect.stringContaining("externalId is required") });
+    expect(parseAddress({ externalId: "s1", email: "dana@right" })).toMatchObject({ ok: false, error: expect.stringContaining("email is required") });
+    expect(parseAddress(null)).toMatchObject({ ok: false });
+  });
+
   it("names a workspace after its owner when the site sends no name", () => {
     expect(defaultWorkspaceName("Dana Reyes", "d@x.co")).toBe("Dana's Workspace");
     expect(defaultWorkspaceName(null, "dana@x.co")).toBe("dana's Workspace");
@@ -298,10 +307,11 @@ describe("the routes", () => {
     return out;
   }
 
-  it("mounts the five routes", () => {
+  it("mounts the six routes", () => {
     expect([...routes.keys()].sort()).toEqual([
       "GET /api/membership/plans",
       "POST /api/membership/activation",
+      "POST /api/membership/address",
       "POST /api/membership/provision",
       "POST /api/membership/status",
       "POST /api/membership/update",
@@ -316,7 +326,7 @@ describe("the routes", () => {
   });
 
   it("does nothing at all on every signed route while no secret is set", async () => {
-    for (const p of ["provision", "update", "status", "activation"]) {
+    for (const p of ["provision", "update", "status", "activation", "address"]) {
       const r = await call("POST", `/api/membership/${p}`, { externalId: "sub-1001", email: "a@b.co", plan: "member", status: "ended" });
       expect(r.status, p).toBe(503);
       expect(r.body.code, p).toBe("not_configured");
@@ -347,6 +357,22 @@ describe("the routes", () => {
     const unknown = await call("POST", "/api/membership/status", { externalId: "sub-9999" });
     expect(unknown.status).toBe(404);
     expect(unknown.body.code).toBe("not_found");
+  });
+
+  it("corrects an address for a signed request only, and says when it is too late in a way that is not a retry", async () => {
+    process.env.MEMBERSHIP_API_SECRET = SECRET;
+    await call("POST", "/api/membership/provision", { externalId: "sub-1001", email: "dana@wrnog.example", name: "Dana", plan: "member" });
+    const fix = { externalId: "sub-1001", email: "dana@right.example" };
+    expect((await call("POST", "/api/membership/address", fix, { sign: false })).status).toBe(401);
+    expect(rows("membership_links")[0].email).toBe("dana@wrnog.example");
+    expect((await call("POST", "/api/membership/address", { externalId: "sub-1001", email: "nope" })).body).toMatchObject({ ok: false, code: "invalid" });
+    const ok = await call("POST", "/api/membership/address", fix);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ ok: true, changed: true, ownerEmail: "dana@right.example", activationPending: true });
+    rows("workspace_members").find((m) => m.workspaceId === ok.body.workspaceId).inviteToken = null;
+    const late = await call("POST", "/api/membership/address", { ...fix, email: "dana@third.example" });
+    expect(late.status).toBe(422);
+    expect(late.body).toMatchObject({ ok: false, code: "already_activated" });
   });
 
   it("is mounted before the tRPC handler and reads a capped body", () => {
@@ -384,6 +410,20 @@ describe("the website's door", () => {
     expect(member.inviteToken ?? null).toBeNull();
     // They can open it straight away.
     expect((await caller(5, null).workspace.list()).map((w: any) => w.id)).toEqual([r.workspaceId]);
+  });
+
+  it("an address someone registered but never confirmed waits on the emailed link: anyone can register an address", async () => {
+    rows("users").push(user(8, "squatted@member.example", { emailVerifiedAt: null, emailVerifyTokenHash: "h".repeat(64) }));
+    const r = await provisionMembership(sale({ email: "squatted@member.example" }));
+    expect(r).toMatchObject({ created: true, account: "existing", activationPending: true, ownerEmail: "squatted@member.example" });
+    expect(r.activationUrl).toContain("/invite/accept?token=");
+    // Whoever holds that account cannot open the workspace by signing in.
+    expect(await caller(8, null).workspace.list()).toEqual([]);
+    // The link, opened by them signed in, makes it theirs.
+    const token = rows("workspace_members").find((m) => m.workspaceId === r.workspaceId).inviteToken;
+    await caller(8, null).team.finaliseAcceptance({ token });
+    expect((await caller(8, null).workspace.list()).map((w: any) => w.id)).toEqual([r.workspaceId]);
+    expect(await membershipState("sub-1001")).toMatchObject({ activationPending: false });
   });
 
   it("makes one workspace for a sale sent twice, and changes nothing the second time", async () => {
@@ -611,6 +651,180 @@ describe("afterwards", () => {
     rows("workspace_members").find((m) => m.workspaceId === made.workspaceId).inviteExpiresAt = new Date(Date.now() - 1000);
     const s = await membershipState("sub-1001");
     expect(s).toMatchObject({ activationPending: true, activationUrl: null });
+  });
+});
+
+describe("an address typed wrong at the sale", () => {
+  const WRONG = "dana@wrnog.example";
+  const RIGHT = "dana@right.example";
+  const byEmail = (email: string) => rows("users").filter((u) => u.email === email);
+  const memberOf = (workspaceId: number) => rows("workspace_members").filter((m) => m.workspaceId === workspaceId);
+  const fix = (email = RIGHT) => correctOwnerAddress({ externalId: "sub-1001", email });
+
+  it("moves the workspace to the right address, with a fresh link, and the old link opens nothing", async () => {
+    const made = await provisionMembership(sale({ email: WRONG }));
+    const oldOwner = byEmail(WRONG)[0];
+    const oldToken = memberOf(made.workspaceId)[0].inviteToken as string;
+    const r = await fix();
+    expect(r).toMatchObject({ changed: true, workspaceId: made.workspaceId, plan: "contributor", status: "active", ownerEmail: RIGHT, activationPending: true });
+
+    const owner = byEmail(RIGHT)[0];
+    expect(owner).toMatchObject({ openId: `invite:${RIGHT}`, loginMethod: "invite", passwordHash: null, name: "Dana Reyes" });
+    expect(memberOf(made.workspaceId)).toEqual([expect.objectContaining({ userId: owner.id, role: "super_admin" })]);
+    const token = memberOf(made.workspaceId)[0].inviteToken as string;
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    expect(token).not.toBe(oldToken);
+    expect(r.activationUrl).toBe(appUrl(`/invite/accept?token=${token}`));
+    expect(Math.round((memberOf(made.workspaceId)[0].inviteExpiresAt.getTime() - Date.now()) / 86_400_000)).toBe(ACTIVATION_LINK_DAYS);
+    expect(rows("workspaces").find((w) => w.id === made.workspaceId).ownerUserId).toBe(owner.id);
+    expect(rows("membership_links")).toEqual([expect.objectContaining({ externalId: "sub-1001", userId: owner.id, email: RIGHT, workspaceId: made.workspaceId })]);
+
+    // The new link sets the password; the one that went to the wrong address does not, for either account.
+    expect(await claimableInvite(h.db, owner, token)).not.toBeNull();
+    expect(await claimableInvite(h.db, owner, oldToken)).toBeNull();
+    expect(await claimableInvite(h.db, oldOwner, oldToken)).toBeNull();
+    expect(await claimableInvite(h.db, oldOwner, token)).toBeNull();
+  });
+
+  it("every answer says which address the link belongs to, before and after", async () => {
+    expect(await provisionMembership(sale({ email: WRONG }))).toMatchObject({ ownerEmail: WRONG });
+    expect(await provisionMembership(sale({ email: RIGHT }))).toMatchObject({ created: false, ownerEmail: WRONG });
+    await fix();
+    expect(await membershipState("sub-1001")).toMatchObject({ ownerEmail: RIGHT });
+    expect(await updateMembership({ externalId: "sub-1001", plan: "member", status: null })).toMatchObject({ ownerEmail: RIGHT });
+    expect(await reissueActivation("sub-1001")).toMatchObject({ ownerEmail: RIGHT });
+  });
+
+  it("leaves no account behind on the wrong address: the person who has it can still register", async () => {
+    await provisionMembership(sale({ email: WRONG }));
+    await fix();
+    expect(byEmail(WRONG)).toEqual([]);
+  });
+
+  it("but keeps that account when something else waits on it, and moves only this workspace", async () => {
+    const made = await provisionMembership(sale({ email: WRONG }));
+    const oldOwner = byEmail(WRONG)[0];
+    rows("workspace_members").push({ id: 80, workspaceId: LSI, userId: oldOwner.id, role: "rep", deactivatedAt: null, inviteToken: "a".repeat(64), inviteExpiresAt: null, title: null, createdAt: new Date() });
+    await fix();
+    expect(byEmail(WRONG)).toEqual([expect.objectContaining({ id: oldOwner.id })]);
+    expect(rows("workspace_members").find((m) => m.id === 80)).toMatchObject({ workspaceId: LSI, userId: oldOwner.id, inviteToken: "a".repeat(64) });
+    expect(memberOf(made.workspaceId)[0].userId).toBe(byEmail(RIGHT)[0].id);
+  });
+
+  it("keeps that account when a second membership was sold to it", async () => {
+    await provisionMembership(sale({ email: WRONG }));
+    // Sold, and its workspace not made yet: only the link row points at the account.
+    rows("membership_links").push({ id: 70, source: "meyousocial", externalId: "sub-2", workspaceId: 0, userId: byEmail(WRONG)[0].id, email: WRONG, status: "active", endedAt: null });
+    await fix();
+    expect(byEmail(WRONG)).toHaveLength(1);
+  });
+
+  it("gives the workspace at once to an address that has a Velocity account", async () => {
+    const made = await provisionMembership(sale({ email: WRONG }));
+    const r = await fix("existing@member.example");
+    expect(r).toMatchObject({ changed: true, ownerEmail: "existing@member.example", activationPending: false, activationUrl: null });
+    expect((await caller(5, null).workspace.list()).map((w: any) => w.id)).toEqual([made.workspaceId]);
+    expect(byEmail("existing@member.example")).toHaveLength(1);
+  });
+
+  it("but not to an account whose address was never confirmed: that waits on the emailed link", async () => {
+    await provisionMembership(sale({ email: WRONG }));
+    rows("users").push(user(8, RIGHT, { emailVerifiedAt: null, emailVerifyTokenHash: "h".repeat(64) }));
+    expect(await fix()).toMatchObject({ changed: true, activationPending: true, activationUrl: expect.stringContaining("/invite/accept?token=") });
+    expect(await caller(8, null).workspace.list()).toEqual([]);
+  });
+
+  it("is refused once the owner has signed in, and changes nothing", async () => {
+    const made = await provisionMembership(sale({ email: "existing@member.example" }));
+    const r = await refusal(fix());
+    expect(r).toMatchObject({ status: 422, code: "already_activated" });
+    expect(memberOf(made.workspaceId)).toEqual([expect.objectContaining({ userId: 5 })]);
+    expect(rows("membership_links")[0]).toMatchObject({ userId: 5, email: "existing@member.example" });
+    expect(byEmail(RIGHT)).toEqual([]);
+  });
+
+  it("sent again it changes nothing: the link already emailed still works", async () => {
+    await provisionMembership(sale({ email: WRONG }));
+    const first = await fix();
+    const again = await fix();
+    expect(again).toMatchObject({ changed: false, ownerEmail: RIGHT, activationUrl: first.activationUrl });
+    // Also when the right address had an account, so the workspace is already open: a lost answer, not a refusal.
+    await fix("existing@member.example");
+    expect(await fix("existing@member.example")).toMatchObject({ changed: false, activationPending: false });
+    expect(h.audits.filter((a) => a.action === "update")).toHaveLength(2);
+  });
+
+  it("can be corrected a second time while the link is still unused", async () => {
+    const made = await provisionMembership(sale({ email: WRONG }));
+    await fix("dana@also-wrong.example");
+    await fix();
+    expect(byEmail("dana@also-wrong.example")).toEqual([]);
+    expect(memberOf(made.workspaceId)[0].userId).toBe(byEmail(RIGHT)[0].id);
+  });
+
+  it("a lapsed invitation on the right address is live again", async () => {
+    await provisionMembership(sale({ email: WRONG }));
+    rows("users").push({ id: 60, openId: `invite:${RIGHT}`, name: "Dana", email: RIGHT, loginMethod: "expired_invite", role: "user", passwordHash: null });
+    await fix();
+    expect(byEmail(RIGHT)).toEqual([expect.objectContaining({ id: 60, loginMethod: "invite" })]);
+  });
+
+  it("a name taken from the wrong address is taken from the right one", async () => {
+    await provisionMembership(sale({ email: "dnaa@right.example", name: undefined }));
+    expect(byEmail("dnaa@right.example")[0].name).toBe("dnaa");
+    await fix();
+    expect(byEmail(RIGHT)[0].name).toBe("dana");
+  });
+
+  it("all of it or none: a failure part way leaves the old link working and no new account", async () => {
+    const made = await provisionMembership(sale({ email: WRONG }));
+    const before = { ...memberOf(made.workspaceId)[0] };
+    for (const table of ["membership_links", "workspaces"]) {
+      h.failOn = { op: "update", table };
+      await expect(fix(), table).rejects.toThrow("simulated failure");
+      h.failOn = null;
+      expect(memberOf(made.workspaceId)[0], table).toMatchObject({ userId: before.userId, inviteToken: before.inviteToken });
+      expect(rows("membership_links")[0], table).toMatchObject({ userId: before.userId, email: WRONG });
+      expect(byEmail(RIGHT), table).toEqual([]);
+    }
+    expect((await fix()).changed).toBe(true);
+  });
+
+  it("the owner signing in at that very moment wins: the correction is told to ask again", async () => {
+    let racing = false;
+    h.db = withUniqueKeys(makeSqlFakeDb({
+      realMembers: true,
+      beforeUpdate: (t) => { if (racing && t === "workspace_members") for (const m of rows("workspace_members")) m.inviteToken = null; },
+    }));
+    seed();
+    await provisionMembership(sale({ email: WRONG }));
+    racing = true;
+    expect(await refusal(fix())).toMatchObject({ status: 409, code: "in_progress" });
+    racing = false;
+    expect(rows("membership_links")[0].email).toBe(WRONG);
+    expect(byEmail(RIGHT)).toEqual([]);
+  });
+
+  it("refuses an address that is already a member of the workspace", async () => {
+    const made = await provisionMembership(sale({ email: WRONG }));
+    rows("workspace_members").push({ id: 99, workspaceId: made.workspaceId, userId: 1, role: "super_admin", deactivatedAt: null, inviteToken: null, inviteExpiresAt: null, title: null, createdAt: new Date() });
+    expect(await refusal(fix("owner@lsi.example"))).toMatchObject({ status: 422, code: "already_member" });
+    expect(rows("membership_links")[0].email).toBe(WRONG);
+  });
+
+  it("reaches only a membership the site made", async () => {
+    expect(await refusal(correctOwnerAddress({ externalId: "sub-404", email: RIGHT }))).toMatchObject({ status: 404, code: "not_found" });
+    rows("membership_links").push({ id: 50, source: "app", externalId: "user-5", workspaceId: LSI, userId: 5, email: "x@y.co", status: "active", endedAt: null });
+    expect(await refusal(correctOwnerAddress({ externalId: "user-5", email: RIGHT }))).toMatchObject({ status: 404 });
+    expect(byEmail(RIGHT)).toEqual([]);
+  });
+
+  it("is in the workspace's audit log with both addresses, and never the link", async () => {
+    const made = await provisionMembership(sale({ email: WRONG }));
+    const r = await fix();
+    const entry = h.audits[h.audits.length - 1];
+    expect(entry).toMatchObject({ workspaceId: made.workspaceId, action: "update", entityType: "workspace_member", before: { ownerEmail: WRONG }, after: { via: "membership_site", externalId: "sub-1001", ownerEmail: RIGHT } });
+    expect(JSON.stringify(h.audits)).not.toContain(String(r.activationUrl).split("token=")[1]);
   });
 });
 

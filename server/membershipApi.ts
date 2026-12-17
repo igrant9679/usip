@@ -12,6 +12,9 @@
  *                                     membership ended or came back.
  *   POST /api/membership/status       signed. What Velocity holds for one.
  *   POST /api/membership/activation   signed. A fresh first-sign-in link.
+ *   POST /api/membership/address      signed. The owner's address was typed
+ *                                     wrong: move the membership to the right
+ *                                     one, until they have signed in.
  *
  * SERVER TO SERVER ONLY. The signed routes are called by the website's
  * server, never by a browser: the secret must not reach a page. No CORS
@@ -22,7 +25,8 @@
  * `X-Velocity-Timestamp: <unix seconds>`. The timestamp is inside what is
  * signed and must be within five minutes of now, so a captured request cannot
  * be sent again later; within those minutes the routes change nothing a
- * second time (provision finds its workspace; update sets the same values).
+ * second time (provision finds its workspace; update and address set the same
+ * values).
  *
  * FAILS CLOSED. With no secret set, or one too short to be a secret, every
  * signed route answers 503 and does nothing. Unlike the cron gate
@@ -37,7 +41,7 @@ import rateLimit from "express-rate-limit";
 import { rateLimitKey } from "./_core/clientIp";
 import {
   MEMBERSHIP_MAX_SKEW_SECONDS, MEMBERSHIP_SECRET_ENV, MEMBERSHIP_SECRET_MIN_LENGTH, MEMBERSHIP_SIGNATURE_HEADER,
-  MEMBERSHIP_TIMESTAMP_HEADER, membershipSigningPayload, membershipSiteUrl, parseExternalId, parseProvision,
+  MEMBERSHIP_TIMESTAMP_HEADER, membershipSigningPayload, membershipSiteUrl, parseAddress, parseExternalId, parseProvision,
   parseUpdate, publicPlans, selfServeMode,
 } from "@shared/membership";
 
@@ -181,6 +185,16 @@ export function registerMembershipRoutes(app: Express) {
     await answer(res, "activation", async () => {
       const { reissueActivation } = await import("./services/membership");
       return reissueActivation(id.value);
+    });
+  });
+
+  app.post("/api/membership/address", membershipLimiter, async (req: Request, res: Response) => {
+    if (!requireSignature(req, res, "address")) return;
+    const parsed = parseAddress(req.body);
+    if (!parsed.ok) { res.status(400).json({ ok: false, code: "invalid", error: parsed.error }); return; }
+    await answer(res, "address", async () => {
+      const { correctOwnerAddress } = await import("./services/membership");
+      return correctOwnerAddress(parsed.value);
     });
   });
 }
