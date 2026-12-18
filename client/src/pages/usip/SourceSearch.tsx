@@ -127,7 +127,9 @@ export function SourceSearchPanel() {
   const [shown, setShown] = useState<"name" | "role">("role");
 
   /* ── By role, company and place ─────────────────────────────────────── */
-  const [criteria, setCriteria] = useState<SearchCriteria>(() => ({ ...emptyCriteria(), hasEmail: true }));
+  // Starts with "Has email" unticked (owner ask 2026-12-18): several sources cannot filter on it, so a
+  // ticked default skipped them; a saved person's email is found afterwards either way.
+  const [criteria, setCriteria] = useState<SearchCriteria>(() => emptyCriteria());
   const [target, setTarget] = useState("25");
   const [runId, setRunIdState] = useState<number | null>(runIdFromUrl);
   const setRunId = (id: number | null) => { setRunIdState(id); writeRunIdToUrl(id); };

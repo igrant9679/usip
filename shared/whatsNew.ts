@@ -20,7 +20,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "sources-included", at: "2026-12-18T18:12:00Z",
     title: "Prospect sources come with your workspace",
-    body: "Prospect data comes from the sources included with your workspace, each shown by its number and a short description. There is nothing to connect, so Data sources no longer asks for prospect-data keys of your own. Email checking is unchanged.",
+    body: "Prospect data comes from the sources included with your workspace, each shown by its number and a short description. There is nothing to connect, so Data sources no longer asks for prospect-data keys of your own. A people search now starts with Has email unticked, so every source can take part. Email checking is unchanged.",
     href: "/v2/settings/data-sources",
   },
   {

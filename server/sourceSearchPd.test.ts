@@ -34,6 +34,10 @@ import { promoteResults, startRun } from "./services/prospectSources/searchRuns"
 import { acquiredFor } from "./services/prospectSources/executor";
 import { mapLeadRow } from "./services/prospectSources/adapters/warmysender";
 import { isSecretName, redactConfig } from "./routers/prospectSources";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { ALEADS_CAPABILITIES } from "./services/prospectSources/adapters/aleads";
+import { CLUGTM_CAPABILITIES } from "./services/prospectSources/adapters/clugtm";
 import type { ProspectRecord } from "./services/prospectSources/types";
 
 const WS = 2;
@@ -61,6 +65,22 @@ describe("presence flags alone are not a filtered search (P68)", () => {
     await expect(startRun(WS, 1, onlyEmail, 25)).rejects.toThrow(/besides Has email/);
     await expect(startRun(WS, 1, crit({ hasEmail: true, hasPhone: true }), 25)).rejects.toThrow();
     expect(rows("prospect_search_runs")).toHaveLength(0);
+  });
+});
+
+// Owner ask 2026-12-18: the first live searches skipped the two newest sources
+// because the search started with "Has email" ticked and they cannot filter on it.
+describe("the search starts with Has email unticked", () => {
+  it("the starting criteria are empty, and a role search alone runs on every source", () => {
+    const page = readFileSync(resolve(__dirname, "../client/src/pages/usip/SourceSearch.tsx"), "utf8");
+    expect(page).toContain("useState<SearchCriteria>(() => emptyCriteria())");
+    expect(page).not.toMatch(/useState<SearchCriteria>\([^\n]*hasEmail: true/);
+    expect(emptyCriteria().hasEmail).toBeUndefined();
+    const role = { ...emptyCriteria(), jobTitles: ["VP of Sales"] };
+    expect(matchCapabilities(ALEADS_CAPABILITIES, role).verdict).toBe("full");
+    expect(matchCapabilities(CLUGTM_CAPABILITIES, role).verdict).toBe("full");
+    // Ticked by hand, it still turns them away: the box keeps its meaning.
+    expect(matchCapabilities(ALEADS_CAPABILITIES, { ...role, hasEmail: true }).verdict).toBe("cannot");
   });
 });
 
