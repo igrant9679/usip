@@ -1,7 +1,9 @@
 /**
  * useSourceNames — what this viewer calls each prospect source (owner
  * 2026-11-25): "Source N" and its description for every member, the
- * vendor's true name for the platform owner only. Every screen that names a
+ * vendor's true name for the platform owner and, in LSI Media, for LSI
+ * Media's admins (owner 2026-12-18; server/services/prospectPool
+ * seesVendorNames). Every screen that names a
  * prospect source asks here (prospectSources.names), never a vendor label of
  * its own; the guard test server/sourceNamesGuard.test.ts holds that.
  *
@@ -14,12 +16,13 @@ import { PROSPECT_DATABASE_SLUGS, isProspectDatabase } from "@shared/prospectSou
 import { anonymizeVendorText, type SourceName } from "@shared/sourceNames";
 
 export type SourceNamer = {
-  /** "Source N" (or the true name for the platform owner); a channel's own label otherwise. */
+  /** "Source N" (or the true name for a viewer who sees names); a channel's own label otherwise. */
   label: (slug: string) => string;
   description: (slug: string) => string;
   /** A sentence with every vendor name replaced by what this viewer may read. */
   text: (s: string) => string;
-  platformOwner: boolean;
+  /** This viewer reads the true names, so the cards for a source's own key may show. False until the names load. */
+  seesNames: boolean;
   list: SourceName[];
 };
 
@@ -27,12 +30,12 @@ const CHANNEL_LABEL: Record<string, string> = Object.fromEntries(ARE_SOURCES.map
 const CHANNEL_DESCRIPTION: Record<string, string> = Object.fromEntries(ARE_SOURCES.map((s) => [s.id, s.description]));
 
 /** The namer for a loaded (or not yet loaded) list. Pure, for tests and the hook alike. */
-export function makeSourceNamer(data: { platformOwner: boolean; sources: SourceName[] } | undefined): SourceNamer {
+export function makeSourceNamer(data: { seesNames: boolean; sources: SourceName[] } | undefined): SourceNamer {
   const list = data?.sources ?? [];
   const bySlug = new Map(list.map((s) => [s.slug, s]));
-  const platformOwner = !!data?.platformOwner;
+  const seesNames = !!data?.seesNames;
   return {
-    platformOwner,
+    seesNames,
     list,
     label: (slug) => {
       if (!isProspectDatabase(slug)) return CHANNEL_LABEL[slug] ?? slug;
@@ -44,13 +47,22 @@ export function makeSourceNamer(data: { platformOwner: boolean; sources: SourceN
       return bySlug.get(slug)?.description ?? "";
     },
     text: (s) => {
-      if (platformOwner) return s;
+      if (seesNames) return s;
       const vendors = list.length
         ? list.map((n) => ({ slug: n.slug, label: n.label }))
         : PROSPECT_DATABASE_SLUGS.map((slug) => ({ slug, label: "a prospect source" }));
       return anonymizeVendorText(s, vendors);
     },
   };
+}
+
+/**
+ * The rows of the key-sharing panel this viewer may see: a prospect source's
+ * key is listed by its vendor's name, so only a viewer who sees names gets
+ * those rows; the AI, voice and verifier keys are listed for every admin.
+ */
+export function shareableKeysFor<T extends { kind: string }>(keys: readonly T[], seesNames: boolean): T[] {
+  return keys.filter((k) => seesNames || !isProspectDatabase(k.kind));
 }
 
 export function useSourceNames(): SourceNamer {

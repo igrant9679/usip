@@ -495,7 +495,7 @@ async function emitLog(
       phase,
       level,
       message: (await forMembers(message)).slice(0, 800),
-      details: details === undefined ? null : ((await forViewer(details, { platformOwner: false })) as any),
+      details: details === undefined ? null : ((await forViewer(details, { seesNames: false })) as any),
     });
   } catch (e) {
     console.error("[discovery] emitLog failed:", e);

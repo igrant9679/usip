@@ -14,6 +14,10 @@
  * `kinds` narrows the card to the keys its host page is about, so the AI
  * providers are shared next to the AI providers and the sources next to the
  * sources. Left out, it lists every shareable key.
+ *
+ * A prospect source's row names its vendor, so it is listed only for a viewer
+ * who sees names (the platform owner; LSI Media's admins in LSI Media; owner
+ * 2026-12-18). Every other admin sees the AI, voice and verifier rows only.
  */
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
@@ -23,6 +27,7 @@ import { Loader2, Share2 } from "lucide-react";
 import { confirmAction } from "@/components/usip/Common";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { shareableKeysFor, useSourceNames } from "@/lib/sourceNames";
 
 export type ShareableKind = "anthropic" | "openai" | "gemini" | "deepseek" | "openrouter" | "xai" | "apollo" | "reoon" | "quickenrich" | "warmysender" | "leadocean";
 
@@ -48,6 +53,7 @@ function useRefreshKeyStatus() {
 export function KeySharingCard({ kinds }: { kinds?: ShareableKind[] }) {
   const { isAdmin } = useWorkspaceRole();
   const { current } = useWorkspace();
+  const { seesNames } = useSourceNames();
   const here = current?.name ?? "This workspace";
   const overview = trpc.keyShares.overview.useQuery(undefined, { enabled: isAdmin });
   const refresh = useRefreshKeyStatus();
@@ -59,7 +65,7 @@ export function KeySharingCard({ kinds }: { kinds?: ShareableKind[] }) {
 
   if (!isAdmin) return null;
   const data = overview.data;
-  const keys = (data?.keys ?? []).filter((k) => !kinds || kinds.includes(k.kind as ShareableKind));
+  const keys = shareableKeysFor((data?.keys ?? []).filter((k) => !kinds || kinds.includes(k.kind as ShareableKind)), seesNames);
   const others = data?.workspaces ?? [];
   const canManage = !!data?.canManage;
   const busy = share.isPending || unshare.isPending || stopUsing.isPending;

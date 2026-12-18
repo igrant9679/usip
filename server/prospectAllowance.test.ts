@@ -109,7 +109,7 @@ describe("the shared definition", () => {
     expect(a).toMatchObject({ plan: "contributor", limit: 3000, used: 412, remaining: 2588, resetsOn: "2026-12-01" });
     expect(allowanceSummaryLine(a)).toBe("Prospect data is included with your plan: 412 of 3,000 used this month · resets 1 Dec");
     expect(allowanceUsedUpReason(buildAllowance("contributor", 3000, "2026-11")))
-      .toBe("Prospect data for this month is used up (3,000 of 3,000). It resets on 1 December. Add your own key under Data sources to keep going.");
+      .toBe("Prospect data for this month is used up (3,000 of 3,000). It resets on 1 December.");
   });
 });
 
@@ -215,7 +215,7 @@ describe("refund and settle", () => {
     expect(part.reason).toBe("Only 5 of the 25 asked for fit in this month's prospect data (1,000 of 1,000 used; it resets on 1 December).");
     const none = await holdAllowance(WS, "quickenrich", 25);
     expect(none).toMatchObject({ metered: true, granted: 0 });
-    expect(none.reason).toBe("Prospect data for this month is used up (1,000 of 1,000). It resets on 1 December. Add your own key under Data sources to keep going.");
+    expect(none.reason).toBe("Prospect data for this month is used up (1,000 of 1,000). It resets on 1 December.");
   });
 });
 

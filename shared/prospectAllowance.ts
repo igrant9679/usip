@@ -132,7 +132,7 @@ export function allowanceSummaryLine(a: ProspectAllowance): string {
 
 /** Why a shared source was skipped: the month's number is spent. */
 export function allowanceUsedUpReason(a: ProspectAllowance): string {
-  return `Prospect data for this month is used up (${n(Math.min(a.used, a.limit))} of ${n(a.limit)}). It resets on ${resetDayLong(a.resetsOn)}. Add your own key under Data sources to keep going.`;
+  return `Prospect data for this month is used up (${n(Math.min(a.used, a.limit))} of ${n(a.limit)}). It resets on ${resetDayLong(a.resetsOn)}.`;
 }
 
 /** Why a request was made smaller: only part of it fits in what is left. */
@@ -146,11 +146,11 @@ export function allowanceShrunkReason(a: ProspectAllowance, granted: number, ask
  * "unlimited" (the platform pays) nor be shown as "used up" (it may not be).
  */
 export const ALLOWANCE_UNKNOWN_REASON =
-  "This workspace's prospect-data allowance could not be read, so the shared prospect databases were not used this time. Your own keys still work; it is tried again on the next run.";
+  "This workspace's prospect-data allowance could not be read, so the shared prospect databases were not used this time. It is tried again on the next run.";
 
 /** The launchers' line: "Prospect data: 2,588 of 3,000 left this month", or the used-up sentence. */
 export function allowanceLauncherLine(a: ProspectAllowance): string {
-  if (allowanceUsedUp(a)) return `Prospect data: used up this month (${n(a.limit)} of ${n(a.limit)}), resets ${resetDayShort(a.resetsOn)}; only your own keys run`;
+  if (allowanceUsedUp(a)) return `Prospect data: used up this month (${n(a.limit)} of ${n(a.limit)}), resets ${resetDayShort(a.resetsOn)}`;
   return `Prospect data: ${n(a.remaining)} of ${n(a.limit)} left this month`;
 }
 

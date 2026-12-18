@@ -27,7 +27,7 @@ import { getReoonKey } from "./reoon";
 import { keySourceOf, sharedKeyPolicy, sharedUsedToday } from "./spend";
 import { allowanceFor } from "./prospectAllowance";
 
-export async function sourceBudgets(workspaceId: number, userId: number, isAdmin: boolean, viewer: { platformOwner: boolean } = { platformOwner: false }): Promise<SourceBudgets> {
+export async function sourceBudgets(workspaceId: number, userId: number, isAdmin: boolean, viewer: { seesNames: boolean } = { seesNames: false }): Promise<SourceBudgets> {
   const [apolloKey, qeKey, reoonKey] = await Promise.all([
     getApolloKey(workspaceId).catch(() => ""),
     getQuickEnrichKey(workspaceId).catch(() => ""),

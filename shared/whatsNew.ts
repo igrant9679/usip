@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "sources-included", at: "2026-12-18T18:12:00Z",
+    title: "Prospect sources come with your workspace",
+    body: "Prospect data comes from the sources included with your workspace, each shown by its number and a short description. There is nothing to connect, so Data sources no longer asks for prospect-data keys of your own. A people search now starts with Has email unticked, so every source can take part. Email checking is unchanged.",
+    href: "/v2/settings/data-sources",
+  },
+  {
     id: "right-mailbox", at: "2026-12-13T16:08:00Z",
     title: "Emails leave from the right mailbox",
     body: "An email to a contact or lead never leaves from a mailbox that is switched off, or from a colleague's. Set as default now works: that mailbox sends whatever nobody sends from their own. One that can't sign in is skipped and you are told, so it can't hold up your campaigns. Settings that did nothing (pool rotation, weights, delay) are gone.",

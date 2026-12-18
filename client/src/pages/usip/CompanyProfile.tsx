@@ -25,6 +25,7 @@ import { useUrlState, urlParam } from "@/lib/urlState";
 import { RelatedTasks } from "@/pages/usip/Tasks";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
+import { useSourceNames } from "@/lib/sourceNames";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { companyOutreachTargets } from "@/lib/companyPeople";
 import { AccountBriefPanel } from "@/components/usip/company/AccountBriefPanel";
@@ -303,6 +304,7 @@ function BrandIdentityCard({ accountId, account, isAdmin }: {
   isAdmin: boolean;
 }) {
   const utils = trpc.useUtils();
+  const sourceNames = useSourceNames();
   const [editing, setEditing] = useState(false);
   const [ovName, setOvName] = useState("");
   const [ovDomain, setOvDomain] = useState("");
@@ -384,7 +386,7 @@ function BrandIdentityCard({ accountId, account, isAdmin }: {
           {observations.slice(0, 5).map((o: any) => (
             <div key={o.id} className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground truncate max-w-[70%]">
-                {o.provider} · {o.matchBasis.replace("_", " ")} · {o.matchConfidence}
+                {sourceNames.label(String(o.provider))} · {o.matchBasis.replace("_", " ")} · {o.matchConfidence}
                 {o.rawName ? ` · ${o.rawName}` : ""}{o.normalizedDomain ? ` (${o.normalizedDomain})` : ""}
               </span>
               <span className="text-muted-foreground/60 shrink-0">{new Date(o.observedAt).toLocaleDateString()}</span>

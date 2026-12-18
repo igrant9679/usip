@@ -26,7 +26,7 @@ import { checkPermission, getDb } from "../db";
 import { getOrSeedSettings } from "./admin";
 import { recordAudit } from "../audit";
 import { LEADOCEAN_EMAIL_STATUSES, PROSPECT_SOURCE_SLUGS, isProspectDatabase } from "@shared/prospectSources";
-import { forViewer, isPlatformOwner, sourceNamesFor } from "../services/prospectPool";
+import { forViewer, seesVendorNames, sourceNamesFor } from "../services/prospectPool";
 import { describeSources, forgetDisplayBudget, getSource, listSources, periodsFor } from "../services/prospectSources/registry";
 import { credentialView, loadCredentials, recordValidation, saveCredentials } from "../services/prospectSources/credentials";
 import { ledgerView } from "../services/prospectSources/ledger";
@@ -64,21 +64,23 @@ export const prospectSourcesRouter = router({
       // Strip anything a secret could hide in; config holds schemas/tier only.
       const out = sources.map((s) => ({ ...s, credential: { ...s.credential, config: redactConfig(s.credential.config) } }));
       // Members read "Source N" and its description, never the vendor's name
-      // or its site (owner 2026-11-25); only the platform owner reads them.
-      const platformOwner = isPlatformOwner(ctx.user);
-      if (platformOwner) return out;
-      const names = new Map((await sourceNamesFor({ platformOwner: false })).map((n) => [n.slug, n]));
-      return forViewer(out.map((s) => ({ ...s, displayName: names.get(s.slug)?.label ?? s.displayName, docsUrl: "" })), { platformOwner: false });
+      // or its site (owner 2026-11-25); only the platform owner and LSI
+      // Media's admins, in LSI Media, read them (owner 2026-12-18).
+      if (seesVendorNames(ctx)) return out;
+      const names = new Map((await sourceNamesFor({ seesNames: false })).map((n) => [n.slug, n]));
+      return forViewer(out.map((s) => ({ ...s, displayName: names.get(s.slug)?.label ?? s.displayName, docsUrl: "" })), { seesNames: false });
     }),
 
   /**
    * What each prospect source is called for this viewer (owner 2026-11-25):
    * "Source N" and its description for every member; the vendor's name for
-   * the platform owner only. Every screen that names a source reads this.
+   * the platform owner and for LSI Media's admins in LSI Media (owner
+   * 2026-12-18). `seesNames` also decides whether the own-key cards show.
+   * Every screen that names a source reads this.
    */
   names: workspaceProcedure.query(async ({ ctx }) => {
-    const platformOwner = isPlatformOwner(ctx.user);
-    return { platformOwner, sources: await sourceNamesFor({ platformOwner }) };
+    const seesNames = seesVendorNames(ctx);
+    return { seesNames, sources: await sourceNamesFor({ seesNames }) };
   }),
 
   /**
@@ -252,12 +254,12 @@ export const prospectSourcesRouter = router({
       if (!r) throw new TRPCError({ code: "NOT_FOUND" });
       // The run's notes and per-source reasons as members may read them; the
       // found people's own fields are data and are not rewritten.
-      return { ...r, run: await forViewer(r.run, { platformOwner: isPlatformOwner(ctx.user) }) };
+      return { ...r, run: await forViewer(r.run, { seesNames: seesVendorNames(ctx) }) };
     }),
 
   listRuns: workspaceProcedure
     .input(z.object({ limit: z.number().int().min(1).max(100).default(20) }).optional())
-    .query(async ({ ctx, input }) => forViewer(await listRuns(ctx.workspace.id, input?.limit ?? 20), { platformOwner: isPlatformOwner(ctx.user) })),
+    .query(async ({ ctx, input }) => forViewer(await listRuns(ctx.workspace.id, input?.limit ?? 20), { seesNames: seesVendorNames(ctx) })),
 
   /** The vendor's raw row for one staged result (run inspector). */
   resultRaw: workspaceProcedure
@@ -288,7 +290,7 @@ export const prospectSourcesRouter = router({
         workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "prospect_search_run", entityId: input.runId,
         after: { selected: input.resultIds.length, promoted: r.promoted, acquired: r.acquired, unitsSpent: r.unitsSpent, failed: r.failed },
       });
-      return { ...r, errors: await forViewer(r.errors, { platformOwner: isPlatformOwner(ctx.user) }) };
+      return { ...r, errors: await forViewer(r.errors, { seesNames: seesVendorNames(ctx) }) };
     }),
 });
 

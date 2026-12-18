@@ -29,7 +29,7 @@ export function ProspectAllowanceCard() {
     if (!("unreadable" in d && d.unreadable)) return null;
     return (
       <section role="status" className="rounded-xl border border-amber-300/70 bg-amber-50/60 dark:bg-amber-950/20 p-4 text-xs" data-prospect-allowance-card>
-        This workspace's prospect-data allowance could not be read just now, so the shared prospect databases are not used until it can be. Your own keys below still work.
+        This workspace's prospect-data allowance could not be read just now, so the shared prospect databases are not used until it can be.
       </section>
     );
   }
@@ -61,7 +61,7 @@ export function ProspectAllowanceCard() {
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          One unit is a new person added from our prospect databases, or an email they find for someone already here. Imports, searches and previews, LinkedIn lookups through your own account, and anything found with your own keys are not counted.
+          One unit is a new person added from our prospect databases, or an email they find for someone already here. Imports, searches and previews, and LinkedIn lookups through your own account are not counted.
         </p>
       )}
     </section>

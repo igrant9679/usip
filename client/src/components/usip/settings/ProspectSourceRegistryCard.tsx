@@ -11,6 +11,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
+import { useSourceNames } from "@/lib/sourceNames";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ function CapChips({ supported, approximated }: { supported: FilterType[]; approx
 
 export function ProspectSourceRegistryCard() {
   const describe = trpc.prospectSources.describe.useQuery(undefined);
+  const sourceNames = useSourceNames();
   const runs = trpc.prospectSources.listRuns.useQuery({ limit: 15 });
   const [openRun, setOpenRun] = useState<number | null>(null);
   const [rawId, setRawId] = useState<number | null>(null);
@@ -142,7 +144,7 @@ export function ProspectSourceRegistryCard() {
                                   <tr key={x.id} className="border-t border-border/40">
                                     <td className="px-2 py-1">{n?.firstName} {n?.lastName}</td>
                                     <td className="px-2 py-1 text-muted-foreground">{n?.companyName ?? "—"}</td>
-                                    <td className="px-2 py-1"><Badge variant="outline" className="text-[10px]">{x.sourceSlug}</Badge></td>
+                                    <td className="px-2 py-1"><Badge variant="outline" className="text-[10px]">{sourceNames.label(x.sourceSlug)}</Badge></td>
                                     <td className="px-2 py-1 text-muted-foreground">{x.isNetNew ? "net-new" : `dup ${x.dedupeKey?.split(":")[0] ?? ""}`}{x.emailIsMasked ? " · masked" : ""}{x.wasCharged ? " · charged" : ""}{x.promotedProspectId ? " · promoted" : ""}</td>
                                     <td className="px-2 py-1 text-right"><Button variant="ghost" size="sm" className="h-6 text-[11px]" onClick={() => setRawId(x.id)}>raw</Button></td>
                                   </tr>

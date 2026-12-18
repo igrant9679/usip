@@ -11,7 +11,9 @@
  *     workspace's own allowance; once it is used up the source is
  *     unavailable from the pool until the month turns.
  *   - a public NUMBER and DESCRIPTION: members see "Source N" and the
- *     description, never the vendor's name (shared/sourceNames.ts).
+ *     description, never the vendor's name (shared/sourceNames.ts). The
+ *     platform owner, and LSI Media's admins while in LSI Media, read the
+ *     names (seesVendorNames).
  *
  * Every source starts from the owner's seed (services/prospectPoolSeed):
  * shared ON (vendor-terms risk accepted 2026-11-25), the known ceilings and
@@ -32,6 +34,7 @@ import { getDb } from "../db";
 import { affectedRowsOf } from "../_core/claim";
 import { PROSPECT_DATABASE_SLUGS, type ProspectSourceSlug } from "@shared/prospectSources";
 import { allowancePeriod } from "@shared/prospectAllowance";
+import { isAdminRole } from "@shared/roleRank";
 import { ALWAYS_LAST_SOURCES, SHARED_BY_DEFAULT, seedFor } from "./prospectPoolSeed";
 import {
   DEFAULT_SOURCE_DESCRIPTION,
@@ -208,18 +211,19 @@ async function trueNames(): Promise<Record<string, string>> {
 }
 
 /**
- * What each source is called for this viewer: the platform owner reads the
- * vendor's name, everyone else "Source N" and the description.
+ * What each source is called for this viewer: one who sees names
+ * (seesVendorNames) reads the vendor's name, everyone else "Source N" and the
+ * description.
  */
-export async function sourceNamesFor(viewer: { platformOwner: boolean }): Promise<SourceName[]> {
+export async function sourceNamesFor(viewer: { seesNames: boolean }): Promise<SourceName[]> {
   const cfg = await poolConfig();
-  const names = viewer.platformOwner ? await trueNames() : {};
+  const names = viewer.seesNames ? await trueNames() : {};
   return Object.values(cfg.sources)
     .sort((a, b) => a.number - b.number)
     .map((s) => ({
       slug: s.slug,
       number: s.number,
-      label: viewer.platformOwner ? (names[s.slug] ?? s.slug) : anonSourceLabel(s.number),
+      label: viewer.seesNames ? (names[s.slug] ?? s.slug) : anonSourceLabel(s.number),
       description: s.description,
     }));
 }
@@ -337,19 +341,43 @@ async function poolTableKey(poolWorkspaceId: number | null, slug: string): Promi
 
 /* ─── Who may read the true names ───────────────────────────────────────── */
 
-/** The platform owner (users.role 'admin') is the one reader of vendors' true names. */
+/**
+ * LSI Media, the platform owner's own workspace (id 2 in production). Its
+ * admins read the vendors' true names while working in it. Owner 2026-12-18:
+ * "I don't want the other users to see the actual names of the sources
+ * accept for Admins in the LSI Media Workspace (they can see the names)."
+ */
+export const LSI_MEDIA_WORKSPACE_ID = 2;
+
+/** The platform owner (users.role 'admin'): reads the true names in every workspace, and runs the pool. */
 export function isPlatformOwner(user: { role?: string | null } | null | undefined): boolean {
   return user?.role === "admin";
+}
+
+/**
+ * Whether this viewer reads the vendors' true names, here: the platform owner
+ * anywhere; an admin (admin or super_admin) of LSI Media while working in LSI
+ * Media, and in no other workspace. Everyone else reads "Source N", and the
+ * cards for pasting a source's own key are not shown to them (the vendor is
+ * named on them). Prose is cut for this viewer by forViewer.
+ */
+export function seesVendorNames(ctx: {
+  user?: { role?: string | null } | null;
+  workspace?: { id?: number | null } | null;
+  member?: { role?: string | null } | null;
+}): boolean {
+  if (isPlatformOwner(ctx.user)) return true;
+  return ctx.workspace?.id === LSI_MEDIA_WORKSPACE_ID && isAdminRole(ctx.member?.role);
 }
 
 /**
  * A value as members may read it: every string in it with vendor names
  * replaced by "Source N". Object keys and strings that ARE a source slug are
  * left alone (the client keys its lookups on slugs); only prose changes.
- * The platform owner reads the value as it is.
+ * A viewer who sees names (seesVendorNames) reads the value as it is.
  */
-export async function forViewer<T>(value: T, viewer: { platformOwner: boolean }): Promise<T> {
-  if (viewer.platformOwner) return value;
+export async function forViewer<T>(value: T, viewer: { seesNames: boolean }): Promise<T> {
+  if (viewer.seesNames) return value;
   let labels: VendorLabel[];
   try { labels = await memberVendorLabels(); } catch { return value; }
   const slugs = new Set(labels.map((l) => l.slug));

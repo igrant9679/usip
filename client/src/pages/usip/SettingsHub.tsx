@@ -68,6 +68,7 @@ import { WarmySenderSourceCard } from "@/components/usip/settings/WarmySenderSou
 import { LeadOceanSourceCard } from "@/components/usip/settings/LeadOceanSourceCard";
 import { TableSourceKeyCard } from "@/components/usip/settings/TableSourceKeyCard";
 import { PrimarySourceCard } from "@/components/usip/settings/PrimarySourceCard";
+import { OwnSourceKeysGate } from "@/components/usip/settings/OwnSourceKeysGate";
 import { OwnKeysOptionalHeading, ProspectAllowanceCard } from "@/components/usip/settings/ProspectAllowanceCard";
 import { ProspectSourceChoiceCard } from "@/components/usip/settings/ProspectSourceChoiceCard";
 import { ProspectSourceRegistryCard } from "@/components/usip/settings/ProspectSourceRegistryCard";
@@ -488,14 +489,17 @@ export default function SettingsHub() {
             {/* Which source is tried first; the rest are fallbacks (owner, 2026-11-24). */}
             <PrimarySourceCard />
             <ProspectSourceRegistryCard />
-            {/* On a plan the key cards are optional: prospect data is included up to the month's number. */}
-            <OwnKeysOptionalHeading />
-            <WarmySenderSourceCard />
-            <QuickEnrichSourceCard />
-            <ApolloSourceCard />
-            <LeadOceanSourceCard />
-            <TableSourceKeyCard slug="aleads" />
-            <TableSourceKeyCard slug="clugtm" />
+            {/* A source's own-key card names its vendor: only the platform owner and LSI Media's admins, in LSI Media, see them (owner 2026-12-18). */}
+            <OwnSourceKeysGate>
+              {/* On a plan the key cards are optional: prospect data is included up to the month's number. */}
+              <OwnKeysOptionalHeading />
+              <WarmySenderSourceCard />
+              <QuickEnrichSourceCard />
+              <ApolloSourceCard />
+              <LeadOceanSourceCard />
+              <TableSourceKeyCard slug="aleads" />
+              <TableSourceKeyCard slug="clugtm" />
+            </OwnSourceKeysGate>
             <ReoonVerifierCard />
             <KeySharingCard kinds={SOURCE_KEY_KINDS} />
           </div>

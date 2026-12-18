@@ -368,7 +368,7 @@ async function emitLog(
     // never its vendor's name, whoever wrote the sentence (an adapter's own
     // error included; owner 2026-11-25, services/prospectPool).
     const text = (await forMembers(message)).slice(0, 500);
-    details = details === undefined ? undefined : await forViewer(details, { platformOwner: false });
+    details = details === undefined ? undefined : await forViewer(details, { seesNames: false });
     const key = `${campaignId ?? 0}|${phase}`;
     const signature = `${level}|${text}`;
     const now = Date.now();

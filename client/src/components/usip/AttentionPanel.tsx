@@ -221,7 +221,7 @@ export function AttentionPanel() {
         {/* The plan's monthly prospect data is used up (owner 2026-11-25): shared databases are skipped until it resets. */}
         {s.prospectDataUsedUp && (
           <QueueCard icon={<PauseCircle className="size-4" />} tint="#D97706" title="Prospect data used up this month"
-            cta="Use your own keys" href="/v2/settings/data-sources">
+            cta="See data sources" href="/v2/settings/data-sources">
             <p className="text-xs text-muted-foreground">
               {s.prospectDataUsedUp.message} Campaigns keep working with the people already found.
             </p>

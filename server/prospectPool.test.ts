@@ -267,10 +267,10 @@ describe("C. one shared pool", () => {
 
   it("only the platform owner reads the true names", async () => {
     pool("apollo", { sourceNumber: 3, description: "People and companies" });
-    const members = await sourceNamesFor({ platformOwner: false });
+    const members = await sourceNamesFor({ seesNames: false });
     expect(members.find((n) => n.slug === "apollo")).toMatchObject({ label: "Source 3", description: "People and companies" });
     expect(JSON.stringify(members.map((n) => [n.label, n.description]))).not.toMatch(/apollo|quick\s?enrich|warmy\s?sender|lead\s?ocean/i);
-    const owner = await sourceNamesFor({ platformOwner: true });
+    const owner = await sourceNamesFor({ seesNames: true });
     expect(owner.find((n) => n.slug === "apollo")?.label).toMatch(/Apollo/);
   });
 

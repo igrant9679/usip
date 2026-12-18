@@ -1,5 +1,6 @@
 import { Shell, PageHeader, StatCard, useAccentColor } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
+import { useSourceNames } from "@/lib/sourceNames";
 import { isAdminRole, rankOf, ROLE_RANK } from "@shared/roleRank";
 import { CONTACT_MERGE_FIELDS, hasValue, planContactMerge, type ContactMergeField } from "@/lib/contactMergePlan";
 import { Badge } from "@/components/ui/badge";
@@ -826,6 +827,7 @@ function PeopleMergeSection({ by = "email" }: { by?: "email" | "linkedin" }) {
 /* ─── Main Page ─────────────────────────────────────────────────────────── */
 function ProviderEffectivenessCard() {
   const { data, isLoading } = trpc.dataHealth.providerEffectiveness.useQuery();
+  const sourceNames = useSourceNames();
   return (
     <Card>
       <CardHeader>
@@ -857,7 +859,7 @@ function ProviderEffectivenessCard() {
                 <tbody>
                   {data.sources.map((s) => (
                     <tr key={s.source} className="border-b border-border/50">
-                      <td className="py-1.5 pr-2 font-medium">{s.source}</td>
+                      <td className="py-1.5 pr-2 font-medium">{sourceNames.label(s.source)}</td>
                       <td className="py-1.5 pr-2 text-right tabular-nums">{s.total.toLocaleString()}</td>
                       <td className="py-1.5 pr-2 text-right tabular-nums">{s.verifiedEmails.toLocaleString()}</td>
                       <td className="py-1.5 text-xs text-muted-foreground">
