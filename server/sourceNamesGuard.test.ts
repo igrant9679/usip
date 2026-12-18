@@ -136,6 +136,31 @@ describe("guards: no member-facing string names a prospect source's vendor", () 
     expect(shareableKeysFor(rows, true)).toEqual(rows);
   });
 
+  // 2026-12-18: the first live searches showed each result's raw slug ("aleads") in its Source badge.
+  it("a source's raw slug is never printed: every place that shows one asks useSourceNames", () => {
+    const hits: string[] = [];
+    for (const rel of clientFiles()) {
+      memberFacingCode(rel).split("\n").forEach((line, i) => {
+        if (/\{[\w.?!]+\.sourceSlug\}/.test(line)) hits.push(`${rel}:${i + 1}: ${line.trim().slice(0, 140)}`);
+      });
+    }
+    expect(hits).toEqual([]);
+    const shown: Array<[string, RegExp]> = [
+      ["client/src/pages/usip/SourceSearch.tsx", /\{sourceNames\.label\(r\.sourceSlug\)\}/],
+      ["client/src/components/usip/settings/ProspectSourceRegistryCard.tsx", /\{sourceNames\.label\(x\.sourceSlug\)\}/],
+      ["client/src/pages/usip/FindProspects.tsx", /\{sourceNames\.label\(String\(f\.source\)\)\}/],
+      ["client/src/pages/usip/DataHealth.tsx", /\{sourceNames\.label\(s\.source\)\}/],
+      ["client/src/pages/usip/CompanyProfile.tsx", /\{sourceNames\.label\(String\(o\.provider\)\)\}/],
+      ["client/src/pages/usip/AREApprovals.tsx", /const sourceLabel = \(s: string\) => sourceNames\.label\(s\)/],
+    ];
+    for (const [rel, re] of shown) {
+      const code = memberFacingCode(rel);
+      expect(code, rel).toMatch(re);
+      // Printed, not an attribute value such as key={s.source}.
+      expect(code, rel).not.toMatch(/(?<!=)\{(?:(?:r|x)\.sourceSlug|f\.source|s\.source|o\.provider)\}/);
+    }
+  });
+
   it("help articles, tours, the operator's manual, Elsie's digest and her action descriptions", () => {
     const texts: Array<[string, string]> = [
       ...ARTICLES.map((a) => [`article ${a.slug}`, `${a.title} ${a.summary} ${a.bodyMarkdown}`] as [string, string]),

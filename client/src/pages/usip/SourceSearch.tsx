@@ -39,6 +39,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
+import { useSourceNames } from "@/lib/sourceNames";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -119,6 +120,8 @@ function RailHeading({ children }: { children: React.ReactNode }) {
 
 export function SourceSearchPanel() {
   const utils = trpc.useUtils();
+  // Each result's source as this viewer may read it ("Source N" for members).
+  const sourceNames = useSourceNames();
   const [, navigate] = useLocation();
   /** Which search the table shows: the last one asked. A search reopened from the address is the role search. */
   const [shown, setShown] = useState<"name" | "role">("role");
@@ -643,7 +646,7 @@ export function SourceSearchPanel() {
                     <td className="px-3 py-1.5"><div className="font-medium">{[n?.firstName, n?.lastName].filter(Boolean).join(" ") || "Name comes with the lookup"}</div><div className="text-[11px] text-muted-foreground">{n?.jobTitle ?? "—"}</div></td>
                     <td className="px-3 py-1.5"><div>{n?.companyName ?? "—"}</div><div className="text-[11px] text-muted-foreground">{n?.companyDomain ?? [n?.city, n?.stateProvince].filter(Boolean).join(", ")}</div>{n?.rawSourcePayload?.placeCheck === "outside" && <div className="text-[11px] text-amber-700 dark:text-amber-400">Outside the states searched: {[n?.city, n?.stateProvince].filter(Boolean).join(", ")}</div>}</td>
                     <td className="px-3 py-1.5">{r.emailIsMasked ? <span className="inline-flex items-center gap-1 text-muted-foreground"><EyeOff className="size-3" /> masked until acquired</span> : n?.email ? <span>{n.email}</span> : <span className="text-muted-foreground">— (found in enrichment)</span>}</td>
-                    <td className="px-3 py-1.5"><Badge variant="outline" className="text-[10px]">{r.sourceSlug}</Badge></td>
+                    <td className="px-3 py-1.5"><Badge variant="outline" className="text-[10px]">{sourceNames.label(r.sourceSlug)}</Badge></td>
                     <td className="px-3 py-1.5 text-[11px]">{r.promotedProspectId ? <span className="text-emerald-700 dark:text-emerald-400">promoted</span> : lookedUpEmpty(r) ? <span className="text-muted-foreground">looked up: no address you accept</span> : r.isNetNew ? <span className="text-emerald-700 dark:text-emerald-400">net-new</span> : <span className="text-muted-foreground" title={r.dedupeKey ?? ""}>already in People / a campaign</span>}{r.wasCharged ? <span className="text-muted-foreground"> · charged</span> : null}</td>
                   </tr>
                 );

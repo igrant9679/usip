@@ -748,6 +748,7 @@ function KnownBadge({ knownAs, prospectId }: { knownAs?: string | null; prospect
 
 function RunDetail({ runId }: { runId: number }) {
   const utils = trpc.useUtils();
+  const sourceNames = useSourceNames();
   const runQ = trpc.discovery.getRun.useQuery({ id: runId }, {
     // A run that is still going is followed until it ends.
     refetchInterval: (q) => ((q.state.data as { status?: string } | undefined)?.status === "running" ? 3000 : false),
@@ -840,7 +841,7 @@ function RunDetail({ runId }: { runId: number }) {
               <div className="rounded border divide-y max-h-56 overflow-y-auto text-[11px]">
                 {finds.map((f: any) => (
                   <div key={f.id} className="flex items-center gap-2 px-2 py-1">
-                    <Badge variant="outline" className="text-[10px] shrink-0">{f.source}</Badge>
+                    <Badge variant="outline" className="text-[10px] shrink-0">{sourceNames.label(String(f.source))}</Badge>
                     <span className="truncate">
                       {[[f.firstName, f.lastName].filter(Boolean).join(" ") || "(no name)", f.title, f.companyName, f.location].filter(Boolean).join(" · ")}
                     </span>

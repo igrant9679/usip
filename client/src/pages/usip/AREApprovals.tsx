@@ -18,6 +18,7 @@ import { Link } from "wouter";
 import { toast } from "sonner";
 import { CheckCircle2, ExternalLink, Loader2, Search, ShieldCheck, X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { useSourceNames } from "@/lib/sourceNames";
 import { Shell, PageHeader, EmptyState, QueryError } from "@/components/usip/Shell";
 import { AreSubNav } from "@/components/usip/are/AreSubNav";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,6 @@ const PAGE = 50;
 const PRESETS: string[] = [...PERSON_REJECT_PRESETS];
 type Kind = "all" | "new" | "returned";
 const KIND_LABEL: Record<Kind, string> = { all: "All waiting", new: "New", returned: "Back after a canceled sequence" };
-const sourceLabel = (s: string) => s.replace(/_/g, " ");
 
 /** What "approve all at or above" will do, in words, from its dry run. Exported for the tests. */
 export function approveAboveMessage(p: { count: number; byCampaign: Array<{ name: string; status: string; count: number }> }, minScore: number): string {
@@ -54,6 +54,9 @@ export function approveAboveMessage(p: { count: number; byCampaign: Array<{ name
 
 export default function AREApprovals() {
   const utils = trpc.useUtils();
+  // A source as this viewer may read it: "Source N" for a prospect database, a channel's own label otherwise.
+  const sourceNames = useSourceNames();
+  const sourceLabel = (s: string) => sourceNames.label(s).replace(/_/g, " ");
   const [campaignId, setCampaignId] = useState<number | null>(null);
   const [minScore, setMinScore] = useState<number | null>(null);
   const [source, setSource] = useState<string | null>(null);
