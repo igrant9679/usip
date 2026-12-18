@@ -4,7 +4,7 @@
  * Manages autonomous prospecting campaign lifecycle:
  *   list, get, create, update, setStatus
  */
-import { forViewer, isPlatformOwner, sourceNamesFor } from "../../services/prospectPool";
+import { forViewer, seesVendorNames, sourceNamesFor } from "../../services/prospectPool";
 import { isProspectDatabase } from "@shared/prospectSources";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
@@ -1578,8 +1578,8 @@ export const campaignsRouter = router({
       const described = await describeSources(wsId, null);
       const bySlug = new Map(described.map((d) => [d.slug as string, d]));
 
-      const platformOwner = isPlatformOwner(ctx.user);
-      const names = new Map((await sourceNamesFor({ platformOwner })).map((n) => [n.slug, n.label]));
+      const seesNames = seesVendorNames(ctx);
+      const names = new Map((await sourceNamesFor({ seesNames })).map((n) => [n.slug, n.label]));
       const sources = ARE_SOURCES.map((meta) => {
         const d = bySlug.get(meta.id);
         const rest = state.src?.[meta.id] ?? null;
@@ -1681,7 +1681,7 @@ export const campaignsRouter = router({
           explicitlyNone,
         },
         // Key errors and budget notes name vendors in the adapters' own words.
-        sources: await forViewer(sources, { platformOwner }),
+        sources: await forViewer(sources, { seesNames }),
       };
     }),
 

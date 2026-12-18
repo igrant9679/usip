@@ -56,6 +56,7 @@ import { toast } from "sonner";
 import { confirmAction } from "@/components/usip/Common";
 import { invalidateCampaignReads } from "@/lib/entityCache";
 import { useSourceNames } from "@/lib/sourceNames";
+import { OwnSourceKeysGate } from "@/components/usip/settings/OwnSourceKeysGate";
 
 /** Descriptions keyed by source id, so this page and the campaign wizard
  *  describe the same source the same way. */
@@ -680,23 +681,24 @@ export default function ARESettings() {
           </div>
         </Section>
 
-        {/* own-key cards: a vendor's name is allowed on the card for a workspace's OWN key (owner 2026-11-25); pool sources are "Source N" everywhere else */}
-        {/* -- 8b. Apollo.io connection (feeds the "Apollo" source above) -- */}
-        <Section
-          icon={Database}
-          title="Your own Apollo key (optional)"
-          description="Connect your Apollo account so campaigns can source prospects from it. Search-only — costs no Apollo credits."
-        >
-          <ApolloSourceCard variant="bare" />
-        </Section>
-
-        {/* -- 8c. Reoon connection (turns the domain above into a real address) -- */}
+        {/* -- 8b. Reoon connection (turns the domain above into a real address) -- */}
         <Section
           icon={MailCheck}
           title="Reoon Email Verifier"
           description="Verifies the addresses Velocity derives from the company domain. Without it, sourcing finds people but never a sendable email."
         >
           <ReoonVerifierCard variant="bare" />
+        </Section>
+
+        {/* A vendor's name is allowed on the card for a workspace's OWN key (owner 2026-11-25), and those cards show only to the platform owner and LSI Media's admins in LSI Media (owner 2026-12-18); pool sources are "Source N" everywhere else */}
+        <OwnSourceKeysGate>
+        {/* -- 8c. Apollo.io connection (feeds the "Apollo" source above) -- */}
+        <Section
+          icon={Database}
+          title="Your own Apollo key (optional)"
+          description="Connect your Apollo account so campaigns can source prospects from it. Search-only — costs no Apollo credits."
+        >
+          <ApolloSourceCard variant="bare" />
         </Section>
 
         {/* -- 8d. QuickEnrich connection (feeds the "QuickEnrich" source above) -- */}
@@ -725,7 +727,7 @@ export default function ARESettings() {
         >
           <LeadOceanSourceCard variant="bare" />
         </Section>
-        {/* end own-key cards */}
+        </OwnSourceKeysGate>
 
         {/* -- 9. ICP Regen Schedule -- */}
         <Section

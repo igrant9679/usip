@@ -104,9 +104,15 @@ describe("each source's allowance left today, before running (U16)", () => {
     expect(b.ai).toEqual({ used: 120_000, cap: 2_000_000 });
 
     // The launcher's line, in the owner's words.
-    // Prospect sources are "Source N" to members since 2026-11-25 (the owner's decision).
-    expect(launcherBudgetLine(["linkedin", "news", "apollo", "quickenrich"], b)).toMatch(
-      /^Source \d+: 120 of 500 left today · Source \d+: no key, skipped · LinkedIn: 180 of 200 lookups left today · up to 1 AI call$/,
+    // Prospect sources are "Source N" to members since 2026-11-25 (the owner's
+    // decision); this caller is an admin of LSI Media (workspace 2), who reads
+    // the vendors' names there since 2026-12-18. sourceNamesGuard.test.ts
+    // holds the "Source N" side, and the line for a member of another workspace is below.
+    expect(launcherBudgetLine(["linkedin", "news", "apollo", "quickenrich"], b)).toBe(
+      "Apollo.io: 120 of 500 left today · QuickEnrich: no key, skipped · LinkedIn: 180 of 200 lookups left today · up to 1 AI call",
+    );
+    expect(launcherBudgetLine(["linkedin", "news", "apollo", "quickenrich"], { ...b, labels: { apollo: "Source 6", quickenrich: "Source 4" } })).toBe(
+      "Source 6: 120 of 500 left today · Source 4: no key, skipped · LinkedIn: 180 of 200 lookups left today · up to 1 AI call",
     );
   });
 

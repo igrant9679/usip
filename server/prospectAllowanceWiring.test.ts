@@ -100,7 +100,7 @@ describe("Revenue Engine discovery", () => {
     expect(h.qe).toEqual([]);
     expect(rows("prospect_queue")).toEqual([]);
     // Campaign logs name a prospect source "Source N", never its vendor (phase 2).
-    expect(engineLogs().some((m) => /^Source \d+ skipped — Prospect data for this month is used up \(250 of 250\)\. It resets on 1 [A-Z][a-z]+\. Add your own key under Data sources to keep going\.$/.test(m))).toBe(true);
+    expect(engineLogs().some((m) => /^Source \d+ skipped — Prospect data for this month is used up \(250 of 250\)\. It resets on 1 [A-Z][a-z]+\.$/.test(m))).toBe(true);
     // The per-source breakdown (the campaign's source health reads it) carries the reason too.
     const summary = rows("are_engine_logs").find((r) => String(r.message).startsWith("Discovery slice"));
     expect(summary.details.perSource.quickenrich.skipped).toMatch(/^Prospect data for this month is used up/);

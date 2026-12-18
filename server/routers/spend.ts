@@ -66,8 +66,8 @@ export const spendRouter = router({
    */
   budgets: workspaceProcedure.query(async ({ ctx }) => {
     const { sourceBudgets } = await import("../services/sourceBudgets");
-    const { isPlatformOwner } = await import("../services/prospectPool");
-    return sourceBudgets(ctx.workspace.id, ctx.user.id, isAdminRole(ctx.member.role), { platformOwner: isPlatformOwner(ctx.user) });
+    const { seesVendorNames } = await import("../services/prospectPool");
+    return sourceBudgets(ctx.workspace.id, ctx.user.id, isAdminRole(ctx.member.role), { seesNames: seesVendorNames(ctx) });
   }),
 
   /**

@@ -28,7 +28,9 @@ describe("the help content says the same numbers, and names no vendor", () => {
       expect(body, p).toContain(`| ${label} | ${PLAN_MONTHLY_LIMIT[p].toLocaleString("en-US")} |`);
     }
     expect(body).toContain(allowanceSummaryLine(buildAllowance("contributor", 412, "2026-11")));
-    expect(body).toContain("Your own keys are optional.");
+    // 2026-12-18: the own-key cards show only to the platform owner and LSI Media's admins, so members are told there is nothing to connect.
+    expect(body).toContain("**Nothing to connect.**");
+    expect(body).not.toMatch(/Use your own keys/);
     expect(`${a!.title} ${a!.summary} ${body}`).not.toMatch(VENDORS);
   });
 
