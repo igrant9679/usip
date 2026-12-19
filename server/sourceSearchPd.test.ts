@@ -29,7 +29,7 @@ vi.mock("./services/prospectSources/registry", async (a) => ({
 }));
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
-import { emptyCriteria, matchCapabilities, narrowingFilters, LEADOCEAN_CAPABILITIES, type SearchCriteria } from "@shared/prospectSources";
+import { emptyCriteria, matchCapabilities, narrowingFilters, LEADOCEAN_CAPABILITIES, PROSPECT_DATABASE_SLUGS, TICKED_BY_DEFAULT, type SearchCriteria } from "@shared/prospectSources";
 import { promoteResults, startRun } from "./services/prospectSources/searchRuns";
 import { acquiredFor } from "./services/prospectSources/executor";
 import { mapLeadRow } from "./services/prospectSources/adapters/warmysender";
@@ -81,6 +81,24 @@ describe("the search starts with Has email unticked", () => {
     expect(matchCapabilities(CLUGTM_CAPABILITIES, role).verdict).toBe("full");
     // Ticked by hand, it still turns them away: the box keeps its meaning.
     expect(matchCapabilities(ALEADS_CAPABILITIES, { ...role, hasEmail: true }).verdict).toBe("cannot");
+  });
+});
+
+// Owner ask 2026-12-18: "tick my AppSumo sources by default".
+describe("the owner's AppSumo sources start ticked", () => {
+  const page = readFileSync(resolve(__dirname, "../client/src/pages/usip/SourceSearch.tsx"), "utf8");
+  it("names LeadOcean, A-Leads and CluGTM, each a searchable source", () => {
+    expect([...TICKED_BY_DEFAULT].sort()).toEqual(["aleads", "clugtm", "leadocean"]);
+    for (const slug of TICKED_BY_DEFAULT) expect(PROSPECT_DATABASE_SLUGS).toContain(slug);
+  });
+  it("the picker starts with the free sources plus these, and a first click keeps them", () => {
+    expect(page).toContain("usableSlugs.filter((slug) => freeSlugs.includes(slug) || TICKED_BY_DEFAULT.includes(slug))");
+    expect(page).toContain("chosen ?? new Set<ProspectSourceSlug>(defaultSlugs)");
+    // Unticking one box starts from the defaults, not from the free sources alone.
+    expect(page).toContain("new Set<ProspectSourceSlug>(prev ?? defaultSlugs)");
+    expect(page).not.toMatch(/\?\? new Set<ProspectSourceSlug>\(freeSlugs\)|prev \?\? freeSlugs/);
+    // Only usable sources: a source with no key or an open circuit is never ticked.
+    expect(page).not.toMatch(/new Set<ProspectSourceSlug>\(\[?\.\.\.TICKED_BY_DEFAULT/);
   });
 });
 

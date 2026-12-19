@@ -81,6 +81,13 @@ export const STUB_SOURCE_SLUGS: readonly ProspectSourceSlug[] = ["hunter", "leml
 export const PROSPECT_DATABASE_SLUGS: readonly ProspectSourceSlug[] =
   PROSPECT_SOURCE_SLUGS.filter((s) => !STUB_SOURCE_SLUGS.includes(s));
 
+/**
+ * Sources a people search starts with ticked although they bill their
+ * previews: the owner's AppSumo plans ("tick my AppSumo sources by default",
+ * owner ask 2026-12-18). Every other billed source still starts unticked.
+ */
+export const TICKED_BY_DEFAULT: readonly ProspectSourceSlug[] = ["leadocean", "aleads", "clugtm"];
+
 export function isProspectDatabase(v: unknown): v is ProspectSourceSlug {
   return typeof v === "string" && (PROSPECT_DATABASE_SLUGS as readonly string[]).includes(v);
 }
