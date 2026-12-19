@@ -41,7 +41,7 @@ import { parseTargetPlaces } from "./services/placeFit";
 import { setVendorCallLogger } from "./services/prospectSources/vendorHttp";
 import type { ProspectSource, SourceCredentials, VendorFailure } from "./services/prospectSources/types";
 import {
-  LEADOCEAN_CAPABILITIES, emptyCriteria, leadoceanAcceptedStatuses, leadoceanUsesFullLookup, matchCapabilities, type SearchCriteria,
+  LEADOCEAN_CAPABILITIES, TICKED_BY_DEFAULT, emptyCriteria, leadoceanAcceptedStatuses, leadoceanUsesFullLookup, matchCapabilities, type SearchCriteria,
 } from "@shared/prospectSources";
 import { ARE_DEFAULT_SOURCES, ARE_DEFAULT_SOURCE_ORDER, ARE_OPT_IN_SOURCES, ARE_SOURCE_IDS, normalizeSources, resolveSourceOrder } from "@shared/areSources";
 import { METER_LABEL, VENDOR_LABEL } from "@shared/spendReport";
@@ -1346,10 +1346,15 @@ describe("a saved key makes the source available, and that is all", () => {
     expect(named.eligible.map((e) => e.source.slug)).toEqual(["leadocean"]);
   });
 
-  it("Source search starts it unticked and says what a run will bill", () => {
+  // It started unticked until the owner asked otherwise (2026-12-18, "tick my AppSumo
+  // sources by default"); a campaign still has to tick it (ARE_OPT_IN_SOURCES).
+  it("Source search starts it ticked, as one of the owner's AppSumo sources, and says what a run will bill", () => {
     const page = read("client/src/pages/usip/SourceSearch.tsx");
-    expect(page).toContain("chosen ?? new Set<ProspectSourceSlug>(freeSlugs)");
-    expect(page).toContain("new Set<ProspectSourceSlug>(prev ?? freeSlugs)");
+    expect(TICKED_BY_DEFAULT).toContain("leadocean");
+    expect(page).toContain("freeSlugs.includes(slug) || TICKED_BY_DEFAULT.includes(slug)");
+    expect(page).toContain("chosen ?? new Set<ProspectSourceSlug>(defaultSlugs)");
+    expect(page).toContain("new Set<ProspectSourceSlug>(prev ?? defaultSlugs)");
+    expect(ARE_OPT_IN_SOURCES).toContain("leadocean");
     expect(page).toContain('billedPreviews.length > 0 ? "Run search (billed preview)" : "Run search (free preview)"');
   });
 

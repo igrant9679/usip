@@ -29,11 +29,12 @@ vi.mock("./services/prospectSources/registry", async (a) => ({
 }));
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
-import { emptyCriteria, matchCapabilities, narrowingFilters, LEADOCEAN_CAPABILITIES, type SearchCriteria } from "@shared/prospectSources";
+import { emptyCriteria, matchCapabilities, narrowingFilters, LEADOCEAN_CAPABILITIES, PROSPECT_DATABASE_SLUGS, TICKED_BY_DEFAULT, type SearchCriteria } from "@shared/prospectSources";
 import { promoteResults, startRun } from "./services/prospectSources/searchRuns";
 import { acquiredFor } from "./services/prospectSources/executor";
 import { mapLeadRow } from "./services/prospectSources/adapters/warmysender";
 import { isSecretName, redactConfig } from "./routers/prospectSources";
+import { putFirst } from "./services/prospectSources/registry";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ALEADS_CAPABILITIES } from "./services/prospectSources/adapters/aleads";
@@ -81,6 +82,47 @@ describe("the search starts with Has email unticked", () => {
     expect(matchCapabilities(CLUGTM_CAPABILITIES, role).verdict).toBe("full");
     // Ticked by hand, it still turns them away: the box keeps its meaning.
     expect(matchCapabilities(ALEADS_CAPABILITIES, { ...role, hasEmail: true }).verdict).toBe("cannot");
+  });
+});
+
+// Owner ask 2026-12-18: "tick my AppSumo sources by default".
+describe("the owner's AppSumo sources start ticked", () => {
+  const page = readFileSync(resolve(__dirname, "../client/src/pages/usip/SourceSearch.tsx"), "utf8");
+  it("names LeadOcean, A-Leads and CluGTM, each a searchable source", () => {
+    expect([...TICKED_BY_DEFAULT].sort()).toEqual(["aleads", "clugtm", "leadocean"]);
+    for (const slug of TICKED_BY_DEFAULT) expect(PROSPECT_DATABASE_SLUGS).toContain(slug);
+  });
+  it("the picker starts with the free sources plus these, and a first click keeps them", () => {
+    expect(page).toContain("usableSlugs.filter((slug) => freeSlugs.includes(slug) || TICKED_BY_DEFAULT.includes(slug))");
+    expect(page).toContain("chosen ?? new Set<ProspectSourceSlug>(defaultSlugs)");
+    // Unticking one box starts from the defaults, not from the free sources alone.
+    expect(page).toContain("new Set<ProspectSourceSlug>(prev ?? defaultSlugs)");
+    expect(page).not.toMatch(/\?\? new Set<ProspectSourceSlug>\(freeSlugs\)|prev \?\? freeSlugs/);
+    // Only usable sources: a source with no key or an open circuit is never ticked.
+    expect(page).not.toMatch(/new Set<ProspectSourceSlug>\(\[?\.\.\.TICKED_BY_DEFAULT/);
+  });
+  // Owner's "Yes" (2026-12-19) to: "Do you want your three AppSumo sources to go first on people searches?"
+  it("a people search asks them first, in their order, and every other source keeps its place behind them", () => {
+    const e = (...slugs: string[]) => slugs.map((slug) => ({ source: { slug } }));
+    const slugs = (l: Array<{ source: { slug: string } }>) => l.map((x) => x.source.slug);
+    expect(slugs(putFirst(e("quickenrich", "warmysender", "apollo", "leadocean", "aleads", "clugtm"), TICKED_BY_DEFAULT)))
+      .toEqual(["leadocean", "aleads", "clugtm", "quickenrich", "warmysender", "apollo"]);
+    // Their own order, whatever order the checking order had them in.
+    expect(slugs(putFirst(e("clugtm", "quickenrich", "aleads", "leadocean"), TICKED_BY_DEFAULT))).toEqual(["leadocean", "aleads", "clugtm", "quickenrich"]);
+    // Only those eligible move; nothing is added for one that was left out.
+    expect(slugs(putFirst(e("quickenrich", "clugtm", "apollo"), TICKED_BY_DEFAULT))).toEqual(["clugtm", "quickenrich", "apollo"]);
+    expect(slugs(putFirst(e("quickenrich", "warmysender"), TICKED_BY_DEFAULT))).toEqual(["quickenrich", "warmysender"]);
+    expect(slugs(putFirst(e("warmysender", "leadocean"), null))).toEqual(["warmysender", "leadocean"]);
+    const runs = readFileSync(resolve(__dirname, "services/prospectSources/searchRuns.ts"), "utf8");
+    expect(runs).toContain("eligibleFor(workspaceId, criteria, { only: opts?.only ?? null, first: TICKED_BY_DEFAULT })");
+    const registry = readFileSync(resolve(__dirname, "services/prospectSources/registry.ts"), "utf8");
+    expect(registry).toContain("return { eligible: putFirst(ordered.concat(rest), opts?.first), skipped };");
+    // Campaigns keep their own checking order: no other caller passes `first`.
+    for (const rel of ["areEngine.ts", "services/discovery/index.ts"]) {
+      expect(readFileSync(resolve(__dirname, rel), "utf8")).not.toMatch(/eligibleFor\([^)]*first:/);
+    }
+    // The billing note no longer says the billed sources wait for the others.
+    expect(page).not.toContain("if the sources before it leave slots open");
   });
 });
 
