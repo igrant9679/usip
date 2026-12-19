@@ -430,7 +430,7 @@ export function SourceSearchPanel() {
           </Button>
           {narrowing.length === 0 && <p className="text-[11px] text-muted-foreground">{active.length > 0 ? "Set at least one filter besides Has email / Has phone." : "Set at least one filter."}</p>}
           {narrowing.length > 0 && runSources.length === 0 && <p className="text-[11px] text-muted-foreground">Pick at least one source.</p>}
-          {billedPreviews.length > 0 && <p className="text-[11px] text-amber-700 dark:text-amber-400">A source that bills its previews counts one record per preview row, up to {Math.min(targetNum, 100)} this run, if the sources before it leave slots open.</p>}
+          {billedPreviews.length > 0 && <p className="text-[11px] text-amber-700 dark:text-amber-400">A source that bills its previews counts one record per preview row, up to {Math.min(targetNum, 100)} this run.</p>}
         </div>
       </div>
     );

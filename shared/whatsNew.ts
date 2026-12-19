@@ -19,8 +19,8 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "appsumo-sources-ticked", at: "2026-12-19T00:30:00Z",
-    title: "Three more prospect sources are ticked when a search starts",
-    body: "A people search (People, Net new) now starts with three more prospect sources ticked, alongside the free ones. Each preview row they return counts one record, as before. Untick any of them for a search you would rather keep free.",
+    title: "Three more prospect sources are ticked, and asked first",
+    body: "A people search (People, Net new) now starts with three more prospect sources ticked, and asks them before the free ones. Each preview row they return counts one record, as before. Untick any of them for a search you would rather keep free.",
     href: "/v2/people",
   },
   {
