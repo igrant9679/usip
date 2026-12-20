@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "appsumo-sources-ticked", at: "2026-12-19T22:45:00Z",
+    title: "Three more prospect sources are ticked, and asked first",
+    body: "A people search (People, Net new) now starts with three more prospect sources ticked, and asks them before the free ones. Each preview row they return counts one record, as before. Untick any of them for a search you would rather keep free.",
+    href: "/v2/people",
+  },
+  {
     id: "sources-included", at: "2026-12-18T18:12:00Z",
     title: "Prospect sources come with your workspace",
     body: "Prospect data comes from the sources included with your workspace, each shown by its number and a short description. There is nothing to connect, so Data sources no longer asks for prospect-data keys of your own. A people search now starts with Has email unticked, so every source can take part. Email checking is unchanged.",

@@ -26,7 +26,7 @@ import {
 import { getDb } from "../../db";
 import { claimRow } from "../../_core/claim";
 import type { ProspectSourceSlug, SearchCriteria } from "@shared/prospectSources";
-import { narrowingFilters } from "@shared/prospectSources";
+import { TICKED_BY_DEFAULT, narrowingFilters } from "@shared/prospectSources";
 import type { ProspectRecord } from "./types";
 import { eligibleFor, getSource, periodsFor } from "./registry";
 import { runWaterfall } from "./executor";
@@ -123,7 +123,9 @@ export async function executeRun(
     // The selection goes through `only`, the same door the engine uses for a
     // campaign's prospectSources — so the mask, credentials, capability match,
     // circuit and budget checks all still apply to a chosen source.
-    const { eligible, skipped } = await eligibleFor(workspaceId, criteria, { only: opts?.only ?? null });
+    // The owner's AppSumo sources are asked first (owner ask 2026-12-18), so a
+    // search draws on them before the free sources fill the target.
+    const { eligible, skipped } = await eligibleFor(workspaceId, criteria, { only: opts?.only ?? null, first: TICKED_BY_DEFAULT });
     const deduper = await workspaceDeduper(workspaceId);
     const result = await runWaterfall({
       workspaceId, criteria, target: run.batchTarget, sources: eligible, deduper,

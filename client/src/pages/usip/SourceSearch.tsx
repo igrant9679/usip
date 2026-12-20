@@ -49,7 +49,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { confirmAction } from "@/components/usip/Common";
 import { invalidatePeopleReads } from "@/lib/entityCache";
-import { FILTER_LABELS, activeFilters, emptyCriteria, filterUnion, narrowingFilters, type FilterType, type ProspectSourceSlug, type SearchCriteria } from "@shared/prospectSources";
+import { FILTER_LABELS, TICKED_BY_DEFAULT, activeFilters, emptyCriteria, filterUnion, narrowingFilters, type FilterType, type ProspectSourceSlug, type SearchCriteria } from "@shared/prospectSources";
 import { hitDetail, parseRecordSearch, type RecordHit } from "@shared/recordSearch";
 import {
   LOOKUP_MAX, LOOKUP_RESUMES, lookupKindsFor, lookupSaveCost, mergeLookup, orderByMiddleName, outsideCompanyDetail, outsidePersonDetail, personQuery, planLookup, saveLabel,
@@ -135,9 +135,10 @@ export function SourceSearchPanel() {
   const setRunId = (id: number | null) => { setRunIdState(id); writeRunIdToUrl(id); };
   const [selected, setSelected] = useState<Set<number>>(new Set());
   // Per-run source picker (owner ask 2026-09-22). null = every usable source
-  // whose preview is free, which is what the page ran before it had a picker. A
-  // source that bills its previews starts unticked, and one that is not usable
-  // (no key, disabled, circuit open, invalid key) cannot be chosen.
+  // whose preview is free, which is what the page ran before it had a picker,
+  // plus the owner's AppSumo sources (TICKED_BY_DEFAULT, owner ask 2026-12-18).
+  // Any other source that bills its previews starts unticked, and one that is
+  // not usable (no key, disabled, circuit open, invalid key) cannot be chosen.
   const [chosen, setChosen] = useState<Set<ProspectSourceSlug> | null>(null);
 
   const describe = trpc.prospectSources.describe.useQuery({ criteria }, { placeholderData: (prev) => prev });
@@ -155,11 +156,15 @@ export function SourceSearchPanel() {
     () => usableSlugs.filter((slug) => sources.find((s) => s.slug === slug)?.capabilities.supportsFreePreview),
     [usableSlugs, sources],
   );
-  const chosenSet = useMemo(() => chosen ?? new Set<ProspectSourceSlug>(freeSlugs), [chosen, freeSlugs]);
+  const defaultSlugs = useMemo(
+    () => usableSlugs.filter((slug) => freeSlugs.includes(slug) || TICKED_BY_DEFAULT.includes(slug)),
+    [usableSlugs, freeSlugs],
+  );
+  const chosenSet = useMemo(() => chosen ?? new Set<ProspectSourceSlug>(defaultSlugs), [chosen, defaultSlugs]);
   const runSources = usableSlugs.filter((slug) => chosenSet.has(slug));
   const billedPreviews = runSources.filter((slug) => !freeSlugs.includes(slug));
   const toggleSource = (slug: ProspectSourceSlug) => setChosen((prev) => {
-    const next = new Set<ProspectSourceSlug>(prev ?? freeSlugs);
+    const next = new Set<ProspectSourceSlug>(prev ?? defaultSlugs);
     if (next.has(slug)) next.delete(slug); else next.add(slug);
     return next;
   });
@@ -425,7 +430,7 @@ export function SourceSearchPanel() {
           </Button>
           {narrowing.length === 0 && <p className="text-[11px] text-muted-foreground">{active.length > 0 ? "Set at least one filter besides Has email / Has phone." : "Set at least one filter."}</p>}
           {narrowing.length > 0 && runSources.length === 0 && <p className="text-[11px] text-muted-foreground">Pick at least one source.</p>}
-          {billedPreviews.length > 0 && <p className="text-[11px] text-amber-700 dark:text-amber-400">A source that bills its previews counts one record per preview row, up to {Math.min(targetNum, 100)} this run, if the sources before it leave slots open.</p>}
+          {billedPreviews.length > 0 && <p className="text-[11px] text-amber-700 dark:text-amber-400">A source that bills its previews counts one record per preview row, up to {Math.min(targetNum, 100)} this run.</p>}
         </div>
       </div>
     );

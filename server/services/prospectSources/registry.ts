@@ -11,7 +11,9 @@
  * (the ONE order+mask resolver, @shared/areSources.resolveSourceOrder) is
  * the tenant's waterfall order for the vendors it names; vendors it does
  * not name (stubs) fall in after, ranked by rankSourcesForQuery (free
- * preview first, then native support of the lead filter).
+ * preview first, then native support of the lead filter). A caller may put
+ * named sources ahead of all that (`first`): the people search puts the
+ * owner's AppSumo sources first (owner ask 2026-12-18).
  */
 import { eq } from "drizzle-orm";
 import { workspaceSettings } from "../../../drizzle/schema";
@@ -219,6 +221,17 @@ export async function sourceSwitchedOff(workspaceId: number, slug: ProspectSourc
 }
 
 /**
+ * The sources named in `first` go to the front, in that order; every other
+ * source keeps its place behind them. Nothing is added or dropped.
+ */
+export function putFirst<T extends { source: { slug: string } }>(list: T[], first?: readonly string[] | null): T[] {
+  if (!first?.length) return list;
+  const rank = (slug: string) => first.indexOf(slug);
+  const front = list.filter((e) => rank(e.source.slug) !== -1).sort((a, b) => rank(a.source.slug) - rank(b.source.slug));
+  return front.concat(list.filter((e) => rank(e.source.slug) === -1));
+}
+
+/**
  * The waterfall input: eligible sources in checking order, plus why each
  * other source was left out (surfaced in run logs and the source strip).
  * `only` restricts to a campaign's selected sources (its prospectSources).
@@ -226,7 +239,7 @@ export async function sourceSwitchedOff(workspaceId: number, slug: ProspectSourc
 export async function eligibleFor(
   workspaceId: number,
   criteria: SearchCriteria,
-  opts?: { only?: string[] | null; requireFull?: boolean },
+  opts?: { only?: string[] | null; requireFull?: boolean; first?: readonly string[] | null },
 ): Promise<{ eligible: EligibleSource[]; skipped: SkippedSource[] }> {
   const { order, mask } = await workspaceOrder(workspaceId);
   const eligible: EligibleSource[] = [];
@@ -274,5 +287,5 @@ export async function eligibleFor(
   for (let i = 0; i < order.length; i++) pos.set(order[i], i);
   const ordered = eligible.filter((e) => pos.has(e.source.slug)).sort((a, b) => (pos.get(a.source.slug) ?? 0) - (pos.get(b.source.slug) ?? 0));
   const rest = rankSourcesForQuery(eligible.filter((e) => !pos.has(e.source.slug)).map((e) => ({ slug: e.source.slug, capabilities: e.capabilities, e })), criteria).map((x) => x.e);
-  return { eligible: ordered.concat(rest), skipped };
+  return { eligible: putFirst(ordered.concat(rest), opts?.first), skipped };
 }

@@ -141,7 +141,7 @@ describe("Source search — the picker goes through the engine's own door", () =
     expect(psRouter).toContain("sources: z.array(slugSchema).min(1).optional()");
     expect(psRouter).toContain("input.batchTarget, input.sources ?? null)");
     expect(runs).toContain("executeRun(workspaceId, runId, { only: only ?? null })");
-    expect(runs).toContain("eligibleFor(workspaceId, criteria, { only: opts?.only ?? null })");
+    expect(runs).toContain("eligibleFor(workspaceId, criteria, { only: opts?.only ?? null, first: TICKED_BY_DEFAULT })");
     // The skip reason the inspector shows for a source left out of the run.
     expect(registry).toContain('reason: "not_selected", detail: "not selected for this run"');
   });
