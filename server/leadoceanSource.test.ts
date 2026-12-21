@@ -39,6 +39,7 @@ import { eligibleFor, getSource } from "./services/prospectSources/registry";
 import { estimatePromotion, executeRun, promoteResults, runSourceMaintenance } from "./services/prospectSources/searchRuns";
 import { parseTargetPlaces } from "./services/placeFit";
 import { setVendorCallLogger } from "./services/prospectSources/vendorHttp";
+import { invalidatePoolCache } from "./services/prospectPool";
 import type { ProspectSource, SourceCredentials, VendorFailure } from "./services/prospectSources/types";
 import {
   LEADOCEAN_CAPABILITIES, TICKED_BY_DEFAULT, emptyCriteria, leadoceanAcceptedStatuses, leadoceanUsesFullLookup, matchCapabilities, type SearchCriteria,
@@ -1237,6 +1238,25 @@ describe("each workspace uses its own key, and nothing else", () => {
     expect(cf.code).toBe("PRECONDITION_FAILED");
     const lsi = await caller(ADMIN, LSI).prospectSources.startSearch({ criteria: { ...CRITERIA }, batchTarget: 5, sources: ["leadocean"] } as never);
     expect(lsi.runId).toBeGreaterThan(0);
+    // The run goes on after the answer: let it end here, not inside the next test.
+    await vi.waitFor(() => expect(rows("prospect_search_runs").find((r) => r.id === lsi.runId)?.status).toBe("complete"));
+  });
+
+  it("a search by the workspace whose keys are pooled counts its billed rows toward the source's limit (owner 2026-12-21)", async () => {
+    addKey(LSI, KEY_LSI);
+    rows("platform_settings").push({ settingKey: "prospectPool", value: { workspaceId: LSI } });
+    invalidatePoolCache();
+    try {
+      vi.stubGlobal("fetch", vendor({ pages: [[person(1), person(2)]] }).impl);
+      const { runId } = await caller(ADMIN, LSI).prospectSources.startSearch({ criteria: { ...CRITERIA }, batchTarget: 5, sources: ["leadocean"] } as never);
+      const run = () => rows("prospect_search_runs").find((r) => r.id === runId);
+      await vi.waitFor(() => expect(run()?.status).toBe("complete"));
+      // Five were asked for and held; two came back and were billed.
+      expect(run().perSource.leadocean).toMatchObject({ searched: 2, unitsSpent: 2, fundedBy: null });
+      expect(rows("prospect_pool_usage").map((r) => [r.slug, r.used])).toEqual([["leadocean", 2]]);
+    } finally {
+      invalidatePoolCache();
+    }
   });
 
   it("each workspace's calls carry its own key", async () => {

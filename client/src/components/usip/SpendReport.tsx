@@ -284,7 +284,7 @@ function ProspectPoolSection() {
   return (
     <Section
       title="Shared prospect pool (platform owner)"
-      description="Every workspace may use the pool workspace's key for each source switched on here, after its own key and any key lent to it. Members see each source as its number and description, never its name. The monthly ceiling is the vendor account's real allowance: once pool use reaches it, the source is unavailable from the pool until the month turns. Every source starts shared, with the known ceilings and the approved descriptions. Numbers follow the ceilings (highest first, Apollo last) until you set one; leave the number empty to go back to following them."
+      description="Every workspace may use the pool workspace's key for each source switched on here, after its own key and any key lent to it. Members see each source as its number and description, never its name. The monthly ceiling is the vendor account's real allowance. Every workspace's use counts toward it, the pool workspace's own included: people saved, emails found, and each search on a source that charges for searching. Once it is reached the source rests for all of them until the month turns. Every source starts shared, with the known ceilings and the approved descriptions. Numbers follow the ceilings (highest first, Apollo last) until you set one; leave the number empty to go back to following them."
     >
       {q.error && <div className="p-4 text-sm text-red-600 dark:text-red-400">{q.error.message}</div>}
       {d && (

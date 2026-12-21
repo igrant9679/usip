@@ -10,6 +10,9 @@
  *      allowance (both or neither)
  *   D. one prospect source per workspace on a plan; a workspace with no plan
  *      keeps its waterfall
+ *   F. the pool workspace's own use, and every billed search, count against
+ *      the ceilings too (owner 2026-12-21: "count LSI Media's searches toward
+ *      the pool limits")
  *
  * Real services against the SQL-evaluating fake; only vendor HTTP is stubbed.
  */
@@ -43,13 +46,16 @@ import { PLAN_MONTHLY_LIMIT, MEMBERSHIP_PLANS, planDailyCap } from "@shared/pros
 import { numberSources, sourceUsedUpMessage } from "@shared/sourceNames";
 import { holdAllowance, personKeys, personCounted, keyOriginDetail, effectiveDailyCap } from "./services/prospectAllowance";
 import { invalidatePoolCache, poolConfig, poolUsedThisMonth, setPoolSource, setPoolWorkspace, sourceNamesFor } from "./services/prospectPool";
-import { applySingleSource, defaultSourceFor, singleSourceFor } from "./services/prospectSourceChoice";
+import { applySingleSource, defaultSourceFor, singleSourceFor, sourceChoices } from "./services/prospectSourceChoice";
 import { getQuickEnrichKey, getQuickenrichDailyPullCap, quickenrichFindEmailByLinkedIn } from "./services/quickenrich";
 import { getApolloDailyCap } from "./services/apollo";
 import { loadCredentials } from "./services/prospectSources/credentials";
 import { getSource, periodsFor } from "./services/prospectSources/registry";
 import { runDiscovery, __resetEngineLogRepeatsForTests } from "./areEngine";
-import { startRun } from "./services/prospectSources/searchRuns";
+import { promoteResults, startRun } from "./services/prospectSources/searchRuns";
+import { runWaterfall } from "./services/prospectSources/executor";
+import { Deduper } from "./services/prospectSources/dedupe";
+import { emptyCriteria } from "@shared/prospectSources";
 
 const WS = 5, POOL = 1, OTHER = 7;
 const rows = (t: string) => h.db.rowsOf(t) as any[];
@@ -431,5 +437,179 @@ describe("D. one prospect source per workspace on a plan", () => {
     for (const slug of ["apollo", "quickenrich", "leadocean"]) {
       if (perSource[slug]) expect(perSource[slug].skipped ?? perSource[slug].detail ?? "").toMatch(/not_selected|not selected/);
     }
+  });
+});
+
+describe("F. the pool workspace's own use counts against the ceilings (owner 2026-12-21)", () => {
+  it("its own key is held against the ceiling and settled to what arrived", async () => {
+    pool("quickenrich", { monthlyCeiling: 10 });
+    const hold = await holdAllowance(POOL, "quickenrich", 6);
+    expect(hold).toMatchObject({ metered: true, granted: 6, reason: null, allowance: null });
+    expect(pooled("quickenrich")).toBe(6);
+    await hold.settle([person(1), person(2)]);
+    expect(pooled("quickenrich")).toBe(2);
+  });
+
+  it("shares one limit with every borrower, and stops at it with the same sentence", async () => {
+    pool("quickenrich", { monthlyCeiling: 5, sourceNumber: 2 });
+    await (await holdAllowance(OTHER, "quickenrich", 3)).settle(3);
+    const mine = await holdAllowance(POOL, "quickenrich", 4);
+    expect(mine.granted).toBe(2);
+    await mine.settle(2);
+    expect(pooled("quickenrich")).toBe(5);
+    expect(await holdAllowance(POOL, "quickenrich", 1)).toMatchObject({ granted: 0, reason: sourceUsedUpMessage("Source 2") });
+    expect(await holdAllowance(OTHER, "quickenrich", 1)).toMatchObject({ granted: 0, reason: sourceUsedUpMessage("Source 2") });
+  });
+
+  it("never touches the pool workspace's own plan: its keys are still its own", async () => {
+    pool("quickenrich");
+    settings(POOL).membershipPlan = "trial";
+    await (await holdAllowance(POOL, "quickenrich", 4)).settle([person(1), person(2), person(3)]);
+    expect(pooled("quickenrich")).toBe(3);
+    expect(used(POOL)).toBe(0);
+    expect(rows("prospect_allowance_people")).toEqual([]);
+    expect(rows("prospect_allowance_daily")).toEqual([]);
+  });
+
+  it("the deployment's key pasted into the pool workspace is the same account, so it counts", async () => {
+    process.env.QUICKENRICH_API_KEY = "pool-qe-key";
+    pool("quickenrich");
+    expect(await keyOriginDetail(POOL, "quickenrich")).toBe("env");
+    await (await holdAllowance(POOL, "quickenrich", 2)).settle(2);
+    expect(pooled("quickenrich")).toBe(2);
+  });
+
+  it("another workspace's own key stays uncounted", async () => {
+    pool("quickenrich", { monthlyCeiling: 1 });
+    settings(OTHER).quickenrichApiKeyEnc = encryptSecret("other-own-key");
+    expect(await holdAllowance(OTHER, "quickenrich", 9)).toMatchObject({ metered: false, granted: 9 });
+    expect(pooled("quickenrich")).toBe(0);
+  });
+
+  it("a loan the pool workspace makes draws on the same account; another lender's does not", async () => {
+    pool("quickenrich", { shared: false });
+    rows("workspace_key_shares").push({ id: 1, ownerWorkspaceId: POOL, targetWorkspaceId: OTHER, keyKind: "quickenrich" });
+    expect(await keyOriginDetail(OTHER, "quickenrich")).toBe("loan");
+    await (await holdAllowance(OTHER, "quickenrich", 2)).settle(2);
+    expect(pooled("quickenrich")).toBe(2);
+    rows("workspaces").push({ id: 9, name: "L", slug: "l", ownerUserId: 1, archivedAt: null, plan: "trial" });
+    settings(9).quickenrichApiKeyEnc = encryptSecret("lender-qe");
+    rows("workspace_key_shares")[0].ownerWorkspaceId = 9;
+    expect(await holdAllowance(OTHER, "quickenrich", 2)).toMatchObject({ metered: false, granted: 2 });
+    expect(pooled("quickenrich")).toBe(2);
+  });
+
+  it("with no pool workspace named, its keys are ordinary own keys", async () => {
+    pool("quickenrich", { monthlyCeiling: 1 });
+    rows("platform_settings").length = 0;
+    invalidatePoolCache();
+    expect(await holdAllowance(POOL, "quickenrich", 9)).toMatchObject({ metered: false, granted: 9 });
+    expect(pooled("quickenrich")).toBe(0);
+  });
+
+  it("at the ceiling its choices say so, and its default moves to a source with room", async () => {
+    settings(POOL).membershipPlan = "member";
+    pool("quickenrich", { monthlyCeiling: 6 });
+    pool("warmysender", { monthlyCeiling: 3 });
+    const choice = async (slug: string) => (await sourceChoices(POOL)).choices.find((c) => c.slug === slug)!;
+    expect(await choice("quickenrich")).toMatchObject({ keyFrom: "own", counted: true, hasRoom: true });
+    expect(await defaultSourceFor(POOL)).toBe("quickenrich");
+    rows("prospect_pool_usage").push({ id: 1, slug: "quickenrich", period: month(), used: 6 });
+    expect(await choice("quickenrich")).toMatchObject({ hasRoom: false, roomNote: "used up for this month" });
+    expect(await defaultSourceFor(POOL)).toBe("warmysender");
+    // Anyone else's own key has no limit here.
+    settings(WS).membershipPlan = "member";
+    settings(WS).quickenrichApiKeyEnc = encryptSecret("ws-own");
+    expect((await sourceChoices(WS)).choices.find((c) => c.slug === "quickenrich")).toMatchObject({ keyFrom: "own", counted: false, hasRoom: true });
+  });
+});
+
+describe("F. a search on a source that bills its searches counts when it runs", () => {
+  const CRIT = { ...emptyCriteria(), jobTitles: ["CFO"] };
+  const found = (i: number) => ({ externalId: `x${i}`, firstName: "Pat", lastName: `Person${i}`, email: null, emailIsMasked: true, linkedinUrl: `https://www.linkedin.com/in/pat-${i}`, companyName: `Company ${i}`, rawSourcePayload: {} });
+  /** One search on a source that bills `units` for it. */
+  const search = async (ws: number, origin: string, o: { target?: number; units?: number; free?: boolean; fail?: boolean; throws?: boolean; mode?: "preview" | "acquire" } = {}) => {
+    const asks: number[] = [];
+    const capabilities = { ...getSource("leadocean").capabilities(null), supportsFreePreview: !!o.free };
+    const source = {
+      slug: "leadocean", displayName: "x", docsUrl: "", credentialMode: "table", acquisition: "on_demand",
+      capabilities: () => capabilities, budgetPeriods: () => [],
+      search: async (_c: unknown, _k: unknown, limit: number) => {
+        asks.push(limit);
+        if (o.throws) throw new Error("socket closed");
+        const units = o.units ?? limit;
+        if (o.fail) return { ok: false, reason: "unavailable", message: "503", unitsSpent: units };
+        return { ok: true, records: Array.from({ length: units }, (_, i) => found(i)), nextCursor: null, totalAvailable: null, alreadyCharged: false, unitsSpent: units };
+      },
+      acquire: async (ids: string[]) => ({ ok: true, records: [], unitsSpent: 0, failedExternalIds: ids }),
+      remainingBudget: async () => [],
+    };
+    const r = await runWaterfall({
+      workspaceId: ws, criteria: CRIT, target: o.target ?? 5, deduper: new Deduper(), mode: o.mode ?? "preview",
+      sources: [{ source, credentials: { slug: "leadocean", workspaceId: ws, secrets: { apiKey: "k" }, config: {}, origin }, capabilities, match: { verdict: "full", approximated: [], missing: [] }, leadsRemaining: null }] as never,
+    });
+    return { asks, outcome: r.perSource[0] };
+  };
+
+  it("for the pool workspace and for every borrower, by what the vendor billed", async () => {
+    pool("leadocean", { monthlyCeiling: 100 });
+    expect((await search(POOL, "own", { units: 3 })).outcome).toMatchObject({ unitsSpent: 3, fundedBy: null });
+    expect(pooled("leadocean")).toBe(3);
+    await search(OTHER, "pool", { units: 4 });
+    expect(pooled("leadocean")).toBe(7);
+    // Not a member's plan: a search never is.
+    expect(rows("prospect_allowance_usage")).toEqual([]);
+  });
+
+  it("asks for no more than the limit has left, and at the limit asks for nothing", async () => {
+    pool("leadocean", { monthlyCeiling: 7, sourceNumber: 1 });
+    expect((await search(POOL, "own")).asks).toEqual([5]);
+    expect((await search(POOL, "own")).asks).toEqual([2]);
+    const over = await search(POOL, "own");
+    expect(over.asks).toEqual([]);
+    expect(over.outcome).toMatchObject({ error: sourceUsedUpMessage("Source 1"), errorReason: "budget_exhausted" });
+    expect(pooled("leadocean")).toBe(7);
+  });
+
+  it("a failed search counts only what it was billed, and one that never answered counts nothing", async () => {
+    pool("leadocean", { monthlyCeiling: 100 });
+    await search(POOL, "own", { fail: true, units: 2 });
+    expect(pooled("leadocean")).toBe(2);
+    await search(POOL, "own", { throws: true });
+    expect(pooled("leadocean")).toBe(2);
+  });
+
+  it("a vendor that bills past the ask is counted for all of it", async () => {
+    pool("leadocean", { monthlyCeiling: 100 });
+    await search(POOL, "own", { target: 5, units: 25 });
+    expect(pooled("leadocean")).toBe(25);
+  });
+
+  it("with no limit set it is still counted, and still reads as uncapped", async () => {
+    pool("leadocean", { monthlyCeiling: null });
+    expect((await search(POOL, "own")).outcome.fundedBy).toBe("uncapped");
+    expect(pooled("leadocean")).toBe(5);
+  });
+
+  it("not for a free preview, an acquiring run (its caller holds that), or another workspace's own key", async () => {
+    pool("leadocean", { monthlyCeiling: 100 });
+    await search(POOL, "own", { free: true });
+    await search(POOL, "own", { mode: "acquire" });
+    await search(OTHER, "own");
+    expect(pooled("leadocean")).toBe(0);
+  });
+
+  it("saving someone the search already paid for counts no second row; a source that sells the address counts it", async () => {
+    pool("clugtm", { monthlyCeiling: 100 });
+    pool("quickenrich", { monthlyCeiling: 100 });
+    rows("prospect_search_runs").push({ id: 31, workspaceId: POOL, userId: 1, status: "complete" });
+    ["clugtm", "quickenrich"].forEach((sourceSlug, i) => {
+      const normalized = { ...found(i + 1), jobTitle: "CFO", companyDomain: `company${i + 1}.example` };
+      rows("prospect_search_results").push({ id: i + 1, workspaceId: POOL, runId: 31, sourceSlug, externalId: normalized.externalId, wasCharged: false, emailIsMasked: true, promotedProspectId: null, promoteClaim: null, promoteClaimedAt: null, normalized });
+    });
+    rows("prospect_source_credentials").push({ id: 3, workspaceId: POOL, sourceSlug: "clugtm", status: "valid", credentialsEnc: encryptSecret(JSON.stringify({ apiKey: "pool-clu-key" })), config: {} });
+    expect((await promoteResults(POOL, 1, 31, [1, 2])).promoted).toBe(2);
+    expect(pooled("clugtm")).toBe(0);
+    expect(pooled("quickenrich")).toBe(1);
   });
 });

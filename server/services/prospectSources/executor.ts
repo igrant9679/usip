@@ -28,6 +28,7 @@ import { periodsFor, type EligibleSource } from "./registry";
 import { Deduper } from "./dedupe";
 import { commit, markExhausted, release, remainingUnits, reserve } from "./ledger";
 import { recordFailure, recordSuccess } from "./circuit";
+import { holdPoolSearch } from "../prospectAllowance";
 import { recordValidation } from "./credentials";
 import { isTerminalFailure } from "./types";
 
@@ -131,7 +132,20 @@ export async function runWaterfall(opts: WaterfallOptions): Promise<WaterfallRes
       if (smaller > 0) hold = await reserve(opts.workspaceId, s.slug, "leads", smaller, periods);
       if (!hold) { outcome.error = "allowance exhausted for this period"; outcome.errorReason = "budget_exhausted"; continue; }
     }
-    outcome.fundedBy = hold ? hold.fundedBy : (periods.length === 0 && e.leadsRemaining == null ? "uncapped" : null);
+    /**
+     * A search on a source that bills its previews, on a key that draws on a
+     * pooled account (every borrower, and the pool workspace itself): the rows
+     * count against the source's platform ceiling, and the ask shrinks to what
+     * is left of it. An acquiring run is held by its caller, per person
+     * (services/prospectAllowance holdAllowance).
+     */
+    const poolHold = opts.mode === "preview" && caps.supportsFreePreview === false
+      ? await holdPoolSearch(opts.workspaceId, s.slug, ask, e.credentials.origin) : null;
+    if (poolHold) {
+      if (poolHold.granted === 0) { outcome.error = poolHold.reason ?? "used up for this month"; outcome.errorReason = "budget_exhausted"; continue; }
+      ask = poolHold.granted;
+    }
+    outcome.fundedBy = hold ? hold.fundedBy : (periods.length === 0 && e.leadsRemaining == null && !poolHold?.capped ? "uncapped" : null);
 
     const ctx: SearchContext = { ...(opts.ctx ?? {}), cursor: opts.cursors?.[s.slug] ?? null };
     let page;
@@ -140,6 +154,8 @@ export async function runWaterfall(opts: WaterfallOptions): Promise<WaterfallRes
     } catch (err) {
       page = { ok: false as const, reason: "unavailable" as const, message: (err as Error)?.message ?? String(err) };
     }
+    // What the search billed stands, whether it answered or failed.
+    await poolHold?.settle(page.unitsSpent ?? 0);
     if (!page.ok) {
       outcome.error = page.message; outcome.errorReason = page.reason;
       if (page.held) outcome.held = true;

@@ -327,7 +327,10 @@ async function promoteHeldResults(
     const s = getSource(slug as ProspectSourceSlug);
     let list = selected;
     if (isAllowanceVendor(slug)) {
-      const allowance = await holdAllowance(workspaceId, slug, selected.length);
+      // CluGTM sells the row, and the search that found it was counted against
+      // the pool when it ran (holdPoolSearch): saving it buys nothing more.
+      const searchWasTheSale = s.acquisition === "none" && s.capabilities(null).supportsFreePreview === false;
+      const allowance = await holdAllowance(workspaceId, slug, selected.length, searchWasTheSale ? { pool: false } : {});
       holds.set(slug, allowance);
       if (allowance.granted < selected.length) {
         // Left unpromoted and unbought; the same rows can be saved later.
