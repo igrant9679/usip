@@ -5,10 +5,12 @@
  *
  * WHAT IS METERED. Data a workspace takes with a key that is not its own: the
  * deployment's shared key, a key another workspace lends it, or the shared
- * prospect pool (services/prospectPool). Its own keys are never counted. A
- * workspace on a plan is charged once per person, ever (prospect_allowance_
- * people), within its month and its plan's daily cap per source; pool use by
- * any workspace is also held against the source's platform ceiling.
+ * prospect pool (services/prospectPool). Its own keys are never counted
+ * against its plan. A workspace on a plan is charged once per person, ever
+ * (prospect_allowance_people), within its month and its plan's daily cap per
+ * source. Whatever draws on a pooled account is also held against the
+ * source's platform ceiling, the pool workspace's own use included
+ * (prospectPool.drawsOnPool, owner 2026-12-21).
  *
  * THE SHAPE EVERY COUNTING POINT USES (the executor's partial reservation):
  *
@@ -28,6 +30,8 @@
  * says so (ALLOWANCE_UNKNOWN_REASON), and the error is logged. It never
  * becomes "unlimited" (the platform pays) nor "used up" (it may not be).
  * Own keys are unaffected: their origin decides before the allowance does.
+ * The pool workspace's are the exception, since the ceiling is theirs to keep:
+ * with the count unreadable they rest like everyone else's.
  *
  * Usage rows are one per (workspace, UTC month): a new month is a new row,
  * so no job resets anything.
@@ -452,11 +456,15 @@ function logUnreadable(workspaceId: number, vendor: AllowanceVendor, what: strin
 /**
  * Hold up to `n` units for one request to `vendor`.
  *
- *   - own key, or no key: unmetered (granted = n, nothing recorded);
+ *   - own key, or no key: unmetered (granted = n, nothing recorded), except the
+ *     pool workspace's own key: only the platform ceiling, never its plan;
  *   - a key that is not its own, workspace on a plan: the month's allowance,
  *     the plan's daily cap for this source, and (from the pool) the source's
  *     platform ceiling are all held, together: granted is the least of them;
  *   - from the pool, workspace on no plan: only the platform ceiling.
+ *
+ * `opts.pool: false`: the pool units were counted already (a billed search's
+ * rows, holdPoolSearch), so only the plan is held.
  *
  * `opts.person`: the one person a lookup is about (the email lookup). Someone
  * this workspace has counted before costs no allowance and no daily unit,
@@ -466,7 +474,7 @@ export async function holdAllowance(
   workspaceId: number | null | undefined,
   vendor: AllowanceVendor,
   n: number,
-  opts: { apiKey?: string; person?: PersonIdentity } = {},
+  opts: { apiKey?: string; person?: PersonIdentity; pool?: boolean } = {},
 ): Promise<AllowanceHold> {
   const asked = Math.max(0, Math.floor(Number(n) || 0));
   if (!workspaceId || asked === 0) return unmetered(asked);
@@ -478,20 +486,25 @@ export async function holdAllowance(
     logUnreadable(workspaceId, vendor, "whose key is in use", e);
     return blocked(asked, ALLOWANCE_UNKNOWN_REASON);
   }
-  // Own keys are never counted; with no key the source fetches nothing and says why itself.
-  if (origin === "own" || origin === "none") return unmetered(asked);
+  // With no key the source fetches nothing and says why itself.
+  if (origin === "none") return unmetered(asked);
+  const { poolConfig, tryConsumePool, refundPool, memberSourceLabel, drawsOnPool } = await import("./prospectPool");
+  const pooled = opts.pool !== false && await drawsOnPool(workspaceId, vendor, origin);
+  // Own keys are never counted, but the pool workspace's are the shared accounts.
+  if (origin === "own" && !pooled) return unmetered(asked);
 
   let plan: MembershipPlan | null = null;
-  try {
-    plan = await membershipPlanOf(workspaceId);
-  } catch (e) {
-    logUnreadable(workspaceId, vendor, "the membership plan", e);
-    return blocked(asked, ALLOWANCE_UNKNOWN_REASON);
+  // An own key is never held against the workspace's plan, the pool workspace's included.
+  if (origin !== "own") {
+    try {
+      plan = await membershipPlanOf(workspaceId);
+    } catch (e) {
+      logUnreadable(workspaceId, vendor, "the membership plan", e);
+      return blocked(asked, ALLOWANCE_UNKNOWN_REASON);
+    }
   }
-  const pooled = origin === "pool";
   if (!plan && !pooled) return unmetered(asked);
 
-  const { poolConfig, tryConsumePool, refundPool, memberSourceLabel } = await import("./prospectPool");
   const period = allowancePeriod();
   const day = allowanceDay();
   const limit = plan ? PLAN_MONTHLY_LIMIT[plan] : 0;
@@ -582,6 +595,54 @@ export async function holdAllowance(
       } catch (e) {
         // Left counted: an over-count against the member, never spend past the number.
         console.error(`[prospectAllowance] could not settle a hold of ${granted} for workspace ${workspaceId} (${vendor}):`, e instanceof Error ? e.message : String(e));
+      }
+    },
+  };
+}
+
+/**
+ * Hold up to `n` pool units for a people search on a source that bills the
+ * search itself (supportsFreePreview false), or null when the key draws on no
+ * pooled account. Only the platform ceiling: a search is never counted
+ * against a member's plan (shared/prospectAllowance). `settle` takes the units
+ * the vendor billed. `capped` is false while the owner has set no ceiling.
+ */
+export async function holdPoolSearch(
+  workspaceId: number,
+  vendor: string,
+  n: number,
+  origin: string | null | undefined,
+): Promise<{ granted: number; reason: string | null; capped: boolean; settle(units: number): Promise<void> } | null> {
+  const { poolConfig, tryConsumePool, refundPool, memberSourceLabel, drawsOnPool } = await import("./prospectPool");
+  if (!(await drawsOnPool(workspaceId, vendor, origin))) return null;
+  const asked = Math.max(0, Math.floor(Number(n) || 0));
+  const period = allowancePeriod();
+  let ceiling: number | null;
+  let granted: number;
+  try {
+    ceiling = (await poolConfig()).sources[vendor]?.monthlyCeiling ?? null;
+    granted = await tryConsumePool(vendor, asked, ceiling, period);
+  } catch (e) {
+    logUnreadable(workspaceId, vendor as AllowanceVendor, "this month's shared use", e);
+    return { granted: 0, reason: ALLOWANCE_UNKNOWN_REASON, capped: true, settle: async () => {} };
+  }
+  const label = await memberSourceLabel(vendor).catch(() => "This source");
+  let settled = false;
+  return {
+    granted,
+    reason: granted < asked ? sourceUsedUpMessage(label) : null,
+    capped: ceiling != null,
+    async settle(units: number) {
+      if (settled) return;
+      settled = true;
+      const billed = Math.max(0, Math.floor(Number(units) || 0));
+      try {
+        // A vendor that bills past the ask is counted for what it billed: the
+        // ceiling is there to say what the account has left.
+        if (billed > granted) await tryConsumePool(vendor, billed - granted, null, period);
+        else await refundPool(vendor, granted - billed, period);
+      } catch (e) {
+        console.error(`[prospectAllowance] could not settle a search hold of ${granted} for workspace ${workspaceId} (${vendor}):`, e instanceof Error ? e.message : String(e));
       }
     },
   };

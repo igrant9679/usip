@@ -6,10 +6,13 @@
  * its prospect-source keys can be shared with every workspace, source by
  * source, each with:
  *   - a platform monthly CEILING: the vendor account's real monthly
- *     allowance, which the owner enters. Pool data used by any workspace
- *     counts against it (prospect_pool_usage), consumed together with the
- *     workspace's own allowance; once it is used up the source is
- *     unavailable from the pool until the month turns.
+ *     allowance, which the owner enters. Everything that draws on the account
+ *     counts against it (prospect_pool_usage, drawsOnPool below): every
+ *     borrower, and the pool workspace's own use of its keys (owner
+ *     2026-12-21), whether people added, emails found or a search the vendor
+ *     bills by the row. Consumed together with the workspace's own allowance;
+ *     once it is used up the source rests, for the pool workspace too, until
+ *     the month turns.
  *   - a public NUMBER and DESCRIPTION: members see "Source N" and the
  *     description, never the vendor's name (shared/sourceNames.ts). The
  *     platform owner, and LSI Media's admins while in LSI Media, read the
@@ -22,8 +25,9 @@
  * Key resolution everywhere (services/keyShares): the workspace's own key →
  * an explicit loan → the pool, when that source is shared → QuickEnrich's
  * environment key. Existing and new workspaces get the pool with no step of
- * their own; a workspace's own key always wins and is never counted. The
- * pool workspace itself uses its keys as its own.
+ * their own; a workspace's own key always wins and is never counted, except
+ * the pool workspace's: its own keys ARE the shared accounts, so they count
+ * against the ceilings (never against a plan).
  *
  * A failed read of the pool settings shares nothing (the rule every lent key
  * follows): a source with no other key is then simply not available.
@@ -136,6 +140,26 @@ export async function poolLenderFor(workspaceId: number, slug: string): Promise<
   return cfg.sources[slug]?.shared ? cfg.poolWorkspaceId : null;
 }
 
+/**
+ * Whether a call on a key of this origin draws on a pooled account, so it
+ * counts against the source's platform ceiling: a key from the pool, a loan
+ * the pool workspace makes, or the pool workspace on its own key (the
+ * deployment's key pasted into its settings reads as "env" and is the same
+ * account). The per-source switch does not matter here: it decides who may
+ * borrow, and the ceiling is the vendor account's allowance either way.
+ */
+export async function drawsOnPool(workspaceId: number, slug: string, origin: string | null | undefined): Promise<boolean> {
+  if (origin === "pool") return true;
+  if (!workspaceId || !origin || origin === "none") return false;
+  const cfg = await poolConfig();
+  if (!cfg.poolWorkspaceId) return false;
+  if (origin === "loan") {
+    const { isShareKind, lendersFor } = await import("./keyShares");
+    return isShareKind(slug) && (await lendersFor(workspaceId, [slug]))[slug] === cfg.poolWorkspaceId;
+  }
+  return cfg.poolWorkspaceId === workspaceId;
+}
+
 /* ─── The platform ceiling ──────────────────────────────────────────────── */
 
 async function poolUsedIn(slug: string, period: string): Promise<number> {
@@ -146,7 +170,7 @@ async function poolUsedIn(slug: string, period: string): Promise<number> {
   return Number(row?.used ?? 0);
 }
 
-/** Pool data used this month for one source, across every workspace. */
+/** Pool data used this month for one source, across every workspace (the pool workspace included). */
 export async function poolUsedThisMonth(slug: string, at: Date = new Date()): Promise<number> {
   return poolUsedIn(slug, allowancePeriod(at));
 }

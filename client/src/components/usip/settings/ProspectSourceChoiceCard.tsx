@@ -75,7 +75,7 @@ export function ProspectSourceChoiceCard() {
                     {c.isDefault && !d.chosen && active && <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">(default)</span>}
                   </span>
                   <span className={cn("block text-xs", c.hasRoom ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
-                    {c.hasRoom ? (c.keyFrom === "own" ? "Your own key: not counted" : "Has room this month") : `No room: ${c.roomNote}`}
+                    {c.hasRoom ? (!c.counted ? "Your own key: not counted" : "Has room this month") : `No room: ${c.roomNote}`}
                   </span>
                 </span>
               </button>

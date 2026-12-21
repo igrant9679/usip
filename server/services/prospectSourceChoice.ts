@@ -29,7 +29,7 @@ import { fullSourceOrder } from "@shared/areSources";
 import { planDailyCap } from "@shared/prospectAllowance";
 import { anonSourceLabel } from "@shared/sourceNames";
 import { membershipPlanOf, allowanceFor, dailyUsedToday, keyOriginDetail, type KeyOriginDetail } from "./prospectAllowance";
-import { poolConfig, poolUsedThisMonth } from "./prospectPool";
+import { drawsOnPool, poolConfig, poolUsedThisMonth } from "./prospectPool";
 import { ALWAYS_LAST_SOURCES } from "./prospectPoolSeed";
 
 async function storedChoice(workspaceId: number): Promise<{ choice: string | null; order: unknown }> {
@@ -57,7 +57,7 @@ export async function defaultSourceFor(workspaceId: number, order?: unknown): Pr
     for (const s of ceilinged) {
       const from = await keyOriginDetail(workspaceId, s.slug as ProspectSourceSlug).catch(() => "none" as const);
       if (from === "none") continue;
-      if (from === "pool" && (await poolUsedThisMonth(s.slug)) >= (s.monthlyCeiling ?? 0)) continue;
+      if ((await drawsOnPool(workspaceId, s.slug, from)) && (await poolUsedThisMonth(s.slug)) >= (s.monthlyCeiling ?? 0)) continue;
       withRoom.push(s);
     }
     const lastly = (slug: string) => (ALWAYS_LAST_SOURCES.includes(slug) ? 1 : 0);
@@ -112,6 +112,8 @@ export type SourceChoice = {
   number: number;
   /** Whose key it runs on here: the workspace's own key, a loan, the pool, or none. */
   keyFrom: KeyOriginDetail;
+  /** False only for an own key nothing counts: the pool workspace's own keys count against the ceilings. */
+  counted: boolean;
   /** Whether it has room this month: the plan's month, today's cap, and the pool's ceiling. */
   hasRoom: boolean;
   /** Why not, when it has none. */
@@ -135,17 +137,18 @@ export async function sourceChoices(workspaceId: number): Promise<{ onPlan: bool
     if (keyFrom === "none") continue;
     let hasRoom = true;
     let roomNote: string | null = null;
-    if (keyFrom !== "own") {
-      if (keyFrom === "pool" && s.monthlyCeiling != null && (await poolUsedThisMonth(slug)) >= s.monthlyCeiling) {
-        hasRoom = false; roomNote = "used up for this month";
-      } else if (allowance.plan && allowance.remaining <= 0) {
+    const fromPool = await drawsOnPool(workspaceId, slug, keyFrom);
+    if (fromPool && s.monthlyCeiling != null && (await poolUsedThisMonth(slug)) >= s.monthlyCeiling) {
+      hasRoom = false; roomNote = "used up for this month";
+    } else if (keyFrom !== "own") {
+      if (allowance.plan && allowance.remaining <= 0) {
         hasRoom = false; roomNote = "your plan's prospect data for this month is used up";
       } else if (plan && (await dailyUsedToday(workspaceId, slug)) >= planDailyCap(plan)) {
         hasRoom = false; roomNote = "today's limit is reached";
       }
     }
     choices.push({
-      slug, label: anonSourceLabel(s.number), description: s.description, number: s.number, keyFrom,
+      slug, label: anonSourceLabel(s.number), description: s.description, number: s.number, keyFrom, counted: keyFrom !== "own" || fromPool,
       hasRoom, roomNote, chosen: single?.chosen === true && single.slug === slug, isDefault: def === slug,
     });
   }
