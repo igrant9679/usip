@@ -49,7 +49,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { confirmAction } from "@/components/usip/Common";
 import { invalidatePeopleReads } from "@/lib/entityCache";
-import { FILTER_LABELS, TICKED_BY_DEFAULT, activeFilters, emptyCriteria, filterUnion, narrowingFilters, type FilterType, type ProspectSourceSlug, type SearchCriteria } from "@shared/prospectSources";
+import { FILTER_LABELS, TICKED_BY_DEFAULT, activeFilters, emptyCriteria, filterUnion, isProspectDatabase, narrowingFilters, type FilterType, type ProspectSourceSlug, type SearchCriteria } from "@shared/prospectSources";
 import { hitDetail, parseRecordSearch, type RecordHit } from "@shared/recordSearch";
 import {
   LOOKUP_MAX, LOOKUP_RESUMES, lookupKindsFor, lookupSaveCost, mergeLookup, orderByMiddleName, outsideCompanyDetail, outsidePersonDetail, personQuery, planLookup, saveLabel,
@@ -612,8 +612,9 @@ export function SourceSearchPanel() {
         {run.data?.run.error && <span className="text-rose-700 dark:text-rose-400">{run.data.run.error}</span>}
         {!!run.data?.run.perSource && (
           <span className="text-muted-foreground">
-            {Object.entries(run.data.run.perSource as Record<string, any>).map(([slug, p]) => (
-              <span key={slug} className="mr-2">{slug}: {p.skipped ? `skipped (${p.detail ?? p.skipped})` : p.error ? `error — ${p.error}` : `${p.netNew} net-new / ${p.searched}${p.note ? ` — ${p.note}` : ""}`}</span>
+            {/* Each source as this viewer may read it; vendors registered but not built are left out. */}
+            {Object.entries(run.data.run.perSource as Record<string, any>).filter(([slug]) => isProspectDatabase(slug)).map(([slug, p]) => (
+              <span key={slug} className="mr-2">{sourceNames.label(slug)}: {p.skipped ? `skipped (${p.detail ?? p.skipped})` : p.error ? `error — ${p.error}` : `${p.netNew} net-new / ${p.searched}${p.note ? ` — ${p.note}` : ""}`}</span>
             ))}
           </span>
         )}

@@ -15,7 +15,7 @@ import { useSourceNames } from "@/lib/sourceNames";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { FILTER_LABELS, type FilterType } from "@shared/prospectSources";
+import { FILTER_LABELS, isProspectDatabase, type FilterType } from "@shared/prospectSources";
 import { Database, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 
 function CapChips({ supported, approximated }: { supported: FilterType[]; approximated: FilterType[] }) {
@@ -121,11 +121,11 @@ export function ProspectSourceRegistryCard() {
                   {open && (
                     <div className="px-3 pb-3 space-y-2">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                        {Object.keys(per).map((slug) => {
+                        {Object.keys(per).filter((slug) => isProspectDatabase(slug)).map((slug) => {
                           const p = per[slug];
                           return (
                             <div key={slug} className="rounded border border-border/60 px-2 py-1.5">
-                              <span className="font-medium">{slug}</span>{" "}
+                              <span className="font-medium">{sourceNames.label(slug)}</span>{" "}
                               {p.skipped ? <span className="text-muted-foreground">skipped — {p.detail ?? p.skipped}</span>
                                 : p.error ? <span className="text-rose-700 dark:text-rose-400">{p.error}</span>
                                 : <span className="text-muted-foreground">{p.verdict} · searched {p.searched} · net-new {p.netNew} · acquired {p.acquired} · {p.unitsSpent} units{p.fundedBy ? ` (${p.fundedBy})` : ""}{p.note ? ` · ${p.note}` : ""}</span>}

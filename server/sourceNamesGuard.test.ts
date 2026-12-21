@@ -142,6 +142,8 @@ describe("guards: no member-facing string names a prospect source's vendor", () 
     for (const rel of clientFiles()) {
       memberFacingCode(rel).split("\n").forEach((line, i) => {
         if (/\{[\w.?!]+\.sourceSlug\}/.test(line)) hits.push(`${rel}:${i + 1}: ${line.trim().slice(0, 140)}`);
+        // A bare {slug} as text (">{slug}"), not key={slug} or `${slug}`: the run line printed one until 2026-12-21.
+        if (/>\s*\{slug\}/.test(line)) hits.push(`${rel}:${i + 1}: ${line.trim().slice(0, 140)}`);
       });
     }
     expect(hits).toEqual([]);
@@ -159,6 +161,16 @@ describe("guards: no member-facing string names a prospect source's vendor", () 
       // Printed, not an attribute value such as key={s.source}.
       expect(code, rel).not.toMatch(/(?<!=)\{(?:(?:r|x)\.sourceSlug|f\.source|s\.source|o\.provider)\}/);
     }
+  });
+
+  // The owner's 5-person check of 2026-12-21 showed "leadocean: 5 net-new / 5" above the results.
+  it("a search run's per-source line uses the names, and leaves out vendors that are not built", () => {
+    const search = memberFacingCode("client/src/pages/usip/SourceSearch.tsx");
+    expect(search).toContain(".filter(([slug]) => isProspectDatabase(slug)).map(([slug, p]) => (");
+    expect(search).toContain('<span key={slug} className="mr-2">{sourceNames.label(slug)}: ');
+    const card = memberFacingCode("client/src/components/usip/settings/ProspectSourceRegistryCard.tsx");
+    expect(card).toContain("Object.keys(per).filter((slug) => isProspectDatabase(slug)).map((slug) => {");
+    expect(card).toContain('<span className="font-medium">{sourceNames.label(slug)}</span>');
   });
 
   it("help articles, tours, the operator's manual, Elsie's digest and her action descriptions", () => {

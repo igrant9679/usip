@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "search-run-source-numbers", at: "2026-12-21T18:00:00Z",
+    title: "A people search says which source answered, by number",
+    body: "The line above a people search's results (People, Net new) now names each source by its number, like the rest of the page, and lists only the sources your workspace can use.",
+    href: "/v2/people",
+  },
+  {
     id: "appsumo-sources-ticked", at: "2026-12-19T22:45:00Z",
     title: "Three more prospect sources are ticked, and asked first",
     body: "A people search (People, Net new) now starts with three more prospect sources ticked, and asks them before the free ones. Each preview row they return counts one record, as before. Untick any of them for a search you would rather keep free.",
