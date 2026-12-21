@@ -218,6 +218,17 @@ export async function refundPool(slug: string, k: number, period: string = allow
   }
 }
 
+/**
+ * Settle `held` units to what the vendor billed. One that billed past the hold
+ * is counted for all of it, ceiling or not: the count is there to say what the
+ * account has left.
+ */
+export async function settlePool(slug: string, held: number, billed: number, period: string = allowancePeriod()): Promise<void> {
+  const units = Math.max(0, Math.floor(Number(billed) || 0));
+  if (units > held) await tryConsumePool(slug, units - held, null, period);
+  else await refundPool(slug, held - units, period);
+}
+
 /** Whether a pool source has room this month: true with no ceiling set. */
 export async function poolHasRoom(slug: string): Promise<boolean> {
   const cfg = await poolConfig();

@@ -58,6 +58,18 @@ export const POOL_SOURCE_SEED: Readonly<Record<string, PoolSeed>> = {
 /** Every pool source is shared by default (owner, 2026-11-25); the switch turns one off. */
 export const SHARED_BY_DEFAULT = true;
 
+/**
+ * What finding one person costs a source's account, where it is not one unit.
+ * LeadOcean bills the search row and the email lookup, a record each. A run
+ * that finds and buys in one go (a campaign, Find prospects) sets aside this
+ * much per person, so it never asks past the ceiling, and then counts what
+ * the vendor really billed (holdAllowance's settle).
+ */
+const UNITS_PER_PERSON: Readonly<Record<string, number>> = { leadocean: 2 };
+export function poolUnitsPerPerson(slug: string): number {
+  return UNITS_PER_PERSON[slug] ?? 1;
+}
+
 /** Sources numbered after every other and chosen as the default only when nothing else has room. */
 export const ALWAYS_LAST_SOURCES: readonly string[] = ["apollo"];
 

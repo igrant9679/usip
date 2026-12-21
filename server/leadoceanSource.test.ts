@@ -1451,6 +1451,93 @@ describe("a campaign that ticks it", () => {
   });
 });
 
+/* ─── What it charged, against the shared account's limit ───────────────── */
+
+describe("the source's limit counts what LeadOcean charged (owner 2026-12-21: its real two-record cost)", () => {
+  const pooled = () => rows("prospect_pool_usage").find((r) => r.slug === "leadocean")?.used ?? 0;
+  const limit = (monthlyCeiling: number) => { rows("prospect_pool_sources").push({ slug: "leadocean", shared: true, monthlyCeiling, sourceNumber: 1, description: null }); invalidatePoolCache(); };
+  beforeEach(() => {
+    addKey(LSI, KEY_LSI);
+    rows("platform_settings").push({ settingKey: "prospectPool", value: { workspaceId: LSI } });
+    invalidatePoolCache();
+  });
+  afterEach(() => invalidatePoolCache());
+  const nullFor = (id: string) => (c: Call) => json({ success: true, data: c.body.contact_id === id ? null : { email: `p${c.body.contact_id}@henrico.gov`, status: "verified" } });
+
+  it("a campaign counts the row and the lookup of everyone it queues", async () => {
+    vi.stubGlobal("fetch", vendor({ pages: [[person(1), person(2)]] }).impl);
+    rows("are_campaigns").push(campaignRow(["leadocean"]));
+    expect(await runDiscovery(rows("are_campaigns")[0], 5)).toBe(2);
+    expect(spent("search_records") + spent("lookups")).toBe(4);
+    expect(pooled()).toBe(4);
+  });
+
+  it("rows and lookups that came to nobody were charged too, so they count", async () => {
+    vi.stubGlobal("fetch", vendor({ pages: [[
+      person(1),
+      person(2, { profile: { profile_address: "Charleston, West Virginia, United States" } }), // a row, no lookup
+      person(3), // a row, and a lookup that finds nothing
+    ]], work: nullFor("3") }).impl);
+    rows("are_campaigns").push(campaignRow(["leadocean"]));
+    expect(await runDiscovery(rows("are_campaigns")[0], 3)).toBe(1);
+    expect(pooled()).toBe(5);
+  });
+
+  it("a run the vendor cut short with nobody to show still counts what it charged", async () => {
+    vi.stubGlobal("fetch", vendor({ pages: [[person(1), person(2)]], work: () => json({ success: true, data: null }, 200, { "x-quota-state": "paced", "x-quota-reset": LATER }) }).impl);
+    rows("are_campaigns").push(campaignRow(["leadocean"]));
+    expect(await runDiscovery(rows("are_campaigns")[0], 2)).toBe(0);
+    expect(pooled()).toBe(3);
+  });
+
+  it("asks only for people the limit can pay for twice over, and rests when it cannot pay for one", async () => {
+    limit(5);
+    const v = vendor({ pages: [[person(1), person(2)], [person(3)]] });
+    vi.stubGlobal("fetch", v.impl);
+    rows("are_campaigns").push(campaignRow(["leadocean"]));
+    expect(await runDiscovery(rows("are_campaigns")[0], 5)).toBe(2);
+    expect(v.pageCalls().map((c) => c.body.limit)).toEqual([2]);
+    expect(pooled()).toBe(4);
+    const paid = v.paidCalls().length;
+    expect(await runDiscovery(rows("are_campaigns")[0], 5)).toBe(0);
+    expect(v.paidCalls().length).toBe(paid);
+    expect(pooled()).toBe(4);
+    const summary = rows("are_engine_logs").filter((l) => /^Discovery slice/.test(l.message)).pop();
+    expect(summary.details.perSource.leadocean.skipped).toBe("Source 1 is used up for this month. Choose another source in Settings → Data sources.");
+  });
+
+  it("a search refused before anything was bought counts nothing", async () => {
+    vi.stubGlobal("fetch", vendor({ sizing: { total: null, unsupportedFilters: ["hqState"], totalWithheld: { reason: "unsupported_filters", message: "Too many companies." } } }).impl);
+    rows("are_campaigns").push(campaignRow(["leadocean"]));
+    expect(await runDiscovery(rows("are_campaigns")[0], 5)).toBe(0);
+    expect(pooled()).toBe(0);
+  });
+
+  it("saving from a people search adds the lookups, misses included, and saving again adds nothing", async () => {
+    vi.stubGlobal("fetch", vendor({ pages: [[person(1), person(2)]], work: nullFor("1") }).impl);
+    rows("prospect_search_runs").push({ id: 11, workspaceId: LSI, userId: ADMIN, criteria: CRITERIA, batchTarget: 5, status: "queued" });
+    await executeRun(LSI, 11, { only: ["leadocean"] });
+    expect(pooled()).toBe(2);
+    const ids = rows("prospect_search_results").map((r) => r.id);
+    expect((await promoteResults(LSI, ADMIN, 11, ids)).acquired).toBe(1);
+    expect(pooled()).toBe(4);
+    await promoteResults(LSI, ADMIN, 11, ids);
+    expect(pooled()).toBe(4);
+  });
+
+  it("Find prospects counts it the same way, and a member's plan still pays one a person", async () => {
+    vi.stubGlobal("fetch", vendor({ pages: [[person(1), person(2)]], work: nullFor("2") }).impl);
+    let s = rows("workspace_settings").find((r) => r.workspaceId === CF);
+    if (!s) { s = { workspaceId: CF }; rows("workspace_settings").push(s); }
+    Object.assign(s, { membershipPlan: "member", prospectSource: "leadocean" });
+    const { runDiscovery: findProspects } = await import("./services/discovery");
+    await findProspects(CF, ADMIN, "person", { jobTitle: "County Administrator" });
+    expect(rows("raw_finds").filter((r) => r.source === "leadocean")).toHaveLength(1);
+    expect(pooled()).toBe(4); // two rows, two lookups, one of them for nobody
+    expect(rows("prospect_allowance_usage").find((r) => r.workspaceId === CF).used).toBe(1);
+  });
+});
+
 /* ─── Source search ─────────────────────────────────────────────────────── */
 
 describe("Source search with it ticked", () => {
