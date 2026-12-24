@@ -73,6 +73,7 @@ import { resolveBookingUrl } from "./mergeVars";
 import { campaignSources, resolveSourceOrder, type AreSourceId } from "@shared/areSources";
 import { isAllowanceVendor } from "@shared/prospectAllowance";
 import { holdAllowance } from "./services/prospectAllowance";
+import { poolUnitsPerPerson } from "./services/prospectPoolSeed";
 import { applySingleSource, singleSourceFor } from "./services/prospectSourceChoice";
 import { forMembers, forViewer } from "./services/prospectPool";
 import { isProspectDatabase, type ProspectSourceSlug } from "@shared/prospectSources";
@@ -2900,6 +2901,8 @@ async function runDiscovery(campaign: Campaign, slots: number = Number.MAX_SAFE_
     refused?: SourceRefusal;
     /** It delivered, and the vendor then asked for a wait: when that ends. */
     restUntil?: number;
+    /** What the vendor charged for this run, when it was run through the registry. */
+    billed?: number;
   };
 
   // Task ORDER is dedup PRIORITY: the settled results are walked in this
@@ -2923,23 +2926,25 @@ async function runDiscovery(campaign: Campaign, slots: number = Number.MAX_SAFE_
   // scraper sources ignore it and stay bounded per call as before.
   const taskFactories: Record<AreSourceId, (remaining: number) => Promise<SourceResult>> = {
     warmysender: (remaining) =>
-      discoverViaRegistrySource(campaign, "warmysender", vendorTargeting, remaining, vendorCursors.ws ?? null, neverTarget).then(({ raw, nextCursor }) => {
+      discoverViaRegistrySource(campaign, "warmysender", vendorTargeting, remaining, vendorCursors.ws ?? null, neverTarget).then(({ raw, nextCursor, billed }) => {
         warmysenderNextCursor = nextCursor;
         return {
           sourceType: "warmysender" as const,
           query,
           raw,
+          billed,
         };
       }),
     // No cursor in, none kept: LeadOcean says a cursor is a place in one walk and
     // must not be stored. Its per-workspace viewed list moves the search forward.
     leadocean: (remaining) =>
-      discoverViaRegistrySource(campaign, "leadocean", { ...vendorTargeting, size }, remaining, null, neverTarget).then(({ raw, refused, restUntil }) => ({
+      discoverViaRegistrySource(campaign, "leadocean", { ...vendorTargeting, size }, remaining, null, neverTarget).then(({ raw, refused, restUntil, billed }) => ({
         sourceType: "leadocean" as const,
         query,
         raw,
         refused,
         restUntil,
+        billed,
       })),
     internal: () =>
       discoverViaInternalCrm(campaign, titles).then((raw) => ({
@@ -3052,8 +3057,10 @@ async function runDiscovery(campaign: Campaign, slots: number = Number.MAX_SAFE_
     // what is left of the plan's month. The ask shrinks to it; with nothing
     // left the source is skipped, and says why, as a held source does: it
     // looked nowhere, so the run is not an empty one. Own keys and
-    // workspaces on no plan are granted the whole ask, uncounted.
-    const hold = isAllowanceVendor(id) ? await holdAllowance(campaign.workspaceId, id, remaining) : null;
+    // workspaces on no plan are granted the whole ask, uncounted. A pooled
+    // account is also held for what each person costs it (LeadOcean: two) and
+    // settled to what the vendor charged.
+    const hold = isAllowanceVendor(id) ? await holdAllowance(campaign.workspaceId, id, remaining, { unitsEach: poolUnitsPerPerson(id) }) : null;
     if (hold && hold.granted === 0) {
       sourcesNotAsked += 1;
       const why = hold.reason ?? "prospect data for this month is used up";
@@ -3070,7 +3077,7 @@ async function runDiscovery(campaign: Campaign, slots: number = Number.MAX_SAFE_
       // written runs through the registry, with no factory of its own.
       const factory = taskFactories[id] ?? ((n: number) =>
         discoverViaRegistrySource(campaign, id as unknown as ProspectSourceSlug, vendorTargeting, n, null, neverTarget)
-          .then(({ raw, refused, restUntil }) => ({ sourceType: id as unknown as SourceType, query, raw, refused, restUntil })));
+          .then(({ raw, refused, restUntil, billed }) => ({ sourceType: id as unknown as SourceType, query, raw, refused, restUntil, billed })));
       value = await mergeRequestContext({ feature: DISCOVERY_SOURCE_FEATURE(id, campaign.id) }, () => factory(ask));
     } catch (err) {
       await hold?.settle(0);
@@ -3083,9 +3090,10 @@ async function runDiscovery(campaign: Campaign, slots: number = Number.MAX_SAFE_
         `Discovery source ${id} failed: ${reason}`, errorDetails(err));
       continue;
     }
-    const { sourceType, query: q, raw, refused, restUntil } = value;
+    const { sourceType, query: q, raw, refused, restUntil, billed } = value;
     if (refused) {
-      await hold?.settle(0);
+      // Refused or failed, it may have charged for rows first: that stands.
+      await hold?.settle(0, { billed });
       // Held by the vendor it waits as long as the vendor said, and a failure
       // backs off as any failure does. Neither writes a scrape job reading
       // "source returned nothing", because that is what it did not do. No key
@@ -3175,7 +3183,7 @@ async function runDiscovery(campaign: Campaign, slots: number = Number.MAX_SAFE_
       const queued = await saveScrapeJobAndQueue(campaign.workspaceId, campaign.id, sourceType, q, toQueue, { identityChecked: true });
       // Counted: the people actually queued (suppressed and identity-less rows
       // are kept out there), each person once per workspace, ever.
-      await hold?.settle(queued);
+      await hold?.settle(queued, { billed });
       // CluGTM hands over people without addresses; its own asynchronous
       // enrichment finds them, in the job runner (adapters/clugtm).
       if (sourceType === "clugtm" && queued.length > 0) {
@@ -3188,7 +3196,7 @@ async function runDiscovery(campaign: Campaign, slots: number = Number.MAX_SAFE_
       perSource[id] = { raw: raw.length, new: toQueue.length };
       if (raw.length > 0) lastOk[id] = Date.now();
     } catch (e) {
-      await hold?.settle(0);
+      await hold?.settle(0, { billed });
       console.error(`[AreEngine] saveScrapeJobAndQueue (${sourceType}) failed:`, e);
       perSource[id] = { raw: raw.length, new: 0, error: String((e as Error)?.message ?? e) };
       await emitLog(campaign.workspaceId, campaign.id, "discovery", "error",
@@ -3506,7 +3514,7 @@ async function discoverViaRegistrySource(
   cursor: string | null,
   /** The campaign's never-target words: applied to the free previews BEFORE the paid export (A33). */
   neverTarget: Awaited<ReturnType<typeof campaignNeverTarget>>,
-): Promise<{ raw: Array<Record<string, unknown>>; nextCursor?: string | null; refused?: SourceRefusal; restUntil?: number }> {
+): Promise<{ raw: Array<Record<string, unknown>>; nextCursor?: string | null; refused?: SourceRefusal; restUntil?: number; billed?: number }> {
   const { eligibleFor } = await import("./services/prospectSources/registry");
   const { runWaterfall } = await import("./services/prospectSources/executor");
   const { workspaceDeduper } = await import("./services/prospectSources/dedupe");
@@ -3576,6 +3584,8 @@ async function discoverViaRegistrySource(
   // tick), except a refused request, which the same cursor would only repeat.
   return {
     raw: result.collected.map((c) => recordToQueueRow(c.record)),
+    // Rows and lookups, whoever they turned out to be (services/prospectAllowance settle).
+    billed: outcome?.unitsSpent ?? 0,
     ...(outcome && !outcome.error ? { nextCursor: outcome.nextCursor ?? null }
       : outcome?.errorReason === "invalid_params" ? { nextCursor: null } : {}),
     ...(outcome?.error

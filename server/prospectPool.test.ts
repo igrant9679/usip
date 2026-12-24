@@ -461,6 +461,32 @@ describe("F. the pool workspace's own use counts against the ceilings (owner 202
     expect(await holdAllowance(OTHER, "quickenrich", 1)).toMatchObject({ granted: 0, reason: sourceUsedUpMessage("Source 2") });
   });
 
+  it("holds what each person costs the account: whole people only, and what the vendor charged is what counts", async () => {
+    pool("leadocean", { monthlyCeiling: 9 });
+    rows("prospect_source_credentials").push({ id: 2, workspaceId: POOL, sourceSlug: "leadocean", status: "valid", credentialsEnc: encryptSecret(JSON.stringify({ apiKey: "lo_live_pool" })), config: {} });
+    const hold = await holdAllowance(POOL, "leadocean", 10, { unitsEach: 2 });
+    expect(hold.granted).toBe(4);
+    expect(pooled("leadocean")).toBe(8); // the ninth cannot pay for a person
+    await hold.settle(1);
+    expect(pooled("leadocean")).toBe(2); // no bill given: two for the one who came
+    await (await holdAllowance(POOL, "leadocean", 1, { unitsEach: 2 })).settle(1, { billed: 5 });
+    expect(pooled("leadocean")).toBe(7); // charged past the hold: all of it counts
+    await (await holdAllowance(POOL, "leadocean", 1, { unitsEach: 2 })).settle(1, { billed: 0 });
+    expect(pooled("leadocean")).toBe(7);
+  });
+
+  it("a plan gives back what a short limit could not pay for", async () => {
+    settings(WS).membershipPlan = "member";
+    pool("leadocean", { monthlyCeiling: 5 });
+    rows("prospect_source_credentials").push({ id: 2, workspaceId: POOL, sourceSlug: "leadocean", status: "valid", credentialsEnc: encryptSecret(JSON.stringify({ apiKey: "lo_live_pool" })), config: {} });
+    const hold = await holdAllowance(WS, "leadocean", 10, { unitsEach: 2 });
+    expect(hold.granted).toBe(2);
+    expect(used()).toBe(2);
+    await hold.settle([person(1)], { billed: 3 });
+    expect(used()).toBe(1);
+    expect(pooled("leadocean")).toBe(3);
+  });
+
   it("never touches the pool workspace's own plan: its keys are still its own", async () => {
     pool("quickenrich");
     settings(POOL).membershipPlan = "trial";

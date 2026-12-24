@@ -159,7 +159,7 @@ describe("QuickEnrich is the PRIMARY source (owner decision 2026-08-24), and the
     // A registry source with no factory of its own runs through the registry (a source added later).
     expect(engine).toContain("const factory = taskFactories[id] ?? ((n: number) =>");
     expect(engine).toContain("const ask = hold ? hold.granted : remaining;");
-    expect(engine).toContain("const hold = isAllowanceVendor(id) ? await holdAllowance(campaign.workspaceId, id, remaining) : null;");
+    expect(engine).toContain("const hold = isAllowanceVendor(id) ? await holdAllowance(campaign.workspaceId, id, remaining, { unitsEach: poolUnitsPerPerson(id) }) : null;");
     expect(engine).toContain("const remaining = slots - totalNew;");
     expect(engine).toContain('skipped: "target met by earlier sources"');
     expect(engine).not.toContain("const settled = await Promise.allSettled(tasks)");

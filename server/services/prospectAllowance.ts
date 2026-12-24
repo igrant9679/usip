@@ -432,10 +432,11 @@ export type AllowanceHold = {
    * Count what arrived and give back the rest. `delivered` is who arrived
    * (each person counts once per workspace, ever: one already counted costs
    * nothing more), or a bare number for units with no person attached. Pool
-   * units are counted for everything delivered: the vendor charged for them.
-   * Only the first call counts.
+   * units are counted for what the vendor charged: `billed` when the caller
+   * knows it (rows and lookups that found nobody usable included), else
+   * everything delivered. Only the first call counts.
    */
-  settle(delivered: PersonIdentity[] | number): Promise<void>;
+  settle(delivered: PersonIdentity[] | number, cost?: { billed?: number }): Promise<void>;
 };
 
 const unmetered = (asked: number): AllowanceHold => ({
@@ -463,6 +464,10 @@ function logUnreadable(workspaceId: number, vendor: AllowanceVendor, what: strin
  *     platform ceiling are all held, together: granted is the least of them;
  *   - from the pool, workspace on no plan: only the platform ceiling.
  *
+ * `opts.unitsEach`: what one person costs the source's account, when it is
+ * more than one unit (prospectPoolSeed.poolUnitsPerPerson). The ceiling is
+ * held for that many a person; the plan still pays one.
+ *
  * `opts.pool: false`: the pool units were counted already (a billed search's
  * rows, holdPoolSearch), so only the plan is held.
  *
@@ -474,7 +479,7 @@ export async function holdAllowance(
   workspaceId: number | null | undefined,
   vendor: AllowanceVendor,
   n: number,
-  opts: { apiKey?: string; person?: PersonIdentity; pool?: boolean } = {},
+  opts: { apiKey?: string; person?: PersonIdentity; pool?: boolean; unitsEach?: number } = {},
 ): Promise<AllowanceHold> {
   const asked = Math.max(0, Math.floor(Number(n) || 0));
   if (!workspaceId || asked === 0) return unmetered(asked);
@@ -488,7 +493,8 @@ export async function holdAllowance(
   }
   // With no key the source fetches nothing and says why itself.
   if (origin === "none") return unmetered(asked);
-  const { poolConfig, tryConsumePool, refundPool, memberSourceLabel, drawsOnPool } = await import("./prospectPool");
+  const { poolConfig, tryConsumePool, refundPool, settlePool, memberSourceLabel, drawsOnPool } = await import("./prospectPool");
+  const each = Math.max(1, Math.floor(opts.unitsEach ?? 1));
   const pooled = opts.pool !== false && await drawsOnPool(workspaceId, vendor, origin);
   // Own keys are never counted, but the pool workspace's are the shared accounts.
   if (origin === "own" && !pooled) return unmetered(asked);
@@ -528,7 +534,10 @@ export async function holdAllowance(
     const want = chargesWorkspace ? daily : asked;
     if (pooled && want > 0) {
       const cfg = await poolConfig();
-      pool = await tryConsumePool(vendor, want, cfg.sources[vendor]?.monthlyCeiling ?? null, period);
+      const units = await tryConsumePool(vendor, want * each, cfg.sources[vendor]?.monthlyCeiling ?? null, period);
+      pool = Math.floor(units / each);
+      // What is left over cannot pay for a whole person.
+      await refundPool(vendor, units - pool * each, period);
       if (chargesWorkspace && pool < want) {
         await refund(workspaceId, want - pool, period);
         await refundDaily(workspaceId, vendor, want - pool, day);
@@ -566,7 +575,7 @@ export async function holdAllowance(
     granted,
     reason: granted < asked ? why() : null,
     allowance: view,
-    async settle(delivered: PersonIdentity[] | number) {
+    async settle(delivered: PersonIdentity[] | number, cost: { billed?: number } = {}) {
       if (settled) return;
       settled = true;
       const people = Array.isArray(delivered) ? delivered : null;
@@ -590,8 +599,8 @@ export async function holdAllowance(
           await refund(workspaceId, back, period);
           await refundDaily(workspaceId, vendor, back, day);
         }
-        // The pool pays for everything the vendor delivered.
-        if (pooled) await refundPool(vendor, granted - deliveredUnits, period);
+        // The pool pays for what the vendor charged, else for everything it delivered.
+        if (pooled) await settlePool(vendor, granted * each, cost.billed ?? deliveredUnits * each, period);
       } catch (e) {
         // Left counted: an over-count against the member, never spend past the number.
         console.error(`[prospectAllowance] could not settle a hold of ${granted} for workspace ${workspaceId} (${vendor}):`, e instanceof Error ? e.message : String(e));
@@ -613,7 +622,7 @@ export async function holdPoolSearch(
   n: number,
   origin: string | null | undefined,
 ): Promise<{ granted: number; reason: string | null; capped: boolean; settle(units: number): Promise<void> } | null> {
-  const { poolConfig, tryConsumePool, refundPool, memberSourceLabel, drawsOnPool } = await import("./prospectPool");
+  const { poolConfig, tryConsumePool, settlePool, memberSourceLabel, drawsOnPool } = await import("./prospectPool");
   if (!(await drawsOnPool(workspaceId, vendor, origin))) return null;
   const asked = Math.max(0, Math.floor(Number(n) || 0));
   const period = allowancePeriod();
@@ -635,12 +644,8 @@ export async function holdPoolSearch(
     async settle(units: number) {
       if (settled) return;
       settled = true;
-      const billed = Math.max(0, Math.floor(Number(units) || 0));
       try {
-        // A vendor that bills past the ask is counted for what it billed: the
-        // ceiling is there to say what the account has left.
-        if (billed > granted) await tryConsumePool(vendor, billed - granted, null, period);
-        else await refundPool(vendor, granted - billed, period);
+        await settlePool(vendor, granted, units, period);
       } catch (e) {
         console.error(`[prospectAllowance] could not settle a search hold of ${granted} for workspace ${workspaceId} (${vendor}):`, e instanceof Error ? e.message : String(e));
       }

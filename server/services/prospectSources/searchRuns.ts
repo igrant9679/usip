@@ -295,11 +295,13 @@ async function promoteClaimedResults(
    */
   const holds = new Map<string, AllowanceHold>();
   const createdBySource = new Map<string, PersonIdentity[]>();
+  // What each source that sells the address charged for it, misses included.
+  const billedBySource = new Map<string, number>();
   try {
-    return await promoteHeldResults(db, workspaceId, userId, runId, todo, errors, holds, createdBySource);
+    return await promoteHeldResults(db, workspaceId, userId, runId, todo, errors, holds, createdBySource, billedBySource);
   } finally {
     // Each person once per workspace, ever: someone counted before is free.
-    for (const [slug, hold] of Array.from(holds.entries())) await hold.settle(createdBySource.get(slug) ?? []);
+    for (const [slug, hold] of Array.from(holds.entries())) await hold.settle(createdBySource.get(slug) ?? [], { billed: billedBySource.get(slug) });
   }
 }
 
@@ -312,6 +314,7 @@ async function promoteHeldResults(
   errors: string[],
   holds: Map<string, AllowanceHold>,
   createdBySource: Map<string, PersonIdentity[]>,
+  billedBySource: Map<string, number>,
 ) {
   let acquired = 0, unitsSpent = 0, failed = 0;
   const finalRecords = new Map<number, ProspectRecord>();
@@ -341,6 +344,8 @@ async function promoteHeldResults(
       if (list.length === 0) continue;
     }
     const needs = list.filter((r) => s.acquisition === "on_demand" && !r.wasCharged);
+    // Someone bought in an earlier try was counted then, and costs nothing now.
+    if (s.acquisition === "on_demand") billedBySource.set(slug, 0);
     for (let i = 0; i < list.length; i++) finalRecords.set(list[i].id, list[i].normalized as ProspectRecord);
     if (needs.length === 0) continue;
     const creds = await loadCredentials(workspaceId, s);
@@ -349,6 +354,7 @@ async function promoteHeldResults(
     const hold = periods.length ? await reserve(workspaceId, s.slug, "leads", needs.length, periods) : null;
     if (periods.length && !hold) { errors.push(`${s.displayName}: allowance exhausted for this period`); failed += needs.length; needs.forEach((r) => finalRecords.delete(r.id)); continue; }
     const acq = await s.acquire(needs.map((r) => r.externalId), creds, { runId, previews: needs.map((r) => r.normalized as ProspectRecord) });
+    billedBySource.set(slug, acq.unitsSpent ?? 0);
     if (!acq.ok) {
       // A failure can still have been billed (an export we could not read).
       if (hold) await commit(workspaceId, hold, acq.unitsSpent ?? 0);

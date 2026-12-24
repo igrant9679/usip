@@ -49,6 +49,7 @@ import {
 } from "../quickenrich";
 import { processRun, skippedCount, type PersistResult } from "./consolidate";
 import { holdAllowance, type AllowanceHold } from "../prospectAllowance";
+import { poolUnitsPerPerson } from "../prospectPoolSeed";
 import { singleSourceFor } from "../prospectSourceChoice";
 import { forMembers as forMembersText } from "../prospectPool";
 import { isProspectDatabase, type ProspectSourceSlug } from "@shared/prospectSources";
@@ -304,7 +305,7 @@ async function discoverViaRegistry(workspaceId: number, slug: ProspectSourceSlug
   const criteria = criteriaFromTargeting({ titles: lists.titles, industries: lists.industries, geos: lists.locations, keywords: input.keywords ?? [] });
   const { eligible, skipped } = await eligibleFor(workspaceId, criteria, { only: [slug] });
   if (eligible.length === 0) return { raw: [], note: skipped.find((x) => x.slug === slug)?.detail ?? "not available to this workspace" };
-  const hold = await holdAllowance(workspaceId, slug, 25);
+  const hold = await holdAllowance(workspaceId, slug, 25, { unitsEach: poolUnitsPerPerson(slug) });
   if (hold.granted === 0) return { raw: [], note: hold.reason ?? "prospect data for this month is used up" };
   let result: Awaited<ReturnType<typeof runWaterfall>>;
   try {
@@ -318,7 +319,10 @@ async function discoverViaRegistry(workspaceId: number, slug: ProspectSourceSlug
   }
   const outcome = result.perSource[0];
   const raw = result.collected.map((c) => ({ ...recordToQueueRow(c.record), sourceUrl: c.record.linkedinUrl ?? null }));
-  return { raw, hold, ...(outcome?.error ? { note: outcome.error } : outcome?.note ? { note: outcome.note } : {}) };
+  // Settled later to who came in new, and to what the vendor charged for the run.
+  const billed = outcome?.unitsSpent ?? 0;
+  const settled: AllowanceHold = { ...hold, settle: (delivered) => hold.settle(delivered, { billed }) };
+  return { raw, hold: settled, ...(outcome?.error ? { note: outcome.error } : outcome?.note ? { note: outcome.note } : {}) };
 }
 
 export type SearchMode = "person" | "account";
