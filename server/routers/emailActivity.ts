@@ -32,7 +32,7 @@
  * row's business, because the log row is the one carrying the delivery outcome.
  */
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, inArray, isNotNull, like, ne, notExists, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, like, ne, notExists, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   aiPipelineJobs,
@@ -567,7 +567,7 @@ export const emailActivityRouter = {
       // Sent, failed, replies and engagement are the metrics module's (audit
       // 2026-10-20, F44/O42): Email Analytics, Analytics and Home read the
       // same functions, so the same number never differs between screens.
-      const [bySource, totals, drafts, queued, inbound, engagement] = await Promise.all([
+      const [bySource, totals, drafts, queued, inbound, engagement, undraftedBounces] = await Promise.all([
         db
           .select({ source: emailLog.source, count: sql<number>`count(*)` })
           .from(emailLog)
@@ -596,6 +596,12 @@ export const emailActivityRouter = {
         // Open, click, bounce and reply counts read the rows that own them, per
         // path (activityMetrics.emailEngagement); with a campaign, only its sends.
         emailEngagement(db, wsId, { campaignId: input.campaignId }),
+        // A campaign email has no draft: its bounce is on its own log row. The
+        // tile read drafts alone, so it said 0 beside a list of 16 (2026-12-24).
+        db
+          .select({ count: sql<number>`count(*)` })
+          .from(emailLog)
+          .where(and(eq(emailLog.workspaceId, wsId), campaignScope, isNull(emailLog.draftId), isNotNull(emailLog.bouncedAt))),
       ]);
 
       /**
@@ -685,7 +691,7 @@ export const emailActivityRouter = {
         awaiting: num(drafts[0]?.count),
         scheduled: num(queued[0]?.count),
         inbound,
-        bounced: engagement.draft.bounced,
+        bounced: engagement.draft.bounced + num(undraftedBounces[0]?.count),
         // Each rate over the sends that can produce it (O42): opens over all
         // tracked sends, clicks over sequence/CRM sends (campaign links are not
         // rewritten), replies per path in its own unit.

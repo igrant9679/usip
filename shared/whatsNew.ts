@@ -32,7 +32,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "away-replies-not-counted", at: "2026-12-24T17:05:00Z",
     title: "Away replies no longer count as answers",
-    body: "An out-of-office no longer counts in reply rates, step and A/B results, or a lead's score, and once the person writes themselves, the old return date won't restart their sequence. Mail between your own sending mailboxes isn't filed as a reply. New people never join an archived company, and you're told when a teammate or the website chat adds a lead that's routed to you.",
+    body: "An out-of-office no longer counts in reply rates, step and A/B results, or a lead's score, and once the person writes themselves, the old return date won't restart their sequence. The Emails page's bounced figure now counts campaign email. New people never join an archived company, and you're told when a teammate or the website chat adds a lead that's routed to you.",
     href: "/are/campaigns",
   },
   {

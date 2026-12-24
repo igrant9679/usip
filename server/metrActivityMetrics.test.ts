@@ -146,6 +146,19 @@ describe("the same number on every screen, on one fixture (F44/O42)", () => {
     expect(page.failed).toBe(1);
   });
 
+  it("bounced: the tile, its list's chips and the bounce rate count campaign email too (2026-12-24)", async () => {
+    const at = new Date(NOW);
+    const log = (o: Record<string, unknown>) => rows("email_log").push({ id: 900 + rows("email_log").length, workspaceId: WS, status: "sent", draftId: null, campaignId: null, sentAt: at, bouncedAt: null, bounceType: null, ...o });
+    log({ source: "campaign", campaignId: 7, bouncedAt: at, bounceType: "hard" });
+    log({ source: "campaign", campaignId: 8, bouncedAt: at, bounceType: "hard" });
+    log({ source: "campaign", campaignId: 7, workspaceId: FOREIGN, bouncedAt: at });
+    // The bounced draft's own log row is the same email, not a second bounce.
+    log({ source: "sequence", draftId: 4, bouncedAt: at });
+    expect((await caller().emailActivity.stats({ status: "sent" })).bounced).toBe(3); // one draft, two campaign emails
+    expect((await caller().emailActivity.stats({ campaignId: 7, status: "sent" })).bounced).toBe(1);
+    expect((await caller().smtpConfig.getBounceStats()).totalBounced).toBe(3);
+  });
+
   it("open, click and reply rates: the Emails page and Email Analytics agree", async () => {
     const page = await caller().emailActivity.stats({ status: "sent" });
     const a = await caller().smtpConfig.getAnalyticsSummary();
