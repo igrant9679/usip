@@ -159,6 +159,18 @@ describe("the same number on every screen, on one fixture (F44/O42)", () => {
     expect((await caller().smtpConfig.getBounceStats()).totalBounced).toBe(3);
   });
 
+  it("Home's people to approve are the Approvals page's: none from a deleted or archived campaign (2026-12-24)", async () => {
+    rows("are_campaigns").length = 0;
+    rows("are_campaigns").push(
+      { id: 7, workspaceId: WS, name: "Counties", status: "paused", archivedAt: null },
+      { id: 8, workspaceId: WS, name: "Old", status: "paused", archivedAt: new Date(NOW) },
+    );
+    const waiting = (id: number, campaignId: number) => rows("prospect_queue").push({ id, workspaceId: WS, campaignId, personProspectId: null, sequenceStatus: "pending", enrichmentStatus: "complete", createdAt: new Date(NOW) });
+    waiting(601, 7); waiting(602, 7); waiting(603, 8); waiting(604, 999);
+    const s = await caller().attention.summary();
+    expect(s.areApprovals).toEqual({ count: 2, byCampaign: [{ campaignId: 7, name: "Counties", count: 2 }] });
+  });
+
   it("open, click and reply rates: the Emails page and Email Analytics agree", async () => {
     const page = await caller().emailActivity.stats({ status: "sent" });
     const a = await caller().smtpConfig.getAnalyticsSummary();

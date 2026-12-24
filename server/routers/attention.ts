@@ -128,12 +128,16 @@ export const attentionRouter = router({
         .from(emailReplies)
         .where(and(eq(emailReplies.workspaceId, ws), genuineReplyScope(), isNull(emailReplies.handledAt)))
         .orderBy(desc(emailReplies.receivedAt)).limit(5),
+      // Only campaigns the Approvals page lists: one deleted or archived has
+      // nobody to approve, and people left behind in it were counted (2026-12-24).
       db.select({ campaignId: prospectQueue.campaignId, n: sql<number>`count(*)` })
         .from(prospectQueue)
+        .innerJoin(areCampaigns, and(eq(areCampaigns.id, prospectQueue.campaignId), eq(areCampaigns.workspaceId, prospectQueue.workspaceId)))
         .where(and(
           eq(prospectQueue.workspaceId, ws),
           eq(prospectQueue.sequenceStatus, "pending"),
           eq(prospectQueue.enrichmentStatus, "complete"),
+          isNull(areCampaigns.archivedAt),
         ))
         .groupBy(prospectQueue.campaignId),
       db.select({ n: sql<number>`count(*)` }).from(tasks)
