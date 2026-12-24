@@ -122,7 +122,7 @@ function liveTaskStatuses() {
  * /^[a-z_]+$/ below — the same belt-and-braces as dangerZone.tableStatus.
  */
 /** How much live work `userId` owns in this workspace, per table. */
-async function countOwnedWork(
+export async function countOwnedWork(
   db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   workspaceId: number,
   userId: number,

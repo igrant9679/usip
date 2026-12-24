@@ -18,6 +18,7 @@ import type { getDb } from "../db";
 import { contentText, invokeLLM } from "../_core/llm";
 import { researchUseForRecipient } from "./research/recipient";
 import { businessDomainFromEmail, isConsumerDomain } from "./company/normalize";
+import { attachableAccount } from "./crmMatching";
 import { openSlotsForOwner } from "./meetingScheduler";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -66,12 +67,21 @@ export async function ownMailboxEmails(db: Db, workspaceId: number): Promise<str
   return rows.map((r) => String(r.e ?? "").toLowerCase()).filter(Boolean);
 }
 
+/** Is this address one of the workspace's own sending mailboxes? */
+export async function isOwnMailbox(db: Db, workspaceId: number, email: string | null | undefined): Promise<boolean> {
+  const address = String(email ?? "").trim().toLowerCase();
+  if (!address) return false;
+  const [own] = await db.select({ id: sendingAccounts.id }).from(sendingAccounts)
+    .where(and(eq(sendingAccounts.workspaceId, workspaceId), eq(sendingAccounts.fromEmail, address))).limit(1);
+  return !!own;
+}
+
 /** The company with this business domain, or null (free mail never matches). */
 export async function accountForEmail(db: Db, workspaceId: number, email: string): Promise<number | null> {
   const domain = businessDomainFromEmail(email);
   if (!domain || isConsumerDomain(domain)) return null;
   const [a] = await db.select({ id: accounts.id }).from(accounts)
-    .where(and(eq(accounts.workspaceId, workspaceId), or(eq(accounts.normalizedDomain, domain), eq(accounts.domain, domain))))
+    .where(and(attachableAccount(workspaceId), or(eq(accounts.normalizedDomain, domain), eq(accounts.domain, domain))))
     .limit(1);
   return a?.id ?? null;
 }

@@ -33,6 +33,7 @@ import { invokeLLM, type Message } from "../_core/llm";
 import { recordAudit } from "../audit";
 import {
   ASSISTANT_TOOLS,
+  CAMPAIGN_ADD_SENDS,
   TOOL_ARGS,
   type AssistantToolName,
   buildToolDigest,
@@ -851,7 +852,7 @@ export const assistantRouter = router({
             const r = (await caller.are.prospects.pushExisting({ campaignId: args.campaignId, prospectIds: ids } as never)) as { added: unknown[]; skipped: unknown[] };
             added += r.added.length; skipped += r.skipped.length;
           }
-          summary = `Added ${added} to campaign #${args.campaignId}${skipped ? `, ${skipped} skipped (already in the campaign or no identity)` : ""} — the engine enriches and writes to them next; the batch waits for approval`;
+          summary = `Added ${added} to campaign #${args.campaignId}${skipped ? `, ${skipped} skipped (already in the campaign or no identity)` : ""} — the engine enriches and writes to them next; ${CAMPAIGN_ADD_SENDS}`;
           break;
         }
         case "add_to_campaign_by_filter": {
@@ -862,7 +863,7 @@ export const assistantRouter = router({
             const r = (await caller.are.prospects.pushExisting({ campaignId: args.campaignId, prospectIds: part } as never)) as { added: unknown[]; skipped: unknown[] };
             added += r.added.length; skipped += r.skipped.length;
           }
-          summary = `Added ${added} of ${ids.length} matching people to campaign #${args.campaignId}${skipped ? ` (${skipped} skipped — already there)` : ""}; the batch waits for approval before anything sends`;
+          summary = `Added ${added} of ${ids.length} matching people to campaign #${args.campaignId}${skipped ? ` (${skipped} skipped — already there)` : ""}; ${CAMPAIGN_ADD_SENDS}`;
           break;
         }
         case "enroll_by_filter": {

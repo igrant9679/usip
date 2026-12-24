@@ -96,6 +96,16 @@ export async function activeOwnerOrNull(
 }
 
 /**
+ * Whose job a signal about this record is: its owner while they still work
+ * here, else whoever hears about the workspace's unattended work. A workflow
+ * rule's "create a task" and "notify the owner" go to them; with nobody
+ * given, the task was unowned and the notice went to no one.
+ */
+export async function recordOwnerOrNotifyUser(workspaceId: number, ownerUserId: number | null | undefined): Promise<number | null> {
+  return (await activeOwnerOrNull(workspaceId, ownerUserId)) ?? (await workspaceNotifyUserId(workspaceId));
+}
+
+/**
  * Who to address an UNATTENDED notification to — "the workspace owner", but
  * resolved to somebody who will actually read it.
  *

@@ -20,7 +20,8 @@
 import { and, desc, eq, gte, inArray, like, sql } from "drizzle-orm";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import { getDb } from "../../db";
-import { activities, prospects, prospectLinkedinFieldChanges, tasks, workspaceSettings } from "../../../drizzle/schema";
+import { activities, contacts, leads, prospects, prospectLinkedinFieldChanges, tasks, workspaceSettings } from "../../../drizzle/schema";
+import { recordOwnerOrNotifyUser } from "../../_core/activeMembers";
 import type { DetectedChange } from "./snapshot";
 import { startOfWorkspaceDay } from "../workspaceTimezone";
 
@@ -124,12 +125,24 @@ export async function onJobChangeDetected(
       const { fireWorkflowRules } = await import("../workflowEngine");
       let name = "A prospect";
       let title: string | null = null;
+      let owner: number | null = null;
       if (db) {
         const [p] = await db
-          .select({ firstName: prospects.firstName, lastName: prospects.lastName, title: prospects.title })
+          .select({
+            firstName: prospects.firstName, lastName: prospects.lastName, title: prospects.title,
+            linkedContactId: prospects.linkedContactId, linkedLeadId: prospects.linkedLeadId,
+          })
           .from(prospects)
           .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.id, prospectId)));
         if (p) { name = `${p.firstName ?? ""} ${p.lastName ?? ""}`.trim() || name; title = p.title ?? null; }
+        // People have no owner of their own: their contact's, else their lead's.
+        const [c] = p?.linkedContactId
+          ? await db.select({ o: contacts.ownerUserId }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, p.linkedContactId))).limit(1)
+          : [];
+        const [l] = !c?.o && p?.linkedLeadId
+          ? await db.select({ o: leads.ownerUserId }).from(leads).where(and(eq(leads.workspaceId, workspaceId), eq(leads.id, p.linkedLeadId))).limit(1)
+          : [];
+        owner = c?.o ?? l?.o ?? null;
       }
       await fireWorkflowRules(workspaceId, "signal_received", {
         payload: {
@@ -142,6 +155,7 @@ export async function onJobChangeDetected(
         },
         relatedType: "prospect",
         relatedId: prospectId,
+        ownerUserId: await recordOwnerOrNotifyUser(workspaceId, owner),
       });
     } catch (e) {
       console.error(`[JobChangeReengage] ws ${workspaceId} workflow-rule fire failed:`, (e as Error).message);

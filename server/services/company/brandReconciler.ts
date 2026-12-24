@@ -45,6 +45,7 @@
  */
 import { createHash } from "node:crypto";
 import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { recordOwnerOrNotifyUser } from "../../_core/activeMembers";
 import { getDb } from "../../db";
 import { accounts, brandObservations, contacts, organizationEnrichmentEvents, prospects } from "../../../drizzle/schema";
 import { businessDomainFromEmail, nameSimilarity, normalizeCompanyName, normalizeDomain } from "./normalize";
@@ -363,7 +364,7 @@ export async function reconcileAccountBrand(
     .select({
       id: accounts.id, name: accounts.name, domain: accounts.domain, legalName: accounts.legalName,
       brandOverride: accounts.brandOverride, websiteUrl: accounts.websiteUrl,
-      fieldProvenance: accounts.fieldProvenance,
+      fieldProvenance: accounts.fieldProvenance, ownerUserId: accounts.ownerUserId,
     })
     .from(accounts)
     .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.id, accountId)))
@@ -522,6 +523,7 @@ export async function reconcileAccountBrand(
         },
         relatedType: "account",
         relatedId: accountId,
+        ownerUserId: await recordOwnerOrNotifyUser(workspaceId, acc.ownerUserId),
       });
     } catch (e) {
       console.error(`[BrandReconciler] brand_change rule fire failed:`, (e as Error)?.message ?? e);

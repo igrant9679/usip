@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import { genuineReplyScope } from "../services/replyScope";
+import { genuineReplyScope, notAnAutoReply } from "../services/replyScope";
 import { z } from "zod";
 import {
   accounts,
@@ -43,7 +43,7 @@ import { router } from "../_core/trpc";
 import { adminWsProcedure, repProcedure, workspaceProcedure } from "../_core/workspace";
 import { activeMemberIds } from "../_core/activeMembers";
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
-import { notifyIfEnabled } from "../services/policyNotify";
+import { notifyIfEnabled, notifyLeadRouted } from "../services/policyNotify";
 import { isOutboundPaused } from "../services/outboundPause";
 import { gradeForTier } from "@shared/leadTier";
 import { componentMaxes, tierThresholdProblem } from "@shared/leadScoreModel";
@@ -147,13 +147,14 @@ async function aggregateBehaviorMany(workspaceId: number, leadIds: number[]): Pr
    * Same table and same omission as the Conversation Autopilot bug fixed in
    * `aecfbbe`; that pass scoped the classifier and missed this consumer. The
    * shared genuine-reply scope (replyScope.ts) counts a campaign reply from
-   * this lead as engagement too, not just draft-matched ones.
+   * this lead as engagement too, not just draft-matched ones. An
+   * out-of-office is not engagement: the person hasn't read it.
    */
   const replies = byLead(
     await db
       .select({ leadId: emailReplies.leadId, receivedAt: emailReplies.receivedAt })
       .from(emailReplies)
-      .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.leadId, ids), genuineReplyScope())),
+      .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.leadId, ids), genuineReplyScope(), notAnAutoReply())),
     (r) => r.leadId,
   );
 
@@ -956,6 +957,13 @@ export const leadRoutingRouter = router({
     if (owner != null) {
       await db.update(leads).set({ ownerUserId: owner }).where(and(eq(leads.id, lead.id), eq(leads.workspaceId, ctx.workspace.id)));
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "lead", entityId: lead.id, after: { ownerUserId: owner, routed: true } });
+      if (owner !== lead.ownerUserId && owner !== ctx.user.id) {
+        await notifyLeadRouted({
+          workspaceId: ctx.workspace.id, ownerUserId: owner, leadId: lead.id,
+          name: `${lead.firstName} ${lead.lastName}`, company: lead.company,
+          source: lead.source ?? "manual", how: "was matched by one of your workspace's routing rules",
+        });
+      }
     }
     return { ownerUserId: owner };
   }),

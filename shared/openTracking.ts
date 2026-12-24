@@ -30,6 +30,8 @@
 export interface OpenSignal {
   /** Request User-Agent, if any. */
   userAgent?: string | null;
+  /** False when the source never says which client it was (a connected mailbox's event): then its absence is no clue. */
+  userAgentReported?: boolean;
   /** HTTP method. HEAD is a probe, never a person. */
   method?: string | null;
   /** Milliseconds between the send and this fetch. Null when unknown. */
@@ -117,7 +119,7 @@ export function classifyOpen(signal: OpenSignal): OpenVerdict {
   const ua = (signal.userAgent ?? "").trim();
   const lower = ua.toLowerCase();
 
-  if (!ua) {
+  if (!ua && signal.userAgentReported !== false) {
     // Every real mail client and image proxy sends one.
     return { machine: true, reason: "no_user_agent" };
   }

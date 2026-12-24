@@ -205,7 +205,7 @@ describe("segment enrollment notification — message formatting", () => {
 
   it("includes skipped count in content", () => {
     const { content } = buildSegmentEnrollNotification(1, 8, 20);
-    expect(content).toContain("Contacts skipped (already enrolled, invalid email, in a campaign or suppressed): 20");
+    expect(content).toContain("Contacts skipped (already enrolled, invalid email, in a campaign, suppressed, archived or left their company): 20");
   });
 
   it("includes the Segment Rules link, a route the app has", () => {

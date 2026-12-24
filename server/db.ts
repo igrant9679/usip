@@ -219,7 +219,8 @@ export type PermissionCtx = { workspace: { id: number }; user: { id: number }; m
  *                       exportRejections; operations.ts audit.exportCsv (the
  *                       audit CSV is rendered here, so unlike the Leads /
  *                       Contacts / Pipeline exports it has a call to refuse);
- *                       prospects.ts exportSelected (the People export's own read)
+ *                       prospects.ts exportSelected (the People export's own read);
+ *                       emailSuppressions.ts exportCsv
  *   manage_sequences    sequences.ts create/update/delete/fork/updateMeta/
  *                       updateSteps/saveCanvas/setStatus(non-pause)/
  *                       setVisibility/assign, and every sequenceAb mutation

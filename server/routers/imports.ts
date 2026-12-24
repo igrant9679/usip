@@ -17,6 +17,7 @@ import { stripNameCredentials } from "../services/enrichment/personName";
 import { buildCompanyCanonicalizer } from "../services/enrichment/companyCanonical";
 import { normalizedAccountFields } from "../services/company/normalize";
 import { routeNewCompany } from "../services/companyRouting";
+import { attachableAccount } from "../services/crmMatching";
 import { describeWriteError } from "../services/dbWriteError";
 import { assertOwnerInWorkspace } from "../services/foreignIds";
 import { normalizeLinkedinUrl } from "../services/suppression";
@@ -956,13 +957,13 @@ export const importsRouter = router({
         if (wantedDomains.length > 0) {
           const rows = await db.select({ id: accounts.id, domain: accounts.domain })
             .from(accounts)
-            .where(and(eq(accounts.workspaceId, wsId), inArray(accounts.domain, wantedDomains)));
+            .where(and(attachableAccount(wsId), inArray(accounts.domain, wantedDomains)));
           for (const r of rows) if (r.domain) existingByDomain.set(r.domain.toLowerCase(), r.id);
         }
         if (wantedNames.length > 0) {
           const rows = await db.select({ id: accounts.id, name: accounts.name })
             .from(accounts)
-            .where(and(eq(accounts.workspaceId, wsId), inArray(accounts.name, wantedNames)));
+            .where(and(attachableAccount(wsId), inArray(accounts.name, wantedNames)));
           for (const r of rows) existingByName.set(r.name.toLowerCase(), r.id);
         }
 
@@ -1015,12 +1016,12 @@ export const importsRouter = router({
           const newNames = toCreate.map((c) => c.values.name).filter((n): n is string => !!n);
           if (newDomains.length > 0) {
             const rows = await db.select({ id: accounts.id, domain: accounts.domain }).from(accounts)
-              .where(and(eq(accounts.workspaceId, wsId), inArray(accounts.domain, newDomains)));
+              .where(and(attachableAccount(wsId), inArray(accounts.domain, newDomains)));
             for (const r of rows) if (r.domain) existingByDomain.set(r.domain.toLowerCase(), r.id);
           }
           if (newNames.length > 0) {
             const rows = await db.select({ id: accounts.id, name: accounts.name }).from(accounts)
-              .where(and(eq(accounts.workspaceId, wsId), inArray(accounts.name, newNames)));
+              .where(and(attachableAccount(wsId), inArray(accounts.name, newNames)));
             for (const r of rows) existingByName.set(r.name.toLowerCase(), r.id);
           }
           for (const c of toCreate) {

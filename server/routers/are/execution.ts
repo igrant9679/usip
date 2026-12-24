@@ -42,12 +42,13 @@ import {
 import { getDb } from "../../db";
 import { resolveSenderTokens, senderDisplayName } from "../../mergeVars";
 import { choosePoolAccount } from "../../emailDelivery";
+import { openingStageFor } from "../../_core/stageSemantics";
 import { findOrCreateAccount } from "../../services/crmMatching";
 import { invokeLLM } from "../../_core/llm";
 import { router } from "../../_core/trpc";
 import { adminWsProcedure, workspaceProcedure } from "../../_core/workspace";
 import { activeOwnerOrNull, workspaceNotifyUserId } from "../../_core/activeMembers";
-import { areNotify, notifyPersonLabel } from "./notify";
+import { areNotify, areNotifyRecipient, notifyPersonLabel } from "./notify";
 import { isSendableChannel, unsendableReason } from "@shared/areSequenceSteps";
 import { REJECTED_AFTER_REPLY, REJECTED_BOUNCED } from "@shared/rejectionKind";
 import { markAreProspectReplied, stopProspectSteps } from "../../services/are/stepHold";
@@ -252,13 +253,15 @@ export async function promoteProspectToCrm(
       timingStr ? `Best timing: ${timingStr}` : null,
     ].filter(Boolean).join("\n");
 
+    const opening = await openingStageFor(db, workspaceId);
     const [newOpp] = await db.insert(opportunities).values({
       workspaceId,
       accountId,
       name: `${companyName} — ARE Meeting`,
-      stage: "discovery",
+      pipelineId: opening?.pipelineId ?? undefined,
+      stage: opening?.key ?? "discovery",
       value: "0",
-      winProb: 30,
+      winProb: opening?.meta.defaultWinProb ?? 30,
       aiNote: aiNote || undefined,
       campaignId,
       ownerUserId: owner,
@@ -607,6 +610,7 @@ export async function processSignal(
         payload: { signal: signalType, entity: "are_prospect", campaignId, sentiment: sentiment ?? null },
         relatedType: "prospect_queue",
         relatedId: prospectQueueId,
+        ownerUserId: await areNotifyRecipient(workspaceId, campaignId),
       });
     } catch (e) {
       console.error(`[ARE] workflow bridge for ${signalType} failed:`, (e as Error)?.message ?? e);

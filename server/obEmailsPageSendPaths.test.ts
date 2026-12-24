@@ -174,14 +174,14 @@ describe("the workspace's tracking switches decide whether a send is tracked (20
     expect(h.emails.map((m) => m.track)).toEqual([false, false]);
   }, 20_000);
 
-  it("left on, or never set: tracked, as before", async () => {
+  it("one left on is that one alone, and never set is both (2026-12-24)", async () => {
     rows("workspace_settings").push({ workspaceId: LSI, emailSignature: null, emailOpenTracking: true, emailClickTracking: false });
     draft(13, { toContactId: 101, toEmail: "ann@acme.example" });
     await caller(ADMIN).emailDrafts.send({ id: 13 });
     rows("workspace_settings").length = 0;
     draft(14, { toContactId: 102, toEmail: "ann2@acme.example" });
     await caller(ADMIN).emailDrafts.send({ id: 14 });
-    expect(h.emails.map((m) => m.track)).toEqual([true, true]);
+    expect(h.emails.map((m) => m.track)).toEqual([{ opens: true, links: false }, { opens: true, links: true }]);
   }, 20_000);
 });
 

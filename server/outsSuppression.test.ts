@@ -108,13 +108,15 @@ describe("an opt-out follows the person to a new address (F7)", () => {
   it("every check that knows whose address it is passes the person", () => {
     const engine = read("server/sequenceEngine.ts");
     expect(engine).toContain("{ email: toEmail, linkedinUrl, companyDomain, personId }, \"email\")");
-    expect(engine).toContain("personId: enrollment.prospectId ?? personProspectId ?? null }, \"linkedin\")");
+    expect(engine).toContain("personId: enrollment.prospectId ?? personProspectId ?? null }, \"linkedin\", { archived: true })");
     const are = read("server/areEngine.ts");
     for (const v of ["row", "lp", "p"]) expect(are).toContain(`personId: ${v}.personProspectId ?? null }`);
-    expect(read("server/services/are/pushPeople.ts")).toContain("personId: p.id }, \"any\")");
+    expect(read("server/services/are/pushPeople.ts")).toContain("personId: p.id }, \"any\", { archived: true })");
     expect(read("server/websiteTracking.ts")).toContain("personId: contacts.personProspectId");
     const seq = readFileSync(join(root, "server/routers/sequences.ts"), "latin1");
-    expect(seq).toContain("findSuppression(workspaceId, { email: toEmail, personId: recipient.personId }, \"email\")");
+    // A draft asks by everything its record says, the person included (2026-12-24).
+    expect(seq).toContain("const who = await recordSuppressionTarget(workspaceId, {");
+    expect(seq).toContain("const suppression = await findSuppression(workspaceId, who, \"email\");");
   });
 });
 

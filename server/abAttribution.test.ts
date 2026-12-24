@@ -136,9 +136,15 @@ describe("performance is derived from source rows", () => {
     expect(fn.slice(0, 1400)).toMatch(/openCount\} > 0/);
   });
 
-  it("counts one reply per draft via firstReplyAt", () => {
-    const fn = src.slice(src.indexOf("export async function getSequenceAbVariantStats"));
-    expect(fn.slice(0, 1400)).toMatch(/firstReplyAt\} IS NOT NULL/);
+  it("counts one reply per draft, from the replies themselves", () => {
+    // 2026-12-24: firstReplyAt is set by an out-of-office too, so the count
+    // comes from the matched replies, automatic ones left out
+    // (inboundAndNumbers.test.ts runs it).
+    const at = src.indexOf("export async function getSequenceAbVariantStats");
+    const fn = src.slice(at, src.indexOf("return out;\n}", at));
+    expect(fn).toMatch(/count\(distinct \$\{emailReplies\.draftId\}\)/);
+    expect(fn).toMatch(/genuineReplyScope\(\),\s*notAnAutoReply\(\),/);
+    expect(fn).not.toMatch(/firstReplyAt/);
   });
 });
 

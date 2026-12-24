@@ -218,10 +218,13 @@ export interface LeadRoutedNotice {
   company?: string | null;
   /** `leads.source` — "webform", "landing:my-page", … */
   source: string;
+  /** How it reached them, when "came in via <source>" isn't it. */
+  how?: string;
 }
 
 /**
- * A public form or landing page routed a lead to somebody — tell them.
+ * A form, landing page, website chat or routing rule gave a lead to somebody
+ * who wasn't there — tell them.
  *
  * `kind` is "system" because the enum has no lead value; the deep link rides on
  * relatedType/relatedId, which is what the bell navigates on.
@@ -236,7 +239,7 @@ export async function notifyLeadRouted(notice: LeadRoutedNotice): Promise<boolea
     event: "newLeadRouted",
     kind: "system",
     title: `New lead routed to you: ${who}`,
-    body: `${who}${where ? ` from ${where}` : ""} came in via ${notice.source} and is now assigned to you.`,
+    body: `${who}${where ? ` from ${where}` : ""} ${notice.how ?? `came in via ${notice.source}`} and is now assigned to you.`,
     relatedType: "lead",
     relatedId: notice.leadId,
   });

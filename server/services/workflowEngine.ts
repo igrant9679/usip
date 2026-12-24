@@ -712,9 +712,14 @@ export function buildRecordUpdatedPayload(
   for (let i = 0; i < patchKeys.length; i++) payload[patchKeys[i]!] = patch[patchKeys[i]!];
   payload.entity = entity;
   payload.id = recordId;
-  payload.ownerUserId = ownerUserId;
+  payload.ownerUserId = ownerAfter(patch, ownerUserId);
   payload.changed = patchKeys;
   return payload;
+}
+
+/** Whose record it is once the save lands. Callers pass the row as it was, so a reassignment told the old owner. */
+function ownerAfter(patch: Record<string, any> | null | undefined, before: number | null): number | null {
+  return patch && "ownerUserId" in patch && patch.ownerUserId !== undefined ? patch.ownerUserId : before;
 }
 
 export async function fireRecordUpdated(
@@ -729,7 +734,7 @@ export async function fireRecordUpdated(
   try {
     const payload = buildRecordUpdatedPayload(entity, recordId, before, patch, ownerUserId);
     await fireWorkflowRules(workspaceId, "record_updated", {
-      payload, relatedType: entity, relatedId: recordId, ownerUserId,
+      payload, relatedType: entity, relatedId: recordId, ownerUserId: payload.ownerUserId,
     });
   } catch (e) {
     console.error(`[WorkflowEngine] record_updated fire failed for ${entity} ${recordId}:`, (e as Error).message);

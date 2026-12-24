@@ -42,8 +42,8 @@
  *     the denominator would understate the rate forever. `opensTracked` is
  *     false for those cells, so the UI can say "not tracked" rather than "0%".
  */
-import { and, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, ne, sql, type Column, type SQL } from "drizzle-orm";
-import { genuineReplyScope, notABounce } from "./replyScope";
+import { and, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type Column, type SQL } from "drizzle-orm";
+import { autoReplyOnlyPeople, genuineReplyScope, notABounce, notAnAutoReply } from "./replyScope";
 import { getDb } from "../db";
 import { stageIndexFor } from "../_core/stageSemantics";
 import {
@@ -156,6 +156,7 @@ export async function getSequenceStepStats(
     isNotNull(emailDrafts.stepIndex),
     eq(emailDrafts.status, "sent" as never),
     notABounce(),
+    notAnAutoReply(),
   ];
   if (opts.sequenceId !== undefined) replyWhere.push(eq(emailDrafts.sequenceId, opts.sequenceId));
   // Replies to the messages sent in the window, so a rate's two sides are one population.
@@ -283,6 +284,7 @@ export async function getSourceYieldStats(workspaceId: number, scope: MetricsSco
     .innerJoin(prospectQueue, eq(areSignalLog.prospectQueueId, prospectQueue.id))
     .where(and(
       eq(areSignalLog.workspaceId, workspaceId),
+      ...(await personSignals(db, workspaceId, scope.campaignId)),
       ...inCampaign(areSignalLog.campaignId),
       ...within(areSignalLog.processedAt, scope),
       // Contacted in the same window and campaign, so replied stays within contacted.
@@ -410,6 +412,16 @@ export async function getReplyMix(workspaceId: number, scope: MetricsScope = {})
 }
 
 /**
+ * Conditions on are_signal_log: an email reply only from someone who wrote
+ * back themselves. Every report below that counts that signal carries it, so
+ * the step table, the A/B tab, the flow and the funnel stay the same people.
+ */
+async function personSignals(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, campaignId?: number | null): Promise<SQL[]> {
+  const auto = await autoReplyOnlyPeople(db, workspaceId, campaignId);
+  return auto.length ? [or(ne(areSignalLog.signalType, "email_reply"), notInArray(areSignalLog.prospectQueueId, auto))!] : [];
+}
+
+/**
  * The Revenue Engine prospects who replied by email and were sent at least
  * one step: What's Working's one reply population (A63). Signals for someone
  * never sent anything (a hand-posted signal, a reply to another product's
@@ -422,6 +434,7 @@ async function areRepliers(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, w
     .where(and(
       eq(areSignalLog.workspaceId, workspaceId),
       eq(areSignalLog.signalType, "email_reply"),
+      ...(await personSignals(db, workspaceId, scope.campaignId)),
       ...(scope.campaignId !== undefined ? [eq(areSignalLog.campaignId, scope.campaignId)] : []),
       ...within(areSignalLog.processedAt, scope),
     ));
@@ -545,6 +558,7 @@ export async function getAreStepStats(workspaceId: number, scope: MetricsScope =
     .where(and(
       eq(areSignalLog.workspaceId, workspaceId),
       inArray(areSignalLog.signalType, ["email_reply", "meeting_booked"]),
+      ...(await personSignals(db, workspaceId, scope.campaignId)),
       ...(scope.campaignId !== undefined ? [eq(areSignalLog.campaignId, scope.campaignId)] : []),
       ...within(areSignalLog.processedAt, scope),
     ));
@@ -628,7 +642,7 @@ export async function getSegmentPerformance(
   const signals = await db
     .select({ prospectQueueId: areSignalLog.prospectQueueId, signalType: areSignalLog.signalType })
     .from(areSignalLog)
-    .where(eq(areSignalLog.workspaceId, workspaceId));
+    .where(and(eq(areSignalLog.workspaceId, workspaceId), ...(await personSignals(db, workspaceId))));
 
   const repliedIds = new Set<number>();
   const meetingIds = new Set<number>();
@@ -713,6 +727,7 @@ export async function getRepPerformance(workspaceId: number): Promise<RepStats[]
       eq(emailDrafts.workspaceId, workspaceId),
       isNotNull(emailDrafts.createdByUserId),
       notABounce(),
+      notAnAutoReply(),
     ))
     .groupBy(emailDrafts.createdByUserId);
 
@@ -1224,6 +1239,7 @@ export async function getStepFunnel(
     .where(and(
       eq(areSignalLog.workspaceId, workspaceId),
       eq(areSignalLog.campaignId, campaignId),
+      ...(await personSignals(db, workspaceId, campaignId)),
     ));
 
   return computeStepFunnel(
@@ -1283,6 +1299,7 @@ export async function getAbVariantStats(
     .where(and(
       eq(areSignalLog.workspaceId, workspaceId),
       eq(areSignalLog.campaignId, campaignId),
+      ...(await personSignals(db, workspaceId, campaignId)),
     ));
 
   const cells = computeVariantCells(
@@ -1450,6 +1467,7 @@ export async function getDispatchStats(
     .where(and(
       eq(areSignalLog.workspaceId, workspaceId),
       eq(areSignalLog.campaignId, campaignId),
+      ...(await personSignals(db, workspaceId, campaignId)),
     ));
 
   // Last-touch attribution, per prospect: each reply/meeting signal is credited
@@ -1528,7 +1546,8 @@ export interface SequenceAbVariantStats {
 
 /**
  * Sequence A/B performance, DERIVED from email_drafts (migration 0141's
- * `abVariantId` / `firstReplyAt`) rather than read from the counter columns.
+ * `abVariantId` and the replies matched to them) rather than read from the
+ * counter columns. `firstReplyAt` is not read: an out-of-office sets it too.
  *
  * Written to correct a decision I made an hour earlier in the same session.
  * `sequence_ab_variants.openCount` / `replyCount` were dead columns, so 0141
@@ -1563,7 +1582,6 @@ export async function getSequenceAbVariantStats(
       variantId: emailDrafts.abVariantId,
       sent: sql<number>`SUM(CASE WHEN ${emailDrafts.status} = 'sent' THEN 1 ELSE 0 END)`,
       opens: sql<number>`SUM(CASE WHEN ${emailDrafts.status} = 'sent' AND ${emailDrafts.openCount} > 0 THEN 1 ELSE 0 END)`,
-      replies: sql<number>`SUM(CASE WHEN ${emailDrafts.firstReplyAt} IS NOT NULL THEN 1 ELSE 0 END)`,
     })
     .from(emailDrafts)
     .where(and(
@@ -1572,13 +1590,26 @@ export async function getSequenceAbVariantStats(
       isNotNull(emailDrafts.abVariantId),
     ))
     .groupBy(emailDrafts.abVariantId);
+  const answered = await db
+    .select({ variantId: emailDrafts.abVariantId, n: sql<number>`count(distinct ${emailReplies.draftId})` })
+    .from(emailReplies)
+    .innerJoin(emailDrafts, eq(emailReplies.draftId, emailDrafts.id))
+    .where(and(
+      eq(emailDrafts.workspaceId, workspaceId),
+      eq(emailDrafts.sequenceId, sequenceId),
+      isNotNull(emailDrafts.abVariantId),
+      genuineReplyScope(),
+      notAnAutoReply(),
+    ))
+    .groupBy(emailDrafts.abVariantId);
+  const repliesBy = new Map(answered.map((a) => [Number(a.variantId), Number(a.n ?? 0)]));
 
   for (const r of rows) {
     const id = Number(r.variantId);
     if (!Number.isFinite(id)) continue;
     const sent = Number(r.sent ?? 0);
     const opens = Number(r.opens ?? 0);
-    const replies = Number(r.replies ?? 0);
+    const replies = repliesBy.get(id) ?? 0;
     out.set(id, {
       variantId: id,
       sent,
@@ -1913,6 +1944,7 @@ export async function getRevenueFunnel(
     .where(and(
       eq(areSignalLog.workspaceId, workspaceId),
       inArray(areSignalLog.signalType, ["email_reply", "linkedin_reply", "sms_reply"]),
+      ...(await personSignals(db, workspaceId, campaignId)),
       campaignId !== null ? eq(areSignalLog.campaignId, campaignId) : undefined,
     ));
 

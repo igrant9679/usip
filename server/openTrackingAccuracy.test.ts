@@ -127,7 +127,11 @@ describe("a pixel fetch is not an open until it looks like a person", () => {
 
 describe("both open paths classify before they count", () => {
   it("the draft path counts machines separately and returns early", () => {
-    const route = tracking.slice(tracking.indexOf('app.get("/api/track/open/:token"'));
+    // One recorder for our pixel and a connected mailbox's (2026-12-24).
+    const at = tracking.indexOf("export async function recordDraftOpen(");
+    const route = tracking.slice(at, tracking.indexOf("export function registerEmailTrackingRoutes(", at));
+    expect(tracking.slice(tracking.indexOf('app.get("/api/track/open/:token"'))).toContain("await recordDraftOpen(db, draft, signal);");
+    expect(readFileSync("server/unipileWebhook.ts", "utf8")).toContain("await recordDraftOpen(db, draft, {");
     expect(route).toContain("classifyOpen(");
     expect(route).toContain("machineOpenCount");
     // openCount must not be reached by a machine fetch.
@@ -214,7 +218,7 @@ describe("the confirmation page is a promise about a row", () => {
   it("reads the suppression back before anyone is told it exists", () => {
     const fn = unsub.slice(unsub.indexOf("async function suppressIfNew"), unsub.indexOf("/** True if this email"));
     const insertAt = fn.indexOf("db.insert(emailSuppressions)");
-    const verifyAt = fn.indexOf("await isSuppressed(");
+    const verifyAt = fn.lastIndexOf("await hasOptedOut(");
     expect(insertAt).toBeGreaterThan(0);
     expect(verifyAt).toBeGreaterThan(insertAt);
     expect(fn).toContain("refusing to confirm it");

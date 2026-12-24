@@ -15,8 +15,9 @@
  */
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { activeOwnerOrNull } from "../_core/activeMembers";
-import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { genuineReplyScope } from "./replyScope";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { cancelWakeForReply } from "./replierEnrollments";
+import { AUTO_REPLY_CLASS, genuineReplyScope, notAnAutoReply } from "./replyScope";
 import { areSuppressionList, emailReplies, emailSuppressions, enrollments, prospects, tasks, unipileAccounts, unipileMessages, workspaceSettings } from "../../drizzle/schema";
 import { inSendWindow } from "./sendWindow";
 import { getDb } from "../db";
@@ -152,7 +153,26 @@ Return: {
     classifiedAt: new Date(),
   } as never).where(eq(emailReplies.id, reply.id));
 
+  // The person wrote, so an earlier out-of-office no longer restarts their
+  // sequence. Here, where the label is stored, and not on arrival: only the
+  // label says it wasn't the auto-responder again. In every mode, because a
+  // rep who never presses Apply must not have the sequence wake either.
+  if (cls.replyClass !== AUTO_REPLY_CLASS) await cancelWakeForReply(db, workspaceId, reply);
+
   return cls;
+}
+
+/** Has this person written to us themselves since this out-of-office? */
+async function wroteSince(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, reply: { fromEmail: string; receivedAt: Date | string }): Promise<boolean> {
+  const [later] = await db.select({ id: emailReplies.id }).from(emailReplies).where(and(
+    eq(emailReplies.workspaceId, workspaceId),
+    eq(emailReplies.fromEmail, reply.fromEmail),
+    gt(emailReplies.receivedAt, new Date(reply.receivedAt)),
+    isNotNull(emailReplies.replyClass),
+    genuineReplyScope(),
+    notAnAutoReply(),
+  )).limit(1);
+  return !!later;
 }
 
 function replyRelated(reply: any): { relatedType: string | null; relatedId: number | null } {
@@ -420,7 +440,10 @@ export async function applyReplyAction(workspaceId: number, reply: any, byUser: 
         ));
         snoozesSoFar = Number(prior?.n ?? 0);
       }
-      if (ids.length > 0 && snoozesSoFar < OOO_MAX_SNOOZES) {
+      // Newest is read first, and a rep may press Apply days later: once the
+      // person has written themselves, this old notice restarts nothing.
+      const maySnooze = snoozesSoFar < OOO_MAX_SNOOZES && !((ids.length > 0 || queueId) && (await wroteSince(db, workspaceId, reply)));
+      if (ids.length > 0 && maySnooze) {
         const at = oooResumeAt(reply.oooReturnsAt, new Date(reply.receivedAt));
         // status='paused' is load-bearing: in approval mode a rep may click
         // Apply days later, having already resumed or exited the row by hand.
@@ -439,7 +462,7 @@ export async function applyReplyAction(workspaceId: number, reply: any, byUser: 
       // the campaign prospect replied and held their steps the moment the
       // reply landed, before anything knew it was a robot. An auto-responder
       // releases them from the return date, within the same probe budget.
-      if (queueId && snoozesSoFar < OOO_MAX_SNOOZES) {
+      if (queueId && maySnooze) {
         const back = oooResumeAt(reply.oooReturnsAt, new Date(reply.receivedAt));
         if (await resumeAreProspectAfterAutoReply(db, workspaceId, queueId, back)) action = "ooo_snoozed";
       }
@@ -640,9 +663,9 @@ Classes (pick exactly one):
       let bookingLinkSent = false;
       let bookingLinkHeld = false;
       // A failed check counts as no: the rep still has the proposal and the task.
-      const mayReply = mode === "auto" && msg.chatId && socialAutopilotMaySend(tier)
+      const mayReply = mode === "auto" && msg.chatId
         && await socialSender(workspaceId, msg).then((who) => mayAutoReply(workspaceId, who)).catch(() => false);
-      if (mayReply) {
+      if (mayReply && socialAutopilotMaySend(tier)) {
         const gate = await socialDmGate(workspaceId, msg.provider, msg.unipileAccountId);
         if (!(await inSendWindow(workspaceId)) || !gate.allowed) {
           // Held for the workspace send window, as the email path is, or for
