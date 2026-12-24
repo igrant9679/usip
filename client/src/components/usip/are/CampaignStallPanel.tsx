@@ -43,6 +43,7 @@ const TOP_REASON: Record<string, string> = {
   windowClosed: "The send window is closed, and steps are waiting on it.",
   capUsed: "Today's send cap is used up.",
   copyHeld: "Sequences are held for a research avoid rule and need a person.",
+  addressHeld: "Some people's email addresses are not marked valid, so their email is on hold.",
   noEmail: "Approved people are waiting for an email address.",
   unusableSequence: "Written sequences have no sendable steps — they need regenerating.",
   noDossier: "Approved people have no written sequence yet.",
@@ -232,6 +233,12 @@ export function CampaignStallPanel({ campaignId, onJump }: {
                 label="Waiting for an email address"
                 value={g.noEmail}
                 note="Approved, the written sequence has an email step, no address found yet."
+                onJump={() => onJump("prospects")}
+              />
+              <Gate
+                label="Address on hold"
+                value={g.addressHeld}
+                note="Campaigns email only addresses marked valid. Their LinkedIn steps go on. A manager can let an address through on the Prospects tab, under Address on hold."
                 onJump={() => onJump("prospects")}
               />
               <Gate

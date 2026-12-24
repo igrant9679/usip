@@ -72,6 +72,7 @@ import { promoteApprovedProspects } from "../../services/are/approvePromotion";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "../../services/humanCopy";
 import { resolveVerifiedEmail } from "../../services/scraper";
 import { suppressionBlockingNewEmail } from "../../services/suppression";
+import { ADDRESS_HOLD_STATUSES, addressHoldRows, campaignEmails, heldAmong } from "../../services/are/emailGate";
 import { getQuickEnrichKey, quickenrichFindEmailByLinkedIn } from "../../services/quickenrich";
 import { getReoonKey, reoonStatusToUsip, reoonVerifySingle } from "../../services/reoon";
 import { finderMissKey, isDefinitiveFinderMiss, quickenrichMissKey, recentMisses, recordMiss } from "../../services/are/lookupMisses";
@@ -1504,6 +1505,8 @@ export interface QueueRowFilter {
   search?: string;
   /** Accepted and never applied until audit 2026-10-20, A41. */
   minIcpScore?: number;
+  /** Only the people whose email waits for a confirmed address, whatever the view (the caller adds emailGate's addressHoldRows). */
+  addressOnHold?: boolean;
 }
 
 /**
@@ -1522,6 +1525,8 @@ export function queueRowsWhere(workspaceId: number, f: QueueRowFilter): SQL {
   }
   if (f.sequenceStatus) {
     conditions.push(eq(prospectQueue.sequenceStatus, f.sequenceStatus as "pending" | "approved" | "enrolled" | "skipped" | "completed" | "replied" | "paused" | "canceled" | "sourcing"));
+  } else if (f.addressOnHold) {
+    conditions.push(inArray(prospectQueue.sequenceStatus, [...ADDRESS_HOLD_STATUSES]));
   } else if (f.view) {
     conditions.push(inArray(prospectQueue.sequenceStatus, [...PROSPECT_VIEWS[f.view]]));
   } else {
@@ -1602,10 +1607,11 @@ export const prospectsRouter = router({
       view: z.enum(PROSPECT_VIEW_KEYS as [ProspectView, ...ProspectView[]]).optional(),
       enrichmentStatus: z.enum(ENRICHMENT_STATES).optional(),
       search: z.string().max(200).optional(),
+      addressOnHold: z.boolean().optional(),
     }))
     .query(async ({ ctx, input }) => {
       const db = await getDb();
-      if (!db) return { inQueue: 0, pendingEnrich: 0, awaitingApproval: 0, byStatus: {} as Record<string, number>, byView: {} as Record<ProspectView, number>, byEnrichment: {} as Record<string, number>, matching: 0 };
+      if (!db) return { inQueue: 0, pendingEnrich: 0, awaitingApproval: 0, byStatus: {} as Record<string, number>, byView: {} as Record<ProspectView, number>, byEnrichment: {} as Record<string, number>, matching: 0, addressOnHold: 0 };
       const base = [eq(prospectQueue.workspaceId, ctx.workspace.id), eq(prospectQueue.campaignId, input.campaignId)];
       const cellsOf = (searchConds: SQL[]) => {
         const q = db.select({ seq: prospectQueue.sequenceStatus, enr: prospectQueue.enrichmentStatus, n: sql<number>`count(*)` })
@@ -1632,15 +1638,25 @@ export const prospectsRouter = router({
       // Within the chosen view and search: one count per enrichment state,
       // and how many rows the list has for the filters as set (its pages).
       const searchConds = queueSearchConditions(input.search);
-      const searched = searchConds.length ? await cellsOf(searchConds) : rows;
+      // People whose email waits for a confirmed address (emailGate): a filter
+      // of its own beside the views, with its own count.
+      const emails = await campaignEmails(db, ctx.workspace.id, input.campaignId);
+      const heldCells = (conds: SQL[]) => db.select({ seq: prospectQueue.sequenceStatus, enr: prospectQueue.enrichmentStatus, n: sql<number>`count(*)` })
+        .from(prospectQueue)
+        .leftJoin(prospectIntelligence, and(eq(prospectIntelligence.prospectQueueId, prospectQueue.id), eq(prospectIntelligence.workspaceId, prospectQueue.workspaceId)))
+        .leftJoin(prospects, personJoin)
+        .where(and(...base, ...conds, addressHoldRows(db)))
+        .groupBy(prospectQueue.sequenceStatus, prospectQueue.enrichmentStatus);
+      const addressOnHold = emails ? (await heldCells([])).reduce((n, r) => n + Number(r.n), 0) : 0;
+      const searched = input.addressOnHold ? (emails ? await heldCells(searchConds) : []) : searchConds.length ? await cellsOf(searchConds) : rows;
       const byEnrichment: Record<string, number> = Object.fromEntries(ENRICHMENT_STATES.map((e) => [e, 0]));
       let matching = 0;
       for (const r of searched) {
-        if (!inView(r.seq, input.view ?? "all")) continue;
+        if (!input.addressOnHold && !inView(r.seq, input.view ?? "all")) continue;
         byEnrichment[String(r.enr)] = (byEnrichment[String(r.enr)] ?? 0) + Number(r.n);
         if (!input.enrichmentStatus || r.enr === input.enrichmentStatus) matching += Number(r.n);
       }
-      return { inQueue, pendingEnrich, awaitingApproval, byStatus, byView, byEnrichment, matching };
+      return { inQueue, pendingEnrich, awaitingApproval, byStatus, byView, byEnrichment, matching, addressOnHold };
     }),
 
   list: workspaceProcedure
@@ -1653,6 +1669,8 @@ export const prospectsRouter = router({
         view: z.enum(PROSPECT_VIEW_KEYS as [ProspectView, ...ProspectView[]]).optional(),
         search: z.string().max(200).optional(),
         minIcpScore: z.number().min(0).max(100).optional(),
+        /** Only people whose email waits for a confirmed address; wins over a view. */
+        addressOnHold: z.boolean().optional(),
         // A page, as People's list is (audit 2026-10-20, A41): with no cap one
         // call read a whole campaign's people and their addresses at once.
         limit: z.number().int().min(1).max(200).default(50),
@@ -1690,6 +1708,8 @@ export const prospectsRouter = router({
         .from(areCampaigns)
         .where(and(eq(areCampaigns.id, input.campaignId), eq(areCampaigns.workspaceId, ctx.workspace.id)))
         .limit(1);
+      const emails = await campaignEmails(db, ctx.workspace.id, input.campaignId);
+      if (input.addressOnHold && !emails) return [];
       const [verdictIcp] = await db
         .select()
         .from(icpProfiles)
@@ -1735,7 +1755,7 @@ export const prospectsRouter = router({
           ),
         )
         .leftJoin(prospects, personJoin)
-        .where(queueRowsWhere(ctx.workspace.id, input))
+        .where(and(queueRowsWhere(ctx.workspace.id, input), input.addressOnHold ? addressHoldRows(db) : undefined))
         /**
          * ICP FIT STAYS THE PRIMARY KEY; intent only breaks ties.
          *
@@ -1765,6 +1785,7 @@ export const prospectsRouter = router({
       // profile_image resolution People uses; raw image columns never leave
       // the server (same rule as prospects.list).
       const { resolveProspectProfileImage } = await import("../../services/profileImage");
+      const held = emails ? await heldAmong(db, ctx.workspace.id, rows.map((r) => r.id)) : new Set<number>();
       return rows.map((r) => {
         const {
           personFirstName, personLastName, personTitle, personCompany, personCompanyDomain,
@@ -1794,7 +1815,7 @@ export const prospectsRouter = router({
               }),
             }
           : null;
-        return { ...queue, person, placeVerdict, placeJudged };
+        return { ...queue, person, placeVerdict, placeJudged, addressOnHold: held.has(r.id) };
       });
     }),
 
@@ -2249,7 +2270,8 @@ export const prospectsRouter = router({
         )
         .limit(input.limit)
         .offset(input.offset);
-      return { rows, total, countsByStatus };
+      const held = (await campaignEmails(db, ctx.workspace.id, input.campaignId)) ? await heldAmong(db, ctx.workspace.id, rows.map((r) => r.prospectId)) : new Set<number>();
+      return { rows: rows.map((r) => ({ ...r, addressOnHold: held.has(r.prospectId) })), total, countsByStatus };
     }),
 
   /**

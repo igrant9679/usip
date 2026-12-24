@@ -65,12 +65,11 @@ describe("personNeedsFinalCheck", () => {
 
 describe("emailToMirror — the only queue mutation the check may make", () => {
   const verified = { email: "jane@acme.org", emailStatus: "valid" };
-  it("mirrors over empty or generic queue copies", () => {
+  it("mirrors over whatever the queue copied: nothing, a shared inbox, or an address People has since corrected", () => {
     expect(emailToMirror(verified, null)).toBe("jane@acme.org");
     expect(emailToMirror(verified, "info@acme.org")).toBe("jane@acme.org");
-  });
-  it("never overwrites an existing person-specific queue email", () => {
-    expect(emailToMirror(verified, "j.doe@acme.org")).toBeNull();
+    // Until 2026-12-24 this one was kept, and the campaign mailed it.
+    expect(emailToMirror(verified, "j.doe@acme.org")).toBe("jane@acme.org");
   });
   it("never mirrors unverified, generic, or identical addresses", () => {
     expect(emailToMirror({ email: "jane@acme.org", emailStatus: "accept_all" }, null)).toBeNull();

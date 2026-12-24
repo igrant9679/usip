@@ -36,72 +36,9 @@ import { recordBridgedSendMessageId } from "./services/email/messageIds";
 import { invalidateMailboxCache } from "./services/mailboxCache";
 import { escapeHtml } from "@shared/escapeHtml";
 import { ensureMicrosoftBridge } from "./services/microsoftBridge";
-import { processBounceEvent } from "./emailTracking";
+import { handleBounceNotice } from "./services/bounceNotice";
 import { bumpCampaignCounter } from "./campaignCounters";
 
-/**
- * Detect whether an inbound webhook payload looks like a bounce notification
- * (a Delivery Status Notification / mailer-daemon reply). When it does,
- * extract the original recipient and return it so we can route the event
- * to processBounceEvent.
- *
- * Heuristics — all conservative, false negatives strongly preferred over
- * false positives so we never suppress a real reply or a legitimate
- * automated email (login links, newsletters, notifications). A genuine
- * bounce is a DSN (RFC 3464), which ALWAYS carries a machine-readable
- * Final-Recipient:/Original-Recipient: header naming the failed address.
- * We require that header — the recipient is read straight from it, never
- * scraped out of free-text body, so a noreply@ newsletter that merely
- * mentions an address in its body can't get that address suppressed.
- */
-function detectBounce(payload: {
-  from_attendee?: { identifier?: string };
-  subject?: string;
-  body_plain?: string;
-  body?: string;
-}): { bouncedEmail: string; bounceType: "hard" | "soft" | "spam"; message: string } | null {
-  const senderId = (payload.from_attendee?.identifier ?? "").toLowerCase();
-  // Only true bounce-originating mailboxes count. noreply@/no-reply@/
-  // delivery@ are excluded — they're overwhelmingly legitimate automated
-  // senders (sign-in links, receipts, newsletters), not DSNs.
-  const senderLooksBouncy =
-    /^(mailer-daemon|postmaster|bounce[s]?)@/.test(senderId);
-
-  const subj = (payload.subject ?? "").toLowerCase();
-  const subjectLooksBouncy =
-    /^(undeliverable|mail delivery (?:failure|failed)|delivery status notification|returned mail|failure notice|delivery failed|undelivered mail returned)/.test(
-      subj,
-    );
-
-  if (!senderLooksBouncy && !subjectLooksBouncy) return null;
-
-  // Pull bodyPlain (preferred) or strip tags from body for regex.
-  const rawBody =
-    (payload.body_plain && payload.body_plain.length > 0
-      ? payload.body_plain
-      : (payload.body ?? "").replace(/<[^>]+>/g, " "));
-
-  // Require the RFC 3464 DSN structure. No header → not a confirmed bounce;
-  // bail rather than guess at an address from arbitrary body text.
-  const finalRcptMatch = rawBody.match(
-    /(?:final-recipient|original-recipient)\s*:\s*[^;\n]*;\s*([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/i,
-  );
-  if (!finalRcptMatch) return null;
-  const bouncedEmail = finalRcptMatch[1].toLowerCase();
-  if (bouncedEmail.endsWith("@unipile.local")) return null;
-
-  // Classify hard vs soft. Body usually contains an SMTP code like "5.1.1"
-  // (permanent) or "4.x.x" (temporary). Spam complaints are rare via DSN
-  // — usually arrive via the provider's spam-complaint webhook instead.
-  const status = rawBody.match(/(?:status|smtp code)\s*:?\s*([45]\.\d+\.\d+)/i);
-  const bounceType: "hard" | "soft" =
-    status && status[1].startsWith("4") ? "soft" : "hard";
-
-  // Short message for the bounceMessage column (subject + first 256 chars of body).
-  const message = `${payload.subject ?? "(no subject)"} — ${rawBody.replace(/\s+/g, " ").slice(0, 256)}`;
-
-  return { bouncedEmail, bounceType, message };
-}
 import {
   generateHostedAuthLink,
   getUnipileAccount,
@@ -793,54 +730,27 @@ export function registerUnipileWebhookRoutes(app: Express) {
         }
 
         // ── Bounce detection (mail_received only) ─────────────────────
-        // Run before reply attachment — a DSN looks like a reply at the
-        // envelope level but should be processed as a bounce instead.
+        // Run before reply attachment — a delivery notice looks like a reply
+        // at the envelope level. The same rule and recorder every mailbox uses
+        // (services/bounceNotice.ts); run here as well as inside
+        // processInboundReply because a connected mailbox with no sending
+        // account never reaches that.
         if (event === "mail_received") {
-          const bounce = detectBounce(payload);
-          if (bounce) {
-            try {
-              await processBounceEvent(db, {
-                email: bounce.bouncedEmail,
-                bounceType: bounce.bounceType,
-                message: bounce.message,
-                timestamp: emailDate ?? new Date(),
-                // Scope to this workspace — the Unipile path knows tenancy
-                // from the account lookup so we shouldn't fall back to the
-                // cross-workspace draft heuristic.
-                workspaceId: acct.workspaceId,
-              });
-              console.log(
-                `[UnipileMailWebhook] bounce ${bounce.bounceType} for ${bounce.bouncedEmail} (from=${fromEmail ?? "?"} subj="${(payload.subject ?? "").slice(0, 60)}")`,
-              );
-              // Also pause any active sequence enrollment for that recipient
-              // and mark the contact's email verification status invalid on
-              // hard bounces, so future enrollments skip them.
-              if (bounce.bounceType === "hard") {
-                const { contacts } = await import("../drizzle/schema");
-                // Scope to the workspace whose account received the bounce
-                // — a hard bounce in workspace A shouldn't flip the same
-                // address in workspace B as invalid.
-                await db
-                  .update(contacts)
-                  .set({
-                    emailVerificationStatus: "invalid",
-                    emailVerifiedAt: new Date(),
-                  })
-                  .where(
-                    and(
-                      eq(contacts.email, bounce.bouncedEmail),
-                      eq(contacts.workspaceId, acct.workspaceId),
-                    ),
-                  );
-              }
-            } catch (bounceErr) {
-              console.error(
-                `[UnipileMailWebhook] processBounceEvent failed for ${bounce.bouncedEmail}:`,
-                bounceErr,
-              );
+          try {
+            const filed = await handleBounceNotice(db, acct.workspaceId, {
+              fromEmail: payload.from_attendee?.identifier ?? null,
+              subject: payload.subject ?? null,
+              bodyText: payload.body_plain ?? null,
+              bodyHtml: payload.body ?? null,
+              inReplyTo: payload.in_reply_to?.message_id ?? null,
+              receivedAt: emailDate ?? new Date(),
+            });
+            if (filed) {
+              console.log(`[UnipileMailWebhook] bounce for ${filed.addresses.join(", ") || "an unnamed address"} (from=${fromEmail ?? "?"} subj="${(payload.subject ?? "").slice(0, 60)}")`);
+              return; // Handled — never also a reply.
             }
-            // Bounce handled — skip the reply-attachment path below.
-            return;
+          } catch (bounceErr) {
+            console.error("[UnipileMailWebhook] could not file a delivery notice:", bounceErr);
           }
         }
 

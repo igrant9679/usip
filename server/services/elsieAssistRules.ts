@@ -149,6 +149,7 @@ export type StallFacts = {
     unusableSequence?: number;
     enrichmentFailed?: { count?: number };
     copyHeld?: { count?: number };
+    addressHeld?: number;
     cap?: { cap?: number; sentToday?: number; remaining?: number };
     paused?: { prospects?: number };
     queue?: { working?: number; target?: number };
@@ -215,6 +216,16 @@ export function campaignCandidates(
         "Their emails were written but did not pass the checks, so nothing goes to them until the copy is fixed or released.",
         ask("Ask Elsie what is held", `Why is the copy held for ${c} ${plural(c, "prospect", "prospects")} in ${about}, and what should I do about it?`),
         { prospectsWithCopyHeld: c },
+      );
+      break;
+    }
+    case "addressHeld": {
+      const c = n(g.addressHeld);
+      blocked(
+        `${c} ${plural(c, "person's email is", "people's emails are")} on hold`,
+        "Campaigns email only addresses marked valid, and theirs are not. Their LinkedIn steps still go.",
+        ask("Ask Elsie what to do", `${c} ${plural(c, "person's address is", "people's addresses are")} on hold in ${about} because ${plural(c, "it is", "they are")} not marked valid. What are my options?`),
+        { peopleWithAddressOnHold: c },
       );
       break;
     }

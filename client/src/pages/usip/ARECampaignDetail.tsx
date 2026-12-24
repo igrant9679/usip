@@ -301,6 +301,19 @@ const RE_EVALUATE_CONFIRM: BulkActionDef["confirm"] = {
   cta: "Re-evaluate",
   facts: (n) => ({ cost: { kind: "ai", calls: n, what: "(one ICP score each)" } }),
 };
+/** Lets an address that is not marked valid be emailed (server: are/emailGate). */
+const RELEASE_ADDRESS_CONFIRM: BulkActionDef["confirm"] = {
+  title: "Email these addresses anyway",
+  body: "{n} prospects are emailed at the address on file, although it is not marked valid. More of these bounce, and bounces hurt your sending reputation. An address marked invalid stays on hold.",
+  cta: "Email anyway",
+};
+/** The badge on a person whose email waits for a confirmed address. */
+const AddressHoldBadge = () => (
+  <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300"
+    title="Their email waits: campaigns email only addresses marked valid. A manager can select them and choose Email anyway.">
+    Address on hold
+  </span>
+);
 const PROSPECT_TAB_ACTIONS: BulkActionDef[] = [
   // Approve, Enrich and Re-evaluate ask first (audit U5, X1.8): approval moves
   // people toward outreach, and the other two spend.
@@ -310,6 +323,7 @@ const PROSPECT_TAB_ACTIONS: BulkActionDef[] = [
   { key: "enrich", label: "Enrich", icon: <Sparkles className="size-3" />, title: "Run the enrich agent on each (may spend credits)", confirm: { title: "Enrich", body: "The enrich agent runs on {n} prospects.", cta: "Spend and enrich", facts: (n) => ({ cost: { kind: "areEnrich", people: n } }) } },
   { key: "reEvaluate", label: "Re-evaluate", icon: <RefreshCcw className="size-3" />, title: "Re-score ICP fit", confirm: RE_EVALUATE_CONFIRM },
   { key: "generateSequence", label: "Generate sequences", icon: <Sparkles className="size-3" />, params: "regenerate" },
+  { key: "releaseAddress", label: "Email anyway", title: "For an address on hold because it is not marked valid", confirm: RELEASE_ADDRESS_CONFIRM },
   { key: "addToList", label: "Add to list", params: "list" },
   { key: "createTasks", label: "Create tasks", params: "task" },
   { key: "linkToPeople", label: "Link to People", title: "Make sure each has a People record (site-wide)" },
@@ -320,6 +334,7 @@ const SEQUENCE_TAB_ACTIONS: BulkActionDef[] = [
   { key: "resumeSequence", label: "Resume", icon: <Play className="size-3 text-emerald-600" />, confirm: { title: "Resume sequences", body: "{n} sequences resume: their next steps go out on the campaign's cadence, within its daily send cap and send window.", cta: "Resume" } },
   { key: "cancelSequence", label: "Cancel sequence", variant: "destructive", icon: <X className="size-3" />, params: "reason", confirm: { title: "Cancel sequences", body: "{n} sequences stop; pending steps are dropped, sent steps stay in history.", cta: "Cancel sequences" } },
   { key: "generateSequence", label: "Regenerate", icon: <Sparkles className="size-3" />, params: "regenerate" },
+  { key: "releaseAddress", label: "Email anyway", title: "For an address on hold because it is not marked valid", confirm: RELEASE_ADDRESS_CONFIRM },
   { key: "addToList", label: "Add to list", params: "list" },
   { key: "createTasks", label: "Create tasks", params: "task" },
   { key: "suppress", label: "Suppress", variant: "destructive", params: "suppress", confirm: { title: "Suppress", body: "{n} prospects will never be emailed again, by any sender in Velocity, and their sequences are canceled.", cta: "Suppress" } },
@@ -555,6 +570,7 @@ function ProspectRow({
                 <span className="min-w-0 truncate" title={displayEmail}>{displayEmail}</span>
                 {person ? emailStatusBadge(person.emailStatus) : null}
                 {genericInboxBadge(displayEmail)}
+                {p.addressOnHold ? <AddressHoldBadge /> : null}
               </span>
             ) : null}
             {displayPhone ? <span className="shrink-0 tabular-nums">{displayPhone}</span> : null}
@@ -1350,6 +1366,7 @@ function SequencesTab({ campaignId, campaign, focus, onOpenSettings }: { campaig
                     Held: avoid rule
                   </span>
                 )}
+                {r.addressOnHold && <AddressHoldBadge />}
                 {/* Step counter (only if there's a sequence) */}
                 {hasSeq ? (
                   <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{steps.length} step{steps.length === 1 ? "" : "s"}</span>
@@ -1507,6 +1524,14 @@ function SequenceDrawer({ row, campaignGapDays, onClose, refetch }: { row: any; 
         </SheetDescription>
       </SheetHeader>
       <div className="py-4 space-y-3">
+        {row.addressOnHold && (
+          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs space-y-1">
+            <div className="font-medium">Address on hold</div>
+            <div className="text-muted-foreground">
+              The emails below wait because {row.email} is not marked valid. They go once it is confirmed, or once a manager selects this person and chooses Email anyway. LinkedIn steps go on.
+            </div>
+          </div>
+        )}
         {row.copyHoldReason && (
           <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs space-y-2">
             <div className="font-medium">Held for review</div>
@@ -2291,11 +2316,14 @@ function ARECampaignDetailPage() {
   // View, enrichment state, search and page in the address (audit U6).
   const [prospectView, setProspectView] = useUrlState<ProspectView>("view", urlParam.oneOf(PROSPECT_VIEW_KEYS, "review"));
   const [enrichFilter, setEnrichFilter] = useUrlState<EnrichmentState | null>("enrich", ENRICH_PARAM);
+  // People whose email waits for a confirmed address: beside the views, not one of them.
+  const [holdFilter, setHoldFilter] = useUrlState("hold", urlParam.bool());
   const [prospectSearch, setProspectSearch] = useUrlState("q", urlParam.string());
   const prospectSearchQ = useDebouncedValue(prospectSearch.trim());
   const prospectFilter = {
     view: prospectView,
     ...(enrichFilter ? { enrichmentStatus: enrichFilter } : {}),
+    ...(holdFilter ? { addressOnHold: true } : {}),
     ...(prospectSearchQ ? { search: prospectSearchQ } : {}),
   };
   const [prospectPage, setProspectPage] = useUrlState("page", urlParam.int(1));
@@ -3117,11 +3145,17 @@ function ARECampaignDetailPage() {
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <div {...tablistProps("Show prospects")} className="flex flex-wrap gap-1">
                 {PROSPECT_VIEW_KEYS.map((v) => (
-                  <Button key={v} {...tabProps(prospectView === v)} size="sm" variant={prospectView === v ? "default" : "outline"} className="h-7 px-2 text-[11px]"
-                    onClick={() => setProspectView(v)}>
+                  <Button key={v} {...tabProps(!holdFilter && prospectView === v)} size="sm" variant={!holdFilter && prospectView === v ? "default" : "outline"} className="h-7 px-2 text-[11px]"
+                    onClick={() => { setHoldFilter(false); setProspectView(v); }}>
                     {PROSPECT_VIEW_LABEL[v]} <span className="ml-1 opacity-70 tabular-nums">{(queueCounts?.byView?.[v] ?? 0).toLocaleString()}</span>
                   </Button>
                 ))}
+                {(holdFilter || (queueCounts?.addressOnHold ?? 0) > 0) && (
+                  <Button {...tabProps(holdFilter)} size="sm" variant={holdFilter ? "default" : "outline"} className="h-7 px-2 text-[11px]"
+                    title="Approved or in a sequence, and their address is not marked valid, so their email waits" onClick={() => setHoldFilter(true)}>
+                    Address on hold <span className="ml-1 opacity-70 tabular-nums">{(queueCounts?.addressOnHold ?? 0).toLocaleString()}</span>
+                  </Button>
+                )}
               </div>
               <Input aria-label="Search prospects" value={prospectSearch} onChange={(e) => setProspectSearch(e.target.value)}
                 placeholder="Search name, email, company, title…" className="h-8 text-xs flex-1 min-w-[180px] max-w-xs" />
@@ -3188,11 +3222,11 @@ function ARECampaignDetailPage() {
                 // The campaign has prospects; this filter has none of them.
                 <EmptyState
                   icon={Search}
-                  title={prospectSearchQ || enrichFilter ? "No prospects match" : prospectView === "review" ? "Nothing waiting for review" : `No prospects under ${PROSPECT_VIEW_LABEL[prospectView]}`}
+                  title={prospectSearchQ || enrichFilter ? "No prospects match" : holdFilter ? "No addresses on hold" : prospectView === "review" ? "Nothing waiting for review" : `No prospects under ${PROSPECT_VIEW_LABEL[prospectView]}`}
                   description={prospectSearchQ || enrichFilter
                     ? "Try a different search, or clear the enrichment filter."
-                    : prospectView === "review" ? "Everyone here has been decided. Approved prospects are under Approved; rejected ones are on the Rejections tab." : "Pick another view above."}
-                  action={<Button size="sm" variant="outline" onClick={() => { setProspectView("all"); setEnrichFilter(null); setProspectSearch(""); }}>Show all</Button>}
+                    : holdFilter ? "Everyone approved or in a sequence here has an address marked valid, or was let through by hand." : prospectView === "review" ? "Everyone here has been decided. Approved prospects are under Approved; rejected ones are on the Rejections tab." : "Pick another view above."}
+                  action={<Button size="sm" variant="outline" onClick={() => { setProspectView("all"); setHoldFilter(false); setEnrichFilter(null); setProspectSearch(""); }}>Show all</Button>}
                 />
               )
             ) : (

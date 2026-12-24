@@ -524,6 +524,12 @@ describe("C7: CRM updates take explicit fields and own-workspace links only", ()
     expect(row("accounts", 1).normalizedName).toBeTruthy();
     await c().contacts.update({ id: 1, patch: { title: "VP", accountId: 1 } });
     expect(row("contacts", 1)).toMatchObject({ workspaceId: LSI, title: "VP" });
+    // A new address is unverified; an edit that leaves the address alone keeps its verdict.
+    Object.assign(row("contacts", 1), { email: "old@example.com", emailVerificationStatus: "valid", emailVerifiedAt: new Date() });
+    await c().contacts.update({ id: 1, patch: { title: "SVP", email: "Old@example.com" } });
+    expect(row("contacts", 1).emailVerificationStatus).toBe("valid");
+    await c().contacts.update({ id: 1, patch: { email: "new@example.com" } });
+    expect(row("contacts", 1)).toMatchObject({ email: "new@example.com", emailVerificationStatus: null, emailVerifiedAt: null });
     await c().tasks.update({ id: 1, patch: { title: "Call back", ownerUserId: REP } });
     expect(row("tasks", 1)).toMatchObject({ workspaceId: LSI, title: "Call back", ownerUserId: REP });
   });

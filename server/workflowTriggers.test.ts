@@ -272,7 +272,7 @@ describe("trigger coverage (the inventory)", () => {
   it("record_updated covers every entity with an update mutation", () => {
     const src = read("server/routers/crm.ts");
     const mutations: Array<[string, string]> = [
-      ["contacts.update", "db.update(contacts).set(input.patch)"],
+      ["contacts.update", "db.update(contacts).set({ ...input.patch"],
       ["leads.update", "db.update(leads).set(input.patch)"],
       ["opportunities.update", "db.update(opportunities).set(patch)"],
     ];

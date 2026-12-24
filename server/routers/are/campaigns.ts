@@ -75,6 +75,7 @@ import { describeSources } from "../../services/prospectSources/registry";
 import { spendDay } from "../../services/spend";
 import { assertInWorkspace, requireInWorkspace } from "../../services/foreignIds";
 import { campaignPreflight, preflightRefusal } from "../../services/are/campaignPreflight";
+import { addressHoldRows, campaignEmails } from "../../services/are/emailGate";
 import { icpProfiles } from "../../../drizzle/schema";
 import { affectedRowsOf, claimRow } from "../../_core/claim";
 
@@ -1259,6 +1260,16 @@ export const campaignsRouter = router({
                   < JSON_LENGTH(${prospectIntelligence.generatedSequence}))`,
         ));
 
+      // An address nobody has confirmed: enrolment and sending both wait for it
+      // (emailGate). The same people the Prospects tab lists as "Address on hold".
+      const [addressHeld] = (await campaignEmails(db, wsId, campId))
+        ? await db
+          .select({ n: sql<number>`count(*)` })
+          .from(prospectQueue)
+          .leftJoin(prospectIntelligence, eq(prospectIntelligence.prospectQueueId, prospectQueue.id))
+          .where(and(...scoped, addressHoldRows(db)))
+        : [];
+
       // Enrichment failures, with the engine's own error text rather than a
       // paraphrase. Top three distinct errors; enrichmentError can be null on a
       // failed row, and that groups as its own "no reason recorded" rather than
@@ -1360,6 +1371,7 @@ export const campaignsRouter = router({
 
       const gates = {
         noEmail: num(noEmail),
+        addressHeld: num(addressHeld),
         enrichmentFailed: {
           count: num(enrichFailed),
           reasons: enrichReasons.map((r) => ({ reason: r.reason, count: Number(r.n) })),
@@ -1405,6 +1417,7 @@ export const campaignsRouter = router({
         : !windowOpen && num(due) > 0 ? "windowClosed"
         : gates.cap.remaining === 0 ? "capUsed"
         : gates.copyHeld.count > 0 ? "copyHeld"
+        : gates.addressHeld > 0 ? "addressHeld"
         : gates.noEmail > 0 ? "noEmail"
         : gates.unusableSequence > 0 ? "unusableSequence"
         : gates.noDossier > 0 ? "noDossier"

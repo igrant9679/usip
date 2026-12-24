@@ -35,7 +35,7 @@
  */
 import { and, eq } from "drizzle-orm";
 import { canonicalText } from "@shared/canonicalText";
-import { CONFIDENCE, mergeAll, type Candidate, type ProvenanceMap } from "../enrichment/fieldMerge";
+import { CONFIDENCE, emailVerdict, mergeAll, type Candidate, type ProvenanceMap } from "../enrichment/fieldMerge";
 import { normalizePersonNamePair } from "../enrichment/personName";
 import { isConsumerDomain, normalizeCompanyDisplayName, normalizeCompanyName, normalizeDomain, normalizedAccountFields } from "../company/normalize";
 import { COUNTRY_CODES, regionCountry } from "../prospectSources/bridge";
@@ -536,7 +536,7 @@ export async function persistAsProspects(
         discoveryCandidates,
       );
       const WIDTHS: Record<string, number> = { title: 120, email: 320, city: 80, state: 80, country: 80 };
-      const personPatch: Record<string, unknown> = {};
+      const personPatch: Record<string, unknown> = { ...emailVerdict(merged.decisions) };
       for (const [field, value] of Object.entries(merged.fields)) {
         personPatch[field] = value.slice(0, WIDTHS[field] ?? 200);
       }

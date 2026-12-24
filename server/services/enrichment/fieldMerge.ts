@@ -202,6 +202,21 @@ export function mergeField(
   return { field: candidate.field, action: "kept", value: curVal, provenance: curProv, previous: { value: curVal, provenance: current.provenance } };
 }
 
+/**
+ * What a merge says about the address it leaves behind, for the People columns
+ * beside it. A new address takes its own verdict, and with none it is
+ * unverified: it used to keep the old address's "valid", so an address nobody
+ * had checked passed for one that had been (review 2026-12-24; R51 was the
+ * same for an edit by hand). Empty when the address did not change.
+ */
+export function emailVerdict(decisions: MergeDecision[]): { emailStatus?: string | null; emailVerifiedAt?: Date | null } {
+  // The last change is the one that stands: later candidates see earlier winners.
+  const changed = decisions.filter((d) => d.field === "email" && (d.action === "filled" || d.action === "replaced")).pop();
+  if (!changed) return {};
+  const verdict = changed.provenance.verification ?? null;
+  return { emailStatus: verdict, emailVerifiedAt: verdict ? new Date() : null };
+}
+
 /** Per-field representation repair for incoming candidates. Company names
  *  and titles get the full treatment; everything else gets the junk gate.
  *  Emails are deliberately only junk-gated — rewriting a Reoon-verified

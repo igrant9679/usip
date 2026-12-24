@@ -21,7 +21,7 @@ import { openSlotsForOwner } from "./meetingScheduler";
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
 export const WAITING_DAYS = 14;
-const SKIP_CLASSES = ["out_of_office", "unsubscribe", "not_interested"];
+const SKIP_CLASSES = ["out_of_office", "unsubscribe", "not_interested", "bounce"];
 
 export type WaitingRow = {
   id: number; fromEmail: string; fromName: string | null; subject: string | null; preview: string;

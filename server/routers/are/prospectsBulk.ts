@@ -33,11 +33,14 @@ import { recordAudit } from "../../audit";
 import { noteAuditRecorded } from "../../_core/requestContext";
 import { upsertPersonForRow, type QueuePersonShape } from "../../services/personLink";
 import { callerContextFor, enqueueJob, findActiveJob, registerJobKind } from "../../services/jobs/runner";
+import { releaseAddresses } from "../../services/are/emailGate";
 
 export const BULK_ACTIONS = [
   // campaign state — via the single-row procedures
   "approve", "reject", "skip", "restore", "reEvaluate", "enrich", "generateSequence",
   "pauseSequence", "resumeSequence", "cancelSequence", "editTimeline", "activateSequence",
+  // an address that is not marked valid, let through by a manager (services/are/emailGate)
+  "releaseAddress",
   // people-level — via the linked People record
   "addToList", "createTasks", "suppress", "linkToPeople",
 ] as const;
@@ -297,11 +300,19 @@ export async function runBulkAction(ctx: Ctx, input: BulkInput): Promise<BulkRes
       const nowEnrolled = okRows.filter((a) => a.status === "enrolled").length;
       const stillApproved = okRows.filter((a) => a.status === "approved").length;
       result.summary = `Activated ${plural(nowEnrolled, "sequence")}`
-        + (stillApproved > 0 ? `; ${stillApproved} approved but held at enrolment (waiting for an email address, or no usable steps — the campaign log names each hold)` : "")
+        + (stillApproved > 0 ? `; ${stillApproved} approved but held at enrolment (no email address yet, an address that is not marked valid, or no usable steps — the campaign log names each hold)` : "")
         + (enrollBlocked ? "; another enrol run held the campaign lock — the engine finishes the rest on its next cycle" : "");
       break;
     }
 
+    case "releaseAddress": {
+      const r = await releaseAddresses(db, ws, input.campaignId, rows.map((x) => x.id));
+      result.ok = r.released.length;
+      for (const id of r.invalid) result.failed.push({ id, error: "the address is marked invalid, so it stays on hold" });
+      result.summary = `${plural(r.released.length, "prospect")} will be emailed at the address on file`
+        + (r.notHeld.length ? `; ${r.notHeld.length} ${r.notHeld.length === 1 ? "was" : "were"} not on hold` : "");
+      break;
+    }
     case "linkToPeople": {
       const { byQueueId, linked, unlinkable } = await peopleIdsFor(ws, rows);
       result.ok = byQueueId.size; result.linked = linked; result.unlinkable = unlinkable.length;

@@ -651,7 +651,11 @@ export const contactsRouter = router({
     await assertRowInWorkspace(db, "account", input.patch.accountId, ctx.workspace.id);
     await assertOwnerInWorkspace(ctx.workspace.id, input.patch.ownerUserId);
     if (Object.keys(input.patch).length === 0) return { ok: true };
-    await db.update(contacts).set(input.patch).where(and(eq(contacts.id, input.id), eq(contacts.workspaceId, ctx.workspace.id)));
+    // A new address is unverified: it kept the old address's verdict, so one
+    // nobody had checked read as valid (as People did until R51).
+    const readdressed = input.patch.email !== undefined && (input.patch.email ?? "").trim().toLowerCase() !== (before.email ?? "").trim().toLowerCase();
+    await db.update(contacts).set({ ...input.patch, ...(readdressed ? { emailVerificationStatus: null, emailVerifiedAt: null } : {}) })
+      .where(and(eq(contacts.id, input.id), eq(contacts.workspaceId, ctx.workspace.id)));
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "contact", entityId: input.id, before, after: input.patch });
     void import("../services/workflowEngine")
       .then((m) => m.fireRecordUpdated(ctx.workspace.id, "contact", input.id, before, input.patch, before.ownerUserId ?? null))

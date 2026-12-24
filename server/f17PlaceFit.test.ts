@@ -270,7 +270,7 @@ describe("the verdict is computed, never stored", () => {
     // and a stale "outside" is the kind of wrong number this phase removes.
     const router = read("server/routers/are/prospects.ts");
     expect(router).toContain("const placeVerdict = placeFit(placeJudged, targetPlaces);");
-    expect(router).toContain("return { ...queue, person, placeVerdict, placeJudged };");
+    expect(router).toContain("return { ...queue, person, placeVerdict, placeJudged, addressOnHold: held.has(r.id) };");
     // No column was added for it.
     expect(read("drizzle/schema.ts")).not.toMatch(/placeVerdict|territoryVerdict/);
   });

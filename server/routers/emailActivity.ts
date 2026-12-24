@@ -141,7 +141,7 @@ export const emailActivityRouter = {
           OR COALESCE(${emailDrafts.clickCount}, 0) > 0
           OR ${areExecutionQueue.openedAt} IS NOT NULL)`);
       }
-      if (input.status === "bounced") conds.push(sql`${emailDrafts.bouncedAt} IS NOT NULL`);
+      if (input.status === "bounced") conds.push(sql`(${emailDrafts.bouncedAt} IS NOT NULL OR ${emailLog.bouncedAt} IS NOT NULL)`);
 
       const rows = await db
         .select({
@@ -170,6 +170,9 @@ export const emailActivityRouter = {
           draftClicks: emailDrafts.clickCount,
           draftBouncedAt: emailDrafts.bouncedAt,
           draftBounceType: emailDrafts.bounceType,
+          // A campaign email has no draft: its bounce is on its own log row.
+          logBouncedAt: emailLog.bouncedAt,
+          logBounceType: emailLog.bounceType,
           draftRepliedAt: emailDrafts.firstReplyAt,
           execOpens: areExecutionQueue.openCount,
           execOpenedAt: areExecutionQueue.openedAt,
@@ -198,14 +201,14 @@ export const emailActivityRouter = {
         fromEmail: r.fromEmail,
         fromName: r.fromName,
         toEmail: r.toEmail,
-        status: r.draftBouncedAt ? "bounced" : r.status,
-        failureReason: failureReasonFor(r.draftBouncedAt ? "bounced" : r.status, r.failureReason),
+        status: r.draftBouncedAt ?? r.logBouncedAt ? "bounced" : r.status,
+        failureReason: failureReasonFor(r.draftBouncedAt ?? r.logBouncedAt ? "bounced" : r.status, r.failureReason),
         at: r.at,
         openCount: num(r.draftOpens) || num(r.execOpens),
         clickCount: num(r.draftClicks),
         openedAt: r.execOpenedAt ?? null,
-        bouncedAt: r.draftBouncedAt ?? null,
-        bounceType: r.draftBounceType ?? null,
+        bouncedAt: r.draftBouncedAt ?? r.logBouncedAt ?? null,
+        bounceType: r.draftBounceType ?? r.logBounceType ?? null,
         repliedAt: r.draftRepliedAt ?? null,
         draftId: r.draftId,
         executionQueueId: r.executionQueueId,
@@ -645,7 +648,7 @@ export const emailActivityRouter = {
             OR COALESCE(${emailDrafts.clickCount}, 0) > 0
             OR ${areExecutionQueue.openedAt} IS NOT NULL)`);
         }
-        if (stFilter === "bounced") conds.push(sql`${emailDrafts.bouncedAt} IS NOT NULL`);
+        if (stFilter === "bounced") conds.push(sql`(${emailDrafts.bouncedAt} IS NOT NULL OR ${emailLog.bouncedAt} IS NOT NULL)`);
         const rows = await db
           .select({ source: emailLog.source, count: sql<number>`count(*)` })
           .from(emailLog)

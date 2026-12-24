@@ -60,6 +60,9 @@ export type SentMatch = {
   queue: { id: number; campaignId: number } | null;
   /** Which record matched, for the log line. */
   via: "draft.messageId" | "email_log" | "are_execution_queue" | "unipile_sent" | "draft.trackingToken" | null;
+  /** The send's row in the email log, and its campaign step, where the match found them: who it actually went to. */
+  logId?: number;
+  executionQueueId?: number;
 };
 
 /**
@@ -86,11 +89,12 @@ export async function matchSentByMessageId(db: Db, workspaceId: number, ids: str
     // 2. The log row of the send: names its draft, or its campaign queue row.
     //    rfcMessageId is the header; messageId is the provider's id, which for
     //    SMTP is the same header, and holds it for sends logged before 0340.
-    const [log] = await db.select({ draftId: emailLog.draftId, prospectQueueId: emailLog.prospectQueueId, campaignId: emailLog.campaignId })
+    const [log] = await db.select({ id: emailLog.id, draftId: emailLog.draftId, prospectQueueId: emailLog.prospectQueueId, campaignId: emailLog.campaignId })
       .from(emailLog)
       .where(and(eq(emailLog.workspaceId, workspaceId), or(inArray(emailLog.rfcMessageId, candidates), inArray(emailLog.messageId, candidates))))
       .orderBy(desc(emailLog.id)).limit(1);
     if (log) {
+      out.logId = Number(log.id);
       if (!out.draft && log.draftId) {
         const byLog = await draftById(Number(log.draftId));
         if (byLog) { out.draft = byLog; out.via = "email_log"; }
@@ -103,11 +107,11 @@ export async function matchSentByMessageId(db: Db, workspaceId: number, ids: str
 
     // 3. A campaign send's own row.
     if (!out.queue) {
-      const [q] = await db.select({ prospectQueueId: areExecutionQueue.prospectQueueId, campaignId: areExecutionQueue.campaignId })
+      const [q] = await db.select({ id: areExecutionQueue.id, prospectQueueId: areExecutionQueue.prospectQueueId, campaignId: areExecutionQueue.campaignId })
         .from(areExecutionQueue)
         .where(and(eq(areExecutionQueue.workspaceId, workspaceId), inArray(areExecutionQueue.externalId, candidates)))
         .orderBy(desc(areExecutionQueue.id)).limit(1);
-      if (q) { out.queue = { id: Number(q.prospectQueueId), campaignId: Number(q.campaignId) }; out.via ??= "are_execution_queue"; }
+      if (q) { out.executionQueueId = Number(q.id); out.queue = { id: Number(q.prospectQueueId), campaignId: Number(q.campaignId) }; out.via ??= "are_execution_queue"; }
     }
 
     // 4. A bridged mailbox's send: its sent copy carries the Message-ID and

@@ -36,7 +36,7 @@
  * Per-campaign and per-phase try/catch so one failure never blocks the rest.
  */
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, ne, notExists, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gte, inArray, isNotNull, isNull, like, lt, lte, ne, notExists, notInArray, or, sql } from "drizzle-orm";
 import { getDb } from "./db";
 import {
   areCampaigns,
@@ -134,6 +134,7 @@ import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
 import { inSendWindow } from "./services/sendWindow";
 import { noticeCampaignFinished } from "./services/are/campaignFinished";
 import { recountCampaignCounters } from "./services/are/campaignCounters";
+import { addressHeld, addressReady, adoptVerifiedAddresses, enrolmentHeldForAddress, isAddressHeld } from "./services/are/emailGate";
 import { parseTargetPlaces, placeFit, placeStringOf } from "./services/placeFit";
 import { cleanScrapedField } from "@shared/fieldHygiene";
 import { buildMergeLookup, isEmptyLinkToken, parseMergeToken, resolveMergeName, stripEmptyLinkCarriers } from "@shared/mergeKeys";
@@ -190,6 +191,8 @@ export const DISPATCH_RECHECK_EVERY = 1;
 // Final checks can spend Reoon credits and seconds — bound them per tick so
 // the 3-minute engine cadence never stalls. Unchecked rows still enroll.
 const FINAL_CHECKS_PER_TICK = 5;
+/** One check per person: not again for this long, whether they were held or enrolled. */
+const FINAL_CHECK_AGAIN_MS = 30 * 86_400_000;
 /** icpMatchScore below this is auto-screened out even in human-approval modes. */
 /** The ICP score a prospect needs before enrichment will spend LLM budget on
  *  it, when the campaign does not set its own `minConfidence`.
@@ -1050,7 +1053,45 @@ async function enrollApprovedForCampaignUnlocked(
 
   // What THIS run enrolled (A68: the log used to report the rows it read).
   let enrolledHere = 0;
+  let finalChecksThisTick = 0;
+  /** With the email channel off no address is used, so none is held. */
+  const emailOn = campaignChannelOn(campaign.channelsEnabled, "email");
   try {
+    /**
+     * VALID ADDRESSES ONLY (owner decision 2026-12-24, services/are/emailGate).
+     * First the free half: a person whose verified address has changed in People
+     * since they were added gets it here. Then the people still held get their
+     * one final check, out of this tick's allowance: the page below no longer
+     * reads them, so the check inside the loop would never reach them.
+     */
+    if (emailOn) {
+      await adoptVerified(db, wsId, campId);
+      const unchecked = await db
+        .select({ id: prospectQueue.id })
+        .from(prospectQueue)
+        .innerJoin(prospectIntelligence, eq(prospectIntelligence.prospectQueueId, prospectQueue.id))
+        .where(and(
+          eq(prospectQueue.campaignId, campId),
+          eq(prospectQueue.workspaceId, wsId),
+          eq(prospectQueue.sequenceStatus, "approved"),
+          isNotNull(prospectQueue.personProspectId),
+          isNull(prospectQueue.addressCheckedAt),
+          isNull(prospectIntelligence.copyHoldReason),
+          enrolmentHeldForAddress(db),
+        ))
+        .orderBy(prospectQueue.id)
+        .limit(FINAL_CHECKS_PER_TICK);
+      for (const row of unchecked) {
+        // Marked before the check, which can spend: a check that dies part-way is not paid for again.
+        const claim = await db.update(prospectQueue).set({ addressCheckedAt: new Date() })
+          .where(and(eq(prospectQueue.id, row.id), eq(prospectQueue.workspaceId, wsId), isNull(prospectQueue.addressCheckedAt)));
+        if (affectedRowsOf(claim) !== 1) continue;
+        finalChecksThisTick++;
+        const { runFinalCheckForQueueRow } = await import("./services/enrichment/finalCheck");
+        await runFinalCheckForQueueRow(wsId, row.id);
+      }
+    }
+
     const rows = await db
       .select({
         id: prospectQueue.id,
@@ -1058,6 +1099,7 @@ async function enrollApprovedForCampaignUnlocked(
         linkedinUrl: prospectQueue.linkedinUrl,
         companyDomain: prospectQueue.companyDomain,
         personProspectId: prospectQueue.personProspectId,
+        addressCheckedAt: prospectQueue.addressCheckedAt,
         sequence: prospectIntelligence.generatedSequence,
         cadence: prospectIntelligence.cadenceDayOffsets,
       })
@@ -1114,6 +1156,9 @@ async function enrollApprovedForCampaignUnlocked(
           // JSON_LENGTH the second.
           sql`(JSON_TYPE(${prospectIntelligence.generatedSequence}) = 'ARRAY'
                AND JSON_LENGTH(${prospectIntelligence.generatedSequence}) > 0)`,
+          // An address nobody has confirmed waits too. Here and not in the
+          // loop for the same reason: a held row must not fill the page.
+          emailOn ? addressReady(db) : undefined,
           // Research phase 3: copy that breaks one of the research's avoid
           // rules waits for a person to release or regenerate it, in every
           // autonomy mode, since no mode has anyone read the copy first.
@@ -1201,7 +1246,25 @@ async function enrollApprovedForCampaignUnlocked(
         `${waitingEmailCount} approved prospect${waitingEmailCount === 1 ? " is" : "s are"} waiting for an email address — email steps are not scheduled until enrichment finds one`);
     }
 
-    let finalChecksThisTick = 0;
+    // Held because the address is not marked valid, and SAID so.
+    if (emailOn) {
+      const [heldAddress] = await db
+        .select({ n: sql<number>`count(*)` })
+        .from(prospectQueue)
+        .innerJoin(prospectIntelligence, eq(prospectIntelligence.prospectQueueId, prospectQueue.id))
+        .where(and(
+          eq(prospectQueue.campaignId, campId),
+          eq(prospectQueue.workspaceId, wsId),
+          eq(prospectQueue.sequenceStatus, "approved"),
+          enrolmentHeldForAddress(db),
+        ));
+      const n = Number(heldAddress?.n ?? 0);
+      if (n > 0) {
+        await emitLog(wsId, campId, "enroll", "warn",
+          `${n} approved prospect${n === 1 ? " is" : "s are"} not enrolled: ${n === 1 ? "the address is" : "their addresses are"} not marked valid. Review ${n === 1 ? "it" : "them"} under "Address on hold" on the Prospects tab.`);
+      }
+    }
+
     for (const row of rows) {
       /**
        * Approved again after a pause: its steps are HELD, not gone (A3). Put
@@ -1258,8 +1321,10 @@ async function enrollApprovedForCampaignUnlocked(
       // Best-effort and tick-bounded: enrollment NEVER blocks on it. Runs
       // BEFORE the suppression check so suppression evaluates the address
       // that will actually be used.
-      if (row.personProspectId && finalChecksThisTick < FINAL_CHECKS_PER_TICK) {
+      const checkedAt = row.addressCheckedAt ? new Date(row.addressCheckedAt).getTime() : 0;
+      if (row.personProspectId && finalChecksThisTick < FINAL_CHECKS_PER_TICK && Date.now() - checkedAt > FINAL_CHECK_AGAIN_MS) {
         finalChecksThisTick++;
+        await db.update(prospectQueue).set({ addressCheckedAt: new Date() }).where(and(eq(prospectQueue.id, row.id), eq(prospectQueue.workspaceId, wsId)));
         const { runFinalCheckForQueueRow } = await import("./services/enrichment/finalCheck");
         const check = await runFinalCheckForQueueRow(wsId, row.id);
         if (check.mirroredEmail) {
@@ -1267,6 +1332,9 @@ async function enrollApprovedForCampaignUnlocked(
           await emitLog(wsId, campId, "enroll", "info",
             `Final check upgraded prospect ${row.id} to verified person email before enrollment`);
         }
+        // The check may also have learnt that the address is bad. The page's
+        // rule again, on this one row: it stays approved, and held.
+        if (check.ran && emailOn && normalizeSequence(row.sequence).some((s) => s.channel === "email") && (await isAddressHeld(db, wsId, row.id))) continue;
       }
 
       // Suppressed? Skip rather than enroll. The ONE check (A8): both lists,
@@ -1402,6 +1470,20 @@ async function enrollApprovedForCampaignUnlocked(
   } catch (e) {
     console.error(`[AreEngine] campaign ${campId} enroll phase failed:`, e);
     await emitLog(wsId, campId, "enroll", "error", String((e as Error)?.message ?? e));
+  }
+}
+
+/**
+ * The verified addresses in People, taken over by the campaign's own copies.
+ * Run at enrolment, which every tick does just before it sends. Best effort:
+ * without it the address gate still holds.
+ */
+async function adoptVerified(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, wsId: number, campId: number): Promise<void> {
+  try {
+    const n = (await adoptVerifiedAddresses(db, wsId, campId)).length;
+    if (n > 0) await emitLog(wsId, campId, "enroll", "info", `${n} prospect${n === 1 ? " now uses" : "s now use"} the verified address from People`);
+  } catch (e) {
+    console.error(`[AreEngine] campaign ${campId} could not take over verified addresses:`, e);
   }
 }
 
@@ -1968,6 +2050,21 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
        * waiting on a connection or a limit sit at its head every tick; once
        * there were as many of them as the budget, no email was selected again.
        */
+      /**
+       * A due email step whose person's address is not marked valid (owner
+       * decision 2026-12-24) is not read: it stays scheduled, at its place in
+       * line, until the address is confirmed or a manager lets it through.
+       * Enrolment holds such people already; this is for the ones enrolled
+       * before that rule, and for an address that went bad since. Only
+       * `enrolled` people: the loop below still has to settle the steps of
+       * someone paused, skipped or without an address.
+       */
+      const addressOnHold = () => db.select({ one: sql`1` }).from(prospectQueue).where(and(
+        eq(prospectQueue.id, areExecutionQueue.prospectQueueId),
+        eq(prospectQueue.workspaceId, areExecutionQueue.workspaceId),
+        eq(prospectQueue.sequenceStatus, "enrolled"),
+        addressHeld(db),
+      ));
       const duePage = (email: boolean, limit: number) => db
         .select()
         .from(areExecutionQueue)
@@ -1980,9 +2077,25 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
           // of heading the page again on the next tick.
           or(isNull(areExecutionQueue.nextAttemptAt), lte(areExecutionQueue.nextAttemptAt, new Date())),
           email ? eq(areExecutionQueue.channel, "email") : ne(areExecutionQueue.channel, "email"),
+          email && emailEnabled ? notExists(addressOnHold()) : undefined,
         ))
         .orderBy(areExecutionQueue.scheduledAt)
         .limit(limit);
+      if (windowOpen && emailEnabled) {
+        const [waiting] = await db.select({ n: sql<number>`count(*)` }).from(areExecutionQueue).where(and(
+          eq(areExecutionQueue.campaignId, campId),
+          eq(areExecutionQueue.workspaceId, wsId),
+          eq(areExecutionQueue.status, "scheduled"),
+          eq(areExecutionQueue.channel, "email"),
+          lte(areExecutionQueue.scheduledAt, new Date()),
+          exists(addressOnHold()),
+        ));
+        const n = Number(waiting?.n ?? 0);
+        if (n > 0) {
+          await emitLog(wsId, campId, "dispatch", "warn",
+            `${n} due email step${n === 1 ? " waits" : "s wait"}: the prospect's address is not marked valid. Review ${n === 1 ? "it" : "them"} under "Address on hold" on the Prospects tab.`);
+        }
+      }
       const due = !windowOpen ? [] : [
         ...(await duePage(true, remaining)),
         ...(await duePage(false, Math.min(remaining, OTHER_CHANNEL_PER_TICK))),
@@ -2273,6 +2386,9 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
             .where(eq(areExecutionQueue.id, step.id));
           continue;
         }
+        // The address rule once more, on this row: the page was read before the
+        // sends ahead of this one, and a bounce can arrive in between.
+        if (await isAddressHeld(db, wsId, p.id)) continue;
 
         const mc = (step.messageContent ?? {}) as { subject?: string; body?: string };
         // The owner's booking link, so a {{bookingLink}} CTA lets the prospect
