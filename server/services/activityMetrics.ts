@@ -29,7 +29,7 @@ import {
   activities, areExecutionQueue, emailDrafts, emailLog, emailReplies, leads, meetings, prospectQueue, websiteVisits,
 } from "../../drizzle/schema";
 import type { getDb } from "../db";
-import { genuineReplyScope } from "./replyScope";
+import { genuineReplyScope, notAnAutoReply } from "./replyScope";
 import { dayIn, lastDays, seriesSince } from "./email/trackingSeries";
 import { monthToDateRanges, type Range } from "./dealMetrics";
 import { BOOKED_MEETING_STATUSES, REMINDABLE_MEETING_STATUSES, type MeetingStatus } from "@shared/meetingStatus";
@@ -83,7 +83,7 @@ export const ACTIVITY_METRICS = {
   },
   replyRate: {
     label: "Reply rate",
-    population: "From matched replies only (services/replyScope). Sequence, CRM and AI-draft emails: sent emails a reply was matched to, over sent emails. Revenue Engine: people emailed whose reply was matched to the campaign, over people emailed. Two units, so never blended.",
+    population: "From matched replies only (services/replyScope), and never an out-of-office: nobody answered. Sequence, CRM and AI-draft emails: sent emails a reply was matched to, over sent emails. Revenue Engine: people emailed whose reply was matched to the campaign, over people emailed. Two units, so never blended.",
     window: "All time.",
     timeZone: "none",
   },
@@ -232,6 +232,7 @@ export async function emailEngagement(db: Db, ws: number, opts: { campaignId?: n
       eq(emailReplies.draftId, emailDrafts.id),
       eq(emailReplies.workspaceId, emailDrafts.workspaceId),
       genuineReplyScope(),
+      notAnAutoReply(),
     )))),
     noDrafts
       ? Promise.resolve([{ opens: 0, clicks: 0 }])
@@ -242,7 +243,7 @@ export async function emailEngagement(db: Db, ws: number, opts: { campaignId?: n
     // People whose reply was matched to a campaign: one row each (bounded by
     // the people who replied; email_replies has no index on the person).
     db.select({ pq: emailReplies.prospectQueueId, n: sql<number>`count(*)` }).from(emailReplies)
-      .where(and(eq(emailReplies.workspaceId, ws), isNotNull(emailReplies.campaignId), isNotNull(emailReplies.prospectQueueId), genuineReplyScope(),
+      .where(and(eq(emailReplies.workspaceId, ws), isNotNull(emailReplies.campaignId), isNotNull(emailReplies.prospectQueueId), genuineReplyScope(), notAnAutoReply(),
         ...(opts.campaignId ? [eq(emailReplies.campaignId, opts.campaignId)] : [])))
       .groupBy(emailReplies.prospectQueueId),
     // Signed site visits that name a People row, newest first and bounded.

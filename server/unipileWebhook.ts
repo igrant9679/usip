@@ -38,6 +38,7 @@ import { escapeHtml } from "@shared/escapeHtml";
 import { ensureMicrosoftBridge } from "./services/microsoftBridge";
 import { handleBounceNotice } from "./services/bounceNotice";
 import { bumpCampaignCounter } from "./campaignCounters";
+import { recordDraftOpen } from "./emailTracking";
 
 import {
   generateHostedAuthLink,
@@ -48,6 +49,9 @@ import {
 } from "./lib/unipile";
 import { sql } from "drizzle-orm";
 import { affectedRowsOf } from "./_core/claim";
+
+const attendees = (list: MailWebhookPayload["to_attendees"]) =>
+  (list ?? []).filter((a) => a?.identifier).map((a) => ({ name: a.display_name ?? "", email: a.identifier }));
 
 // Statuses that mean the account needs re-authentication
 const EXPIRED_STATUSES = new Set(["CREDENTIALS", "ERROR", "STOPPED"]);
@@ -829,6 +833,9 @@ export function registerUnipileWebhookRoutes(app: Express) {
                 references: "",
                 unipileEmailId: email_id,
                 receivedAt: emailDate ?? new Date(),
+                // Who else is on it, as the IMAP poll passes: how an introduction is spotted.
+                to: attendees(payload.to_attendees),
+                cc: attendees(payload.cc_attendees),
               });
               console.log(
                 `[UnipileMailWebhook] mail_received → processInboundReply email_id=${email_id} from=${fromEmail}`,
@@ -979,33 +986,38 @@ export function registerUnipileWebhookRoutes(app: Express) {
             id: emailDrafts.id,
             workspaceId: emailDrafts.workspaceId,
             sequenceId: emailDrafts.sequenceId,
+            sentAt: emailDrafts.sentAt,
+            lastOpenedAt: emailDrafts.lastOpenedAt,
+            toLeadId: emailDrafts.toLeadId,
           })
           .from(emailDrafts)
           .where(eq(emailDrafts.trackingToken, payload.tracking_id))
           .limit(1);
 
-        // Atomic increment + last-event timestamp via raw SQL. Drizzle's
-        // typed update builder doesn't accept column arithmetic cleanly,
-        // and we want this to be race-safe against concurrent opens.
         if (isOpen) {
-          const [result] = await db.execute(
-            sql`UPDATE \`email_drafts\`
-                SET \`openCount\` = \`openCount\` + 1,
-                    \`lastOpenedAt\` = ${eventDate}
-                WHERE \`trackingToken\` = ${payload.tracking_id}`,
-          );
-          const affected = affectedRowsOf(result);
-          console.log(
-            `[UnipileTrackingWebhook] open tracking_id=${payload.tracking_id} → updated ${affected} draft(s)${payload.ip ? ` ip=${payload.ip}` : ""}`,
-          );
-          if (affected === 0) {
+          if (!draft) {
             console.warn(
               `[UnipileTrackingWebhook] open with no matching emailDrafts row (tracking_id=${payload.tracking_id})`,
             );
-          } else if (draft?.sequenceId) {
+            return;
+          }
+          // The rule our own pixel uses (I4). Judged by when it happened, and
+          // by the client only when the event names one.
+          const byPerson = await recordDraftOpen(db, draft, {
+            userAgent: payload.user_agent ?? null,
+            userAgentReported: !!payload.user_agent,
+            ip: payload.ip ?? null,
+          }, Number.isNaN(eventDate.getTime()) ? new Date() : eventDate);
+          console.log(
+            `[UnipileTrackingWebhook] open tracking_id=${payload.tracking_id} → ${byPerson ? "opened by a person" : "an automatic fetch, not an open"}${payload.ip ? ` ip=${payload.ip}` : ""}`,
+          );
+          if (byPerson && draft.sequenceId) {
             await bumpCampaignCounter(draft.workspaceId, draft.sequenceId, "totalOpened");
           }
         } else {
+          // Atomic increment + last-event timestamp via raw SQL. Drizzle's
+          // typed update builder doesn't accept column arithmetic cleanly,
+          // and we want this to be race-safe against concurrent clicks.
           const [result] = await db.execute(
             sql`UPDATE \`email_drafts\`
                 SET \`clickCount\` = \`clickCount\` + 1,

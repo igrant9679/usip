@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import { genuineReplyScope } from "../services/replyScope";
+import { genuineReplyScope, notAnAutoReply } from "../services/replyScope";
 import { z } from "zod";
 import {
   accounts,
@@ -147,13 +147,14 @@ async function aggregateBehaviorMany(workspaceId: number, leadIds: number[]): Pr
    * Same table and same omission as the Conversation Autopilot bug fixed in
    * `aecfbbe`; that pass scoped the classifier and missed this consumer. The
    * shared genuine-reply scope (replyScope.ts) counts a campaign reply from
-   * this lead as engagement too, not just draft-matched ones.
+   * this lead as engagement too, not just draft-matched ones. An
+   * out-of-office is not engagement: the person hasn't read it.
    */
   const replies = byLead(
     await db
       .select({ leadId: emailReplies.leadId, receivedAt: emailReplies.receivedAt })
       .from(emailReplies)
-      .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.leadId, ids), genuineReplyScope())),
+      .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.leadId, ids), genuineReplyScope(), notAnAutoReply())),
     (r) => r.leadId,
   );
 

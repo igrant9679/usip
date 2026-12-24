@@ -17,7 +17,7 @@ import { and, asc, eq, gt, gte, inArray, isNotNull, lte, sql, type SQL } from "d
 import { emailDrafts, emailReplies, enrollments, sequences } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { dayRangeBounds } from "./calendarDeadline";
-import { genuineReplyScope } from "./replyScope";
+import { genuineReplyScope, notAnAutoReply } from "./replyScope";
 import { getWorkspaceTimezone } from "./workspaceTimezone";
 import { BOOKED_EXIT_REASON } from "@shared/sequenceBookingStop";
 
@@ -139,7 +139,7 @@ export async function stepAnalytics(
     countWhere(isNotNull(emailDrafts.bouncedAt)),
     db.select({ step: emailDrafts.stepIndex, n: sql<number>`count(*)` }).from(emailReplies)
       .innerJoin(emailDrafts, and(eq(emailDrafts.id, emailReplies.draftId), eq(emailDrafts.workspaceId, emailReplies.workspaceId)))
-      .where(and(eq(emailReplies.workspaceId, ws), genuineReplyScope(), ...mine))
+      .where(and(eq(emailReplies.workspaceId, ws), genuineReplyScope(), notAnAutoReply(), ...mine))
       .groupBy(emailDrafts.stepIndex),
   ]);
   const by = (rows: Array<{ step: number | null; n: number }>) => {

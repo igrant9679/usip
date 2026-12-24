@@ -67,6 +67,15 @@ export async function ownMailboxEmails(db: Db, workspaceId: number): Promise<str
 }
 
 /** The company with this business domain, or null (free mail never matches). */
+/** Is this address one of the workspace's own sending mailboxes? */
+export async function isOwnMailbox(db: Db, workspaceId: number, email: string | null | undefined): Promise<boolean> {
+  const address = String(email ?? "").trim().toLowerCase();
+  if (!address) return false;
+  const [own] = await db.select({ id: sendingAccounts.id }).from(sendingAccounts)
+    .where(and(eq(sendingAccounts.workspaceId, workspaceId), eq(sendingAccounts.fromEmail, address))).limit(1);
+  return !!own;
+}
+
 export async function accountForEmail(db: Db, workspaceId: number, email: string): Promise<number | null> {
   const domain = businessDomainFromEmail(email);
   if (!domain || isConsumerDomain(domain)) return null;

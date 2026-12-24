@@ -46,6 +46,7 @@ import { researchUseFor } from "./services/research/recipient";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "./services/humanCopy";
 import { describeSuppression, findSuppression, linkedinUrlVariants } from "./services/suppression";
 import { affected } from "./services/draftSend";
+import { anyOf, cancelWake } from "./services/replierEnrollments";
 import { getWorkspaceTimezone, startOfLocalDay } from "./services/workspaceTimezone";
 import {
   HOLD_RECHECK_MS, STEP_GAP_MS, inSequenceWindow, nextSequenceWindowOpen, sequenceWindowOf, stepWaitDays, waitDueAt,
@@ -1260,12 +1261,15 @@ export async function pauseEnrollmentsForSocialReply(input: {
     ? (await db.select({ id: prospects.id }).from(prospects)
         .where(and(eq(prospects.workspaceId, input.workspaceId), inArray(prospects.linkedinUrl, variants)))).map((r) => r.id)
     : [];
-  const who = [
+  const who = anyOf([
     ...(input.linkedContactId ? [eq(enrollments.contactId, input.linkedContactId)] : []),
     ...(input.linkedLeadId ? [eq(enrollments.leadId, input.linkedLeadId)] : []),
     ...(prospectIds.length ? [inArray(enrollments.prospectId, prospectIds)] : []),
-  ];
-  if (who.length === 0) return [];
+  ]);
+  if (!who) return [];
+  // Away by email and answering here: the email's return date no longer
+  // restarts them. LinkedIn has no auto-responder to mistake this for.
+  await cancelWake(db, input.workspaceId, who);
   const active = await db
     .select({ id: enrollments.id, settings: sequences.settings })
     .from(enrollments)
@@ -1273,7 +1277,7 @@ export async function pauseEnrollmentsForSocialReply(input: {
     .where(and(
       eq(enrollments.workspaceId, input.workspaceId),
       eq(enrollments.status, "active"),
-      who.length === 1 ? who[0] : or(...who),
+      who,
     ));
   const paused: number[] = [];
   for (const e of active) {
