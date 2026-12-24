@@ -10,11 +10,12 @@
  */
 import { TRPCError } from "@trpc/server";
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "crypto";
-import { and, asc, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { z } from "zod";
 import {
   emailDrafts,
+  emailLog,
   emailSuppressions,
   emailTrackingEvents,
   smtpConfigs,
@@ -489,8 +490,14 @@ export const smtpConfigRouter = router({
         .from(emailDrafts)
         .where(and(eq(emailDrafts.workspaceId, ctx.workspace.id), gte(emailDrafts.bouncedAt, since)));
 
+      // Campaign email has no draft: its bounces are on the email log.
+      const bouncedSends = await db
+        .select({ bouncedAt: emailLog.bouncedAt })
+        .from(emailLog)
+        .where(and(eq(emailLog.workspaceId, ctx.workspace.id), isNull(emailLog.draftId), gte(emailLog.bouncedAt, since)));
+
       // Zero-filled for a continuous x-axis.
-      return trackingSeries(events, bouncedDrafts, input.days, tz, nowMs);
+      return trackingSeries(events, [...bouncedDrafts, ...bouncedSends], input.days, tz, nowMs);
     }),
 
   /**
@@ -566,7 +573,16 @@ export const smtpConfigRouter = router({
       )
       .groupBy(emailDrafts.bounceType);
 
-    const byType = Object.fromEntries(bounceTypeRows.map((r) => [r.bounceType ?? "hard", r.cnt]));
+    // And the sends that have no draft, campaign email above all. They were in
+    // the total below and never here, so a campaign's bounce rate read zero.
+    const sendRows = await db
+      .select({ bounceType: emailLog.bounceType, cnt: count(emailLog.id) })
+      .from(emailLog)
+      .where(and(eq(emailLog.workspaceId, ctx.workspace.id), isNull(emailLog.draftId), isNotNull(emailLog.bouncedAt)))
+      .groupBy(emailLog.bounceType);
+
+    const byType: Record<string, number> = {};
+    for (const r of [...bounceTypeRows, ...sendRows]) byType[r.bounceType ?? "hard"] = (byType[r.bounceType ?? "hard"] ?? 0) + Number(r.cnt);
     const hardBounces = byType["hard"] ?? 0;
     const softBounces = byType["soft"] ?? 0;
     const spamComplaints = byType["spam"] ?? 0;

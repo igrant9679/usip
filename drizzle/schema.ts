@@ -1276,6 +1276,13 @@ export const emailLog = mysqlTable(
      * it, and through draftId / executionQueueId it names the exact send.
      */
     rfcMessageId: varchar("rfcMessageId", { length: 500 }),
+    /**
+     * The delivery failure this email came back with (migration 0464). Kept on
+     * the send itself: campaign mail has no draft row, so its bounces showed
+     * on no page and every bounce rate read zero.
+     */
+    bouncedAt: timestamp("bouncedAt"),
+    bounceType: varchar("bounceType", { length: 16 }), // hard|soft|spam
     sentAt: timestamp("sentAt").defaultNow().notNull(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
   },
@@ -4873,6 +4880,14 @@ export const prospectQueue = mysqlTable(
     identityLinkedin: varchar("identityLinkedin", { length: 255 }),
     identityNameOrg: varchar("identityNameOrg", { length: 400 }),
     identityVersion: int("identityVersion").default(0).notNull(),
+    /**
+     * Campaign email goes only to an address marked valid (migration 0464,
+     * services/are/emailGate.ts). addressReleasedFor is the exact address a
+     * manager let through by hand: a different address is held again.
+     * addressCheckedAt is when the held address had its one paid check.
+     */
+    addressReleasedFor: varchar("addressReleasedFor", { length: 320 }),
+    addressCheckedAt: timestamp("addressCheckedAt"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },

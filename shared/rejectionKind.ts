@@ -63,6 +63,10 @@ export const PERSON_REJECT_PRESETS = [
   "Duplicate prospect",
 ] as const;
 
+/** Two reasons the campaign's reply reader writes, named because services/bounceCorrection.ts turns one into the other. */
+export const REJECTED_BOUNCED = "On suppression list — their email bounced";
+export const REJECTED_AFTER_REPLY = "On suppression list — added after their reply asked to stop";
+
 export function isRejectionKind(v: unknown): v is RejectionKind {
   return typeof v === "string" && (REJECTION_KINDS as readonly string[]).includes(v);
 }

@@ -18,16 +18,28 @@
  * surface's filter. Every count or listing over this table must use this
  * scope; a new linkage tier gets added HERE, not inline at a call site.
  */
-import { and, eq, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { emailReplies, unipileInvites, unipileMessages } from "../../drizzle/schema";
+
+/**
+ * What a delivery-failure notice is filed as (services/bounceNotice.ts). It is
+ * linked to the send it is about, exactly as a reply is, and it is not a
+ * reply: nobody answered. The row is kept so the message is not read again.
+ */
+export const BOUNCE_REPLY_CLASS = "bounce";
+
+/** Drizzle condition: this row is a message from someone, not a bounce. Every read of email_replies that does not use genuineReplyScope needs it. */
+export function notABounce(): SQL {
+  return or(isNull(emailReplies.replyClass), ne(emailReplies.replyClass, BOUNCE_REPLY_CLASS))!;
+}
 
 /** Drizzle condition: this row answers something we sent. */
 export function genuineReplyScope(): SQL {
-  return or(isNotNull(emailReplies.draftId), isNotNull(emailReplies.campaignId))!;
+  return and(or(isNotNull(emailReplies.draftId), isNotNull(emailReplies.campaignId)), notABounce())!;
 }
 
 /** The same scope as a raw-SQL fragment, for hand-built queries (trend7d). */
-export const GENUINE_REPLY_SQL = "(`draftId` IS NOT NULL OR `campaignId` IS NOT NULL)";
+export const GENUINE_REPLY_SQL = "((`draftId` IS NOT NULL OR `campaignId` IS NOT NULL) AND (`replyClass` IS NULL OR `replyClass` <> 'bounce'))";
 
 /* ── The social half of the same idea ──────────────────────────────────────
  *

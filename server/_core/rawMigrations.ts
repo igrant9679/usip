@@ -5802,6 +5802,19 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
     name: "0463_enrollment_exit_reason.sql",
     statements: ["ALTER TABLE `enrollments` ADD COLUMN `exitReason` varchar(40) NULL"],
   },
+  // Bounces kept on the send itself, so campaign mail's show (they had nowhere
+  // to go), and the two facts the "valid addresses only" gate needs on a
+  // campaign prospect (owner decision 2026-12-24): the address a manager let
+  // through by hand, and when a held address had its check.
+  {
+    name: "0464_email_bounces_and_address_gate.sql",
+    statements: [
+      "ALTER TABLE `email_log` ADD COLUMN `bouncedAt` timestamp NULL",
+      "ALTER TABLE `email_log` ADD COLUMN `bounceType` varchar(16) NULL",
+      "ALTER TABLE `prospect_queue` ADD COLUMN `addressReleasedFor` varchar(320) NULL",
+      "ALTER TABLE `prospect_queue` ADD COLUMN `addressCheckedAt` timestamp NULL",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

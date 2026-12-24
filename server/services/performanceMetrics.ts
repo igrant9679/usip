@@ -43,7 +43,7 @@
  *     false for those cells, so the UI can say "not tracked" rather than "0%".
  */
 import { and, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, ne, sql, type Column, type SQL } from "drizzle-orm";
-import { genuineReplyScope } from "./replyScope";
+import { genuineReplyScope, notABounce } from "./replyScope";
 import { getDb } from "../db";
 import { stageIndexFor } from "../_core/stageSemantics";
 import {
@@ -155,6 +155,7 @@ export async function getSequenceStepStats(
     isNotNull(emailDrafts.sequenceId),
     isNotNull(emailDrafts.stepIndex),
     eq(emailDrafts.status, "sent" as never),
+    notABounce(),
   ];
   if (opts.sequenceId !== undefined) replyWhere.push(eq(emailDrafts.sequenceId, opts.sequenceId));
   // Replies to the messages sent in the window, so a rate's two sides are one population.
@@ -394,7 +395,7 @@ export async function getReplyMix(workspaceId: number, scope: MetricsScope = {})
   const [unmatched] = await db
     .select({ n: sql<number>`count(*)` })
     .from(emailReplies)
-    .where(and(eq(emailReplies.workspaceId, workspaceId), isNull(emailReplies.draftId), isNull(emailReplies.campaignId), ...within(emailReplies.receivedAt, scope)));
+    .where(and(eq(emailReplies.workspaceId, workspaceId), isNull(emailReplies.draftId), isNull(emailReplies.campaignId), notABounce(), ...within(emailReplies.receivedAt, scope)));
 
   const counts = new Map<string, number>();
   repliers.forEach((pid) => {
@@ -711,6 +712,7 @@ export async function getRepPerformance(workspaceId: number): Promise<RepStats[]
     .where(and(
       eq(emailDrafts.workspaceId, workspaceId),
       isNotNull(emailDrafts.createdByUserId),
+      notABounce(),
     ))
     .groupBy(emailDrafts.createdByUserId);
 

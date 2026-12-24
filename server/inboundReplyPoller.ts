@@ -38,6 +38,8 @@ import { processSignal } from "./routers/are/execution";
 import { activeOwnerOrNull, workspaceNotifyUserId } from "./_core/activeMembers";
 import { noteLeadEngagement } from "./services/leadRescoreQueue";
 import { matchSentByMessageId, referencedMessageIds } from "./services/email/messageIds";
+import { detectBounceNotice, recordBounceNotice } from "./services/bounceNotice";
+import { BOUNCE_REPLY_CLASS } from "./services/replyScope";
 
 let pollerInterval: ReturnType<typeof setInterval> | null = null;
 let isPolling = false;
@@ -213,6 +215,7 @@ export async function pollImapAccount(account: any) {
             // Who else is on it: how an introduction is spotted (step 3, I2).
             to: addressList(parsed.to),
             cc: addressList(parsed.cc),
+            failedRecipients: headerText(parsed.headers?.get?.("x-failed-recipients")),
           });
         } catch (err: any) {
           console.error(`[InboundPoller] Error processing IMAP UID ${msg.uid}:`, err.message);
@@ -222,6 +225,14 @@ export async function pollImapAccount(account: any) {
   } finally {
     await client.logout().catch(() => {});
   }
+}
+
+/** A header's value as text, however the parser hands it over. */
+function headerText(v: unknown): string {
+  if (typeof v === "string") return v;
+  if (Array.isArray(v)) return v.map(headerText).join(", ");
+  const o = v as { text?: unknown; value?: unknown } | null | undefined;
+  return typeof o?.text === "string" ? o.text : typeof o?.value === "string" ? o.value : "";
 }
 
 /** The people in a parsed To or Cc header. */
@@ -252,6 +263,8 @@ export interface InboundReplyData {
   /** To and Cc, when the source knows them (the IMAP poll does). */
   to?: Person[];
   cc?: Person[];
+  /** The X-Failed-Recipients header of a delivery notice, when the source knows it. */
+  failedRecipients?: string;
 }
 
 export async function processInboundReply(data: InboundReplyData) {
@@ -301,6 +314,44 @@ export async function processInboundReply(data: InboundReplyData) {
 
   const sentMatch = await matchSentByMessageId(db, data.workspaceId, referencedMessageIds(data.inReplyTo, data.references));
   matchedDraft = sentMatch.draft;
+
+  /**
+   * 1a. A delivery-failure notice is a bounce of that send, not a reply to it
+   * (owner report 2026-12-24, services/bounceNotice.ts). Here, in the one
+   * function every mailbox and the inbound webhook share, and before anything
+   * below treats the message as a person's: no notification, no "replied", no
+   * classifier, no paused sequence. The row is kept, filed as a bounce, so the
+   * poll does not read the same message again and nothing counts it as a reply.
+   */
+  const notice = detectBounceNotice({
+    fromEmail: data.fromEmail, subject: data.subject, bodyText: data.bodyText, bodyHtml: data.bodyHtml,
+    failedRecipients: data.failedRecipients, answersOurSend: sentMatch.via !== null,
+  });
+  if (notice) {
+    const filed = await recordBounceNotice(db, { workspaceId: data.workspaceId, notice, match: sentMatch, receivedAt: data.receivedAt });
+    await db.insert(emailReplies).values({
+      workspaceId: data.workspaceId,
+      draftId: filed.draftId,
+      sendingAccountId: data.sendingAccountId,
+      userId: data.userId,
+      fromEmail: data.fromEmail,
+      fromName: data.fromName,
+      subject: data.subject,
+      bodyText: data.bodyText,
+      bodyHtml: data.bodyHtml,
+      messageId: data.messageId,
+      inReplyTo: data.inReplyTo,
+      prospectQueueId: filed.queue?.id ?? null,
+      campaignId: filed.queue?.campaignId ?? null,
+      imapUid: data.imapUid,
+      receivedAt: data.receivedAt,
+      replyClass: BOUNCE_REPLY_CLASS,
+      classifiedAt: new Date(),
+      handledAt: new Date(),
+      handledBy: "system",
+    });
+    return;
+  }
 
   if (!matchedDraft) {
     // Fallback: most-recent sent draft to this sender (was previously

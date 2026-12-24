@@ -49,7 +49,8 @@ import { adminWsProcedure, workspaceProcedure } from "../../_core/workspace";
 import { activeOwnerOrNull, workspaceNotifyUserId } from "../../_core/activeMembers";
 import { areNotify, notifyPersonLabel } from "./notify";
 import { isSendableChannel, unsendableReason } from "@shared/areSequenceSteps";
-import { markAreProspectReplied } from "../../services/are/stepHold";
+import { REJECTED_AFTER_REPLY, REJECTED_BOUNCED } from "@shared/rejectionKind";
+import { markAreProspectReplied, stopProspectSteps } from "../../services/are/stepHold";
 import { normaliseAreSuppression, suppressionPersonId } from "../../services/suppression";
 import { affectedRowsOf } from "../../_core/claim";
 
@@ -457,7 +458,7 @@ export async function processSignal(
                 prospectId: prospect.personProspectId ?? null,
               }) as never);
               // A kind and a reason, so the Rejections tab says why (F19).
-              await db.update(prospectQueue).set({ sequenceStatus: "skipped", rejectedAt: new Date(), rejectionKind: "suppression", rejectionReason: "On suppression list — added after their reply asked to stop" }).where(and(eq(prospectQueue.id, prospectQueueId), eq(prospectQueue.workspaceId, workspaceId)));
+              await db.update(prospectQueue).set({ sequenceStatus: "skipped", rejectedAt: new Date(), rejectionKind: "suppression", rejectionReason: REJECTED_AFTER_REPLY }).where(and(eq(prospectQueue.id, prospectQueueId), eq(prospectQueue.workspaceId, workspaceId)));
               actionTaken = "added_suppression";
             }
             break;
@@ -528,19 +529,32 @@ export async function processSignal(
   if (signalType === "email_bounce" || signalType === "email_unsubscribe" || signalType === "sms_unsubscribe") {
     const [prospect] = await db.select().from(prospectQueue).where(and(eq(prospectQueue.id, prospectQueueId), eq(prospectQueue.workspaceId, workspaceId))).limit(1);
     if (prospect) {
-      await db.insert(areSuppressionList).values(normaliseAreSuppression({
+      const bounced = signalType === "email_bounce";
+      const row = normaliseAreSuppression({
         workspaceId,
-        email: prospect.email ?? undefined,
-        reason: signalType === "email_bounce" ? "bounce" as const : "unsubscribe" as const,
+        // The address that was MAILED, where the bounce names it: the row's own
+        // may have been replaced since by the verified one from People.
+        email: (bounced && typeof rawPayload.email === "string" && rawPayload.email.trim() ? rawPayload.email : prospect.email) ?? undefined,
+        reason: bounced ? "bounce" as const : "unsubscribe" as const,
         addedAt: new Date(),
         // An unsubscribe is the person's; a bounce is only the address's (F7).
-        prospectId: signalType === "email_bounce" ? null : prospect.personProspectId ?? null,
-      }) as never);
-      // A kind and a reason, so the Rejections tab says why (F19).
-      await db.update(prospectQueue).set({
-        sequenceStatus: "skipped", rejectedAt: new Date(), rejectionKind: "suppression",
-        rejectionReason: signalType === "email_bounce" ? "On suppression list — their email bounced" : "On suppression list — they unsubscribed",
-      }).where(and(eq(prospectQueue.id, prospectQueueId), eq(prospectQueue.workspaceId, workspaceId)));
+        prospectId: bounced ? null : prospect.personProspectId ?? null,
+      });
+      const [listed] = row.email
+        ? await db.select({ id: areSuppressionList.id }).from(areSuppressionList)
+          .where(and(eq(areSuppressionList.workspaceId, workspaceId), eq(areSuppressionList.email, row.email), eq(areSuppressionList.reason, row.reason))).limit(1)
+        : [];
+      if (!listed) await db.insert(areSuppressionList).values(row as never);
+      // Someone who has already answered keeps that record: a late bounce from
+      // an earlier email does not undo it.
+      if (!(bounced && prospect.sequenceStatus === "replied")) {
+        // A kind and a reason, so the Rejections tab says why (F19).
+        await db.update(prospectQueue).set({
+          sequenceStatus: "skipped", rejectedAt: new Date(), rejectionKind: "suppression",
+          rejectionReason: bounced ? REJECTED_BOUNCED : "On suppression list — they unsubscribed",
+        }).where(and(eq(prospectQueue.id, prospectQueueId), eq(prospectQueue.workspaceId, workspaceId)));
+        if (bounced) await stopProspectSteps(db, workspaceId, prospectQueueId, REJECTED_BOUNCED);
+      }
       actionTaken = "added_suppression";
     }
   }

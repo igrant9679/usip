@@ -20,6 +20,7 @@ import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { areExecutionQueue, areSignalLog, emailReplies, personas, prospectIntelligence, prospectQueue } from "../../../drizzle/schema";
 import { getDb } from "../../db";
+import { notABounce } from "../replyScope";
 import { researchContextFor, type ResearchContext, type ResearchUse } from "./context";
 import type { BriefCheck } from "./avoidCheck";
 import { loadSector, sectorContentOf, type Db } from "./store";
@@ -128,7 +129,7 @@ async function outcomesFor(db: Db, workspaceId: number, ids: number[]): Promise<
         .where(and(eq(areSignalLog.workspaceId, workspaceId), inArray(areSignalLog.prospectQueueId, chunk), inArray(areSignalLog.signalType, [...OUTCOME_SIGNALS]))),
       db.select({ pq: emailReplies.prospectQueueId, replyClass: emailReplies.replyClass })
         .from(emailReplies)
-        .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.prospectQueueId, chunk))),
+        .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.prospectQueueId, chunk), notABounce())),
     ]);
     for (const x of s) push(sent, x.pq, { stepIndex: x.stepIndex, messageContent: null, executedAt: x.executedAt });
     for (const x of g) push(sig, x.pq, { signalType: String(x.signalType), sentiment: x.sentiment ?? null, processedAt: x.processedAt });

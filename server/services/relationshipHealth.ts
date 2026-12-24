@@ -12,6 +12,7 @@ import { researchUseForRecipient } from "./research/recipient";
 import { replyAccountFor, slotLabel, type ReplyDraft } from "./introductions";
 import type { getDb } from "../db";
 import { stageIndexFor } from "../_core/stageSemantics";
+import { notABounce } from "./replyScope";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import { heldMeetingStatuses } from "@shared/meetingStatus";
 import { relationshipHealth, type Health, type HealthInputs } from "@shared/relationshipHealth";
@@ -69,7 +70,7 @@ export async function healthForAccounts(db: Db, workspaceId: number, accountIds:
     db.select({ relatedType: activities.relatedType, relatedId: activities.relatedId, type: activities.type, at: activities.occurredAt })
       .from(activities).where(and(eq(activities.workspaceId, workspaceId), gte(activities.occurredAt, since365), relatedTo(activities))).limit(5000),
     db.select({ accountId: emailReplies.accountId, contactId: emailReplies.contactId, at: emailReplies.receivedAt }).from(emailReplies)
-      .where(and(eq(emailReplies.workspaceId, workspaceId), gte(emailReplies.receivedAt, since365),
+      .where(and(eq(emailReplies.workspaceId, workspaceId), gte(emailReplies.receivedAt, since365), notABounce(),
         or(inArray(emailReplies.accountId, ids), contactIds.length ? inArray(emailReplies.contactId, contactIds) : undefined))).limit(5000),
     emails.length
       ? db.select({ to: emailLog.toEmail, at: emailLog.sentAt }).from(emailLog)

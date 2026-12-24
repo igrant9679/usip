@@ -385,6 +385,16 @@ async function startServer() {
       .catch((e) => console.error("[queueIdentity] backfill failed:", e));
   }, 60_000);
 
+  // Delivery-failure notices filed as replies before 24 Dec 2026 are filed as
+  // bounces (services/bounceCorrection.ts). Idempotent: a corrected row is no
+  // longer among the replies it looks at.
+  setTimeout(() => {
+    import("../services/bounceCorrection")
+      .then((m) => m.correctBouncesFiledAsReplies())
+      .then((r) => { if (r.looked > 0) console.log(`[bounceCorrection] looked=${r.looked} corrected=${r.corrected} suppressions=${r.suppressions} signals=${r.signals} prospects=${r.prospects}`); })
+      .catch((e) => console.error("[bounceCorrection] failed:", e));
+  }, 70_000);
+
   // People lists' old contact-type members resolve to People once per boot
   // (audit 2026-10-20, A55). Idempotent: only rows still typed 'contact';
   // the ones that can't resolve are kept and logged.

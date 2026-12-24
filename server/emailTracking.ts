@@ -21,12 +21,12 @@
 import { csvCell } from "@shared/csvCell";
 import type { Express, Request, Response } from "express";
 import { openExtensionRequest } from "@shared/proposalExtension";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import { classifyOpen, type OpenSignal } from "@shared/openTracking";
 import { getDb } from "./db";
 import { appUrl } from "./appUrl";
-import { emailDrafts, emailTrackingEvents } from "../drizzle/schema";
+import { contacts, emailDrafts, emailLog, emailSuppressions, emailTrackingEvents, prospects } from "../drizzle/schema";
 import { normalizeSuppressionEmail } from "./unsubscribe";
 import { suppressionPersonId } from "./services/suppression";
 import { escapeHtml } from "@shared/escapeHtml";
@@ -1106,6 +1106,13 @@ interface BounceEvent {
    * the most-recent sent draft to this recipient.
    */
   workspaceId?: number;
+  /**
+   * The send this is about, when the caller knows it (services/bounceNotice
+   * finds it by Message-ID). Left out, the last email to the address is taken.
+   * All null: a known send that is not itself bounced (a copied-in address
+   * failed), so only the address is blocked.
+   */
+  send?: { draftId: number | null; logId: number | null; queue: { id: number; campaignId: number } | null };
 }
 
 export function detectBounceProvider(req: Request): BounceProvider {
@@ -1223,71 +1230,82 @@ export function verifyBounceSignature(provider: BounceProvider, req: Request): b
   }
 }
 
+/**
+ * Record one bounce or spam complaint: THE recorder, for the provider
+ * webhooks and for the notices that arrive in a mailbox (services/bounceNotice).
+ *
+ *   1. the send it is about is marked: its draft, or for campaign mail (which
+ *      has no draft) its row in the email log
+ *   2. the address goes on the suppression list, so nothing is sent to it again
+ *   3. a hard bounce marks the address invalid on People and on contacts. Only
+ *      contacts were marked, by one of the doors, so People went on showing a
+ *      dead address as valid
+ *   4. a campaign is told its email bounced, which takes the person out of it
+ *
+ * Safe to run twice for the same bounce.
+ */
 export async function processBounceEvent(
   db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   event: BounceEvent
 ): Promise<void> {
-  const { emailDrafts: draftsTable, emailSuppressions } = await import("../drizzle/schema");
-  const { eq, and, desc } = await import("drizzle-orm");
-
-  // 1. Find the most recent sent draft for this email.
-  //
-  // Two paths:
-  //  - If the caller supplied workspaceId (Unipile bounce path), strictly
-  //    scope the lookup to that tenant — prevents a bounce for the same
-  //    address in workspace A from polluting workspace B.
-  //  - If not (provider webhooks at /api/track/bounce don't know tenancy),
-  //    pick the most-recent sent draft anywhere with that toEmail. This
-  //    is still a heuristic — a shared address that's been emailed by
-  //    two workspaces could land on the wrong one — but ordering by
-  //    sentAt DESC at least picks the temporally closest send, not the
-  //    oldest one ever.
-  const whereClause = event.workspaceId
-    ? and(eq(draftsTable.toEmail, event.email), eq(draftsTable.workspaceId, event.workspaceId))
-    : eq(draftsTable.toEmail, event.email);
-  const [draft] = await db
-    .select({
-      id: draftsTable.id,
-      workspaceId: draftsTable.workspaceId,
-      sequenceId: draftsTable.sequenceId,
-    })
-    .from(draftsTable)
-    .where(whereClause)
-    .orderBy(desc(draftsTable.sentAt))
-    .limit(1);
-
-  // ARE campaign sends write email_log rows, not drafts — without this
-  // fallback a provider bounce webhook for campaign mail resolved workspace 0,
-  // step 3 below was skipped, and the dead address kept being mailed (audit
-  // 2026-09-20). Same most-recent-send heuristic as the draft lookup above.
-  let logWorkspaceId: number | undefined;
-  if (!draft && !event.workspaceId) {
-    const { emailLog } = await import("../drizzle/schema");
-    const [logRow] = await db
-      .select({ workspaceId: emailLog.workspaceId })
-      .from(emailLog)
-      .where(eq(emailLog.toEmail, event.email))
+  // 1. The send. When the caller does not name it, the last email sent to the
+  //    address — in the caller's workspace when it knows one, else in any: the
+  //    provider webhooks at /api/track/bounce don't know tenancy, and the
+  //    newest send is the closest guess. The email log holds every send,
+  //    campaign mail included (audit 2026-09-20); a draft that went out before
+  //    the log existed is found by its own address.
+  const logColumns = {
+    id: emailLog.id, workspaceId: emailLog.workspaceId, draftId: emailLog.draftId, bouncedAt: emailLog.bouncedAt,
+    prospectQueueId: emailLog.prospectQueueId, campaignId: emailLog.campaignId,
+  };
+  let log: { id: number; workspaceId: number; draftId: number | null; bouncedAt: Date | null; prospectQueueId: number | null; campaignId: number | null } | undefined;
+  if (event.send?.logId) {
+    [log] = await db.select(logColumns).from(emailLog)
+      .where(event.workspaceId ? and(eq(emailLog.id, event.send.logId), eq(emailLog.workspaceId, event.workspaceId)) : eq(emailLog.id, event.send.logId))
+      .limit(1);
+  } else if (!event.send) {
+    [log] = await db.select(logColumns).from(emailLog)
+      .where(event.workspaceId
+        ? and(eq(emailLog.toEmail, event.email), eq(emailLog.status, "sent"), eq(emailLog.workspaceId, event.workspaceId))
+        : and(eq(emailLog.toEmail, event.email), eq(emailLog.status, "sent")))
       .orderBy(desc(emailLog.sentAt))
       .limit(1);
-    logWorkspaceId = logRow?.workspaceId;
+  }
+  const logWorkspaceId = log?.workspaceId;
+
+  const draftColumns = {
+    id: emailDrafts.id, workspaceId: emailDrafts.workspaceId, sequenceId: emailDrafts.sequenceId, bouncedAt: emailDrafts.bouncedAt,
+    toProspectId: emailDrafts.toProspectId, toContactId: emailDrafts.toContactId,
+  };
+  const knownDraftId = event.send ? event.send.draftId : log ? log.draftId : undefined;
+  let draft: { id: number; workspaceId: number; sequenceId: number | null; bouncedAt: Date | null; toProspectId: number | null; toContactId: number | null } | undefined;
+  if (knownDraftId) {
+    [draft] = await db.select(draftColumns).from(emailDrafts)
+      .where(event.workspaceId ? and(eq(emailDrafts.id, knownDraftId), eq(emailDrafts.workspaceId, event.workspaceId)) : eq(emailDrafts.id, knownDraftId))
+      .limit(1);
+  } else if (knownDraftId === undefined) {
+    [draft] = await db.select(draftColumns).from(emailDrafts)
+      .where(event.workspaceId
+        ? and(eq(emailDrafts.toEmail, event.email), eq(emailDrafts.workspaceId, event.workspaceId))
+        : eq(emailDrafts.toEmail, event.email))
+      .orderBy(desc(emailDrafts.sentAt))
+      .limit(1);
   }
   const workspaceId = event.workspaceId ?? draft?.workspaceId ?? logWorkspaceId ?? 0;
+  const at = event.timestamp ?? new Date();
 
-  // 2. Update the draft's bounce fields
   if (draft) {
     await db
-      .update(draftsTable)
-      .set({
-        bouncedAt: event.timestamp ?? new Date(),
-        bounceType: event.bounceType,
-        bounceMessage: event.message?.slice(0, 512) ?? null,
-      })
-      .where(eq(draftsTable.id, draft.id));
+      .update(emailDrafts)
+      .set({ bouncedAt: at, bounceType: event.bounceType, bounceMessage: event.message?.slice(0, 512) ?? null })
+      .where(eq(emailDrafts.id, draft.id));
+  }
+  if (log) {
+    await db.update(emailLog).set({ bouncedAt: at, bounceType: event.bounceType }).where(eq(emailLog.id, log.id));
   }
 
-  // 3. Insert suppression row if not already present
-  //    emailSuppressions uses hard-delete (no removedAt column), so just check for existing row
   if (workspaceId > 0) {
+    // 2. The suppression row, if not already there (hard-deleted when removed, so just look).
     const suppressionReason = event.bounceType === "spam" ? "spam_complaint" : "bounce";
     const existing = await db
       .select({ id: emailSuppressions.id })
@@ -1314,20 +1332,41 @@ export async function processBounceEvent(
         draftId: draft?.id ?? null,
         // A complaint is the person saying no (F7); a bounce stays the address's.
         prospectId: suppressionReason === "bounce" ? null : await suppressionPersonId(workspaceId, {
-          reason: suppressionReason, prospectId: (draft as { toProspectId?: number | null } | undefined)?.toProspectId ?? null,
-          contactId: (draft as { toContactId?: number | null } | undefined)?.toContactId ?? null, email: event.email,
+          reason: suppressionReason, prospectId: draft?.toProspectId ?? null, contactId: draft?.toContactId ?? null,
+          prospectQueueId: log?.prospectQueueId ?? null, email: event.email,
         }),
         notes: event.message?.slice(0, 512) ?? null,
       });
     }
+
+    // 3. The verdict, everywhere the address is kept in this workspace: a hard
+    //    bounce in one workspace says nothing about another's own checks.
+    if (event.bounceType === "hard") {
+      await db.update(contacts).set({ emailVerificationStatus: "invalid", emailVerifiedAt: at })
+        .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.email, event.email)));
+      await db.update(prospects).set({ emailStatus: "invalid", emailVerifiedAt: at })
+        .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.email, event.email)));
+    }
   }
 
   // Bump the parent campaign's totalBounced if this draft was part of a
-  // campaign-driven sequence. Spam complaints count too — they're the
-  // worst kind of negative engagement.
-  if (draft?.sequenceId && workspaceId > 0) {
+  // campaign-driven sequence, once per send. Spam complaints count too —
+  // they're the worst kind of negative engagement.
+  if (draft?.sequenceId && !draft.bouncedAt && workspaceId > 0) {
     const { bumpCampaignCounter } = await import("./campaignCounters");
     await bumpCampaignCounter(workspaceId, draft.sequenceId, "totalBounced");
+  }
+
+  // 4. A Revenue Engine campaign's own record. A complaint is not a bounce:
+  //    the suppression above already stops the person on every channel.
+  const queue = event.send
+    ? event.send.queue
+    : log?.prospectQueueId && log.campaignId ? { id: log.prospectQueueId, campaignId: log.campaignId } : null;
+  if (queue && !log?.bouncedAt && event.bounceType !== "spam" && workspaceId > 0) {
+    const { processSignal } = await import("./routers/are/execution");
+    await processSignal(workspaceId, queue.id, queue.campaignId, "email_bounce", {
+      email: event.email, bounceType: event.bounceType, message: event.message ?? null,
+    });
   }
 
   console.log(`[BounceWebhook] Processed ${event.bounceType} bounce for ${event.email}`);

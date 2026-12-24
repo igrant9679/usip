@@ -114,7 +114,7 @@ export async function suggestStageFromEmail(db: Db, workspaceId: number, emailRe
   if (mode === "off") return "off";
   const [r] = await db.select().from(emailReplies).where(and(eq(emailReplies.id, emailReplyId), eq(emailReplies.workspaceId, workspaceId))).limit(1);
   if (!r || (!r.contactId && !r.accountId)) return "skipped";
-  if (isAutomatedAddress(String(r.fromEmail ?? "")) || ["out_of_office", "unsubscribe", "not_interested", "already_left_company_or_not_right_person"].includes(String(r.replyClass ?? ""))) return "skipped";
+  if (isAutomatedAddress(String(r.fromEmail ?? "")) || ["out_of_office", "unsubscribe", "not_interested", "already_left_company_or_not_right_person", "bounce"].includes(String(r.replyClass ?? ""))) return "skipped";
   const [seen] = await db.select({ id: stageSuggestions.id }).from(stageSuggestions)
     .where(and(eq(stageSuggestions.workspaceId, workspaceId), eq(stageSuggestions.emailReplyId, emailReplyId))).limit(1);
   if (seen) return "duplicate";
