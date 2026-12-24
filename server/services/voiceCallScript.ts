@@ -211,7 +211,17 @@ export function knowledgeSearchTool(): Record<string, unknown> {
   };
 }
 
-/** The one instruction that goes with the tool. */
+/** Records "don't call me again" as it is said. Every line an agent speaks on offers it. */
+export function doNotCallTool(): Record<string, unknown> {
+  return {
+    type: "function",
+    name: "mark_do_not_call",
+    description: "The person asked never to be called again. Records it so they are not called again.",
+    parameters: { type: "object", properties: {}, required: [] },
+  };
+}
+
+/** The one instruction that goes with the search tool. */
 export function knowledgeSearchRule(ownerName: string | null): string {
   const who = ownerName ? cleanFact(ownerName, 80) : "the team";
   return (
@@ -256,12 +266,7 @@ export function callTools(canBook: boolean, canSearch = false): Record<string, u
     );
   }
   tools.push(
-    {
-      type: "function",
-      name: "mark_do_not_call",
-      description: "The person asked never to be called again. Records it so they are not called again.",
-      parameters: { type: "object", properties: {}, required: [] },
-    },
+    doNotCallTool(),
     {
       type: "function",
       name: "end_call",

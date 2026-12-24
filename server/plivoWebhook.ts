@@ -21,6 +21,7 @@ import { voiceAgents, voiceCalls } from "../drizzle/schema";
 import { getDb } from "./db";
 import { appBaseUrl } from "./appUrl";
 import { activeOwnerOrNull } from "./_core/activeMembers";
+import { isWorkspaceLive } from "./_core/workspaceArchive";
 import { checkStreamToken, hangupXml, nonceIsFresh, plivoCreds, streamXml, verifyV3 } from "./services/plivo";
 import { toE164 } from "@shared/phoneFormat";
 import { admitInboundCall } from "./services/voiceGuards";
@@ -58,6 +59,8 @@ export function registerPlivoWebhookRoutes(app: Express): void {
       if (ws == null) return;
       const db = await getDb();
       if (!db) { sendXml(res, hangupXml()); return; }
+      // An archived workspace answers nothing and calls nobody.
+      if (!(await isWorkspaceLive(ws))) { sendXml(res, hangupXml()); return; }
       const b = req.body as Record<string, string>;
       const callUuid = String(b.CallUUID ?? "").slice(0, 64);
 

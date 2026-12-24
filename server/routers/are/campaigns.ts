@@ -302,6 +302,13 @@ export const campaignsRouter = router({
       if (input.launch) {
         const h = await campaignHeadroom(ctx.workspace.id);
         if (!h.hasRoom) throw new TRPCError({ code: "FORBIDDEN", message: campaignCapMessage(h) });
+        // The pre-flight Activate asks (F15), which a launch from the wizard
+        // skipped (2026-12-24): it started, and every step failed. Nobody is
+        // in it yet, hence no id.
+        const { blockers } = await campaignPreflight(db, ctx.workspace.id, {
+          id: 0, ownerUserId: ctx.user.id, channelsEnabled: input.channelsEnabled, prospectSources: input.prospectSources,
+        });
+        if (blockers.length > 0) throw new TRPCError({ code: "PRECONDITION_FAILED", message: preflightRefusal(blockers) });
       }
 
       const [row] = await db

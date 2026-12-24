@@ -21,7 +21,7 @@
  * Per-user identity: the opener is sent from the REP'S OWN connected account
  * (the one that received the acceptance), never a shared/system identity.
  */
-import { archivedWorkspaceIds } from "../_core/workspaceArchive";
+import { archivedWorkspaceIds, isWorkspaceLive } from "../_core/workspaceArchive";
 import { and, desc, eq, gte, inArray, isNull, like, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import {
@@ -171,6 +171,8 @@ export async function handleNewRelation(payload: NewRelationPayload): Promise<st
   }
   const workspaceId = acct.workspaceId;
   const ownerUserId = acct.userId ?? null;
+  // Archived workspaces are frozen: no opener, no task (2026-12-24).
+  if (!(await isWorkspaceLive(workspaceId))) return "archived";
 
   // Record the acceptance against the original sent invite (best-effort) so the
   // social funnel can report accept rates — independent of autopilot mode.

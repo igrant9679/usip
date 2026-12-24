@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   db: null as any,
   tz: "America/New_York",
   sent: [] as any[],
+  mailFails: false,
   race: null as null | ((table: string) => void),
 }));
 
@@ -34,7 +35,7 @@ vi.mock("./services/outboundPause", async (a) => ({
 }));
 vi.mock("./emailDelivery", async (a) => ({
   ...(await a<typeof import("./emailDelivery")>()),
-  sendWorkspaceEmail: async (_ws: number, m: any) => { h.sent.push(m); return { ok: true }; },
+  sendWorkspaceEmail: async (_ws: number, m: any) => { if (h.mailFails) return { ok: false, reason: "mailbox refused" }; h.sent.push(m); return { ok: true }; },
 }));
 vi.mock("./services/workflowEngine", async (a) => ({
   ...(await a<typeof import("./services/workflowEngine")>()),
@@ -114,6 +115,7 @@ beforeEach(() => {
   h.tz = "America/New_York";
   h.sent = [];
   h.race = null;
+  h.mailFails = false;
   invalidateStageIndex();
   seed();
 });
@@ -196,6 +198,18 @@ describe("sending moves only a draft or a revision to Sent (R27)", () => {
     expect(row("proposals", 2).status).toBe("accepted");
     expect(row("proposals", 2).sentAt).toBeTruthy(); // the email did go
     expect(h.sent).toHaveLength(2);
+  });
+
+  it("a draft whose email did not go stays a draft and says so, so nobody is chased about it (2026-12-24)", async () => {
+    proposal(1, { status: "draft", clientEmail: "ann@acme.example" });
+    h.mailFails = true;
+    const r = await caller(REP).proposals.sendToClient({ id: 1, origin: "https://app.example" });
+    expect(r).toMatchObject({ emailSent: false, deliveryNote: expect.stringMatching(/did not go \(mailbox refused\)/) });
+    expect(row("proposals", 1)).toMatchObject({ status: "draft", sentAt: null });
+    expect(rows("activities").at(-1).subject).toBe("Proposal email to ann@acme.example did not go");
+    h.mailFails = false;
+    await caller(REP).proposals.sendToClient({ id: 1, origin: "https://app.example" });
+    expect(row("proposals", 1).status).toBe("sent");
   });
 });
 

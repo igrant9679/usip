@@ -28,7 +28,7 @@ import { sendWorkspaceEmail } from "../emailDelivery";
 import { resolveBookingUrl } from "../mergeVars";
 import { sendMessage } from "../lib/unipile";
 import { normalizeSuppressionEmail } from "../unsubscribe";
-import { findSuppression, normaliseAreSuppression, normalizeLinkedinUrl, recordSuppressionTarget, suppressionPersonId } from "./suppression";
+import { describeSuppression, findSuppression, normaliseAreSuppression, normalizeLinkedinUrl, recordSuppressionTarget, suppressionPersonId, type SuppressionTarget } from "./suppression";
 import { resumeAreProspectAfterAutoReply } from "./are/stepHold";
 import { escapeHtml } from "@shared/escapeHtml";
 import { startOfWorkspaceDay } from "./workspaceTimezone";
@@ -469,6 +469,29 @@ async function socialTask(db: any, workspaceId: number, msg: any, ownerUserId: n
   } as never);
 }
 
+/** Who sent this message: the contact or lead it is linked to, and the profile we wrote to. */
+async function socialSender(workspaceId: number, msg: any): Promise<SuppressionTarget> {
+  const who = await recordSuppressionTarget(workspaceId, {
+    relatedType: msg.linkedContactId ? "contact" : msg.linkedLeadId ? "lead" : null,
+    relatedId: msg.linkedContactId ?? msg.linkedLeadId ?? null,
+  });
+  const db = await getDb();
+  if (db && String(msg.provider ?? "").toLowerCase() === "linkedin") {
+    const { socialReplyProfileUrls } = await import("../sequenceEngine");
+    const urls = await socialReplyProfileUrls({ workspaceId, chatId: msg.chatId, senderProviderId: msg.senderProviderId ?? null });
+    if (urls.length) {
+      // The People row with that profile, so the opt-out holds at any address they have.
+      if (!who.personId) {
+        const [p] = await db.select({ id: prospects.id, email: prospects.email }).from(prospects)
+          .where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.linkedinUrl, urls))).limit(1);
+        if (p) { who.personId = p.id; who.email = who.email ?? p.email; }
+      }
+      who.linkedinUrl = who.linkedinUrl ?? urls[0];
+    }
+  }
+  return who;
+}
+
 /**
  * "Stop contacting me", said in a LinkedIn message: the person goes on the
  * do-not-contact list, which every sender on every channel asks. The label
@@ -483,23 +506,7 @@ async function suppressSocialSender(workspaceId: number, msg: any): Promise<bool
   try {
     const db = await getDb();
     if (!db) return false;
-    const who = await recordSuppressionTarget(workspaceId, {
-      relatedType: msg.linkedContactId ? "contact" : msg.linkedLeadId ? "lead" : null,
-      relatedId: msg.linkedContactId ?? msg.linkedLeadId ?? null,
-    });
-    if (String(msg.provider ?? "").toLowerCase() === "linkedin") {
-      const { socialReplyProfileUrls } = await import("../sequenceEngine");
-      const urls = await socialReplyProfileUrls({ workspaceId, chatId: msg.chatId, senderProviderId: msg.senderProviderId ?? null });
-      if (urls.length) {
-        // The People row with that profile, so the opt-out holds at any address they have.
-        if (!who.personId) {
-          const [p] = await db.select({ id: prospects.id, email: prospects.email }).from(prospects)
-            .where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.linkedinUrl, urls))).limit(1);
-          if (p) { who.personId = p.id; who.email = who.email ?? p.email; }
-        }
-        who.linkedinUrl = who.linkedinUrl ?? urls[0];
-      }
-    }
+    const who = await socialSender(workspaceId, msg);
     const profile = normalizeLinkedinUrl(who.linkedinUrl);
     if (!who.email && !profile && !who.personId) return false;
     // LinkedIn's internal member id and nothing else: recorded, but our records
@@ -632,7 +639,10 @@ Classes (pick exactly one):
       // task and no outbound DM.
       let bookingLinkSent = false;
       let bookingLinkHeld = false;
-      if (mode === "auto" && msg.chatId && socialAutopilotMaySend(tier)) {
+      // A failed check counts as no: the rep still has the proposal and the task.
+      const mayReply = mode === "auto" && msg.chatId && socialAutopilotMaySend(tier)
+        && await socialSender(workspaceId, msg).then((who) => mayAutoReply(workspaceId, who)).catch(() => false);
+      if (mayReply) {
         const gate = await socialDmGate(workspaceId, msg.provider, msg.unipileAccountId);
         if (!(await inSendWindow(workspaceId)) || !gate.allowed) {
           // Held for the workspace send window, as the email path is, or for
@@ -692,12 +702,29 @@ Classes (pick exactly one):
   return action;
 }
 
+/**
+ * May an automatic booking link go to this person? Not when they are on either
+ * stop list (app-wide review 2026-12-24): the link answered whatever the reply
+ * was classed as, and a held one could go out days after the person had asked
+ * us to stop. A bounce doesn't count: they have just written to us. The
+ * company's domain doesn't either: this is a conversation, not prospecting.
+ */
+async function mayAutoReply(workspaceId: number, who: SuppressionTarget): Promise<boolean> {
+  const stopped = await findSuppression(workspaceId, who, "any", { domain: false });
+  if (stopped) console.log(`[ReplyClassifier] no booking link sent in workspace ${workspaceId}: their ${describeSuppression(stopped)}`);
+  return !stopped;
+}
+
 /** Email an interested replier the owner's booking link. True when it went. */
 async function sendBookingLinkEmail(
   workspaceId: number,
-  reply: { id: number; userId: number | null; fromEmail: string | null; fromName: string | null; subject: string | null },
+  reply: { id: number; userId: number | null; fromEmail: string | null; fromName: string | null; subject: string | null; contactId?: number | null; leadId?: number | null; prospectId?: number | null },
 ): Promise<boolean> {
   if (!reply.fromEmail) return false;
+  const relatedType = reply.contactId ? "contact" : reply.leadId ? "lead" : reply.prospectId ? "prospect" : null;
+  if (!(await mayAutoReply(workspaceId, await recordSuppressionTarget(workspaceId, {
+    relatedType, relatedId: reply.contactId ?? reply.leadId ?? reply.prospectId ?? null, email: reply.fromEmail,
+  })))) return false;
   const bookingUrl = await resolveBookingUrl(workspaceId, reply.userId ?? null);
   if (!bookingUrl) return false;
   const first = String(reply.fromName || "").trim().split(/\s+/)[0] || "there";
@@ -742,6 +769,10 @@ export const HELD_BOOKING_LINK_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
  * held reply goes at the first tick inside its workspace's window. One
  * attempt, as when it is sent straight away; the pending mark is cleared
  * either way so nothing is sent twice.
+ *
+ * Only while the workspace's reply autopilot is still on Auto (2026-12-24):
+ * a link held on Friday went out on Monday although an admin had turned the
+ * dial to Approve or Off over the weekend. Dropped then, as an old one is.
  */
 export async function sendHeldBookingLinks(nowMs = Date.now()): Promise<{ sent: number; held: number; dropped: number }> {
   const out = { sent: 0, held: 0, dropped: 0 };
@@ -749,16 +780,19 @@ export async function sendHeldBookingLinks(nowMs = Date.now()): Promise<{ sent: 
   if (!db) return out;
   const archived = await archivedWorkspaceIds();
   const staleBefore = nowMs - HELD_BOOKING_LINK_MAX_AGE_MS;
+  const onAuto = new Set((await db.select({ id: workspaceSettings.workspaceId }).from(workspaceSettings)
+    .where(eq(workspaceSettings.conversationAutopilotMode, "auto"))).map((r) => r.id));
 
   const emails = await db.select({
     id: emailReplies.id, workspaceId: emailReplies.workspaceId, userId: emailReplies.userId,
     fromEmail: emailReplies.fromEmail, fromName: emailReplies.fromName, subject: emailReplies.subject,
+    contactId: emailReplies.contactId, leadId: emailReplies.leadId, prospectId: emailReplies.prospectId,
     pendingAt: emailReplies.bookingLinkPendingAt,
   }).from(emailReplies).where(and(isNotNull(emailReplies.bookingLinkPendingAt), genuineReplyScope())).limit(100);
   for (const r of emails) {
     if (archived.has(r.workspaceId)) continue;
     const pendingMs = r.pendingAt ? new Date(r.pendingAt).getTime() : nowMs;
-    if (pendingMs < staleBefore) {
+    if (pendingMs < staleBefore || !onAuto.has(r.workspaceId)) {
       await db.update(emailReplies).set({ bookingLinkPendingAt: null } as never).where(eq(emailReplies.id, r.id));
       out.dropped++;
       continue;
@@ -778,13 +812,14 @@ export async function sendHeldBookingLinks(nowMs = Date.now()): Promise<{ sent: 
     id: unipileMessages.id, workspaceId: unipileMessages.workspaceId, chatId: unipileMessages.chatId,
     senderName: unipileMessages.senderName, unipileAccountId: unipileMessages.unipileAccountId,
     senderProviderId: unipileMessages.senderProviderId,
+    linkedContactId: unipileMessages.linkedContactId, linkedLeadId: unipileMessages.linkedLeadId,
     provider: unipileMessages.provider,
     pendingAt: unipileMessages.bookingLinkPendingAt,
   }).from(unipileMessages).where(isNotNull(unipileMessages.bookingLinkPendingAt)).limit(100);
   for (const m of dms) {
     if (archived.has(m.workspaceId)) continue;
     const pendingMs = m.pendingAt ? new Date(m.pendingAt).getTime() : nowMs;
-    if (pendingMs < staleBefore || !m.chatId) {
+    if (pendingMs < staleBefore || !m.chatId || !onAuto.has(m.workspaceId)) {
       await db.update(unipileMessages).set({ bookingLinkPendingAt: null } as never).where(eq(unipileMessages.id, m.id));
       out.dropped++;
       continue;
@@ -804,7 +839,7 @@ export async function sendHeldBookingLinks(nowMs = Date.now()): Promise<{ sent: 
         .limit(1);
       const owner = await activeOwnerOrNull(m.workspaceId, acct?.userId ?? null);
       const bookingUrl = await resolveBookingUrl(m.workspaceId, owner);
-      if (socialAutopilotMaySend(tier) && bookingUrl) {
+      if (socialAutopilotMaySend(tier) && bookingUrl && (await mayAutoReply(m.workspaceId, await socialSender(m.workspaceId, m)))) {
         const gate = await socialDmGate(m.workspaceId, m.provider, m.unipileAccountId);
         // Held by LinkedIn limits: still pending, tried again on the next run.
         if (!gate.allowed) { out.held++; continue; }

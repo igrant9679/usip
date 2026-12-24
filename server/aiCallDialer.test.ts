@@ -63,6 +63,8 @@ const fakeDb: any = {
 };
 
 vi.mock("./db", () => ({ getDb: async () => fakeDb }));
+const archived = vi.hoisted(() => ({ ids: new Set<number>() }));
+vi.mock("./_core/workspaceArchive", () => ({ isWorkspaceLive: async (ws: number) => !archived.ids.has(ws), archivedWorkspaceIds: async () => archived.ids }));
 // Pause all outbound (email) — the dialer no longer reads it (2026-10-05).
 const paused = { value: false };
 // AI calls' own switch.
@@ -328,6 +330,18 @@ describe("the Plivo webhook", () => {
     state.callRow = { id: 900, status: "completed" };
     const out = await post("/api/voice/plivo/answer", "ws=4&call=900", { CallUUID: "u" });
     expect(out.body).toContain("<Hangup/>");
+  });
+
+  it("hangs up for an archived workspace, inbound or outbound, and records nothing (2026-12-24)", async () => {
+    archived.ids = new Set([4]);
+    try {
+      state.callRow = { id: 900, status: "queued" };
+      state.agents = [{ ...agent, plivoExtraNumbers: ["+12025550111"] }];
+      expect((await post("/api/voice/plivo/answer", "ws=4&call=900", { CallUUID: "u1", Direction: "outbound" }, { nonce: "a1" })).body).toContain("<Hangup/>");
+      expect((await post("/api/voice/plivo/answer", "ws=4", { CallUUID: "u2", To: "12025550111", From: "14155550100", Direction: "inbound" }, { nonce: "a2" })).body).toContain("<Hangup/>");
+      expect(state.inserts).toEqual([]);
+      expect(state.updates).toEqual([]);
+    } finally { archived.ids = new Set(); }
   });
 
   it("hangs up on a call to a number no agent has", async () => {

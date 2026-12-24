@@ -86,7 +86,10 @@ beforeEach(() => {
 describe("who a record is", () => {
   it("reads the profile and person from a contact, a lead and a People row, and keeps the address in hand", async () => {
     expect(await recordSuppressionTarget(WS, { relatedType: "contact", relatedId: 8, email: "new@x.example" })).toEqual({ email: "new@x.example", linkedinUrl: ANN, companyDomain: "acme.example", personId: 301 });
-    expect(await recordSuppressionTarget(WS, { relatedType: "lead", relatedId: 70 })).toEqual({ email: "ann@acme.example", linkedinUrl: ANN });
+    expect(await recordSuppressionTarget(WS, { relatedType: "lead", relatedId: 70 })).toEqual({ email: "ann@acme.example", linkedinUrl: ANN, personId: null });
+    // The link is on the People side (2026-12-24): a lead's person is found through it.
+    rows("prospects")[0].linkedLeadId = 70;
+    expect(await recordSuppressionTarget(WS, { relatedType: "lead", relatedId: 70 })).toMatchObject({ personId: 301 });
     expect(await recordSuppressionTarget(WS, { relatedType: "prospect", relatedId: 301 })).toMatchObject({ linkedinUrl: ANN, personId: 301 });
     expect(await recordSuppressionTarget(4, { relatedType: "contact", relatedId: 8, email: "x@y.example" })).toEqual({ email: "x@y.example" }); // another workspace's record
   });

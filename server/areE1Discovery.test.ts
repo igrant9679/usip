@@ -133,6 +133,52 @@ describe("the same person, queued once (A12)", () => {
   });
 });
 
+describe("a scrape a person runs keeps to the campaign's rules (2026-12-24)", () => {
+  const found = [
+    { firstName: "Dana", lastName: "Reyes", title: "Clerk", company: "Acme", geography: "Austin, Texas", linkedinUrl: "https://www.linkedin.com/in/dana-reyes" },
+    { firstName: "Sam", lastName: "Stone", title: "Recruiter", company: "Acme", geography: "Austin, Texas", linkedinUrl: "https://www.linkedin.com/in/sam-stone" },
+    { firstName: "Bo", lastName: "Ng", title: "Clerk", company: "Acme", geography: "London, England", linkedinUrl: "https://www.linkedin.com/in/bo-ng" },
+  ];
+  const scrape = (list = found) => saveScrapeJobAndQueue(WS, 7, "linkedin_people", "q", list.map((p) => ({ ...p })));
+
+  it("with no rules set, everyone found is queued", async () => {
+    await scrape();
+    expect(queued().map((p) => [p.firstName, p.sequenceStatus])).toEqual([["Dana", "sourcing"], ["Sam", "sourcing"], ["Bo", "sourcing"]]);
+  });
+
+  it("never-target people are left out, and people outside its places are queued as rejected", async () => {
+    rows("are_campaigns")[0].icpOverrides = { targetTitles: ["Clerk"], targetGeographies: ["Texas"], exclude: ["recruiter"], territoryCheck: "reject" };
+    await scrape();
+    expect(queued().map((p) => p.firstName)).toEqual(["Dana", "Bo"]);
+    expect(queued().map((p) => p.sequenceStatus)).toEqual(["sourcing", "skipped"]);
+    // Where the check is set to flag, they are queued as they were.
+    rows("prospect_queue").length = 0;
+    rows("are_campaigns")[0].icpOverrides.territoryCheck = "flag";
+    await scrape();
+    expect(queued().map((p) => p.sequenceStatus)).toEqual(["sourcing", "sourcing"]);
+  });
+
+  it("nor is someone archived in People", async () => {
+    rows("prospects").push({ id: 501, workspaceId: WS, firstName: "Dana", lastName: "Reyes", email: "dana@acme.example", verificationStatus: "rejected" });
+    await scrape([{ ...found[0], email: "dana@acme.example" } as any, { ...found[1], email: "sam@acme.example" } as any]);
+    expect(queued().map((p) => p.firstName)).toEqual(["Sam"]);
+  });
+
+  it("the count it reports is the people queued, not the people found", async () => {
+    const run = () => caller().are.scraper.run({ campaignId: 7, source: "linkedin", query: "clerk" } as any);
+    const dana = { firstName: "Dana", lastName: "Reyes", headline: "Clerk", company: "Acme", linkedinUrl: "https://www.linkedin.com/in/dana-reyes", location: "Richmond" };
+    h.profileHits = [dana];
+    expect(await run()).toMatchObject({ prospectsAdded: 1 });
+    // Found again beside someone new: two found, one queued.
+    h.profileHits = [
+      dana,
+      { firstName: "Lee", lastName: "Park", headline: "Clerk", company: "Acme", linkedinUrl: "https://www.linkedin.com/in/lee-park", location: "Richmond" },
+    ];
+    expect(await run()).toMatchObject({ prospectsAdded: 1 });
+    expect(queued().map((p) => p.firstName)).toEqual(["Dana", "Lee"]);
+  });
+});
+
 describe("a discovery run's reads (A34)", () => {
   it("reads the workspace's queue once for the run, not again when it saves", async () => {
     rows("leads").push({ id: 60, workspaceId: WS, firstName: "Sam", lastName: "Stranger", email: "sam@example.com", title: "County Administrator", company: "Acme", status: "new" });

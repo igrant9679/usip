@@ -24,6 +24,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, sep } from "node:path";
 import { hasActiveEnrollmentForEmail } from "./services/enrollmentDedupe";
+import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 
 const ROOT = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -33,7 +34,7 @@ function fakeDb(rows: unknown[], onWhere?: (v: unknown) => void) {
   const chain: any = {
     select: () => chain,
     from: () => chain,
-    innerJoin: () => chain,
+    leftJoin: () => chain,
     where: (v: unknown) => { onWhere?.(v); return chain; },
     limit: async () => rows,
   };
@@ -63,6 +64,33 @@ describe("hasActiveEnrollmentForEmail", () => {
     // duplicate, so an error must not be read as "already enrolled".
     const db: any = { select: () => { throw new Error("db down"); } };
     expect(await hasActiveEnrollmentForEmail(db, 1, 2, "a@b.com")).toBe(false);
+  });
+});
+
+describe("who counts as already in the sequence (2026-12-24)", () => {
+  const seeded = (status: string, as: "lead" | "contact" | "prospect") => {
+    const db = makeSqlFakeDb({ roles: { 1: "admin" }, wsId: () => 1 });
+    db.rowsOf("leads").push({ id: 70, workspaceId: 1, email: "a@b.example" });
+    db.rowsOf("contacts").push({ id: 8, workspaceId: 1, email: "a@b.example" });
+    db.rowsOf("prospects").push({ id: 301, workspaceId: 1, email: "a@b.example" });
+    db.rowsOf("enrollments").push({ id: 1, workspaceId: 1, sequenceId: 2, status, leadId: as === "lead" ? 70 : null, contactId: as === "contact" ? 8 : null, prospectId: as === "prospect" ? 301 : null });
+    return db;
+  };
+
+  it("someone paused, as a reply pauses them, is not started again from the first email", async () => {
+    expect(await hasActiveEnrollmentForEmail(seeded("paused", "lead"), 1, 2, "A@b.example")).toBe(true);
+    expect(await hasActiveEnrollmentForEmail(seeded("active", "lead"), 1, 2, "a@b.example")).toBe(true);
+  });
+
+  it("whichever record they are enrolled as", async () => {
+    expect(await hasActiveEnrollmentForEmail(seeded("active", "contact"), 1, 2, "a@b.example")).toBe(true);
+    expect(await hasActiveEnrollmentForEmail(seeded("active", "prospect"), 1, 2, "a@b.example")).toBe(true);
+  });
+
+  it("someone who finished or left it may join again, and other sequences and workspaces don't count", async () => {
+    for (const s of ["finished", "exited"]) expect(await hasActiveEnrollmentForEmail(seeded(s, "contact"), 1, 2, "a@b.example")).toBe(false);
+    expect(await hasActiveEnrollmentForEmail(seeded("active", "lead"), 1, 3, "a@b.example")).toBe(false);
+    expect(await hasActiveEnrollmentForEmail(seeded("active", "lead"), 9, 2, "a@b.example")).toBe(false);
   });
 });
 

@@ -43,6 +43,7 @@ import { stripNameCredentials } from "../services/enrichment/personName";
 import { genuineSocialReplyScope } from "../services/replyScope";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { extractLinkedInIdentifier } from "../services/linkedinLookup";
+import { describeSuppression, findSuppression, recordSuppressionTarget } from "../services/suppression";
 import { affectedRowsOf } from "../_core/claim";
 
 /**
@@ -55,6 +56,28 @@ export function linkedInRecipient(input: string): string | null {
   if (!s) return null;
   if (/linkedin\.com/i.test(s) || /^https?:\/\//i.test(s)) return extractLinkedInIdentifier(s);
   return /^[A-Za-z0-9_-]{2,200}$/.test(s) ? s : null;
+}
+
+/**
+ * Refuses a hand-sent invite or first message to someone on either stop list
+ * (app-wide review 2026-12-24): an email by hand to the same person was
+ * refused, and these two asked nothing. By person, address and profile, not
+ * company domain, as the one-off email (O34). A reply in a conversation that
+ * already exists isn't asked: the rep is answering what is on the screen.
+ */
+async function assertNotSuppressedOnLinkedIn(
+  workspaceId: number,
+  who: { contactId?: number; leadId?: number; profile?: string | null },
+): Promise<void> {
+  const target = await recordSuppressionTarget(workspaceId, {
+    relatedType: who.contactId ? "contact" : who.leadId ? "lead" : null,
+    relatedId: who.contactId ?? who.leadId ?? null,
+  });
+  // The profile typed may not be the record's own: both count.
+  for (const linkedinUrl of new Set([who.profile ?? null, target.linkedinUrl ?? null])) {
+    const hit = await findSuppression(workspaceId, { ...target, linkedinUrl }, "linkedin", { domain: false });
+    if (hit) throw new TRPCError({ code: "BAD_REQUEST", message: `Not sent: this person's ${describeSuppression(hit)}.` });
+  }
 }
 
 // ─── Provider metadata ────────────────────────────────────────────────────────
@@ -430,6 +453,12 @@ export const unipileRouter = router({
       if (!input.chatId && !attendeesIds?.length) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Say who the message is to." });
       }
+      if (!input.chatId) {
+        await assertNotSuppressedOnLinkedIn(ctx.workspace.id, {
+          contactId: input.linkedContactId, leadId: input.linkedLeadId,
+          profile: String(account.provider).toUpperCase() === "LINKEDIN" ? attendeesIds?.[0] ?? null : null,
+        });
+      }
 
       // The LinkedIn limit gate (audit 2026-10-20, O11): a person's own DM is
       // still activity on the account the gate protects. Person-initiated, so
@@ -524,6 +553,9 @@ export const unipileRouter = router({
         )
         .limit(1);
       if (!account) throw new TRPCError({ code: "NOT_FOUND" });
+      await assertNotSuppressedOnLinkedIn(ctx.workspace.id, {
+        contactId: input.linkedContactId, leadId: input.linkedLeadId, profile: linkedInRecipient(input.recipientProviderId),
+      });
 
       // The same safety gate every automated invite path obeys (daily and
       // weekly caps, spacing, warmup). A manual click is still LinkedIn

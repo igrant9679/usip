@@ -27,6 +27,7 @@ import { notifications, voiceAgents, voiceCalls } from "../drizzle/schema";
 import { getDb } from "./db";
 import { tryDecryptSecret } from "./_core/crypto";
 import { activeOwnerOrNull, workspaceNotifyUserId } from "./_core/activeMembers";
+import { isWorkspaceLive } from "./_core/workspaceArchive";
 import { answerInboundCall } from "./services/voiceBridge";
 import { matchCallerToRecord } from "./services/voiceCrmLink";
 import { admitInboundCall, hangupXaiCall, workspaceXaiKey } from "./services/voiceGuards";
@@ -126,6 +127,14 @@ export function registerVoiceWebhookRoutes(app: Express): void {
 
       if (!agent) {
         res.status(401).json({ ok: false, error: "no agent verified for this call" });
+        return;
+      }
+
+      // An archived workspace answers nothing: ended in xAI, so the caller is
+      // not left ringing, and no call row, minute or notice for a frozen workspace.
+      if (!(await isWorkspaceLive(agent.workspaceId))) {
+        void workspaceXaiKey(agent.workspaceId).then((key) => hangupXaiCall(key, body.data!.call_id!));
+        res.status(200).json({ ok: true, answered: false });
         return;
       }
 

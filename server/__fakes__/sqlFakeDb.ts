@@ -120,6 +120,8 @@ export function makeSqlFakeDb(opts: {
       for (const p of ands) if (!evalClause(p, ctx, params, pi)) all = false;
       return all;
     }
+    // sql`false`: an OR arm with nothing to look for (crossEngineEnrollment).
+    if (clause === "false") return false;
     // exists(db.select()…) / notExists(…): the subquery is one of this fake's
     // builders, which renders as a single parameter. Its WHERE is read against
     // each of its table's rows beside the outer row (a correlated subquery).

@@ -216,6 +216,21 @@ describe("a campaign's first launch on the UTC default (A31)", () => {
     expect(rows("are_campaigns")).toHaveLength(before + 1);
   });
 
+  it("creating with Launch runs the checks Activate runs (2026-12-24); a draft doesn't", async () => {
+    // LinkedIn is chosen and nobody has connected an account: every step would fail.
+    const input = { name: "No account", channelsEnabled: { email: false, linkedin: true, sms: false, voice: false } };
+    const before = rows("are_campaigns").length;
+    rows("unipile_accounts").length = 0;
+    await expect(caller(ADMIN).are.campaigns.create({ ...input, launch: true } as any)).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: expect.stringMatching(/LinkedIn/) });
+    expect(rows("are_campaigns")).toHaveLength(before);
+    await caller(ADMIN).are.campaigns.create({ ...input, launch: false } as any);
+    expect(rows("are_campaigns")).toHaveLength(before + 1);
+    // With an account connected, the same launch goes ahead.
+    rows("unipile_accounts").push({ id: 90, workspaceId: WS, userId: ADMIN, unipileAccountId: "acc-admin", provider: "LINKEDIN", status: "connected" });
+    await caller(ADMIN).are.campaigns.create({ ...input, name: "With account", launch: true } as any);
+    expect(rows("are_campaigns")).toHaveLength(before + 2);
+  });
+
   it("every launch button hands its error to the question, and retries with confirmTimezone", () => {
     const list = read("client/src/pages/usip/ARECampaigns.tsx");
     const detail = read("client/src/pages/usip/ARECampaignDetail.tsx");

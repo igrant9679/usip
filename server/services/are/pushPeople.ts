@@ -140,9 +140,9 @@ export async function pushPeopleIntoCampaign(
       continue;
     }
     // The ONE suppression check, at the door into a campaign (A8).
-    const suppression = await findSuppression(workspaceId, { email: p.email, linkedinUrl: p.linkedinUrl, companyDomain: p.companyDomain, personId: p.id }, "any");
+    const suppression = await findSuppression(workspaceId, { email: p.email, linkedinUrl: p.linkedinUrl, companyDomain: p.companyDomain, personId: p.id }, "any", { archived: true });
     if (suppression) {
-      skipped.push({ prospectId: p.id, reason: `Suppressed — ${describeSuppression(suppression)}` });
+      skipped.push({ prospectId: p.id, reason: suppression.list === "people" ? "Archived in People" : `Suppressed — ${describeSuppression(suppression)}` });
       continue;
     }
 

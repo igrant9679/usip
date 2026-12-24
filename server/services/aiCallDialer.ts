@@ -31,6 +31,7 @@ import { admitInboundCall } from "./voiceGuards";
 import { agentNumbers, clampVoiceLimits, DEFAULT_VOICE_LIMITS, MAX_CALLS_PER_NUMBER_PER_DAY, pickFromNumber } from "@shared/voiceCapacity";
 import { PlivoError, placeCall, plivoCreds, plivoUrls } from "./plivo";
 import { affectedRowsOf } from "../_core/claim";
+import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 
 /** New calls started per workspace per run (runs every minute), unless an admin changed it. */
 export const MAX_DIALS_PER_MINUTE_PER_WORKSPACE = DEFAULT_VOICE_LIMITS.dialsPerMinute;
@@ -59,7 +60,9 @@ export async function runAiCallDialer(nowMs = Date.now()): Promise<{ dialed: num
   if (!db) return { dialed: 0 };
   const wsRows = await db.selectDistinct({ workspaceId: voiceCallRequests.workspaceId }).from(voiceCallRequests).where(eq(voiceCallRequests.status, "approved"));
   let dialed = 0;
+  const archivedWs = await archivedWorkspaceIds();
   for (const { workspaceId } of wsRows) {
+    if (archivedWs.has(workspaceId)) continue; // archived workspaces are frozen
     try {
       dialed += await dialWorkspace(db, workspaceId, nowMs);
     } catch (e) {

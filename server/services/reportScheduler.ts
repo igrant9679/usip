@@ -19,6 +19,7 @@ import { sendSystemEmail } from "../emailDelivery";
 import { runSpec, type ReportSpec } from "../routers/reports";
 import { escapeHtml } from "@shared/escapeHtml";
 import { localDateOf, safeTimezone, zonedDayKey, zonedDowHour } from "@shared/availability";
+import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { getWorkspaceTimezone } from "./workspaceTimezone";
 
 const esc = escapeHtml; // one escaper — @shared/escapeHtml
@@ -267,7 +268,9 @@ export async function runReportScheduler(): Promise<void> {
   if (!db) return;
   const now = new Date();
   const scheduled = await db.select().from(savedReports).where(ne(savedReports.scheduleFreq, "none"));
+  const archivedWs = await archivedWorkspaceIds();
   for (const r of scheduled) {
+    if (archivedWs.has(r.workspaceId)) continue; // archived workspaces are frozen
     try {
       // Due-ness is decided in the OWNING workspace's zone, not the container's.
       // getWorkspaceTimezone memoises for 60s, so this costs one read per

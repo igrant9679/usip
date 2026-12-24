@@ -24,7 +24,7 @@ import type { TrpcContext } from "./_core/context";
 
 const h = vi.hoisted(() => {
   if (!process.env.ENCRYPTION_KEY && !process.env.JWT_SECRET) process.env.ENCRYPTION_KEY = "b".repeat(64);
-  return { db: null as any };
+  return { db: null as any, doNotContact: [] as number[] };
 });
 vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: async () => h.db, checkPermission: async () => {} }));
 vi.mock("./audit", async (a) => ({ ...(await a<typeof import("./audit")>()), recordAudit: async () => {} }));
@@ -32,6 +32,15 @@ vi.mock("./services/crossEngineEnrollment", async (a) => ({
   ...(await a<typeof import("./services/crossEngineEnrollment")>()),
   // Person 6 is being worked by a campaign.
   activeCampaignsForProspects: async (_ws: number, ids: number[]) => new Map(ids.filter((id) => id === 6).map((id) => [id, [1]])),
+}));
+
+vi.mock("./services/doNotContactCompanies", async (a) => ({
+  ...(await a<typeof import("./services/doNotContactCompanies")>()),
+  // Research says not to contact these people's company now.
+  doNotContactCompaniesFor: async (_ws: number, ids: any) => {
+    const hit = (ids.prospectIds ?? []).filter((id: number) => h.doNotContact.includes(id));
+    return { companies: hit.length ? [{ name: "Acme" }] : [], flagged: { contactIds: [], leadIds: [], prospectIds: hit } };
+  },
 }));
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
@@ -62,6 +71,7 @@ const person = (id: number, o: Record<string, unknown> = {}) => rows("prospects"
 const vp = { id: "r1", field: "title", operator: "contains", value: "vp" };
 
 beforeEach(() => {
+  h.doNotContact = [];
   h.db = makeSqlFakeDb({ roles: { [WS]: "admin" }, wsId: () => WS });
   _clearWorkspaceTimezoneCache();
   invalidateSendWindowCache();
@@ -206,6 +216,16 @@ describe("auto-enrol on People, with a dry run first (P21, F42)", () => {
     // A rep can still put them back by hand.
     const back = await caller().sequences.bulkEnroll({ sequenceId: 3, prospectIds: [2] } as any);
     expect(back).toMatchObject({ enrolled: 1 });
+  });
+
+  it("a do-not-contact company's people are left out of the dry run and the hourly run alike (2026-12-24)", async () => {
+    h.doNotContact = [2];
+    row("segment_sequence_rules", 1).enabled = true;
+    const p = await caller().segmentRules.preview({ segmentId: 5, sequenceId: 3 });
+    expect(p).toMatchObject({ matched: 7, wouldEnrol: 2, blocked: { setAside: 1 } });
+    expect(dryRunLine(p as any)).toContain("4 blocked");
+    expect(await runSegmentEnrollmentForWorkspace(WS)).toMatchObject({ enrolled: 2, peopleSkipped: 5 });
+    expect(rows("enrollments").map((e) => e.prospectId).sort()).toEqual([1, 3, 5]);
   });
 
   it("the same on a segment still on contacts, in the count and in the run", async () => {

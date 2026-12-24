@@ -437,7 +437,9 @@ export async function saveScrapeJobAndQueue(
      * The caller already filtered these rows against the workspace's whole
      * queue and claimed them within its own run (runDiscovery does, once per
      * run). Reading the whole queue again for every source it saves was the
-     * engine's N+1 (audit 2026-10-20, A34). Every other caller leaves it unset.
+     * engine's N+1 (audit 2026-10-20, A34). Every other caller leaves it unset,
+     * and is screened by the campaign's own rules here (services/are/campaignScreens),
+     * which runDiscovery has applied already.
      */
     identityChecked?: boolean;
   } = {},
@@ -471,6 +473,8 @@ export async function saveScrapeJobAndQueue(
     if (dropped > 0) {
       console.log(`[scraper] ws=${workspaceId} campaign=${campaignId}: ${dropped} prospect(s) dropped — identity already claimed in this workspace's queue`);
     }
+    const { screenForCampaign } = await import("../../services/are/campaignScreens");
+    prospects = await screenForCampaign(db, workspaceId, campaignId, prospects);
   }
 
   // A queue row with NO name, NO LinkedIn and NO email is not a prospect —
@@ -610,11 +614,12 @@ export async function saveScrapeJobAndQueue(
      * The ONE suppression check, at DISCOVERY (audit 2026-10-20, A8): someone
      * on either list — by address, LinkedIn profile or company domain — never
      * enters the queue, so no enrichment, scoring or review is spent on them.
-     * A bounce alone does not keep them out; it stops their email steps.
+     * A bounce alone does not keep them out; it stops their email steps. Nor
+     * does someone archived in People enter it (2026-12-24).
      */
     const rows: typeof candidates = [];
     for (const r of candidates) {
-      if (!(await findSuppression(workspaceId, { email: r.email, linkedinUrl: r.linkedinUrl, companyDomain: r.companyDomain }, "any"))) rows.push(r);
+      if (!(await findSuppression(workspaceId, { email: r.email, linkedinUrl: r.linkedinUrl, companyDomain: r.companyDomain }, "any", { archived: true }))) rows.push(r);
     }
     if (rows.length < candidates.length) {
       console.log(`[saveScrapeJobAndQueue] ${candidates.length - rows.length} suppressed candidate(s) not queued (campaign ${campaignId})`);
@@ -829,8 +834,9 @@ export const scraperRouter = router({
         const got = scraped[i];
         if (got.status !== "fulfilled") continue;
         try {
-          await saveScrapeJobAndQueue(ctx.workspace.id, input.campaignId, jobs[i].sourceType, jobs[i].query, got.value);
-          results[jobs[i].key] = got.value.length;
+          // The people queued, not the people found: duplicates, stop lists and
+          // the campaign's own rules keep some of them out.
+          results[jobs[i].key] = (await saveScrapeJobAndQueue(ctx.workspace.id, input.campaignId, jobs[i].sourceType, jobs[i].query, got.value)).length;
         } catch (e) {
           console.error(`[runFullScrape] saving ${jobs[i].sourceType} failed:`, (e as Error)?.message ?? e);
         }
@@ -852,20 +858,21 @@ export const scraperRouter = router({
     .mutation(async ({ ctx, input }) => {
       await assertCampaignHere(ctx.workspace.id, input.campaignId);
       let prospects: any[] = [];
+      let queued: unknown[] = [];
       const { campaignId, source, query } = input;
       if (source === "google_business") {
         prospects = await scrapeGoogleBusiness(ctx.workspace.id, campaignId, query, "");
-        await saveScrapeJobAndQueue(ctx.workspace.id, campaignId, "google_business", query, prospects);
+        queued = await saveScrapeJobAndQueue(ctx.workspace.id, campaignId, "google_business", query, prospects);
       } else if (source === "linkedin") {
         prospects = await realLinkedInSearch(ctx, query, input.limit);
-        await saveScrapeJobAndQueue(ctx.workspace.id, campaignId, "linkedin_people", query, prospects);
+        queued = await saveScrapeJobAndQueue(ctx.workspace.id, campaignId, "linkedin_people", query, prospects);
       } else if (source === "news") {
         prospects = await scrapeNews(ctx.workspace.id, campaignId, query, "");
-        await saveScrapeJobAndQueue(ctx.workspace.id, campaignId, "news", query, prospects);
+        queued = await saveScrapeJobAndQueue(ctx.workspace.id, campaignId, "news", query, prospects);
       } else {
         prospects = await scrapeWeb(ctx.workspace.id, campaignId, query, "");
-        await saveScrapeJobAndQueue(ctx.workspace.id, campaignId, "web_scrape", query, prospects);
+        queued = await saveScrapeJobAndQueue(ctx.workspace.id, campaignId, "web_scrape", query, prospects);
       }
-      return { source, prospectsAdded: prospects.length };
+      return { source, prospectsAdded: queued.length };
     }),
 });

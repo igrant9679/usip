@@ -22,7 +22,7 @@ export type RulePreview = {
   sequenceStatus: string | null;
   subject?: "people" | "contacts";
   exact?: boolean;
-  blocked?: { invalidEmail: number; inCampaign: number; suppressed: number };
+  blocked?: { invalidEmail: number; inCampaign: number; suppressed: number; setAside?: number };
   sample?: Array<{ id: number; name: string }>;
 };
 
@@ -32,7 +32,7 @@ const whoWord = (p: RulePreview, n: number) => p.subject === "people"
   : `${n.toLocaleString()} contact${n === 1 ? "" : "s"}`;
 const everyoneWord = (p: RulePreview) => (p.subject === "people" ? "every person in People" : "every contact in this workspace");
 const isEveryone = (p: RulePreview) => p.matched > 0 && p.matched >= p.contactsInWorkspace;
-const blockedTotal = (p: RulePreview) => (p.blocked ? p.blocked.invalidEmail + p.blocked.inCampaign + p.blocked.suppressed : 0);
+const blockedTotal = (p: RulePreview) => (p.blocked ? p.blocked.invalidEmail + p.blocked.inCampaign + p.blocked.suppressed + (p.blocked.setAside ?? 0) : 0);
 
 /** "3 blocked: 1 with no usable address, 2 in a campaign", or "". */
 export function blockedLine(p: RulePreview): string {
@@ -43,6 +43,7 @@ export function blockedLine(p: RulePreview): string {
     b.invalidEmail ? `${b.invalidEmail} with no usable address` : null,
     b.inCampaign ? `${b.inCampaign} in a campaign` : null,
     b.suppressed ? `${b.suppressed} suppressed` : null,
+    b.setAside ? `${b.setAside} archived or left their company` : null,
   ].filter(Boolean);
   return `${total.toLocaleString()} blocked: ${parts.join(", ")}`;
 }

@@ -108,6 +108,13 @@ describe("every per-workspace engine skips archived workspaces", () => {
     "server/seedTours.ts",
   ]);
 
+  const TABLE_WIDE_JOBS = [
+    "server/services/aiCallDialer.ts",
+    "server/services/proposalExpiryReminder.ts",
+    "server/services/reportScheduler.ts",
+    "server/services/warmupEngine.ts",
+  ];
+
   const engineFiles = () => {
     const out = execFileSync("git", [
       "grep", "-l", "-E", "export async function [A-Za-z]+AllWorkspaces\\(", "--", "server",
@@ -115,6 +122,10 @@ describe("every per-workspace engine skips archived workspaces", () => {
     // The two engines whose names predate the *AllWorkspaces convention but
     // which send more than everything else combined.
     out.push("server/areEngine.ts", "server/sequenceEngine.ts");
+    // And the jobs that read their own table across every workspace, which the
+    // name never matched: each went on calling, emailing or warming up for an
+    // archived one (2026-12-24). A new one is caught by the sweep below.
+    out.push(...TABLE_WIDE_JOBS);
     return [...new Set(out)];
   };
 
@@ -128,6 +139,32 @@ describe("every per-workspace engine skips archived workspaces", () => {
       expect(src.includes("archivedWorkspaceIds"), `${f} does not consult _core/workspaceArchive — an archived workspace would keep working there`).toBe(true);
       expect(/archivedWs\.has\(/.test(src), `${f} fetches the archived set but never skips on it`).toBe(true);
     }
+  });
+});
+
+describe("what reaches an archived workspace from outside (2026-12-24)", () => {
+  const src = (f: string) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
+
+  it("each table-wide job skips inside its loop, before it does anything for the row", () => {
+    const loops: Array<[string, string, string]> = [
+      ["server/services/aiCallDialer.ts", "for (const { workspaceId } of wsRows) {", "await dialWorkspace("],
+      ["server/services/proposalExpiryReminder.ts", "for (const p of due) {", "p.clientEmail"],
+      ["server/services/reportScheduler.ts", "for (const r of scheduled) {", "await emailSavedReport("],
+    ];
+    for (const [file, loop, work] of loops) {
+      const body = src(file).split(loop)[1];
+      expect(body, file).toBeDefined();
+      expect(body.indexOf("archivedWs.has("), file).toBeGreaterThan(-1);
+      expect(body.indexOf("archivedWs.has("), file).toBeLessThan(body.indexOf(work));
+    }
+    expect(src("server/services/warmupEngine.ts")).toContain(".filter((a) => !archivedWs.has(a.workspaceId));");
+  });
+
+  it("the phone lines ask before they answer, record or ring anyone", () => {
+    const plivo = src("server/plivoWebhook.ts");
+    const answer = plivo.slice(plivo.indexOf('app.post("/api/voice/plivo/answer"'), plivo.indexOf('app.post("/api/voice/plivo/hangup"'));
+    expect(answer).toContain("if (!(await isWorkspaceLive(ws))) { sendXml(res, hangupXml()); return; }");
+    expect(answer.indexOf("isWorkspaceLive(ws)")).toBeLessThan(answer.indexOf("req.query.call"));
   });
 });
 

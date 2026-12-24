@@ -855,8 +855,8 @@ export const proposalsRouter = router({
 
   /**
    * Send the proposal portal link to the client via email.
-   * Ensures a share token exists (generates one if not), marks status as "sent",
-   * and sends a branded email to clientEmail.
+   * Ensures a share token exists (generates one if not), sends a branded email
+   * to clientEmail and, once that has gone, marks the proposal "sent".
    */
   sendToClient: repProcedure
     .input(
@@ -928,6 +928,7 @@ export const proposalsRouter = router({
       // ── Send email via team member's connected sending account (Unipile/SMTP) ──
       // Falls back to workspace SMTP config if no connected account is found.
       let emailOk = false;
+      let failure = "";
       let senderEmail = "";
       const emailSubject = `${senderName} has shared a proposal with you: ${proposal.title}`;
       try {
@@ -961,15 +962,21 @@ export const proposalsRouter = router({
             logLabel: `Proposal #${proposal.id}`,
           });
           emailOk = result.ok;
+          if (!result.ok) failure = result.reason ?? "";
         }
-      } catch (_e) {
-        // Non-fatal: mark as sent regardless
+      } catch (e) {
+        failure = (e as Error)?.message ?? String(e);
+        console.error(`[proposals.sendToClient] proposal ${proposal.id}: the email did not go:`, failure);
       }
 
       // A send moves a draft or a revision to Sent — nothing else (audit
       // 2026-10-20, R27): a resend set an ACCEPTED proposal back to Sent, even
-      // when the email never went. sentAt records an actual delivery.
-      if (proposal.status === "draft" || proposal.status === "revision_requested") {
+      // when the email never went. sentAt records an actual delivery — and so
+      // does "Sent" (2026-12-24): a draft whose email failed was marked Sent,
+      // so the follow-ups and the expiry reminder went to a client who had
+      // never been given the proposal. Someone who shares the link by hand
+      // sets the status to Sent themselves.
+      if (emailOk && (proposal.status === "draft" || proposal.status === "revision_requested")) {
         await db
           .update(proposals)
           .set({ status: "sent", sentAt: new Date() })
@@ -983,16 +990,16 @@ export const proposalsRouter = router({
 
       const deliveryNote = emailOk
         ? `Email sent to ${proposal.clientEmail}${senderEmail ? ` from ${senderEmail}` : ""}`
-        : "Proposal marked as sent. Connect an email account in My Mailbox or configure SMTP in Settings → Email Delivery.";
+        : `The email to ${proposal.clientEmail} did not go${failure ? ` (${failure.slice(0, 200)})` : ""}, so the proposal's status hasn't changed. Check the mailbox in My Mailbox or Settings → Email Delivery and send again, or copy the link, share it yourself and set the status to Sent.`;
       await logProposalActivity(db, {
         workspaceId: ctx.workspace.id,
         proposalId: input.id,
         actorUserId: ctx.user.id,
         actorName: ctx.user.name ?? undefined,
-        subject: `Proposal sent to ${proposal.clientEmail}`,
+        subject: emailOk ? `Proposal sent to ${proposal.clientEmail}` : `Proposal email to ${proposal.clientEmail} did not go`,
         body: emailOk
           ? `Email delivered${senderEmail ? ` from ${senderEmail}` : ""}.`
-          : "Proposal marked as sent. Email delivery pending SMTP/account configuration.",
+          : failure ? failure.slice(0, 500) : "The email was not accepted for delivery.",
       });
       return { ok: true, emailSent: emailOk, shareUrl, deliveryNote, senderEmail };
     }),

@@ -22,6 +22,9 @@ vi.mock("ws", async () => {
   return { default: FakeWS };
 });
 
+const from = vi.hoisted(() => ({ value: "+14155550100" as string | null }));
+const suppressNumber = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("./routers/aiCalls", () => ({ suppressNumber }));
 const fakeDb: any = {
   select: () => ({
     from: (table: any) => {
@@ -29,7 +32,7 @@ const fakeDb: any = {
       const rows = () =>
         name === "voice_agents" ? [{ id: 1, workspaceId: 5, name: "Line", voice: "eve", instructions: null, languageHint: null, ownerUserId: null }]
         : name === "workspace_settings" ? [{ enc: "xai-key", model: null }]
-        : name === "voice_calls" ? [{ startedAt: new Date() }]
+        : name === "voice_calls" ? [{ startedAt: new Date(), fromNumber: from.value }]
         : [];
       const q: any = { where: () => q, limit: () => Promise.resolve(rows()), then: (r: any, j: any) => Promise.resolve(rows()).then(r, j) };
       return q;
@@ -67,6 +70,8 @@ beforeEach(() => {
   sockets.length = 0;
   has.value = true;
   person.value = null;
+  from.value = "+14155550100";
+  suppressNumber.mockClear();
   buildPersonHistory.mockClear();
   searchKnowledge.mockClear();
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
@@ -77,7 +82,7 @@ describe("the xAI SIP bridge and the knowledge base", () => {
   it("offers the search tool and says when to use it, keeping its own script and brand block", async () => {
     const ws = await connect();
     const update = ws.sent.find((m: any) => m.type === "session.update");
-    expect(update.session.tools).toEqual([expect.objectContaining({ type: "function", name: "search_knowledge" })]);
+    expect(update.session.tools.map((t: any) => t.name)).toEqual(["search_knowledge", "mark_do_not_call"]);
     expect(update.session.instructions).toContain("BRAND BLOCK");
     expect(update.session.instructions).toContain("call search_knowledge with the question");
     expect(update.session.instructions.indexOf("BRAND BLOCK")).toBeLessThan(update.session.instructions.indexOf("search_knowledge"));
@@ -107,13 +112,36 @@ describe("the xAI SIP bridge and the knowledge base", () => {
     ws.emit("close");
   });
 
-  it("without documents, the session is as it was", async () => {
+  it("without documents, only the do-not-call tool is offered", async () => {
     has.value = false;
     const ws = await connect();
     const update = ws.sent.find((m: any) => m.type === "session.update");
-    expect(update.session.tools).toBeUndefined();
+    expect(update.session.tools.map((t: any) => t.name)).toEqual(["mark_do_not_call"]);
     expect(update.session.instructions).not.toContain("search_knowledge");
     ws.emit("close");
+  });
+});
+
+describe("a caller who asks not to be called again (2026-12-24)", () => {
+  const ask = async () => {
+    const ws = await connect();
+    expect(ws.sent.find((m: any) => m.type === "session.update").session.instructions).toContain("call mark_do_not_call");
+    await emit(ws, { type: "response.function_call_arguments.done", name: "mark_do_not_call", call_id: "c2", arguments: "{}" });
+    const out = JSON.parse(ws.sent.find((m: any) => m.type === "conversation.item.create").item.output);
+    ws.emit("close");
+    return out;
+  };
+
+  it("their number goes on the do-not-call list, with the person it matched", async () => {
+    person.value = 9;
+    expect(await ask()).toEqual({ ok: true });
+    expect(suppressNumber).toHaveBeenCalledWith(5, "+14155550100", "asked_on_call", 9, null);
+  });
+
+  it("with the number hidden, the agent is told it could not, not that it did", async () => {
+    from.value = null;
+    expect((await ask()).ok).toBe(false);
+    expect(suppressNumber).not.toHaveBeenCalled();
   });
 });
 

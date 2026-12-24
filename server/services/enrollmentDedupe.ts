@@ -25,12 +25,18 @@
  * on CSV import). Sending a stranger the same sequence twice is the harm worth
  * preventing, and it is preventable without touching lead identity.
  */
-import { and, eq, isNotNull } from "drizzle-orm";
-import { enrollments, leads } from "../../drizzle/schema";
+import { and, eq, inArray, or } from "drizzle-orm";
+import { contacts, enrollments, leads, prospects } from "../../drizzle/schema";
+import { ACTIVE_ENROLLMENT_STATUSES } from "./crossEngineEnrollment";
 
 /**
- * True if someone with this email already has an ACTIVE enrollment in this
- * sequence. Scoped to the workspace.
+ * True if someone with this email is already in this sequence, as a lead, a
+ * contact or a person in People. Scoped to the workspace.
+ *
+ * PAUSED counts as in it (app-wide review 2026-12-24): a reply pauses the
+ * sequence, and asking for "active" alone meant that someone who replied and
+ * then filled in the form again was started over from the first email. So does
+ * an enrolment made from the contact or the People row: this looked at leads only.
  *
  * Fails OPEN (returns false) on a missing email or a database error: a submitted
  * form that silently enrolls nobody is worse than a rare duplicate, and an empty
@@ -48,14 +54,15 @@ export async function hasActiveEnrollmentForEmail(
     const rows = await db
       .select({ id: enrollments.id })
       .from(enrollments)
-      .innerJoin(leads, eq(enrollments.leadId, leads.id))
+      .leftJoin(leads, eq(enrollments.leadId, leads.id))
+      .leftJoin(contacts, eq(enrollments.contactId, contacts.id))
+      .leftJoin(prospects, eq(enrollments.prospectId, prospects.id))
       .where(
         and(
           eq(enrollments.workspaceId, workspaceId),
           eq(enrollments.sequenceId, sequenceId),
-          eq(enrollments.status, "active"),
-          isNotNull(enrollments.leadId),
-          eq(leads.email, addr),
+          inArray(enrollments.status, [...ACTIVE_ENROLLMENT_STATUSES]),
+          or(eq(leads.email, addr), eq(contacts.email, addr), eq(prospects.email, addr)),
         ),
       )
       .limit(1);

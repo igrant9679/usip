@@ -47,6 +47,7 @@ vi.mock("./_core/llm", async (a) => ({ ...(await a<typeof import("./_core/llm")>
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { handleNewRelation } from "./services/socialAutopilot";
+import { invalidateArchivedWorkspaceCache } from "./_core/workspaceArchive";
 import { dispatchLinkedInStep } from "./services/are/linkedinStep";
 import { runDiscovery, __resetEngineLogRepeatsForTests } from "./areEngine";
 
@@ -69,6 +70,16 @@ describe("an accepted connection request (A6)", () => {
     rows("workspace_settings").push({ workspaceId: WS, socialAutopilotMode: "off", socialAutopilotDailyCap: 50 });
   });
   const prospect = { id: 9, workspaceId: WS, campaignId: 7, firstName: "Dana", lastName: "Reyes", email: null, linkedinUrl: "https://www.linkedin.com/in/dana-reyes" } as any;
+
+  it("does nothing for an archived workspace (2026-12-24)", async () => {
+    rows("workspace_settings")[0].socialAutopilotMode = "auto";
+    rows("workspaces").push({ id: WS, name: "LSI", slug: "lsi", ownerUserId: 20, archivedAt: new Date(), plan: "trial" });
+    invalidateArchivedWorkspaceCache();
+    try {
+      expect(await handleNewRelation({ account_id: "acct-1", user_provider_id: "ACoAAB-dana", user_public_identifier: "dana-reyes", user_full_name: "Dana Reyes" } as any)).toBe("archived");
+      expect(rows("tasks")).toEqual([]);
+    } finally { invalidateArchivedWorkspaceCache(); }
+  });
 
   it("the engine's own invite is stored under the slug and found by it when they accept", async () => {
     const first = await dispatchLinkedInStep({ workspaceId: WS, campaignId: 7, campaignOwnerUserId: 20, prospect, body: "Hi Dana, a quick note.", stepIndex: 0 });

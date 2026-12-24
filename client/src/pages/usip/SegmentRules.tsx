@@ -18,7 +18,7 @@ import { invalidateListReads } from "@/lib/entityCache";
 
 type RunSummary = {
   matched?: number; enrolled?: number; refused?: string;
-  skipped?: { alreadyEnrolled?: number; invalidEmail?: number; inCampaign?: number; suppressed?: number };
+  skipped?: { alreadyEnrolled?: number; invalidEmail?: number; inCampaign?: number; suppressed?: number; setAside?: number };
 };
 
 /** "Matched 12 · enrolled 8 · skipped 2 already enrolled, 1 suppressed", or why it refused. */
@@ -30,6 +30,7 @@ function describeRun(r: RunSummary): string {
     skipped.invalidEmail ? `${skipped.invalidEmail} invalid email` : null,
     skipped.inCampaign ? `${skipped.inCampaign} in a campaign` : null,
     skipped.suppressed ? `${skipped.suppressed} suppressed` : null,
+    skipped.setAside ? `${skipped.setAside} archived or left their company` : null,
   ].filter(Boolean);
   return `Matched ${r.matched ?? 0} · enrolled ${r.enrolled ?? 0}${parts.length ? ` · skipped ${parts.join(", ")}` : ""}`;
 }
