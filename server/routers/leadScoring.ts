@@ -43,7 +43,7 @@ import { router } from "../_core/trpc";
 import { adminWsProcedure, repProcedure, workspaceProcedure } from "../_core/workspace";
 import { activeMemberIds } from "../_core/activeMembers";
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
-import { notifyIfEnabled } from "../services/policyNotify";
+import { notifyIfEnabled, notifyLeadRouted } from "../services/policyNotify";
 import { isOutboundPaused } from "../services/outboundPause";
 import { gradeForTier } from "@shared/leadTier";
 import { componentMaxes, tierThresholdProblem } from "@shared/leadScoreModel";
@@ -957,6 +957,13 @@ export const leadRoutingRouter = router({
     if (owner != null) {
       await db.update(leads).set({ ownerUserId: owner }).where(and(eq(leads.id, lead.id), eq(leads.workspaceId, ctx.workspace.id)));
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "lead", entityId: lead.id, after: { ownerUserId: owner, routed: true } });
+      if (owner !== lead.ownerUserId && owner !== ctx.user.id) {
+        await notifyLeadRouted({
+          workspaceId: ctx.workspace.id, ownerUserId: owner, leadId: lead.id,
+          name: `${lead.firstName} ${lead.lastName}`, company: lead.company,
+          source: lead.source ?? "manual", how: "was matched by one of your workspace's routing rules",
+        });
+      }
     }
     return { ownerUserId: owner };
   }),

@@ -176,6 +176,21 @@ export async function stageResolver(db: Db, workspaceId: number): Promise<StageR
   };
 }
 
+/**
+ * Where a deal the app creates starts: the default pipeline's first open
+ * stage, by flags. Null when it has none. A stage key written by hand
+ * ("discovery") is on no column of a board whose stages were renamed.
+ */
+export async function openingStageFor(
+  db: Db,
+  workspaceId: number,
+): Promise<{ pipelineId: number | null; key: string; meta: ReturnType<StageResolver["resolve"]> } | null> {
+  const stages = await stageResolver(db, workspaceId);
+  const pipelineId = await defaultPipelineId(db, workspaceId);
+  const key = stages.allowedKeys(pipelineId).find((k) => { const m = stages.resolve(pipelineId, k); return !m.isWon && !m.isLost; });
+  return key ? { pipelineId, key, meta: stages.resolve(pipelineId, key) } : null;
+}
+
 async function canonicalKey(
   db: Db,
   workspaceId: number,

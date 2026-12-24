@@ -6,7 +6,7 @@
  * condition object that merely looks right. It understands only what the
  * routers under test write: ANDs (and one level of OR) of =, <>, <, >, <=, >=,
  * IS NULL, IN and NOT IN, exists()/notExists() around one of its own selects, LIKE and NOT LIKE ('%' wildcards, case-insensitive), column-to-column equality in (inner and left) joins, ORDER BY a column,
- * LIMIT, GROUP BY with count(*), count(col), count(distinct col), SUM(col) or AVG(col), a counted `sum(case when col = 'x' then 1 else 0 end)` (also <> and IN), `col + n`, `col + ?` or `COALESCE(col, NOW() | ?)` in an UPDATE or an
+ * LIMIT, GROUP BY with count(*), count(col), count(distinct col), SUM(col), AVG(col) or MAX(col), a counted `sum(case when col = 'x' then 1 else 0 end)` (also <> and IN), `col + n`, `col + ?` or `COALESCE(col, NOW() | ?)` in an UPDATE or an
  * insert's onDuplicateKeyUpdate against the table's unique indexes, `lower(col) = ?` and `<> ?`, `DATE(col) = ?`, and
  * db.transaction(fn) — which rolls every table back if fn throws; and the few
  * JSON questions the engine asks of a written sequence, with NOT (…) around
@@ -293,7 +293,7 @@ export function makeSqlFakeDb(opts: {
       // An aggregate over rows: SUM(col) adds the column; a counted CASE on one
       // column against literals (`= 'x'`, `<> 'x'`, `in ('x','y')`) counts the
       // rows it matches; anything else counts every row.
-      const aggregate = (qs: Row[], v: unknown): number => {
+      const aggregate = (qs: Row[], v: unknown): unknown => {
         const text = render(v as SQL).sql;
         const c = text.match(/^sum\(case when (`\w+`\.`\w+`) (=|<>|in) (\('[^)]*'\)|'[^']*') then 1 else 0 end\)$/i);
         if (c) {
@@ -317,6 +317,9 @@ export function makeSqlFakeDb(opts: {
           const vals = qs.map((q) => lookup(q, av[1])).filter((v) => v != null).map(Number);
           return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
         }
+        // MAX(col): the largest value there is, or NULL.
+        const mx = text.match(/^max\((`\w+`\.`\w+`)\)$/i);
+        if (mx) return qs.map((q) => lookup(q, mx[1])).filter((v) => v != null).reduce((a: any, b: any) => (a == null || cmp(b, a) > 0 ? b : a), null);
         const s = text.match(/sum\((`\w+`\.`\w+`)\)/i);
         return s ? qs.reduce((a, q) => a + Number(lookup(q, s[1]) ?? 0), 0) : qs.length;
       };

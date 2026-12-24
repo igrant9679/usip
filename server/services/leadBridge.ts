@@ -20,6 +20,7 @@ import { getDb } from "../db";
 import { accounts, leads, prospects } from "../../drizzle/schema";
 import { businessDomainFromEmail, normalizedAccountFields } from "./company/normalize";
 import { routeNewCompany } from "./companyRouting";
+import { attachableAccount } from "./crmMatching";
 
 /** ONE free-mail vocabulary (roadmap P5.2): this file kept a private copy
  *  of the consumer-domain list — now delegated to the shared definition in
@@ -52,12 +53,12 @@ export async function bridgeLeadToRecords(workspaceId: number, leadId: number): 
     let account: { id: number } | undefined;
     if (domain) {
       [account] = await db.select({ id: accounts.id }).from(accounts)
-        .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.domain, domain)));
+        .where(and(attachableAccount(workspaceId), eq(accounts.domain, domain)));
     }
     if (!account && company) {
       // exact case-insensitive name match (MySQL _ci collation makes eq case-insensitive)
       [account] = await db.select({ id: accounts.id }).from(accounts)
-        .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.name, company)));
+        .where(and(attachableAccount(workspaceId), eq(accounts.name, company)));
     }
     if (!account && (company || domain)) {
       const r = await db.insert(accounts).values({

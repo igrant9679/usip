@@ -1,7 +1,9 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import crypto from "node:crypto";
-import { scimEvents, scimProviders, users, workspaceMembers, workspaces } from "../drizzle/schema";
+import { notifications, scimEvents, scimProviders, users, workspaceMembers, workspaces } from "../drizzle/schema";
+import { describeOwnedWork, totalOwnedWork } from "@shared/ownedWork";
+import { affectedRowsOf } from "./_core/claim";
 import { getDb } from "./db";
 import { leavesNoActiveSuperAdmin } from "./_core/workspace";
 
@@ -258,7 +260,7 @@ async function scimMember(db: Db, workspaceId: number, userId: number) {
 async function setScimActive(
   db: Db,
   provider: { workspaceId: number },
-  found: { u: { id: number }; m: ScimMembership },
+  found: { u: { id: number; name?: string | null; email?: string | null }; m: ScimMembership },
   active: boolean,
 ): Promise<string | null> {
   if (active) {
@@ -276,9 +278,39 @@ async function setScimActive(
   if (ws && ws.ownerUserId === found.u.id) {
     return "This person owns the workspace. Transfer ownership in Velocity before deprovisioning them.";
   }
-  await db.update(workspaceMembers).set({ deactivatedAt: new Date() })
+  const off = await db.update(workspaceMembers).set({ deactivatedAt: new Date() })
     .where(and(eq(workspaceMembers.id, found.m.id), eq(workspaceMembers.workspaceId, provider.workspaceId), isNull(workspaceMembers.deactivatedAt)));
+  if (affectedRowsOf(off) > 0) await announceOwnedWork(db, provider.workspaceId, found.u);
   return null;
+}
+
+/**
+ * The Team page asks who takes a leaver's work; a directory can't. Nothing is
+ * moved for them, but every admin is told what is left in that person's name.
+ * Never throws: the identity provider's request must not fail over a notice.
+ */
+async function announceOwnedWork(db: Db, workspaceId: number, person: { id: number; name?: string | null; email?: string | null }): Promise<void> {
+  try {
+    const { countOwnedWork } = await import("./routers/admin");
+    const owned = await countOwnedWork(db, workspaceId, person.id);
+    if (totalOwnedWork(owned) === 0) return;
+    const admins = await db.select({ userId: workspaceMembers.userId }).from(workspaceMembers).where(and(
+      eq(workspaceMembers.workspaceId, workspaceId),
+      inArray(workspaceMembers.role, ["admin", "super_admin"]),
+      isNull(workspaceMembers.deactivatedAt),
+    ));
+    if (admins.length === 0) return;
+    const who = person.name?.trim() || person.email || "A member";
+    await db.insert(notifications).values(admins.map((a) => ({
+      workspaceId,
+      userId: a.userId,
+      kind: "system" as const,
+      title: `${who} left work behind`.slice(0, 240),
+      body: `Your company directory deactivated ${who}, and ${describeOwnedWork(owned)} are still in their name. To hand them over, open Team, show deactivated members, reactivate ${who}, then deactivate them again and choose who takes over.`,
+    })));
+  } catch (e) {
+    console.error("[scim] owned-work notice failed:", (e as Error)?.message ?? e);
+  }
 }
 
 /**

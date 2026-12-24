@@ -48,10 +48,10 @@ import { adminWsProcedure, managerProcedure, rankOf, repProcedure, ROLE_RANK, wo
 import { FORECAST_CATEGORIES } from "@shared/forecastCategory";
 import { activeOwnerOrNull } from "../_core/activeMembers";
 import { assertOwnerInWorkspace, assertRecordInWorkspace, assertRowInWorkspace } from "../services/foreignIds";
-import { closedStageKeys, defaultPipelineId, invalidateStageIndex, resolvedStageFor, stageIndexFor, stageResolver } from "../_core/stageSemantics";
+import { closedStageKeys, invalidateStageIndex, openingStageFor, resolvedStageFor, stageIndexFor, stageResolver } from "../_core/stageSemantics";
 import { makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
 import { describeSuppression, findSuppression, leadLinkedinUrl } from "../services/suppression";
-import { notifyIfEnabled } from "../services/policyNotify";
+import { notifyIfEnabled, notifyLeadRouted } from "../services/policyNotify";
 import { assertSendAllowed } from "../sendLimits";
 import {
   boardDealsWhere, changeOpportunityStage, moveDealsOffStage, moveDealsToPipeline, rekeyStageDeals, restampStageDeals,
@@ -1391,6 +1391,14 @@ export const leadsRouter = router({
           .catch(() => { /* workflow firing is best-effort */ });
         // Scored on creation (audit P12), without a model call.
         await rescoreLead(ctx.workspace.id, id);
+        // A rule gave it to somebody else: they are told, as for a form's lead.
+        if (routedOwner != null && routedOwner !== ctx.user.id) {
+          await notifyLeadRouted({
+            workspaceId: ctx.workspace.id, ownerUserId: routedOwner, leadId: id,
+            name: `${input.firstName} ${input.lastName}`, company: input.company,
+            source: input.source ?? "manual", how: `was added by ${ctx.user.name?.trim() || "a teammate"}`,
+          });
+        }
       }
       return { id, ownerUserId, routed: routedOwner != null };
     }),
@@ -1544,12 +1552,9 @@ export const leadsRouter = router({
       // The deal's stage: the default pipeline's first OPEN stage, by flags.
       let deal: { pipelineId: number | null; key: string; winProb: number; meta: { isWon: boolean; isLost: boolean } } | null = null;
       if (input.createOpportunity) {
-        const stages = await stageResolver(db, ws);
-        const pipelineId = await defaultPipelineId(db, ws);
-        const key = stages.allowedKeys(pipelineId).find((k) => { const m = stages.resolve(pipelineId, k); return !m.isWon && !m.isLost; });
-        if (!key) throw new TRPCError({ code: "BAD_REQUEST", message: "The default pipeline has no open stage to put the deal in." });
-        const meta = stages.resolve(pipelineId, key);
-        deal = { pipelineId, key, winProb: meta.defaultWinProb ?? 20, meta };
+        const opening = await openingStageFor(db, ws);
+        if (!opening) throw new TRPCError({ code: "BAD_REQUEST", message: "The default pipeline has no open stage to put the deal in." });
+        deal = { ...opening, winProb: opening.meta.defaultWinProb ?? 20 };
       }
 
       const done = await db.transaction(async (tx) => {

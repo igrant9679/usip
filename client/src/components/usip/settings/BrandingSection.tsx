@@ -3,7 +3,8 @@
  * (/v2/settings/branding). Consolidates what was previously scattered or
  * dead-wired into a single place:
  *   - Logo            → workspaces.logoUrl (workspace.updateBranding)
- *   - Brand colours   → workspace_settings.brandPrimary/brandAccent (settings.save)
+ *   - Brand colour    → workspace_settings.brandPrimary (settings.save). There is a
+ *     brandAccent column too; nothing reads it, so it is not offered here.
  *   - Company profile → workspace_settings.company* (settings.save, migration 0125)
  *   - Brand voice     → brand_voice_profiles (brandVoice.save)
  *   - Personas        → link-out to the full /personas editor
@@ -133,7 +134,6 @@ export function BrandingSection() {
   // form state, seeded once all three loads resolve
   const [logoUrl, setLogoUrl] = useState("");
   const [brandPrimary, setBrandPrimary] = useState("#14B89A");
-  const [brandAccent, setBrandAccent] = useState("#0F766E");
   const [description, setDescription] = useState("");
   const [valueProp, setValueProp] = useState("");
   const [industry, setIndustry] = useState("");
@@ -151,7 +151,6 @@ export function BrandingSection() {
     const s: any = settings.data;
     setLogoUrl(branding.data.logoUrl ?? "");
     setBrandPrimary(s.brandPrimary ?? "#14B89A");
-    setBrandAccent(s.brandAccent ?? "#0F766E");
     setDescription(s.companyDescription ?? "");
     setValueProp(s.valueProposition ?? "");
     setIndustry(s.companyIndustry ?? "");
@@ -179,7 +178,6 @@ export function BrandingSection() {
   const eqArr = (a: string[], b: any) => JSON.stringify(a) === JSON.stringify(Array.isArray(b) ? b : []);
   const settingsDirty = seeded && !!s && (
     brandPrimary !== (s.brandPrimary ?? "#14B89A") ||
-    brandAccent !== (s.brandAccent ?? "#0F766E") ||
     description !== (s.companyDescription ?? "") ||
     valueProp !== (s.valueProposition ?? "") ||
     industry !== (s.companyIndustry ?? "") ||
@@ -198,7 +196,6 @@ export function BrandingSection() {
 
   const save = async () => {
     if (brandPrimary && !HEX.test(brandPrimary)) { toast.error("Brand colour must be a 6-digit hex like #14B89A"); return; }
-    if (brandAccent && !HEX.test(brandAccent)) { toast.error("Accent colour must be a 6-digit hex like #0F766E"); return; }
     const logo = logoUrl.trim();
     if (logo && !/^https?:\/\/.+/i.test(logo)) { toast.error("Logo must be a full https:// image URL"); return; }
     setSaving(true);
@@ -206,7 +203,6 @@ export function BrandingSection() {
       if (settingsDirty) {
         await saveSettings.mutateAsync({
           brandPrimary,
-          brandAccent,
           companyDescription: description.trim() || null,
           valueProposition: valueProp.trim() || null,
           companyIndustry: industry.trim() || null,
@@ -243,7 +239,7 @@ export function BrandingSection() {
       <div className="shrink-0 px-4 sm:px-6 pt-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight">Branding</h1>
-          <p className="text-xs text-muted-foreground">Your workspace's colours, logo, company profile, and brand voice.</p>
+          <p className="text-xs text-muted-foreground">Your workspace's colour, logo, company profile, and brand voice.</p>
         </div>
         <Button size="sm" disabled={!dirty || saving} onClick={save} className="gap-1.5">
           {saving ? <Loader2 className="size-3.5 animate-spin" /> : null} Save
@@ -279,11 +275,10 @@ export function BrandingSection() {
                 </div>
               </Card>
 
-              {/* Brand colours */}
-              <Card title="Brand colours" description="The primary colour becomes your workspace's default app accent. Each teammate can still pick a personal palette that overrides it for them.">
+              {/* Brand colour */}
+              <Card title="Brand colour" description="This becomes your workspace's default app accent. Each teammate can still pick a personal palette that overrides it for them.">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <ColorField label="Primary" value={brandPrimary} onChange={setBrandPrimary} disabled={!isAdmin} hint="Buttons, links, active nav." />
-                  <ColorField label="Accent" value={brandAccent} onChange={setBrandAccent} disabled={!isAdmin} hint="Secondary brand colour (emails, gradients)." />
                 </div>
               </Card>
 

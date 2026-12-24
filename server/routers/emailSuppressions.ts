@@ -11,7 +11,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, like, or } from "drizzle-orm";
 import { z } from "zod";
 import { emailSuppressions, areSuppressionList, contacts, prospects } from "../../drizzle/schema";
-import { getDb } from "../db";
+import { checkPermission, getDb } from "../db";
 import { adminWsProcedure, workspaceProcedure } from "../_core/workspace";
 import { isSuppressed, normalizeSuppressionEmail } from "../unsubscribe";
 import { describeSuppression, findSuppression, normaliseAreSuppression, suppressionPersonId } from "../services/suppression";
@@ -126,7 +126,8 @@ export const emailSuppressionsRouter = {
   /**
    * Every suppression matching the page's filter, as CSV (audit 2026-10-20,
    * F27): the page could only show 50 at a time. Admins only, like add and
-   * remove: it is a list of people's addresses. Newest first, at most
+   * remove, and only with the "Export data" permission, like every other
+   * export: it is a list of people's addresses. Newest first, at most
    * SUPPRESSION_EXPORT_MAX rows, and it says when it stopped there. Cells are
    * spreadsheet-safe (csvCell).
    */
@@ -136,6 +137,7 @@ export const emailSuppressionsRouter = {
       search: z.string().trim().max(320).optional(),
     }))
     .query(async ({ ctx, input }) => {
+      await checkPermission(ctx, "export_data");
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       const rows = await db

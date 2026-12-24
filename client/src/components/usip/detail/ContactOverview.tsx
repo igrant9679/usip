@@ -4,6 +4,7 @@
  * Right column: company info card + enrichment fields.
  */
 import { Mail, Phone, MapPin, Building2, ShieldCheck, ShieldAlert, ShieldQuestion, ExternalLink } from "lucide-react";
+import { isVerifiedStatus } from "../EmailVerificationBadge";
 import { InfoPanel } from "./InfoPanel";
 import { SocialLinks } from "./SocialLinks";
 
@@ -42,7 +43,7 @@ interface ContactOverviewProps {
 
 function VerificationBadge({ status }: { status?: string | null }) {
   if (!status || status === "unknown") return null;
-  if (status === "safe")
+  if (isVerifiedStatus(status))
     return (
       <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
         <ShieldCheck className="size-3" /> Verified

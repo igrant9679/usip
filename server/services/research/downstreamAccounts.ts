@@ -12,6 +12,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { accountDomains, accounts, downstreamLinks } from "../../../drizzle/schema";
 import { getDb } from "../../db";
 import { normalizeCompanyName, normalizeDomain } from "../company/normalize";
+import { attachableAccount } from "../crmMatching";
 import { mostRelevantAward, storedAwards, type DownstreamAward } from "@shared/downstreamMap";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -26,13 +27,14 @@ export async function matchAccount(
     const [a] = await db
       .select({ id: accounts.id })
       .from(accounts)
-      .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.normalizedDomain, domain)))
+      .where(and(attachableAccount(workspaceId), eq(accounts.normalizedDomain, domain)))
       .limit(1);
     if (a) return a.id;
     const [d] = await db
       .select({ id: accountDomains.accountId })
       .from(accountDomains)
-      .where(and(eq(accountDomains.workspaceId, workspaceId), eq(accountDomains.normalizedDomain, domain)))
+      .innerJoin(accounts, eq(accounts.id, accountDomains.accountId))
+      .where(and(eq(accountDomains.workspaceId, workspaceId), attachableAccount(workspaceId), eq(accountDomains.normalizedDomain, domain)))
       .limit(1);
     if (d) return d.id;
   }
@@ -41,7 +43,7 @@ export async function matchAccount(
   const rows = await db
     .select({ id: accounts.id, hqState: accounts.hqState })
     .from(accounts)
-    .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.normalizedName, name)))
+    .where(and(attachableAccount(workspaceId), eq(accounts.normalizedName, name)))
     .limit(20);
   const state = (org.state ?? "").trim().toLowerCase();
   const sameState = rows.find((r) => (r.hqState ?? "").trim().toLowerCase() === state && state);
@@ -80,8 +82,9 @@ export async function existingAccountMatches(
   const domains = Array.from(new Set(orgs.filter((o) => !matched.has(o.ref)).map((o) => domainOf.get(o.ref)!).filter(Boolean)));
   const hitDomains = new Set<string>();
   for (const part of chunks(domains)) {
-    const a = await db.select({ d: accounts.normalizedDomain }).from(accounts).where(and(eq(accounts.workspaceId, workspaceId), inArray(accounts.normalizedDomain, part)));
-    const d = await db.select({ d: accountDomains.normalizedDomain }).from(accountDomains).where(and(eq(accountDomains.workspaceId, workspaceId), inArray(accountDomains.normalizedDomain, part)));
+    const a = await db.select({ d: accounts.normalizedDomain }).from(accounts).where(and(attachableAccount(workspaceId), inArray(accounts.normalizedDomain, part)));
+    const d = await db.select({ d: accountDomains.normalizedDomain }).from(accountDomains).innerJoin(accounts, eq(accounts.id, accountDomains.accountId))
+      .where(and(eq(accountDomains.workspaceId, workspaceId), attachableAccount(workspaceId), inArray(accountDomains.normalizedDomain, part)));
     for (const r of [...a, ...d]) if (r.d) hitDomains.add(r.d);
   }
   for (const o of orgs) if (!matched.has(o.ref) && hitDomains.has(domainOf.get(o.ref)!)) matched.add(o.ref);
@@ -90,7 +93,7 @@ export async function existingAccountMatches(
   const names = Array.from(new Set(orgs.filter((o) => !matched.has(o.ref)).map((o) => nameOf.get(o.ref)!).filter(Boolean)));
   const statesByName = new Map<string, string[]>();
   for (const part of chunks(names)) {
-    const rows = await db.select({ n: accounts.normalizedName, s: accounts.hqState }).from(accounts).where(and(eq(accounts.workspaceId, workspaceId), inArray(accounts.normalizedName, part)));
+    const rows = await db.select({ n: accounts.normalizedName, s: accounts.hqState }).from(accounts).where(and(attachableAccount(workspaceId), inArray(accounts.normalizedName, part)));
     for (const r of rows) if (r.n) statesByName.set(r.n, [...(statesByName.get(r.n) ?? []), (r.s ?? "").trim().toLowerCase()]);
   }
   for (const o of orgs) {
