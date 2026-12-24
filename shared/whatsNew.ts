@@ -18,19 +18,19 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "set-aside-everywhere", at: "2026-12-24T17:15:00Z",
+    id: "set-aside-everywhere", at: "2026-12-24T17:05:00Z",
     title: "Sequences leave people alone once you know better",
-    body: "Someone archived in People, marked as having left, or whose address is known to be invalid is not added to a sequence, and gets no more automatic email if they are already in one. An opt-out follows the person however they were added. LinkedIn invites by hand ask the stop lists too. Contacts added to a sequence now start at its first step; that button used to skip it.",
+    body: "Someone archived in People, marked as having left, or whose address is known to be invalid is not added to a sequence, and gets no more automatic email if they are already in one. An opt-out follows the person however they were added. LinkedIn invites by hand ask the stop lists too. Contacts that Elsie adds to a sequence now start at its first step instead of its second.",
     href: "/v2/sequences",
   },
   {
-    id: "sent-means-sent", at: "2026-12-24T17:15:00Z",
+    id: "sent-means-sent", at: "2026-12-24T17:05:00Z",
     title: "A proposal is Sent only once its email has gone",
     body: "If the email fails, the proposal stays a draft and you are told why, so no client is chased about something they never received. If you share the link yourself, set the status to Sent. Automatic follow-ups now wait for your send window, and one that can't be sent tells you instead of waiting unseen.",
     href: "/proposals",
   },
   {
-    id: "away-replies-not-counted", at: "2026-12-24T17:15:00Z",
+    id: "away-replies-not-counted", at: "2026-12-24T17:05:00Z",
     title: "Away replies no longer count as answers",
     body: "An out-of-office no longer counts in reply rates, step and A/B results, or a lead's score, and once the person writes themselves, the old return date won't restart their sequence. Mail between your own sending mailboxes isn't filed as a reply. New people never join an archived company, and you're told when a teammate or the website chat adds a lead that's routed to you.",
     href: "/are/campaigns",

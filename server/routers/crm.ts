@@ -729,7 +729,8 @@ export const contactsRouter = router({
         contactIds: z.array(z.number()).min(1),
         sequenceId: z.number(),
         /** Where in the sequence to start, counting from 0: the first step. It
-            defaulted to 1 until 2026-12-24, so everyone added here skipped the first email. */
+            defaulted to 1 until 2026-12-24, so everyone added here skipped the
+            first email. No page calls this route; the assistant can (its action catalog). */
         startStep: z.number().int().min(0).default(0),
       }),
     )
