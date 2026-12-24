@@ -411,7 +411,7 @@ describe("the campaign tabs count in SQL and page (A44, A45)", () => {
       inQueue: 3, pendingEnrich: 1, awaitingApproval: 1, byStatus: { skipped: 12, pending: 2, enrolled: 1, sourcing: 1 },
       byView: { review: 2, approved: 0, in_sequence: 1, finished: 0, all: 3 },
       byEnrichment: { complete: 2, enriching: 0, pending: 1, failed: 0 },
-      matching: 3,
+      matching: 3, addressOnHold: 0,
     });
     const ui = read("client/src/pages/usip/ARECampaignDetail.tsx");
     expect(ui).toContain("const pendingEnrich = queueCounts?.pendingEnrich ?? 0;");

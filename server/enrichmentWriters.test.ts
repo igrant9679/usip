@@ -47,6 +47,7 @@ vi.mock("./services/prospectPromotion", () => ({ promoteProspectRow: async () =>
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { runComprehensiveEnrichment } from "./services/enrichment/comprehensivePass";
+import { emailVerdict } from "./services/enrichment/fieldMerge";
 import { mergeIntoPerson, upsertPersonForRow } from "./services/personLink";
 import { sweepWorkspace } from "./services/enrichmentSweeper";
 
@@ -166,6 +167,51 @@ describe("the person link", () => {
     await upsertPersonForRow(WS, row, { source: "test", confidence: 95 });
 
     expect(person().email).toBe("dana@newco.com");
+  });
+});
+
+/* A new address kept the old one's "valid", so one nobody had checked passed
+   every gate that asks for a valid address (review 2026-12-24). */
+describe("a new address comes with its own verdict", () => {
+  const checked = new Date("2026-12-01T00:00:00Z");
+  const low = { fieldProvenance: { email: { source: "scrape", confidence: 10, at: "2020-01-01T00:00:00.000Z" } }, emailStatus: "valid", emailVerifiedAt: checked };
+  const found = { id: 9, campaignId: 1, sourceType: "linkedin", firstName: "Dana", lastName: "Reyes", email: "dana@newco.com",
+    linkedinUrl: "https://linkedin.com/in/dana-reyes", phone: null, title: null, companyName: null, companyDomain: null };
+
+  it("the person link: a found row's unchecked address is unverified", async () => {
+    seedPerson(low);
+    rows("prospect_linkedin_enrichments").push({ id: 1, workspaceId: WS, prospectId: 40, linkedinProfileUrl: "https://www.linkedin.com/in/dana-reyes", linkedinProfileIdentifier: "dana-reyes" });
+    await upsertPersonForRow(WS, found, { source: "test", confidence: 95 });
+    expect(person()).toMatchObject({ email: "dana@newco.com", emailStatus: null, emailVerifiedAt: null });
+  });
+
+  it("the write-back: with no verdict, unverified; with one, that one", async () => {
+    seedPerson(low);
+    await mergeIntoPerson(WS, 40, { email: "dana@newco.com", source: "crm_user" });
+    expect(person()).toMatchObject({ email: "dana@newco.com", emailStatus: null, emailVerifiedAt: null });
+    await mergeIntoPerson(WS, 40, { email: "dana.reyes@newco.com", emailVerification: "valid", source: "test" });
+    expect(person()).toMatchObject({ email: "dana.reyes@newco.com", emailStatus: "valid" });
+    expect(person().emailVerifiedAt).toBeInstanceOf(Date);
+  });
+
+  it("control: the same address seen again keeps its verdict", async () => {
+    seedPerson(low);
+    await mergeIntoPerson(WS, 40, { email: "dana@oldco.com", title: "CFO", source: "test" });
+    expect(person()).toMatchObject({ email: "dana@oldco.com", emailStatus: "valid", emailVerifiedAt: checked });
+  });
+
+  it("emailVerdict reads the last change, not the first", () => {
+    const d = (action: string, value: string, verification?: string) => ({ field: "email", action, value, provenance: { source: "s", confidence: 1, at: "", verification } }) as any;
+    expect(emailVerdict([d("filled", "a@x.example", "valid"), d("replaced", "b@x.example")])).toEqual({ emailStatus: null, emailVerifiedAt: null });
+    expect(emailVerdict([d("replaced", "a@x.example", "accept_all"), d("kept", "a@x.example", "valid")])).toMatchObject({ emailStatus: "accept_all" });
+    expect(emailVerdict([d("kept", "a@x.example", "valid"), { ...d("filled", "CFO"), field: "title" }])).toEqual({});
+  });
+
+  it("every merge that can write an address asks it (by source)", () => {
+    for (const [file, calls] of [["services/personLink.ts", 2], ["services/enrichment/comprehensivePass.ts", 1], ["services/discovery/consolidate.ts", 1]] as const) {
+      const src = readFileSync(join(__dirname, file), "utf8");
+      expect(src.match(/emailVerdict\(merged\.decisions\)/g) ?? [], file).toHaveLength(calls);
+    }
   });
 });
 

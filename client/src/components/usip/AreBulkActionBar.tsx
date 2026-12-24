@@ -35,7 +35,7 @@ import { invalidateCampaignReads, invalidateListReads } from "@/lib/entityCache"
 
 export type BulkActionKey =
   | "approve" | "reject" | "skip" | "restore" | "reEvaluate" | "enrich" | "generateSequence"
-  | "pauseSequence" | "resumeSequence" | "cancelSequence" | "editTimeline" | "activateSequence"
+  | "pauseSequence" | "resumeSequence" | "cancelSequence" | "editTimeline" | "activateSequence" | "releaseAddress"
   | "addToList" | "createTasks" | "suppress" | "linkToPeople";
 
 /** What a tab offers. `params` opens a small dialog; `confirm` an alert. */

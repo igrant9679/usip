@@ -32,6 +32,7 @@ import { getReoonKey, reoonVerifySingle, reoonStatusToUsip } from "../reoon";
 import { resolveVerifiedEmail, lookupContactInfo } from "../scraper";
 import {
   CONFIDENCE,
+  emailVerdict,
   mergeAll,
   type Candidate,
   type MergeDecision,
@@ -369,10 +370,7 @@ export async function runComprehensiveEnrichment(opts: {
     patch[field] = value.slice(0, WIDTHS[field] ?? 200);
   }
   const emailDecision = merged.decisions.find((d) => d.field === "email" && (d.action === "filled" || d.action === "replaced"));
-  if (emailDecision?.provenance.verification) {
-    patch.emailStatus = emailDecision.provenance.verification;
-    patch.emailVerifiedAt = new Date();
-  }
+  Object.assign(patch, emailVerdict(merged.decisions));
   // A person-specific address just displaced a generic inbox: preserve the
   // generic one as catchAllEmail (with the provenance it held as primary)
   // instead of losing it. Fill-if-empty — an existing catch-all is older
@@ -417,7 +415,7 @@ export async function runComprehensiveEnrichment(opts: {
     decisions: merged.decisions,
     queuedLinkedInJob,
     email: finalEmail ?? null,
-    emailStatus: (patch.emailStatus as string | undefined) ?? p.emailStatus ?? null,
+    emailStatus: ("emailStatus" in patch ? patch.emailStatus as string | null : p.emailStatus) ?? null,
     credits,
   };
 }

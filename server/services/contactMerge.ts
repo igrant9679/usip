@@ -91,6 +91,10 @@ export async function mergeContacts(
     if (blank(sVal)) continue;
     if (overrides.has(field) || blank(pVal)) patch[field] = sVal;
   }
+  // An address comes with its own verdict, not the one of the address it replaces.
+  const verdict = patch.email === undefined ? {} : {
+    emailVerificationStatus: secondary.emailVerificationStatus ?? null, emailVerifiedAt: secondary.emailVerifiedAt ?? null,
+  };
 
   return db.transaction(async (tx) => {
     // The deleted row is recorded first; if that fails, nothing changes.
@@ -104,7 +108,7 @@ export async function mergeContacts(
     } as never);
 
     if (Object.keys(patch).length > 0) {
-      await tx.update(contacts).set(patch as never).where(and(eq(contacts.id, primaryId), eq(contacts.workspaceId, ws)));
+      await tx.update(contacts).set({ ...patch, ...verdict } as never).where(and(eq(contacts.id, primaryId), eq(contacts.workspaceId, ws)));
     }
 
     // The address the survivor keeps carries any opt-out the address it drops

@@ -8,7 +8,9 @@
  * IS NULL, IN and NOT IN, exists()/notExists() around one of its own selects, LIKE and NOT LIKE ('%' wildcards, case-insensitive), column-to-column equality in (inner and left) joins, ORDER BY a column,
  * LIMIT, GROUP BY with count(*), count(col), count(distinct col), SUM(col) or AVG(col), a counted `sum(case when col = 'x' then 1 else 0 end)` (also <> and IN), `col + n`, `col + ?` or `COALESCE(col, NOW() | ?)` in an UPDATE or an
  * insert's onDuplicateKeyUpdate against the table's unique indexes, `lower(col) = ?` and `<> ?`, `DATE(col) = ?`, and
- * db.transaction(fn) — which rolls every table back if fn throws. Anything else
+ * db.transaction(fn) — which rolls every table back if fn throws; and the few
+ * JSON questions the engine asks of a written sequence, with NOT (…) around
+ * them (NULL in, NULL out, as MySQL has it). Anything else
  * throws, naming the clause, so a test never passes on SQL it did not read.
  *
  * Membership: by default the caller's role comes from `roles` and every
@@ -81,10 +83,11 @@ export function makeSqlFakeDb(opts: {
   const splitTop = (s: string, sep: string): string[] => {
     const out: string[] = [];
     let depth = 0, start = 0;
+    const low = s.toLowerCase(); // sql`` templates write AND / OR in capitals
     for (let i = 0; i < s.length; i++) {
       if (s[i] === "(") depth++;
       else if (s[i] === ")") depth--;
-      else if (depth === 0 && s.startsWith(sep, i)) { out.push(s.slice(start, i).trim()); start = i + sep.length; }
+      else if (depth === 0 && low.startsWith(sep, i)) { out.push(s.slice(start, i).trim()); start = i + sep.length; }
     }
     out.push(s.slice(start).trim());
     return out;
@@ -127,6 +130,26 @@ export function makeSqlFakeDb(opts: {
       const found = rowsOf(getTableName(table)).some((r) => matches(where, { ...ctx, ...qualify(table, r) }));
       return m[1] ? !found : found;
     }
+    // NOT (…): three-valued, as SQL is. Any NULL column inside makes it NULL,
+    // which matches nothing. (Stricter than MySQL for an OR one arm settles.)
+    if ((m = clause.match(/^not (\(.*\))$/i)) && wrapped(m[1])) {
+      const inner = evalClause(m[1], ctx, params, pi);
+      const refs = m[1].match(new RegExp(REF, "g")) ?? [];
+      return !inner && refs.every((r) => lookup(ctx, r) != null);
+    }
+    // What the engine asks of a written sequence (prospect_intelligence.generatedSequence).
+    if ((m = clause.match(new RegExp(`^JSON_TYPE\\(${REF}\\) = 'ARRAY'$`)))) return Array.isArray(lookup(ctx, m[1]));
+    if ((m = clause.match(new RegExp(`^JSON_LENGTH\\(${REF}\\) > 0$`)))) return Object.keys((lookup(ctx, m[1]) ?? {}) as Row).length > 0;
+    if ((m = clause.match(new RegExp(`^JSON_SEARCH\\(${REF}, 'one', '(\\w+)', NULL, '\\$\\[\\*\\]\\.(\\w+)'\\) IS NOT NULL$`)))) {
+      const v = lookup(ctx, m[1]);
+      return Array.isArray(v) && v.some((x) => x?.[m![3]] === m![2]);
+    }
+    if ((m = clause.match(new RegExp(`^COALESCE\\(JSON_LENGTH\\(JSON_EXTRACT\\(${REF}, '\\$\\[\\*\\]\\.(\\w+)'\\)\\), 0\\) < JSON_LENGTH\\(\\1\\)$`)))) {
+      const v = lookup(ctx, m[1]);
+      return Array.isArray(v) && v.filter((x) => x?.[m![2]] !== undefined).length < v.length;
+    }
+    // A column against the empty string, written into the SQL.
+    if ((m = clause.match(new RegExp(`^${REF} (=|<>) ''$`)))) { const v = lookup(ctx, m[1]); return v != null && (v === "") === (m[2] === "="); }
     if ((m = clause.match(new RegExp(`^${REF} = \\?$`)))) return same(lookup(ctx, m[1]), params[pi.i++]);
     // DATE(col) = 'YYYY-MM-DD': the UTC calendar day of the stored value.
     if ((m = clause.match(new RegExp(`^DATE\\(${REF}\\) = \\?$`)))) {
@@ -154,6 +177,7 @@ export function makeSqlFakeDb(opts: {
     }
     if ((m = clause.match(new RegExp(`^${REF} <> \\?$`)))) return !same(lookup(ctx, m[1]), params[pi.i++]);
     if ((m = clause.match(new RegExp(`^${REF} = ${REF}$`)))) return same(lookup(ctx, m[1]), lookup(ctx, m[2]));
+    if ((m = clause.match(new RegExp(`^${REF} <> ${REF}$`)))) { const x = lookup(ctx, m[1]), y = lookup(ctx, m[2]); return x != null && y != null && !same(x, y); }
     if ((m = clause.match(new RegExp(`^${REF} < \\?$`)))) return cmp(lookup(ctx, m[1]), params[pi.i++]) < 0;
     if ((m = clause.match(new RegExp(`^${REF} > \\?$`)))) return cmp(lookup(ctx, m[1]), params[pi.i++]) > 0;
     if ((m = clause.match(new RegExp(`^${REF} <= \\?$`)))) { const v = lookup(ctx, m[1]); const p = params[pi.i++]; return v != null && cmp(v, p) <= 0; }
@@ -187,15 +211,24 @@ export function makeSqlFakeDb(opts: {
     }
     throw new Error(`fake db: unsupported clause "${clause}"`);
   };
-  const matches = (cond: unknown, ctx: Row): boolean => {
-    if (!cond) return true;
+  /** A condition's clauses, rendered once: a subquery is asked for every pair of rows. */
+  const read = new WeakMap<object, { clauses: string[]; params: unknown[] }>();
+  const clausesOf = (cond: object) => {
+    const known = read.get(cond);
+    if (known) return known;
     const { sql, params } = render(cond);
-    let s = sql.trim();
+    let s = sql.replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").trim();
     // Strip the outer AND group's parentheses only (not an OR group's).
     if (wrapped(s) && splitTop(s.slice(1, -1).trim(), " or ").length === 1) s = s.slice(1, -1).trim();
-    const pi = { i: 0 };
     // Split on top-level " and " only.
-    const clauses = splitTop(s, " and ");
+    const out = { clauses: splitTop(s, " and "), params };
+    read.set(cond, out);
+    return out;
+  };
+  const matches = (cond: unknown, ctx: Row): boolean => {
+    if (!cond) return true;
+    const { clauses, params } = clausesOf(cond as object);
+    const pi = { i: 0 };
     let ok = true;
     for (const c of clauses) if (!evalClause(c, ctx, params, pi)) ok = false; // keep consuming params
     return ok;

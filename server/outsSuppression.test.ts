@@ -159,7 +159,7 @@ describe("each opt-out records the person where it is known (F7)", () => {
     expect(read("server/services/replyClassifier.ts")).toContain("prospectId: await suppressionPersonId(workspaceId, {");
     const exec = read("server/routers/are/execution.ts");
     expect(exec).toContain("prospectId: prospect.personProspectId ?? null,");
-    expect(exec).toContain('prospectId: signalType === "email_bounce" ? null : prospect.personProspectId ?? null,');
+    expect(exec).toContain('prospectId: bounced ? null : prospect.personProspectId ?? null,');
     expect(read("server/routers/are/prospectsBulk.ts")).toContain('prospectId: siteReason === "bounce" ? null : r.personProspectId ?? null,');
     expect(read("server/emailTracking.ts")).toContain('prospectId: suppressionReason === "bounce" ? null : await suppressionPersonId(workspaceId, {');
     const keys = PERSON_REF_TABLES.map((t) => t.key);

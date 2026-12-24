@@ -100,7 +100,7 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
     });
   }
 
-  /* Reoon checks the addresses enrichment finds; without it they are unchecked. */
+  /* Reoon checks the addresses enrichment finds; an unchecked one is held (emailGate). */
   {
     let key = "";
     try { key = await getReoonKey(workspaceId); } catch { key = ""; }
@@ -108,7 +108,7 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
       key: "reoon", label: "Reoon key", ok: !!key, blocking: false,
       detail: key
         ? "Addresses found during enrichment are verified before they are used."
-        : "No Reoon key: addresses found during enrichment are not verified, so more of them may bounce.",
+        : "No Reoon key: addresses are not checked, and a campaign emails only addresses marked valid, so its emails will wait until each address is confirmed or let through by hand.",
       href: "/v2/settings/integrations",
     });
   }

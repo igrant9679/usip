@@ -11,15 +11,20 @@
  *
  * BEST-EFFORT BY DESIGN: enrollment never blocks on this. The check runs
  * only when the person's email is missing, generic, or unverified, or the
- * record is stale — and the only queue mutation is the email mirror, gated
- * hard on "Reoon-valid AND person-specific AND queue email empty-or-generic".
+ * record is stale. The only queue mutation is the address: the person's own,
+ * when it is marked valid, replaces whatever the queue copied when they were
+ * added (owner decision 2026-12-24; before that it replaced only an empty or
+ * generic one, so campaigns went on mailing an address People had already
+ * corrected). Never for someone who has opted out at either address.
  */
 import { and, eq } from "drizzle-orm";
 import { getDb } from "../../db";
 import { prospects, prospectQueue } from "../../../drizzle/schema";
 import { isGenericInboxEmail } from "@shared/genericEmail";
 import { runComprehensiveEnrichment } from "./comprehensivePass";
+import { verifiedAddressFor } from "../are/emailGate";
 import { withIdentityRekey } from "../are/queueIdentity";
+import { suppressionBlockingNewEmail } from "../suppression";
 
 const STALE_MS = 30 * 86_400_000;
 
@@ -37,18 +42,8 @@ export function personNeedsFinalCheck(person: {
 }
 
 /** The ONLY condition under which the person's email overwrites the queue
- *  copy: verified person-specific address, and the queue holds nothing
- *  better than empty-or-generic. Returns the email to mirror, or null. */
-export function emailToMirror(
-  person: { email: string | null; emailStatus: string | null },
-  queueEmail: string | null,
-): string | null {
-  const e = person.email?.trim();
-  if (!e || person.emailStatus !== "valid" || isGenericInboxEmail(e)) return null;
-  if (queueEmail?.trim() && !isGenericInboxEmail(queueEmail)) return null;
-  if (queueEmail?.trim().toLowerCase() === e.toLowerCase()) return null;
-  return e;
-}
+ *  copy: the engine's own rule for a verified address (are/emailGate). */
+export const emailToMirror = verifiedAddressFor;
 
 export interface FinalCheckResult {
   ran: boolean;
@@ -69,7 +64,7 @@ export async function runFinalCheckForQueueRow(
     if (!db) return { ran: false, mirroredEmail: null, reason: "db unavailable" };
 
     const [row] = await db
-      .select({ id: prospectQueue.id, email: prospectQueue.email, personProspectId: prospectQueue.personProspectId })
+      .select({ id: prospectQueue.id, email: prospectQueue.email, linkedinUrl: prospectQueue.linkedinUrl, companyDomain: prospectQueue.companyDomain, personProspectId: prospectQueue.personProspectId })
       .from(prospectQueue)
       .where(and(eq(prospectQueue.workspaceId, workspaceId), eq(prospectQueue.id, queueRowId)))
       .limit(1);
@@ -101,6 +96,8 @@ export async function runFinalCheckForQueueRow(
     }
 
     const mirror = emailToMirror(person, row.email);
+    // An opt-out at the old address must not be lost with it (P86).
+    if (mirror && (await suppressionBlockingNewEmail(workspaceId, row))) return { ran, mirroredEmail: null, reason: "suppressed" };
     if (mirror) {
       await db.update(prospectQueue)
         .set(withIdentityRekey({ email: mirror.slice(0, 320) }) as never)

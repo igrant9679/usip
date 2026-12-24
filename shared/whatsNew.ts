@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "valid-addresses-only", at: "2026-12-24T20:00:00Z",
+    title: "Campaigns email only addresses marked valid",
+    body: "Anyone else waits under Address on hold on the campaign's Prospects tab until the address is confirmed or a manager chooses Email anyway. LinkedIn steps carry on. A campaign also picks up a newer valid address from People. And a message that could not be delivered now counts as a bounce, is not mailed again, and no longer sits in Replies.",
+    href: "/are/campaigns",
+  },
+  {
     id: "search-run-source-numbers", at: "2026-12-21T18:00:00Z",
     title: "A people search says which source answered, by number",
     body: "The line above a people search's results (People, Net new) now names each source by its number, like the rest of the page, and lists only the sources your workspace can use.",

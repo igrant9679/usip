@@ -30,7 +30,7 @@ import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import { getDb } from "../db";
 import { contacts, prospects, prospectQueue, prospectLinkedinEnrichments } from "../../drizzle/schema";
-import { CONFIDENCE, mergeAll, type Candidate, type ProvenanceMap } from "./enrichment/fieldMerge";
+import { CONFIDENCE, emailVerdict, mergeAll, type Candidate, type ProvenanceMap } from "./enrichment/fieldMerge";
 import { normalizePersonNamePair, stripNameCredentials } from "./enrichment/personName";
 import { cleanPlaceholder, normalizeJobTitle } from "./enrichment/recordNormalize";
 import { cleanScrapedField, isPlaceholderToken, usableEmailOrNull } from "@shared/fieldHygiene";
@@ -265,7 +265,7 @@ export async function upsertPersonForRow(
     );
     if (Object.keys(merged.fields).length > 0) {
       const WIDTHS: Record<string, number> = { title: 120, email: 320 };
-      const patch: Record<string, unknown> = { fieldProvenance: merged.ledger };
+      const patch: Record<string, unknown> = { fieldProvenance: merged.ledger, ...emailVerdict(merged.decisions) };
       for (const [field, value] of Object.entries(merged.fields)) {
         patch[field] = value.slice(0, WIDTHS[field] ?? 200);
       }
@@ -377,14 +377,9 @@ export async function mergeIntoPerson(
     );
     if (Object.keys(merged.fields).length === 0) return;
     const WIDTHS: Record<string, number> = { title: 120, email: 320 };
-    const patch: Record<string, unknown> = { fieldProvenance: merged.ledger };
+    const patch: Record<string, unknown> = { fieldProvenance: merged.ledger, ...emailVerdict(merged.decisions) };
     for (const [field, value] of Object.entries(merged.fields)) {
       patch[field] = value.slice(0, WIDTHS[field] ?? 200);
-    }
-    const emailDecision = merged.decisions.find((d) => d.field === "email" && (d.action === "filled" || d.action === "replaced"));
-    if (emailDecision?.provenance.verification) {
-      patch.emailStatus = emailDecision.provenance.verification;
-      patch.emailVerifiedAt = new Date();
     }
     await db.update(prospects).set(patch as never)
       .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.id, personId)));

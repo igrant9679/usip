@@ -209,6 +209,14 @@ describe("P95: merging a duplicate-contact group", () => {
     expect(row("contacts", 701).email).toBe("ann.lee@acme.example");
   });
 
+  it("…with the verdict on that address, not the one on the address it drops", async () => {
+    contact(701, { email: "ann@acme.example", emailVerificationStatus: "valid" });
+    contact(702, { email: "ann.lee@acme.example", emailVerificationStatus: "invalid" });
+    const r = await caller().dataHealth.mergeContacts({ primaryId: 701, secondaryId: 702, overrideFields: ["email"] });
+    expect(row("contacts", 701).emailVerificationStatus).toBe("invalid");
+    expect(r.mergedFields).toEqual(["email"]);
+  });
+
   it("an opt-out on the address it drops is carried to the address it keeps", async () => {
     contact(701, { email: "ann@acme.example" });
     contact(702, { email: "ann.lee@acme.example" });

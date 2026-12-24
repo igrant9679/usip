@@ -155,6 +155,7 @@ describe("ARE Settings' Daily Send Cap caps the Revenue Engine (A19)", () => {
     const due = new Date(Date.now() - 60_000);
     for (const id of [1, 2, 3]) {
       rows("prospect_queue").push({ id, workspaceId: WS, campaignId: 7, firstName: "Pat", lastName: `P${id}`, email: `p${id}@example.com`, sequenceStatus: "enrolled", enrichmentStatus: "complete" });
+      rows("prospects").push({ id: 500 + id, workspaceId: WS, email: `p${id}@example.com`, emailStatus: "valid" });
       rows("prospect_intelligence").push({ id: 100 + id, workspaceId: WS, prospectQueueId: id, copyHoldReason: null });
       rows("are_execution_queue").push({ id: 50 + id, workspaceId: WS, campaignId: 7, prospectQueueId: id, stepIndex: 0, channel: "email", status: "scheduled", scheduledAt: new Date(due.getTime() + id), messageContent: { subject: "Hello", body: "A short note." } });
     }
