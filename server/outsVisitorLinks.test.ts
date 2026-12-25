@@ -148,7 +148,9 @@ describe("only while click tracking is on, and only with a site to add it to (F4
     const crm = read("server/routers/crm.ts");
     expect(crm).toContain("addVisitorIdsToEmail(ctx.workspace.id, { contactId: contact.id }, { html: fullBodyHtml, text: fullBodyText })");
     expect(crm).toContain("addVisitorIdsToEmail(ctx.workspace.id, { leadId: lead.id }, { html: fullBodyHtml, text: fullBodyText })");
-    expect(crm.split("bodyHtml: withVisitorIds.html,").length - 1).toBe(2);
+    // Through our open image since 2026-12-25 (services/email/openImage).
+    expect(crm.split("withOpenImage(fromAccount, track, withVisitorIds.html);").length - 1).toBe(2);
+    expect(crm.split("bodyHtml: tracked.html,").length - 1).toBe(2);
   });
 });
 

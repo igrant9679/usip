@@ -60,6 +60,13 @@ export const PREFETCH_WINDOW_MS = 15_000;
 export const DEDUPE_WINDOW_MS = 2_000;
 
 /**
+ * Saved times are whole seconds and may be rounded UP, so a scanner that
+ * fetches the image a moment after the send can look as if it came just before
+ * it. That passed for a person (2026-12-25).
+ */
+const STORED_ROUNDING_MS = 1_000;
+
+/**
  * Substrings that identify a fetch as automated. Matched case-insensitively
  * against the User-Agent.
  *
@@ -136,7 +143,7 @@ export function classifyOpen(signal: OpenSignal): OpenVerdict {
   }
 
   // Duplicate fetch of the same message, milliseconds apart — one storm.
-  if (signal.msSinceLastOpen != null && signal.msSinceLastOpen >= 0 && signal.msSinceLastOpen < DEDUPE_WINDOW_MS) {
+  if (signal.msSinceLastOpen != null && signal.msSinceLastOpen > -STORED_ROUNDING_MS && signal.msSinceLastOpen < DEDUPE_WINDOW_MS) {
     return { machine: true, reason: "duplicate_fetch" };
   }
 
@@ -148,7 +155,7 @@ export function classifyOpen(signal: OpenSignal): OpenVerdict {
    * Applies to human proxies too: Gmail displaying a message two seconds after
    * it was sent is a prefetch, not a read.
    */
-  if (signal.msSinceSend != null && signal.msSinceSend >= 0 && signal.msSinceSend < PREFETCH_WINDOW_MS) {
+  if (signal.msSinceSend != null && signal.msSinceSend > -STORED_ROUNDING_MS && signal.msSinceSend < PREFETCH_WINDOW_MS) {
     return { machine: true, reason: "prefetch_window" };
   }
 

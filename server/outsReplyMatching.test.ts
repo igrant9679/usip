@@ -152,11 +152,11 @@ describe("a reply attaches to the send it answers, by full Message-ID (F5)", () 
 });
 
 describe("every send keeps its Message-ID (F5)", () => {
-  it("a draft send stores the full Message-ID the adapter reports, beside the tracking id", async () => {
+  it("a draft send stores the full Message-ID the adapter reports, beside the open image's id", async () => {
     draft(20, { status: "approved", sentAt: null, trackingToken: null });
     h.sendRes = { messageId: "trk-20", rfcMessageId: LONG };
     await deliverEmailDraft({ workspaceId: WS, userId: 1, draftId: 20, claimFrom: ["approved"] });
-    expect(row("email_drafts", 20)).toMatchObject({ status: "sent", trackingToken: "trk-20", messageId: LONG });
+    expect(row("email_drafts", 20)).toMatchObject({ status: "sent", trackingToken: expect.stringMatching(/^[0-9a-f]{32}$/), messageId: LONG });
   });
 
   it("the SMTP adapter reports the Message-ID header nodemailer wrote", async () => {

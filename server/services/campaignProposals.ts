@@ -196,7 +196,8 @@ export async function findUnplacedPeople(workspaceId: number, excludeIds: Set<nu
   // no tiebreak model call per close call — those burned the per-user LLM
   // burst budget before the proposals' own drafts ran (2026-09-04).
   const picks = await routeProspects(workspaceId, candidates.map((c) => c.id), { deterministicOnly: true });
-  const unplaced = new Set(picks.filter((p) => p.campaignId == null && !/^Already in|^In the sequence/.test(p.skipReason ?? "")).map((p) => p.prospectId));
+  // Customers and people on an open deal are nobody's to propose a campaign for.
+  const unplaced = new Set(picks.filter((p) => p.campaignId == null && !p.existingBusiness && !/^Already in|^In the sequence/.test(p.skipReason ?? "")).map((p) => p.prospectId));
   return candidates.filter((c) => unplaced.has(c.id));
 }
 

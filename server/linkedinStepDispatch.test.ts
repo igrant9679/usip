@@ -92,7 +92,7 @@ describe("invite or message, decided by the relationship", () => {
     // You cannot message a non-connection, so the step's meaning depends on
     // whether they accepted — not on what the sequence author intended.
     expect(step).toContain("unipileInvites");
-    expect(step).toContain('invite?.status === "accepted"');
+    expect(step).toContain('invite.status === "accepted"');
   });
 
   it("waits on a pending invitation instead of re-inviting", () => {

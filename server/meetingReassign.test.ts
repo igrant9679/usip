@@ -32,7 +32,7 @@ type World = {
   /** Active members, as activeMemberIds sees them. */
   active: number[];
   members: { userId: number; name: string | null; email: string | null }[];
-  calendars: { userId: number; unipileAccountId: string | null }[];
+  calendars: { id: number; userId: number; unipileAccountId: string | null; caldavUrl?: string; caldavUsername?: string; caldavPassword?: string }[];
   proposals: { id: number; ownerUserId: number | null }[];
   updates: { set: Record<string, unknown>; where: unknown }[];
   inserts: { table: unknown; values: any }[];
@@ -104,8 +104,10 @@ beforeEach(() => {
       { userId: 77, name: null, email: "caldav@example.org" },
     ],
     calendars: [
-      { userId: KHAJA, unipileAccountId: "acc-ms365" },
-      { userId: 77, unipileAccountId: null },
+      // The row that only shows Microsoft 365 events: it cannot be booked on.
+      { id: 1, userId: KHAJA, unipileAccountId: null },
+      { id: 3, userId: KHAJA, unipileAccountId: "acc-ms365" },
+      { id: 2, userId: 77, unipileAccountId: null, caldavUrl: "https://dav.example.org", caldavUsername: "u", caldavPassword: "enc" },
     ],
     proposals: [{ id: 10, ownerUserId: IDRIS }, { id: 11, ownerUserId: null }],
     updates: [],

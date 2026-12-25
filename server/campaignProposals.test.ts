@@ -94,7 +94,7 @@ describe("the plumbing", () => {
     expect(svc).toContain("export async function redraftProposal(");
     expect(read("routers", "are", "campaigns.ts")).toContain("redraftProposal: adminWsProcedure");
     expect(client("components", "usip", "CampaignProposals.tsx")).toContain("trpc.are.campaigns.redraftProposal.useMutation");
-    expect(svc).toContain('p.campaignId == null && !/^Already in|^In the sequence/.test(p.skipReason ?? "")');
+    expect(svc).toContain('p.campaignId == null && !p.existingBusiness && !/^Already in|^In the sequence/.test(p.skipReason ?? "")');
   });
   // 2026-11-07 (audit A31): accept now creates a DRAFT — a person activates
   // it, and that first launch asks for the time zone. Executed in

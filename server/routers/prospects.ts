@@ -39,6 +39,7 @@ import { resolveProspectProfileImage } from "../services/profileImage";
 import { SWEEP_DAILY_CAP_MAX, SWEEP_DAILY_CAP_MIN } from "@shared/enrichmentLimits";
 import { promoteProspectRow } from "../services/prospectPromotion";
 import { describeWriteError } from "../services/dbWriteError";
+import { carryCorrectedAddress, returnOldWorkAddress } from "../services/addressFollow";
 import { validZone } from "@shared/recipientTime";
 import { PEOPLE_FILTER, PEOPLE_MATCH_MAX, matchingPeopleIds, peopleFilterConditions } from "../services/peopleFilter";
 // Static, so the bulk job kind is registered when the server boots and a job
@@ -558,6 +559,8 @@ export const prospectsRouter = router({
         console.error(`[prospects.update] ${id}:`, (e as Error)?.cause ?? e);
         throw new TRPCError({ code: why ? "BAD_REQUEST" : "INTERNAL_SERVER_ERROR", message: why ? `Couldn't save: ${why}.` : "Couldn't save this person. Try again." });
       }
+      // Their contact, lead and campaign rows kept the old address (2026-12-25).
+      if (emailChanged) await carryCorrectedAddress(db, ctx.workspace.id, { on: { personId: id }, from: before.email, to: patch.email, actorUserId: ctx.user.id });
       await recordAudit({
         workspaceId: ctx.workspace.id,
         actorUserId: ctx.user.id,
@@ -768,14 +771,24 @@ export const prospectsRouter = router({
         : verdict === "risky" ? CONFIDENCE.emailRisky
         : verdict === "invalid" ? 0
         : CONFIDENCE.emailUnknown;
-      ledger.email = { source: replaced ? "user" : (ledger.email?.source ?? "user_verify"), confidence, verification: verdict, at: nowIso };
+      // An address set aside because they changed jobs (services/addressFollow)
+      // stays so until it is replaced, or this check passes it.
+      const left = (ledger.email as { leftCompany?: string } | undefined)?.leftCompany;
+      const stillLeft = !!left && !replaced && verdict !== "valid";
+      ledger.email = {
+        source: replaced ? "user" : (ledger.email?.source ?? "user_verify"), confidence, verification: verdict, at: nowIso, ...(stillLeft ? { leftCompany: left } : {}),
+      } as typeof ledger.email;
 
       const patch: Record<string, unknown> = {
         email, emailStatus: verdict, emailVerifiedAt: new Date(), fieldProvenance: ledger,
       };
       await db.update(prospects).set(patch as never)
         .where(and(eq(prospects.id, p.id), eq(prospects.workspaceId, ctx.workspace.id)));
+      if (left && !replaced && !stillLeft) await returnOldWorkAddress(db, ctx.workspace.id, p.id, { status: verdict, at: patch.emailVerifiedAt as Date });
       if (replaced) {
+        await carryCorrectedAddress(db, ctx.workspace.id, {
+          on: { personId: p.id }, from: p.email, to: email, actorUserId: ctx.user.id, verdict: { status: verdict, at: patch.emailVerifiedAt as Date },
+        });
         const { recordFieldHistory } = await import("../services/enrichment/fieldHistory");
         void recordFieldHistory(ctx.workspace.id, p.id, [{
           field: "email", action: "replaced", value: email,

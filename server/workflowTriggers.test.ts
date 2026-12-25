@@ -273,7 +273,7 @@ describe("trigger coverage (the inventory)", () => {
     const src = read("server/routers/crm.ts");
     const mutations: Array<[string, string]> = [
       ["contacts.update", "db.update(contacts).set({ ...input.patch"],
-      ["leads.update", "db.update(leads).set(input.patch)"],
+      ["leads.update", "db.update(leads).set({ ...input.patch"],
       ["opportunities.update", "db.update(opportunities).set(patch)"],
     ];
     const silent: string[] = [];
