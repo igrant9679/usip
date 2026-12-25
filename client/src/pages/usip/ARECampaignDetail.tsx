@@ -3118,7 +3118,7 @@ function ARECampaignDetailPage() {
                     cost: { kind: "areEnrich", people: Math.min(20, pendingEnrich) },
                     confirmLabel: "Spend and enrich",
                     destructive: false,
-                  }, () => enrichBatch.mutate({ campaignId, limit: 20 }))}
+                  }, () => enrichBatch.mutate({ campaignId, limit: Math.min(20, pendingEnrich) }))}
                   disabled={enrichBatch.isPending || pendingEnrich === 0}
                 >
                   {enrichBatch.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <FlaskConical className="size-3.5" />}

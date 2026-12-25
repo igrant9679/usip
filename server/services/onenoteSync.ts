@@ -29,6 +29,7 @@ import {
   type GraphConnection,
 } from "../../drizzle/schema";
 import { escapeHtml } from "@shared/escapeHtml";
+import { attachableAccount } from "./crmMatching";
 import { graphFetch } from "./msgraph";
 
 const NOTEBOOK_NAME = "Velocity CRM";
@@ -264,7 +265,7 @@ async function matchSectionToRecord(
   const name = m[2].trim();
   if (m[1] === "Account") {
     const [a] = await db.select({ id: accounts.id }).from(accounts)
-      .where(and(eq(accounts.workspaceId, ws), eq(accounts.name, name))).limit(1);
+      .where(and(attachableAccount(ws), eq(accounts.name, name))).limit(1);
     return a ? { relatedType: "account", relatedId: a.id } : null;
   }
   const table = m[1] === "Contact" ? contacts : leads;

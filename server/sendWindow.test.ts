@@ -102,7 +102,8 @@ function makeDb() {
 
 beforeEach(() => {
   invalidateSendWindowCache();
-  settingsRow = { timezone: NY, startHour: 6, endHour: 17, days: "1,2,3,4,5" };
+  // `id` answers "which workspaces are on Auto": sendHeldBookingLinks asks for it.
+  settingsRow = { id: 4, timezone: NY, startHour: 6, endHour: 17, days: "1,2,3,4,5" };
   readFails = false;
   cap = { updates: [] };
   pendingEmails = [];
@@ -171,6 +172,17 @@ describe("held booking-link replies", () => {
     expect(await sendHeldBookingLinks(now)).toEqual({ sent: 0, held: 0, dropped: 1 });
     expect(h.sendEmail).not.toHaveBeenCalled();
     expect(cap.updates[0].set).toEqual({ bookingLinkPendingAt: null });
+  });
+
+  it("held while on Auto, but the dial has moved since: dropped, never sent (2026-12-24)", async () => {
+    settingsRow = null; // no workspace is on Auto
+    pendingEmails = [{ id: 71, workspaceId: 4, userId: 5721, fromEmail: "ada@example.org", fromName: "Ada", subject: null, pendingAt: new Date(now) }];
+    pendingDms = [{ id: 81, workspaceId: 4, chatId: "chat-9", senderName: "Bo", unipileAccountId: "acc-li", senderProviderId: "p-9", pendingAt: new Date(now) }];
+    expect(await sendHeldBookingLinks(now)).toEqual({ sent: 0, held: 0, dropped: 2 });
+    expect(h.sendEmail).not.toHaveBeenCalled();
+    expect(h.sendDm).not.toHaveBeenCalled();
+    expect(cap.updates.map((u) => u.set)).toEqual([{ bookingLinkPendingAt: null }, { bookingLinkPendingAt: null }]);
+    expect(readFileSync("server/services/replyClassifier.ts", "utf8")).toContain('.where(eq(workspaceSettings.conversationAutopilotMode, "auto"))');
   });
 
   it("a failed send clears the mark too: never sent twice", async () => {

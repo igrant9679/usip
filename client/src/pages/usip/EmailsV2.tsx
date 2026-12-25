@@ -504,7 +504,7 @@ export default function EmailsV2() {
                 <StatCard label="Reply rate" value={`${st?.draftReplyRate ?? 0}%`} sub={`Sequence & CRM · Revenue Engine ${st?.campaignReplyRate ?? 0}% of people`} />
                 <StatCard label="Needs review" value={st?.awaiting ?? 0} tone={st?.awaiting ? "warn" : undefined} onClick={() => setFilter(() => setStatus("awaiting"))} />
                 <StatCard label="Scheduled" value={(st?.scheduled ?? 0).toLocaleString()} onClick={() => setFilter(() => setStatus("scheduled"))} />
-                <StatCard label="Failed / bounced" value={(st?.failed ?? 0) + (st?.bounced ?? 0)} tone={(st?.failed ?? 0) + (st?.bounced ?? 0) ? "danger" : undefined} onClick={() => setFilter(() => setStatus("failed"))} />
+                <StatCard label="Failed / bounced" value={(st?.failed ?? 0) + (st?.bounced ?? 0)} tone={(st?.failed ?? 0) + (st?.bounced ?? 0) ? "danger" : undefined} sub={st?.bounced ? `${(st.failed ?? 0).toLocaleString()} failed · ${st.bounced.toLocaleString()} bounced` : undefined} onClick={() => setFilter(() => setStatus(st?.bounced && !st.failed ? "bounced" : "failed"))} />
               </div>
 
               {/* Approve all — the Emails page is where the rail's AI Pipeline and

@@ -22,13 +22,21 @@ import { buildBrandContext } from "./brandContext";
 import { researchContextFor } from "./research/context";
 import { refFromRelated, researchUseFor } from "./research/recipient";
 import { hasKnowledge, searchKnowledge } from "./knowledgeSearch";
-import { historyBlock, knowledgeSearchRule, knowledgeSearchTool, knowledgeToolResult, VOICE_REASONING } from "./voiceCallScript";
+import { suppressNumber } from "../routers/aiCalls";
+import { doNotCallTool, historyBlock, knowledgeSearchRule, knowledgeSearchTool, knowledgeToolResult, VOICE_REASONING } from "./voiceCallScript";
 import { buildPersonHistory, personIdForRecord } from "./personHistory";
 import { ToolTurns } from "./voiceToolTurns";
 // Hard safety cap — hang up runaway calls (also caps vendor spend at $0.05/min).
 import { MAX_CALL_MS, hangupXaiCall } from "./voiceGuards";
 
 const XAI_REALTIME_WS = "wss://api.x.ai/v1/realtime";
+
+/**
+ * Until 2026-12-24 a caller who rang back to say "stop calling me" was told
+ * nothing would be done about it: only the calls we place could record it.
+ */
+const DO_NOT_CALL_RULE =
+  "If the caller asks not to be called again, apologise, call mark_do_not_call, and once it is recorded confirm they will not be called again.";
 
 type BridgeOpts = {
   workspaceId: number;
@@ -127,7 +135,7 @@ export function answerInboundCall(opts: BridgeOpts): void {
 
     // What the team already knows about the caller, when their number matched
     // a contact, lead or person (2026-10-05). Fenced as information.
-    const [callRow] = await db.select({ relatedType: voiceCalls.relatedType, relatedId: voiceCalls.relatedId }).from(voiceCalls).where(eq(voiceCalls.id, opts.callRowId)).limit(1);
+    const [callRow] = await db.select({ relatedType: voiceCalls.relatedType, relatedId: voiceCalls.relatedId, fromNumber: voiceCalls.fromNumber }).from(voiceCalls).where(eq(voiceCalls.id, opts.callRowId)).limit(1);
     const personId = await personIdForRecord(agent.workspaceId, callRow?.relatedType, callRow?.relatedId);
     const history = personId ? await buildPersonHistory(agent.workspaceId, personId) : "";
     // The caller's market, when their number matched a record (2026-11-14):
@@ -188,10 +196,10 @@ export function answerInboundCall(opts: BridgeOpts): void {
         voice: agent.voice || "eve",
         // The brand block carries the knowledge base's overview; with
         // documents, the agent can also search them mid-call (2026-10-05).
-        instructions: [instructions, historyBlock(history), canSearch ? knowledgeSearchRule(ownerName) : ""].filter(Boolean).join("\n\n"),
+        instructions: [instructions, historyBlock(history), canSearch ? knowledgeSearchRule(ownerName) : "", DO_NOT_CALL_RULE].filter(Boolean).join("\n\n"),
         turn_detection: { type: "server_vad" },
         reasoning: VOICE_REASONING,
-        ...(canSearch ? { tools: [knowledgeSearchTool()] } : {}),
+        tools: [...(canSearch ? [knowledgeSearchTool()] : []), doNotCallTool()],
       };
       if (agent.languageHint) {
         session.audio = { input: { transcription: { language_hint: agent.languageHint } } };
@@ -205,16 +213,21 @@ export function answerInboundCall(opts: BridgeOpts): void {
       try {
         const evt = JSON.parse(buf.toString());
         turns.onEvent(String(evt?.type ?? ""));
-        // The knowledge-base search (the only tool on this line).
+        // The knowledge-base search, and "don't call me again".
         if (evt?.type === "response.function_call_arguments.done") {
           const name = String(evt.name ?? "");
           let query = "";
           try { query = String(JSON.parse(String(evt.arguments ?? "{}"))?.query ?? "").trim().slice(0, 300); } catch { /* malformed: empty query */ }
-          void turns.run(String(evt.call_id ?? ""), async () =>
-            name === "search_knowledge"
-              ? knowledgeToolResult(query, query ? await searchKnowledge(agent.workspaceId, query, 3) : [])
-              : { ok: false, error: `Unknown tool ${name}` },
-          );
+          void turns.run(String(evt.call_id ?? ""), async () => {
+            if (name === "search_knowledge") return knowledgeToolResult(query, query ? await searchKnowledge(agent.workspaceId, query, 3) : []);
+            if (name === "mark_do_not_call") {
+              if (!callRow?.fromNumber) return { ok: false, error: "The caller's number is hidden. Ask which number not to call, and say the team will see to it." };
+              await suppressNumber(agent.workspaceId, callRow.fromNumber, "asked_on_call", personId, null);
+              transcript.push("[Asked not to be called again: number added to the do-not-call list]");
+              return { ok: true };
+            }
+            return { ok: false, error: `Unknown tool ${name}` };
+          });
         }
         if (evt?.type === "session.created") {
           void (async () => {

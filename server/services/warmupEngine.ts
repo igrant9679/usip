@@ -33,6 +33,7 @@ import { buildTransporter } from "../routers/smtpConfig";
 import { readStoredSecret } from "../emailAdapter";
 import { utcDayStart } from "@shared/timeWindows";
 import { zonedDowHour } from "@shared/availability";
+import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { getWorkspaceTimezone } from "./workspaceTimezone";
 
 const RAMP_START = 2; // day-1 emails
@@ -96,10 +97,11 @@ export async function runWarmupEngine(): Promise<void> {
   if (!db) return;
   const now = new Date();
 
-  const candidates = await db
+  const archivedWs = await archivedWorkspaceIds(); // archived workspaces are frozen
+  const candidates = (await db
     .select()
     .from(sendingAccounts)
-    .where(and(eq(sendingAccounts.warmupStatus, "in_progress"), eq(sendingAccounts.enabled, true)));
+    .where(and(eq(sendingAccounts.warmupStatus, "in_progress"), eq(sendingAccounts.enabled, true)))).filter((a) => !archivedWs.has(a.workspaceId));
   if (candidates.length === 0) return;
 
   // Peer pools per workspace: warmup mail goes to OTHER mailboxes we own —

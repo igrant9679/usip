@@ -1441,7 +1441,7 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
       if (data.emailSent) {
         toast.success(data.deliveryNote ?? `Email sent to ${proposal.clientEmail}`);
       } else {
-        toast.info(data.deliveryNote ?? "Proposal marked as sent.");
+        toast.error(data.deliveryNote ?? "The email did not go, so the proposal is not marked as sent.", { duration: 12000 });
       }
       setSendDialogOpen(false);
       setPersonalMessage("");
@@ -1670,8 +1670,8 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
             <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3 text-xs text-blue-300">
               <p className="font-medium mb-1">This will also:</p>
               <ul className="space-y-0.5 text-blue-300/80">
-                <li>• Mark the proposal status as <strong>Sent</strong></li>
                 <li>• Send an email with the portal link to the client</li>
+                <li>• Mark the proposal status as <strong>Sent</strong> once the email has gone</li>
               </ul>
             </div>
           </div>

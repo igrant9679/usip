@@ -33,6 +33,7 @@ import { invokeLLM, type Message } from "../_core/llm";
 import { recordAudit } from "../audit";
 import {
   ASSISTANT_TOOLS,
+  CAMPAIGN_ADD_SENDS,
   TOOL_ARGS,
   type AssistantToolName,
   buildToolDigest,
@@ -66,6 +67,23 @@ async function collectFilterIds(caller: Awaited<ReturnType<typeof getCaller>>, f
     if (page * 200 >= res.total) break;
   }
   return ids.slice(0, limit);
+}
+
+type EnrolResult = {
+  enrolled?: number; skippedAlreadyEnrolled?: number; blockedInvalidEmail?: number;
+  skippedInCampaign?: number; skippedSuppressed?: number; skippedSetAside?: number;
+};
+
+/** ", 2 already enrolled, 1 on a suppression list": everyone an enrolment left out, and why. */
+function leftOut(results: EnrolResult[]): string {
+  const n = (k: keyof EnrolResult) => results.reduce((s, r) => s + (r[k] ?? 0), 0);
+  return ([
+    [n("skippedAlreadyEnrolled"), "already enrolled"],
+    [n("blockedInvalidEmail"), "blocked (invalid email)"],
+    [n("skippedInCampaign"), "already in a campaign"],
+    [n("skippedSuppressed"), "on a suppression list"],
+    [n("skippedSetAside"), "archived or left their company"],
+  ] as Array<[number, string]>).filter(([c]) => c > 0).map(([c, why]) => `, ${c} ${why}`).join("");
 }
 
 function chunk<T>(arr: T[], size: number): T[][] {
@@ -675,10 +693,8 @@ export const assistantRouter = router({
         case "enroll_in_sequence": {
           const r = (await caller.sequences.bulkEnroll({
             sequenceId: args.sequenceId, prospectIds: args.prospectIds,
-          } as never)) as { enrolled?: number; skippedAlreadyEnrolled?: number; blockedInvalidEmail?: number };
-          summary = `Enrolled ${r.enrolled ?? 0}`
-            + ((r.skippedAlreadyEnrolled ?? 0) > 0 ? `, ${r.skippedAlreadyEnrolled} already enrolled` : "")
-            + ((r.blockedInvalidEmail ?? 0) > 0 ? `, ${r.blockedInvalidEmail} blocked (invalid email)` : "");
+          } as never)) as EnrolResult;
+          summary = `Enrolled ${r.enrolled ?? 0}${leftOut([r])}`;
           break;
         }
         case "create_tasks": {
@@ -836,7 +852,7 @@ export const assistantRouter = router({
             const r = (await caller.are.prospects.pushExisting({ campaignId: args.campaignId, prospectIds: ids } as never)) as { added: unknown[]; skipped: unknown[] };
             added += r.added.length; skipped += r.skipped.length;
           }
-          summary = `Added ${added} to campaign #${args.campaignId}${skipped ? `, ${skipped} skipped (already in the campaign or no identity)` : ""} — the engine enriches and writes to them next; the batch waits for approval`;
+          summary = `Added ${added} to campaign #${args.campaignId}${skipped ? `, ${skipped} skipped (already in the campaign or no identity)` : ""} — the engine enriches and writes to them next; ${CAMPAIGN_ADD_SENDS}`;
           break;
         }
         case "add_to_campaign_by_filter": {
@@ -847,18 +863,19 @@ export const assistantRouter = router({
             const r = (await caller.are.prospects.pushExisting({ campaignId: args.campaignId, prospectIds: part } as never)) as { added: unknown[]; skipped: unknown[] };
             added += r.added.length; skipped += r.skipped.length;
           }
-          summary = `Added ${added} of ${ids.length} matching people to campaign #${args.campaignId}${skipped ? ` (${skipped} skipped — already there)` : ""}; the batch waits for approval before anything sends`;
+          summary = `Added ${added} of ${ids.length} matching people to campaign #${args.campaignId}${skipped ? ` (${skipped} skipped — already there)` : ""}; ${CAMPAIGN_ADD_SENDS}`;
           break;
         }
         case "enroll_by_filter": {
           const ids = await collectFilterIds(caller, args.filter as Record<string, unknown>, Number(args.limit ?? 200));
           if (ids.length === 0) { summary = "No one matched the filter — nobody enrolled"; break; }
-          let enrolled = 0, already = 0, blocked = 0;
+          let enrolled = 0;
+          const parts: EnrolResult[] = [];
           for (const part of chunk(ids, 100)) {
-            const r = (await caller.sequences.bulkEnroll({ sequenceId: args.sequenceId, prospectIds: part } as never)) as { enrolled?: number; skippedAlreadyEnrolled?: number; blockedInvalidEmail?: number };
-            enrolled += r.enrolled ?? 0; already += r.skippedAlreadyEnrolled ?? 0; blocked += r.blockedInvalidEmail ?? 0;
+            const r = (await caller.sequences.bulkEnroll({ sequenceId: args.sequenceId, prospectIds: part } as never)) as EnrolResult;
+            enrolled += r.enrolled ?? 0; parts.push(r);
           }
-          summary = `Enrolled ${enrolled} of ${ids.length} matching people in sequence #${args.sequenceId}${already ? `, ${already} already enrolled` : ""}${blocked ? `, ${blocked} blocked (invalid email)` : ""}`;
+          summary = `Enrolled ${enrolled} of ${ids.length} matching people in sequence #${args.sequenceId}${leftOut(parts)}`;
           break;
         }
         case "add_to_list_by_filter": {

@@ -394,15 +394,14 @@ describe("the sweep, executed", () => {
 
 describe("bulk enroll does not double-enrol a snoozed person", () => {
   it("the already-enrolled gate counts paused, and is workspace-scoped", () => {
-    const src = read("routers", "crm.ts");
-    const at = src.indexOf("// Check if already enrolled");
-    expect(at).toBeGreaterThan(-1);
-    const stmt = src.slice(at, src.indexOf(".limit(1)", at));
     // Active-only was survivable while a paused row never woke by itself.
-    // With a resume sweep it is two live enrollments mailing one human.
-    expect(stmt).toContain("ACTIVE_ENROLLMENT_STATUSES");
-    expect(stmt).not.toContain('eq(enrollments.status, "active")');
-    expect(stmt).toContain("eq(enrollments.workspaceId, ctx.workspace.id)");
+    // With a resume sweep it is two live enrollments mailing one human. The
+    // contacts' own gate is gone (2026-12-24): it asks the screen every
+    // enrolment passes, run against a paused enrolment in setAsidePeople.test.ts.
+    const crm = read("routers", "crm.ts");
+    const bulk = crm.slice(crm.indexOf("bulkAddToSequence:"), crm.indexOf("db.insert(enrollments)", crm.indexOf("bulkAddToSequence:")));
+    expect(bulk).toContain("await screenEnrollmentCandidates(db, ctx.workspace.id, input.sequenceId,");
+    expect(bulk).toContain("if (!ok) {");
   });
 });
 

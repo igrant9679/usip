@@ -32,7 +32,7 @@
 import { csvCell } from "@shared/csvCell";
 import { REJECTION_KINDS, REJECTION_KIND_LABEL, isRejectionKind, rejectionKindLabel, type RejectionKind } from "@shared/rejectionKind";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, like, lt, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, like, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { enqueueJob, findActiveJob, getJob, kickJobs, registerJobKind } from "../../services/jobs/runner";
 import { retryAt } from "../../services/are/retryBackoff";
 import { HELD_PAUSED, holdProspectSteps, releaseProspectSteps, stopProspectSteps } from "../../services/are/stepHold";
@@ -1593,6 +1593,9 @@ async function takeOutOfCampaign(
 
 /* ─── Router ─────────────────────────────────────────────────────────────── */
 
+/** Who Enrich batch works, and its count counts: people still in play in the campaign. */
+export const ENRICH_BATCH_STATUSES = ["pending", "approved", "enrolled", "paused"] as const;
+
 export const prospectsRouter = router({
   /**
    * How many of the campaign's prospects are in each state, counted in SQL
@@ -1629,7 +1632,7 @@ export const prospectsRouter = router({
         // The review queue is what list shows with no status filter.
         if (r.seq === "skipped" || r.seq === "sourcing") continue;
         inQueue += n;
-        if (r.enr === "pending") pendingEnrich += n;
+        if (r.enr === "pending" && (ENRICH_BATCH_STATUSES as readonly string[]).includes(String(r.seq))) pendingEnrich += n;
         if (r.seq === "pending" && r.enr === "complete") awaitingApproval += n;
       }
       const inView = (seq: unknown, view: ProspectView) => (PROSPECT_VIEWS[view] as readonly string[]).includes(String(seq));
@@ -1841,9 +1844,14 @@ export const prospectsRouter = router({
       return { started: true };
     }),
 
-  /** Trigger enrichment for all pending prospects in a campaign */
+  /**
+   * Enrich the next pending people in a campaign, best fit first. The same
+   * people its count names (ENRICH_BATCH_STATUSES, 2026-12-24): it took any
+   * row waiting for enrichment, rejected and canceled people included, so the
+   * credits it asked about could go on people the campaign had turned down.
+   */
   enrichBatch: workspaceProcedure
-    .input(z.object({ campaignId: z.number(), limit: z.number().default(20) }))
+    .input(z.object({ campaignId: z.number(), limit: z.number().int().min(1).max(100).default(20) }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
@@ -1855,8 +1863,10 @@ export const prospectsRouter = router({
             eq(prospectQueue.campaignId, input.campaignId),
             eq(prospectQueue.workspaceId, ctx.workspace.id),
             eq(prospectQueue.enrichmentStatus, "pending"),
+            inArray(prospectQueue.sequenceStatus, [...ENRICH_BATCH_STATUSES]),
           ),
         )
+        .orderBy(desc(prospectQueue.icpMatchScore), asc(prospectQueue.id))
         .limit(input.limit);
 
       // Fire and forget

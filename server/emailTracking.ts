@@ -72,6 +72,66 @@ const TRACK_CLICK_CONFIRM = (url: string) => `<!DOCTYPE html><html><head><meta c
 const TRACK_UNSUB_INVALID =`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Invalid link</title>${TRACK_UNSUB_STYLE}</head>
 <body><h1>This unsubscribe link is not valid</h1><p>Reply to any message from the sender and ask to be removed.</p></body></html>`;
 
+/**
+ * One fetch of a draft's open image, whichever pixel saw it: ours, or the one
+ * a connected mailbox adds to what it sends. Returns whether a person opened it.
+ *
+ * Is this a person, or an image prefetch? (Migration 0165.)
+ *
+ * Apple Mail Privacy Protection fetches every remote image at DELIVERY
+ * for every Apple Mail recipient on the default setting; mail-security
+ * scanners fetch to scan. Counting those as opens is what made the open
+ * rate on this product a measure of how many recipients use Apple Mail.
+ * @shared/openTracking owns the rule, so no path can drift into its own
+ * idea of what an open is. The connected mailbox's had none: every fetch it
+ * reported was an open, and moved people down "If opened".
+ */
+export async function recordDraftOpen(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  draft: { id: number; workspaceId: number; sentAt: Date | null; lastOpenedAt: Date | null; toLeadId: number | null },
+  signal: OpenSignal & { ip?: string | null },
+  at: Date = new Date(),
+): Promise<boolean> {
+  const verdict = classifyOpen({
+    ...signal,
+    msSinceSend: draft.sentAt ? at.getTime() - new Date(draft.sentAt).getTime() : null,
+    msSinceLastOpen: draft.lastOpenedAt ? at.getTime() - new Date(draft.lastOpenedAt).getTime() : null,
+  });
+
+  // The raw event either way — the classification is stored beside it, so
+  // a wrong call can be found and the rule corrected against real data.
+  await db.insert(emailTrackingEvents).values({
+    workspaceId: draft.workspaceId,
+    draftId: draft.id,
+    type: "open",
+    userAgent: signal.userAgent?.slice(0, 512) ?? null,
+    ip: signal.ip?.slice(0, 64) ?? null,
+    isMachine: verdict.machine,
+    machineReason: verdict.reason,
+  });
+
+  if (verdict.machine) {
+    await db
+      .update(emailDrafts)
+      .set({ machineOpenCount: sql`${emailDrafts.machineOpenCount} + 1` })
+      .where(eq(emailDrafts.id, draft.id));
+    return false;
+  }
+
+  // Increment counter + set lastOpenedAt
+  await db
+    .update(emailDrafts)
+    .set({
+      openCount: sql`${emailDrafts.openCount} + 1`,
+      lastOpenedAt: at,
+    })
+    .where(eq(emailDrafts.id, draft.id));
+  // A person's open moves the lead's score on the next hourly re-score
+  // (audit P12); a machine open returned above and does not.
+  noteLeadEngagement(draft.workspaceId, draft.toLeadId);
+  return true;
+}
+
 export function registerEmailTrackingRoutes(app: Express) {
   /**
    * Open pixel — called when the email client loads images
@@ -218,53 +278,7 @@ export function registerEmailTrackingRoutes(app: Express) {
         return;
       }
 
-      /**
-       * Is this a person, or an image prefetch? (Migration 0165.)
-       *
-       * Apple Mail Privacy Protection fetches every remote image at DELIVERY
-       * for every Apple Mail recipient on the default setting; mail-security
-       * scanners fetch to scan. Counting those as opens is what made the open
-       * rate on this product a measure of how many recipients use Apple Mail.
-       * @shared/openTracking owns the rule, so this path and the ARE path
-       * cannot drift into disagreeing about what an open is.
-       */
-      const verdict = classifyOpen({
-        ...signal,
-        msSinceSend: draft.sentAt ? Date.now() - new Date(draft.sentAt).getTime() : null,
-        msSinceLastOpen: draft.lastOpenedAt ? Date.now() - new Date(draft.lastOpenedAt).getTime() : null,
-      });
-
-      // The raw event either way — the classification is stored beside it, so
-      // a wrong call can be found and the rule corrected against real data.
-      await db.insert(emailTrackingEvents).values({
-        workspaceId: draft.workspaceId,
-        draftId: draft.id,
-        type: "open",
-        userAgent: signal.userAgent?.slice(0, 512) ?? null,
-        ip: signal.ip?.slice(0, 64) ?? null,
-        isMachine: verdict.machine,
-        machineReason: verdict.reason,
-      });
-
-      if (verdict.machine) {
-        await db
-          .update(emailDrafts)
-          .set({ machineOpenCount: sql`${emailDrafts.machineOpenCount} + 1` })
-          .where(eq(emailDrafts.id, draft.id));
-        return;
-      }
-
-      // Increment counter + set lastOpenedAt
-      await db
-        .update(emailDrafts)
-        .set({
-          openCount: sql`${emailDrafts.openCount} + 1`,
-          lastOpenedAt: new Date(),
-        })
-        .where(eq(emailDrafts.id, draft.id));
-      // A person's open moves the lead's score on the next hourly re-score
-      // (audit P12); a machine open returned above and does not.
-      noteLeadEngagement(draft.workspaceId, draft.toLeadId);
+      await recordDraftOpen(db, draft, signal);
 
       /**
        * No A/B counter is bumped here. sequence_ab_variants' counters are dead

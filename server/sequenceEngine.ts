@@ -44,8 +44,10 @@ import { invokeLLM } from "./_core/llm";
 import type { ResearchUse } from "./services/research/context";
 import { researchUseFor } from "./services/research/recipient";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "./services/humanCopy";
-import { describeSuppression, findSuppression, linkedinUrlVariants } from "./services/suppression";
+import { describeSuppression, findSuppression, leadLinkedinUrl, linkedinUrlVariants, personIdForLead } from "./services/suppression";
+import { blocksInvalidEmails, knownInvalidEmails, setAsideReason } from "./services/personStanding";
 import { affected } from "./services/draftSend";
+import { anyOf, cancelWake } from "./services/replierEnrollments";
 import { getWorkspaceTimezone, startOfLocalDay } from "./services/workspaceTimezone";
 import {
   HOLD_RECHECK_MS, STEP_GAP_MS, inSequenceWindow, nextSequenceWindowOpen, sequenceWindowOf, stepWaitDays, waitDueAt,
@@ -678,10 +680,12 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
           toContactId = enrollment.contactId;
         } else if (enrollment.leadId) {
           const [lead] = await db
-            .select({ email: leads.email })
+            .select({ email: leads.email, customFields: leads.customFields })
             .from(leads)
             .where(and(eq(leads.id, enrollment.leadId), eq(leads.workspaceId, enrollment.workspaceId)));
           toEmail = lead?.email ?? undefined;
+          linkedinUrl = leadLinkedinUrl(lead?.customFields);
+          personId = await personIdForLead(enrollment.workspaceId, enrollment.leadId);
           toLeadId = enrollment.leadId;
         } else if (enrollment.prospectId) {
           // Prospect-native enrollment path (migration 0085): the email comes
@@ -704,6 +708,11 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
          * email suppression list. Asked BEFORE the claim, so a failed lookup
          * leaves the step to run next tick instead of losing it.
          *
+         * Then what kept people from being enrolled, which was asked at that
+         * moment and never again (app-wide review 2026-12-24): someone archived
+         * in People or marked as having left since, and an address found
+         * invalid since, in a workspace that keeps those out of sequences.
+         *
          * Skips the STEP rather than exiting the enrolment: a bounce stops
          * email, not this sequence's task steps (a rep's phone call).
          */
@@ -711,6 +720,10 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
         if (toEmail) {
           const hit = await findSuppression(enrollment.workspaceId, { email: toEmail, linkedinUrl, companyDomain, personId }, "email");
           if (hit) skip = describeSuppression(hit);
+          skip ??= await setAsideReason(db, enrollment.workspaceId, enrollment);
+          if (!skip && (await blocksInvalidEmails(db, enrollment.workspaceId)) && (await knownInvalidEmails(db, enrollment.workspaceId, [toEmail])).size > 0) {
+            skip = "the address is marked invalid, and this workspace keeps those out of sequences";
+          }
         }
 
         if (!(await claimNow())) continue;
@@ -891,6 +904,7 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
             .where(and(eq(leads.id, enrollment.leadId), eq(leads.workspaceId, enrollment.workspaceId)));
           linkedinUrl = String((lead?.customFields as Record<string, unknown> | null)?.linkedinUrl ?? "").trim() || null;
           email = lead?.email;
+          personProspectId = await personIdForLead(enrollment.workspaceId, enrollment.leadId);
           person = { firstName: lead?.firstName, lastName: lead?.lastName, title: lead?.title, company: lead?.company };
           relatedType = "lead";
           relatedId = enrollment.leadId;
@@ -939,7 +953,7 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
         else if (!identifier) skip = "no LinkedIn profile on the record";
         else if (!isInvite && !text.trim()) skip = "the step has no message";
         else {
-          const hit = await findSuppression(enrollment.workspaceId, { email, linkedinUrl, companyDomain, personId: enrollment.prospectId ?? personProspectId ?? null }, "linkedin");
+          const hit = await findSuppression(enrollment.workspaceId, { email, linkedinUrl, companyDomain, personId: enrollment.prospectId ?? personProspectId ?? null }, "linkedin", { archived: true });
           if (hit) skip = describeSuppression(hit);
         }
         if (!skip && isInvite) {
@@ -1260,12 +1274,15 @@ export async function pauseEnrollmentsForSocialReply(input: {
     ? (await db.select({ id: prospects.id }).from(prospects)
         .where(and(eq(prospects.workspaceId, input.workspaceId), inArray(prospects.linkedinUrl, variants)))).map((r) => r.id)
     : [];
-  const who = [
+  const who = anyOf([
     ...(input.linkedContactId ? [eq(enrollments.contactId, input.linkedContactId)] : []),
     ...(input.linkedLeadId ? [eq(enrollments.leadId, input.linkedLeadId)] : []),
     ...(prospectIds.length ? [inArray(enrollments.prospectId, prospectIds)] : []),
-  ];
-  if (who.length === 0) return [];
+  ]);
+  if (!who) return [];
+  // Away by email and answering here: the email's return date no longer
+  // restarts them. LinkedIn has no auto-responder to mistake this for.
+  await cancelWake(db, input.workspaceId, who);
   const active = await db
     .select({ id: enrollments.id, settings: sequences.settings })
     .from(enrollments)
@@ -1273,7 +1290,7 @@ export async function pauseEnrollmentsForSocialReply(input: {
     .where(and(
       eq(enrollments.workspaceId, input.workspaceId),
       eq(enrollments.status, "active"),
-      who.length === 1 ? who[0] : or(...who),
+      who,
     ));
   const paused: number[] = [];
   for (const e of active) {

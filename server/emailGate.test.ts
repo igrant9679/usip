@@ -9,6 +9,8 @@
  * releasing the address is all it takes to carry on.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import type { TrpcContext } from "./_core/context";
 
@@ -30,7 +32,7 @@ vi.mock("./services/enrichment/comprehensivePass", () => ({
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
-import { __resetEngineLogRepeatsForTests, enrollApprovedForCampaign, runAreEngine } from "./areEngine";
+import { __resetEngineLogRepeatsForTests, enrollApprovedForCampaign, runAreEngine, withCurrentName } from "./areEngine";
 import { addressHeld, addressSendable, adoptVerifiedAddresses, releaseAddresses, verifiedAddressFor } from "./services/are/emailGate";
 import { areCampaigns, prospectQueue } from "../drizzle/schema";
 
@@ -263,6 +265,50 @@ describe("the verified address from People", () => {
     expect(await adoptVerifiedAddresses(h.db, WS, CAMPAIGN)).toEqual([]);
     expect(find("prospect_queue", 1).email).toBe("left@example.com");
     expect(find("prospect_queue", 2).email).toBe("b@example.com");
+  });
+});
+
+describe("what People and Sequences know, asked by the engine (2026-12-24)", () => {
+  const archived = (id: number) => { find("prospects", 500 + id).verificationStatus = "rejected"; };
+
+  it("someone archived in People is not enrolled, and their row says so", async () => {
+    person(1, "valid"); person(2, "valid"); archived(2);
+    await enrol();
+    expect([1, 2].map(status)).toEqual(["enrolled", "skipped"]);
+    expect(find("prospect_queue", 2)).toMatchObject({ rejectionKind: "suppression", rejectionReason: "Archived in People — not enrolled" });
+  });
+
+  it("nor someone put into a workspace Sequence since they were queued, unless they have finished it", async () => {
+    person(1, "valid"); person(2, "valid");
+    rows("sequences").push({ id: 60, workspaceId: WS, name: "Autumn follow-up", status: "active" });
+    rows("enrollments").push(
+      { id: 1, workspaceId: WS, sequenceId: 60, prospectId: 501, contactId: null, leadId: null, status: "active" },
+      { id: 2, workspaceId: WS, sequenceId: 60, prospectId: 502, contactId: null, leadId: null, status: "finished" },
+    );
+    await enrol();
+    expect([1, 2].map(status)).toEqual(["skipped", "enrolled"]);
+    expect(find("prospect_queue", 1)).toMatchObject({ rejectionKind: "dedupe", rejectionReason: 'Already in the sequence "Autumn follow-up" — not enrolled in a campaign as well' });
+  });
+
+  it("someone archived while in the campaign gets no further email", async () => {
+    person(1, "valid", { status: "enrolled" }); person(2, "valid", { status: "enrolled" }); archived(2);
+    due(51, 1); due(52, 2);
+    await runAreEngine({ workspaceId: WS });
+    expect(h.sends).toEqual(["p1@example.com"]);
+    expect(step(52)).toMatchObject({ status: "skipped", failureReason: "Archived in People" });
+  });
+
+  it("the greeting uses the name People holds now; the row keeps its own when People has none", async () => {
+    person(1, "valid", { status: "enrolled" });
+    const row = find("prospect_queue", 1);
+    Object.assign(find("prospects", 501), { firstName: "Patricia", lastName: "Stone" });
+    expect(await withCurrentName(h.db, WS, row)).toMatchObject({ firstName: "Patricia", lastName: "Stone", email: "p1@example.com" });
+    expect(await withCurrentName(h.db, OTHER, row)).toMatchObject({ firstName: "Pat" });
+    find("prospects", 501).firstName = null;
+    expect(await withCurrentName(h.db, WS, row)).toMatchObject({ firstName: "Pat", lastName: "P1" });
+    const engine = readFileSync(join(__dirname, "areEngine.ts"), "utf8").replace(/\r\n/g, "\n");
+    expect(engine).toContain("const named = await withCurrentName(db, wsId, p);");
+    expect(engine).toContain("applyMerge(mc.body ?? \"\", named, bookingUrl)");
   });
 });
 

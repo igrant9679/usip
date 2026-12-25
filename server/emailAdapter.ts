@@ -12,6 +12,7 @@ import { senderDisplayName } from "./mergeVars";
 import { applyAccountSendDefaults } from "./services/sending/accountDefaults";
 import { noteMailboxFault, noteMailboxWorked } from "./services/mailboxHealth";
 import type { EmailLogMeta } from "./services/email/logSend";
+import type { TrackingChoice } from "./services/email/trackingChoice";
 import { recordEmailsSent } from "./usageCounters";
 import { createDecipheriv, createCipheriv, randomBytes, randomUUID } from "crypto";
 
@@ -118,9 +119,9 @@ export interface SendEmailInput {
    * Enable open/click tracking via the provider (Unipile only — IMAP path
    * has no equivalent). Defaults to false to preserve the "personal
    * mailbox doesn't get tracked" rule; sales touches (sendAdHocEmail,
-   * sequence sends) should opt in by passing track:true.
+   * sequence sends) pass the workspace's own choice, trackingChoice().
    */
-  track?: boolean;
+  track?: TrackingChoice;
   /**
    * Where this send came from, for the sitewide email log (migration 0163).
    *

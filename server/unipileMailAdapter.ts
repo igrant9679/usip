@@ -589,14 +589,12 @@ export class UnipileMailAdapter implements EmailAdapter {
       // header, not the email id — most callers pass replyToThreadId.
       replyTo: input.replyToThreadId,
       // Tracking is opt-in via SendEmailInput.track. Sales touches
-      // (sendAdHocEmail, sequence sends) pass track:true so Unipile inserts
-      // open/click pixels + link redirects; the resulting opens/clicks
+      // (sendAdHocEmail, sequence sends) pass the workspace's two switches, so
+      // Unipile inserts the pixel, the link redirects, or both; the resulting opens/clicks
       // flow back via /api/unipile/email-tracking-webhook and increment
       // emailDrafts.openCount / clickCount. Mailbox manual sends leave
       // it false so personal email doesn't get tracked.
-      trackingOptions: input.track
-        ? { opens: true, links: true }
-        : { opens: false, links: false },
+      trackingOptions: input.track || { opens: false, links: false },
       attachments: input.attachments,
     });
     // No rfcMessageId: Unipile's send answer carries none. The mail_sent

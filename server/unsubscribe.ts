@@ -22,7 +22,7 @@
 import { createHmac } from "crypto";
 import { escapeHtml } from "@shared/escapeHtml";
 import type { Express, Request, Response } from "express";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { emailSuppressions } from "../drizzle/schema";
 import { getDb } from "./db";
 
@@ -120,6 +120,12 @@ function decodeToken(token: string): DecodedToken | null {
 /**
  * Idempotent suppression — insert if not present, no-op if already there.
  *
+ * "Already there" means already OPTED OUT. A bounce is on the same table and
+ * is about the address, not the person: it stops email only, and never follows
+ * them to a new address. Someone whose address had bounced once and who then
+ * unsubscribed was told "Already unsubscribed", and nothing was recorded
+ * (app-wide review 2026-12-24). The list holds one row per reason.
+ *
  * `source` records HOW the opt-out arrived (migration 0165). A suppression
  * list is only as good as its provenance: until the GET endpoint stopped
  * acting, some share of this list was mail scanners following a link.
@@ -139,17 +145,7 @@ async function suppressIfNew(
   if (!db) throw new Error("Database unavailable — suppression not recorded");
   const lower = normalizeSuppressionEmail(email);
   if (!lower) throw new Error("Empty address — suppression not recorded");
-  const existing = await db
-    .select({ id: emailSuppressions.id })
-    .from(emailSuppressions)
-    .where(
-      and(
-        eq(emailSuppressions.workspaceId, workspaceId),
-        eq(emailSuppressions.email, lower),
-      ),
-    )
-    .limit(1);
-  if (existing.length > 0) return "already";
+  if (await hasOptedOut(workspaceId, lower)) return "already";
   // The People row with this address, so the opt-out follows the person to a
   // new address (audit 2026-10-20, F7). Best effort: by address regardless.
   const { suppressionPersonId } = await import("./services/suppression");
@@ -170,7 +166,7 @@ async function suppressIfNew(
    * once per recipient, in exchange for never lying about a compliance
    * action.
    */
-  if (!(await isSuppressed(workspaceId, lower))) {
+  if (!(await hasOptedOut(workspaceId, lower))) {
     throw new Error("Suppression did not persist — refusing to confirm it");
   }
   return "added";
@@ -201,6 +197,20 @@ async function suppressIfNew(
  */
 export function normalizeSuppressionEmail(email: string | null | undefined): string {
   return (email ?? "").trim().toLowerCase();
+}
+
+/** On the list for a reason that is the person's (or the workspace's) own, not a bounce. */
+export async function hasOptedOut(workspaceId: number, email: string): Promise<boolean> {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable — the opt-out list could not be read");
+  const lower = normalizeSuppressionEmail(email);
+  if (!lower) return false;
+  const [row] = await db
+    .select({ id: emailSuppressions.id })
+    .from(emailSuppressions)
+    .where(and(eq(emailSuppressions.workspaceId, workspaceId), eq(emailSuppressions.email, lower), ne(emailSuppressions.reason, "bounce")))
+    .limit(1);
+  return !!row;
 }
 
 export async function isSuppressed(workspaceId: number, email: string): Promise<boolean> {
@@ -314,7 +324,7 @@ export function registerUnsubscribeRoute(app: Express) {
     }
     // Already on the list: say so rather than asking them to confirm again.
     try {
-      if (await isSuppressed(decoded.workspaceId, decoded.email)) {
+      if (await hasOptedOut(decoded.workspaceId, decoded.email)) {
         res.type("html").send(CONFIRM_PAGE(decoded.email, false));
         return;
       }

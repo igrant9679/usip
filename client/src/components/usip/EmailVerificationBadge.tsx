@@ -7,6 +7,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 export type VerificationStatus = "valid" | "accept_all" | "risky" | "invalid" | "unknown";
 
+/**
+ * A checked address that takes mail. The checker stores "valid"; "safe" and
+ * "verified" are what older checks and the People record call the same thing.
+ */
+export const isVerifiedStatus = (status: string | null | undefined): boolean =>
+  status === "valid" || status === "safe" || status === "verified";
+
 const BADGE: Record<
   VerificationStatus,
   { label: string; dot: string; text: string; bg: string; border: string; description: string }

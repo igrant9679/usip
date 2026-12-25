@@ -74,6 +74,8 @@ vi.mock("./_core/activeMembers", () => ({
   activeOwnerOrNull: async (_ws: number, id: number | null) => id ?? null,
   workspaceNotifyUserId: async () => 9,
 }));
+const archived = vi.hoisted(() => ({ ids: new Set<number>() }));
+vi.mock("./_core/workspaceArchive", () => ({ isWorkspaceLive: async (ws: number) => !archived.ids.has(ws), archivedWorkspaceIds: async () => archived.ids }));
 vi.mock("./services/voiceBridge", () => ({ answerInboundCall: vi.fn() }));
 vi.mock("./services/voiceCrmLink", () => ({ matchCallerToRecord: async () => null }));
 
@@ -209,6 +211,21 @@ describe("the webhook", () => {
     // The bridge is handed the row it must update with the call's outcome.
     expect(answerInboundCall).toHaveBeenCalledWith(expect.objectContaining({ callRowId: 77 }));
     expect(callInserts()[0].v).toMatchObject({ workspaceId: 5, agentId: 1, status: "ringing", xaiCallId: "call-1" });
+  });
+
+  it("ends a call to an archived workspace: not answered, not recorded (2026-12-24)", async () => {
+    archived.ids = new Set([5]);
+    try {
+      const body = incoming("call-archived");
+      const out = await deliver(body, signedHeaders(body));
+      await flush();
+      expect(out).toMatchObject({ status: 200, json: { ok: true, answered: false } });
+      expect(answerInboundCall).not.toHaveBeenCalled();
+      expect(state.inserts).toEqual([]);
+      expect(hangups()).toHaveLength(1);
+      // An unsigned caller learns nothing about which workspaces are archived.
+      expect((await deliver(body, {})).status).toBe(401);
+    } finally { archived.ids = new Set(); }
   });
 
   it("rejects an unsigned call to an agent saved without a secret (no To-header fallback)", async () => {

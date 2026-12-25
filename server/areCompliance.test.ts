@@ -21,7 +21,7 @@ describe("ARE campaign mail is compliant bulk mail", () => {
     // Since 2026-10-26 (audit A8) through the ONE check, which reads both
     // lists — and the LinkedIn-profile and company-domain columns too.
     // 2026-11-07 (audit F7): and by the campaign row's People link.
-    expect(engine).toContain('findSuppression(wsId, { email: p.email, linkedinUrl: p.linkedinUrl, companyDomain: p.companyDomain, personId: p.personProspectId ?? null }, "email")');
+    expect(engine).toContain('findSuppression(wsId, { email: p.email, linkedinUrl: p.linkedinUrl, companyDomain: p.companyDomain, personId: p.personProspectId ?? null }, "email", { archived: true })');
     const suppression = readFileSync("server/services/suppression.ts", "utf8");
     expect(suppression).toContain(".from(emailSuppressions)");
     expect(suppression).toContain(".from(areSuppressionList)");

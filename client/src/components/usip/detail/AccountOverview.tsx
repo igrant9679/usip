@@ -4,6 +4,7 @@
  * Right column: associated contacts list (clickable rows).
  */
 import { Globe, ExternalLink } from "lucide-react";
+import { isVerifiedStatus } from "../EmailVerificationBadge";
 import { InfoPanel } from "./InfoPanel";
 import { AssociatedEntitiesList, type AssociatedEntity } from "./AssociatedEntitiesList";
 
@@ -69,8 +70,8 @@ export function AccountOverview({ account, contacts, isLoading, onContactClick }
     id: c.id,
     name: `${c.firstName} ${c.lastName}`,
     subtitle: [c.title, c.email].filter(Boolean).join(" · "),
-    badge: c.emailVerificationStatus === "safe" ? "Verified" : c.emailVerificationStatus === "invalid" ? "Invalid" : undefined,
-    badgeTone: c.emailVerificationStatus === "safe" ? "success" : c.emailVerificationStatus === "invalid" ? "danger" : "neutral",
+    badge: isVerifiedStatus(c.emailVerificationStatus) ? "Verified" : c.emailVerificationStatus === "invalid" ? "Invalid" : undefined,
+    badgeTone: isVerifiedStatus(c.emailVerificationStatus) ? "success" : c.emailVerificationStatus === "invalid" ? "danger" : "neutral",
   }));
 
   return (

@@ -146,6 +146,31 @@ describe("the same number on every screen, on one fixture (F44/O42)", () => {
     expect(page.failed).toBe(1);
   });
 
+  it("bounced: the tile, its list's chips and the bounce rate count campaign email too (2026-12-24)", async () => {
+    const at = new Date(NOW);
+    const log = (o: Record<string, unknown>) => rows("email_log").push({ id: 900 + rows("email_log").length, workspaceId: WS, status: "sent", draftId: null, campaignId: null, sentAt: at, bouncedAt: null, bounceType: null, ...o });
+    log({ source: "campaign", campaignId: 7, bouncedAt: at, bounceType: "hard" });
+    log({ source: "campaign", campaignId: 8, bouncedAt: at, bounceType: "hard" });
+    log({ source: "campaign", campaignId: 7, workspaceId: FOREIGN, bouncedAt: at });
+    // The bounced draft's own log row is the same email, not a second bounce.
+    log({ source: "sequence", draftId: 4, bouncedAt: at });
+    expect((await caller().emailActivity.stats({ status: "sent" })).bounced).toBe(3); // one draft, two campaign emails
+    expect((await caller().emailActivity.stats({ campaignId: 7, status: "sent" })).bounced).toBe(1);
+    expect((await caller().smtpConfig.getBounceStats()).totalBounced).toBe(3);
+  });
+
+  it("Home's people to approve are the Approvals page's: none from a deleted or archived campaign (2026-12-24)", async () => {
+    rows("are_campaigns").length = 0;
+    rows("are_campaigns").push(
+      { id: 7, workspaceId: WS, name: "Counties", status: "paused", archivedAt: null },
+      { id: 8, workspaceId: WS, name: "Old", status: "paused", archivedAt: new Date(NOW) },
+    );
+    const waiting = (id: number, campaignId: number) => rows("prospect_queue").push({ id, workspaceId: WS, campaignId, personProspectId: null, sequenceStatus: "pending", enrichmentStatus: "complete", createdAt: new Date(NOW) });
+    waiting(601, 7); waiting(602, 7); waiting(603, 8); waiting(604, 999);
+    const s = await caller().attention.summary();
+    expect(s.areApprovals).toEqual({ count: 2, byCampaign: [{ campaignId: 7, name: "Counties", count: 2 }] });
+  });
+
   it("open, click and reply rates: the Emails page and Email Analytics agree", async () => {
     const page = await caller().emailActivity.stats({ status: "sent" });
     const a = await caller().smtpConfig.getAnalyticsSummary();

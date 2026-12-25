@@ -26,6 +26,8 @@ import { contentText, invokeLLM } from "../_core/llm";
 import { insertIdOf } from "../_core/insertId";
 import { activeOwnerOrNull, workspaceNotifyUserId } from "../_core/activeMembers";
 import { findSuppression, recordSuppressionTarget } from "./suppression";
+import { inSendWindow } from "./sendWindow";
+import { isOutboundPaused } from "./outboundPause";
 import { researchUseForRecipient } from "./research/recipient";
 import { accountsWithOpenDeals, dealRecipient, healthForAccounts } from "./relationshipHealth";
 
@@ -141,6 +143,11 @@ export async function writeFollowUpDraft(db: Db, workspaceId: number, c: Candida
 /**
  * One run for one workspace. Approval leaves every draft for review and
  * tells the owner; Auto sends each from the owner's own mailbox.
+ *
+ * Auto keeps the workspace's send window, as every other automatic email does
+ * (2026-12-24; it ran every hour, nights and weekends included): outside it
+ * nothing is written, and the next run inside it does. A draft Auto could not
+ * send waits for review, and the owner is told; it used to wait unseen.
  */
 export type DeliverDraft = (p: { workspaceId: number; userId: number; draftId: number }) => Promise<unknown>;
 
@@ -148,22 +155,30 @@ export async function runFollowUpAutopilot(workspaceId: number, mode: "approval"
   const db = await getDb();
   const out = { drafted: 0, sent: 0, skipped: 0, held: 0 };
   if (!db) return out;
+  if (mode === "auto" && !(await isOutboundPaused(workspaceId)) && !(await inSendWindow(workspaceId))) return out;
   for (const c of await followUpCandidates(db, workspaceId)) {
     try {
       const { draftId } = await writeFollowUpDraft(db, workspaceId, c);
       if (!draftId) { out.skipped++; continue; }
       out.drafted++;
       const owner = await activeOwnerOrNull(workspaceId, c.ownerUserId);
+      let unsent = "";
       if (mode === "auto" && owner && deps.deliver) {
-        try { await deps.deliver({ workspaceId, userId: owner, draftId }); out.sent++; } catch { out.held++; }
-        continue;
+        try {
+          await deps.deliver({ workspaceId, userId: owner, draftId });
+          out.sent++;
+          continue;
+        } catch (e) {
+          out.held++;
+          unsent = ` It was not sent automatically: ${(e as Error)?.message ?? e}`;
+        }
       }
       const notify = owner ?? (await workspaceNotifyUserId(workspaceId));
       if (notify) {
         await db.insert(notifications).values({
           workspaceId, userId: notify, kind: "approval_request",
           title: `${c.label}: a draft is ready to review`.slice(0, 240),
-          body: `To ${c.toName || c.toEmail}. Nothing is sent until you approve it.`,
+          body: `To ${c.toName || c.toEmail}. Nothing is sent until you approve it.${unsent}`.slice(0, 500),
           relatedType: "email_draft", relatedId: draftId,
         } as never);
       }

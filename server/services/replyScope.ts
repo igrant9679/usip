@@ -18,8 +18,9 @@
  * surface's filter. Every count or listing over this table must use this
  * scope; a new linkage tier gets added HERE, not inline at a call site.
  */
-import { and, eq, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { emailReplies, unipileInvites, unipileMessages } from "../../drizzle/schema";
+import type { getDb } from "../db";
 
 /**
  * What a delivery-failure notice is filed as (services/bounceNotice.ts). It is
@@ -36,6 +37,45 @@ export function notABounce(): SQL {
 /** Drizzle condition: this row answers something we sent. */
 export function genuineReplyScope(): SQL {
   return and(or(isNotNull(emailReplies.draftId), isNotNull(emailReplies.campaignId)), notABounce())!;
+}
+
+/** What the classifier calls an auto-responder's message. */
+export const AUTO_REPLY_CLASS = "out_of_office";
+
+/**
+ * Drizzle condition: not an out-of-office. Goes beside genuineReplyScope()
+ * wherever replies are a rate or a score: the auto-responder answered, the
+ * person did not. Lists of replies, and the counts above them, keep the
+ * message so it can still be read.
+ */
+export function notAnAutoReply(): SQL {
+  return or(isNull(emailReplies.replyClass), ne(emailReplies.replyClass, AUTO_REPLY_CLASS))!;
+}
+
+/**
+ * The campaign people whose every email reply on record is an out-of-office.
+ * are_signal_log keeps one `email_reply` row per message and no class, so a
+ * report that counts that signal leaves these people out: the rule
+ * research/results.ts applies one person at a time.
+ */
+export async function autoReplyOnlyPeople(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  workspaceId: number,
+  campaignId?: number | null,
+): Promise<number[]> {
+  const repliers = (...more: SQL[]) => db.select({ pq: emailReplies.prospectQueueId }).from(emailReplies)
+    .where(and(
+      eq(emailReplies.workspaceId, workspaceId),
+      isNotNull(emailReplies.campaignId),
+      isNotNull(emailReplies.prospectQueueId),
+      ...(campaignId ? [eq(emailReplies.campaignId, campaignId)] : []),
+      ...more,
+    ))
+    .groupBy(emailReplies.prospectQueueId);
+  const auto = (await repliers(eq(emailReplies.replyClass, AUTO_REPLY_CLASS))).map((r) => Number(r.pq));
+  if (auto.length === 0) return [];
+  const spoke = new Set((await repliers(inArray(emailReplies.prospectQueueId, auto), genuineReplyScope(), notAnAutoReply())).map((r) => Number(r.pq)));
+  return auto.filter((id) => !spoke.has(id));
 }
 
 /** The same scope as a raw-SQL fragment, for hand-built queries (trend7d). */

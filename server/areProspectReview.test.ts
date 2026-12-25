@@ -29,7 +29,7 @@ vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: as
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { queueRowsWhere } from "./routers/are/prospects";
-import { areCampaigns, areExecutionQueue, prospectQueue, prospects } from "../drizzle/schema";
+import { areCampaigns, areExecutionQueue, emailReplies, prospectQueue, prospects } from "../drizzle/schema";
 import { PROSPECT_VIEWS, bulkActionNeedsManager } from "@shared/areProspectViews";
 import { RejectReasonPicker, rejectConsequence } from "../client/src/components/usip/are/RejectProspectDialog";
 import { actionsForRole } from "../client/src/components/usip/AreBulkActionBar";
@@ -220,6 +220,23 @@ describe("the header counts one funnel, and a paused campaign's is fresh", () =>
       prospectsDiscovered: 7, prospectsEnriched: 6, prospectsApproved: 4, prospectsEnrolled: 3, prospectsContacted: 2, prospectsReplied: 1,
     });
     expect(campaign().prospectsApproved).toBe(4);
+  });
+
+  it("Replied is who wrote back themselves: a canceled person who answered stays on it, an out-of-office doesn't count (2026-12-24)", async () => {
+    const reply = (id: number, prospectQueueId: number, replyClass: string | null, over: Record<string, unknown> = {}) =>
+      T(emailReplies).push({ id, workspaceId: WS, campaignId: CAMPAIGN, prospectQueueId, draftId: null, replyClass, fromEmail: "x@acme.example", ...over });
+    T(prospectQueue).push(
+      q(9, { sequenceStatus: "canceled" }), q(10, { sequenceStatus: "replied" }), q(11, { sequenceStatus: "canceled" }), q(12, { sequenceStatus: "replied" }),
+    );
+    reply(1, 9, "follow_up_question"); reply(2, 9, "out_of_office"); // answered, and away once: one person
+    reply(3, 10, "out_of_office"); // only ever an auto-responder
+    reply(4, 11, "bounce"); // a notice, not a reply
+    reply(5, 12, "not_interested"); // status and reply: once
+    reply(6, 3, "not_interested", { workspaceId: 99 });
+    reply(7, 8, "not_interested", { campaignId: 39 });
+    // 5 (answered on LinkedIn: a status and no email), 9 and 12.
+    expect((await caller().are.campaigns.get({ id: CAMPAIGN })).prospectsReplied).toBe(3);
+    expect(campaign().prospectsReplied).toBe(3);
   });
 
   it("Approve all keeps Approved meaning everyone approved or further along", async () => {

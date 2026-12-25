@@ -13,8 +13,11 @@ import { invokeLLM } from "../_core/llm";
 import { researchUseFor } from "../services/research/recipient";
 import { enrollmentStepCounts, sequencePerformance, stepAnalytics } from "../services/sequenceAnalytics";
 import { buildBrandContext } from "../services/brandContext";
-import { makeUnsubscribeUrl, unsubscribeFooter, unsubscribeHeaders } from "../unsubscribe";
-import { describeSuppression, findSuppression } from "../services/suppression";
+import { makeUnsubscribeUrl, normalizeSuppressionEmail, unsubscribeFooter, unsubscribeHeaders } from "../unsubscribe";
+import { describeSuppression, findSuppression, leadLinkedinUrl, recordSuppressionTarget } from "../services/suppression";
+import { doNotContactCompaniesFor } from "../services/doNotContactCompanies";
+import { blocksInvalidEmails, knownInvalidEmails, setAsidePeople, setAsideReason } from "../services/personStanding";
+import { trackingChoice } from "../services/email/trackingChoice";
 import { isMailboxResting } from "../services/mailboxHealth";
 import { ownMailbox, sharedMailbox } from "../services/mailboxChoice";
 import { isBadPeopleEmail } from "../services/enrollmentGuard";
@@ -581,36 +584,58 @@ export async function liveEnrolledCounts(
  * meeting: @shared/sequenceBookingStop) still matches the segment, so counting
  * only who is in it now had the next hourly run start them again at step 1.
  * A rep enrolling by hand can still put someone back.
+ *
+ * `automatic` is also theirs: nobody is there to be shown that a company is
+ * marked "do not contact now", which the Add to… review asks a person to
+ * confirm, so a rule leaves those people out.
+ *
+ * Set aside (2026-12-24): archived in People, or noted on the contact as
+ * having left the company, whoever is enrolling.
  */
 export async function screenEnrollmentCandidates(
   db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   workspaceId: number,
   sequenceId: number,
   ids: { contactIds: number[]; leadIds: number[]; prospectIds: number[] },
-  opts: { anyPastEnrollment?: boolean } = {},
+  opts: { anyPastEnrollment?: boolean; automatic?: boolean } = {},
 ): Promise<{
   contactIds: number[]; leadIds: number[]; prospectIds: number[];
-  skipped: { alreadyEnrolled: number; invalidEmail: number; inCampaign: number; suppressed: number };
+  skipped: { alreadyEnrolled: number; invalidEmail: number; inCampaign: number; suppressed: number; setAside: number };
 }> {
-  const { contactIds, leadIds, prospectIds } = ids;
-  // ── Invalid-email guard (contacts + prospects) ──────────────
+  // ── Set aside ───────────────────────────────────────────────
+  const aside = await setAsidePeople(db, workspaceId, ids);
+  if (opts.automatic) {
+    const { flagged } = await doNotContactCompaniesFor(workspaceId, ids);
+    for (const id of flagged.contactIds) aside.contactIds.add(id);
+    for (const id of flagged.leadIds) aside.leadIds.add(id);
+    for (const id of flagged.prospectIds) aside.prospectIds.add(id);
+  }
+  const contactIds = ids.contactIds.filter((id) => !aside.contactIds.has(id));
+  const leadIds = ids.leadIds.filter((id) => !aside.leadIds.has(id));
+  const prospectIds = ids.prospectIds.filter((id) => !aside.prospectIds.has(id));
+  const skippedSetAside = ids.contactIds.length + ids.leadIds.length + ids.prospectIds.length - contactIds.length - leadIds.length - prospectIds.length;
+  // ── Invalid-email guard ─────────────────────────────────────
+  // By ADDRESS, from People and contacts alike (knownInvalidEmails): a
+  // contact's own column was read alone, so one whose People row said
+  // "invalid" went in, and a lead, which has no such column, always did.
   let blockedInvalidEmail = 0;
   let enrollableContactIds = contactIds;
+  let enrollableLeadIds = leadIds;
   let enrollableProspectIds = prospectIds;
   const [settings] = await db.select().from(workspaceSettings)
     .where(eq(workspaceSettings.workspaceId, workspaceId));
   const blockInvalid = !!settings?.blockInvalidEmailsFromSequences;
-  if (blockInvalid && contactIds.length > 0) {
-    const rows = await db.select({ id: contacts.id, status: contacts.emailVerificationStatus })
-      .from(contacts)
-      .where(and(eq(contacts.workspaceId, workspaceId), inArray(contacts.id, contactIds)));
-    const allowed = new Set<number>();
-    for (const r of rows) {
-      if (r.status === "invalid") blockedInvalidEmail++;
-      else allowed.add(r.id);
-    }
-    enrollableContactIds = enrollableContactIds.filter((id) => allowed.has(id));
-  }
+  const withoutInvalid = async (tbl: typeof contacts | typeof leads, ids: number[]): Promise<number[]> => {
+    if (!blockInvalid || ids.length === 0) return ids;
+    const rows = await db.select({ id: tbl.id, email: tbl.email }).from(tbl)
+      .where(and(eq(tbl.workspaceId, workspaceId), inArray(tbl.id, ids)));
+    const bad = await knownInvalidEmails(db, workspaceId, rows.map((r) => r.email));
+    const blocked = new Set(rows.filter((r) => bad.has(normalizeSuppressionEmail(r.email))).map((r) => r.id));
+    blockedInvalidEmail += blocked.size;
+    return ids.filter((id) => !blocked.has(id));
+  };
+  enrollableContactIds = await withoutInvalid(contacts, contactIds);
+  enrollableLeadIds = await withoutInvalid(leads, leadIds);
   // Prospects: missing email is always disqualifying (engine has
   // no way to deliver). An emailStatus the verifiers write for a bad
   // address is also a hard fail when the workspace flag is on; this
@@ -625,10 +650,11 @@ export async function screenEnrollmentCandidates(
       emailStatus: prospects.emailStatus,
     }).from(prospects)
       .where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.id, prospectIds)));
+    const bad = blockInvalid ? await knownInvalidEmails(db, workspaceId, rows.map((r) => r.email)) : new Set<string>();
     const allowed = new Set<number>();
     for (const r of rows) {
       if (!r.email) { blockedInvalidEmail++; continue; }
-      if (blockInvalid && isBadPeopleEmail(r.emailStatus)) { blockedInvalidEmail++; continue; }
+      if (blockInvalid && (isBadPeopleEmail(r.emailStatus) || bad.has(normalizeSuppressionEmail(r.email)))) { blockedInvalidEmail++; continue; }
       allowed.add(r.id);
     }
     enrollableProspectIds = enrollableProspectIds.filter((id) => allowed.has(id));
@@ -652,11 +678,11 @@ export async function screenEnrollmentCandidates(
   const existingLeadIds = new Set(existing.map((e) => e.leadId).filter((x): x is number => x != null));
   const existingProspectIds = new Set(existing.map((e) => e.prospectId).filter((x): x is number => x != null));
   let finalContactIds = enrollableContactIds.filter((id) => !existingContactIds.has(id));
-  let finalLeadIds = leadIds.filter((id) => !existingLeadIds.has(id));
+  let finalLeadIds = enrollableLeadIds.filter((id) => !existingLeadIds.has(id));
   let finalProspectIds = enrollableProspectIds.filter((id) => !existingProspectIds.has(id));
   let skippedAlreadyEnrolled =
     (enrollableContactIds.length - finalContactIds.length) +
-    (leadIds.length - finalLeadIds.length) +
+    (enrollableLeadIds.length - finalLeadIds.length) +
     (enrollableProspectIds.length - finalProspectIds.length);
 
   // ── Cross-type dedup by EMAIL ────────────────────────────────
@@ -728,13 +754,13 @@ export async function screenEnrollmentCandidates(
   }
 
   // ── The ONE suppression check (A8) ──────────────────────────
-  // Either list, by address, LinkedIn profile or company domain. A bounce
-  // alone does not block enrolment; it stops the email steps when due.
+  // Either list, by address, LinkedIn profile, company domain or person. A
+  // bounce alone does not block enrolment; it stops the email steps when due.
   let skippedSuppressed = 0;
   {
     const keep = async (
       ids: number[],
-      load: (ids: number[]) => Promise<Array<{ id: number; email: string | null; linkedinUrl?: string | null; companyDomain?: string | null }>>,
+      load: (ids: number[]) => Promise<Array<{ id: number; email: string | null; linkedinUrl?: string | null; companyDomain?: string | null; personId?: number | null }>>,
     ): Promise<number[]> => {
       if (ids.length === 0) return ids;
       const rows = await load(ids);
@@ -745,17 +771,26 @@ export async function screenEnrollmentCandidates(
       skippedSuppressed += blocked.size;
       return ids.filter((id) => !blocked.has(id));
     };
-    finalContactIds = await keep(finalContactIds, (ids) => db.select({ id: contacts.id, email: contacts.email, linkedinUrl: contacts.linkedinUrl, companyDomain: contacts.companyDomain })
+    finalContactIds = await keep(finalContactIds, (ids) => db.select({ id: contacts.id, email: contacts.email, linkedinUrl: contacts.linkedinUrl, companyDomain: contacts.companyDomain, personId: contacts.personProspectId })
       .from(contacts).where(and(eq(contacts.workspaceId, workspaceId), inArray(contacts.id, ids))));
-    finalLeadIds = await keep(finalLeadIds, (ids) => db.select({ id: leads.id, email: leads.email })
-      .from(leads).where(and(eq(leads.workspaceId, workspaceId), inArray(leads.id, ids))));
-    finalProspectIds = await keep(finalProspectIds, (ids) => db.select({ id: prospects.id, email: prospects.email, linkedinUrl: prospects.linkedinUrl, companyDomain: prospects.companyDomain })
+    // A lead keeps its profile in customFields and its person on the People side.
+    finalLeadIds = await keep(finalLeadIds, async (ids) => {
+      const [rows, people] = await Promise.all([
+        db.select({ id: leads.id, email: leads.email, customFields: leads.customFields })
+          .from(leads).where(and(eq(leads.workspaceId, workspaceId), inArray(leads.id, ids))),
+        db.select({ id: prospects.id, leadId: prospects.linkedLeadId })
+          .from(prospects).where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.linkedLeadId, ids))),
+      ]);
+      const personOf = new Map(people.sort((a, b) => b.id - a.id).map((p) => [Number(p.leadId), p.id]));
+      return rows.map((r) => ({ id: r.id, email: r.email, linkedinUrl: leadLinkedinUrl(r.customFields), personId: personOf.get(r.id) ?? null }));
+    });
+    finalProspectIds = await keep(finalProspectIds, (ids) => db.select({ id: prospects.id, email: prospects.email, linkedinUrl: prospects.linkedinUrl, companyDomain: prospects.companyDomain, personId: prospects.id })
       .from(prospects).where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.id, ids))));
   }
 
   return {
     contactIds: finalContactIds, leadIds: finalLeadIds, prospectIds: finalProspectIds,
-    skipped: { alreadyEnrolled: skippedAlreadyEnrolled, invalidEmail: blockedInvalidEmail, inCampaign: skippedInCampaign, suppressed: skippedSuppressed },
+    skipped: { alreadyEnrolled: skippedAlreadyEnrolled, invalidEmail: blockedInvalidEmail, inCampaign: skippedInCampaign, suppressed: skippedSuppressed, setAside: skippedSetAside },
   };
 }
 
@@ -1369,24 +1404,26 @@ export const sequencesRouter = router({
     // who said no — on either list, by address, LinkedIn profile or company
     // domain — is not enrolled. A bounce alone does not stop enrolment; it
     // stops the email steps when they come.
-    const [person] = input.contactId
-      ? await db.select({ email: contacts.email, linkedinUrl: contacts.linkedinUrl, companyDomain: contacts.companyDomain }).from(contacts)
-          .where(and(eq(contacts.id, input.contactId), eq(contacts.workspaceId, ctx.workspace.id)))
-      : await db.select({ email: leads.email }).from(leads)
-          .where(and(eq(leads.id, input.leadId!), eq(leads.workspaceId, ctx.workspace.id)));
-    const suppressed = person ? await findSuppression(ctx.workspace.id, person, "any") : null;
+    const suppressed = await findSuppression(ctx.workspace.id, await recordSuppressionTarget(ctx.workspace.id, input.contactId
+      ? { relatedType: "contact", relatedId: input.contactId }
+      : { relatedType: "lead", relatedId: input.leadId }), "any");
     if (suppressed) {
       throw new TRPCError({ code: "BAD_REQUEST", message: `Not enrolled: this person's ${describeSuppression(suppressed)}.` });
     }
-    // Enrollment guard: block contacts with invalid email if workspace setting is enabled
-    if (input.contactId) {
-      const [settings] = await db.select().from(workspaceSettings).where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
-      if (settings?.blockInvalidEmailsFromSequences) {
-        const [contact] = await db.select().from(contacts).where(and(eq(contacts.id, input.contactId), eq(contacts.workspaceId, ctx.workspace.id)));
-        if (contact?.emailVerificationStatus === "invalid") {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "This contact has an invalid email address and is blocked from sequence enrollment. Verify or update their email to proceed." });
-        }
-      }
+    // Then the screen every other enrolment passes (2026-12-24): this one
+    // looked at the contact's own invalid mark and nothing else, so it put in
+    // someone already enrolled, or that a campaign was working.
+    const screened = await screenEnrollmentCandidates(db, ctx.workspace.id, input.sequenceId, {
+      contactIds: input.contactId ? [input.contactId] : [], leadIds: !input.contactId && input.leadId ? [input.leadId] : [], prospectIds: [],
+    });
+    if (screened.contactIds.length + screened.leadIds.length === 0) {
+      const why = screened.skipped.invalidEmail > 0
+        ? "their email address is invalid, and this workspace blocks those from sequences. Verify or update it to proceed"
+        : screened.skipped.alreadyEnrolled > 0 ? "they are already in this sequence"
+        : screened.skipped.inCampaign > 0 ? "a campaign is already working them"
+        : screened.skipped.setAside > 0 ? "they are archived in People, or marked as having left the company"
+        : "they are on a suppression list";
+      throw new TRPCError({ code: "BAD_REQUEST", message: `Not enrolled: ${why}.` });
     }
     await db.insert(enrollments).values({
       workspaceId: ctx.workspace.id,
@@ -1473,7 +1510,7 @@ export const sequencesRouter = router({
       const finalContactIds = screened.contactIds;
       const finalLeadIds = screened.leadIds;
       const finalProspectIds = screened.prospectIds;
-      const { alreadyEnrolled: skippedAlreadyEnrolled, invalidEmail: blockedInvalidEmail, inCampaign: skippedInCampaign, suppressed: skippedSuppressed } = screened.skipped;
+      const { alreadyEnrolled: skippedAlreadyEnrolled, invalidEmail: blockedInvalidEmail, inCampaign: skippedInCampaign, suppressed: skippedSuppressed, setAside: skippedSetAside } = screened.skipped;
 
       const now = new Date();
       const rows: any[] = [];
@@ -1502,6 +1539,8 @@ export const sequencesRouter = router({
         skippedInCampaign,
         /** Skipped because they are suppressed (services/suppression). */
         skippedSuppressed,
+        /** Skipped because they are archived in People or marked as having left. */
+        skippedSetAside,
         /** The sequence is paused or a draft: these wait until it is activated (O1). */
         heldUntilActive: seq.status !== "active",
       };
@@ -1654,7 +1693,7 @@ export const sequencesRouter = router({
 export async function resolveDraftRecipient(
   db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   workspaceId: number,
-  draft: { toEmail?: string | null; toContactId?: number | null; toLeadId?: number | null; toProspectId?: number | null },
+  draft: { toEmail?: string | null; toContactId?: number | null; toLeadId?: number | null; toProspectId?: number | null; sequenceId?: number | null },
 ): Promise<{ toEmail: string | null; firstName: string | null; lastName: string | null; title: string | null; company: string | null; personId: number | null }> {
   const out = {
     toEmail: draft.toEmail ?? null,
@@ -1666,6 +1705,15 @@ export async function resolveDraftRecipient(
     // 2026-10-20, F7): a prospect draft's own id, a contact's People link.
     personId: (draft.toProspectId ?? null) as number | null,
   };
+  /**
+   * A sequence draft goes to the address its record has NOW (2026-12-24). The
+   * engine stamps the address when it writes the draft, and a draft can wait
+   * days for its approval: a corrected address changed the record and the
+   * waiting draft still went to the old one. Any other draft keeps its own To
+   * (a referral's, a meeting's attendee), which may differ from the record on purpose.
+   */
+  const addressOf = (recordEmail: string | null | undefined) =>
+    draft.sequenceId ? recordEmail?.trim() || null : out.toEmail ?? recordEmail ?? null;
   if (draft.toContactId) {
     const [c] = await db
       .select({
@@ -1681,7 +1729,7 @@ export async function resolveDraftRecipient(
       .where(and(eq(contacts.id, draft.toContactId), eq(contacts.workspaceId, workspaceId)))
       .limit(1);
     if (c) {
-      out.toEmail = out.toEmail ?? c.email ?? null;
+      out.toEmail = addressOf(c.email);
       out.firstName = c.firstName ?? null;
       out.lastName = c.lastName ?? null;
       out.title = c.title ?? null;
@@ -1701,7 +1749,7 @@ export async function resolveDraftRecipient(
       .where(and(eq(leads.id, draft.toLeadId), eq(leads.workspaceId, workspaceId)))
       .limit(1);
     if (l) {
-      out.toEmail = out.toEmail ?? l.email ?? null;
+      out.toEmail = addressOf(l.email);
       out.firstName = l.firstName ?? null;
       out.lastName = l.lastName ?? null;
       out.title = l.title ?? null;
@@ -1720,7 +1768,7 @@ export async function resolveDraftRecipient(
       .where(and(eq(prospects.id, draft.toProspectId), eq(prospects.workspaceId, workspaceId)))
       .limit(1);
     if (p) {
-      out.toEmail = out.toEmail ?? p.email ?? null;
+      out.toEmail = addressOf(p.email);
       out.firstName = p.firstName ?? null;
       out.lastName = p.lastName ?? null;
       out.title = p.title ?? null;
@@ -1737,9 +1785,11 @@ export async function deliverEmailDraft(params: {
   /** The statuses this caller may take the draft from (services/draftSend). */
   claimFrom?: DraftStatus[];
   /**
-   * A sequence draft goes from the campaign's sender or `userId`'s own
-   * mailbox, never the workspace's first one (audit 2026-10-20, O13). Set by
-   * the unattended auto-send, where nobody would see the substitution.
+   * The draft goes from the campaign's sender or `userId`'s own mailbox, never
+   * the workspace's first one (audit 2026-10-20, O13). Set by the unattended
+   * senders, the auto-send and the automatic follow-ups, where nobody would
+   * see the substitution. It held sequence drafts only until 2026-12-24, so a
+   * follow-up from an owner with no mailbox went out from a shared one.
    */
   ownMailboxOnly?: boolean;
 }): Promise<{ ok: true; messageId?: string; alreadySent?: boolean; sentAt?: Date | null }> {
@@ -1817,14 +1867,28 @@ async function sendClaimedDraft(
 
   // ── Suppression check ────────────────────────────────────────────
   // Don't send to anyone suppressed — the ONE check (services/suppression):
-  // the email suppression list and the do-not-contact list, by address and
-  // by company domain. Mark the draft rejected so it falls out of the
-  // pending queue and surfaces the reason in audit.
-  const suppression = await findSuppression(workspaceId, { email: toEmail, personId: recipient.personId }, "email");
-  if (suppression) {
+  // the email suppression list and the do-not-contact list, by address,
+  // LinkedIn profile, person and company domain. Mark the draft rejected so it
+  // falls out of the pending queue and surfaces the reason in audit.
+  const record = { contactId: draft.toContactId ?? null, leadId: draft.toContactId ? null : draft.toLeadId ?? null, prospectId: draft.toContactId || draft.toLeadId ? null : draft.toProspectId ?? null };
+  const who = await recordSuppressionTarget(workspaceId, {
+    relatedType: record.contactId ? "contact" : record.leadId ? "lead" : record.prospectId ? "prospect" : null,
+    relatedId: record.contactId ?? record.leadId ?? record.prospectId, email: toEmail,
+  });
+  const suppression = await findSuppression(workspaceId, who, "email");
+  // A sequence's email is automatic outreach, whoever pressed Send: what kept
+  // someone from being enrolled also stops a draft written before it was known.
+  let stopped = suppression ? describeSuppression(suppression) : null;
+  if (!stopped && draft.sequenceId) {
+    stopped = await setAsideReason(db, workspaceId, record);
+    if (!stopped && (await blocksInvalidEmails(db, workspaceId)) && (await knownInvalidEmails(db, workspaceId, [toEmail])).size > 0) {
+      stopped = "the address is marked invalid, and this workspace keeps those out of sequences";
+    }
+  }
+  if (stopped) {
     await db
       .update(emailDrafts)
-      .set({ status: "rejected", reviewedByUserId: userId, sendClaimedAt: null, sendError: describeSuppression(suppression) } as never)
+      .set({ status: "rejected", reviewedByUserId: userId, sendClaimedAt: null, sendError: stopped } as never)
       .where(eq(emailDrafts.id, draft.id));
     claim.settled = true;
     await recordAudit({
@@ -1833,12 +1897,14 @@ async function sendClaimedDraft(
       action: "update",
       entityType: "email_draft",
       entityId: draft.id,
-      after: { deliveryStatus: "suppressed", recipient: toEmail, reason: describeSuppression(suppression) },
+      after: { deliveryStatus: "suppressed", recipient: toEmail, reason: stopped },
     });
-    console.log(`[deliverEmailDraft] draft ${draft.id} → suppressed (${toEmail})`);
+    console.log(`[deliverEmailDraft] draft ${draft.id} → not sent (${toEmail}): ${stopped}`);
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
-      message: `Recipient ${toEmail} has unsubscribed or is on the suppression list. Draft marked rejected.`,
+      message: suppression
+        ? `Recipient ${toEmail} has unsubscribed or is on the suppression list. Draft marked rejected.`
+        : `Not sent to ${toEmail}: ${stopped}. Draft marked rejected.`,
     });
   }
 
@@ -1870,14 +1936,14 @@ async function sendClaimedDraft(
    * everywhere, or it means nothing.
    */
   if (!fromAccount) fromAccount = (await ownMailbox(db, workspaceId, userId)) ?? undefined;
-  if (!fromAccount && opts.ownMailboxOnly && draft.sequenceId) {
+  if (!fromAccount && opts.ownMailboxOnly) {
     // HELD, not substituted (O13): the workspace's first mailbox is somebody
     // else's, often the owner's, while the name and signature below are this
     // person's, so the email would arrive from one person signed by another.
-    const [who] = await db.select({ name: users.name }).from(users).where(eq(users.id, userId)).limit(1);
+    const [sender] = await db.select({ name: users.name }).from(users).where(eq(users.id, userId)).limit(1);
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
-      message: `${NO_OWN_MAILBOX} ${who?.name || "The sequence's sender"} has no mailbox of their own connected. Only one they signed in to with Microsoft counts (Settings → Mailboxes → Link mailbox → Outlook); Google and SMTP mailboxes belong to the whole workspace. Until then, send this by hand.`,
+      message: `${NO_OWN_MAILBOX} ${sender?.name || "The sender"} has no mailbox of their own connected. Only one they signed in to with Microsoft counts (Settings → Mailboxes → Link mailbox → Outlook); Google and SMTP mailboxes belong to the whole workspace. Until then, send this by hand.`,
     });
   }
   // A workspace mailbox, the default first, never another rep's bridged
@@ -2041,8 +2107,9 @@ async function sendClaimedDraft(
       bodyHtml: withVisitorIds.html,
       bodyText: withVisitorIds.text,
       // The workspace's tracking switches (Settings, migration 0117), as the old
-      // bulk Send approved honoured them: with both off, nothing is tracked (2026-11-06).
-      track: wsSettings?.emailOpenTracking !== false || wsSettings?.emailClickTracking !== false,
+      // bulk Send approved honoured them: with both off, nothing is tracked (2026-11-06),
+      // and one on is that one alone (2026-12-24: either used to turn on both).
+      track: trackingChoice(wsSettings),
       // Sitewide email log (migration 0163). The draft exists before the send
       // on this path, so the log row can point straight at it — which is what
       // lets the Emails page show this row's live opens and clicks.

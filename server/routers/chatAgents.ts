@@ -23,7 +23,7 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq, gte, like, sql } from "drizzle-orm";
 import { router, publicProcedure } from "../_core/trpc";
 import { adminWsProcedure, workspaceProcedure } from "../_core/workspace";
-import { activeOwnerOrNull, isActiveMember } from "../_core/activeMembers";
+import { activeOwnerOrNull, isActiveMember, workspaceNotifyUserId } from "../_core/activeMembers";
 import { getDb } from "../db";
 import { isWorkspaceLive } from "../_core/workspaceArchive";
 import {
@@ -37,6 +37,7 @@ import {
 import { formatKnowledge, selectKnowledge } from "../services/chatKnowledge";
 import { checkCode, issueDecoyCode, resolveChatIdentity, sendCode } from "../services/chatIdentity";
 import { appUrl } from "../appUrl";
+import { notifyLeadRouted } from "../services/policyNotify";
 import { describePageContext } from "../services/chatPageContext";
 import { researchContextFor } from "../services/research/context";
 import { researchUseForRecipient } from "../services/research/recipient";
@@ -925,6 +926,16 @@ async function createLeadForSession(
   }
   // Scored on creation (audit P12), without a model call; never throws.
   if (leadId) await (await import("./leadScoring")).rescoreLead(agent.workspaceId, leadId);
+  // Told like the owner of a form or landing-page lead; unowned, the
+  // workspace's own contact hears of it, or nobody would.
+  await notifyLeadRouted({
+    workspaceId: agent.workspaceId,
+    ownerUserId: ownerUserId ?? (await workspaceNotifyUserId(agent.workspaceId)),
+    leadId,
+    name: visitor.name ?? visitor.email,
+    company: visitor.company,
+    source: `the "${agent.name}" website chat`,
+  });
 
   // One lead per chat session. Placed below the insert so the
   // departedOwnerCascade source window on `db.insert(leads)` is untouched.

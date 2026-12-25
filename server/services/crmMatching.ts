@@ -7,13 +7,22 @@
  * as the slugify / canonicalText / mergeKeys consolidations: the rule decides
  * identity, so it gets one definition.
  */
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { accounts, contacts } from "../../drizzle/schema";
 import { businessDomainFromEmail, normalizeCompanyName, normalizedAccountFields } from "./company/normalize";
 import { routeNewCompany } from "./companyRouting";
 
 /** Reads only — a transaction handle is fine. */
 type ReadDb = Pick<NonNullable<Awaited<ReturnType<typeof import("../db").getDb>>>, "select">;
+
+/**
+ * The accounts a person, lead or note may be filed under: this workspace's,
+ * and not archived. A merged-away company is only archived, so matching it by
+ * name or domain put new people on a record nobody can see.
+ */
+export function attachableAccount(workspaceId: number): SQL {
+  return and(eq(accounts.workspaceId, workspaceId), isNull(accounts.archivedAt))!;
+}
 
 export interface AccountIdentity {
   companyName: string;
@@ -44,14 +53,14 @@ export async function findOrCreateAccount(
     const [byDomain] = await db
       .select({ id: accounts.id })
       .from(accounts)
-      .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.domain, identity.companyDomain)))
+      .where(and(attachableAccount(workspaceId), eq(accounts.domain, identity.companyDomain)))
       .limit(1);
     if (byDomain) return byDomain.id;
   }
   const [byName] = await db
     .select({ id: accounts.id })
     .from(accounts)
-    .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.name, identity.companyName)))
+    .where(and(attachableAccount(workspaceId), eq(accounts.name, identity.companyName)))
     .limit(1);
   if (byName) return byName.id;
 
@@ -89,14 +98,14 @@ export async function accountMatchesForLead(
   const domain = businessDomainFromEmail(lead.email);
   if (domain) {
     const rows = await db.select({ id: accounts.id, name: accounts.name, domain: accounts.domain }).from(accounts)
-      .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.normalizedDomain, domain), isNull(accounts.archivedAt)))
+      .where(and(attachableAccount(workspaceId), eq(accounts.normalizedDomain, domain)))
       .limit(5);
     for (const r of rows) out.push({ ...r, domain: r.domain ?? null, reason: "domain" });
   }
   const name = normalizeCompanyName(lead.company);
   if (name) {
     const rows = await db.select({ id: accounts.id, name: accounts.name, domain: accounts.domain }).from(accounts)
-      .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.normalizedName, name), isNull(accounts.archivedAt)))
+      .where(and(attachableAccount(workspaceId), eq(accounts.normalizedName, name)))
       .limit(5);
     for (const r of rows) if (!out.some((o) => o.id === r.id)) out.push({ ...r, domain: r.domain ?? null, reason: "name" });
   }

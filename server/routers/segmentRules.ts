@@ -122,15 +122,15 @@ export async function previewRule(db: Db, workspaceId: number, segmentId: number
     contactsInWorkspace: inWorkspace,
     sequenceStatus: seq?.status ?? null,
     exact: subject === "people",
-    blocked: { invalidEmail: 0, inCampaign: 0, suppressed: 0 },
+    blocked: { invalidEmail: 0, inCampaign: 0, suppressed: 0, setAside: 0 },
     sample: [] as Array<{ id: number; name: string }>,
   };
   const found = await segmentMemberIds(db, workspaceId, segment);
   if (found.refused !== null) return { ...base, refused: found.refused, matched: 0, alreadyEnrolled: 0, wouldEnrol: 0 };
   if (subject === "people") {
     const screened = found.ids.length
-      ? await screenEnrollmentCandidates(db, workspaceId, sequenceId, { contactIds: [], leadIds: [], prospectIds: found.ids }, { anyPastEnrollment: true })
-      : { prospectIds: [] as number[], skipped: { alreadyEnrolled: 0, invalidEmail: 0, inCampaign: 0, suppressed: 0 } };
+      ? await screenEnrollmentCandidates(db, workspaceId, sequenceId, { contactIds: [], leadIds: [], prospectIds: found.ids }, { anyPastEnrollment: true, automatic: true })
+      : { prospectIds: [] as number[], skipped: { alreadyEnrolled: 0, invalidEmail: 0, inCampaign: 0, suppressed: 0, setAside: 0 } };
     const names = screened.prospectIds.length
       ? await db.select({ id: prospects.id, firstName: prospects.firstName, lastName: prospects.lastName }).from(prospects)
         .where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.id, screened.prospectIds.slice(0, DRY_RUN_SAMPLE))))
@@ -141,7 +141,7 @@ export async function previewRule(db: Db, workspaceId: number, segmentId: number
       matched: found.ids.length,
       alreadyEnrolled: screened.skipped.alreadyEnrolled,
       wouldEnrol: screened.prospectIds.length,
-      blocked: { invalidEmail: screened.skipped.invalidEmail, inCampaign: screened.skipped.inCampaign, suppressed: screened.skipped.suppressed },
+      blocked: { invalidEmail: screened.skipped.invalidEmail, inCampaign: screened.skipped.inCampaign, suppressed: screened.skipped.suppressed, setAside: screened.skipped.setAside },
       sample: names.map((p) => ({ id: p.id, name: `${p.firstName ?? ""} ${p.lastName ?? ""}`.trim() || `Person #${p.id}` })),
     };
   }
@@ -173,7 +173,7 @@ async function assertConfirmedCount(db: Db, workspaceId: number, segmentId: numb
   }
 }
 
-const peopleSkippedIn = (s: Screened["skipped"]) => s.alreadyEnrolled + s.invalidEmail + s.inCampaign + s.suppressed;
+const peopleSkippedIn = (s: Screened["skipped"]) => s.alreadyEnrolled + s.invalidEmail + s.inCampaign + s.suppressed + s.setAside;
 
 /* ─── Core enrollment logic (exported for cron use) ─────────────────── */
 /**
@@ -254,7 +254,7 @@ export async function runSegmentEnrollmentForWorkspace(workspaceId: number): Pro
     const people = found.subject === "people";
     const screened = await screenEnrollmentCandidates(db, workspaceId, rule.sequenceId, {
       contactIds: people ? [] : found.ids, leadIds: [], prospectIds: people ? found.ids : [],
-    }, { anyPastEnrollment: true });
+    }, { anyPastEnrollment: true, automatic: true });
     const skipped = screened.skipped;
     totalSkipped += peopleSkippedIn(skipped);
 
@@ -442,7 +442,7 @@ export function segmentEnrollNotification(workspaceCount: number, totalEnrolled:
       `Hourly segment → sequence auto-enroll completed on ${runDate} at ${runTime}.\n\n` +
       `• Workspaces with active rules: ${workspaceCount}\n` +
       `• Contacts enrolled in sequences: ${totalEnrolled}\n` +
-      `• Contacts skipped (already enrolled, invalid email, in a campaign or suppressed): ${peopleSkipped}\n` +
+      `• Contacts skipped (already enrolled, invalid email, in a campaign, suppressed, archived or left their company): ${peopleSkipped}\n` +
       `• Rules that enrolled no one because they were refused: ${rulesRefused}\n` +
       `\nView and manage enrollment rules in Marketing → Segment Rules (/segment-rules).`,
   };

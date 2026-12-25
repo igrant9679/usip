@@ -27,8 +27,9 @@
  *
  * Matching. Addresses compare trimmed and lower-cased (normalizeSuppressionEmail).
  * LinkedIn URLs compare by profile path ("in/jane-doe"), domains by bare host
- * ("acme.com"), and a person's company domain is their email's domain unless
- * they carry one. New rows are written normalised (normaliseAreSuppression);
+ * ("acme.com"): the company domain a person carries, and their email's own
+ * (the second was asked only when they carried none, so an address at a listed
+ * company got through when its People row named another site). New rows are written normalised (normaliseAreSuppression);
  * older rows were stored as typed, so the read also matches the common
  * spellings of the same URL or domain.
  *
@@ -37,16 +38,22 @@
  * address it is asks with `personId`: an opt-out then follows the person to a
  * new address, a merge or an enrichment, instead of stopping only the address
  * it arrived from. Bounces are never matched by person, by the rule above.
+ *
+ * Archived in People (2026-12-24). The engines, and every door into them, also
+ * pass `archived: true`: someone set aside in People is not enrolled and gets
+ * no further automatic step. A person's own one-off email or message doesn't
+ * ask it: whoever writes to them has just decided to.
  */
 import { and, eq, inArray, or } from "drizzle-orm";
 import { areSuppressionList, contacts, emailSuppressions, leads, prospectQueue, prospects } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { normalizeSuppressionEmail } from "../unsubscribe";
+import { ARCHIVED_PERSON } from "./personStanding";
 
 export type SuppressionChannel = "email" | "linkedin" | "any";
 
 export type SuppressionHit = {
-  list: "email_suppressions" | "are_suppression_list";
+  list: "email_suppressions" | "are_suppression_list" | "people";
   matched: "email" | "linkedin" | "domain" | "person";
   reason: string;
 };
@@ -154,13 +161,28 @@ export async function recordSuppressionTarget(
   } else if (rec.relatedType === "lead") {
     const [l] = await db.select({ email: leads.email, customFields: leads.customFields })
       .from(leads).where(and(eq(leads.id, id), eq(leads.workspaceId, workspaceId))).limit(1);
-    if (l) return { email: rec.email ?? l.email, linkedinUrl: leadLinkedinUrl(l.customFields) };
+    if (l) return { email: rec.email ?? l.email, linkedinUrl: leadLinkedinUrl(l.customFields), personId: await personIdForLead(workspaceId, id) };
   } else if (rec.relatedType === "prospect") {
     const [p] = await db.select({ email: prospects.email, linkedinUrl: prospects.linkedinUrl, companyDomain: prospects.companyDomain })
       .from(prospects).where(and(eq(prospects.id, id), eq(prospects.workspaceId, workspaceId))).limit(1);
     if (p) return { email: rec.email ?? p.email, linkedinUrl: p.linkedinUrl, companyDomain: p.companyDomain, personId: id };
   }
   return out;
+}
+
+/**
+ * The People row behind a lead, or null. The link is on the People side
+ * (prospects.linkedLeadId), so a lead read on its own never carried a person,
+ * and an opt-out that had followed the person to a new address did not stop
+ * mail to the lead (app-wide review 2026-12-24).
+ */
+export async function personIdForLead(workspaceId: number, leadId: number): Promise<number | null> {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable — suppression could not be checked");
+  const rows = await db.select({ id: prospects.id }).from(prospects)
+    .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.linkedLeadId, leadId)));
+  const ids = rows.map((r) => Number(r.id)).filter((n) => n > 0).sort((a, b) => a - b);
+  return ids[0] ?? null;
 }
 
 /** A lead's LinkedIn profile: kept in its custom fields, not a column. */
@@ -183,19 +205,21 @@ function stops(reason: string, channel: SuppressionChannel): boolean {
  * writing from their own mailbox (My Mailbox, O34) must not be refused an
  * email to an existing customer because the customer's domain is on the
  * Revenue Engine's do-not-prospect list; the address itself still counts.
+ *
+ * `archived: true` also stops someone archived in People: automatic outreach only.
  */
 export async function findSuppression(
   workspaceId: number,
   target: SuppressionTarget,
   channel: SuppressionChannel,
-  opts: { domain?: boolean } = {},
+  opts: { domain?: boolean; archived?: boolean } = {},
 ): Promise<SuppressionHit | null> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable — suppression could not be checked");
 
   const email = normalizeSuppressionEmail(target.email);
   const liKey = normalizeLinkedinUrl(target.linkedinUrl);
-  const domain = opts.domain === false ? null : normalizeDomain(target.companyDomain) ?? emailDomain(email);
+  const domains = opts.domain === false ? [] : Array.from(new Set([normalizeDomain(target.companyDomain), emailDomain(email)])).filter((d): d is string => !!d);
   const personId = Number(target.personId) > 0 ? Number(target.personId) : null;
   /** A person match (F7): never a bounce, which is about an address. */
   const personMatch = (r: { prospectId?: unknown; reason: unknown }) =>
@@ -215,10 +239,19 @@ export async function findSuppression(
     if (byPerson) return { list: "email_suppressions", matched: "person", reason: String(byPerson.reason) };
   }
 
+  if (opts.archived && (personId || email)) {
+    const people = await db
+      .select({ id: prospects.id, status: prospects.verificationStatus })
+      .from(prospects)
+      .where(and(eq(prospects.workspaceId, workspaceId), personId ? eq(prospects.id, personId) : eq(prospects.email, email)));
+    // By address, two People rows can hold it: archived only when every one is.
+    if (people.length > 0 && people.every((p) => p.status === ARCHIVED_PERSON)) return { list: "people", matched: "person", reason: "archived" };
+  }
+
   const any = [];
   if (email) any.push(eq(areSuppressionList.email, email));
   if (liKey) any.push(inArray(areSuppressionList.linkedinUrl, linkedinVariants(liKey, target.linkedinUrl ?? "")));
-  if (domain) any.push(inArray(areSuppressionList.companyDomain, domainVariants(domain)));
+  if (domains.length) any.push(inArray(areSuppressionList.companyDomain, domains.flatMap(domainVariants)));
   if (personId) any.push(eq(areSuppressionList.prospectId, personId));
   if (any.length === 0) return null;
   const rows = await db
@@ -236,7 +269,7 @@ export async function findSuppression(
     const reason = String(r.reason);
     if (email && normalizeSuppressionEmail(r.email) === email) return { list: "are_suppression_list", matched: "email", reason };
     if (liKey && normalizeLinkedinUrl(r.linkedinUrl) === liKey) return { list: "are_suppression_list", matched: "linkedin", reason };
-    if (domain && normalizeDomain(r.companyDomain) === domain) return { list: "are_suppression_list", matched: "domain", reason };
+    if (domains.includes(normalizeDomain(r.companyDomain) ?? "")) return { list: "are_suppression_list", matched: "domain", reason };
     if (personMatch(r)) return { list: "are_suppression_list", matched: "person", reason };
   }
   return null;
@@ -337,6 +370,7 @@ export async function suppressionBlockingNewEmail(
 
 /** For logs and skip reasons. */
 export function describeSuppression(hit: SuppressionHit): string {
+  if (hit.list === "people") return "record is archived in People";
   const what = hit.matched === "email" ? "address" : hit.matched === "linkedin" ? "LinkedIn profile" : hit.matched === "person" ? "person" : "company domain";
   const list = hit.list === "email_suppressions" ? "email suppression list" : "do-not-contact list";
   return `${what} is on the ${list} (${hit.reason})`;

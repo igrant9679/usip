@@ -15,7 +15,7 @@ import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import { getDb } from "./db";
 import { stageIndexFor } from "./_core/stageSemantics";
-import { accountForEmail, detectIntroduction, ownMailboxEmails, recordInboxIntroduction, type Person } from "./services/introductions";
+import { accountForEmail, detectIntroduction, isOwnMailbox, ownMailboxEmails, recordInboxIntroduction, type Person } from "./services/introductions";
 import { suggestStageFromEmail } from "./services/stageSuggestions";
 import {
   sendingAccounts,
@@ -31,7 +31,7 @@ import {
   prospectQueue,
   prospects,
 } from "../drizzle/schema";
-import { eq, and, or, desc, inArray, isNull, sql } from "drizzle-orm";
+import { eq, and, desc, inArray, isNull, sql } from "drizzle-orm";
 import { decryptField } from "./emailAdapter";
 import { bumpCampaignCounter } from "./campaignCounters";
 import { processSignal } from "./routers/are/execution";
@@ -39,6 +39,7 @@ import { activeOwnerOrNull, workspaceNotifyUserId } from "./_core/activeMembers"
 import { noteLeadEngagement } from "./services/leadRescoreQueue";
 import { matchSentByMessageId, referencedMessageIds } from "./services/email/messageIds";
 import { detectBounceNotice, recordBounceNotice } from "./services/bounceNotice";
+import { enrollmentsOfSender } from "./services/replierEnrollments";
 import { BOUNCE_REPLY_CLASS } from "./services/replyScope";
 
 let pollerInterval: ReturnType<typeof setInterval> | null = null;
@@ -174,14 +175,7 @@ export async function pollImapAccount(account: any) {
           // "reply": skip on the engine's marker header, and skip anything
           // sent FROM one of this workspace's own sending accounts.
           if (parsed.headers?.get?.("x-velocity-warmup")) { skip(); continue; }
-          if (fromAddr?.address) {
-            const own = await db3
-              .select({ id: sendingAccounts.id })
-              .from(sendingAccounts)
-              .where(and(eq(sendingAccounts.workspaceId, account.workspaceId), eq(sendingAccounts.fromEmail, fromAddr.address.toLowerCase())))
-              .limit(1);
-            if (own.length > 0) { skip(); continue; }
-          }
+          if (await isOwnMailbox(db3, account.workspaceId, fromAddr?.address)) { skip(); continue; }
 
           // Cross-source dedup: same messageId already recorded for
           // this workspace (e.g. via the Unipile webhook earlier).
@@ -352,6 +346,15 @@ export async function processInboundReply(data: InboundReplyData) {
     });
     return;
   }
+
+  /**
+   * 1b. From one of this workspace's own sending mailboxes, and answering
+   * nothing we sent: a colleague's email or warm-up traffic, not a reply (I7).
+   * Only the IMAP poll knew; a connected mailbox and the inbound address each
+   * filed them, and the match by address below hung them on old campaigns.
+   * A real answer from such an address still counts: it names the send.
+   */
+  if (!sentMatch.draft && !sentMatch.queue && (await isOwnMailbox(db, data.workspaceId, data.fromEmail))) return;
 
   if (!matchedDraft) {
     // Fallback: most-recent sent draft to this sender (was previously
@@ -525,23 +528,12 @@ export async function processInboundReply(data: InboundReplyData) {
   // receiving follow-ups. Now: the matched draft's enrolment, plus every
   // contact, lead and prospect enrolment carrying this address. Paused
   // enrolments also hold their drafts already written (draftSend).
-  const sameAddress = async (tbl: typeof contacts | typeof leads | typeof prospects): Promise<number[]> =>
-    (await db.select({ id: tbl.id }).from(tbl)
-      .where(and(eq(tbl.workspaceId, data.workspaceId), eq(tbl.email, data.fromEmail)))).map((r) => r.id);
-  const [replierContactIds, replierLeadIds, replierProspectIds] = await Promise.all([
-    sameAddress(contacts), sameAddress(leads), sameAddress(prospects),
-  ]);
-  const replierEnrollments = [
-    ...(matchedDraft?.enrollmentId ? [eq(enrollments.id, matchedDraft.enrollmentId as number)] : []),
-    ...(replierContactIds.length ? [inArray(enrollments.contactId, replierContactIds)] : []),
-    ...(replierLeadIds.length ? [inArray(enrollments.leadId, replierLeadIds)] : []),
-    ...(replierProspectIds.length ? [inArray(enrollments.prospectId, replierProspectIds)] : []),
-  ];
-  if (replierEnrollments.length > 0) {
+  const theirs = await enrollmentsOfSender(db, data.workspaceId, { email: data.fromEmail, enrollmentId: matchedDraft?.enrollmentId });
+  if (theirs) {
     const activeEnrollments = await db.select().from(enrollments).where(and(
       eq(enrollments.workspaceId, data.workspaceId),
       eq(enrollments.status, "active"),
-      replierEnrollments.length === 1 ? replierEnrollments[0] : or(...replierEnrollments),
+      theirs,
     ));
     if (activeEnrollments.length > 0) {
       // Honor each sequence's "Pause enrollment on reply" toggle — it was a

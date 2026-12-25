@@ -15,9 +15,9 @@
  * Best-effort: one deal failing never aborts the batch.
  */
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
-import { and, asc, eq, gte, inArray, lt, notInArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, lte, max, ne, notInArray, sql } from "drizzle-orm";
 import { activeTaskStatuses } from "@shared/taskStatus";
-import { opportunities, tasks, workspaceSettings } from "../../drizzle/schema";
+import { activities, opportunities, tasks, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { closedStageKeys } from "../_core/stageSemantics";
 import { invokeLLM, contentText } from "../_core/llm";
@@ -29,6 +29,40 @@ function daysSince(d: Date | string | null | undefined): number | null {
   const t = new Date(d).getTime();
   if (Number.isNaN(t)) return null;
   return Math.round((Date.now() - t) / 86400000);
+}
+
+/**
+ * When each deal was last touched: the newest of its own lastActivityAt and
+ * the calls, meetings, notes and emails logged on it. Only a matched email
+ * reply writes the column, so a deal with a call yesterday read as untouched
+ * for months, went to the front of the queue and was told so in the prompt.
+ * The app's own notes ("system") are nobody's activity, and something logged
+ * for a future date hasn't happened yet.
+ */
+export async function lastTouched(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  workspaceId: number,
+  deals: { id: number; lastActivityAt: Date | null }[],
+): Promise<Map<number, Date | null>> {
+  const out = new Map(deals.map((d) => [d.id, d.lastActivityAt ? new Date(d.lastActivityAt) : null]));
+  const ids = deals.map((d) => d.id);
+  for (let i = 0; i < ids.length; i += 1000) {
+    const rows = await db.select({ id: activities.relatedId, at: max(activities.occurredAt) }).from(activities)
+      .where(and(
+        eq(activities.workspaceId, workspaceId),
+        eq(activities.relatedType, "opportunity"),
+        inArray(activities.relatedId, ids.slice(i, i + 1000)),
+        ne(activities.type, "system"),
+        lte(activities.occurredAt, new Date()),
+      ))
+      .groupBy(activities.relatedId);
+    for (const r of rows) {
+      const at = r.at ? new Date(r.at) : null;
+      const known = out.get(r.id);
+      if (at && (!known || at > known)) out.set(r.id, at);
+    }
+  }
+  return out;
 }
 
 /** Analyze open deals for a workspace; in 'auto' mode also create follow-up tasks. */
@@ -43,15 +77,20 @@ export async function runDealAutopilotForWorkspace(
 
   // When staleBefore is set (cron), skip deals already touched since then so we
   // don't re-analyze the same stalest deals every tick (analyzing writes updatedAt).
-  const opps = await db.select().from(opportunities)
+  const open = await db.select({ id: opportunities.id, lastActivityAt: opportunities.lastActivityAt }).from(opportunities)
     .where(and(
       eq(opportunities.workspaceId, workspaceId),
       notInArray(opportunities.stage, await closedStageKeys(db, workspaceId)),
       staleBefore ? lt(opportunities.updatedAt, staleBefore) : undefined,
-    ))
-    .orderBy(asc(opportunities.lastActivityAt))
-    .limit(limit);
-  if (!opps.length) return { analyzed: 0, tasksCreated: 0 };
+    ));
+  const touched = await lastTouched(db, workspaceId, open);
+  // Least recently touched first, never touched before that.
+  const at = (id: number) => touched.get(id)?.getTime() ?? -Infinity;
+  const picked = open.map((o) => o.id).sort((a, b) => (at(a) === at(b) ? a - b : at(a) < at(b) ? -1 : 1)).slice(0, limit);
+  if (!picked.length) return { analyzed: 0, tasksCreated: 0 };
+  const rows = await db.select().from(opportunities)
+    .where(and(eq(opportunities.workspaceId, workspaceId), inArray(opportunities.id, picked)));
+  const opps = rows.sort((a, b) => picked.indexOf(a.id) - picked.indexOf(b.id));
 
   // Skip deals that already have a live AI-sourced task — both modes create
   // tasks now (draft in approval, open in auto), so both need the dedupe.
@@ -83,7 +122,7 @@ Stage: ${o.stage}
 Value: ${o.value ?? 0}
 Current win probability: ${o.winProb ?? "?"}%
 Days in stage: ${o.daysInStage ?? "?"}
-Days since last activity: ${daysSince(o.lastActivityAt) ?? "unknown"}
+Days since last activity: ${daysSince(touched.get(o.id)) ?? "unknown"}
 Close date: ${o.closeDate ? new Date(o.closeDate).toLocaleDateString() : "none set"}
 Existing next step: ${o.nextStep ?? "none"}
 

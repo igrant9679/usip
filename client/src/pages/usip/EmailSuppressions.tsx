@@ -58,6 +58,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
 import { pressable } from "@/lib/pressable";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -72,6 +73,7 @@ const REASON_LABELS: Record<string, { label: string; color: string }> = {
 
 export function EmailSuppressions() {
   const { user } = useAuth();
+  const { can } = usePermissions();
   const [reasonFilter, setReasonFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
@@ -196,10 +198,12 @@ export function EmailSuppressions() {
       <PageHeader title="Suppressions" description="Manage opt-outs, hard bounces, and global suppression lists to protect your sender reputation. Suppressed addresses are automatically excluded from all future sequences and campaigns." pageKey="email-suppressions"
         icon={<Ban className="size-5" />}
       >
-        <Button variant="outline" size="sm" onClick={exportCsv} disabled={exporting}>
-          <Download className="w-4 h-4 mr-1" />
-          {exporting ? "Exporting..." : "Export CSV"}
-        </Button>
+        {can("export_data") && (
+          <Button variant="outline" size="sm" onClick={exportCsv} disabled={exporting}>
+            <Download className="w-4 h-4 mr-1" />
+            {exporting ? "Exporting..." : "Export CSV"}
+          </Button>
+        )}
         <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
           <Upload className="w-4 h-4 mr-1" />
           Import CSV

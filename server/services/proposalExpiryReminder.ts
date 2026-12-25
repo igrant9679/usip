@@ -20,6 +20,7 @@ import { getDb } from "../db";
 import { sendWorkspaceEmail } from "../emailDelivery";
 import { isDefinitelyNotSent } from "./draftSend";
 import { sendFromWorkspaceMailbox } from "./mailboxChoice";
+import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { inSendWindow } from "./sendWindow";
 import { describeSuppression, findSuppression } from "./suppression";
 import { getWorkspaceTimezone, startOfLocalDay, workspaceDayKeyOf } from "./workspaceTimezone";
@@ -105,7 +106,9 @@ export async function runProposalExpiryReminders(now = new Date()): Promise<numb
     inArray(proposals.status, ["sent", "under_review"]),
   ));
   let sent = 0;
+  const archivedWs = await archivedWorkspaceIds();
   for (const p of due) {
+    if (archivedWs.has(p.workspaceId)) continue; // archived workspaces are frozen
     try {
       const to = p.clientEmail?.trim();
       if (!to || !p.shareToken || !p.expiresAt) continue;

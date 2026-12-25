@@ -111,7 +111,7 @@ describe("the send boundary fills, then scrubs, then names the sender in the Fro
     // Deferring in applyMerge would otherwise send "{{senderName}}" in a
     // LinkedIn message — the one channel the emailDelivery boundary never sees.
     const engine = read("areEngine.ts");
-    expect(engine).toContain('resolveSenderTokens(applyMerge(lmc.body ?? "", lp), { fromName: linkedinOwner?.name ?? null })');
+    expect(engine).toContain('resolveSenderTokens(applyMerge(lmc.body ?? "", await withCurrentName(db, wsId, lp), bookingUrl), { fromName: linkedinOwner?.name ?? null })');
     expect(engine).toContain('"areEngine.linkedin"');
     expect(engine).toContain("body: linkedinBody,");
   });

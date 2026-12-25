@@ -11,11 +11,13 @@ import type { TrpcContext } from "./_core/context";
 
 const h = vi.hoisted(() => {
   if (!process.env.ENCRYPTION_KEY && !process.env.JWT_SECRET) process.env.ENCRYPTION_KEY = "c".repeat(64);
-  return { db: null as any, wsId: 2, llm: [] as any[], replies: [] as unknown[] };
+  return { db: null as any, wsId: 2, llm: [] as any[], replies: [] as unknown[], windowOpen: true, paused: false };
 });
 
 vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: async () => h.db, checkPermission: async () => {} }));
 vi.mock("./audit", async (a) => ({ ...(await a<typeof import("./audit")>()), recordAudit: async () => {} }));
+vi.mock("./services/sendWindow", async (a) => ({ ...(await a<typeof import("./services/sendWindow")>()), inSendWindow: async () => h.windowOpen && !h.paused }));
+vi.mock("./services/outboundPause", async (a) => ({ ...(await a<typeof import("./services/outboundPause")>()), isOutboundPaused: async () => h.paused }));
 vi.mock("./_core/activeMembers", async (a) => ({
   ...(await a<typeof import("./_core/activeMembers")>()),
   activeOwnerOrNull: async (_ws: number, u: number | null | undefined) => (u === 99 ? null : u ?? null),
@@ -327,7 +329,24 @@ describe("Follow-up Autopilot", () => {
     rows("activities").push({ id: 9, workspaceId: 2, relatedType: "contact", relatedId: 40, type: "email", occurredAt: ago(0) });
     const deliver = vi.fn(async () => { throw new Error("paused"); });
     expect(await runFollowUpAutopilot(2, "auto", { deliver })).toMatchObject({ drafted: 1, sent: 0, held: 1 });
+    // It used to wait unseen: the owner is told, with the reason.
+    expect(rows("notifications").at(-1)).toMatchObject({ userId: ME, relatedType: "email_draft", body: expect.stringContaining("not sent automatically: paused") });
     expect(await runFollowUpAutopilot(2, "auto", { deliver })).toMatchObject({ drafted: 0 });
+  });
+
+  it("Auto waits for the send window and writes nothing until it opens; Approve doesn't wait (2026-12-24)", async () => {
+    meeting();
+    rows("activities").push({ id: 9, workspaceId: 2, relatedType: "contact", relatedId: 40, type: "email", occurredAt: ago(0) });
+    const deliver = vi.fn(async () => ({}));
+    h.windowOpen = false;
+    expect(await runFollowUpAutopilot(2, "auto", { deliver })).toEqual({ drafted: 0, sent: 0, skipped: 0, held: 0 });
+    expect(rows("email_drafts")).toHaveLength(0);
+    h.windowOpen = true;
+    expect(await runFollowUpAutopilot(2, "auto", { deliver })).toMatchObject({ drafted: 1, sent: 1 });
+    rows("email_drafts").length = 0; rows("follow_up_drafts").length = 0;
+    h.windowOpen = false;
+    expect(await runFollowUpAutopilot(2, "approval", { deliver })).toMatchObject({ drafted: 1, sent: 0 });
+    h.windowOpen = true;
   });
 
   it("a no-show gets no thank-you", async () => {

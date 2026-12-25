@@ -23,7 +23,7 @@
  * (phase "bulk"), and returns the per-row failures — a partial success is
  * reported as such, never rounded up.
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { MAX_TIMELINE_DAY_OFFSET, MAX_TIMELINE_STEPS } from "@shared/areStepCadence";
@@ -367,8 +367,9 @@ export async function runBulkAction(ctx: Ctx, input: BulkInput): Promise<BulkRes
         } as never);
         if (r.email) {
           const email = r.email.trim().toLowerCase();
+          // A bounce already listed is about the address; "never contact" is about the person.
           const [existing] = await db.select({ id: emailSuppressions.id }).from(emailSuppressions)
-            .where(and(eq(emailSuppressions.workspaceId, ws), eq(emailSuppressions.email, email))).limit(1);
+            .where(and(eq(emailSuppressions.workspaceId, ws), eq(emailSuppressions.email, email), siteReason === "bounce" ? undefined : ne(emailSuppressions.reason, "bounce"))).limit(1);
           if (!existing) {
             await db.insert(emailSuppressions).values({
               workspaceId: ws, email, reason: siteReason, notes: (input.reason ?? `ARE bulk suppress (campaign ${input.campaignId})`).slice(0, 512),

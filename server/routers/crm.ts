@@ -48,10 +48,12 @@ import { adminWsProcedure, managerProcedure, rankOf, repProcedure, ROLE_RANK, wo
 import { FORECAST_CATEGORIES } from "@shared/forecastCategory";
 import { activeOwnerOrNull } from "../_core/activeMembers";
 import { assertOwnerInWorkspace, assertRecordInWorkspace, assertRowInWorkspace } from "../services/foreignIds";
-import { closedStageKeys, defaultPipelineId, invalidateStageIndex, resolvedStageFor, stageIndexFor, stageResolver } from "../_core/stageSemantics";
+import { closedStageKeys, invalidateStageIndex, openingStageFor, resolvedStageFor, stageIndexFor, stageResolver } from "../_core/stageSemantics";
 import { makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
-import { describeSuppression, findSuppression, leadLinkedinUrl } from "../services/suppression";
-import { notifyIfEnabled } from "../services/policyNotify";
+import { describeSuppression, findSuppression, leadLinkedinUrl, personIdForLead } from "../services/suppression";
+import { markedDeparted } from "../services/personStanding";
+import { trackingChoice } from "../services/email/trackingChoice";
+import { notifyIfEnabled, notifyLeadRouted } from "../services/policyNotify";
 import { assertSendAllowed } from "../sendLimits";
 import {
   boardDealsWhere, changeOpportunityStage, moveDealsOffStage, moveDealsToPipeline, rekeyStageDeals, restampStageDeals,
@@ -78,7 +80,6 @@ import { businessDomainFromEmail, normalizedAccountFields } from "../services/co
 import { accountMatchesForLead, findContactByEmail } from "../services/crmMatching";
 import { applyTerritoryRules } from "../services/companyRouting";
 import { companyPlace } from "@shared/places";
-import { ACTIVE_ENROLLMENT_STATUSES } from "../services/crossEngineEnrollment";
 import { noteAmountChange } from "./pipelineAlerts";
 import { mailboxForPerson } from "../services/mailboxChoice";
 import { readableMentions } from "@shared/mentions";
@@ -654,7 +655,10 @@ export const contactsRouter = router({
     // A new address is unverified: it kept the old address's verdict, so one
     // nobody had checked read as valid (as People did until R51).
     const readdressed = input.patch.email !== undefined && (input.patch.email ?? "").trim().toLowerCase() !== (before.email ?? "").trim().toLowerCase();
-    await db.update(contacts).set({ ...input.patch, ...(readdressed ? { emailVerificationStatus: null, emailVerifiedAt: null } : {}) })
+    // So does "they have left the company", which a reply noted about the old one.
+    const cf = (input.patch as { customFields?: Record<string, unknown> | null }).customFields ?? (before.customFields as Record<string, unknown> | null);
+    const returned = readdressed && markedDeparted(cf) ? { customFields: { ...cf, departed: false } } : {};
+    await db.update(contacts).set({ ...input.patch, ...(readdressed ? { emailVerificationStatus: null, emailVerifiedAt: null } : {}), ...returned })
       .where(and(eq(contacts.id, input.id), eq(contacts.workspaceId, ctx.workspace.id)));
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "contact", entityId: input.id, before, after: input.patch });
     void import("../services/workflowEngine")
@@ -724,7 +728,10 @@ export const contactsRouter = router({
       z.object({
         contactIds: z.array(z.number()).min(1),
         sequenceId: z.number(),
-        startStep: z.number().default(1),
+        /** Where in the sequence to start, counting from 0: the first step. It
+            defaulted to 1 until 2026-12-24, so everyone added here skipped the
+            first email. No page calls this route; the assistant can (its action catalog). */
+        startStep: z.number().int().min(0).default(0),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -733,54 +740,32 @@ export const contactsRouter = router({
 
       // Verify sequence belongs to workspace
       const [seq] = await db
-        .select({ id: sequences.id, name: sequences.name })
+        .select({ id: sequences.id, name: sequences.name, status: sequences.status })
         .from(sequences)
         .where(and(eq(sequences.id, input.sequenceId), eq(sequences.workspaceId, ctx.workspace.id)))
         .limit(1);
       if (!seq) throw new TRPCError({ code: "NOT_FOUND", message: "Sequence not found" });
-
-      // Check enrollment guard setting
-      const [settings] = await db
-        .select({ blockInvalid: workspaceSettings.blockInvalidEmailsFromSequences })
-        .from(workspaceSettings)
-        .where(eq(workspaceSettings.workspaceId, ctx.workspace.id))
-        .limit(1);
-      const blockInvalid = settings?.blockInvalid ?? false;
+      if (seq.status === "archived") throw new TRPCError({ code: "BAD_REQUEST", message: "Cannot enroll into an archived sequence." });
 
       // Fetch contacts
       const rows = await db
-        .select({ id: contacts.id, email: contacts.email, emailVerificationStatus: contacts.emailVerificationStatus })
+        .select({ id: contacts.id })
         .from(contacts)
         .where(and(eq(contacts.workspaceId, ctx.workspace.id), inArray(contacts.id, input.contactIds)));
 
       const results: { contactId: number; status: "enrolled" | "skipped"; reason?: string }[] = [];
 
+      // The one screen every enrolment passes (sequences.ts), a contact at a
+      // time so each result can say why. This had two checks of its own, an
+      // invalid address and "already enrolled", and so put in people who had
+      // opted out or whom a campaign was working (2026-12-24).
+      const { screenEnrollmentCandidates } = await import("./sequences");
       for (const contact of rows) {
-        // Guard: block invalid emails
-        if (blockInvalid && contact.emailVerificationStatus === "invalid") {
-          results.push({ contactId: contact.id, status: "skipped", reason: "Invalid email address" });
-          continue;
-        }
-        // Check if already enrolled. 'paused' counts as enrolled, and the
-        // workspaceId term is not decoration: since migration 0181 a paused
-        // row can carry a resumeAt, so an active-only gate let an OOO-snoozed
-        // person be bulk-enrolled into the SAME sequence and the resume sweep
-        // then made both rows live — two sends to one human from one sequence,
-        // created automatically.
-        const [existing] = await db
-          .select({ id: enrollments.id })
-          .from(enrollments)
-          .where(
-            and(
-              eq(enrollments.workspaceId, ctx.workspace.id),
-              eq(enrollments.sequenceId, input.sequenceId),
-              eq(enrollments.contactId, contact.id),
-              inArray(enrollments.status, [...ACTIVE_ENROLLMENT_STATUSES]),
-            ),
-          )
-          .limit(1);
-        if (existing) {
-          results.push({ contactId: contact.id, status: "skipped", reason: "Already enrolled" });
+        const { contactIds: [ok], skipped } = await screenEnrollmentCandidates(db, ctx.workspace.id, input.sequenceId, { contactIds: [contact.id], leadIds: [], prospectIds: [] });
+        if (!ok) {
+          const reason = skipped.invalidEmail ? "Invalid email address" : skipped.alreadyEnrolled ? "Already enrolled"
+            : skipped.inCampaign ? "A campaign is already working them" : skipped.setAside ? "Archived in People, or marked as having left" : "On a suppression list";
+          results.push({ contactId: contact.id, status: "skipped", reason });
           continue;
         }
         await db.insert(enrollments).values({
@@ -874,7 +859,7 @@ export const contactsRouter = router({
       // (workspace_settings.emailSignature). Empty/null on both = no
       // signature appended.
       const [wsSettings] = await db
-        .select({ emailSignature: workspaceSettings.emailSignature })
+        .select({ emailSignature: workspaceSettings.emailSignature, emailOpenTracking: workspaceSettings.emailOpenTracking, emailClickTracking: workspaceSettings.emailClickTracking })
         .from(workspaceSettings)
         .where(eq(workspaceSettings.workspaceId, ctx.workspace.id))
         .limit(1);
@@ -1020,10 +1005,12 @@ export const contactsRouter = router({
             subject: renderedSubject,
             bodyHtml: withVisitorIds.html,
             bodyText: withVisitorIds.text,
-            // Sales touch — enable open/click tracking. Webhook events
-            // flow back via /api/unipile/email-tracking-webhook and bump
-            // openCount / clickCount on the matching emailDrafts row.
-            track: true,
+            // Sales touch: opens and clicks as the workspace has them set
+            // (Settings; this said yes to both whatever was chosen until
+            // 2026-12-24). Webhook events flow back via
+            // /api/unipile/email-tracking-webhook and bump openCount /
+            // clickCount on the matching emailDrafts row.
+            track: trackingChoice(wsSettings),
             // Sitewide email log (migration 0163). The draft is written below,
             // only on success, so the log row is linked to it afterwards by
             // message id — see linkEmailLogToDraft.
@@ -1391,6 +1378,14 @@ export const leadsRouter = router({
           .catch(() => { /* workflow firing is best-effort */ });
         // Scored on creation (audit P12), without a model call.
         await rescoreLead(ctx.workspace.id, id);
+        // A rule gave it to somebody else: they are told, as for a form's lead.
+        if (routedOwner != null && routedOwner !== ctx.user.id) {
+          await notifyLeadRouted({
+            workspaceId: ctx.workspace.id, ownerUserId: routedOwner, leadId: id,
+            name: `${input.firstName} ${input.lastName}`, company: input.company,
+            source: input.source ?? "manual", how: `was added by ${ctx.user.name?.trim() || "a teammate"}`,
+          });
+        }
       }
       return { id, ownerUserId, routed: routedOwner != null };
     }),
@@ -1544,12 +1539,9 @@ export const leadsRouter = router({
       // The deal's stage: the default pipeline's first OPEN stage, by flags.
       let deal: { pipelineId: number | null; key: string; winProb: number; meta: { isWon: boolean; isLost: boolean } } | null = null;
       if (input.createOpportunity) {
-        const stages = await stageResolver(db, ws);
-        const pipelineId = await defaultPipelineId(db, ws);
-        const key = stages.allowedKeys(pipelineId).find((k) => { const m = stages.resolve(pipelineId, k); return !m.isWon && !m.isLost; });
-        if (!key) throw new TRPCError({ code: "BAD_REQUEST", message: "The default pipeline has no open stage to put the deal in." });
-        const meta = stages.resolve(pipelineId, key);
-        deal = { pipelineId, key, winProb: meta.defaultWinProb ?? 20, meta };
+        const opening = await openingStageFor(db, ws);
+        if (!opening) throw new TRPCError({ code: "BAD_REQUEST", message: "The default pipeline has no open stage to put the deal in." });
+        deal = { ...opening, winProb: opening.meta.defaultWinProb ?? 20 };
       }
 
       const done = await db.transaction(async (tx) => {
@@ -1748,9 +1740,9 @@ export const leadsRouter = router({
       // Suppression check — refuse to send if lead.email is on the
       // workspace's suppression list. Surface a clear error rather than
       // silently dropping (the lead path sends to a single recipient).
-      // Both lists, by address and profile; not by company domain (O34).
+      // Both lists, by address, profile and person; not by company domain (O34).
       const stopped = await findSuppression(
-        ctx.workspace.id, { email: lead.email, linkedinUrl: leadLinkedinUrl(lead.customFields) }, "email", { domain: false },
+        ctx.workspace.id, { email: lead.email, linkedinUrl: leadLinkedinUrl(lead.customFields), personId: await personIdForLead(ctx.workspace.id, lead.id) }, "email", { domain: false },
       );
       if (stopped) {
         throw new TRPCError({
@@ -1772,7 +1764,7 @@ export const leadsRouter = router({
       const senderName = senderRow?.name ?? fromAccount.fromName ?? fromAccount.name ?? "";
       const senderEmail = senderRow?.email ?? fromAccount.fromEmail ?? "";
       const [wsSettings] = await db
-        .select({ emailSignature: workspaceSettings.emailSignature })
+        .select({ emailSignature: workspaceSettings.emailSignature, emailOpenTracking: workspaceSettings.emailOpenTracking, emailClickTracking: workspaceSettings.emailClickTracking })
         .from(workspaceSettings)
         .where(eq(workspaceSettings.workspaceId, ctx.workspace.id))
         .limit(1);
@@ -1814,15 +1806,17 @@ export const leadsRouter = router({
         bookingLink: await resolveBookingUrl(ctx.workspace.id, ctx.user.id),
         signature: workspaceSignature,
       };
-      const renderedSubject = renderMergeFields(input.subject, mergeVars);
+      // Scrubbed at the send boundary, as the contact send is: a tag nothing
+      // fills must not reach the lead in its braces.
+      const renderedSubject = scrubForSend(renderMergeFields(input.subject, mergeVars), "leads.send.subject");
       const mergeVarsNoSig = { ...mergeVars, signature: "" };
-      const renderedBody = renderMergeFields(input.body, mergeVarsNoSig);
+      const renderedBody = scrubForSend(renderMergeFields(input.body, mergeVarsNoSig), "leads.send.body");
       // Same format contract as the contacts path — see shared/emailBody.
       const bodyIsHtml = isHtmlBody(renderedBody);
       const renderedBodyPlain = bodyIsHtml ? htmlBodyToText(renderedBody) : renderedBody;
       const renderedBodyText = bodyMentionsSignatureToken
         ? (() => {
-            const withSig = renderMergeFields(input.body, mergeVars);
+            const withSig = scrubForSend(renderMergeFields(input.body, mergeVars), "leads.send.bodyText");
             return bodyIsHtml ? htmlBodyToText(withSig) : withSig;
           })()
         : workspaceSignature
@@ -1855,7 +1849,7 @@ export const leadsRouter = router({
           subject: renderedSubject,
           bodyHtml: withVisitorIds.html,
           bodyText: withVisitorIds.text,
-          track: true,
+          track: trackingChoice(wsSettings),
           // Sitewide email log (migration 0163). The draft is written below,
           // only on success, so the log row is linked to it afterwards by
           // message id — see linkEmailLogToDraft.

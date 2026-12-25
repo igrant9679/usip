@@ -525,7 +525,7 @@ describe("the hourly run counts people and rules apart, and links to a real page
     expect(r).toMatchObject({ enrolled: 1, peopleSkipped: 2, rulesRefused: 3 });
     expect(h.notices).toHaveLength(1);
     const { content } = h.notices[0];
-    expect(content).toContain("• Contacts skipped (already enrolled, invalid email, in a campaign or suppressed): 2");
+    expect(content).toContain("• Contacts skipped (already enrolled, invalid email, in a campaign, suppressed, archived or left their company): 2");
     expect(content).toContain("• Rules that enrolled no one because they were refused: 3");
     expect(content).toContain("(/segment-rules)");
     expect(content).not.toContain("/segment-auto-enroll");

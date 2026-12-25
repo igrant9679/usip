@@ -490,6 +490,20 @@ const SURFACES: Array<{
     end: "return { ok: true, mentioned };",
     gate: /const here = await activeMemberIds\(ctx\.workspace\.id, mentioned\);[\s\S]*if \(uid === ctx\.user\.id \|\| !here\.has\(uid\)\) continue;/,
   },
+  {
+    what: "a job-change rule acts for the record's owner only while they are here",
+    file: "server/services/linkedinEnrichment/jobChangeReengagement.ts",
+    start: "export async function onJobChangeDetected(",
+    end: "await maybeCreateJobChangeReengagement(",
+    gate: /ownerUserId: await recordOwnerOrNotifyUser\(workspaceId, owner\)/,
+  },
+  {
+    what: "a rebrand rule acts for the account's owner only while they are here",
+    file: "server/services/company/brandReconciler.ts",
+    start: "if (identityChanged) {\n    try {",
+    end: "[BrandReconciler] brand_change",
+    gate: /ownerUserId: await recordOwnerOrNotifyUser\(workspaceId, acc\.ownerUserId\)/,
+  },
 ];
 
 describe("every session-less path that names a member gates on active membership", () => {
@@ -524,7 +538,9 @@ describe("every session-less path that names a member gates on active membership
     // reminders and the signed notice; 47 with the Monday brief (step 6).
     // 2026-12-13: 50, with the two notices the sending fixes added (a mailbox
     // that can't sign in; a proposal about to expire).
-    expect(SURFACES.length).toBe(50);
+    // 2026-12-24: 52, with the job-change and rebrand rules, which named no
+    // owner at all before.
+    expect(SURFACES.length).toBe(52);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

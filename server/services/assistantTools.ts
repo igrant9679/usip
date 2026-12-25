@@ -23,6 +23,9 @@ import { z } from "zod";
 import type { Tool } from "../_core/llm";
 import { EXPLORER_SPEC } from "./assistantDataExplorer";
 
+/** What happens to people added to a campaign, said the same on every card and result. */
+export const CAMPAIGN_ADD_SENDS = "a campaign on full autonomy sends without waiting for you; in any other, nothing sends until the batch is approved";
+
 /* ─── Argument schemas (zod is the runtime gate; JSON schema is the LLM's) ── */
 
 const idList = z.array(z.number().int().positive()).min(1).max(50);
@@ -409,9 +412,9 @@ export function describeAction(name: AssistantToolName, args: Record<string, unk
       return `Run ${args.path} with ${raw.length > 300 ? raw.slice(0, 300) + "…" : raw}`;
     }
     case "add_to_campaign":
-      return `Add ${n(args.prospectIds)} ${n(args.prospectIds) === 1 ? "person" : "people"} to campaign #${args.campaignId} (they are enriched and written to as that campaign's next batch; nothing sends until the batch is approved)`;
+      return `Add ${n(args.prospectIds)} ${n(args.prospectIds) === 1 ? "person" : "people"} to campaign #${args.campaignId} (they are enriched and written to as that campaign's next batch; ${CAMPAIGN_ADD_SENDS})`;
     case "add_to_campaign_by_filter":
-      return `Add everyone ${describePeopleFilter((args.filter ?? {}) as PeopleFilter)} (up to ${args.limit ?? 200} people) to campaign #${args.campaignId} — people already in the campaign are skipped; nothing sends until the batch is approved`;
+      return `Add everyone ${describePeopleFilter((args.filter ?? {}) as PeopleFilter)} (up to ${args.limit ?? 200} people) to campaign #${args.campaignId} — people already in the campaign are skipped; ${CAMPAIGN_ADD_SENDS}`;
     case "enroll_by_filter":
       return `Enroll everyone ${describePeopleFilter((args.filter ?? {}) as PeopleFilter)} (up to ${args.limit ?? 200} people) in sequence #${args.sequenceId} — the sequence's steps go out on its cadence from your connected sender`;
     case "add_to_list_by_filter":
@@ -718,7 +721,7 @@ export const ASSISTANT_TOOLS: Tool[] = [
     },
     required: ["name", "spec"],
   }),
-  t("add_to_campaign", "PROPOSE adding looked-up people (ids) to a Revenue Engine campaign — the Add existing path: duplicates are skipped, the engine enriches and writes to them as the campaign's next batch, nothing sends until that batch is approved. Up to 100 ids. The user must confirm.", {
+  t("add_to_campaign", "PROPOSE adding looked-up people (ids) to a Revenue Engine campaign — the Add existing path: duplicates are skipped, the engine enriches and writes to them as the campaign's next batch. A campaign on full autonomy sends without waiting for approval; any other waits until the batch is approved. Tell the user which. Up to 100 ids. The user must confirm.", {
     type: "object",
     properties: { campaignId: { type: "number" }, prospectIds: { type: "array", items: { type: "number" } } },
     required: ["campaignId", "prospectIds"],

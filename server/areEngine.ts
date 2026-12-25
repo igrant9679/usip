@@ -54,6 +54,7 @@ import {
   prospectQueue,
   users,
   workspaceSettings,
+  prospects as peopleTable,
 } from "../drizzle/schema";
 import { generateCampaignTemplate, runEnrichAgent, runSequenceAgent } from "./routers/are/prospects";
 import { ENRICH_MAX_ATTEMPTS, retryAt } from "./services/are/retryBackoff";
@@ -121,7 +122,8 @@ import {
 import { appBaseUrl as publicAppOrigin } from "./appUrl";
 import { addVisitorIdsToEmail } from "./services/visitorLinks";
 import { makeUnsubscribeUrl, unsubscribeFooter, unsubscribeHeaders } from "./unsubscribe";
-import { describeSuppression, findSuppression } from "./services/suppression";
+import { describeSuppression, findSuppression, type SuppressionHit } from "./services/suppression";
+import { activeSequencesForProspects } from "./services/crossEngineEnrollment";
 import { DISPATCH_INTERRUPTED, HELD_PAUSED, HELD_REPLIED, claimStepForDispatch, releaseProspectSteps, respaced } from "./services/are/stepHold";
 import { getWorkspaceTimezone, startOfLocalDay } from "./services/workspaceTimezone";
 import { escapeHtml } from "@shared/escapeHtml";
@@ -1340,7 +1342,7 @@ async function enrollApprovedForCampaignUnlocked(
       // Suppressed? Skip rather than enroll. The ONE check (A8): both lists,
       // by address, LinkedIn profile and company domain — this read the
       // campaign list by address only, and never the workspace list.
-      const suppression = await findSuppression(wsId, { email: row.email, linkedinUrl: row.linkedinUrl, companyDomain: row.companyDomain, personId: row.personProspectId ?? null }, "any");
+      const suppression = await findSuppression(wsId, { email: row.email, linkedinUrl: row.linkedinUrl, companyDomain: row.companyDomain, personId: row.personProspectId ?? null }, "any", { archived: true });
       if (suppression) {
         await db
           .update(prospectQueue)
@@ -1348,7 +1350,7 @@ async function enrollApprovedForCampaignUnlocked(
             sequenceStatus: "skipped",
             rejectedAt: new Date(),
             rejectionKind: "suppression",
-            rejectionReason: `On suppression list — not enrolled (${describeSuppression(suppression)})`.slice(0, 500),
+            rejectionReason: (suppression.list === "people" ? "Archived in People — not enrolled" : `On suppression list — not enrolled (${describeSuppression(suppression)})`).slice(0, 500),
           })
           .where(eq(prospectQueue.id, row.id));
         continue;
@@ -1367,6 +1369,26 @@ async function enrollApprovedForCampaignUnlocked(
           })
           .where(and(eq(prospectQueue.id, row.id), eq(prospectQueue.workspaceId, wsId)));
         await emitLog(wsId, campId, "enroll", "warn", `Prospect ${row.id} not enrolled: the same person is already in a sequence as prospect ${twin}`);
+        continue;
+      }
+
+      // Or in one of the workspace's own Sequences (2026-12-24). Every door
+      // into a campaign asks this; someone put into a Sequence after they were
+      // queued here, and before they were enrolled, was written to by both.
+      const [ownSequence] = row.personProspectId
+        ? (await activeSequencesForProspects(wsId, [row.personProspectId])).get(row.personProspectId) ?? []
+        : [];
+      if (ownSequence) {
+        await db
+          .update(prospectQueue)
+          .set({
+            sequenceStatus: "skipped",
+            rejectedAt: new Date(),
+            rejectionKind: "dedupe",
+            rejectionReason: `Already in the sequence "${ownSequence.sequenceName}" — not enrolled in a campaign as well`.slice(0, 500),
+          })
+          .where(and(eq(prospectQueue.id, row.id), eq(prospectQueue.workspaceId, wsId)));
+        await emitLog(wsId, campId, "enroll", "warn", `Prospect ${row.id} not enrolled: they are in the sequence "${ownSequence.sequenceName}"`);
         continue;
       }
 
@@ -2244,10 +2266,10 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
           }
           // The ONE suppression check, LinkedIn channel (A8): LinkedIn steps
           // checked no list at all. A bounce alone does not stop this channel.
-          const liSuppression = await findSuppression(wsId, { email: lp.email, linkedinUrl: lp.linkedinUrl, companyDomain: lp.companyDomain, personId: lp.personProspectId ?? null }, "linkedin");
+          const liSuppression = await findSuppression(wsId, { email: lp.email, linkedinUrl: lp.linkedinUrl, companyDomain: lp.companyDomain, personId: lp.personProspectId ?? null }, "linkedin", { archived: true });
           if (liSuppression) {
             await db.update(areExecutionQueue)
-              .set({ status: "skipped", failureReason: `On suppression list (${describeSuppression(liSuppression)})`.slice(0, 500), executedAt: new Date() })
+              .set({ status: "skipped", failureReason: stoppedStepReason(liSuppression), executedAt: new Date() })
               .where(eq(areExecutionQueue.id, step.id));
             continue;
           }
@@ -2260,8 +2282,11 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
           const [linkedinOwner] = campaign.ownerUserId
             ? await db.select({ name: users.name }).from(users).where(eq(users.id, campaign.ownerUserId)).limit(1)
             : [];
+          if (bookingUrl === undefined) bookingUrl = await resolveBookingUrl(wsId, campaign.ownerUserId);
           const linkedinBody = scrubForSend(
-            resolveSenderTokens(applyMerge(lmc.body ?? "", lp), { fromName: linkedinOwner?.name ?? null }),
+            // With the owner's booking link, as the email step has: without
+            // it a "book a time here" sentence was cut from every LinkedIn message.
+            resolveSenderTokens(applyMerge(lmc.body ?? "", await withCurrentName(db, wsId, lp), bookingUrl), { fromName: linkedinOwner?.name ?? null }),
             "areEngine.linkedin",
           );
           // CLAIMED before the call (A30): two overlapping ticks both read this
@@ -2378,11 +2403,11 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
         // enrolment): the ONE check (A8) — both lists, by address, LinkedIn
         // profile and company domain. The workspace list was added here on
         // 2026-09-20; the profile and domain columns were never read.
-        const suppression = await findSuppression(wsId, { email: p.email, linkedinUrl: p.linkedinUrl, companyDomain: p.companyDomain, personId: p.personProspectId ?? null }, "email");
+        const suppression = await findSuppression(wsId, { email: p.email, linkedinUrl: p.linkedinUrl, companyDomain: p.companyDomain, personId: p.personProspectId ?? null }, "email", { archived: true });
         if (suppression) {
           await db
             .update(areExecutionQueue)
-            .set({ status: "skipped", failureReason: `On suppression list (${describeSuppression(suppression)})`.slice(0, 500), executedAt: new Date() })
+            .set({ status: "skipped", failureReason: stoppedStepReason(suppression), executedAt: new Date() })
             .where(eq(areExecutionQueue.id, step.id));
           continue;
         }
@@ -2394,8 +2419,9 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
         // The owner's booking link, so a {{bookingLink}} CTA lets the prospect
         // self-book from fully-autonomous ARE outreach. Resolved once per campaign.
         if (bookingUrl === undefined) bookingUrl = await resolveBookingUrl(wsId, campaign.ownerUserId);
-        const subject = applyMerge(mc.subject || `A quick note for ${p.firstName ?? "you"}`, p);
-        const body = applyMerge(mc.body ?? "", p, bookingUrl);
+        const named = await withCurrentName(db, wsId, p);
+        const subject = applyMerge(mc.subject || `A quick note for ${named.firstName || "you"}`, named, bookingUrl);
+        const body = applyMerge(mc.body ?? "", named, bookingUrl);
         // Send through the workspace sender POOL (rotates across connected
         // accounts, per-account daily-limit enforced) — better cold-outreach
         // deliverability than blasting one address. Falls back to the single
@@ -3498,6 +3524,25 @@ export function buildQuerySlices(args: {
  * ability to keep the check on while paying for people it would reject.
  */
 export type TerritoryMode = "off" | "flag" | "reject";
+
+/** What a step stopped by findSuppression records about itself. */
+function stoppedStepReason(hit: SuppressionHit): string {
+  return (hit.list === "people" ? "Archived in People" : `On suppression list (${describeSuppression(hit)})`).slice(0, 500);
+}
+
+/**
+ * The prospect under the name People holds now (app-wide review 2026-12-24).
+ * A campaign row keeps the name it was found with, so a name corrected in
+ * People still went out wrong in the greeting. The name only: the step's copy
+ * was written about the job and the company the row names.
+ */
+export async function withCurrentName(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, p: Prospect): Promise<Prospect> {
+  if (!p.personProspectId) return p;
+  const [person] = await db.select({ firstName: peopleTable.firstName, lastName: peopleTable.lastName }).from(peopleTable)
+    .where(and(eq(peopleTable.id, p.personProspectId), eq(peopleTable.workspaceId, workspaceId))).limit(1);
+  const firstName = cleanScrapedField(person?.firstName, 100);
+  return firstName ? { ...p, firstName, lastName: cleanScrapedField(person?.lastName, 100) ?? p.lastName } : p;
+}
 
 export function territoryModeOf(icpOverrides: unknown): TerritoryMode {
   const v = (icpOverrides as { territoryCheck?: unknown } | null | undefined)?.territoryCheck;
