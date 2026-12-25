@@ -23,11 +23,11 @@
  * is a flat ~15% off every priority score: harmless to the ORDER, but it pushed
  * records down through the absolute hot/warm/cold thresholds.
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, or, type SQL } from "drizzle-orm";
 import { getDb } from "../../db";
 import {
   scoreModels, scoreResults, priorityScoreResults,
-  prospects, contacts, accounts, activities, enrollments, emailSuppressions,
+  prospects, contacts, leads, accounts, activities, enrollments, emailSuppressions,
   websiteVisits,
 } from "../../../drizzle/schema";
 import {
@@ -60,13 +60,53 @@ async function primaryFitScore(ws: number, objectType: ObjectType, objectId: num
   return res ? Number(res.n) : null;
 }
 
+/* ─── whose record is whose ─── */
+
+/** The records that are one person, by kind. */
+export interface PersonRecords { prospectIds: number[]; contactIds: number[]; leadIds: number[] }
+
+/**
+ * One person's People row, the contacts and leads made from it, and nobody
+ * else's. `from` is the table the score's own id belongs to.
+ *
+ * 🔴 WHY (2026-12-25). Activity was read by the bare number: a meeting logged
+ * on contact 12 and on lead 12 both counted for the person whose People row
+ * is 12, three different people. And what was logged on that person's own
+ * contact counted for whoever had the contact's number.
+ */
+export async function personRecords(ws: number, from: "prospect" | "contact", id: number): Promise<PersonRecords> {
+  const out: PersonRecords = { prospectIds: from === "prospect" ? [id] : [], contactIds: from === "contact" ? [id] : [], leadIds: [] };
+  const db = await getDb();
+  if (!db) return out;
+  const people = await db.select({ id: prospects.id, contactId: prospects.linkedContactId, leadId: prospects.linkedLeadId }).from(prospects)
+    .where(and(eq(prospects.workspaceId, ws), eq(from === "prospect" ? prospects.id : prospects.linkedContactId, id)));
+  for (const p of people) {
+    if (!out.prospectIds.includes(p.id)) out.prospectIds.push(p.id);
+    if (p.contactId && !out.contactIds.includes(p.contactId)) out.contactIds.push(p.contactId);
+    if (p.leadId && !out.leadIds.includes(p.leadId)) out.leadIds.push(p.leadId);
+  }
+  if (out.prospectIds.length) {
+    const made = await db.select({ id: contacts.id }).from(contacts)
+      .where(and(eq(contacts.workspaceId, ws), inArray(contacts.personProspectId, out.prospectIds)));
+    for (const c of made) if (!out.contactIds.includes(c.id)) out.contactIds.push(c.id);
+  }
+  if (out.contactIds.length) {
+    const converted = await db.select({ id: leads.id }).from(leads)
+      .where(and(eq(leads.workspaceId, ws), inArray(leads.convertedContactId, out.contactIds)));
+    for (const l of converted) if (!out.leadIds.includes(l.id)) out.leadIds.push(l.id);
+  }
+  return out;
+}
+
 /* ─── engagement (activities, decayed) ─── */
-async function engagementScore(ws: number, objectId: number): Promise<number> {
+async function engagementScore(ws: number, on: Array<[relatedType: string, ids: number[]]>): Promise<number> {
   const db = await getDb();
   if (!db) return 0;
+  const theirs = on.filter(([, ids]) => ids.length > 0)
+    .map(([type, ids]) => and(eq(activities.relatedType, type), inArray(activities.relatedId, ids)) as SQL);
+  if (theirs.length === 0) return 0;
   const rows = await db.select().from(activities)
-    .where(and(eq(activities.workspaceId, ws), eq(activities.relatedId, objectId),
-      inArray(activities.relatedType, ["prospect", "contact", "lead"])))
+    .where(and(eq(activities.workspaceId, ws), or(...theirs)))
     .orderBy(desc(activities.occurredAt)).limit(200);
   const now = Date.now();
   let score = 0;
@@ -225,7 +265,7 @@ function companyDataQuality(o: Record<string, unknown>): number {
 /* ─── sequence readiness (person only) ─── */
 export interface SequenceReadiness { score: number; notReady: boolean; reasons: string[]; }
 async function sequenceReadiness(
-  ws: number, objectId: number, o: Record<string, unknown>,
+  ws: number, who: PersonRecords, o: Record<string, unknown>,
   flags: { unsubscribed: boolean; bounced: boolean; suppressed: boolean },
 ): Promise<SequenceReadiness> {
   const db = await getDb();
@@ -238,9 +278,15 @@ async function sequenceReadiness(
   if (flags.bounced) reasons.push("Hard bounced");
 
   let activeSeq = false;
-  if (db) {
+  // Enrolled as any of their records: a sequence can run on the contact or the lead.
+  const theirs = [
+    who.prospectIds.length ? inArray(enrollments.prospectId, who.prospectIds) : undefined,
+    who.contactIds.length ? inArray(enrollments.contactId, who.contactIds) : undefined,
+    who.leadIds.length ? inArray(enrollments.leadId, who.leadIds) : undefined,
+  ].filter((c): c is SQL => !!c);
+  if (db && theirs.length) {
     const [enr] = await db.select({ id: enrollments.id }).from(enrollments)
-      .where(and(eq(enrollments.workspaceId, ws), eq(enrollments.prospectId, objectId), eq(enrollments.status, "active"))).limit(1);
+      .where(and(eq(enrollments.workspaceId, ws), eq(enrollments.status, "active"), or(...theirs))).limit(1);
     activeSeq = !!enr;
   }
 
@@ -320,7 +366,8 @@ export async function calculatePriorityForObject(
         .where(and(eq(accounts.workspaceId, ws), eq(accounts.domain, o.companyDomain as string))).limit(1);
       if (acct) companyFit = await primaryFitScore(ws, "company", acct.id);
     }
-    const engagement = await engagementScore(ws, objectId);
+    const who = await personRecords(ws, isContact ? "contact" : "prospect", objectId);
+    const engagement = await engagementScore(ws, [["prospect", who.prospectIds], ["contact", who.contactIds], ["lead", who.leadIds]]);
     // Two possible sources, and null unless at least one actually measured
     // something. Visits only attach to a contact.
     const intent = strongestIntent(
@@ -328,7 +375,7 @@ export async function calculatePriorityForObject(
       isContact ? await websiteIntentScore(ws, objectId, nowMs) : null,
     );
     const dataQuality = personDataQuality(o, { bounced: flags.bounced }, nowMs);
-    const seq = await sequenceReadiness(ws, objectId, o, flags);
+    const seq = await sequenceReadiness(ws, who, o, flags);
 
     const { score, rating } = blend({
       person_fit: personFit, company_fit: companyFit, intent,
@@ -347,7 +394,8 @@ export async function calculatePriorityForObject(
   if (!o) return null;
   const row = o as Record<string, unknown>;
   const companyFit = await primaryFitScore(ws, "company", objectId);
-  const engagement = await engagementScore(ws, objectId);
+  // What is logged on the company itself, not on the person who shares its number.
+  const engagement = await engagementScore(ws, [["account", [objectId]]]);
   const intent = intentScoreFromRow(row);
   const dataQuality = companyDataQuality(row);
   const { score, rating } = blend({

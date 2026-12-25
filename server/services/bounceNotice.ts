@@ -32,6 +32,8 @@ export type BounceNotice = {
   /** The address the notice names as refused, when it names one. */
   recipient: string | null;
   bounceType: "hard" | "soft";
+  /** The mail system is still trying: nothing has failed yet, so nothing is recorded against the address. */
+  delayed: boolean;
   /** Subject and the start of the body, for the bounce's own record. */
   message: string;
 };
@@ -95,6 +97,7 @@ export function detectBounceNotice(m: {
 
   return {
     recipient,
+    delayed: action ? action === "delayed" : /\bdelay(ed)?\b/i.test(subject),
     // 4.x is "not now" (a full mailbox, a server down), anything else is "no".
     bounceType: status?.startsWith("4") ? "soft" : "hard",
     message: `${subject || "(no subject)"} — ${body.replace(/\s+/g, " ").trim().slice(0, 256)}`,
@@ -158,6 +161,8 @@ export async function recordBounceNotice(
   const queue = sent?.prospectQueueId && sent.campaignId
     ? { id: Number(sent.prospectQueueId), campaignId: Number(sent.campaignId) }
     : match.queue;
+  // Filed as a notice, not a reply. If delivery then fails, another one says so.
+  if (notice.delayed) return { addresses: [], draftId, queue };
   const { block, toFailed } = addressesToBlock(notice.recipient, sent ?? (match.draft ? { toEmail: match.draft.toEmail } : null));
 
   const { processBounceEvent } = await import("../emailTracking");

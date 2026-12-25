@@ -279,6 +279,18 @@ export async function applyEnrichment(opts: {
     }
   }
 
+  // They moved: their address at the old company is no longer theirs
+  // (2026-12-25). Awaited, so the pass that asked for this profile sees it and
+  // nothing due meanwhile writes to it. Never fails enrichment.
+  if (changes.some((c) => c.changeType === "company_changed")) {
+    try {
+      const { retireOldWorkAddress } = await import("../addressFollow");
+      await retireOldWorkAddress(db, ws, pid, changes);
+    } catch (e) {
+      console.error(`[linkedinEnrichment] ws ${ws} person ${pid}: old address not set aside:`, (e as Error)?.message ?? e);
+    }
+  }
+
   // Fire-and-forget: enrichment may have changed title/company/location/photo,
   // so refresh this person's fit + Velocity Priority Score. Never blocks or
   // fails enrichment (scoring is optional metadata).

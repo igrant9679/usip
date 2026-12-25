@@ -23,6 +23,7 @@ import { getWorkspaceTimezone } from "../services/workspaceTimezone";
 import { assertOutboundNotPaused, assertOutboundNotPausedFor, isOutboundPaused } from "../services/outboundPause";
 import { deleteMeetingEvent, hasCalendarEvent, moveMeetingEvent, type CalendarOutcome } from "../services/meetingCalendarEvent";
 import { cancelSentInvites } from "../services/cancelInvites";
+import { firstBookable } from "../services/bookableCalendar";
 import { MEETING_STATUSES, remindableMeetingStatuses } from "@shared/meetingStatus";
 import { stopSequencesForBooking } from "../sequenceConditions";
 
@@ -283,7 +284,7 @@ export const meetingsRouter = router({
   /**
    * Who can own a proposal, and what an invite would send from: the
    * workspace's active members, each with the calendar sendMeetingInvite
-   * would use (the owner's first connected one). Only a Unipile-bridged
+   * would use (the owner's first one that can be booked on). Only a Unipile-bridged
    * calendar (Microsoft 365) can generate the Teams link; a CalDAV one sends
    * without it. Owner ask 2026-09-24: CommunityForce's proposals should send
    * from Khaja Syed's calendar.
@@ -295,11 +296,14 @@ export const meetingsRouter = router({
       .from(workspaceMembers)
       .innerJoin(users, eq(users.id, workspaceMembers.userId))
       .where(and(eq(workspaceMembers.workspaceId, ctx.workspace.id), isNull(workspaceMembers.deactivatedAt)));
-    const cals = await db.select({ userId: calendarAccounts.userId, unipileAccountId: calendarAccounts.unipileAccountId })
+    const cals = await db.select({
+      id: calendarAccounts.id, userId: calendarAccounts.userId, unipileAccountId: calendarAccounts.unipileAccountId,
+      caldavUrl: calendarAccounts.caldavUrl, caldavUsername: calendarAccounts.caldavUsername, caldavPassword: calendarAccounts.caldavPassword,
+    })
       .from(calendarAccounts)
       .where(eq(calendarAccounts.workspaceId, ctx.workspace.id));
     return members.map((mb) => {
-      const cal = cals.find((c) => c.userId === mb.userId);
+      const cal = firstBookable(cals.filter((c) => c.userId === mb.userId));
       const calendar: "teams" | "no_teams" | "none" = !cal ? "none" : cal.unipileAccountId ? "teams" : "no_teams";
       return { userId: mb.userId, name: mb.name?.trim() || mb.email || `User ${mb.userId}`, calendar };
     });

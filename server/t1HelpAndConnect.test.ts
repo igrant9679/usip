@@ -94,7 +94,7 @@ describe("My Calendar with nothing connected says where to connect and still sho
   });
 
   it("clicking a day only offers a new event when there is a calendar to write it to", () => {
-    expect(read("client/src/pages/usip/Calendar.tsx")).toContain("dateClick={!repUserId && selectedAccountId ? handleDateClick : undefined}");
+    expect(read("client/src/pages/usip/Calendar.tsx")).toContain("dateClick={!repUserId && selectedAccountId && !viewOnly ? handleDateClick : undefined}");
   });
 });
 

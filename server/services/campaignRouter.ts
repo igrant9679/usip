@@ -49,6 +49,8 @@ export interface RoutePick {
   alternatives: CandidateScore[];
   /** Why there is no pick, when campaignId is null. */
   skipReason?: string;
+  /** Left out as a customer, or as someone on an open deal (are/existingBusiness). */
+  existingBusiness?: boolean;
   /** Whether the model was consulted. */
   usedModel: boolean;
 }
@@ -127,11 +129,13 @@ export async function routeProspects(
     id: prospects.id, firstName: prospects.firstName, lastName: prospects.lastName, title: prospects.title,
     company: prospects.company, companyDomain: prospects.companyDomain, industry: prospects.industry,
     city: prospects.city, state: prospects.state, country: prospects.country, email: prospects.email,
+    linkedinUrl: prospects.linkedinUrl, accountId: prospects.accountId, linkedContactId: prospects.linkedContactId,
   }).from(prospects).where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.id, prospectIds)));
 
   const campaigns = await activeCampaignsWithTargets(workspaceId);
   const { activeCampaignsForProspects, activeSequencesForProspects } = await import("./crossEngineEnrollment");
-  const [owned, sequenced, everSeen] = await Promise.all([
+  const { EXISTING_BUSINESS_REASON, existingBusinessKind, loadExistingBusiness } = await import("./are/existingBusiness");
+  const [owned, sequenced, everSeen, business] = await Promise.all([
     activeCampaignsForProspects(workspaceId, people.map((p) => p.id)),
     activeSequencesForProspects(workspaceId, people.map((p) => p.id)),
     // ANY queue row, any status. A person rejected from a campaign must not be
@@ -139,6 +143,7 @@ export async function routeProspects(
     // suggestions in CommunityForce were skipped as duplicates because the
     // people already sat in the target campaign as `skipped` rows.
     activeCampaignsForProspects(workspaceId, people.map((p) => p.id), { statuses: null }),
+    loadExistingBusiness(db, workspaceId),
   ]);
 
   const out: RoutePick[] = [];
@@ -148,6 +153,8 @@ export async function routeProspects(
     if (ownedBy) { out.push({ ...base, campaignId: null, campaignName: null, fit: 0, reasoning: "", skipReason: `Already in "${ownedBy.campaignName}"` }); continue; }
     const inSeq = sequenced.get(p.id)?.[0];
     if (inSeq) { out.push({ ...base, campaignId: null, campaignName: null, fit: 0, reasoning: "", skipReason: `In the sequence "${inSeq.sequenceName}"` }); continue; }
+    const already = existingBusinessKind(business, { ...p, companyName: p.company });
+    if (already) { out.push({ ...base, campaignId: null, campaignName: null, fit: 0, reasoning: "", skipReason: EXISTING_BUSINESS_REASON[already], existingBusiness: true }); continue; }
     if (campaigns.length === 0) { out.push({ ...base, campaignId: null, campaignName: null, fit: 0, reasoning: "", skipReason: "No active campaign has targeting to score against" }); continue; }
 
     const rec = personRecord(p);

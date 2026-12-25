@@ -18,6 +18,7 @@ import { describeSuppression, findSuppression, leadLinkedinUrl, recordSuppressio
 import { doNotContactCompaniesFor } from "../services/doNotContactCompanies";
 import { blocksInvalidEmails, knownInvalidEmails, setAsidePeople, setAsideReason } from "../services/personStanding";
 import { trackingChoice } from "../services/email/trackingChoice";
+import { withOpenImage } from "../services/email/openImage";
 import { isMailboxResting } from "../services/mailboxHealth";
 import { ownMailbox, sharedMailbox } from "../services/mailboxChoice";
 import { isBadPeopleEmail } from "../services/enrollmentGuard";
@@ -2084,6 +2085,13 @@ async function sendClaimedDraft(
     { emailClickTracking: wsSettings?.emailClickTracking ?? null, companyWebsite: wsSettings?.companyWebsite ?? null, trackedSiteDomains: wsSettings?.trackedSiteDomains ?? null },
   );
 
+  // The workspace's tracking switches (Settings, migration 0117), as the old
+  // bulk Send approved honoured them: with both off, nothing is tracked (2026-11-06),
+  // and one on is that one alone (2026-12-24: either used to turn on both).
+  const track = trackingChoice(wsSettings);
+  // A mailbox whose service reports no opens carries our own image (2026-12-25).
+  const tracked = withOpenImage(fromAccount, track, withVisitorIds.html);
+
   // Daily-cap gate — throws TOO_MANY_REQUESTS if either the
   // workspace-wide or per-account cap would be breached. Lives BEFORE
   // the adapter call so we don't dispatch and then realize we
@@ -2104,12 +2112,9 @@ async function sendClaimedDraft(
       fromName: fromAccount.fromName ?? fromAccount.name,
       to: toEmail,
       subject: renderedSubject,
-      bodyHtml: withVisitorIds.html,
+      bodyHtml: tracked.html,
       bodyText: withVisitorIds.text,
-      // The workspace's tracking switches (Settings, migration 0117), as the old
-      // bulk Send approved honoured them: with both off, nothing is tracked (2026-11-06),
-      // and one on is that one alone (2026-12-24: either used to turn on both).
-      track: trackingChoice(wsSettings),
+      track,
       // Sitewide email log (migration 0163). The draft exists before the send
       // on this path, so the log row can point straight at it — which is what
       // lets the Emails page show this row's live opens and clicks.
@@ -2142,7 +2147,7 @@ async function sendClaimedDraft(
         body: renderedBodyText,
         sentAt: new Date(),
         reviewedByUserId: userId,
-        trackingToken: sentMessageId.slice(0, 64),
+        trackingToken: tracked.token ?? sentMessageId.slice(0, 64),
         // In full, so a reply's In-Reply-To finds this draft (F5). Unipile
         // reports no header here; its mail_sent webhook fills it in.
         messageId: sentRfcMessageId ? sentRfcMessageId.slice(0, 500) : null,
