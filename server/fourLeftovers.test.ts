@@ -301,6 +301,13 @@ describe("an address Velocity found reaches the person's other records", () => {
     expect([contact().email, lead().email, row("contacts", 9).email, row("contacts", 10).email]).toEqual([NEW, NEW, "ann@home.example", OLD]);
   });
 
+  it("nor when it is their only contact, or the lead has an address of its own", async () => {
+    contact().email = "ann@home.example"; lead().email = "ann@home.example";
+    expect(await share(OLD, NEW)).toEqual({ contacts: 0, leads: 0 });
+    expect(await share(null, NEW)).toEqual({ contacts: 0, leads: 0 });
+    expect([contact().email, lead().email]).toEqual(["ann@home.example", "ann@home.example"]);
+  });
+
   it("a contact's checked address gives way only to a checked one", async () => {
     Object.assign(contact(), { email: OLD, emailVerificationStatus: "valid" });
     expect(await share(OLD, NEW, "risky")).toEqual({ contacts: 0, leads: 0 });
