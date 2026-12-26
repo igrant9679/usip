@@ -19,10 +19,14 @@
  *                                when the two are connected already
  *   • invitation still pending → wait; the step fires when they accept
  *   • invitation accepted      → send the message
+ *   • a colleague invited them → that connection is the colleague's: message
+ *                                them only when this account is connected too,
+ *                                else skip, as sequences do (nobody is asked
+ *                                twice by one workspace)
  * The state comes from `unipile_invites`, which the accept webhook already
  * maintains, and from what is on file about the connection (alreadyConnected).
  */
-import { and, asc, desc, eq, or } from "drizzle-orm";
+import { and, asc, desc, eq, notExists, or, type SQL } from "drizzle-orm";
 import {
   prospectLinkedinEnrichments,
   prospectQueue,
@@ -40,6 +44,9 @@ export const INVITE_NOTE_MAX = 195;
 
 /** A prospect with no LinkedIn URL yet — healable once enrichment finds one. */
 export const HEALABLE_NO_LINKEDIN = "Prospect has no LinkedIn profile";
+
+/** Why a step stops at someone a colleague's LinkedIn account has invited. */
+export const ALREADY_INVITED_BY_COLLEAGUE = "A colleague has already invited them on LinkedIn, and this account isn't connected to them";
 
 /**
  * How long a step waits for its connection request to be accepted (audit
@@ -116,6 +123,25 @@ export async function pickLinkedInAccount(
   const own = ownerUserId ? accts.find((a) => a.userId === ownerUserId) : undefined;
   const chosen = opts.ownerOnly ? own : own ?? accts[0];
   return chosen ? { unipileAccountId: chosen.id, userId: chosen.userId ?? null } : null;
+}
+
+/**
+ * The invitations one LinkedIn account sent (2026-12-26). A connection is
+ * between two people: the invitation a colleague's account sent, or its being
+ * accepted, says nothing about this one. A rep who disconnects LinkedIn and
+ * connects it again can come back under a new account id, so an invitation from
+ * an account of theirs that is no longer connected is still theirs.
+ */
+export function invitesFrom(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  account: { unipileAccountId: string; userId: number | null },
+): SQL {
+  const mine = eq(unipileInvites.unipileAccountId, account.unipileAccountId);
+  if (!account.userId) return mine;
+  return or(mine, and(
+    eq(unipileInvites.userId, account.userId),
+    notExists(db.select({ id: unipileAccounts.id }).from(unipileAccounts).where(eq(unipileAccounts.unipileAccountId, unipileInvites.unipileAccountId))),
+  ))!;
 }
 
 /**
@@ -210,14 +236,15 @@ export async function dispatchLinkedInStep(input: {
     };
   }
 
-  // Where are we with this person? The accept webhook maintains this row.
+  // Where is this account with this person? The accept webhook maintains the
+  // row. Its own invitation only: the newest from anyone was read, so once a
+  // colleague's was accepted the step sent a message from an account that
+  // isn't connected to them, and LinkedIn refused it (2026-12-26).
+  const toThem = and(eq(unipileInvites.workspaceId, input.workspaceId), eq(unipileInvites.recipientProviderId, identifier));
   const [invite] = await db
     .select({ status: unipileInvites.status, sentAt: unipileInvites.sentAt })
     .from(unipileInvites)
-    .where(and(
-      eq(unipileInvites.workspaceId, input.workspaceId),
-      eq(unipileInvites.recipientProviderId, identifier),
-    ))
+    .where(and(toThem, invitesFrom(db, account)))
     .orderBy(desc(unipileInvites.sentAt))
     .limit(1);
 
@@ -226,6 +253,10 @@ export async function dispatchLinkedInStep(input: {
   const wantsMessage = invite
     ? invite.status === "accepted"
     : await alreadyConnected(db, input.workspaceId, account.unipileAccountId, identifier, input.prospect.personProspectId ?? null);
+  if (!invite && !wantsMessage) {
+    const [colleague] = await db.select({ id: unipileInvites.id }).from(unipileInvites).where(toThem).limit(1);
+    if (colleague) return { kind: "skipped", reason: ALREADY_INVITED_BY_COLLEAGUE };
+  }
   if (invite && invite.status === "pending" && invite.sentAt
       && Date.now() - new Date(invite.sentAt).getTime() > INVITE_ACCEPT_TIMEOUT_DAYS * 86_400_000) {
     return { kind: "skipped", reason: `Connection request not accepted within ${INVITE_ACCEPT_TIMEOUT_DAYS} days` };

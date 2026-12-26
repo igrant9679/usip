@@ -42,6 +42,7 @@ import { companyFromHeadline } from "./headlineCompany";
 import { businessDomainFromEmail } from "../company/normalize";
 import { isGenericInboxEmail } from "@shared/genericEmail";
 import { describeSuppression, suppressionBlockingNewEmail } from "../suppression";
+import { shareFoundAddress } from "../addressFollow";
 
 export interface ComprehensiveResult {
   ok: boolean;
@@ -392,6 +393,8 @@ export async function runComprehensiveEnrichment(opts: {
   }
   await db.update(prospects).set(patch as never)
     .where(and(eq(prospects.workspaceId, opts.workspaceId), eq(prospects.id, opts.prospectId)));
+  // The contact made from this person gets the address too (2026-12-26).
+  await shareFoundAddress(db, opts.workspaceId, p, { email: merged.fields.email, status: patch.emailStatus as string | null | undefined, at: patch.emailVerifiedAt as Date | null | undefined });
   // Timeline for replaced values (P3.2) — best-effort, never blocks the pass.
   const { recordFieldHistory } = await import("./fieldHistory");
   void recordFieldHistory(opts.workspaceId, opts.prospectId, merged.decisions, opts.trigger);

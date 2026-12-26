@@ -474,7 +474,7 @@ describe("waiting LinkedIn steps can no longer block email (A5)", () => {
     rows("unipile_accounts").push({ id: 1, workspaceId: LSI, userId: REP, unipileAccountId: "acc-rep", provider: "LINKEDIN" });
     pq(1, { linkedinUrl: "https://www.linkedin.com/in/ann-lee" });
     const prospect = row("prospect_queue", 1);
-    rows("unipile_invites").push({ id: 1, workspaceId: LSI, recipientProviderId: "ann-lee", status: "pending", sentAt: new Date(T0 - 2 * DAY) });
+    rows("unipile_invites").push({ id: 1, workspaceId: LSI, userId: REP, unipileAccountId: "acc-rep", recipientProviderId: "ann-lee", status: "pending", sentAt: new Date(T0 - 2 * DAY) });
     const input = { workspaceId: LSI, campaignId: 7, campaignOwnerUserId: REP, prospect, body: "Hi", stepIndex: 1 };
     expect((await dispatchLinkedInStep(input)).kind).toBe("deferred");
     row("unipile_invites", 1).sentAt = new Date(T0 - (INVITE_ACCEPT_TIMEOUT_DAYS + 1) * DAY);

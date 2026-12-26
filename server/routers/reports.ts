@@ -18,7 +18,7 @@
 import { csvCell } from "@shared/csvCell";
 import { TRPCError } from "@trpc/server";
 import { and, asc, avg, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, notInArray, or, sql, sum, type SQL } from "drizzle-orm";
-import type { MySqlColumn } from "drizzle-orm/mysql-core";
+import type { MySqlColumn, SelectedFields } from "drizzle-orm/mysql-core";
 import { z } from "zod";
 import { activities, contacts, emailLog, leads, opportunities, prospects, savedReports, users } from "../../drizzle/schema";
 import { checkPermission, getDb } from "../db";
@@ -28,6 +28,7 @@ import type { StageIndex } from "@shared/stageSemantics";
 import { router } from "../_core/trpc";
 import { assertOwnerOrManager, workspaceProcedure } from "../_core/workspace";
 import { startOfCalendarDay } from "../services/calendarDeadline";
+import { DEAL_LAST_ACTIVITY, dealTouches, onDeal } from "../services/dealLastActivity";
 import { getWorkspaceTimezone } from "../services/workspaceTimezone";
 import { foldSlots, REPORT_BUCKETS, slotSecondsFor, type ReportBucket } from "@shared/reportBuckets";
 
@@ -39,8 +40,12 @@ type ColKind = "text" | "number" | "date" | "user";
  * an average (a probability, a score, days), or nothing (an id). Default sum.
  * calendar: a date stored as a calendar day (noon UTC, @shared/calendarDate),
  * bucketed by its own day rather than shifted into the workspace's zone.
+ * read: what to read in place of the column, where the column alone isn't the
+ * answer (a deal's last activity). Every query goes through readOf.
  */
-type ColDef = { col: MySqlColumn; label: string; kind: ColKind; total?: "sum" | "avg" | "none"; calendar?: boolean };
+type ColDef = { col: MySqlColumn; read?: SQL; label: string; kind: ColKind; total?: "sum" | "avg" | "none"; calendar?: boolean };
+/** Typed as the column it stands for: the select, filter, sort and group all take either. */
+const readOf = (c: ColDef): MySqlColumn => (c.read as unknown as MySqlColumn | undefined) ?? c.col;
 type ObjectDef = {
   table: typeof opportunities | typeof leads | typeof prospects | typeof contacts | typeof activities | typeof emailLog;
   wsCol: MySqlColumn;
@@ -63,7 +68,8 @@ const OBJECTS: Record<string, ObjectDef> = {
       nextStep: { col: opportunities.nextStep, label: "Next step", kind: "text" },
       winReason: { col: opportunities.winReason, label: "Win reason", kind: "text" },
       lostReason: { col: opportunities.lostReason, label: "Lost reason", kind: "text" },
-      lastActivityAt: { col: opportunities.lastActivityAt, label: "Last activity", kind: "date" },
+      // The column moves only on a client's email reply (2026-12-26): calls, meetings and notes count too.
+      lastActivityAt: { col: opportunities.lastActivityAt, read: DEAL_LAST_ACTIVITY, label: "Last activity", kind: "date" },
       owner: { col: opportunities.ownerUserId, label: "Owner", kind: "user" },
       createdAt: { col: opportunities.createdAt, label: "Created", kind: "date" },
     },
@@ -216,15 +222,18 @@ const DAY_MS = 86_400_000;
  * close date (stored at noon UTC). A typed time is still compared as that time.
  */
 function dateFilterToSql(c: ColDef, op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte", v: string, tz: string): SQL {
-  const { col, calendar } = c;
+  const { calendar } = c;
+  const col = readOf(c);
+  // A computed date has no column to say how a date is sent, so it is told.
+  const at = (d: Date) => (c.read ? sql.param(d, c.col) as unknown as Date : d);
   const raw = v.trim();
   const parsed = new Date(raw);
   if (!raw || Number.isNaN(parsed.getTime())) throw new TRPCError({ code: "BAD_REQUEST", message: raw ? `"${v}" is not a date` : `Pick a date for the "${c.label}" filter.` });
-  if (raw.includes(":")) return { eq, neq: ne, gt, gte, lt, lte }[op](col, parsed);
+  if (raw.includes(":")) return { eq, neq: ne, gt, gte, lt, lte }[op](col, at(parsed));
   const day = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : parsed.toISOString().slice(0, 10);
   const startOf = (d: string) => (calendar ? new Date(`${d}T00:00:00Z`) : startOfCalendarDay(d, tz)!);
-  const start = startOf(day);
-  const next = startOf(new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10));
+  const start = at(startOf(day));
+  const next = at(startOf(new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)));
   switch (op) {
     case "eq": return and(gte(col, start), lt(col, next))!;
     case "neq": return or(lt(col, start), gte(col, next))!;
@@ -237,7 +246,8 @@ function dateFilterToSql(c: ColDef, op: "eq" | "neq" | "gt" | "gte" | "lt" | "lt
 
 function filterToSql(def: ObjectDef, f: z.infer<typeof filterSchema>, idx: StageIndex | null = null, tz = "UTC"): SQL {
   const cdef = colOrThrow(def, f.field);
-  const { col, kind } = cdef;
+  const { kind } = cdef;
+  const col = readOf(cdef);
   const v = f.value ?? "";
   const typed = (): string | number => {
     if (kind === "number" || kind === "user") {
@@ -319,6 +329,14 @@ export async function runSpec(workspaceId: number, spec: ReportSpec): Promise<Re
   const filterTz = spec.filters.some((f) => def.columns[f.field]?.kind === "date") ? await getWorkspaceTimezone(workspaceId) : "UTC";
   const where = and(eq(def.wsCol, workspaceId), ...spec.filters.map((f) => filterToSql(def, f, idx, filterTz)));
 
+  // A field that is worked out joins what it is worked out from; the join adds no rows.
+  const fields = [...spec.columns, spec.groupBy, spec.sort?.field, ...spec.filters.map((f) => f.field)];
+  const touches = fields.some((k) => k && def.columns[k]?.read === DEAL_LAST_ACTIVITY) ? dealTouches(db, workspaceId) : null;
+  const from = <T extends SelectedFields>(sel: T) => {
+    const q = db.select(sel).from(def.table).$dynamic();
+    return touches ? q.leftJoin(touches, onDeal) as unknown as typeof q : q;
+  };
+
   const offset = spec.offset ?? 0;
 
   /* grouped mode: one row per group value + aggregate */
@@ -334,11 +352,11 @@ export async function runSpec(workspaceId: number, spec: ReportSpec): Promise<Re
       : "Count";
     // Totals over every matching row, not the page's groups: rows, and the
     // aggregate taken over all of them (an average of all rows, not of averages).
-    const [grand] = await db.select({
+    const [grand] = await from({
       n: count(),
       s: aggField ? sum(aggField.col) : sql<number>`0`,
       a: aggField ? avg(aggField.col) : sql<number>`0`,
-    }).from(def.table).where(where);
+    }).where(where);
     const grandAgg = !aggField ? Number(grand?.n ?? 0)
       : spec.aggregate === "avg_value" ? (grand?.a == null ? null : Number(grand.a)) : Number(grand?.s ?? 0);
     const columns: ReportResult["columns"] = [
@@ -354,13 +372,13 @@ export async function runSpec(workspaceId: number, spec: ReportSpec): Promise<Re
       // workspace's days, weeks or months (@shared/reportBuckets).
       const tz = await getWorkspaceTimezone(workspaceId);
       const slotSec = slotSecondsFor(tz);
-      const slotExpr = sql<number>`floor(unix_timestamp(${g.col}) / ${slotSec})`;
-      const slots = await db.select({
+      const slotExpr = sql<number>`floor(unix_timestamp(${readOf(g)}) / ${slotSec})`;
+      const slots = await from({
         slot: slotExpr,
         n: count(),
         s: aggField ? sum(aggField.col) : sql<number>`0`,
         c: aggField ? count(aggField.col) : sql<number>`0`,
-      }).from(def.table).where(where).groupBy(slotExpr);
+      }).where(where).groupBy(slotExpr);
       const buckets = foldSlots(
         slots.map((r) => ({ slot: r.slot == null ? null : Number(r.slot), n: Number(r.n), sum: r.s == null ? null : Number(r.s), valued: Number(r.c ?? 0) })),
         spec.groupBucket, tz, slotSec, !!g.calendar,
@@ -388,17 +406,15 @@ export async function runSpec(workspaceId: number, spec: ReportSpec): Promise<Re
       : spec.aggregate === "avg_value" && aggField ? avg(aggField.col)
       : count();
     // One past the cap, so a cut list can say it was cut (G54).
-    const fetched = await db
-      .select({ group: g.col, agg: aggExpr, n: count() })
-      .from(def.table)
+    const fetched = await from({ group: g.col, agg: aggExpr, n: count() })
       .where(where)
       .groupBy(g.col)
       .orderBy(desc(count()))
       .limit(spec.limit + 1)
       .offset(offset);
     // How many groups in all: the distinct values, and one more for the rows with none.
-    const [distinct] = await db.select({ d: sql<number>`count(distinct ${g.col})` }).from(def.table).where(where);
-    const [blank] = await db.select({ n: count() }).from(def.table).where(and(where, isNull(g.col)));
+    const [distinct] = await from({ d: sql<number>`count(distinct ${g.col})` }).where(where);
+    const [blank] = await from({ n: count() }).where(and(where, isNull(g.col)));
     const truncated = fetched.length > spec.limit;
     const rows = fetched.slice(0, spec.limit);
     let out = rows.map((r) => ({ group: r.group ?? "(empty)", agg: aggField ? Number(r.agg ?? 0) : Number(r.n), n: Number(r.n) }));
@@ -418,9 +434,9 @@ export async function runSpec(workspaceId: number, spec: ReportSpec): Promise<Re
 
   /* flat mode */
   const sel: Record<string, MySqlColumn> = {};
-  for (const key of spec.columns) sel[key] = colOrThrow(def, key).col;
-  const sortCol = spec.sort ? colOrThrow(def, spec.sort.field).col : null;
-  const base = db.select(sel).from(def.table).where(where).limit(spec.limit + 1).offset(offset);
+  for (const key of spec.columns) sel[key] = readOf(colOrThrow(def, key));
+  const sortCol = spec.sort ? readOf(colOrThrow(def, spec.sort.field)) : null;
+  const base = from(sel).where(where).limit(spec.limit + 1).offset(offset);
   const fetched = (sortCol ? await base.orderBy(spec.sort!.dir === "asc" ? asc(sortCol) : desc(sortCol)) : await base) as Record<string, unknown>[];
   const truncated = fetched.length > spec.limit;
   const rows = fetched.slice(0, spec.limit);
@@ -434,7 +450,7 @@ export async function runSpec(workspaceId: number, spec: ReportSpec): Promise<Re
     totalKinds[key] = c.total === "avg" ? "avg" : "sum";
     totalSel[key] = (c.total === "avg" ? avg(c.col) : sum(c.col)) as unknown as SQL;
   }
-  const [grand] = await db.select(totalSel as never).from(def.table).where(where) as Array<Record<string, unknown>>;
+  const [grand] = await from(totalSel as never).where(where) as Array<Record<string, unknown>>;
   const totals: Record<string, number | null> = {};
   for (const key of Object.keys(totalKinds)) totals[key] = grand?.[key] == null ? null : Number(grand[key]);
 

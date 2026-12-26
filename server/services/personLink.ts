@@ -37,6 +37,7 @@ import { cleanScrapedField, isPlaceholderToken, usableEmailOrNull } from "@share
 import { normalizeCompanyDisplayName, normalizeCompanyName, normalizeDomain } from "./company/normalize";
 import { extractLinkedInIdentifier } from "./linkedinLookup";
 import { suppressionBlockingNewEmail } from "./suppression";
+import { shareFoundAddress } from "./addressFollow";
 
 /** How many same-name people the name tiers will reason about. Past this the
  *  tiers refuse rather than decide — see the ORDER BY / cap + 1 read in
@@ -271,6 +272,7 @@ export async function upsertPersonForRow(
       }
       await db.update(prospects).set(patch as never)
         .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.id, p.id)));
+      await shareFoundAddress(db, workspaceId, p, foundAddress(merged, patch));
       const { recordFieldHistory } = await import("./enrichment/fieldHistory");
       void recordFieldHistory(workspaceId, p.id, merged.decisions, "person_link");
     }
@@ -303,6 +305,10 @@ export async function upsertPersonForRow(
   const [inserted] = await db.insert(prospects).values(values).$returningId();
   return { personId: inserted.id, created: true, tier: match.tier };
 }
+
+/** What a merge just saved as the person's address, for shareFoundAddress. */
+const foundAddress = (merged: { fields: { email?: string } }, patch: Record<string, unknown>) =>
+  ({ email: merged.fields.email, status: patch.emailStatus as string | null | undefined, at: patch.emailVerifiedAt as Date | null | undefined });
 
 /**
  * A suppressed person's address is not changed by a merge (audit 2026-10-20,
@@ -383,6 +389,8 @@ export async function mergeIntoPerson(
     }
     await db.update(prospects).set(patch as never)
       .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.id, personId)));
+    // The address first: it carries its verdict, and the mirror below fills blanks only.
+    await shareFoundAddress(db, workspaceId, p, foundAddress(merged, patch));
     const { recordFieldHistory } = await import("./enrichment/fieldHistory");
     void recordFieldHistory(workspaceId, personId, merged.decisions, data.source);
     void mirrorPersonFieldsToContacts(workspaceId, personId, merged.fields);
@@ -408,8 +416,11 @@ export async function mergeIntoPerson(
  * this must not undo it from below. So: People wins on People; on contacts,
  * the existing value wins and enrichment fills the gaps.
  *
+ * Not the email address: it goes with its verdict, and by rules of its own
+ * (addressFollow.shareFoundAddress).
+ *
  * Best-effort and fire-and-forget: a mirror failure never fails the People
- * write that matters. Only the four columns contacts shares with the merge
+ * write that matters. Only the columns contacts shares with the merge
  * vocabulary; nothing else on the row is touched.
  */
 async function mirrorPersonFieldsToContacts(
@@ -422,7 +433,7 @@ async function mirrorPersonFieldsToContacts(
     if (!db) return;
     // contacts column names differ from People's for company.
     const map: Record<string, keyof typeof contacts.$inferInsert> = {
-      email: "email", phone: "phone", title: "title", linkedinUrl: "linkedinUrl",
+      phone: "phone", title: "title", linkedinUrl: "linkedinUrl",
       company: "companyName", companyDomain: "companyDomain",
     };
     const entries = Object.entries(fields).filter(([f]) => f in map);
@@ -435,7 +446,7 @@ async function mirrorPersonFieldsToContacts(
         const col = map[field]!;
         const current = (c as Record<string, unknown>)[col];
         if (current === null || current === undefined || String(current).trim() === "") {
-          patch[col] = value.slice(0, field === "email" ? 320 : 200);
+          patch[col] = value.slice(0, 200);
         }
       }
       if (Object.keys(patch).length === 0) continue;

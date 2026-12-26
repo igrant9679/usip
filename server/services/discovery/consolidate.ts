@@ -40,7 +40,8 @@ import { normalizePersonNamePair } from "../enrichment/personName";
 import { isConsumerDomain, normalizeCompanyDisplayName, normalizeCompanyName, normalizeDomain, normalizedAccountFields } from "../company/normalize";
 import { COUNTRY_CODES, regionCountry } from "../prospectSources/bridge";
 import { extractLinkedInIdentifier } from "../linkedinLookup";
-import { describeSuppression, findSuppression } from "../suppression";
+import { describeSuppression, findSuppression, suppressionBlockingNewEmail } from "../suppression";
+import { shareFoundAddress } from "../addressFollow";
 import { getDb } from "../../db";
 import { routeNewCompany } from "../companyRouting";
 import {
@@ -526,6 +527,10 @@ export async function persistAsProspects(
         .limit(1);
       // An archived person stays archived and untouched (P3).
       if (existing?.verificationStatus === "rejected") { skippedArchived++; continue; }
+      // Found by their LinkedIn profile, with an address that said no: they keep
+      // it, or the new one would put them back in reach (P86, 2026-12-26).
+      const keepEmail = !!existing && !!email && email.toLowerCase() !== (existing.email ?? "").trim().toLowerCase()
+        && !!(await suppressionBlockingNewEmail(workspaceId, { email: existing.email, linkedinUrl: existing.linkedinUrl, companyDomain: existing.companyDomain, personId: existing.id }));
       const merged = mergeAll(
         {
           email: existing?.email, phone: existing?.phone, company: existing?.company,
@@ -533,7 +538,7 @@ export async function persistAsProspects(
           city: existing?.city, state: existing?.state, country: existing?.country,
         },
         (existing?.fieldProvenance ?? {}) as ProvenanceMap,
-        discoveryCandidates,
+        keepEmail ? discoveryCandidates.filter((d) => d.field !== "email") : discoveryCandidates,
       );
       const WIDTHS: Record<string, number> = { title: 120, email: 320, city: 80, state: 80, country: 80 };
       const personPatch: Record<string, unknown> = { ...emailVerdict(merged.decisions) };
@@ -553,6 +558,9 @@ export async function persistAsProspects(
         lastEnrichedAt: new Date(),
         lastDiscoveryRunId: runId,
       } as never).where(and(eq(prospects.id, existingId), eq(prospects.workspaceId, workspaceId)));
+      if (existing) {
+        await shareFoundAddress(db, workspaceId, existing, { email: merged.fields.email, status: personPatch.emailStatus as string | null | undefined, at: personPatch.emailVerifiedAt as Date | null | undefined });
+      }
       {
         const { recordFieldHistory } = await import("../enrichment/fieldHistory");
         void recordFieldHistory(workspaceId, existingId, merged.decisions, "discovery");
