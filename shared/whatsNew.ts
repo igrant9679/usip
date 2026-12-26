@@ -18,25 +18,25 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "scanner-clicks-not-counted", at: "2026-12-26T23:40:00Z",
+    id: "scanner-clicks-not-counted", at: "2026-12-26T23:55:00Z",
     title: "Mail scanners no longer count as clicks",
     body: "Some companies' mail systems follow every link in an email before the person sees it. That used to count as a click and could send someone down the Yes path of an \"If clicked\" step. Now only clicks that look like a person count. Automatic ones stay on the email's history, marked as not counted. Click totals from before today are unchanged.",
     href: "/v2/sequences",
   },
   {
-    id: "deal-last-activity", at: "2026-12-26T23:40:00Z",
+    id: "deal-last-activity", at: "2026-12-26T23:55:00Z",
     title: "Last activity on deals counts calls, meetings and notes",
     body: "In deal reports, Last activity only moved when the client replied by email, so a deal you were working could look quiet. It is now the newest call, meeting, note or email reply, whether you show it, sort, filter or group by it. Saved reports and Elsie's answers use it too.",
     href: "/reports",
   },
   {
-    id: "invitations-by-account", at: "2026-12-26T23:40:00Z",
+    id: "invitations-by-account", at: "2026-12-26T23:55:00Z",
     title: "LinkedIn steps go by the sender's own invitation",
     body: "When a colleague had already invited someone, a campaign could treat that invitation as its sender's and try to message a person they weren't connected to. Each campaign now goes by its own sender's account. If only a colleague has invited them, the step is skipped, so nobody is invited twice.",
     href: "/are/campaigns",
   },
   {
-    id: "found-addresses-shared", at: "2026-12-26T23:40:00Z",
+    id: "found-addresses-shared", at: "2026-12-26T23:55:00Z",
     title: "Addresses Velocity finds reach your contacts",
     body: "When Velocity finds a new email address for someone in People, the contact linked to them now gets it too, if the contact had none or still held the old one. Someone who opted out keeps the address they have, and a checked address is only replaced by another checked one.",
     href: "/v2/people",

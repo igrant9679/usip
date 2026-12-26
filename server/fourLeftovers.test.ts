@@ -435,7 +435,7 @@ describe("a deal's last activity, in reports and to Elsie", () => {
     const sent: { sql: string; params: unknown[] }[] = [];
     const fake = h.db;
     h.db = drizzle(async (text, params) => { sent.push({ sql: text, params }); return { rows: [] }; });
-    const NEWER = "(case when `opportunities`.`lastActivityAt` is null or `deal_touches`.`touchedAt` > `opportunities`.`lastActivityAt` then `deal_touches`.`touchedAt` else `opportunities`.`lastActivityAt` end)";
+    const NEWER = "(case when `opportunities`.`lastActivityAt` is null then `deal_touches`.`touchedAt` when `deal_touches`.`touchedAt` > `opportunities`.`lastActivityAt` then `deal_touches`.`touchedAt` else `opportunities`.`lastActivityAt` end)";
     const JOIN = "from `opportunities` left join (select `relatedId`, max(`occurredAt`) as `touchedAt` from `activities` where (`activities`.`workspaceId` = ? and `activities`.`relatedType` = ? and `activities`.`type` <> ? and `activities`.`occurredAt` <= ?) group by `activities`.`relatedId`) `deal_touches` on `deal_touches`.`relatedId` = `opportunities`.`id`";
     try {
       await run({ filters: [{ field: "lastActivityAt", op: "gte", value: "2026-04-07" }], sort: { field: "lastActivityAt", dir: "desc" } });

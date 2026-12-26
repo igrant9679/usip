@@ -11,8 +11,8 @@
  * db.transaction(fn) — which rolls every table back if fn throws; and the few
  * JSON questions the engine asks of a written sequence, with NOT (…) around
  * them (NULL in, NULL out, as MySQL has it). A grouped select can be joined as
- * a summary (`.as("name")`), and `(case when a is null or b > a then b else a
- * end)`, the newer of two dates, reads as a value: selected, filtered, ordered
+ * a summary (`.as("name")`), and `(case when a is null then b when b > a then b
+ * else a end)`, the newer of two dates, reads as a value: selected, filtered, ordered
  * or grouped by, in whole slots too (`floor(unix_timestamp(x) / ?)`). Anything else
  * throws, naming the clause, so a test never passes on SQL it did not read.
  *
@@ -56,7 +56,7 @@ export function makeSqlFakeDb(opts: {
     for (const [k, col] of Object.entries(getTableColumns(table))) out[`${n}.${(col as Column).name}`] = row[k];
     return out;
   };
-  const NEWER = /^\(case when (`\w+`\.`\w+`) is null or (`\w+`\.`\w+`) > \1 then \2 else \1 end\)$/i;
+  const NEWER = /^\(case when (`\w+`\.`\w+`) is null then (`\w+`\.`\w+`) when \2 > \1 then \2 else \1 end\)$/i;
   const newerOf = (v: unknown): string | null => {
     if (!is(v, SQL)) return null;
     const text = render(v).sql;

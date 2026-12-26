@@ -40,6 +40,10 @@ export const dealTouches = (db: Db, workspaceId: number, now = new Date()) =>
 
 export const onDeal: SQL = sql`${sql.identifier(TOUCHES)}.${sql.identifier("relatedId")} = ${opportunities.id}`;
 
-/** The newer of the two dates; null when neither is there. Read back as the column is. */
-export const DEAL_LAST_ACTIVITY = sql<Date | null>`(case when ${opportunities.lastActivityAt} is null or ${touchedAt} > ${opportunities.lastActivityAt} then ${touchedAt} else ${opportunities.lastActivityAt} end)`
+/**
+ * The newer of the two dates; null when neither is there. Read back as the
+ * column is. No OR in it: a report groups by this, and MySQL must see that the
+ * expression selected is the one grouped by.
+ */
+export const DEAL_LAST_ACTIVITY = sql<Date | null>`(case when ${opportunities.lastActivityAt} is null then ${touchedAt} when ${touchedAt} > ${opportunities.lastActivityAt} then ${touchedAt} else ${opportunities.lastActivityAt} end)`
   .mapWith(opportunities.lastActivityAt);
