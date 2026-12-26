@@ -18,25 +18,25 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "campaigns-skip-customers", at: "2026-12-25T21:00:00Z",
+    id: "campaigns-skip-customers", at: "2026-12-26T22:23:00Z",
     title: "Campaigns leave out your customers and open deals",
     body: "Whichever source finds them, people at a customer, people at a company with a deal open, and anyone named on an open deal are no longer added to a campaign. The campaign's log says how many were left out. Someone you add by hand still goes in. LinkedIn steps now send a message, not an invitation, to someone you are already connected to.",
     href: "/are/campaigns",
   },
   {
-    id: "addresses-follow-the-person", at: "2026-12-25T21:00:00Z",
+    id: "addresses-follow-the-person", at: "2026-12-26T22:23:00Z",
     title: "Correct an address once, and every record follows",
     body: "A new address on a person, contact or lead now replaces the old one on their other records and in the campaigns working them. When LinkedIn shows someone has changed companies, their old work address is marked invalid, so nothing more is sent to it. And one full mailbox no longer blocks an address for good: it takes three failed emails in 90 days.",
     href: "/v2/people",
   },
   {
-    id: "meetings-writable-calendar", at: "2026-12-25T21:00:00Z",
+    id: "meetings-writable-calendar", at: "2026-12-26T22:23:00Z",
     title: "Meetings go on a calendar that can take them",
     body: "If you connected Microsoft 365 for files as well as a calendar, a client confirming a meeting time could get an error, because Velocity picked the connection that only shows events. It now uses the calendar it can add events to, and checks your free time there. With no such calendar, you are told before a proposal goes out.",
     href: "/v2/meetings",
   },
   {
-    id: "opens-every-mailbox", at: "2026-12-25T21:00:00Z",
+    id: "opens-every-mailbox", at: "2026-12-26T22:23:00Z",
     title: "\"If opened\" works from every mailbox",
     body: "Emails from a mailbox set up with its own server details never counted as opened, so a sequence always took the No path. They are counted now, while open tracking is on. A mail scanner no longer counts as your client opening a proposal or moves its expiry date. Priority scores count only the activity of the person or company they are for.",
     href: "/v2/sequences",
