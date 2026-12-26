@@ -52,7 +52,9 @@ import { closedStageKeys, invalidateStageIndex, openingStageFor, resolvedStageFo
 import { makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
 import { describeSuppression, findSuppression, leadLinkedinUrl, personIdForLead } from "../services/suppression";
 import { markedDeparted } from "../services/personStanding";
+import { carryCorrectedAddress } from "../services/addressFollow";
 import { trackingChoice } from "../services/email/trackingChoice";
+import { withOpenImage } from "../services/email/openImage";
 import { notifyIfEnabled, notifyLeadRouted } from "../services/policyNotify";
 import { assertSendAllowed } from "../sendLimits";
 import {
@@ -660,6 +662,8 @@ export const contactsRouter = router({
     const returned = readdressed && markedDeparted(cf) ? { customFields: { ...cf, departed: false } } : {};
     await db.update(contacts).set({ ...input.patch, ...(readdressed ? { emailVerificationStatus: null, emailVerifiedAt: null } : {}), ...returned })
       .where(and(eq(contacts.id, input.id), eq(contacts.workspaceId, ctx.workspace.id)));
+    // Their People, lead and campaign rows kept the old address (2026-12-25).
+    if (readdressed) await carryCorrectedAddress(db, ctx.workspace.id, { on: { contactId: input.id }, from: before.email, to: input.patch.email, actorUserId: ctx.user.id });
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "contact", entityId: input.id, before, after: input.patch });
     void import("../services/workflowEngine")
       .then((m) => m.fireRecordUpdated(ctx.workspace.id, "contact", input.id, before, input.patch, before.ownerUserId ?? null))
@@ -989,6 +993,14 @@ export const contactsRouter = router({
         // A signed visitor id on links to the workspace's own site (audit
         // 2026-10-20, F40), while click tracking is on.
         const withVisitorIds = await addVisitorIdsToEmail(ctx.workspace.id, { contactId: contact.id }, { html: fullBodyHtml, text: fullBodyText });
+        // Sales touch: opens and clicks as the workspace has them set
+        // (Settings; this said yes to both whatever was chosen until
+        // 2026-12-24). Webhook events flow back via
+        // /api/unipile/email-tracking-webhook and bump openCount /
+        // clickCount on the matching emailDrafts row; a mailbox that reports
+        // no opens carries our own image instead (2026-12-25).
+        const track = trackingChoice(wsSettings);
+        const tracked = withOpenImage(fromAccount, track, withVisitorIds.html);
 
         let sentMessageId: string | undefined;
         let sentRfcMessageId: string | undefined; // the Message-ID header, for reply matching (F5)
@@ -1003,14 +1015,9 @@ export const contactsRouter = router({
             fromName: fromAccount.fromName ?? fromAccount.name,
             to: contact.email,
             subject: renderedSubject,
-            bodyHtml: withVisitorIds.html,
+            bodyHtml: tracked.html,
             bodyText: withVisitorIds.text,
-            // Sales touch: opens and clicks as the workspace has them set
-            // (Settings; this said yes to both whatever was chosen until
-            // 2026-12-24). Webhook events flow back via
-            // /api/unipile/email-tracking-webhook and bump openCount /
-            // clickCount on the matching emailDrafts row.
-            track: trackingChoice(wsSettings),
+            track,
             // Sitewide email log (migration 0163). The draft is written below,
             // only on success, so the log row is linked to it afterwards by
             // message id — see linkEmailLogToDraft.
@@ -1052,7 +1059,7 @@ export const contactsRouter = router({
             // can match opens/clicks back to this row by trackingToken.
             // Cap at 64 chars to match the column width — Unipile ids
             // we've seen are 22 chars but column is varchar(64).
-            trackingToken: sentMessageId.slice(0, 64),
+            trackingToken: tracked.token ?? sentMessageId.slice(0, 64),
             messageId: sentRfcMessageId ? sentRfcMessageId.slice(0, 500) : null,
           });
           // Join the log row to the draft that owns this send's open/click
@@ -1397,7 +1404,11 @@ export const leadsRouter = router({
     if (!before) throw new TRPCError({ code: "NOT_FOUND" });
     await assertOwnerInWorkspace(ctx.workspace.id, input.patch.ownerUserId);
     if (Object.keys(input.patch).length === 0) return { ok: true };
-    await db.update(leads).set(input.patch).where(and(eq(leads.id, input.id), eq(leads.workspaceId, ctx.workspace.id)));
+    // As for a contact: a new address drops "has left the company", which was about the old one.
+    const readdressed = input.patch.email !== undefined && (input.patch.email ?? "").trim().toLowerCase() !== (before.email ?? "").trim().toLowerCase();
+    const returned = readdressed && markedDeparted(before.customFields) ? { customFields: { ...(before.customFields as Record<string, unknown>), departed: false } } : {};
+    await db.update(leads).set({ ...input.patch, ...returned }).where(and(eq(leads.id, input.id), eq(leads.workspaceId, ctx.workspace.id)));
+    if (readdressed) await carryCorrectedAddress(db, ctx.workspace.id, { on: { leadId: input.id }, from: before.email, to: input.patch.email, actorUserId: ctx.user.id });
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "lead", entityId: input.id, before, after: input.patch });
 
     // record_updated was offered in the rule builder but had no dispatch site
@@ -1836,6 +1847,9 @@ export const leadsRouter = router({
       const fullBodyText = renderedBodyText + unsubscribeFooterText(unsubscribeUrl);
       // A signed visitor id on links to the workspace's own site (F40), while click tracking is on.
       const withVisitorIds = await addVisitorIdsToEmail(ctx.workspace.id, { leadId: lead.id }, { html: fullBodyHtml, text: fullBodyText });
+      // As for a contact: our own open image where the mailbox reports none.
+      const track = trackingChoice(wsSettings);
+      const tracked = withOpenImage(fromAccount, track, withVisitorIds.html);
 
       let sentMessageId: string | undefined;
       let sentRfcMessageId: string | undefined; // the Message-ID header, for reply matching (F5)
@@ -1847,9 +1861,9 @@ export const leadsRouter = router({
           fromName: fromAccount.fromName ?? fromAccount.name,
           to: lead.email,
           subject: renderedSubject,
-          bodyHtml: withVisitorIds.html,
+          bodyHtml: tracked.html,
           bodyText: withVisitorIds.text,
-          track: trackingChoice(wsSettings),
+          track,
           // Sitewide email log (migration 0163). The draft is written below,
           // only on success, so the log row is linked to it afterwards by
           // message id — see linkEmailLogToDraft.
@@ -1880,7 +1894,7 @@ export const leadsRouter = router({
           aiGenerated: input.aiGenerated,
           createdByUserId: ctx.user.id,
           sentAt: new Date(),
-          trackingToken: sentMessageId.slice(0, 64),
+          trackingToken: tracked.token ?? sentMessageId.slice(0, 64),
           messageId: sentRfcMessageId ? sentRfcMessageId.slice(0, 500) : null,
         });
         // Join the log row to the draft that owns this send's open/click

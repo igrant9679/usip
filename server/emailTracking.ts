@@ -26,7 +26,7 @@ import { activeTaskStatuses } from "@shared/taskStatus";
 import { classifyOpen, type OpenSignal } from "@shared/openTracking";
 import { getDb } from "./db";
 import { appUrl } from "./appUrl";
-import { contacts, emailDrafts, emailLog, emailSuppressions, emailTrackingEvents, prospects } from "../drizzle/schema";
+import { activities, contacts, emailDrafts, emailLog, emailSuppressions, emailTrackingEvents, prospects } from "../drizzle/schema";
 import { normalizeSuppressionEmail } from "./unsubscribe";
 import { suppressionPersonId } from "./services/suppression";
 import { escapeHtml } from "@shared/escapeHtml";
@@ -35,6 +35,7 @@ import { activeOwnerOrNull, workspaceNotifyUserId } from "./_core/activeMembers"
 import { noteLeadEngagement } from "./services/leadRescoreQueue";
 import { isSignedClick } from "./services/trackedLinks";
 import { mayFileAutoTask } from "./services/autoTaskCap";
+import { softBouncesBlock } from "./services/softBounce";
 import { claimRow } from "./_core/claim";
 
 // 1×1 transparent GIF (43 bytes)
@@ -130,6 +131,34 @@ export async function recordDraftOpen(
   // (audit P12); a machine open returned above and does not.
   noteLeadEngagement(draft.workspaceId, draft.toLeadId);
   return true;
+}
+
+const PROPOSAL_OPENED = "Client opened the proposal email";
+const PROPOSAL_CLICKED = "Client clicked the proposal link";
+
+/**
+ * Whether a hit on a proposal email's image or button was a mail scanner or a
+ * delivery-time prefetch, by the rules every other email's opens go through
+ * (@shared/openTracking). Before 2026-12-25 any fetch was "Client opened the
+ * proposal email", which can also push back the expiry date. One that arrives
+ * before the send is recorded cannot be a reader.
+ */
+async function proposalHitByMachine(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  proposal: { id: number; workspaceId: number; sentAt: Date | null },
+  signal: { userAgent: string | null; method: string; at: number },
+  subject: string,
+): Promise<boolean> {
+  if (!proposal.sentAt) return true;
+  const [last] = await db.select({ at: activities.occurredAt }).from(activities)
+    .where(and(eq(activities.workspaceId, proposal.workspaceId), eq(activities.relatedType, "proposal"), eq(activities.relatedId, proposal.id), eq(activities.subject, subject)))
+    .orderBy(desc(activities.occurredAt)).limit(1);
+  return classifyOpen({
+    userAgent: signal.userAgent,
+    method: signal.method,
+    msSinceSend: signal.at - new Date(proposal.sentAt).getTime(),
+    msSinceLastOpen: last ? signal.at - new Date(last.at).getTime() : null,
+  }).machine;
 }
 
 export function registerEmailTrackingRoutes(app: Express) {
@@ -472,7 +501,8 @@ export function registerEmailTrackingRoutes(app: Express) {
 
   /**
    * Proposal email open pixel — called when the client loads the proposal email.
-   * Logs a "Client opened the proposal email" activity and sets emailOpenedAt.
+   * Logs a "Client opened the proposal email" activity and sets emailOpenedAt,
+   * unless a mail scanner fetched it (proposalHitByMachine).
    * Uses the proposal shareToken as the tracking token.
    */
   app.get("/api/track/proposal-open/:token", async (req: Request, res: Response) => {
@@ -484,10 +514,11 @@ export function registerEmailTrackingRoutes(app: Express) {
     res.end(TRACKING_PIXEL);
     const { token } = req.params;
     if (!token) return;
+    const signal = { userAgent: req.headers["user-agent"] ?? null, method: req.method, at: Date.now() };
     try {
       const db = await getDb();
       if (!db) return;
-      const { proposals, activities } = await import("../drizzle/schema");
+      const { proposals } = await import("../drizzle/schema");
       const { eq } = await import("drizzle-orm");
       // Look up the proposal by shareToken
       const [proposal] = await db
@@ -495,6 +526,7 @@ export function registerEmailTrackingRoutes(app: Express) {
           id: proposals.id,
           workspaceId: proposals.workspaceId,
           title: proposals.title,
+          sentAt: proposals.sentAt,
           emailOpenedAt: proposals.emailOpenedAt,
           expiresAt: proposals.expiresAt,
           skipAutoExtend: proposals.skipAutoExtend,
@@ -503,6 +535,7 @@ export function registerEmailTrackingRoutes(app: Express) {
         .where(eq(proposals.shareToken, token))
         .limit(1);
       if (!proposal) return;
+      if (await proposalHitByMachine(db, proposal, signal, PROPOSAL_OPENED)) return;
       // Set emailOpenedAt only on first open
       if (!proposal.emailOpenedAt) {
         await db
@@ -551,7 +584,7 @@ export function registerEmailTrackingRoutes(app: Express) {
         relatedType: "proposal",
         relatedId: proposal.id,
         type: "system",
-        subject: "Client opened the proposal email",
+        subject: PROPOSAL_OPENED,
         body: `The client opened the email for "${proposal.title}".`,
         actorUserId: null,
         occurredAt: new Date(),
@@ -563,8 +596,8 @@ export function registerEmailTrackingRoutes(app: Express) {
 
   /**
    * Proposal email click tracker — called when the client clicks the "View Proposal" CTA.
-   * Logs a "Client clicked the proposal link" activity, sets emailClickedAt on first click,
-   * then redirects to the actual portal URL.
+   * Logs a "Client clicked the proposal link" activity, sets emailClickedAt on first click
+   * (neither when a mail scanner followed the link), then redirects to the actual portal URL.
    */
   app.get("/api/track/proposal-click/:token", async (req: Request, res: Response) => {
     const { token } = req.params;
@@ -574,22 +607,25 @@ export function registerEmailTrackingRoutes(app: Express) {
     // a `dest` that is this same page, so they land where they always did.
     res.redirect(302, `/p/${encodeURIComponent(token ?? "")}`);
     if (!token) return;
+    const signal = { userAgent: req.headers["user-agent"] ?? null, method: req.method, at: Date.now() };
     try {
       const db = await getDb();
       if (!db) return;
-      const { proposals, activities } = await import("../drizzle/schema");
+      const { proposals } = await import("../drizzle/schema");
       const { eq } = await import("drizzle-orm");
       const [proposal] = await db
         .select({
           id: proposals.id,
           workspaceId: proposals.workspaceId,
           title: proposals.title,
+          sentAt: proposals.sentAt,
           emailClickedAt: proposals.emailClickedAt,
         })
         .from(proposals)
         .where(eq(proposals.shareToken, token))
         .limit(1);
       if (!proposal) return;
+      if (await proposalHitByMachine(db, proposal, signal, PROPOSAL_CLICKED)) return;
       // Set emailClickedAt only on first click
       if (!proposal.emailClickedAt) {
         await db
@@ -603,7 +639,7 @@ export function registerEmailTrackingRoutes(app: Express) {
         relatedType: "proposal",
         relatedId: proposal.id,
         type: "system",
-        subject: "Client clicked the proposal link",
+        subject: PROPOSAL_CLICKED,
         body: `The client clicked the "View Proposal" button in the email for "${proposal.title}".`,
         actorUserId: null,
         occurredAt: new Date(),
@@ -1250,11 +1286,13 @@ export function verifyBounceSignature(provider: BounceProvider, req: Request): b
  *
  *   1. the send it is about is marked: its draft, or for campaign mail (which
  *      has no draft) its row in the email log
- *   2. the address goes on the suppression list, so nothing is sent to it again
+ *   2. the address goes on the suppression list, so nothing is sent to it again.
+ *      A temporary failure does not, until several emails have failed that
+ *      way (services/softBounce)
  *   3. a hard bounce marks the address invalid on People and on contacts. Only
  *      contacts were marked, by one of the doors, so People went on showing a
  *      dead address as valid
- *   4. a campaign is told its email bounced, which takes the person out of it
+ *   4. a campaign is told its address is blocked, which takes the person out of it
  *
  * Safe to run twice for the same bounce.
  */
@@ -1269,10 +1307,10 @@ export async function processBounceEvent(
   //    campaign mail included (audit 2026-09-20); a draft that went out before
   //    the log existed is found by its own address.
   const logColumns = {
-    id: emailLog.id, workspaceId: emailLog.workspaceId, draftId: emailLog.draftId, bouncedAt: emailLog.bouncedAt,
+    id: emailLog.id, workspaceId: emailLog.workspaceId, draftId: emailLog.draftId, bouncedAt: emailLog.bouncedAt, bounceType: emailLog.bounceType,
     prospectQueueId: emailLog.prospectQueueId, campaignId: emailLog.campaignId,
   };
-  let log: { id: number; workspaceId: number; draftId: number | null; bouncedAt: Date | null; prospectQueueId: number | null; campaignId: number | null } | undefined;
+  let log: { id: number; workspaceId: number; draftId: number | null; bouncedAt: Date | null; bounceType: string | null; prospectQueueId: number | null; campaignId: number | null } | undefined;
   if (event.send?.logId) {
     [log] = await db.select(logColumns).from(emailLog)
       .where(event.workspaceId ? and(eq(emailLog.id, event.send.logId), eq(emailLog.workspaceId, event.workspaceId)) : eq(emailLog.id, event.send.logId))
@@ -1288,11 +1326,11 @@ export async function processBounceEvent(
   const logWorkspaceId = log?.workspaceId;
 
   const draftColumns = {
-    id: emailDrafts.id, workspaceId: emailDrafts.workspaceId, sequenceId: emailDrafts.sequenceId, bouncedAt: emailDrafts.bouncedAt,
+    id: emailDrafts.id, workspaceId: emailDrafts.workspaceId, sequenceId: emailDrafts.sequenceId, bouncedAt: emailDrafts.bouncedAt, bounceType: emailDrafts.bounceType,
     toProspectId: emailDrafts.toProspectId, toContactId: emailDrafts.toContactId,
   };
   const knownDraftId = event.send ? event.send.draftId : log ? log.draftId : undefined;
-  let draft: { id: number; workspaceId: number; sequenceId: number | null; bouncedAt: Date | null; toProspectId: number | null; toContactId: number | null } | undefined;
+  let draft: { id: number; workspaceId: number; sequenceId: number | null; bouncedAt: Date | null; bounceType: string | null; toProspectId: number | null; toContactId: number | null } | undefined;
   if (knownDraftId) {
     [draft] = await db.select(draftColumns).from(emailDrafts)
       .where(event.workspaceId ? and(eq(emailDrafts.id, knownDraftId), eq(emailDrafts.workspaceId, event.workspaceId)) : eq(emailDrafts.id, knownDraftId))
@@ -1308,17 +1346,24 @@ export async function processBounceEvent(
   const workspaceId = event.workspaceId ?? draft?.workspaceId ?? logWorkspaceId ?? 0;
   const at = event.timestamp ?? new Date();
 
-  if (draft) {
+  // A late "still trying" does not soften a final answer already on file.
+  const softens = (sent: { bouncedAt: Date | null; bounceType: string | null }) =>
+    event.bounceType === "soft" && !!sent.bouncedAt && sent.bounceType !== "soft";
+  if (draft && !softens(draft)) {
     await db
       .update(emailDrafts)
       .set({ bouncedAt: at, bounceType: event.bounceType, bounceMessage: event.message?.slice(0, 512) ?? null })
       .where(eq(emailDrafts.id, draft.id));
   }
-  if (log) {
+  if (log && !softens(log)) {
     await db.update(emailLog).set({ bouncedAt: at, bounceType: event.bounceType }).where(eq(emailLog.id, log.id));
   }
 
-  if (workspaceId > 0) {
+  // A temporary failure is about that day, not the address (2026-12-25).
+  const blocks = event.bounceType !== "soft"
+    || (workspaceId > 0 && await softBouncesBlock(db, workspaceId, normalizeSuppressionEmail(event.email), at));
+
+  if (workspaceId > 0 && blocks) {
     // 2. The suppression row, if not already there (hard-deleted when removed, so just look).
     const suppressionReason = event.bounceType === "spam" ? "spam_complaint" : "bounce";
     const existing = await db
@@ -1376,7 +1421,9 @@ export async function processBounceEvent(
   const queue = event.send
     ? event.send.queue
     : log?.prospectQueueId && log.campaignId ? { id: log.prospectQueueId, campaignId: log.campaignId } : null;
-  if (queue && !log?.bouncedAt && event.bounceType !== "spam" && workspaceId > 0) {
+  //    Told once a send, and again only when a temporary failure turned final.
+  const told = !!log?.bouncedAt && (log.bounceType !== "soft" || event.bounceType === "soft");
+  if (queue && blocks && !told && event.bounceType !== "spam" && workspaceId > 0) {
     const { processSignal } = await import("./routers/are/execution");
     await processSignal(workspaceId, queue.id, queue.campaignId, "email_bounce", {
       email: event.email, bounceType: event.bounceType, message: event.message ?? null,

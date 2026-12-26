@@ -7,6 +7,9 @@
  * reject, sets aside people outside its places. The Scraper tab queues through
  * the same function and asked neither, so a manual run filled the queue with
  * people the campaign had been told to leave alone.
+ *
+ * Since 2026-12-25 customers and companies with a deal open are left out too
+ * (existingBusiness.ts), as discovery leaves them out.
  */
 import { and, eq } from "drizzle-orm";
 import { areCampaigns, icpProfiles } from "../../../drizzle/schema";
@@ -17,6 +20,7 @@ import { parseTargetPlaces, placeFit, placeStringOf } from "../placeFit";
 import { campaignNeverTarget } from "../research/neverTarget";
 import { pickFallback, researchTargeting, workspaceIcpFallback } from "../research/targetingPrior";
 import type { IcpOverrides } from "./effectiveIcp";
+import { existingBusinessKind, loadExistingBusiness } from "./existingBusiness";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -46,7 +50,8 @@ export async function screenForCampaign(
     workspaceId: areCampaigns.workspaceId, icpOverrides: areCampaigns.icpOverrides, researchSectorId: areCampaigns.researchSectorId,
   }).from(areCampaigns).where(and(eq(areCampaigns.id, campaignId), eq(areCampaigns.workspaceId, workspaceId))).limit(1);
   if (!campaign) return rows;
-  const { kept } = dropNeverTarget(rows, await campaignNeverTarget(campaign));
+  const business = await loadExistingBusiness(db, workspaceId);
+  const { kept } = dropNeverTarget(rows.filter((p) => !existingBusinessKind(business, p)), await campaignNeverTarget(campaign));
   const { territoryModeOf, TERRITORY_REJECT_REASON } = await import("../../areEngine");
   if (territoryModeOf(campaign.icpOverrides) !== "reject") return kept;
   const places = parseTargetPlaces(await targetGeographies(db, workspaceId, campaign.icpOverrides));

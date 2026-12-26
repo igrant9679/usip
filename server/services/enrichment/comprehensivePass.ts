@@ -81,9 +81,10 @@ export async function runComprehensiveEnrichment(opts: {
   const db = await getDb();
   if (!db) return { ok: false, skipped: "not_found", phases, decisions: [], queuedLinkedInJob: null, email: null, emailStatus: null, credits };
 
-  const [p] = await db.select().from(prospects)
+  const load = async () => (await db.select().from(prospects)
     .where(and(eq(prospects.workspaceId, opts.workspaceId), eq(prospects.id, opts.prospectId)))
-    .limit(1);
+    .limit(1))[0];
+  let p = await load();
   if (!p) return { ok: false, skipped: "not_found", phases, decisions: [], queuedLinkedInJob: null, email: null, emailStatus: null, credits };
   // Same compliance rule as the LinkedIn path: a rejected/suppressed
   // prospect is not enriched by ANY source.
@@ -143,6 +144,9 @@ export async function runComprehensiveEnrichment(opts: {
             imageAllowed: !!retrieve.profile.profileImageUrl,
           });
           enr = await loadEnrichment();
+          // What the profile changed is what the rest of the pass works from: it
+          // may have moved the company, and set the old work address aside.
+          p = (await load()) ?? p;
           phases.linkedinRetrieve = retrieve.profile.profileImageUrl
             ? "profile retrieved + applied (photo included)"
             : "profile retrieved + applied (no photo on profile)";

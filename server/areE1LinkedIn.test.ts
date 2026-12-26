@@ -97,6 +97,24 @@ describe("an accepted connection request (A6)", () => {
     expect(h.dms).toHaveLength(1);
   });
 
+  it("someone already connected gets the message, never an invitation (2026-12-25)", async () => {
+    const go = (over: Record<string, unknown> = {}) => dispatchLinkedInStep({ workspaceId: WS, campaignId: 7, campaignOwnerUserId: 20, prospect: { ...prospect, personProspectId: 50, ...over } as any, body: "Hi Dana, a quick note.", stepIndex: 0 });
+    // 1st degree as another account sees it, or 2nd as ours does, is not connected.
+    rows("prospect_linkedin_enrichments").push(
+      { id: 1, workspaceId: WS, prospectId: 50, linkedinSourceAccountId: "acct-2", linkedinConnectionDegree: "FIRST_DEGREE" },
+      { id: 2, workspaceId: WS, prospectId: 50, linkedinSourceAccountId: "acct-1", linkedinConnectionDegree: "SECOND_DEGREE" },
+    );
+    expect(await go()).toMatchObject({ kind: "sent", via: "invite" });
+    rows("unipile_invites").length = 0;
+    rows("prospect_linkedin_enrichments")[1].linkedinConnectionDegree = "FIRST_DEGREE";
+    expect(await go()).toMatchObject({ kind: "sent", via: "message" });
+    expect([h.invites.length, h.dms.length]).toEqual([1, 1]);
+    expect(rows("unipile_invites")).toEqual([]);
+    // A request that was turned down stays turned down.
+    rows("unipile_invites").push({ id: 5, workspaceId: WS, unipileAccountId: "acct-1", recipientProviderId: "dana-reyes", status: "declined", sentAt: new Date() });
+    expect(await go()).toMatchObject({ kind: "skipped" });
+  });
+
   it("still matches an invite stored under the URN", async () => {
     rows("unipile_invites").push({ id: 5, workspaceId: WS, userId: 20, unipileAccountId: "acct-1", recipientProviderId: "ACoAAB-dana", status: "pending", sentAt: new Date() });
     await handleNewRelation({ account_id: "acct-1", user_provider_id: "ACoAAB-dana", user_public_identifier: "dana-reyes", user_full_name: "Dana Reyes" } as any);

@@ -15,7 +15,6 @@
 import WebSocket from "ws";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
-  calendarAccounts,
   contacts,
   leads,
   meetings,
@@ -39,6 +38,7 @@ import { researchContextFor } from "./research/context";
 import { refFromRelated, researchUseFor } from "./research/recipient";
 import { configuredProposalOwner, openSlotsForOwner, sendMeetingInvite } from "./meetingScheduler";
 import { getWorkspaceTimezone } from "./workspaceTimezone";
+import { bookableCalendarFor } from "./bookableCalendar";
 import { logCallActivity, matchCallerToRecord } from "./voiceCrmLink";
 import { MAX_CALL_MS } from "./voiceGuards";
 import { buildCallInstructions, callTools, CALL_RESULTS, knowledgeToolResult, plausibleEmail, spokenTime, VOICE_REASONING, type CallResult } from "./voiceCallScript";
@@ -422,9 +422,7 @@ export async function loadCallContext(callRowId: number): Promise<CallContext | 
   if (ownerUserId) {
     const [u] = await db.select({ name: users.name }).from(users).where(eq(users.id, ownerUserId)).limit(1);
     ownerName = u?.name ?? null;
-    const [cal] = await db.select({ id: calendarAccounts.id }).from(calendarAccounts)
-      .where(and(eq(calendarAccounts.workspaceId, wsId), eq(calendarAccounts.userId, ownerUserId))).limit(1);
-    canBook = !!cal;
+    canBook = !!(await bookableCalendarFor(db, wsId, ownerUserId));
   }
 
   // The person: from the request (outbound), or matched from the caller's number (inbound).

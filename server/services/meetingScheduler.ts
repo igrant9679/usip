@@ -29,7 +29,7 @@
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { inSendWindow } from "./sendWindow";
 import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
-import { activities, calendarAccounts, calendarEvents, contacts, leads, meetings, notifications, prospects, users, workspaceMembers, workspaceSettings, workspaces } from "../../drizzle/schema";
+import { activities, calendarEvents, contacts, leads, meetings, notifications, prospects, users, workspaceMembers, workspaceSettings, workspaces } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { invokeLLM, contentText } from "../_core/llm";
 import { refFromRelated, researchUseFor } from "./research/recipient";
@@ -37,6 +37,7 @@ import { HUMAN_COPY_RULES, humanizeAiCopy } from "./humanCopy";
 import { buildBrandContext } from "./brandContext";
 import { proposalKnowledgeQuery } from "./knowledgeQueries";
 import { createCalendarAdapter } from "../calendarAdapter";
+import { bookableCalendarFor } from "./bookableCalendar";
 import { __resetCalendarFreeBusyCacheForTests, forgetCalendarBusy, liveCalendarBusy } from "./calendarFreeBusy";
 import { attributeMeetingBookingToAre } from "../routers/are/execution";
 // One slot generator + one timezone rule, shared with the booking link. See
@@ -755,9 +756,9 @@ export async function sendMeetingInvite(workspaceId: number, meetingId: number, 
   // The free offered times, for an emailed proposal.
   let offered: Date[] = [];
   if (m.ownerUserId) {
-    const rows = await db.select().from(calendarAccounts)
-      .where(and(eq(calendarAccounts.workspaceId, workspaceId), eq(calendarAccounts.userId, m.ownerUserId)));
-    acc = rows[0] ?? null;
+    // One that can be booked on: a view-only row was taken here, the proposal
+    // went out, and the prospect's Confirm then failed.
+    acc = await bookableCalendarFor(db, workspaceId, m.ownerUserId);
   }
 
   /**
@@ -992,8 +993,7 @@ async function freeOfferedTimes(m: typeof meetings.$inferSelect, timezone: strin
   if (!future.length || !m.ownerUserId) return new Set();
   const db = await getDb();
   if (!db) return new Set();
-  const [acc] = await db.select().from(calendarAccounts)
-    .where(and(eq(calendarAccounts.workspaceId, m.workspaceId), eq(calendarAccounts.userId, m.ownerUserId))).limit(1);
+  const acc = await bookableCalendarFor(db, m.workspaceId, m.ownerUserId);
   if (!acc) return new Set();
   const taken = await takenRanges(m.workspaceId, m.ownerUserId, acc, m.id, future[0], new Date(future[future.length - 1].getTime() + durMs));
   const { booked } = await ownerCommitments(m.workspaceId, m.ownerUserId, m.id);

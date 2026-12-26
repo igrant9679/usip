@@ -79,7 +79,13 @@ describe("what is a bounce", () => {
   });
   it("a 4.x status is soft, and an HTML-only notice is read too", () => {
     expect(detectBounceNotice({ fromEmail: "postmaster@acme.example", subject: "Undeliverable: Hello", bodyHtml: `<p>${gmail(ANN, "4.2.2").replace(/\n/g, "<br>\n")}</p>` }))
-      .toMatchObject({ recipient: ANN, bounceType: "soft" });
+      .toMatchObject({ recipient: ANN, bounceType: "soft", delayed: false });
+  });
+  it("a notice that the mail system is still trying says so", () => {
+    const m = { fromEmail: "mailer-daemon@googlemail.com", subject: "Delivery Status Notification (Delay)" };
+    expect(detectBounceNotice({ ...m, bodyText: gmail(ANN, "4.4.1", "delayed") })).toMatchObject({ recipient: ANN, delayed: true });
+    expect(detectBounceNotice({ fromEmail: "postmaster@acme.example", subject: "Delivery delayed: Hello", bodyText: `Final-Recipient: rfc822; ${ANN}` })).toMatchObject({ delayed: true });
+    expect(detectBounceNotice({ ...m, subject: "Undeliverable: Your delayed parcel", bodyText: gmail(ANN) })).toMatchObject({ delayed: false, bounceType: "hard" });
   });
   it("a receipt that the email was delivered is not a bounce", () => {
     for (const action of ["delivered", "relayed"]) {
@@ -219,6 +225,75 @@ describe("the one recorder", () => {
     expect(row("email_drafts", 10).bouncedAt).toBeNull();
     expect(rows("email_log")[0].bouncedAt).toBeInstanceOf(Date);
     expect(row("prospect_queue", 501).sequenceStatus).toBe("skipped");
+  });
+
+  describe("a temporary failure", () => {
+    const soft = (over: Record<string, unknown> = {}) => processBounceEvent(h.db, { email: ANN, bounceType: "soft", workspaceId: WS, ...over } as any);
+    beforeEach(() => {
+      person(50);
+      inCampaign(501);
+      step(901, { stepIndex: 1 });
+      logged();
+    });
+
+    it("is noted on the email and blocks nobody", async () => {
+      await soft();
+      expect(rows("email_log")[0]).toMatchObject({ bounceType: "soft", bouncedAt: expect.any(Date) });
+      expect(rows("email_suppressions")).toEqual([]);
+      expect(rows("are_suppression_list")).toEqual([]);
+      expect(rows("are_signal_log")).toEqual([]);
+      expect(row("prospect_queue", 501).sequenceStatus).toBe("enrolled");
+      expect(row("are_execution_queue", 901).status).toBe("scheduled");
+      expect(row("prospects", 50).emailStatus).toBe("accept_all");
+    });
+
+    it("blocks on the third email it happens to, counting emails and not notices", async () => {
+      await soft();
+      await soft();
+      await soft();
+      expect(rows("email_suppressions")).toEqual([]);
+      logged({ id: 2 });
+      await soft({ send: { draftId: null, logId: 2, queue: { id: 501, campaignId: 7 } } });
+      expect(rows("email_suppressions")).toEqual([]);
+      logged({ id: 3 });
+      await soft({ send: { draftId: null, logId: 3, queue: { id: 501, campaignId: 7 } } });
+      expect(rows("email_suppressions")).toMatchObject([{ email: ANN, reason: "bounce" }]);
+      expect(row("prospect_queue", 501)).toMatchObject({ sequenceStatus: "skipped", rejectionReason: REJECTED_BOUNCED });
+      // Still not a verdict on the address: nobody said it does not exist.
+      expect(row("prospects", 50).emailStatus).toBe("accept_all");
+      await soft({ send: { draftId: null, logId: 3, queue: { id: 501, campaignId: 7 } } });
+      expect(rows("are_signal_log")).toHaveLength(1);
+    });
+
+    it("does not count old ones, another workspace's, or another address's", async () => {
+      const old = new Date(Date.now() - 91 * 86_400_000);
+      logged({ id: 6, bouncedAt: new Date(), bounceType: "soft" }); // one that does: with this one, two of three
+      logged({ id: 2, bouncedAt: old, bounceType: "soft" });
+      logged({ id: 3, bouncedAt: new Date(), bounceType: "soft", workspaceId: OTHER });
+      logged({ id: 4, bouncedAt: new Date(), bounceType: "soft", toEmail: "bob@acme.example" });
+      logged({ id: 5, bouncedAt: new Date(), bounceType: "hard" });
+      await soft({ send: { draftId: null, logId: 1, queue: null } });
+      expect(rows("email_suppressions")).toEqual([]);
+    });
+
+    it("that turns final blocks at once and tells the campaign; a late soft one does not undo it", async () => {
+      const send = { draftId: null, logId: 1, queue: { id: 501, campaignId: 7 } };
+      await soft({ send });
+      await soft({ send, bounceType: "hard" });
+      expect(rows("email_suppressions")).toMatchObject([{ email: ANN, reason: "bounce" }]);
+      expect(row("prospect_queue", 501).sequenceStatus).toBe("skipped");
+      expect(row("prospects", 50).emailStatus).toBe("invalid");
+      await soft({ send });
+      expect(rows("email_log")[0].bounceType).toBe("hard");
+    });
+
+    it("still being tried is filed as a notice, with nothing against the email", async () => {
+      await inbound({ subject: "Delivery Status Notification (Delay)", bodyText: gmail(ANN, "4.4.1", "delayed") });
+      expect(rows("email_log")[0].bouncedAt).toBeNull();
+      expect(rows("email_suppressions")).toEqual([]);
+      expect(rows("email_replies")).toMatchObject([{ replyClass: "bounce", campaignId: 7, handledBy: "system" }]);
+      expect(row("prospect_queue", 501).sequenceStatus).toBe("enrolled");
+    });
   });
 
   it("a soft bounce leaves the verdict alone, and a complaint is no bounce of the campaign", async () => {

@@ -10,6 +10,7 @@ import { getDb } from "../db";
 import { calendarAccounts, calendarEvents, activities, opportunities } from "../../drizzle/schema";
 import { eq, and, gte, lte, desc } from "drizzle-orm";
 import { createCalendarAdapter } from "../calendarAdapter";
+import { canBookOn } from "../services/bookableCalendar";
 import { encryptField } from "../emailAdapter";
 import { invokeLLM, contentText } from "../_core/llm";
 import { assertOutboundNotPausedFor } from "../services/outboundPause";
@@ -71,12 +72,21 @@ export const calendarRouter = router({
           lastSyncAt: calendarAccounts.lastSyncAt,
           lastSyncError: calendarAccounts.lastSyncError,
           unipileAccountId: calendarAccounts.unipileAccountId,
+          caldavUrl: calendarAccounts.caldavUrl,
+          caldavUsername: calendarAccounts.caldavUsername,
+          caldavPassword: calendarAccounts.caldavPassword,
         })
         .from(calendarAccounts)
         .where(and(eq(calendarAccounts.workspaceId, ctx.workspace.id), eq(calendarAccounts.userId, targetUserId)))
         .orderBy(desc(calendarAccounts.createdAt));
       // Surface bridged-Unipile flag for UI badges; CalDAV rows have it null.
-      return rows.map((r) => ({ ...r, unipileBridged: !!r.unipileAccountId }));
+      // canBook: whether events can be made on it. The sign-in it is worked
+      // out from never leaves the server.
+      return rows.map(({ caldavUrl, caldavUsername, caldavPassword, ...r }) => ({
+        ...r,
+        unipileBridged: !!r.unipileAccountId,
+        canBook: canBookOn({ unipileAccountId: r.unipileAccountId, caldavUrl, caldavUsername, caldavPassword }),
+      }));
     }),
 
   /** Connect a CalDAV calendar account (Outlook, Apple, generic) */

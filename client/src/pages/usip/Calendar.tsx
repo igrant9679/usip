@@ -463,8 +463,12 @@ export default function CalendarPage() {
     if (selectedAccountId != null || !accounts || accounts.length === 0) return;
     const saved = loadPerUserPref<{ accountId: number; calendarByAccount?: Record<string, string> }>(user?.id, "calendar_selection");
     const remembered = saved && accounts.some((a: any) => a.id === saved.accountId) ? saved.accountId : null;
-    setSelectedAccountId(remembered ?? accounts[0].id);
+    // Of several, the first that events can be made on: the row that only
+    // shows Microsoft 365 events is often the newest, and it was picked.
+    setSelectedAccountId(remembered ?? (accounts.find((a: any) => a.canBook) ?? accounts[0]).id);
   }, [accounts, selectedAccountId, user?.id]);
+  /** The chosen calendar shows events but can't take new ones. */
+  const viewOnly = !!accounts?.some((a: any) => a.id === selectedAccountId && !a.canBook);
   // Persist the selection whenever the user (or hydration) lands on one.
   useEffect(() => {
     if (selectedAccountId == null || !user?.id) return;
@@ -589,11 +593,13 @@ export default function CalendarPage() {
               size="sm"
               className="w-full"
               onClick={() => { setEditingEvent(null); setNewEventStart(new Date()); setNewEventEnd(new Date(Date.now() + 3600_000)); setEventDialogOpen(true); }}
-              disabled={!selectedAccountId}
+              disabled={!selectedAccountId || viewOnly}
               title={
-                selectedAccountId
-                  ? "Create a new calendar event"
-                  : "Connect a calendar account first to create events"
+                viewOnly
+                  ? "This calendar only shows events. Choose another one to create events on"
+                  : selectedAccountId
+                    ? "Create a new calendar event"
+                    : "Connect a calendar account first to create events"
               }
             >
               <Plus className="size-3.5 mr-2" /> New Event
@@ -749,7 +755,7 @@ export default function CalendarPage() {
               dayMaxEvents
               weekends
               datesSet={handleDateSet}
-              dateClick={!repUserId && selectedAccountId ? handleDateClick : undefined}
+              dateClick={!repUserId && selectedAccountId && !viewOnly ? handleDateClick : undefined}
               eventClick={handleEventClick}
               height="100%"
               eventTimeFormat={{ hour: "2-digit", minute: "2-digit", meridiem: "short" }}

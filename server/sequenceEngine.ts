@@ -26,7 +26,6 @@ import {
   emailDrafts,
   enrollments,
   leads,
-  prospectLinkedinEnrichments,
   prospects,
   sequences,
   sequenceAbVariants,
@@ -53,7 +52,7 @@ import {
   HOLD_RECHECK_MS, STEP_GAP_MS, inSequenceWindow, nextSequenceWindowOpen, sequenceWindowOf, stepWaitDays, waitDueAt,
   type ResolvedSequenceWindow,
 } from "@shared/sequenceTimeline";
-import { isFirstDegree, pickLinkedInAccount, toInviteNote } from "./services/are/linkedinStep";
+import { alreadyConnected, pickLinkedInAccount, toInviteNote } from "./services/are/linkedinStep";
 import { renderMergeFields, resolveBookingUrl, scrubForSend } from "./mergeVars";
 import { extractLinkedInIdentifier } from "./services/linkedinLookup";
 import { checkLinkedInAction, recordLinkedInAction } from "./services/linkedin/activityGate";
@@ -375,46 +374,6 @@ async function linkedinMergeVars(
     senderCompany: ws?.name ?? "",
     bookingLink: senderUserId ? await resolveBookingUrl(workspaceId, senderUserId) : "",
   };
-}
-
-/**
- * Whether this person is already a 1st-degree connection of the sending
- * account, from what Velocity has on record (audit 2026-10-20, O12): a DM
- * this account sent them (LinkedIn only lets you message a connection), or
- * a profile read through this account that said 1st degree. Asked before an
- * invite, which LinkedIn refuses for a connection and counts against the
- * account all the same. No call to LinkedIn: a profile view is an action too.
- */
-async function alreadyConnected(
-  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
-  workspaceId: number,
-  unipileAccountId: string,
-  identifier: string,
-  prospectId: number | null,
-): Promise<boolean> {
-  const [messaged] = await db
-    .select({ id: unipileMessages.id })
-    .from(unipileMessages)
-    .where(and(
-      eq(unipileMessages.workspaceId, workspaceId),
-      eq(unipileMessages.unipileAccountId, unipileAccountId),
-      eq(unipileMessages.direction, "outbound"),
-      eq(unipileMessages.recipientProviderId, identifier),
-    ))
-    .limit(1);
-  if (messaged) return true;
-  const profiles = await db
-    .select({ degree: prospectLinkedinEnrichments.linkedinConnectionDegree })
-    .from(prospectLinkedinEnrichments)
-    .where(and(
-      eq(prospectLinkedinEnrichments.workspaceId, workspaceId),
-      eq(prospectLinkedinEnrichments.linkedinSourceAccountId, unipileAccountId),
-      prospectId != null
-        ? or(eq(prospectLinkedinEnrichments.prospectId, prospectId), eq(prospectLinkedinEnrichments.linkedinProfileIdentifier, identifier))
-        : eq(prospectLinkedinEnrichments.linkedinProfileIdentifier, identifier),
-    ))
-    .limit(5);
-  return profiles.some((p) => isFirstDegree(p.degree));
 }
 
 // ─── Core processor ───────────────────────────────────────────────────────────

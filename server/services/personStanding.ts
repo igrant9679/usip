@@ -15,10 +15,12 @@
  *      engines never asked, so someone archived halfway kept hearing from us.
  *   3. "They have left the company", noted on the contact when someone replies
  *      that they are the wrong person (services/referralHandler). Nothing read
- *      it, so the next sequence wrote to the same dead address.
+ *      it, so the next sequence wrote to the same dead address. Since
+ *      2026-12-25 a LinkedIn job change notes it too, on the contact, the lead
+ *      and the People row (services/addressFollow).
  */
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
-import { contacts, prospects, workspaceSettings } from "../../drizzle/schema";
+import { contacts, leads, prospects, workspaceSettings } from "../../drizzle/schema";
 import type { getDb } from "../db";
 import { normalizeSuppressionEmail } from "../unsubscribe";
 
@@ -49,6 +51,15 @@ export const ARCHIVED_PERSON = "rejected" as const;
 /** The contact was marked as having left when a reply said so. Cleared when their address changes (contacts.update). */
 export function markedDeparted(customFields: unknown): boolean {
   return (customFields as { departed?: unknown } | null | undefined)?.departed === true;
+}
+
+/**
+ * The same on a People row: its address belongs to a company they have left.
+ * Kept with the address in the ledger, so a new address drops it, and so does
+ * someone verifying this one again (prospects.verifyEmail).
+ */
+function addressLeftBehind(fieldProvenance: unknown): boolean {
+  return !!(fieldProvenance as { email?: { leftCompany?: unknown } } | null | undefined)?.email?.leftCompany;
 }
 
 const chunked = <T,>(xs: T[], n = 1000): T[][] => {
@@ -123,10 +134,15 @@ export async function setAsidePeople(
     // Two People rows can name one lead; it is set aside only when both are.
     const inUse = new Set(rows.filter((r) => r.status !== ARCHIVED_PERSON).map((r) => Number(r.leadId)));
     for (const r of rows) if (!inUse.has(Number(r.leadId))) out.leadIds.add(Number(r.leadId));
+    const own = await db.select({ id: leads.id, customFields: leads.customFields }).from(leads)
+      .where(and(eq(leads.workspaceId, workspaceId), inArray(leads.id, part)));
+    for (const l of own) if (markedDeparted(l.customFields)) out.leadIds.add(l.id);
   }
 
   for (const part of chunked(ids.prospectIds ?? [])) {
-    for (const id of await archived(part)) out.prospectIds.add(id);
+    const people = await db.select({ id: prospects.id, status: prospects.verificationStatus, fieldProvenance: prospects.fieldProvenance }).from(prospects)
+      .where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.id, part)));
+    for (const p of people) if (p.status === ARCHIVED_PERSON || addressLeftBehind(p.fieldProvenance)) out.prospectIds.add(p.id);
     // The contact made from this person was told they had left, and People
     // still holds the address they left behind.
     const rows = await db.select({ person: contacts.personProspectId, customFields: contacts.customFields, contactEmail: contacts.email, email: prospects.email })

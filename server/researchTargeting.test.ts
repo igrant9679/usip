@@ -150,7 +150,7 @@ describe("a campaign's never-target words", () => {
     const engine = read("server/areEngine.ts");
     // Discovery: dropped before they are queued, and said so.
     expect(engine).toContain("const neverTarget = await campaignNeverTarget(campaign);");
-    expect(engine).toContain("const { kept, dropped } = dropNeverTarget(unique, neverTarget);");
+    expect(engine).toContain("const { kept, dropped } = dropNeverTarget(strangers, neverTarget);");
     expect(engine).toMatch(/const scored = kept\n\s+\.filter\(/);
     expect(engine).toContain(" not queued: never-target words from the campaign's targeting. For example: ");
     // Screening: before the score, in every mode, with the reason, inside the workspace.

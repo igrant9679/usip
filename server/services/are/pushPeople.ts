@@ -19,6 +19,7 @@ import { areCampaigns, prospects, prospectQueue } from "../../../drizzle/schema"
 import { existingClaim, queueIdentityColumns, queueIdentityKeys, type QueueIdentityShape } from "./queueIdentity";
 import { describeSuppression, findSuppression } from "../suppression";
 import type { ActiveSequenceHit } from "../crossEngineEnrollment";
+import { EXISTING_BUSINESS_REASON, existingBusinessKind, loadExistingBusiness } from "./existingBusiness";
 
 export interface PushResult {
   added: Array<{ prospectId: number; queueId: number }>;
@@ -95,7 +96,16 @@ export async function pushPeopleIntoCampaign(
   workspaceId: number,
   campaignId: number,
   prospectIds: number[],
-  opts: { generateSequence?: boolean; routing?: { fit: number; reasoning: string | null } | null } = {},
+  opts: {
+    generateSequence?: boolean;
+    routing?: { fit: number; reasoning: string | null } | null;
+    /**
+     * A person picked these people for this campaign. Customers and people on
+     * an open deal then go in; from every other caller they are left out
+     * (existingBusiness.ts).
+     */
+    chosenByHand?: boolean;
+  } = {},
 ): Promise<PushResult> {
   const db = await getDb();
   const added: PushResult["added"] = [];
@@ -119,9 +129,11 @@ export async function pushPeopleIntoCampaign(
       id: prospects.id, firstName: prospects.firstName, lastName: prospects.lastName,
       email: prospects.email, linkedinUrl: prospects.linkedinUrl, phone: prospects.phone,
       title: prospects.title, company: prospects.company, companyDomain: prospects.companyDomain,
+      accountId: prospects.accountId, linkedContactId: prospects.linkedContactId,
     })
     .from(prospects)
     .where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.id, prospectIds)));
+  const business = opts.chosenByHand ? null : await loadExistingBusiness(db, workspaceId);
 
   const { queueIdentityIndexFor } = await import("./queueIdentity");
   const { activeSequencesForProspects } = await import("../crossEngineEnrollment");
@@ -137,6 +149,11 @@ export async function pushPeopleIntoCampaign(
     const verdict = classifyPushCandidate(shape, campaignId, index, inSequence.get(p.id));
     if (verdict.kind !== "ready") {
       skipped.push({ prospectId: p.id, reason: verdict.reason });
+      continue;
+    }
+    const already = business && existingBusinessKind(business, { ...p, companyName: p.company });
+    if (already) {
+      skipped.push({ prospectId: p.id, reason: EXISTING_BUSINESS_REASON[already] });
       continue;
     }
     // The ONE suppression check, at the door into a campaign (A8).

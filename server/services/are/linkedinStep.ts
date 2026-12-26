@@ -15,14 +15,16 @@
  *
  * INVITE OR MESSAGE. You cannot message someone you are not connected to, so
  * the step's meaning depends on the relationship, not on the sequence:
- *   • no invitation on record  → send the connection request
+ *   • no invitation on record  → send the connection request, or the message
+ *                                when the two are connected already
  *   • invitation still pending → wait; the step fires when they accept
  *   • invitation accepted      → send the message
  * The state comes from `unipile_invites`, which the accept webhook already
- * maintains.
+ * maintains, and from what is on file about the connection (alreadyConnected).
  */
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, or } from "drizzle-orm";
 import {
+  prospectLinkedinEnrichments,
   prospectQueue,
   unipileAccounts,
   unipileInvites,
@@ -126,6 +128,47 @@ export function isFirstDegree(degree: string | number | null | undefined): boole
 }
 
 /**
+ * Whether this person is already a 1st-degree connection of the sending
+ * account, from what Velocity has on record (audit 2026-10-20, O12): a DM
+ * this account sent them (LinkedIn only lets you message a connection), or
+ * a profile read through this account that said 1st degree. Asked before an
+ * invite, which LinkedIn refuses for a connection and counts against the
+ * account all the same. No call to LinkedIn: a profile view is an action too.
+ * Campaigns ask it as well as sequences since 2026-12-25.
+ */
+export async function alreadyConnected(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  workspaceId: number,
+  unipileAccountId: string,
+  identifier: string,
+  prospectId: number | null,
+): Promise<boolean> {
+  const [messaged] = await db
+    .select({ id: unipileMessages.id })
+    .from(unipileMessages)
+    .where(and(
+      eq(unipileMessages.workspaceId, workspaceId),
+      eq(unipileMessages.unipileAccountId, unipileAccountId),
+      eq(unipileMessages.direction, "outbound"),
+      eq(unipileMessages.recipientProviderId, identifier),
+    ))
+    .limit(1);
+  if (messaged) return true;
+  const profiles = await db
+    .select({ degree: prospectLinkedinEnrichments.linkedinConnectionDegree })
+    .from(prospectLinkedinEnrichments)
+    .where(and(
+      eq(prospectLinkedinEnrichments.workspaceId, workspaceId),
+      eq(prospectLinkedinEnrichments.linkedinSourceAccountId, unipileAccountId),
+      prospectId != null
+        ? or(eq(prospectLinkedinEnrichments.prospectId, prospectId), eq(prospectLinkedinEnrichments.linkedinProfileIdentifier, identifier))
+        : eq(prospectLinkedinEnrichments.linkedinProfileIdentifier, identifier),
+    ))
+    .limit(5);
+  return profiles.some((p) => isFirstDegree(p.degree));
+}
+
+/**
  * Send one LinkedIn step. Returns what happened; the caller owns the row
  * update, so this module never writes execution state.
  */
@@ -178,7 +221,11 @@ export async function dispatchLinkedInStep(input: {
     .orderBy(desc(unipileInvites.sentAt))
     .limit(1);
 
-  const wantsMessage = invite?.status === "accepted";
+  // Never invited from here, but connected before Velocity: LinkedIn refuses
+  // that request and counts it against the account, so the step is the message.
+  const wantsMessage = invite
+    ? invite.status === "accepted"
+    : await alreadyConnected(db, input.workspaceId, account.unipileAccountId, identifier, input.prospect.personProspectId ?? null);
   if (invite && invite.status === "pending" && invite.sentAt
       && Date.now() - new Date(invite.sentAt).getTime() > INVITE_ACCEPT_TIMEOUT_DAYS * 86_400_000) {
     return { kind: "skipped", reason: `Connection request not accepted within ${INVITE_ACCEPT_TIMEOUT_DAYS} days` };

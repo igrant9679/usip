@@ -18,19 +18,43 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "set-aside-everywhere", at: "2026-12-24T17:05:00Z",
+    id: "campaigns-skip-customers", at: "2026-12-25T21:00:00Z",
+    title: "Campaigns leave out your customers and open deals",
+    body: "Whichever source finds them, people at a customer, people at a company with a deal open, and anyone named on an open deal are no longer added to a campaign. The campaign's log says how many were left out. Someone you add by hand still goes in. LinkedIn steps now send a message, not an invitation, to someone you are already connected to.",
+    href: "/are/campaigns",
+  },
+  {
+    id: "addresses-follow-the-person", at: "2026-12-25T21:00:00Z",
+    title: "Correct an address once, and every record follows",
+    body: "A new address on a person, contact or lead now replaces the old one on their other records and in the campaigns working them. When LinkedIn shows someone has changed companies, their old work address is marked invalid, so nothing more is sent to it. And one full mailbox no longer blocks an address for good: it takes three failed emails in 90 days.",
+    href: "/v2/people",
+  },
+  {
+    id: "meetings-writable-calendar", at: "2026-12-25T21:00:00Z",
+    title: "Meetings go on a calendar that can take them",
+    body: "If you connected Microsoft 365 for files as well as a calendar, a client confirming a meeting time could get an error, because Velocity picked the connection that only shows events. It now uses the calendar it can add events to, and checks your free time there. With no such calendar, you are told before a proposal goes out.",
+    href: "/v2/meetings",
+  },
+  {
+    id: "opens-every-mailbox", at: "2026-12-25T21:00:00Z",
+    title: "\"If opened\" works from every mailbox",
+    body: "Emails from a mailbox set up with its own server details never counted as opened, so a sequence always took the No path. They are counted now, while open tracking is on. A mail scanner no longer counts as your client opening a proposal or moves its expiry date. Priority scores count only the activity of the person or company they are for.",
+    href: "/v2/sequences",
+  },
+  {
+    id: "set-aside-everywhere", at: "2026-12-25T18:23:00Z",
     title: "Sequences leave people alone once you know better",
     body: "Someone archived in People, marked as having left, or whose address is known to be invalid is not added to a sequence, and gets no more automatic email if they are already in one. An opt-out follows the person however they were added. LinkedIn invites by hand ask the stop lists too. Contacts that Elsie adds to a sequence now start at its first step instead of its second.",
     href: "/v2/sequences",
   },
   {
-    id: "sent-means-sent", at: "2026-12-24T17:05:00Z",
+    id: "sent-means-sent", at: "2026-12-25T18:23:00Z",
     title: "A proposal is Sent only once its email has gone",
     body: "If the email fails, the proposal stays a draft and you are told why, so no client is chased about something they never received. If you share the link yourself, set the status to Sent. Automatic follow-ups now wait for your send window, and one that can't be sent tells you instead of waiting unseen.",
     href: "/proposals",
   },
   {
-    id: "away-replies-not-counted", at: "2026-12-24T17:05:00Z",
+    id: "away-replies-not-counted", at: "2026-12-25T18:23:00Z",
     title: "Away replies no longer count as answers",
     body: "An out-of-office no longer counts in reply rates, step and A/B results, or a lead's score, and once the person writes themselves, the old return date won't restart their sequence. The Emails page's bounced figure now counts campaign email. New people never join an archived company, and you're told when a teammate or the website chat adds a lead that's routed to you.",
     href: "/are/campaigns",

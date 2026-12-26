@@ -104,8 +104,8 @@ afterEach(() => { vi.useRealTimers(); });
 /** What a recipient would see that depends on the path, with the address swapped out. */
 const shape = (m: any, email: string) => ({
   from: m.fromEmail, accountId: m.accountId, subject: m.subject,
-  // The unsubscribe link is signed per recipient; everything around it must match.
-  html: String(m.bodyHtml).split(email).join("<to>").replace(/\/api\/unsubscribe\/[^"]+/g, "/api/unsubscribe/<token>"),
+  // The unsubscribe link is signed per recipient, and the open image is each email's own; everything around them must match.
+  html: String(m.bodyHtml).split(email).join("<to>").replace(/\/api\/unsubscribe\/[^"]+/g, "/api/unsubscribe/<token>").replace(/\/api\/track\/open\/[0-9a-f]{32}"/g, '/api/track/open/<token>"'),
   headerKeys: Object.keys(m.headers ?? {}).sort(),
 });
 

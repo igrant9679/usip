@@ -45,11 +45,8 @@ import {
   areExecutionQueue,
   areSuppressionList,
   contacts,
-  customers,
   icpProfiles,
   leads,
-  opportunities,
-  opportunityContactRoles,
   prospectIntelligence,
   prospectQueue,
   users,
@@ -94,7 +91,7 @@ import {
   type ApolloPageState,
 } from "./services/apollo";
 import { archivedWorkspaceIds } from "./_core/workspaceArchive";
-import { stageIndexFor } from "./_core/stageSemantics";
+import { EXISTING_BUSINESS_REASON, existingBusinessKind, loadExistingBusiness, type ExistingBusiness } from "./services/are/existingBusiness";
 import { mergeOwnRequestContext, mergeRequestContext } from "./_core/requestContext";
 import { queueIdentityIndexFor, queueIdentityKeys } from "./services/are/queueIdentity";
 import { promoteApprovedProspects } from "./services/are/approvePromotion";
@@ -3022,6 +3019,18 @@ async function runDiscovery(campaign: Campaign, slots: number = Number.MAX_SAFE_
   // Research phase 4: never-target words rule people out before they are queued.
   const neverTarget = await campaignNeverTarget(campaign);
   const neverTargetDropped: { name: string; reason: string }[] = [];
+  // Customers and people on an open deal are nobody's cold prospects, whichever
+  // source finds them. Read before any source is asked: not knowing who they
+  // are is no reason to write to them, or to pay a vendor for them.
+  let business: ExistingBusiness;
+  try {
+    business = await loadExistingBusiness(db, campaign.workspaceId);
+  } catch (e) {
+    await emitLog(campaign.workspaceId, campaign.id, "discovery", "error",
+      "Discovery skipped this run: the list of customers and open deals could not be read, so nobody was looked for.", errorDetails(e));
+    return 0;
+  }
+  const businessDropped: { name: string; reason: string }[] = [];
 
   type SourceType =
     | "google_business"
@@ -3089,7 +3098,7 @@ async function runDiscovery(campaign: Campaign, slots: number = Number.MAX_SAFE_
         billed,
       })),
     internal: () =>
-      discoverViaInternalCrm(campaign, titles).then((raw) => ({
+      discoverViaInternalCrm(campaign, titles, business).then((raw) => ({
         sourceType: "internal" as const,
         query,
         raw,
@@ -3276,7 +3285,15 @@ async function runDiscovery(campaign: Campaign, slots: number = Number.MAX_SAFE_
       for (const k of keys) claimed.set(k, campaign.id);
       return true;
     });
-    const { kept, dropped } = dropNeverTarget(unique, neverTarget);
+    const strangers = unique.filter((p) => {
+      const already = existingBusinessKind(business, p);
+      if (already) businessDropped.push({
+        name: [p.firstName, p.lastName].filter(Boolean).join(" ") || String(p.companyName ?? "someone"),
+        reason: `${EXISTING_BUSINESS_REASON[already].toLowerCase()}${p.companyName ? `: ${String(p.companyName)}` : ""}`,
+      });
+      return !already;
+    });
+    const { kept, dropped } = dropNeverTarget(strangers, neverTarget);
     for (const d of dropped) {
       neverTargetDropped.push({
         name: [d.row.firstName, d.row.lastName].filter(Boolean).join(" ") || String(d.row.companyName ?? "someone"),
@@ -3357,6 +3374,13 @@ async function runDiscovery(campaign: Campaign, slots: number = Number.MAX_SAFE_
         ? `${n} found ${n === 1 ? "person is" : "people are"} outside the campaign's places and ${n === 1 ? "was" : "were"} auto-rejected — restore any from the Rejections tab. For example: ${examples}.`
         : `${n} found ${n === 1 ? "person is" : "people are"} outside the campaign's places, flagged but kept (the territory check is set to flag only). For example: ${examples}.`,
       { outsideTerritory: outsideTerritory.slice(0, 50), mode: territoryMode });
+  }
+  if (businessDropped.length > 0) {
+    const n = businessDropped.length;
+    const examples = businessDropped.slice(0, 3).map((d) => `${d.name} (${d.reason})`).join("; ");
+    await emitLog(campaign.workspaceId, campaign.id, "discovery", "info",
+      `${n} found ${n === 1 ? "person was" : "people were"} not queued: already a customer, or a deal is open with them. For example: ${examples}. Add anyone you do want by hand.`,
+      { existingBusiness: businessDropped.slice(0, 50) });
   }
   if (neverTargetDropped.length > 0) {
     const examples = neverTargetDropped.slice(0, 3).map((d) => `${d.name} (${d.reason})`).join("; ");
@@ -4026,6 +4050,7 @@ async function discoverViaQuickenrich(
 async function discoverViaInternalCrm(
   campaign: Campaign,
   titles: string[],
+  business: ExistingBusiness,
   limit = 50,
 ): Promise<Array<Record<string, unknown>>> {
   const db = await getDb();
@@ -4047,29 +4072,12 @@ async function discoverViaInternalCrm(
    * accounts — a customer record, or an opportunity on a stage that is not
    * won or lost (the workspace's own pipeline flags) — and every contact
    * named on an open deal are left out in SQL, so the page is not spent on them.
+   * The run asks the same of every source's finds since 2026-12-25; the list is
+   * the run's own (services/are/existingBusiness).
    */
-  let excludedAccounts: number[] = [];
-  let excludedContacts: number[] = [];
-  try {
-    const closed = (await stageIndexFor(db, campaign.workspaceId)).closedKeys();
-    const openDeal = and(
-      eq(opportunities.workspaceId, campaign.workspaceId),
-      closed.length > 0 ? notInArray(opportunities.stage, closed) : undefined,
-    );
-    const [custRows, dealRows, roleRows] = await Promise.all([
-      db.select({ id: customers.accountId }).from(customers).where(eq(customers.workspaceId, campaign.workspaceId)),
-      db.select({ id: opportunities.accountId }).from(opportunities).where(openDeal),
-      db.select({ id: opportunityContactRoles.contactId }).from(opportunityContactRoles)
-        .innerJoin(opportunities, eq(opportunities.id, opportunityContactRoles.opportunityId))
-        .where(and(eq(opportunityContactRoles.workspaceId, campaign.workspaceId), openDeal)),
-    ]);
-    excludedAccounts = Array.from(new Set([...custRows, ...dealRows].map((r) => Number(r.id)).filter((n) => Number.isFinite(n))));
-    excludedContacts = Array.from(new Set(roleRows.map((r) => Number(r.id)).filter((n) => Number.isFinite(n))));
-  } catch (e) {
-    // Not knowing who the customers are is not a reason to mail them: no CRM rows this run.
-    console.error(`[AreEngine] internal CRM exclusions for campaign ${campaign.id} could not be read:`, e);
-    return [];
-  }
+  const excludedAccounts = Array.from(business.accounts.keys());
+  const excludedContacts = Array.from(business.contacts);
+  const excludedDomains = Array.from(business.domains.keys());
 
   try {
     const contactRows = await db
@@ -4091,6 +4099,7 @@ async function discoverViaInternalCrm(
           or(...wanted.map((t) => like(contacts.title, `%${t}%`))),
           excludedAccounts.length > 0 ? or(isNull(contacts.accountId), notInArray(contacts.accountId, excludedAccounts)) : undefined,
           excludedContacts.length > 0 ? notInArray(contacts.id, excludedContacts) : undefined,
+          excludedDomains.length > 0 ? or(isNull(contacts.companyDomain), notInArray(contacts.companyDomain, excludedDomains)) : undefined,
           // Both discards below used to happen AFTER this LIMIT, which is how
           // this source could return its full 50 and contribute nothing —
           // every tick, forever, with thousands of usable contacts behind the

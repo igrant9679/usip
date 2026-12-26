@@ -2643,7 +2643,7 @@ export const prospectsRouter = router({
       // campaign router's auto mode, so dedupe, the cross-engine check and
       // the enrich → sequence follow-up cannot drift between the two.
       const { pushPeopleIntoCampaign } = await import("../../services/are/pushPeople");
-      const pushed = await pushPeopleIntoCampaign(ctx.workspace.id, input.campaignId, resolved.prospectIds, { generateSequence: input.generateSequence });
+      const pushed = await pushPeopleIntoCampaign(ctx.workspace.id, input.campaignId, resolved.prospectIds, { generateSequence: input.generateSequence, chosenByHand: true });
       const added = pushed.added;
       skipped.push(...pushed.skipped);
 

@@ -20,10 +20,9 @@
  * every booking while a provider is slow would take the booking page down
  * with it.
  */
-import { and, eq } from "drizzle-orm";
-import { calendarAccounts } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { createCalendarAdapter } from "../calendarAdapter";
+import { bookableCalendarFor } from "./bookableCalendar";
 
 export type BusyRange = { startAt: Date; endAt: Date };
 export type LiveBusyRead = { busy: BusyRange[]; read: "ok" | "no_calendar" | "failed" };
@@ -60,9 +59,7 @@ export async function liveCalendarBusy(
 ): Promise<LiveBusyRead> {
   const db = await getDb();
   if (!db) return { busy: [], read: "failed" };
-  const [acc] = await db.select().from(calendarAccounts)
-    .where(and(eq(calendarAccounts.workspaceId, workspaceId), eq(calendarAccounts.userId, ownerUserId)))
-    .limit(1);
+  const acc = await bookableCalendarFor(db, workspaceId, ownerUserId);
   if (!acc) return { busy: [], read: "no_calendar" };
   if (!opts.fresh) {
     const hit = cache.get(acc.id);

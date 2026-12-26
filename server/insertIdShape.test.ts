@@ -293,7 +293,7 @@ describe("each new row's id reaches the caller", () => {
     const out = await caller().contacts.sendAdHocEmail({ contactIds: [101], subject: "Hello", body: "Hi {{firstName}}" });
     expect(out).toMatchObject({ results: [expect.objectContaining({ contactId: 101, status: "sent" })] });
     const draft = newest("email_drafts");
-    expect(draft).toMatchObject({ toContactId: 101, status: "sent", trackingToken: "mid-1" });
+    expect(draft).toMatchObject({ toContactId: 101, status: "sent", trackingToken: expect.stringMatching(/^[0-9a-f]{32}$/) }); // our own open image's (openImage.test.ts)
     expect(rows("email_log").find((l) => l.messageId === "mid-1")?.draftId).toBe(draft.id);
   });
 
@@ -301,7 +301,7 @@ describe("each new row's id reaches the caller", () => {
     rows("leads").push({ id: 201, workspaceId: WS, firstName: "Bo", lastName: "Ng", email: "bo@client.example", title: null, company: "Beta", ownerUserId: REP, status: "new" });
     await caller().leads.sendAdHocEmail({ leadId: 201, subject: "Hello", body: "Hi {{firstName}}" });
     const draft = newest("email_drafts");
-    expect(draft).toMatchObject({ toLeadId: 201, status: "sent", trackingToken: "mid-1" });
+    expect(draft).toMatchObject({ toLeadId: 201, status: "sent", trackingToken: expect.stringMatching(/^[0-9a-f]{32}$/) });
     expect(rows("email_log").find((l) => l.messageId === "mid-1")?.draftId).toBe(draft.id);
   });
 
