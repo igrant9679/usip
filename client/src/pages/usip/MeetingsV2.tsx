@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
 import {
@@ -42,6 +43,7 @@ import {
   MoreHorizontal, Plus, AlertTriangle, Link2, Undo2, Building2, MailWarning, Copy, ExternalLink, UserRound,
 } from "lucide-react";
 import { CLOSED_MEETING_STATUSES, liveMeetingStatuses } from "@shared/meetingStatus";
+import { bookingHolidayNote } from "@shared/publicHolidays";
 import { meetingRefusalShort, meetingRefusalText, type InviteOverride } from "@shared/meetingInviteRefusal";
 import { invalidateMeetingReads } from "@/lib/entityCache";
 import { DebriefPanel } from "@/components/usip/DebriefPanel";
@@ -464,25 +466,28 @@ export default function MeetingsV2() {
 
           {/* Self-serve booking link — prospects book straight onto your calendar */}
           {bookingUrl && (
-            <div className="rounded-lg border bg-card px-4 py-2.5 flex items-center gap-3 shadow-sm">
+            <div className="rounded-lg border bg-card px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 shadow-sm">
               <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: `${accent}1f`, color: accent }}>
                 <Link2 className="size-4" />
               </span>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-[180px] flex-1">
                 <div className="text-sm font-medium">Your booking link</div>
                 <div className="text-xs text-muted-foreground truncate">Share it — prospects self-book an open slot straight onto your calendar.</div>
               </div>
               <code className="shrink-0 hidden md:block text-[11px] bg-muted rounded px-2 py-1 max-w-[280px] truncate">{bookingUrl}</code>
-              <Button
-                variant="outline" size="sm" className="h-7 gap-1.5 shrink-0"
-                onClick={() => { navigator.clipboard?.writeText(bookingUrl); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
-              >
-                {copied ? <><Check className="size-3.5" /> Copied</> : <><Copy className="size-3.5" /> Copy</>}
-              </Button>
-              <Button variant="ghost" size="sm" className="h-7 gap-1.5 shrink-0" onClick={() => window.open(bookingUrl, "_blank")}>
-                <ExternalLink className="size-3.5" /> Preview
-              </Button>
-              <AvailabilityDialog link={bookingLink.data} />
+              {/* Together, so a narrow screen puts them under the text instead of over it. */}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline" size="sm" className="h-7 gap-1.5 shrink-0"
+                  onClick={() => { navigator.clipboard?.writeText(bookingUrl); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+                >
+                  {copied ? <><Check className="size-3.5" /> Copied</> : <><Copy className="size-3.5" /> Copy</>}
+                </Button>
+                <Button variant="ghost" size="sm" className="h-7 gap-1.5 shrink-0" onClick={() => window.open(bookingUrl, "_blank")}>
+                  <ExternalLink className="size-3.5" /> Preview
+                </Button>
+                <AvailabilityDialog link={bookingLink.data} />
+              </div>
             </div>
           )}
 
@@ -1097,6 +1102,7 @@ function AvailabilityDialog({ link }: { link: any }) {
   const [days, setDays] = useState<number[]>(
     String(link?.workDays ?? "1,2,3,4,5").split(",").map(Number).filter((n) => Number.isInteger(n)),
   );
+  const [skipHolidays, setSkipHolidays] = useState<boolean>(link?.skipHolidays ?? true);
   const save = trpc.bookingLinks.update.useMutation({
     onSuccess: () => { toast.success("Availability updated"); utils.bookingLinks.mine.invalidate(); setOpen(false); },
     onError: (e) => toast.error(e.message),
@@ -1105,9 +1111,19 @@ function AvailabilityDialog({ link }: { link: any }) {
   const toggleDay = (n: number) =>
     setDays((prev) => (prev.includes(n) ? prev.filter((d) => d !== n) : [...prev, n]));
 
+  // Opens on what is saved: a change left by Cancel is not shown as if it were kept.
+  const show = () => {
+    setTz(link?.timezone ?? browserTz ?? "UTC");
+    setStartHour(link?.startHour ?? 9);
+    setEndHour(link?.endHour ?? 17);
+    setDays(String(link?.workDays ?? "1,2,3,4,5").split(",").map(Number).filter((n) => Number.isInteger(n)));
+    setSkipHolidays(link?.skipHolidays ?? true);
+    setOpen(true);
+  };
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant="outline" size="sm" className="h-7 gap-1.5 shrink-0" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="sm" className="h-7 gap-1.5 shrink-0" onClick={show}>
         <Clock className="size-3.5" /> Availability
       </Button>
       <DialogContent className="sm:max-w-md">
@@ -1172,6 +1188,13 @@ function AvailabilityDialog({ link }: { link: any }) {
               ))}
             </div>
           </div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="booking-skip-holidays">Block public holidays</Label>
+              <p id="booking-skip-holidays-note" className="text-xs text-muted-foreground">{bookingHolidayNote(skipHolidays, tz)}</p>
+            </div>
+            <Switch id="booking-skip-holidays" aria-describedby="booking-skip-holidays-note" checked={skipHolidays} onCheckedChange={setSkipHolidays} />
+          </div>
           {startHour >= endHour && <p className="text-xs text-rose-600">Working hours must end after they start.</p>}
           {days.length === 0 && <p className="text-xs text-rose-600">Pick at least one bookable day.</p>}
         </div>
@@ -1179,7 +1202,7 @@ function AvailabilityDialog({ link }: { link: any }) {
           <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
           <Button
             disabled={save.isPending || startHour >= endHour || days.length === 0}
-            onClick={() => save.mutate({ timezone: tz, startHour, endHour, workDays: days })}
+            onClick={() => save.mutate({ timezone: tz, startHour, endHour, workDays: days, skipHolidays })}
           >
             {save.isPending ? "Saving…" : "Save availability"}
           </Button>

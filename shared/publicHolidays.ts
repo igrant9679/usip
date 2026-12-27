@@ -68,6 +68,18 @@ export function publicHolidayOn(y: number, m: number, d: number, timezone: strin
   return null;
 }
 
+/**
+ * What the booking link's holiday switch does, in this time zone's country.
+ * Said beside the switch, because outside the United States it blocks two days
+ * and not the ones a reader there would expect.
+ */
+export function bookingHolidayNote(skip: boolean, timezone: string | null | undefined): string {
+  if (!skip) return "People can book you on a public holiday that falls on one of your bookable days.";
+  return isUsTimezone(timezone)
+    ? "Nobody can book you on a US federal holiday, or on the weekday it's observed when it falls on a weekend."
+    : "Nobody can book you on New Year's Day or Christmas Day. Velocity doesn't know other holidays in this time zone, so mark those as busy on your calendar.";
+}
+
 /** The holiday an instant falls on, as that day is read in `timezone`, or null. An unreadable time is no holiday. */
 export function publicHolidayAt(time: Date | string | number, timezone: string | null | undefined): string | null {
   const ms = new Date(time).getTime();
