@@ -38,7 +38,7 @@ import { escapeHtml } from "@shared/escapeHtml";
 import { ensureMicrosoftBridge } from "./services/microsoftBridge";
 import { handleBounceNotice } from "./services/bounceNotice";
 import { bumpCampaignCounter } from "./campaignCounters";
-import { recordDraftOpen } from "./emailTracking";
+import { recordDraftClick, recordDraftOpen } from "./emailTracking";
 
 import {
   generateHostedAuthLink,
@@ -47,8 +47,6 @@ import {
   type EmailTrackingWebhookPayload,
   type MailWebhookPayload,
 } from "./lib/unipile";
-import { sql } from "drizzle-orm";
-import { affectedRowsOf } from "./_core/claim";
 
 const attendees = (list: MailWebhookPayload["to_attendees"]) =>
   (list ?? []).filter((a) => a?.identifier).map((a) => ({ name: a.display_name ?? "", email: a.identifier }));
@@ -934,9 +932,9 @@ export function registerUnipileWebhookRoutes(app: Express) {
    *
    * Matching: at send time crm.sendAdHocEmail persists the Unipile
    * `tracking_id` returned by POST /emails into emailDrafts.trackingToken.
-   * We look the row up by that token and bump openCount or clickCount
-   * (plus the last-event timestamp) atomically via raw SQL so concurrent
-   * webhooks don't clobber each other.
+   * We look the row up by that token and hand the event to recordDraftOpen or
+   * recordDraftClick (emailTracking.ts), which count it only when a person,
+   * not a mail scanner, was behind it.
    *
    * Event-type matching is forgiving — Unipile has used "mail_opened" /
    * "mail_link_clicked" in the spec but we also accept shorter variants
@@ -988,26 +986,29 @@ export function registerUnipileWebhookRoutes(app: Express) {
             sequenceId: emailDrafts.sequenceId,
             sentAt: emailDrafts.sentAt,
             lastOpenedAt: emailDrafts.lastOpenedAt,
+            lastClickedAt: emailDrafts.lastClickedAt,
             toLeadId: emailDrafts.toLeadId,
           })
           .from(emailDrafts)
           .where(eq(emailDrafts.trackingToken, payload.tracking_id))
           .limit(1);
 
+        if (!draft) {
+          console.warn(
+            `[UnipileTrackingWebhook] ${isOpen ? "open" : "click"} with no matching emailDrafts row (tracking_id=${payload.tracking_id})`,
+          );
+          return;
+        }
+        // The rule our own pixel and links use (I4). Judged by when it
+        // happened, and by the client only when the event names one.
+        const at = Number.isNaN(eventDate.getTime()) ? new Date() : eventDate;
+        const signal = {
+          userAgent: payload.user_agent ?? null,
+          userAgentReported: !!payload.user_agent,
+          ip: payload.ip ?? null,
+        };
         if (isOpen) {
-          if (!draft) {
-            console.warn(
-              `[UnipileTrackingWebhook] open with no matching emailDrafts row (tracking_id=${payload.tracking_id})`,
-            );
-            return;
-          }
-          // The rule our own pixel uses (I4). Judged by when it happened, and
-          // by the client only when the event names one.
-          const byPerson = await recordDraftOpen(db, draft, {
-            userAgent: payload.user_agent ?? null,
-            userAgentReported: !!payload.user_agent,
-            ip: payload.ip ?? null,
-          }, Number.isNaN(eventDate.getTime()) ? new Date() : eventDate);
+          const byPerson = await recordDraftOpen(db, draft, signal, at);
           console.log(
             `[UnipileTrackingWebhook] open tracking_id=${payload.tracking_id} → ${byPerson ? "opened by a person" : "an automatic fetch, not an open"}${payload.ip ? ` ip=${payload.ip}` : ""}`,
           );
@@ -1015,24 +1016,11 @@ export function registerUnipileWebhookRoutes(app: Express) {
             await bumpCampaignCounter(draft.workspaceId, draft.sequenceId, "totalOpened");
           }
         } else {
-          // Atomic increment + last-event timestamp via raw SQL. Drizzle's
-          // typed update builder doesn't accept column arithmetic cleanly,
-          // and we want this to be race-safe against concurrent clicks.
-          const [result] = await db.execute(
-            sql`UPDATE \`email_drafts\`
-                SET \`clickCount\` = \`clickCount\` + 1,
-                    \`lastClickedAt\` = ${eventDate}
-                WHERE \`trackingToken\` = ${payload.tracking_id}`,
-          );
-          const affected = affectedRowsOf(result);
+          const byPerson = await recordDraftClick(db, draft, { ...signal, url: payload.url ?? null }, at);
           console.log(
-            `[UnipileTrackingWebhook] click tracking_id=${payload.tracking_id} url=${payload.url ?? "?"} → updated ${affected} draft(s)`,
+            `[UnipileTrackingWebhook] click tracking_id=${payload.tracking_id} url=${payload.url ?? "?"} → ${byPerson ? "clicked by a person" : "an automatic visit, not a click"}`,
           );
-          if (affected === 0) {
-            console.warn(
-              `[UnipileTrackingWebhook] click with no matching emailDrafts row (tracking_id=${payload.tracking_id})`,
-            );
-          } else if (draft?.sequenceId) {
+          if (byPerson && draft.sequenceId) {
             await bumpCampaignCounter(draft.workspaceId, draft.sequenceId, "totalClicked");
           }
         }

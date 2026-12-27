@@ -157,28 +157,7 @@ describe("results say how many in all, with totals, and page (F45)", () => {
     // Replace the dates: Mon 2 Nov morning, Tue 3 Nov 22:30 NY (Wed in UTC), Sun 1 Nov, and Mon 9 Nov.
     const at = [Date.UTC(2026, 10, 2, 15), Date.UTC(2026, 10, 4, 3, 30), Date.UTC(2026, 10, 1, 16), Date.UTC(2026, 10, 9, 15)];
     rows("opportunities").forEach((d: any, i: number) => { if (d.workspaceId === WS) d.createdAt = new Date(at[i]!); });
-    // The SQL slot grouping (floor(unix_timestamp(col) / slot)) is MySQL's; the
-    // fake can't group by an expression, so it answers that one query from the
-    // same rows the way MySQL would, and the rest of the path runs for real.
-    const real = h.db.select;
-    let slotQueries = 0;
-    h.db.select = (proj?: Record<string, unknown>) => {
-      if (!proj || !("slot" in proj)) return real(proj);
-      slotQueries++;
-      const b: any = { from: () => b, where: () => b, groupBy: () => b,
-        then: (res: (v: unknown) => void) => {
-          const by = new Map<number, { n: number; s: number; c: number }>();
-          for (const d of rows("opportunities").filter((x: any) => x.workspaceId === WS)) {
-            const slot = Math.floor(new Date(d.createdAt).getTime() / 1000 / 3600);
-            const cur = by.get(slot) ?? { n: 0, s: 0, c: 0 };
-            by.set(slot, { n: cur.n + 1, s: cur.s + Number(d.value), c: cur.c + 1 });
-          }
-          res(Array.from(by, ([slot, v]) => ({ slot, n: v.n, s: v.s, c: v.c })));
-        } };
-      return b;
-    };
     const r = await run({ object: "deals", columns: ["createdAt"], filters: [], groupBy: "createdAt", groupBucket: "week", aggregate: "sum_value", aggregateField: "value", limit: 200 });
-    expect(slotQueries).toBe(1);
     expect(r).toMatchObject({ grouped: true, bucket: "week", total: 3 });
     // Week of 26 Oct holds Sunday 1 Nov; week of 2 Nov holds Mon and the Tuesday-evening deal.
     expect(r.rows).toEqual([
@@ -188,7 +167,7 @@ describe("results say how many in all, with totals, and page (F45)", () => {
     ]);
     expect(r.totals).toEqual({ agg: 75, n: 4 });
     const src = read("server/routers/reports.ts");
-    expect(src).toContain("const slotExpr = sql<number>`floor(unix_timestamp(${g.col}) / ${slotSec})`;");
+    expect(src).toContain("const slotExpr = sql<number>`floor(unix_timestamp(${readOf(g)}) / ${slotSec})`;");
     expect(src).toContain("spec.groupBucket, tz, slotSec, !!g.calendar,");
   });
 

@@ -129,9 +129,9 @@ describe("both open paths classify before they count", () => {
   it("the draft path counts machines separately and returns early", () => {
     // One recorder for our pixel and a connected mailbox's (2026-12-24).
     const at = tracking.indexOf("export async function recordDraftOpen(");
-    const route = tracking.slice(at, tracking.indexOf("export function registerEmailTrackingRoutes(", at));
+    const route = tracking.slice(at, tracking.indexOf("export async function recordDraftClick(", at));
     expect(tracking.slice(tracking.indexOf('app.get("/api/track/open/:token"'))).toContain("await recordDraftOpen(db, draft, signal);");
-    expect(readFileSync("server/unipileWebhook.ts", "utf8")).toContain("await recordDraftOpen(db, draft, {");
+    expect(readFileSync("server/unipileWebhook.ts", "utf8")).toContain("await recordDraftOpen(db, draft, signal, at);");
     expect(route).toContain("classifyOpen(");
     expect(route).toContain("machineOpenCount");
     // openCount must not be reached by a machine fetch.
@@ -152,9 +152,9 @@ describe("both open paths classify before they count", () => {
 
   it("records the raw event either way, with the verdict beside it", () => {
     // The classification has to be auditable against real user agents, or the
-    // rule can never be corrected from data.
-    expect((tracking.match(/isMachine: verdict\.machine/g) ?? []).length).toBe(2);
-    expect((tracking.match(/machineReason: verdict\.reason/g) ?? []).length).toBe(2);
+    // rule can never be corrected from data. A draft's open, its click, and a campaign's open.
+    expect((tracking.match(/isMachine: verdict\.machine/g) ?? []).length).toBe(3);
+    expect((tracking.match(/machineReason: verdict\.reason/g) ?? []).length).toBe(3);
   });
 
   it("gives ARE opens an event row at all", () => {

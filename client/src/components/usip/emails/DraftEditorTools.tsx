@@ -27,6 +27,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RichTextEditor } from "@/components/usip/RichTextEditor";
 import { ConfirmFactList } from "@/components/usip/Common";
+import { OPEN_MACHINE_REASONS } from "@shared/openTracking";
 import { AI_PIPELINE_CALLS_PER_CONTACT } from "@shared/spendPreview";
 import {
   AlertTriangle, BarChart2, CheckCircle, ChevronDown, ChevronRight, Eye, ExternalLink,
@@ -161,6 +162,9 @@ export function TrackingStatsPanel({ draftId, status }: { draftId: number; statu
                         <MousePointer className="h-3 w-3 text-violet-500 shrink-0" />
                       )}
                       <span className="capitalize text-muted-foreground">{ev.type}</span>
+                      {ev.isMachine && (
+                        <span className="shrink-0 text-muted-foreground" title={OPEN_MACHINE_REASONS[ev.machineReason ?? ""]}>automatic, not counted</span>
+                      )}
                       {ev.url && (
                         <span className="truncate text-muted-foreground max-w-[200px]" title={ev.url}>{ev.url}</span>
                       )}

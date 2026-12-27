@@ -23,7 +23,9 @@
  * opens — the opposite error, and a bigger one.
  *
  * Used by both open paths (email_drafts and are_execution_queue) so the two
- * cannot drift into disagreeing about what an open is.
+ * cannot drift into disagreeing about what an open is. Clicks on tracked links
+ * go through it too (2026-12-26): the same scanners follow links, seconds after
+ * the send, and the same rules tell them from a reader.
  */
 
 /** A hit is a machine fetch until proven otherwise by these signals. */
@@ -164,10 +166,10 @@ export function classifyOpen(signal: OpenSignal): OpenVerdict {
 
 /** Human-readable label for a stored reason slug. */
 export const OPEN_MACHINE_REASONS: Record<string, string> = {
-  head_probe: "A scanner probed the pixel without loading it",
-  no_user_agent: "Fetched with no user agent — not a mail client",
-  known_scanner: "Fetched by a mail-security scanner or link previewer",
-  bot_user_agent: "Fetched by an automated client",
-  duplicate_fetch: "Repeat fetch of the same message within two seconds",
-  prefetch_window: "Fetched within 15s of sending — image prefetch, not a read",
+  head_probe: "A scanner checked the address without loading it",
+  no_user_agent: "The visitor did not say what program it was, as a mail app or browser does",
+  known_scanner: "A mail-security scanner or link previewer",
+  bot_user_agent: "An automated program",
+  duplicate_fetch: "A repeat within two seconds",
+  prefetch_window: "Within 15 seconds of sending: a mail app or scanner, not a reader",
 };

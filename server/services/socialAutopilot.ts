@@ -38,6 +38,7 @@ import {
 } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { checkLinkedInAction, recordLinkedInAction } from "./linkedin/activityGate";
+import { invitesFrom } from "./are/linkedinStep";
 import { invokeLLM } from "../_core/llm";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "./humanCopy";
 import { listUserPosts, reactToPost, sendLinkedInInvitation, sendMessage } from "../lib/unipile";
@@ -181,6 +182,10 @@ export async function handleNewRelation(payload: NewRelationPayload): Promise<st
   // hourly invites store the invite under the profile SLUG, and this event's
   // user_provider_id is the member URN, so matching the URN alone never found
   // them. The step waiting on the accept then sat until its 21-day timeout.
+  //
+  // This account's invitations only (2026-12-26): a colleague's to the same
+  // person was marked accepted too, so their campaign's next step took them
+  // for connected.
   const inviteKeys = publicId && publicId !== providerId ? [providerId, publicId] : [providerId];
   try {
     await db.update(unipileInvites)
@@ -188,6 +193,7 @@ export async function handleNewRelation(payload: NewRelationPayload): Promise<st
       .where(and(
         eq(unipileInvites.workspaceId, workspaceId),
         inArray(unipileInvites.recipientProviderId, inviteKeys),
+        invitesFrom(db, { unipileAccountId: accountId, userId: ownerUserId }),
         ne(unipileInvites.status, "accepted"),
       ));
   } catch (err) {

@@ -8,7 +8,8 @@
  *                   open (openCount; opens that look like mail scanners and
  *                   image prefetchers go to machineOpenCount, see
  *                   emailTracking.ts, and do not count)
- *   clicked         the same email has a click
+ *   clicked         the same email has a person's click (a scanner's visit to
+ *                   a link is kept as an event, and does not count)
  *   booked_meeting  a meeting with them, booked or held since they enrolled
  *                   (matched by the person's record or their email address)
  *

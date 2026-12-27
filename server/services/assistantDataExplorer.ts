@@ -30,6 +30,7 @@ import {
   sequences, tasks,
 } from "../../drizzle/schema";
 import { genuineReplyScope } from "./replyScope";
+import { DEAL_LAST_ACTIVITY, dealTouches, onDeal } from "./dealLastActivity";
 
 /* ─── The registry: what the assistant may query ─────────────────────────── */
 
@@ -39,6 +40,11 @@ export interface ExplorerEntity {
   workspaceCol: AnyMySqlColumn;
   description: string;
   columns: ColumnMap;
+  /**
+   * What is read in place of a column that alone isn't the answer (the column
+   * still gives its type), and the summary joined for it, which adds no rows.
+   */
+  computed?: { columns: Record<string, SQL>; join: typeof dealTouches; on: SQL };
 }
 
 const entity = (table: MySqlTable, workspaceCol: AnyMySqlColumn, description: string, columns: ColumnMap): ExplorerEntity =>
@@ -87,15 +93,15 @@ export const EXPLORER_ENTITIES: Record<string, ExplorerEntity> = {
       company: leads.company, title: leads.title, source: leads.source, status: leads.status,
       score: leads.score, grade: leads.grade, ownerUserId: leads.ownerUserId, createdAt: leads.createdAt,
     }),
-  deals: entity(opportunities, opportunities.workspaceId,
-    "Deals/opportunities. value is decimal-as-string; stage is free text per pipeline.",
+  deals: { computed: { columns: { lastActivityAt: DEAL_LAST_ACTIVITY }, join: dealTouches, on: onDeal }, ...entity(opportunities, opportunities.workspaceId,
+    "Deals/opportunities. value is decimal-as-string; stage is free text per pipeline. lastActivityAt is the newest call, meeting, note, email or client reply on the deal.",
     {
       id: opportunities.id, name: opportunities.name, stage: opportunities.stage,
       value: opportunities.value, winProb: opportunities.winProb, closeDate: opportunities.closeDate,
       accountId: opportunities.accountId, ownerUserId: opportunities.ownerUserId,
       daysInStage: opportunities.daysInStage, lastActivityAt: opportunities.lastActivityAt,
       createdAt: opportunities.createdAt,
-    }),
+    }) },
   tasks: entity(tasks, tasks.workspaceId,
     "Tasks. relatedType/relatedId point at the person/deal a task is about.",
     {
@@ -328,6 +334,12 @@ function resolveColumn(def: ExplorerEntity, entityName: string, key: string): An
   return col;
 }
 
+/** The column as a query reads it: what is computed for it, or the column itself. */
+function readColumn(def: ExplorerEntity, entityName: string, key: string): AnyMySqlColumn {
+  const col = resolveColumn(def, entityName, key);
+  return (def.computed?.columns[key] as unknown as AnyMySqlColumn | undefined) ?? col;
+}
+
 /** Coerce a filter value to the column's runtime type (dates arrive as ISO strings). */
 function coerceValue(col: AnyMySqlColumn, value: unknown): unknown {
   if (col.dataType === "date" && typeof value === "string") {
@@ -342,23 +354,26 @@ function coerceValue(col: AnyMySqlColumn, value: unknown): unknown {
 }
 
 function buildFilter(def: ExplorerEntity, entityName: string, f: NonNullable<ExplorerSpec["filters"]>[number]): SQL {
-  const col = resolveColumn(def, entityName, f.column);
+  const type = resolveColumn(def, entityName, f.column);
+  const col = readColumn(def, entityName, f.column);
+  // A computed value has no column to say how a date is sent, so it is told.
+  const val = (v: unknown) => (col === type ? coerceValue(type, v) : sql.param(coerceValue(type, v), type)) as never;
   const needsValue = f.op !== "is_null" && f.op !== "not_null";
   if (needsValue && f.value === undefined) throw new Error(`Filter on "${f.column}" (${f.op}) needs a value`);
   switch (f.op) {
-    case "eq": return eq(col, coerceValue(col, f.value) as never);
-    case "neq": return ne(col, coerceValue(col, f.value) as never);
-    case "gt": return gt(col, coerceValue(col, f.value) as never);
-    case "gte": return gte(col, coerceValue(col, f.value) as never);
-    case "lt": return lt(col, coerceValue(col, f.value) as never);
-    case "lte": return lte(col, coerceValue(col, f.value) as never);
+    case "eq": return eq(col, val(f.value));
+    case "neq": return ne(col, val(f.value));
+    case "gt": return gt(col, val(f.value));
+    case "gte": return gte(col, val(f.value));
+    case "lt": return lt(col, val(f.value));
+    case "lte": return lte(col, val(f.value));
     case "in": {
       if (!Array.isArray(f.value)) throw new Error(`"in" filter on "${f.column}" needs an array value`);
-      return inArray(col, f.value.map((v) => coerceValue(col, v)) as never[]);
+      return inArray(col, f.value.map(val));
     }
     case "contains":
     case "starts_with": {
-      if (col.dataType !== "string") throw new Error(`"${f.op}" only works on text columns; "${f.column}" is ${col.dataType}`);
+      if (type.dataType !== "string") throw new Error(`"${f.op}" only works on text columns; "${f.column}" is ${type.dataType}`);
       const v = escapeLike(String(f.value));
       return like(col, f.op === "contains" ? `%${v}%` : `${v}%`);
     }
@@ -376,6 +391,8 @@ export interface CompiledExplorerQuery {
   orderBy: SQL[];
   limit: number;
   isAggregate: boolean;
+  /** A computed column is asked for, so its summary must be joined. */
+  needsComputed: boolean;
 }
 
 export function compileExplorerQuery(workspaceId: number, rawSpec: unknown): CompiledExplorerQuery {
@@ -394,7 +411,7 @@ export function compileExplorerQuery(workspaceId: number, rawSpec: unknown): Com
 
   if (isAggregate) {
     for (const key of spec.groupBy ?? []) {
-      const col = resolveColumn(def, spec.entity, key);
+      const col = readColumn(def, spec.entity, key);
       fields[key] = col; groupCols.push(col); sortable.set(key, col);
     }
     const aggs = spec.aggregate?.length ? spec.aggregate : [{ fn: "count" as const, column: undefined, as: undefined }];
@@ -404,7 +421,7 @@ export function compileExplorerQuery(workspaceId: number, rawSpec: unknown): Com
       let expr: SQL;
       if (a.fn === "count") {
         expr = a.column
-          ? sql`count(${resolveColumn(def, spec.entity, a.column)})`.mapWith(Number)
+          ? sql`count(${readColumn(def, spec.entity, a.column)})`.mapWith(Number)
           : sql`count(*)`.mapWith(Number);
       } else {
         if (!a.column) throw new Error(`${a.fn} needs a column`);
@@ -412,7 +429,7 @@ export function compileExplorerQuery(workspaceId: number, rawSpec: unknown): Com
         if (col.dataType !== "number" && col.dataType !== "date" && col.dataType !== "string") {
           throw new Error(`${a.fn} does not work on "${a.column}" (${col.dataType})`);
         }
-        expr = sql`${sql.raw(a.fn)}(${col})`;
+        expr = sql`${sql.raw(a.fn)}(${readColumn(def, spec.entity, a.column)})`;
         if (a.fn === "sum" || a.fn === "avg") expr = expr.mapWith(Number);
       }
       fields[alias] = expr; sortable.set(alias, expr);
@@ -420,11 +437,11 @@ export function compileExplorerQuery(workspaceId: number, rawSpec: unknown): Com
   } else {
     const keys = spec.select ?? Object.keys(def.columns);
     for (const key of keys) {
-      fields[key] = resolveColumn(def, spec.entity, key);
+      fields[key] = readColumn(def, spec.entity, key);
       sortable.set(key, fields[key] as AnyMySqlColumn);
     }
     // Sorting by a column you did not select is legitimate.
-    for (const key of Object.keys(def.columns)) if (!sortable.has(key)) sortable.set(key, def.columns[key]);
+    for (const key of Object.keys(def.columns)) if (!sortable.has(key)) sortable.set(key, readColumn(def, spec.entity, key));
   }
 
   const orderBy = (spec.sort ?? []).map((s) => {
@@ -433,7 +450,12 @@ export function compileExplorerQuery(workspaceId: number, rawSpec: unknown): Com
     return s.direction === "asc" ? asc(target as never) : desc(target as never);
   });
 
-  return { def, where, fields, groupCols, orderBy, limit: spec.limit, isAggregate };
+  const named = [
+    ...(isAggregate ? [] : spec.select ?? Object.keys(def.columns)), ...(spec.groupBy ?? []), ...(spec.aggregate ?? []).map((a) => a.column),
+    ...(spec.filters ?? []).map((f) => f.column), ...(spec.sort ?? []).map((s) => s.by),
+  ];
+  const needsComputed = named.some((k) => !!k && !!def.computed?.columns[k]);
+  return { def, where, fields, groupCols, orderBy, limit: spec.limit, isAggregate, needsComputed };
 }
 
 /* ─── Execution ──────────────────────────────────────────────────────────── */
@@ -453,7 +475,12 @@ export async function runExplorerQuery(
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
 
-  let query = db.select(q.fields as never).from(q.def.table as never).where(q.where).$dynamic();
+  const joined = q.needsComputed ? q.def.computed : undefined;
+  const from = (sel: Record<string, unknown>) => {
+    const base = db.select(sel as never).from(q.def.table as never).$dynamic();
+    return joined ? base.leftJoin(joined.join(db, workspaceId), joined.on) as unknown as typeof base : base;
+  };
+  let query = from(q.fields).where(q.where);
   if (q.groupCols.length) query = query.groupBy(...q.groupCols);
   if (q.orderBy.length) query = query.orderBy(...q.orderBy);
   const rows = (await query.limit(q.limit)) as Record<string, unknown>[];
@@ -464,7 +491,7 @@ export async function runExplorerQuery(
   // For plain row queries, also report how many rows match beyond the limit —
   // "25 rows" must never be mistaken for "25 total".
   if (!q.isAggregate) {
-    const [{ n }] = (await db.select({ n: sql`count(*)`.mapWith(Number) }).from(q.def.table as never).where(q.where)) as Array<{ n: number }>;
+    const [{ n }] = (await from({ n: sql`count(*)`.mapWith(Number) }).where(q.where)) as Array<{ n: number }>;
     out.total = n;
   }
   return out;

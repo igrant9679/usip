@@ -482,7 +482,8 @@ export const smtpConfigRouter = router({
       const events = await db
         .select({ type: emailTrackingEvents.type, createdAt: emailTrackingEvents.createdAt })
         .from(emailTrackingEvents)
-        .where(and(eq(emailTrackingEvents.workspaceId, ctx.workspace.id), gte(emailTrackingEvents.createdAt, since)));
+        // People only: a scanner's fetch or visit is kept as an event, and is not an open or a click.
+        .where(and(eq(emailTrackingEvents.workspaceId, ctx.workspace.id), eq(emailTrackingEvents.isMachine, false), gte(emailTrackingEvents.createdAt, since)));
 
       // Daily bounces from emailDrafts.bouncedAt (Feature 59)
       const bouncedDrafts = await db
@@ -523,7 +524,7 @@ export const smtpConfigRouter = router({
     const recentEvents = await db
       .select({ type: emailTrackingEvents.type, createdAt: emailTrackingEvents.createdAt })
       .from(emailTrackingEvents)
-      .where(and(eq(emailTrackingEvents.workspaceId, ws), gte(emailTrackingEvents.createdAt, seriesSince(30, nowMs))));
+      .where(and(eq(emailTrackingEvents.workspaceId, ws), eq(emailTrackingEvents.isMachine, false), gte(emailTrackingEvents.createdAt, seriesSince(30, nowMs))));
     // Days with activity only, as before.
     const dailyBreakdown = trackingSeries(recentEvents, [], 30, tz, nowMs)
       .filter((p) => p.opens > 0 || p.clicks > 0)

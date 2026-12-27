@@ -15,7 +15,7 @@
  * Best-effort: one deal failing never aborts the batch.
  */
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
-import { and, eq, gte, inArray, lt, lte, max, ne, notInArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, max, notInArray, sql } from "drizzle-orm";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import { activities, opportunities, tasks, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
@@ -23,6 +23,7 @@ import { closedStageKeys } from "../_core/stageSemantics";
 import { invokeLLM, contentText } from "../_core/llm";
 import { startOfWorkspaceDay } from "./workspaceTimezone";
 import { mayFileAutoTask } from "./autoTaskCap";
+import { touchesOnDeals } from "./dealLastActivity";
 
 function daysSince(d: Date | string | null | undefined): number | null {
   if (!d) return null;
@@ -48,13 +49,7 @@ export async function lastTouched(
   const ids = deals.map((d) => d.id);
   for (let i = 0; i < ids.length; i += 1000) {
     const rows = await db.select({ id: activities.relatedId, at: max(activities.occurredAt) }).from(activities)
-      .where(and(
-        eq(activities.workspaceId, workspaceId),
-        eq(activities.relatedType, "opportunity"),
-        inArray(activities.relatedId, ids.slice(i, i + 1000)),
-        ne(activities.type, "system"),
-        lte(activities.occurredAt, new Date()),
-      ))
+      .where(and(touchesOnDeals(workspaceId), inArray(activities.relatedId, ids.slice(i, i + 1000))))
       .groupBy(activities.relatedId);
     for (const r of rows) {
       const at = r.at ? new Date(r.at) : null;

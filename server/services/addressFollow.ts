@@ -11,6 +11,10 @@
  *   carryCorrectedAddress  a person typed a new address on one record: each
  *                          linked record still holding the OLD one takes it,
  *                          with the old one's verdict and "has left" note gone
+ *   shareFoundAddress      Velocity found the person a new address itself: the
+ *                          contact made from them takes it, when it has none
+ *                          or still holds the old one, and so does the lead
+ *                          still holding the old one
  *   retireOldWorkAddress   LinkedIn shows a new employer: an address at the
  *                          old one is marked invalid and set aside, on every
  *                          record that holds it. Nothing is looked up or paid
@@ -127,8 +131,83 @@ export async function carryCorrectedAddress(
   return out;
 }
 
+/**
+ * An address Velocity found itself, now saved on the People row, reaches the
+ * person's other records (2026-12-26). It stopped at People, so a contact with
+ * no address stayed without one, and a contact whose address had been replaced
+ * as dead kept it.
+ *
+ * Found by a program, so more careful than a correction someone typed:
+ *   • a contact's own checked address gives way only to a checked one;
+ *   • "has left the company" goes only when the new address is somewhere else:
+ *     a second one at the company they left changes nothing;
+ *   • not for someone who opted out, and not an address another contact has.
+ * Campaigns take a found address by their own rule (are/emailGate).
+ *
+ * `person` is the row as it was before the save. Never throws: the address is
+ * saved on the person either way.
+ */
+export async function shareFoundAddress(
+  db: Db,
+  workspaceId: number,
+  person: { id: number; email: string | null; linkedinUrl: string | null; companyDomain: string | null; linkedContactId: number | null; linkedLeadId: number | null },
+  found: { email: string | null | undefined; status?: string | null; at?: Date | null },
+): Promise<{ contacts: number; leads: number }> {
+  const out = { contacts: 0, leads: 0 };
+  const to = found.email?.trim().slice(0, 320);
+  const from = person.email?.trim() || null;
+  if (!to || sameAddress(from, to)) return out;
+  try {
+    const status = found.status ?? null;
+    const elsewhere = !!from && domainOf(from) !== domainOf(to);
+    // Asked once, and only when a record would change.
+    let refused: boolean | null = null;
+    const optedOut = async () => (refused ??= !!(await suppressionBlockingNewEmail(workspaceId, {
+      email: from, linkedinUrl: person.linkedinUrl, companyDomain: person.companyDomain, personProspectId: person.id,
+    })));
+
+    for (const c of await linkedContacts(db, workspaceId, person)) {
+      const blank = !c.email?.trim();
+      if (!blank && !sameAddress(c.email, from)) continue;
+      if (!blank && c.emailVerificationStatus === "valid" && status !== "valid") continue;
+      if (await optedOut()) return out;
+      const [twin] = await db.select({ id: contacts.id }).from(contacts)
+        .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.email, to), ne(contacts.id, c.id))).limit(1);
+      if (twin) continue;
+      await db.update(contacts).set({
+        email: to, emailVerificationStatus: status, emailVerifiedAt: status ? found.at ?? new Date() : null, ...(elsewhere ? clearDeparted(c.customFields) : {}),
+      } as never).where(and(eq(contacts.id, c.id), eq(contacts.workspaceId, workspaceId)));
+      out.contacts++;
+    }
+
+    if (from && person.linkedLeadId) {
+      const [l] = await db.select({ id: leads.id, email: leads.email, customFields: leads.customFields }).from(leads)
+        .where(and(eq(leads.id, person.linkedLeadId), eq(leads.workspaceId, workspaceId))).limit(1);
+      if (l && sameAddress(l.email, from) && !(await optedOut())) {
+        await db.update(leads).set({ email: to, ...(elsewhere ? clearDeparted(l.customFields) : {}) } as never)
+          .where(and(eq(leads.id, l.id), eq(leads.workspaceId, workspaceId)));
+        out.leads++;
+      }
+    }
+
+    // On the person, so an address that changed by itself says why. Not on the
+    // contact or lead: a note there would read as someone being in touch.
+    const where = [out.contacts ? "contact" : "", out.leads ? "lead" : ""].filter(Boolean).join(" and ");
+    if (where) await db.insert(activities).values({
+      workspaceId, type: "system", relatedType: "prospect", relatedId: person.id, actorUserId: null, occurredAt: new Date(),
+      subject: "New email address shared",
+      body: `Velocity found ${to}${from ? `, which replaces ${from},` : ""} and put it on this person's ${where} as well.`,
+    } as never);
+  } catch (e) {
+    console.error(`[addressFollow] found address not shared for person ${person.id}:`, (e as Error)?.message ?? e);
+  }
+  return out;
+}
+
+const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1).trim().toLowerCase();
+
 const linkedContacts = (db: Db, workspaceId: number, person: { id: number; linkedContactId: number | null }) =>
-  db.select({ id: contacts.id, email: contacts.email, customFields: contacts.customFields }).from(contacts)
+  db.select({ id: contacts.id, email: contacts.email, customFields: contacts.customFields, emailVerificationStatus: contacts.emailVerificationStatus }).from(contacts)
     .where(and(eq(contacts.workspaceId, workspaceId), person.linkedContactId
       ? or(eq(contacts.personProspectId, person.id), eq(contacts.id, person.linkedContactId))
       : eq(contacts.personProspectId, person.id)));

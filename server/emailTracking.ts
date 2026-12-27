@@ -11,8 +11,10 @@
  *     machineOpenCount for a fetch
  *
  * GET /api/track/click/:token?url=...
- *   - Inserts a "click" event into email_tracking_events
- *   - Increments emailDrafts.clickCount, sets lastClickedAt
+ *   - Inserts a "click" event into email_tracking_events, classified by the
+ *     same rule: scanners follow links as well as fetching images
+ *   - Increments emailDrafts.clickCount, sets lastClickedAt, for a person's
+ *     click only
  *   - Redirects the browser to the original URL when the link carries our
  *     signature (`sig`, services/trackedLinks.ts); otherwise shows where it
  *     goes and lets the reader choose (G43)
@@ -129,6 +131,51 @@ export async function recordDraftOpen(
     .where(eq(emailDrafts.id, draft.id));
   // A person's open moves the lead's score on the next hourly re-score
   // (audit P12); a machine open returned above and does not.
+  noteLeadEngagement(draft.workspaceId, draft.toLeadId);
+  return true;
+}
+
+/**
+ * One visit to a draft's tracked link, whichever tracker saw it: ours, or a
+ * connected mailbox's. Returns whether a person clicked.
+ *
+ * Mail-security scanners follow links as well as fetching images, and every
+ * visit counted as the person clicking: it moved them down the Yes path of an
+ * "If clicked" step, and moved their lead's score (2026-12-26). The rule is
+ * the one opens go through (@shared/openTracking).
+ */
+export async function recordDraftClick(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  draft: { id: number; workspaceId: number; sentAt: Date | null; lastClickedAt: Date | null; toLeadId: number | null },
+  signal: OpenSignal & { ip?: string | null; url?: string | null },
+  at: Date = new Date(),
+): Promise<boolean> {
+  const verdict = classifyOpen({
+    ...signal,
+    msSinceSend: draft.sentAt ? at.getTime() - new Date(draft.sentAt).getTime() : null,
+    msSinceLastOpen: draft.lastClickedAt ? at.getTime() - new Date(draft.lastClickedAt).getTime() : null,
+  });
+
+  // Kept either way, with the verdict beside it, as an open is.
+  await db.insert(emailTrackingEvents).values({
+    workspaceId: draft.workspaceId,
+    draftId: draft.id,
+    type: "click",
+    url: signal.url?.slice(0, 2048) ?? null,
+    userAgent: signal.userAgent?.slice(0, 512) ?? null,
+    ip: signal.ip?.slice(0, 64) ?? null,
+    isMachine: verdict.machine,
+    machineReason: verdict.reason,
+  });
+  if (verdict.machine) return false;
+
+  await db
+    .update(emailDrafts)
+    .set({
+      clickCount: sql`${emailDrafts.clickCount} + 1`,
+      lastClickedAt: at,
+    })
+    .where(eq(emailDrafts.id, draft.id));
   noteLeadEngagement(draft.workspaceId, draft.toLeadId);
   return true;
 }
@@ -368,36 +415,30 @@ export function registerEmailTrackingRoutes(app: Express) {
 
     // Record the event asynchronously
     if (!token) return;
+    const at = new Date();
 
     try {
       const db = await getDb();
       if (!db) return;
 
       const [draft] = await db
-        .select({ id: emailDrafts.id, workspaceId: emailDrafts.workspaceId, toLeadId: emailDrafts.toLeadId })
+        .select({
+          id: emailDrafts.id, workspaceId: emailDrafts.workspaceId, toLeadId: emailDrafts.toLeadId,
+          sentAt: emailDrafts.sentAt, lastClickedAt: emailDrafts.lastClickedAt,
+        })
         .from(emailDrafts)
         .where(eq(emailDrafts.trackingToken, token))
         .limit(1);
 
       if (!draft) return;
 
-      await db.insert(emailTrackingEvents).values({
-        workspaceId: draft.workspaceId,
-        draftId: draft.id,
-        type: "click",
-        url: safeUrl.slice(0, 2048),
-        userAgent: req.headers["user-agent"]?.slice(0, 512) ?? null,
+      await recordDraftClick(db, draft, {
+        userAgent: req.headers["user-agent"] ?? null,
+        // Express answers a scanner's HEAD probe with this same route.
+        method: req.method,
         ip: req.ip || req.socket.remoteAddress || null,
-      });
-
-      await db
-        .update(emailDrafts)
-        .set({
-          clickCount: sql`${emailDrafts.clickCount} + 1`,
-          lastClickedAt: new Date(),
-        })
-        .where(eq(emailDrafts.id, draft.id));
-      noteLeadEngagement(draft.workspaceId, draft.toLeadId);
+        url: safeUrl,
+      }, at);
     } catch (e) {
       console.error("[EmailTracking] click event failed:", e);
     }

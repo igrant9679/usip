@@ -10,7 +10,10 @@
  * insert's onDuplicateKeyUpdate against the table's unique indexes, `lower(col) = ?` and `<> ?`, `DATE(col) = ?`, and
  * db.transaction(fn) — which rolls every table back if fn throws; and the few
  * JSON questions the engine asks of a written sequence, with NOT (…) around
- * them (NULL in, NULL out, as MySQL has it). Anything else
+ * them (NULL in, NULL out, as MySQL has it). A grouped select can be joined as
+ * a summary (`.as("name")`), and `(case when a is null then b when b > a then b
+ * else a end)`, the newer of two dates, reads as a value: selected, filtered, ordered
+ * or grouped by, in whole slots too (`floor(unix_timestamp(x) / ?)`). Anything else
  * throws, naming the clause, so a test never passes on SQL it did not read.
  *
  * Membership: by default the caller's role comes from `roles` and every
@@ -53,7 +56,19 @@ export function makeSqlFakeDb(opts: {
     for (const [k, col] of Object.entries(getTableColumns(table))) out[`${n}.${(col as Column).name}`] = row[k];
     return out;
   };
-  const lookup = (ctx: Row, ref: string) => {
+  const NEWER = /^\(case when (`\w+`\.`\w+`) is null then (`\w+`\.`\w+`) when \2 > \1 then \2 else \1 end\)$/i;
+  const newerOf = (v: unknown): string | null => {
+    if (!is(v, SQL)) return null;
+    const text = render(v).sql;
+    return NEWER.test(text) ? text : null;
+  };
+  const lookup = (ctx: Row, ref: string): any => {
+    // The newer of two dates (services/dealLastActivity).
+    const nw = ref.match(NEWER);
+    if (nw) {
+      const a = lookup(ctx, nw[1]), b = lookup(ctx, nw[2]);
+      return a == null || (b != null && cmp(b, a) > 0) ? b ?? null : a;
+    }
     const q = ref.match(/^`(\w+)`\.`(\w+)`$/);
     if (q) return ctx[`${q[1]}.${q[2]}`];
     const u = ref.match(/^`(\w+)`$/);
@@ -78,7 +93,8 @@ export function makeSqlFakeDb(opts: {
     const x = norm(a) as any, y = norm(b) as any;
     return x < y ? -1 : x > y ? 1 : 0;
   };
-  const REF = "(`\\w+`(?:\\.`\\w+`)?)";
+  // A column, or the newer of two dates standing where a column would.
+  const REF = "(`\\w+`(?:\\.`\\w+`)?|\\(case when [^()]+ end\\))";
   /** Split on `sep` outside any parentheses. */
   const splitTop = (s: string, sep: string): string[] => {
     const out: string[] = [];
@@ -107,7 +123,7 @@ export function makeSqlFakeDb(opts: {
     let m: RegExpMatchArray | null;
     // A parenthesised group: OR of its top-level parts, else AND of them, at
     // any depth ("(a or (b and c))"). Every part consumes its params.
-    if (wrapped(clause)) {
+    if (wrapped(clause) && !NEWER.test(clause)) {
       const inner = clause.slice(1, -1).trim();
       const ors = splitTop(inner, " or ");
       if (ors.length > 1) {
@@ -180,8 +196,9 @@ export function makeSqlFakeDb(opts: {
     if ((m = clause.match(new RegExp(`^${REF} <> \\?$`)))) return !same(lookup(ctx, m[1]), params[pi.i++]);
     if ((m = clause.match(new RegExp(`^${REF} = ${REF}$`)))) return same(lookup(ctx, m[1]), lookup(ctx, m[2]));
     if ((m = clause.match(new RegExp(`^${REF} <> ${REF}$`)))) { const x = lookup(ctx, m[1]), y = lookup(ctx, m[2]); return x != null && y != null && !same(x, y); }
-    if ((m = clause.match(new RegExp(`^${REF} < \\?$`)))) return cmp(lookup(ctx, m[1]), params[pi.i++]) < 0;
-    if ((m = clause.match(new RegExp(`^${REF} > \\?$`)))) return cmp(lookup(ctx, m[1]), params[pi.i++]) > 0;
+    // NULL is neither before nor after anything.
+    if ((m = clause.match(new RegExp(`^${REF} < \\?$`)))) { const v = lookup(ctx, m[1]); const p = params[pi.i++]; return v != null && cmp(v, p) < 0; }
+    if ((m = clause.match(new RegExp(`^${REF} > \\?$`)))) { const v = lookup(ctx, m[1]); const p = params[pi.i++]; return v != null && cmp(v, p) > 0; }
     if ((m = clause.match(new RegExp(`^${REF} <= \\?$`)))) { const v = lookup(ctx, m[1]); const p = params[pi.i++]; return v != null && cmp(v, p) <= 0; }
     if ((m = clause.match(new RegExp(`^${REF} >= \\?$`)))) { const v = lookup(ctx, m[1]); const p = params[pi.i++]; return v != null && cmp(v, p) >= 0; }
     if ((m = clause.match(new RegExp(`^${REF} is null$`, "i")))) return lookup(ctx, m[1]) == null;
@@ -190,7 +207,7 @@ export function makeSqlFakeDb(opts: {
       return (lookup(ctx, m[1]) as Row | null)?.[m[2]] !== undefined;
     }
     if ((m = clause.match(new RegExp(`^${REF} is not null$`, "i")))) return lookup(ctx, m[1]) != null;
-    if ((m = clause.match(new RegExp(`^${REF} (not )?like \\?$`)))) {
+    if ((m = clause.match(new RegExp(`^${REF} (not )?like \\?$`, "i")))) {
       const v = lookup(ctx, m[1]);
       const pat = String(params[pi.i++]).split("%").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*");
       // Case-insensitive, as LIKE is under MySQL's default (_ci) collation;
@@ -221,7 +238,7 @@ export function makeSqlFakeDb(opts: {
     const { sql, params } = render(cond);
     let s = sql.replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").trim();
     // Strip the outer AND group's parentheses only (not an OR group's).
-    if (wrapped(s) && splitTop(s.slice(1, -1).trim(), " or ").length === 1) s = s.slice(1, -1).trim();
+    if (wrapped(s) && !NEWER.test(s) && splitTop(s.slice(1, -1).trim(), " or ").length === 1) s = s.slice(1, -1).trim();
     // Split on top-level " and " only.
     const out = { clauses: splitTop(s, " and "), params };
     read.set(cond, out);
@@ -254,11 +271,13 @@ export function makeSqlFakeDb(opts: {
       }
       let ctxs = rowsOf(name).map((r) => ({ row: r, q: qualify(st.table, r) }));
       for (const join of st.joins) {
-        const other = rowsOf(getTableName(join.table));
+        const sum = join.table?.__fakeSummary as { name: string; keys: string[]; run: () => Row[] } | undefined;
+        const as = (o: Row): Row => (sum ? Object.fromEntries(sum.keys.map((k) => [`${sum.name}.${k}`, o[k]])) : qualify(join.table, o));
+        const other = sum ? sum.run() : rowsOf(getTableName(join.table));
         ctxs = ctxs.flatMap((c) => {
-          const hits = other.map((o) => ({ row: c.row, q: { ...c.q, ...qualify(join.table, o) } })).filter((x) => matches(join.on, x.q));
+          const hits = other.map((o) => ({ row: c.row, q: { ...c.q, ...as(o) } })).filter((x) => matches(join.on, x.q));
           // LEFT JOIN keeps the row, with the joined table's columns NULL.
-          return hits.length || !join.left ? hits : [{ row: c.row, q: { ...c.q, ...qualify(join.table, {}) } }];
+          return hits.length || !join.left ? hits : [{ row: c.row, q: { ...c.q, ...as({}) } }];
         });
       }
       ctxs = ctxs.filter((c) => matches(st.where, c.q));
@@ -266,7 +285,7 @@ export function makeSqlFakeDb(opts: {
         // A bare column orders ascending, as in SQL.
         const m = is(o, Column)
           ? ([, `\`${getTableName((o as any).table)}\`.\`${(o as Column).name}\``, "asc"] as const)
-          : render(o).sql.match(/^(`\w+`\.`\w+`) (asc|desc)$/);
+          : render(o).sql.match(new RegExp(`^${REF} (asc|desc)$`));
         if (!m) continue;
         ctxs.sort((a, b) => {
           const d = cmp(lookup(a.q, m[1]), lookup(b.q, m[1]));
@@ -274,6 +293,12 @@ export function makeSqlFakeDb(opts: {
         });
       }
       const pick = (q: Row, v: unknown): unknown => {
+        const newer = newerOf(v);
+        if (newer) return lookup(q, newer);
+        // The slot a date falls in, for a report's days, weeks and months.
+        const slot = is(v, SQL) ? render(v) : null;
+        const sm = slot?.sql.match(new RegExp(`^floor\\(unix_timestamp\\(${REF}\\) / \\?\\)$`));
+        if (sm) { const d = lookup(q, sm[1]); return d == null ? null : Math.floor(new Date(d).getTime() / 1000 / Number(slot!.params[0])); }
         if (is(v, Column)) return q[`${getTableName((v as any).table)}.${(v as Column).name}`];
         // A whole table as a projection value, e.g. `{ ws: workspaces, mb: workspaceMembers }`.
         if (is(v, Table)) {
@@ -296,7 +321,8 @@ export function makeSqlFakeDb(opts: {
       // column against literals (`= 'x'`, `<> 'x'`, `in ('x','y')`) counts the
       // rows it matches; anything else counts every row.
       const aggregate = (qs: Row[], v: unknown): unknown => {
-        const text = render(v as SQL).sql;
+        // `max(col).as("name")` in a summary: the name is the projection's own.
+        const text = render(is(v, SQL.Aliased) ? v.sql : v as SQL).sql;
         const c = text.match(/^sum\(case when (`\w+`\.`\w+`) (=|<>|in) (\('[^)]*'\)|'[^']*') then 1 else 0 end\)$/i);
         if (c) {
           const lits = (c[3].match(/'([^']*)'/g) ?? []).map((x) => x.slice(1, -1));
@@ -320,7 +346,7 @@ export function makeSqlFakeDb(opts: {
           return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
         }
         // MAX(col): the largest value there is, or NULL.
-        const mx = text.match(/^max\((`\w+`\.`\w+`)\)$/i);
+        const mx = text.match(new RegExp(`^max\\(${REF}\\)$`, "i"));
         if (mx) return qs.map((q) => lookup(q, mx[1])).filter((v) => v != null).reduce((a: any, b: any) => (a == null || cmp(b, a) > 0 ? b : a), null);
         const s = text.match(/sum\((`\w+`\.`\w+`)\)/i);
         return s ? qs.reduce((a, q) => a + Number(lookup(q, s[1]) ?? 0), 0) : qs.length;
@@ -335,10 +361,11 @@ export function makeSqlFakeDb(opts: {
         }
         out = Array.from(groups.values()).map((qs) => {
           const r: Row = {};
-          for (const [k, v] of Object.entries(projection ?? {})) r[k] = is(v, SQL) ? aggregate(qs, v) : pick(qs[0], v);
+          const grouped = new Set(st.group!.map((g) => (is(g, SQL) ? render(g).sql : "")));
+          for (const [k, v] of Object.entries(projection ?? {})) r[k] = (is(v, SQL) && !grouped.has(render(v).sql)) || is(v, SQL.Aliased) ? aggregate(qs, v) : pick(qs[0], v);
           return r;
         });
-      } else if (projection && Object.values(projection).some((v) => is(v, SQL) && !rowFlag(v))) {
+      } else if (projection && Object.values(projection).some((v) => is(v, SQL) && !rowFlag(v) && !newerOf(v))) {
         // An aggregate with no GROUP BY (`select({ c: count() })`): one row.
         const r: Row = {};
         for (const [k, v] of Object.entries(projection)) r[k] = is(v, SQL) ? aggregate(ctxs.map((c) => c.q), v) : pick(ctxs[0]?.q ?? {}, v);
@@ -358,6 +385,9 @@ export function makeSqlFakeDb(opts: {
     const b: any = {
       /** What an exists()/notExists() around this builder reads (see evalClause). */
       get __fakeSelect() { return { table: st.table, where: st.where }; },
+      /** This select as a joined summary; its columns are read by name (`name`.`key`). */
+      as(name: string) { return { __fakeSummary: { name, keys: Object.keys(projection ?? {}), run } }; },
+      $dynamic() { return b; },
       from(t: unknown) { st.table = t; return b; },
       innerJoin(t: unknown, on: unknown) { st.joins.push({ table: t, on }); return b; },
       leftJoin(t: unknown, on: unknown) { st.joins.push({ table: t, on, left: true }); return b; },
