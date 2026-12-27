@@ -18,9 +18,9 @@
  * Campaign email doesn't ask here: it is spread across the pool
  * (emailDelivery.choosePoolAccount).
  */
-import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { sendingAccounts, unipileAccounts } from "../../drizzle/schema";
+import { campaigns, sendingAccounts, unipileAccounts } from "../../drizzle/schema";
 import type { getDb } from "../db";
 import type { SendEmailInput } from "../emailAdapter";
 import { isMailboxResting, mailboxFaultOf } from "./mailboxHealth";
@@ -47,6 +47,31 @@ export async function ownMailbox(db: Db, workspaceId: number, userId: number | n
     .orderBy(asc(sendingAccounts.id))
     .limit(1);
   return row?.sa ?? null;
+}
+
+/**
+ * The sender chosen on the newest live or scheduled campaign that uses this
+ * sequence, or null when none does. Its emails go from that sender first
+ * (routers/sequences pickAccountForSequenceDraft).
+ */
+export async function sequenceCampaignSender(db: Db, workspaceId: number, sequenceId: number) {
+  const [camp] = await db
+    .select({
+      senderType: campaigns.senderType,
+      sendingAccountId: campaigns.sendingAccountId,
+      senderPoolId: campaigns.senderPoolId,
+    })
+    .from(campaigns)
+    .where(
+      and(
+        eq(campaigns.workspaceId, workspaceId),
+        eq(campaigns.sequenceId, sequenceId),
+        inArray(campaigns.status, ["live", "scheduled"]),
+      ),
+    )
+    .orderBy(desc(campaigns.id))
+    .limit(1);
+  return camp ?? null;
 }
 
 const rank = (a: Mailbox) => (isMailboxResting(a) ? 2 : 0) + (a.isDefault ? 0 : 1);
