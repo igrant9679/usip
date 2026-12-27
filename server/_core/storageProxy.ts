@@ -31,6 +31,7 @@ import type { Express } from "express";
 import { getDb } from "../db";
 import { ENV } from "./env";
 import { sdk } from "./sdk";
+import { couldNotCheckSession } from "./sessionCheck";
 import { workspaceDoorRefusal } from "./workspace";
 import { clientIpOf } from "./clientIp";
 
@@ -66,8 +67,9 @@ export function registerStorageProxy(app: Express) {
     let user: Awaited<ReturnType<typeof sdk.authenticateRequest>>;
     try {
       user = await sdk.authenticateRequest(req);
-    } catch {
-      res.status(401).send("Unauthorized");
+    } catch (e) {
+      if (couldNotCheckSession(e)) res.status(503).send("Try again in a moment");
+      else res.status(401).send("Unauthorized");
       return;
     }
 

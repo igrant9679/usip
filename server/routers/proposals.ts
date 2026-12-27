@@ -1234,6 +1234,8 @@ export const proposalsRouter = router({
       const [p] = await db.select({ id: proposals.id, workspaceId: proposals.workspaceId, status: proposals.status })
         .from(proposals).where(eq(proposals.shareToken, input.token)).limit(1);
       if (!p || !servedOnPortal(p.status)) return { counted: false };
+      // It may be a teammate whose session could not be checked: not a client's view.
+      if (ctx.sessionUnchecked) return { counted: false };
       if (ctx.user) {
         const [m] = await db.select({ id: workspaceMembers.id }).from(workspaceMembers)
           .where(and(eq(workspaceMembers.workspaceId, p.workspaceId), eq(workspaceMembers.userId, ctx.user.id))).limit(1);

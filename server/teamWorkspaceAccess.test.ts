@@ -652,7 +652,8 @@ describe("G35: someone with no workspace to work in is told why", () => {
     // inside the gate; the gate still wraps every authed page.
     expect(app).toContain("<WorkspaceAccessGate><PageBoundary>{children}</PageBoundary></WorkspaceAccessGate>");
     const gate = strip(read("client/src/components/usip/WorkspaceAccessGate.tsx"));
-    expect(gate).toContain("const empty = !isLoading && workspaces.length === 0;");
+    // A list that never loaded is not an empty one (2026-12-27, reconnectScreens.test.ts).
+    expect(gate).toContain("const empty = !isLoading && !unreachable && workspaces.length === 0;");
     expect(gate).toContain("if (current && !canOpenWorkspace(current)) {");
   });
 });

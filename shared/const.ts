@@ -16,3 +16,9 @@ export const MFA_REQUIRED_ERR_MSG = 'Two-factor authentication is required (1000
  * this exact string and moves the tab somewhere the person still belongs.
  */
 export const WORKSPACE_UNAVAILABLE_ERR_MSG = "This tab's workspace is no longer available to you (10004)";
+/**
+ * The database did not answer, so the server could not tell whether this
+ * session is good (2026-12-27). Not 10001: that one signs the person out. The
+ * request is refused before it does anything, and the client tries again.
+ */
+export const SESSION_CHECK_ERR_MSG = "Velocity couldn't check your sign-in just now, so nothing was done. Try again in a moment. (10005)";

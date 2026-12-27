@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "reconnects-by-itself", at: "2026-12-27T02:50:00Z",
+    title: "A brief connection problem no longer looks like signing out",
+    body: "If Velocity loses touch with its database for a few seconds, you used to be told to log in again, even though you were still signed in. Now the page says it's reconnecting and opens by itself when it's back. If you press Save at that moment, it asks you to try again.",
+    href: "/v2/home",
+  },
+  {
     id: "if-clicked-warning", at: "2026-12-27T01:30:00Z",
     title: "\"If clicked\" steps say when clicks can't be counted",
     body: "Velocity hears about clicks only from a mailbox someone signed in to, such as Outlook. In a sequence that sends from any other mailbox, an \"If clicked\" step sends everyone down No. The step now tells you so while you're building it, and also when click tracking is switched off for the workspace.",

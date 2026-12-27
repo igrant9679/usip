@@ -19,6 +19,7 @@ import { accounts } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { resolveCompanyLogo } from "../services/company/logoService";
 import { sdk } from "./sdk";
+import { couldNotCheckSession } from "./sessionCheck";
 import { workspaceDoorRefusal } from "./workspace";
 import { clientIpOf } from "./clientIp";
 
@@ -44,8 +45,8 @@ export async function serveAccountLogo(req: Request, res: Response): Promise<voi
   let user: Awaited<ReturnType<typeof sdk.authenticateRequest>>;
   try {
     user = await sdk.authenticateRequest(req);
-  } catch {
-    res.status(401).end();
+  } catch (e) {
+    res.status(couldNotCheckSession(e) ? 503 : 401).end();
     return;
   }
   const db = await getDb();

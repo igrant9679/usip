@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { WorkspaceProvider } from "@/contexts/WorkspaceContext";
+import { Reconnecting } from "@/components/usip/Reconnecting";
 import { WorkspaceAccessGate } from "@/components/usip/WorkspaceAccessGate";
 import NotFound from "@/pages/NotFound";
 import { TourEngineProvider } from "@/components/usip/TourEngine";
@@ -512,7 +513,9 @@ function LinkedInImportRedirect() {
 }
 
 function AuthGate({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, unreachable, refresh } = useAuth();
+  // Before the sign-in form: no answer is not "signed out" (2026-12-27).
+  if (unreachable) return <Reconnecting onRetry={() => void refresh()} />;
   if (loading) return <PageLoading />;
   if (!user) return <Landing />;
   // WorkspaceBrandingSync sits here, not in Shell — the settings hub renders
