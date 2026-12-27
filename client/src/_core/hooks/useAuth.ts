@@ -1,4 +1,5 @@
 import { getLoginUrl } from "@/const";
+import { neverAnswered, reconnectInterval } from "@/lib/connection";
 import { trpc } from "@/lib/trpc";
 import { TRPCClientError } from "@trpc/client";
 import { useCallback, useEffect, useMemo } from "react";
@@ -16,7 +17,10 @@ export function useAuth(options?: UseAuthOptions) {
   const meQuery = trpc.auth.me.useQuery(undefined, {
     retry: false,
     refetchOnWindowFocus: false,
+    // Until it answers once, ask again by itself.
+    refetchInterval: reconnectInterval,
   });
+  const unreachable = neverAnswered(meQuery);
 
   const logoutMutation = trpc.auth.logout.useMutation({
     onSuccess: () => {
@@ -47,8 +51,11 @@ export function useAuth(options?: UseAuthOptions) {
       loading: meQuery.isLoading || logoutMutation.isPending,
       error: meQuery.error ?? logoutMutation.error ?? null,
       isAuthenticated: Boolean(meQuery.data),
+      /** The server has not answered yet: `user` is null because nobody knows, not because they are signed out. */
+      unreachable,
     };
   }, [
+    unreachable,
     meQuery.data,
     meQuery.error,
     meQuery.isLoading,
@@ -59,7 +66,7 @@ export function useAuth(options?: UseAuthOptions) {
   useEffect(() => {
     if (!redirectOnUnauthenticated) return;
     if (meQuery.isLoading || logoutMutation.isPending) return;
-    if (state.user) return;
+    if (state.user || unreachable) return;
     if (typeof window === "undefined") return;
     if (window.location.pathname === redirectPath) return;
 
@@ -70,6 +77,7 @@ export function useAuth(options?: UseAuthOptions) {
     logoutMutation.isPending,
     meQuery.isLoading,
     state.user,
+    unreachable,
   ]);
 
   return {

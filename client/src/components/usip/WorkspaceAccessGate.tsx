@@ -17,6 +17,7 @@ import { Archive, Building2, Loader2, MailQuestion, UserX } from "lucide-react";
 import { CreateOwnWorkspace } from "@/components/usip/CreateOwnWorkspace";
 import { EmailVerificationBanner } from "@/components/usip/EmailVerificationBanner";
 import { PendingInvitations } from "@/components/usip/PendingInvitations";
+import { Reconnecting } from "@/components/usip/Reconnecting";
 
 /** "create" is "none" for someone the app will make a workspace for (owner, 2026-11-26: sign up from within the app). */
 export type AccessProblem = "deactivated" | "invite_pending" | "none" | "archived" | "create";
@@ -105,13 +106,15 @@ export function WorkspaceAccessScreen({
 }
 
 export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
-  const { workspaces, current, isLoading, switchTo } = useWorkspace();
+  const { workspaces, current, isLoading, switchTo, unreachable, retry } = useWorkspace();
   const { logout } = useAuth();
-  const empty = !isLoading && workspaces.length === 0;
+  const empty = !isLoading && !unreachable && workspaces.length === 0;
   const access = trpc.workspace.access.useQuery(undefined, { enabled: empty });
   // Whether the app will make this person a workspace of their own, and where plans are bought.
   const signUp = trpc.workspace.signUp.useQuery(undefined, { enabled: empty && access.data?.state === "none" });
 
+  // The list never loaded: an empty one would spin here for good (2026-12-27).
+  if (unreachable) return <Reconnecting onRetry={retry} />;
   if (empty) {
     const state = access.data?.state;
     if (!state || state === "member") {

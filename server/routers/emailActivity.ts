@@ -61,6 +61,7 @@ const AUTO_SEND_HELD = "Not sent automatically:%";
 import { alias } from "drizzle-orm/mysql-core";
 import { getDb } from "../db";
 import { genuineReplyScope } from "../services/replyScope";
+import { createSlots } from "../_core/slots";
 import { workspaceProcedure } from "../_core/workspace";
 import { countReplies, emailEngagement, emailsSent } from "../services/activityMetrics";
 import {
@@ -86,6 +87,16 @@ const listInput = z.object({
 type ListInput = z.infer<typeof listInput>;
 
 /**
+ * Feed reads at once, across everybody. Each one is four searches over the
+ * mail tables, run one after another. On 2026-12-27 eight arrived together and
+ * for some seconds every database read failed, sign-in checks included; the
+ * same reads one at a time took half a second each. The rest now wait their
+ * turn instead.
+ */
+export const FEED_READS_AT_ONCE = 2;
+export const feedReads = createSlots(FEED_READS_AT_ONCE, 20_000);
+
+/**
  * The sending account reached through the EXECUTION row rather than the log
  * row. Aliased because both joins hit `sending_accounts` in the same query.
  */
@@ -109,7 +120,7 @@ export const emailActivityRouter = {
   /**
    * The unified feed. One page, newest first, across all four sources.
    */
-  list: workspaceProcedure.input(listInput).query(async ({ ctx, input }): Promise<{
+  list: workspaceProcedure.input(listInput).use(({ next }) => feedReads.run(() => next())).query(async ({ ctx, input }): Promise<{
     rows: EmailFeedRow[];
     hasMore: boolean;
   }> => {
@@ -344,6 +355,18 @@ export const emailActivityRouter = {
           OR JSON_UNQUOTE(JSON_EXTRACT(${areExecutionQueue.messageContent}, '$.subject')) LIKE ${like}
           OR ${areCampaigns.name} LIKE ${like})`);
       }
+      // Which steps first, by id alone. A step's whole email is in
+      // messageContent, and selecting it here carried the text of every unsent
+      // step through the sort to show one page of them.
+      const page = await db
+        .select({ id: areExecutionQueue.id })
+        .from(areExecutionQueue)
+        .leftJoin(prospectQueue, and(eq(prospectQueue.id, areExecutionQueue.prospectQueueId), eq(prospectQueue.workspaceId, areExecutionQueue.workspaceId)))
+        .leftJoin(areCampaigns, and(eq(areCampaigns.id, areExecutionQueue.campaignId), eq(areCampaigns.workspaceId, areExecutionQueue.workspaceId)))
+        .where(and(...conds))
+        .orderBy(desc(areExecutionQueue.scheduledAt), desc(areExecutionQueue.id))
+        .limit(takePlus);
+      if (!page.length) return [];
       const rows = await db
         .select({
           id: areExecutionQueue.id,
@@ -363,10 +386,9 @@ export const emailActivityRouter = {
         .from(areExecutionQueue)
         .leftJoin(prospectQueue, and(eq(prospectQueue.id, areExecutionQueue.prospectQueueId), eq(prospectQueue.workspaceId, areExecutionQueue.workspaceId)))
         .leftJoin(areCampaigns, and(eq(areCampaigns.id, areExecutionQueue.campaignId), eq(areCampaigns.workspaceId, areExecutionQueue.workspaceId)))
-        .where(and(...conds))
-        .orderBy(desc(areExecutionQueue.scheduledAt), desc(areExecutionQueue.id))
-        .limit(takePlus);
+        .where(and(eq(areExecutionQueue.workspaceId, wsId), inArray(areExecutionQueue.id, page.map((p) => p.id))));
 
+      // mergeFeed puts them in order.
       return rows.map((r): EmailFeedRow => {
         const mc = (r.messageContent ?? null) as { subject?: string; body?: string } | null;
         return {

@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { publicUser } from "./_core/safeProjections";
 import { endCurrentSession } from "./_core/sessionRevocation";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+import { assertSessionChecked, publicProcedure, router } from "./_core/trpc";
 import { workspaceRouter } from "./routers/workspace";
 import { accountVerificationRouter } from "./routers/accountVerification";
 import { accountsRouter, contactsRouter, crmNotesRouter, crmPipelinesRouter, crmTerritoryRulesRouter, leadsRouter, opportunitiesRouter, productsRouter, territoriesRouter } from "./routers/crm";
@@ -104,7 +104,12 @@ export const appRouter = router({
   auth: router({
     // The safe fields only (audit 2026-10-20): ctx.user is the whole row,
     // passwordHash and mfaTotpSecret included. _core/safeProjections.ts.
-    me: publicProcedure.query((opts) => publicUser(opts.ctx.user)),
+    // Null means signed out, and the page shows the sign-in form for it, so
+    // "could not check" must be an error instead (2026-12-27).
+    me: publicProcedure.query((opts) => {
+      assertSessionChecked(opts.ctx);
+      return publicUser(opts.ctx.user);
+    }),
     logout: publicProcedure.mutation(async ({ ctx }) => {
       // End the token itself, not just the browser's copy of it (audit
       // 2026-10-20): clearing the cookie alone left a copied token valid for

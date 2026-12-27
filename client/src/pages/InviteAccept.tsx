@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { Reconnecting } from "@/components/usip/Reconnecting";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePageTitle } from "@/lib/usePageTitle";
@@ -35,7 +36,7 @@ const ROLE_LABELS: Record<string, string> = {
 export default function InviteAccept() {
   usePageTitle("Accept invitation");
   const [, navigate] = useLocation();
-  const { user, loading: authLoading, logout } = useAuth();
+  const { user, loading: authLoading, logout, unreachable, refresh } = useAuth();
 
   // Extract token from URL
   const params = new URLSearchParams(window.location.search);
@@ -185,6 +186,9 @@ export default function InviteAccept() {
       </div>
     );
   }
+
+  // Someone signed in already would be offered a new password (2026-12-27).
+  if (unreachable) return <Reconnecting onRetry={() => void refresh()} />;
 
   if (previewQuery.isLoading || authLoading) {
     return (

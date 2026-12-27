@@ -1,3 +1,4 @@
+import { neverAnswered, reconnectInterval } from "@/lib/connection";
 import { trpc } from "@/lib/trpc";
 import {
   WORKSPACE_UNAVAILABLE_EVENT,
@@ -22,14 +23,20 @@ type WorkspaceCtx = {
   current: WS | null;
   switchTo: (id: number) => void;
   isLoading: boolean;
+  /** The list has not loaded and the last try failed: `workspaces` is empty because nobody knows. */
+  unreachable: boolean;
+  retry: () => void;
 };
 
-const Ctx = createContext<WorkspaceCtx>({ workspaces: [], current: null, switchTo: () => {}, isLoading: true });
+const Ctx = createContext<WorkspaceCtx>({ workspaces: [], current: null, switchTo: () => {}, isLoading: true, unreachable: false, retry: () => {} });
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const utils = trpc.useUtils();
   const queryClient = useQueryClient();
-  const { data, isLoading } = trpc.workspace.list.useQuery(undefined, { staleTime: 60_000 });
+  const listQuery = trpc.workspace.list.useQuery(undefined, { staleTime: 60_000, refetchInterval: reconnectInterval });
+  const { data, isLoading, refetch } = listQuery;
+  const unreachable = neverAnswered(listQuery);
+  const retry = useCallback(() => { void refetch(); }, [refetch]);
   // Per TAB (lib/activeWorkspace.ts): switching here must not retarget the
   // requests of another open tab (audit 2026-10-20).
   const [currentId, setCurrentId] = useState<number | null>(() => {
@@ -81,8 +88,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const value = useMemo<WorkspaceCtx>(() => {
     const list = (data ?? []) as WS[];
     const current = list.find((w) => w.id === currentId) ?? chooseWorkspace(list, null) ?? list[0] ?? null;
-    return { workspaces: list, current, switchTo, isLoading };
-  }, [data, currentId, switchTo, isLoading]);
+    return { workspaces: list, current, switchTo, isLoading, unreachable, retry };
+  }, [data, currentId, switchTo, isLoading, unreachable, retry]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

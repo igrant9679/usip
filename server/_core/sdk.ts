@@ -14,6 +14,7 @@ import { nanoid } from "nanoid";
 import type { User } from "../../drizzle/schema";
 import * as db from "../db";
 import { ENV } from "./env";
+import { SessionCheckError, readForSession } from "./sessionCheck";
 import { isSessionRevoked } from "./sessionRevocation";
 
 const isNonEmptyString = (value: unknown): value is string =>
@@ -123,6 +124,11 @@ class SDKServer {
     }
   }
 
+  /**
+   * The signed-in user, or a throw. A SessionCheckError means the database did
+   * not answer, so nobody knows; every other error means this session is not
+   * good. Callers must not treat the first as signed out (sessionCheck.ts).
+   */
   async authenticateRequest(req: Request): Promise<User> {
     const cookies = this.parseCookies(req.headers.cookie);
     const sessionCookie = cookies.get(COOKIE_NAME);
@@ -132,7 +138,10 @@ class SDKServer {
       throw ForbiddenError("Invalid session cookie");
     }
 
-    const user = await db.getUserByOpenId(session.openId);
+    // With no database, getUserByOpenId finds nobody, which is not "no such user".
+    const conn = await readForSession(() => db.getDb());
+    if (!conn) throw new SessionCheckError();
+    const user = await readForSession(() => db.getUserByOpenId(session.openId));
     if (!user) {
       // No external auto-sync — sessions can only refer to users that exist.
       throw ForbiddenError("User not found");
@@ -143,11 +152,9 @@ class SDKServer {
     if (session.sessionVersion !== (user.sessionVersion ?? 0)) {
       throw ForbiddenError("Session has been signed out");
     }
-    if (session.jti) {
-      const conn = await db.getDb();
-      if (conn && (await isSessionRevoked(conn, session.jti))) {
-        throw ForbiddenError("Session has been signed out");
-      }
+    const { jti } = session;
+    if (jti && (await readForSession(() => isSessionRevoked(conn, jti)))) {
+      throw ForbiddenError("Session has been signed out");
     }
 
     return user;

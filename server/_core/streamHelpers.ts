@@ -19,7 +19,9 @@
  */
 import type { Request, Response } from "express";
 import { getDb } from "../db";
+import { SESSION_CHECK_ERR_MSG } from "@shared/const";
 import { sdk } from "./sdk";
+import { couldNotCheckSession } from "./sessionCheck";
 import { workspaceDoorRefusal } from "./workspace";
 import { clientIpOf } from "./clientIp";
 import { streamLLM } from "./llmStream";
@@ -98,8 +100,9 @@ export async function resolveStreamAuth(req: Request, res: Response): Promise<St
   let user: Awaited<ReturnType<typeof sdk.authenticateRequest>>;
   try {
     user = await sdk.authenticateRequest(req);
-  } catch {
-    res.status(401).json({ error: "Unauthorized" });
+  } catch (e) {
+    if (couldNotCheckSession(e)) res.status(503).json({ error: SESSION_CHECK_ERR_MSG });
+    else res.status(401).json({ error: "Unauthorized" });
     return null;
   }
 

@@ -228,6 +228,11 @@ export function makeSqlFakeDb(opts: {
       const v = lookup(ctx, m[1]);
       return v != null && !set.some((p) => same(p, v));
     }
+    // The email history's "no send recorded for this step" (emailActivity.list, 2026-12-27).
+    if ((m = clause.match(new RegExp(`^NOT EXISTS \\(SELECT 1 FROM \`email_log\` l WHERE l\\.\`(\\w+)\` = ${REF}\\)$`)))) {
+      const v = lookup(ctx, m[2]);
+      return v == null || !rowsOf("email_log").some((r) => same(r[m![1]], v));
+    }
     throw new Error(`fake db: unsupported clause "${clause}"`);
   };
   /** A condition's clauses, rendered once: a subquery is asked for every pair of rows. */

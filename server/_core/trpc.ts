@@ -1,4 +1,4 @@
-import { NOT_ADMIN_ERR_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
+import { NOT_ADMIN_ERR_MSG, SESSION_CHECK_ERR_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
@@ -46,8 +46,18 @@ const withRequestContext = t.middleware(async ({ ctx, next, path }) => {
 
 export const publicProcedure = t.procedure.use(withRequestContext);
 
+/**
+ * Refuse with "try again" (503) when the session could not be checked, before
+ * a missing user is read as signed out. The client retries this one and never
+ * sends anybody to the sign-in page for it.
+ */
+export function assertSessionChecked(ctx: Pick<TrpcContext, "sessionUnchecked">): void {
+  if (ctx.sessionUnchecked) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: SESSION_CHECK_ERR_MSG });
+}
+
 const requireUser = t.middleware(async opts => {
   const { ctx, next } = opts;
+  assertSessionChecked(ctx);
 
   if (!ctx.user) {
     throw new TRPCError({ code: "UNAUTHORIZED", message: UNAUTHED_ERR_MSG });
@@ -66,6 +76,7 @@ export const protectedProcedure = publicProcedure.use(requireUser);
 export const adminProcedure = publicProcedure.use(
   t.middleware(async opts => {
     const { ctx, next } = opts;
+    assertSessionChecked(ctx);
 
     if (!ctx.user || ctx.user.role !== 'admin') {
       throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
