@@ -28,7 +28,7 @@
  */
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { inSendWindow } from "./sendWindow";
-import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { activities, calendarEvents, contacts, leads, meetings, notifications, prospects, users, workspaceMembers, workspaceSettings, workspaces } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { invokeLLM, contentText } from "../_core/llm";
@@ -46,7 +46,12 @@ import { formatInZone, generateSlots, safeTimezone } from "@shared/availability"
 import { getWorkspaceTimezone } from "./workspaceTimezone";
 import { rankOf } from "../_core/workspace";
 import { activeMemberIds } from "../_core/activeMembers";
-import { liveMeetingStatuses, remindableMeetingStatuses } from "@shared/meetingStatus";
+import { DECLINED_BY_PROSPECT, DISMISSED_PROPOSAL, liveMeetingStatuses, remindableMeetingStatuses } from "@shared/meetingStatus";
+import type { InviteOverride } from "@shared/meetingInviteRefusal";
+import { publicHolidayAt } from "@shared/publicHolidays";
+import { usableEmailOrNull } from "@shared/fieldHygiene";
+import { closedToAutopilot, declinedMeetings, proposalStanding } from "./meetingStanding";
+import { BAD_PEOPLE_EMAIL_STATUSES, knownInvalidEmails } from "./personStanding";
 import { affectedRowsOf } from "../_core/claim";
 import { stopSequencesForBooking } from "../sequenceConditions";
 import { findSuppression } from "./suppression";
@@ -141,7 +146,9 @@ export function computeSlots(
     // tomorrow: the meeting is negotiated by email, not booked on the spot.
     leadMs: 24 * 60 * 60 * 1000,
     maxSlots: 200,
-  });
+    // Not on a public holiday (2026-12-26: three proposals worth sending
+    // offered nothing but New Year's Day).
+  }).filter((s) => !publicHolidayAt(s, timezone));
   // Prefer 10:00 and 14:00 in the rep's own zone, the two times the old code
   // aimed at — then fall back to anything else in the window so a busy calendar
   // still yields a proposal.
@@ -548,8 +555,12 @@ export async function regenerateMeetingProposal(workspaceId: number, meetingId: 
  * since changed. An unreadable time cannot be offered either. A row with NO
  * times is a creation failure, not staleness: left alone. Pure, so the rule
  * is tested directly.
+ *
+ * `holidays`: a coming time on a public holiday counts too. Asked only by the
+ * button a person presses. The unattended tick leaves such a proposal as it
+ * is: sending drops the holiday, and nobody asked for its other times to move.
  */
-export function proposalIsOutdated(times: unknown, timezone: string, nowMs: number): boolean {
+export function proposalIsOutdated(times: unknown, timezone: string, nowMs: number, opts: { holidays?: boolean } = {}): boolean {
   const list = Array.isArray(times) ? times.filter((t): t is string => typeof t === "string") : [];
   if (list.length === 0) return false;
   let anyFuture = false;
@@ -558,6 +569,7 @@ export function proposalIsOutdated(times: unknown, timezone: string, nowMs: numb
     if (!Number.isFinite(ms)) return true;
     if (ms > nowMs) anyFuture = true;
     if (!startsInProposalWindow(t, timezone)) return true;
+    if (opts.holidays && ms > nowMs && publicHolidayAt(t, timezone)) return true;
   }
   return !anyFuture;
 }
@@ -610,7 +622,7 @@ export async function regenerateStaleProposals(
     .orderBy(meetings.id);
   const tz = await getWorkspaceTimezone(workspaceId);
   const nowMs = Date.now();
-  const outdated = rows.filter((r) => proposalIsOutdated(r.proposedTimes, tz, nowMs));
+  const outdated = rows.filter((r) => proposalIsOutdated(r.proposedTimes, tz, nowMs, { holidays: opts?.anySource }));
   let done = 0;
   for (const r of outdated) {
     if (done >= limit) break;
@@ -680,12 +692,18 @@ export async function proposeMeetingForProspect(
 export interface SendInviteResult { sent: boolean; scheduledAt: string | null; reason?: string; offered?: string[] }
 
 /** Book a proposed meeting: send a real calendar invite if a calendar is connected, else record locally. */
-export async function sendMeetingInvite(workspaceId: number, meetingId: number, chosenTime?: string): Promise<SendInviteResult> {
+export async function sendMeetingInvite(
+  workspaceId: number,
+  meetingId: number,
+  chosenTime?: string,
+  opts: { anyway?: readonly InviteOverride[] } = {},
+): Promise<SendInviteResult> {
   const db = await getDb();
   if (!db) return { sent: false, scheduledAt: null, reason: "no_db" };
 
   const [m] = await db.select().from(meetings).where(and(eq(meetings.id, meetingId), eq(meetings.workspaceId, workspaceId)));
-  if (!m) return { sent: false, scheduledAt: null, reason: "not_found" };
+  // Dismissed in another tab: as gone from the queue as when it was deleted.
+  if (!m || (m.status === "cancelled" && m.disposition === DISMISSED_PROPOSAL)) return { sent: false, scheduledAt: null, reason: "not_found" };
   // No attendee, no invite (2026-09-24): 8 of CommunityForce's bulk-approved
   // proposals had no email, and each still booked a Teams meeting on the
   // owner's calendar with nobody invited, marked "scheduled, invite sent".
@@ -701,6 +719,10 @@ export async function sendMeetingInvite(workspaceId: number, meetingId: number, 
     or(gte(meetings.scheduledAt, new Date()), and(isNull(meetings.scheduledAt), isNotNull(meetings.proposalSentAt))),
   )).limit(1);
   if (already) return { sent: false, scheduledAt: null, reason: "already_invited" };
+  // An address marked invalid, or someone who already said no (2026-12-26).
+  const standing = (await proposalStanding(db, workspaceId, [m])).get(m.id);
+  if (standing?.addressInvalid) return { sent: false, scheduledAt: null, reason: "invalid_address" };
+  if (standing?.declinedAt && !opts.anyway?.includes("declined_before")) return { sent: false, scheduledAt: null, reason: "declined_before" };
 
   const times = Array.isArray(m.proposedTimes) ? (m.proposedTimes as string[]) : [];
 
@@ -733,21 +755,27 @@ export async function sendMeetingInvite(workspaceId: number, meetingId: number, 
   // (scheduledAt) is theirs and is not second-guessed.
   const tz = await getWorkspaceTimezone(workspaceId);
   const inWindow = (t: string) => startsInProposalWindow(t, tz);
-  const offerable = times.filter(isFuture).filter(inWindow).sort();
+  // Nor on a public holiday, unless the person sending was shown it and said
+  // so. The other offered times still go.
+  const onHoliday = (t: string) => !opts.anyway?.includes("public_holiday") && !!publicHolidayAt(t, tz);
+  const inHours = times.filter(isFuture).filter(inWindow);
+  const offerable = inHours.filter((t) => !onHoliday(t)).sort();
   const when = chosenTime
     ?? (m.scheduledAt ? new Date(m.scheduledAt).toISOString() : undefined)
     ?? offerable[0];
   if (!when) {
     // Distinguish "never had times" from "had times, all expired" from "has
-    // future times, none in the window": each needs regenerating, and a
-    // caller that cannot tell them apart cannot say anything useful.
-    const reason = times.some(isFuture) ? "outside_window" : times.length ? "all_times_expired" : "no_time";
+    // future times, none in the window" from "all on a holiday": each needs
+    // regenerating, and a caller that cannot tell them apart cannot say
+    // anything useful.
+    const reason = inHours.length ? "public_holiday" : times.some(isFuture) ? "outside_window" : times.length ? "all_times_expired" : "no_time";
     return { sent: false, scheduledAt: null, reason };
   }
   let start = new Date(when);
   if (!Number.isFinite(start.getTime())) return { sent: false, scheduledAt: null, reason: "invalid_time" };
   if (start.getTime() <= nowMs) return { sent: false, scheduledAt: null, reason: "time_in_past" };
   if (chosenTime && !m.scheduledAt && !inWindow(chosenTime)) return { sent: false, scheduledAt: null, reason: "outside_window" };
+  if (chosenTime && !m.scheduledAt && onHoliday(chosenTime)) return { sent: false, scheduledAt: null, reason: "public_holiday" };
   const durMs = (m.durationMin ?? 30) * 60000;
   let end = new Date(start.getTime() + durMs);
 
@@ -947,11 +975,7 @@ export type PickState = "open" | "confirmed" | "expired" | "closed" | "declined"
  */
 export const PICK_LINK_TTL_DAYS = 30;
 
-/** `meetings.disposition` for a proposal the prospect turned down on its page. */
-export const DECLINED_BY_PROSPECT = "declined_by_prospect";
-
-/** Days the meeting autopilot leaves someone alone after they press Decline. */
-export const DECLINE_QUIET_DAYS = 90;
+export { DECLINED_BY_PROSPECT };
 
 /** Whether a proposal's /m link is past its life. No send date means none was emailed: not expired. */
 export function pickLinkExpired(
@@ -1130,8 +1154,8 @@ export type DeclineResult =
  * attendee's answer set to declined, the owner gets a notification, and the
  * record's timeline an activity. Only an open proposal can be declined; a
  * confirmed meeting is changed by replying to its invite, as before. Nothing
- * is sent to the prospect, and the autopilot leaves them alone for
- * DECLINE_QUIET_DAYS.
+ * is sent to the prospect, and the autopilot does not propose to them again;
+ * a person still can.
  */
 export async function declineProposalPick(token: string, note?: string | null, nowMs = Date.now()): Promise<DeclineResult> {
   const m = await meetingByToken(token);
@@ -1243,6 +1267,9 @@ async function meetingCandidatePool(
 ) {
   const emailOf = (p: any) => String(p.email ?? "").trim().toLowerCase();
   if (onlyProspectIds && !onlyProspectIds.length) return { candidates: [] as any[], busy: new Set<number>(), busyEmails: new Set<string>(), emailOf };
+  // Dismissed here, or said no: left out by the query itself, so they do not
+  // use up the few dozen people it reads.
+  const closed = await closedToAutopilot(db, workspaceId);
   // Best-AVAILABLE prospects, never suppressed/rejected. We deliberately do NOT
   // hard-gate on confidenceScore >= 70: on real workspaces most prospects are
   // unscored, so that gate found nobody and the autopilot never proposed a
@@ -1258,6 +1285,10 @@ async function meetingCandidatePool(
       // be sent one, so proposing to them only fills the review queue.
       isNotNull(prospects.email),
       ne(prospects.email, ""),
+      // Nor can one whose address was checked and found to be no good.
+      or(isNull(prospects.emailStatus), notInArray(prospects.emailStatus, [...BAD_PEOPLE_EMAIL_STATUSES])),
+      closed.prospectIds.size ? notInArray(prospects.id, [...closed.prospectIds]) : undefined,
+      closed.emails.size ? notInArray(prospects.email, [...closed.emails]) : undefined,
       onlyProspectIds ? inArray(prospects.id, onlyProspectIds) : undefined,
     ))
     .orderBy(sql`${prospects.confidenceScore} DESC`, sql`${prospects.updatedAt} DESC`)
@@ -1286,22 +1317,17 @@ async function meetingCandidatePool(
       inArray(meetings.status, ACTIVE_MEETING_STATUSES),
     )) : [];
   const busyEmails = new Set<string>(liveByEmail.map((r: any) => String(r.contactEmail ?? "").trim().toLowerCase()));
-  // And anyone who pressed Decline on a proposal page lately (G70): their
-  // proposal is closed, so the checks above read them as free, and the next
-  // run would have offered times again to someone who just said no.
-  const declinedSince = new Date(Date.now() - DECLINE_QUIET_DAYS * 86_400_000);
-  const declined = await db.select({ relatedType: meetings.relatedType, relatedId: meetings.relatedId, contactEmail: meetings.contactEmail })
-    .from(meetings)
-    .where(and(
-      eq(meetings.workspaceId, workspaceId),
-      eq(meetings.disposition, DECLINED_BY_PROSPECT),
-      gte(meetings.updatedAt, declinedSince),
-    ));
-  for (const r of declined as any[]) {
-    if (r.relatedType === "prospect" && r.relatedId) busy.add(r.relatedId);
-    const e = String(r.contactEmail ?? "").trim().toLowerCase();
-    if (e) busyEmails.add(e);
-  }
+  // And anyone who declined (G70) or was dismissed: their proposal is closed,
+  // so the checks above read them as free, and the next run would have offered
+  // times again. For good since 2026-12-26: it was 90 days, and only for a
+  // Decline pressed on the proposal's own page. A calendar answer that came by
+  // email, and an address a contact's own check found bad, are asked here, for
+  // the people read.
+  closed.prospectIds.forEach((id) => busy.add(id));
+  closed.emails.forEach((e) => busyEmails.add(e));
+  (await declinedMeetings(db, workspaceId, emails)).forEach((_at, e) => busyEmails.add(e));
+  (await knownInvalidEmails(db, workspaceId, emails)).forEach((e) => busyEmails.add(e));
+  for (const p of candidates as any[]) if (!usableEmailOrNull(p.email)) busy.add(p.id);
   return { candidates, busy, busyEmails, emailOf };
 }
 

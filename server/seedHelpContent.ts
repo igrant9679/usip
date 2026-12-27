@@ -119,10 +119,16 @@ export const ARTICLES: ArticleSeed[] = [
 
 **The meeting link.** When a time is confirmed, the calendar invite carries a **Microsoft Teams** link created by the owner's Microsoft 365 calendar. To use Zoom, Google Meet or any other link instead, fill in **Meeting link (optional)** under the proposal's **Edit**. A calendar connected over CalDAV cannot create Teams meetings, so give those proposals a link.
 
-**The times it offers.** Up to three times, each starting between **9:00 AM and 4:00 PM** in the workspace time zone, on weekdays, at least a day ahead, avoiding the owner's live calendar and booked meetings, spread away from times their other proposals already offer, and never on a day that already has **3 meetings**. You can edit the times before approving. If the time zone changes after proposals were drafted, **Regenerate outdated** gives them fresh times.
+**The times it offers.** Up to three times, each starting between **9:00 AM and 4:00 PM** in the workspace time zone, on weekdays that are not a public holiday, at least a day ahead, avoiding the owner's live calendar and booked meetings, spread away from times their other proposals already offer, and never on a day that already has **3 meetings**. You can edit the times before approving. If the time zone changes after proposals were drafted, or they offer a holiday, **Regenerate outdated** gives them fresh times. The holidays are the United States federal ones when the workspace is in a United States time zone, and New Year's Day and Christmas Day anywhere else.
+
+**Who it leaves out.** The autopilot does not propose a meeting to someone whose address is marked **invalid**, who **declined** a meeting before (on the proposal's page, on the calendar, or in a calendar answer that came by email), or whose proposal you **dismissed**.
+
+**Dismissing.** Use the **X** on a card, or tick several and press **Dismiss**. Nothing is sent. Dismissed proposals are kept in the **Dismissed** tab, where **Put back** returns one to the queue; the message right after you dismiss also has **Undo**.
 
 **What is checked when it sends.** Approve & send and Autonomous go through the same checks; when one fails nothing is sent, the proposal stays in the queue, and a message says why:
-- **no email address** for the prospect (the card cannot be approved);
+- **no email address** for the prospect, or one marked **invalid** (the card cannot be approved);
+- **declined before**: the card shows the date. You can still send it with **Approve & send** and then **Send anyway**; **Approve & send all** leaves them out;
+- **public holiday**: a time on one is left out of the email. If every time is on one, regenerate, or send it anyway from the card;
 - **outside 9 AM–4 PM**: drafted under another time zone; regenerate;
 - **taken or full days**: a time now booked on the owner's calendar, or on a day that already has 3 meetings, is left out of the email; if no offered time is left, nothing is sent and regenerating gives new ones;
 - **already invited**: this person already has an upcoming meeting or times waiting for their pick, even under a duplicate record;

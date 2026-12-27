@@ -122,7 +122,8 @@ describe("the queue is regenerated", () => {
   it("the sweep selects by the outdated rule in the workspace zone", () => {
     expect(sweep.length).toBeGreaterThan(200);
     expect(sweep).toContain("const tz = await getWorkspaceTimezone(workspaceId);");
-    expect(sweep).toContain("proposalIsOutdated(r.proposedTimes, tz, nowMs)");
+    // 2026-12-26: a holiday counts for the button a person presses, not for the tick.
+    expect(sweep).toContain("proposalIsOutdated(r.proposedTimes, tz, nowMs, { holidays: opts?.anySource })");
     expect(sweep).toContain("return { regenerated: done, remaining: outdated.length - done };");
   });
 

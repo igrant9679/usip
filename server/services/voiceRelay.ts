@@ -36,6 +36,7 @@ import { formatPhone } from "@shared/phoneFormat";
 import { buildBrandContext } from "./brandContext";
 import { researchContextFor } from "./research/context";
 import { refFromRelated, researchUseFor } from "./research/recipient";
+import { INVITE_OVERRIDES } from "@shared/meetingInviteRefusal";
 import { configuredProposalOwner, openSlotsForOwner, sendMeetingInvite } from "./meetingScheduler";
 import { getWorkspaceTimezone } from "./workspaceTimezone";
 import { bookableCalendarFor } from "./bookableCalendar";
@@ -108,6 +109,7 @@ const BOOK_FAIL: Record<string, string> = {
   time_in_past: "That time has passed. Offer one of the other times.",
   already_invited: "They already have a meeting invite on the way from us. Tell them to look out for it.",
   no_attendee_email: "No email address to send the invite to. Ask for one and spell it back.",
+  invalid_address: "Email to that address does not arrive. Ask for a different one and spell it back.",
   no_calendar_connected: "The calendar is not connected, so you cannot book. Say the team will email times.",
   provider_error: "The calendar did not respond. Apologise and say the team will email the invite shortly.",
   // The confirmation email (2026-10-06: phone bookings wait for it too).
@@ -572,7 +574,8 @@ export const realDeps: SessionDeps = {
       id = Number((ins as any)[0]?.insertId ?? (ins as any)?.insertId ?? 0) || null;
     }
     if (!id) return { ok: false, meetingId: null, reason: "provider_error" };
-    const sent = await sendMeetingInvite(ctx.workspaceId, id, iso);
+    // They agreed this time on the call, so an earlier no, or a holiday, is theirs to set aside.
+    const sent = await sendMeetingInvite(ctx.workspaceId, id, iso, { anyway: INVITE_OVERRIDES });
     return { ok: sent.sent, meetingId: id, reason: sent.reason };
   },
 

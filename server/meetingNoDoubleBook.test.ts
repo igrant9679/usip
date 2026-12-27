@@ -11,6 +11,7 @@
  *     calendar, moving to the next free offered time when none was picked.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { meetingDay } from "./__fakes__/meetingDays";
 import { calendarAccounts, calendarEvents, meetings, workspaceSettings, workspaces } from "../drizzle/schema";
 
 const h = vi.hoisted(() => ({ db: null as any, listEvents: null as any, createEvent: null as any }));
@@ -72,8 +73,11 @@ describe("1. drafting spreads offers across proposals", () => {
     for (let i = 0; i < 20; i++) {
       for (const s of computeSlots([], 3, 30, NY, offered)) offered.set(s, (offered.get(s) ?? 0) + 1);
     }
-    expect(Math.max(...Array.from(offered.values()))).toBe(1);
-    expect(offered.size).toBe(60);
+    // Around Christmas and New Year there are fewer than sixty times to give out
+    // (no meeting is offered on a holiday), so some go out twice, evenly.
+    const free = computeSlots([], 200, 30, NY).length;
+    expect(Math.max(...Array.from(offered.values()))).toBe(Math.ceil(60 / free));
+    expect(offered.size).toBe(Math.min(60, free));
   });
 });
 
@@ -114,7 +118,7 @@ function makeDb() {
 }
 
 // Three offered times, a day apart, at 14:00 UTC.
-const base = Math.ceil((Date.now() + 2 * DAY) / DAY) * DAY + 14 * HOUR;
+const base = meetingDay(2, 3) + 14 * HOUR;
 const T = [0, 1, 2].map((d) => new Date(base + d * DAY).toISOString());
 const booked = (id: number, at: string): Row => ({ id, status: "scheduled", proposedTimes: [], scheduledAt: new Date(at), durationMin: 30 });
 const createdAt = () => (h.createEvent.mock.calls[0]?.[1]?.startAt as Date | undefined)?.toISOString();

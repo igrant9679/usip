@@ -6,6 +6,7 @@
  * Confirm then failed.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { meetingDay } from "./__fakes__/meetingDays";
 import type { TrpcContext } from "./_core/context";
 
 const h = vi.hoisted(() => {
@@ -48,7 +49,7 @@ const mailbox = { ...viewOnly, id: 2, label: "Mailbox", oauthScope: null, unipil
 const caldav = { ...viewOnly, id: 3, label: "Apple", oauthScope: null, caldavUrl: "https://cal.example", caldavUsername: "a", caldavPassword: "sealed-password" };
 
 /** 14:00 UTC on a weekday a few days ahead. */
-const when = (() => { let d = Math.floor(Date.now() / DAY) * DAY + 3 * DAY; while ([0, 6].includes(new Date(d).getUTCDay())) d += DAY; return new Date(d + 14 * 3_600_000); })();
+const when = new Date(meetingDay(3, 1, { weekdays: true }) + 14 * 3_600_000);
 const meeting = (over = {}) => rows("meetings").push({
   id: 9, workspaceId: WS, ownerUserId: REP, title: "Intro", status: "proposed", contactEmail: "ann@acme.example", contactName: "Ann Lee", durationMin: 30,
   proposedTimes: [when.toISOString()], scheduledAt: null, meetingUrl: null, inviteMessage: null, relatedType: null, relatedId: null, createdAt: new Date(), ...over,

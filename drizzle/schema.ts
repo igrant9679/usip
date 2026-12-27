@@ -3994,6 +3994,8 @@ export const emailReplies = mysqlTable(
     byCampaign: index("ix_er_campaign").on(t.campaignId),
     // The reply that booked a meeting (migration 0218).
     byMeeting: index("ix_er_ws_meeting").on(t.workspaceId, t.meetingId),
+    // One person's calendar answers, asked on every read of the proposals (migration 0465).
+    byFrom: index("ix_er_ws_from").on(t.workspaceId, t.fromEmail),
   }),
 );
 export type EmailReply = typeof emailReplies.$inferSelect;

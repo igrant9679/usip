@@ -50,6 +50,7 @@ import { describeScreen, screenLine } from "@shared/assistantScreen";
 import type { LookupSave } from "@shared/recordLookup";
 import { PRODUCT_KNOWLEDGE } from "../productKnowledge";
 import { affectedRowsOf } from "../_core/claim";
+import { meetingRefusalShort } from "@shared/meetingInviteRefusal";
 
 // 8 rounds: a conversational plan (look up → preview → propose) plus the
 // catalog round-trip (list_actions → run_action) fits; 5 cut the second leg.
@@ -921,7 +922,7 @@ export const assistantRouter = router({
           for (const id of args.meetingIds as number[]) {
             try {
               const r = (await caller.meetings.approveAndSend({ id, chosenTime: args.chosenTime } as never)) as { sent?: boolean; reason?: string; scheduledAt?: string | null };
-              if (r.sent) sent++; else notSent.push(`#${id} (${(r.reason ?? "not sent").replace(/_/g, " ")})`);
+              if (r.sent) sent++; else notSent.push(`#${id} (${meetingRefusalShort(r.reason)})`);
             } catch (e) {
               notSent.push(`#${id} (${tellMember("[assistant] meeting invite", e).slice(0, 80)})`);
             }

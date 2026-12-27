@@ -5815,6 +5815,14 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `prospect_queue` ADD COLUMN `addressCheckedAt` timestamp NULL",
     ],
   },
+  // "Has this person declined a meeting?" reads their calendar answers out of
+  // email_replies by sender (services/meetingStanding), on every load of the
+  // proposals. The table holds each mailbox's whole inbox, so without this it
+  // walks every message the workspace has.
+  {
+    name: "0465_email_replies_by_sender.sql",
+    statements: ["CREATE INDEX `ix_er_ws_from` ON `email_replies` (`workspaceId`, `fromEmail`)"],
+  },
 ];
 
 // ---------------------------------------------------------------------------

@@ -5,6 +5,7 @@
  * nobody had answered.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { meetingDay } from "./__fakes__/meetingDays";
 import { readFileSync } from "node:fs";
 import { calendarAccounts, calendarEvents, meetings } from "../drizzle/schema";
 import { BOOKED_MEETING_STATUSES } from "@shared/meetingStatus";
@@ -165,7 +166,7 @@ describe("syncInviteResponses", () => {
 });
 
 describe("sending an invite is not a booking", () => {
-  const future = new Date(Math.ceil((Date.now() + 3 * 86_400_000) / 86_400_000) * 86_400_000 + 14 * 3_600_000).toISOString();
+  const future = new Date(meetingDay(3) + 14 * 3_600_000).toISOString();
   const proposal = () => ({ id: 9, workspaceId: 4, ownerUserId: 5721, status: "proposed", proposedTimes: [future], scheduledAt: null, durationMin: 30, contactEmail: "ada@example.org", contactName: "Ada", title: "Intro", inviteMessage: "Hi", meetingUrl: null });
 
   it("an offered time: emailed, `invited` with no time yet, nothing on the calendar, and no ARE signal", async () => {

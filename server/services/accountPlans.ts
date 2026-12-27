@@ -15,6 +15,7 @@ import { contentText, invokeLLM } from "../_core/llm";
 import { insertIdOf } from "../_core/insertId";
 import { researchUseForRecipient } from "./research/recipient";
 import { healthForAccounts } from "./relationshipHealth";
+import { notDismissed } from "./meetingStanding";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -63,7 +64,7 @@ async function planContext(db: Db, workspaceId: number, accountId: number): Prom
     .concat(dealIds.length ? await db.select().from(activities).where(and(eq(activities.workspaceId, workspaceId), eq(activities.relatedType, "opportunity"), inArray(activities.relatedId, dealIds))).orderBy(desc(activities.createdAt)).limit(15) : []);
   const mtgs = (dealIds.length || peopleIds.length)
     ? (await db.select({ title: meetings.title, scheduledAt: meetings.scheduledAt, minutes: meetings.minutes, relatedType: meetings.relatedType, relatedId: meetings.relatedId }).from(meetings)
-        .where(eq(meetings.workspaceId, workspaceId)).orderBy(desc(meetings.scheduledAt)).limit(200))
+        .where(and(eq(meetings.workspaceId, workspaceId), notDismissed())).orderBy(desc(meetings.scheduledAt)).limit(200))
         .filter((m) => (m.relatedType === "opportunity" && dealIds.includes(m.relatedId ?? -1)) || (m.relatedType === "contact" && peopleIds.includes(m.relatedId ?? -1)) || (m.relatedType === "account" && m.relatedId === accountId))
         .slice(0, 8)
     : [];

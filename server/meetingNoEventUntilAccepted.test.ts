@@ -8,6 +8,7 @@
 import { readFileSync } from "fs";
 import path from "path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { meetingDay } from "./__fakes__/meetingDays";
 import { activities, calendarAccounts, calendarEvents, meetings, notifications, users, workspaces } from "../drizzle/schema";
 
 const h = vi.hoisted(() => ({
@@ -44,7 +45,7 @@ const NY = "America/New_York";
 // first crossed the 2026-11-01 DST end those became 9:00 and 13:00 EST and the
 // email below named the wrong zone. wallTimeToUtcMs asks the zone for the
 // offset on the day in question, so these hold on either side of a transition.
-const dayUtc = (() => { let d = Date.now() + 3 * DAY; while ([0, 6].includes(new Date(d).getUTCDay())) d += DAY; return Math.floor(d / DAY) * DAY; })();
+const dayUtc = meetingDay(3, 2, { weekdays: true });
 // Noon UTC, so the calendar day is unambiguous in New York (at UTC midnight it
 // is still the previous day there).
 const nyDay = localDateOf(NY, dayUtc + 12 * 3_600_000);

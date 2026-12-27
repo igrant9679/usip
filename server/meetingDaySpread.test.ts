@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { calendarAccounts, calendarEvents, meetings, workspaceSettings, workspaces } from "../drizzle/schema";
+import { meetingDay } from "./__fakes__/meetingDays";
 
 const h = vi.hoisted(() => ({ db: null as any, createEvent: null as any }));
 vi.mock("./db", async (importActual) => ({ ...(await importActual<typeof import("./db")>()), getDb: async () => h.db }));
@@ -109,7 +110,7 @@ function makeDb() {
 }
 
 // Three offered times on three different days, 14:00 UTC, from 3 days out.
-const base = Math.ceil((Date.now() + 3 * DAY) / DAY) * DAY + 14 * 3_600_000;
+const base = meetingDay(3, 3) + 14 * 3_600_000;
 const T = [0, 1, 2].map((d) => new Date(base + d * DAY).toISOString());
 const onDay = (iso: string, hour: number, id: number): Row => {
   const d = new Date(iso); d.setUTCHours(hour, 0, 0, 0);
