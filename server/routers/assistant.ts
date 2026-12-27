@@ -22,6 +22,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, eq, isNull } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
+import { tellMember } from "../_core/memberError";
 import { router } from "../_core/trpc";
 import { isAdminRole, workspaceProcedure } from "../_core/workspace";
 import { inArray } from "drizzle-orm";
@@ -603,7 +604,7 @@ export const assistantRouter = router({
             }
             messages.push({ role: "user", content: `[tool_result ${name}]: ${JSON.stringify(result).slice(0, 6000)}` });
           } catch (e) {
-            const emsg = (e as Error).message?.slice(0, 200) ?? "failed";
+            const emsg = tellMember(`[assistant] ${name}`, e, "failed").slice(0, 200);
             toolEvents.push({ tool: name, summary: `${name} failed: ${emsg}` });
             messages.push({ role: "user", content: `[tool_result ${name}]: {"error":${JSON.stringify(emsg)}}` });
           }
@@ -922,7 +923,7 @@ export const assistantRouter = router({
               const r = (await caller.meetings.approveAndSend({ id, chosenTime: args.chosenTime } as never)) as { sent?: boolean; reason?: string; scheduledAt?: string | null };
               if (r.sent) sent++; else notSent.push(`#${id} (${(r.reason ?? "not sent").replace(/_/g, " ")})`);
             } catch (e) {
-              notSent.push(`#${id} (${(e as Error).message.slice(0, 80)})`);
+              notSent.push(`#${id} (${tellMember("[assistant] meeting invite", e).slice(0, 80)})`);
             }
           }
           summary = `Sent ${sent} meeting invite${sent === 1 ? "" : "s"}${notSent.length ? `; not sent: ${notSent.join(", ")} — those proposals were kept` : ""}`;
@@ -939,7 +940,7 @@ export const assistantRouter = router({
       } catch (e) {
         // The proposal stays consumed (a partial action must not be re-run
         // blind); the failure is on the row and in the reply.
-        const msg = (e as Error)?.message ?? "unknown error";
+        const msg = tellMember("[assistant] approved action", e);
         await db.update(aiAssistantProposals)
           .set({ outcome: "failed", resultSummary: msg.slice(0, 2000) } as never)
           .where(eq(aiAssistantProposals.id, proposal.id));

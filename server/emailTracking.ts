@@ -39,6 +39,7 @@ import { isSignedClick } from "./services/trackedLinks";
 import { mayFileAutoTask } from "./services/autoTaskCap";
 import { softBouncesBlock } from "./services/softBounce";
 import { claimRow } from "./_core/claim";
+import { memberMessage } from "./_core/memberError";
 
 // 1×1 transparent GIF (43 bytes)
 const TRACKING_PIXEL = Buffer.from(
@@ -1016,7 +1017,7 @@ export function registerEmailTrackingRoutes(app: Express) {
       return res.json({ ok: true, processed, total: staleProposals.length, autoExpired, slaNotifsent, slaTasksCreated });
     } catch (e) {
       console.error("[ProposalFollowup] Endpoint error:", e);
-      return res.status(500).json({ ok: false, error: String(e) });
+      return res.status(500).json({ ok: false, error: memberMessage(e) });
     }
   });
 
@@ -1047,7 +1048,7 @@ export function registerEmailTrackingRoutes(app: Express) {
       return res.json({ ok: true, regenerated: r.regenerated, skipped: r.skipped, failed: r.failed });
     } catch (e) {
       console.error("[IcpRegen] Endpoint error:", e);
-      return res.status(500).json({ ok: false, error: String(e) });
+      return res.status(500).json({ ok: false, error: memberMessage(e) });
     }
   });
 
@@ -1174,7 +1175,7 @@ export function registerEmailTrackingRoutes(app: Express) {
       return res.json({ ok: true, digestsSent, errors });
     } catch (e) {
       console.error("[RejectionDigest] Endpoint error:", e);
-      return res.status(500).json({ ok: false, error: String(e) });
+      return res.status(500).json({ ok: false, error: memberMessage(e) });
     }
   });
 }

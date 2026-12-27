@@ -144,7 +144,7 @@ describe("R87 · edits match the columns, and say why one fails", () => {
   it("the reasons it knows", () => {
     const wrap = (cause: unknown) => Object.assign(new Error("Failed query: insert into ..."), { cause });
     expect(describeWriteError(wrap({ code: "ER_DUP_ENTRY", sqlMessage: "Duplicate entry 'x' for key 'prospects.clodura_person_id'" })))
-      .toBe("a record with this value already exists (prospects.clodura_person_id)");
+      .toBe("a record with this value already exists");
     expect(describeWriteError(wrap({ code: "ER_BAD_NULL_ERROR", sqlMessage: "Column 'firstName' cannot be null" }))).toBe("firstName is required");
     expect(describeWriteError(wrap({ code: "ER_LOCK_WAIT_TIMEOUT", sqlMessage: "Lock wait timeout exceeded" }))).toBeNull();
     expect(describeWriteError(new Error("boom"))).toBeNull();

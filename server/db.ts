@@ -14,6 +14,7 @@ import {
   workspaces,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
+import { rewordQueryErrors, rewordTransactionErrors } from "./_core/dbErrorText";
 import { instrumentPool } from "./_core/slowQuery";
 import { NEEDS_ADMIN, PERMISSION_KEYS, defaultGranted } from "@shared/permissions";
 import { isAdminRole } from "@shared/roleRank";
@@ -26,6 +27,8 @@ export async function getDb() {
       _db = drizzle(process.env.DATABASE_URL);
       // Slow queries are timed and sampled (audit F49, _core/slowQuery.ts).
       try { instrumentPool((_db as unknown as { $client: Parameters<typeof instrumentPool>[0] }).$client); } catch { /* never block the database */ }
+      // A failed query's message says what a member can read, not the statement (_core/dbErrorText.ts).
+      try { rewordQueryErrors(); rewordTransactionErrors(_db); } catch { /* never block the database */ }
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;

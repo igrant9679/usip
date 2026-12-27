@@ -4,9 +4,12 @@ import superjson from "superjson";
 import type { TrpcContext } from "./context";
 import { mergeRequestContext } from "./requestContext";
 import { clientIpOf } from "./clientIp";
+import { memberMessage } from "./memberError";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
+  // Database text and the language's own errors stay on the server (memberError.ts).
+  errorFormatter: ({ shape, error }) => ({ ...shape, message: memberMessage(error) }),
 });
 
 export const router = t.router;

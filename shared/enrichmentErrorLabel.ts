@@ -14,9 +14,9 @@
  * of why a campaign was stuck:
  *
  *   1. **The label is a class, the detail is the evidence.** Whatever a line
- *      shows, the stored string survives whole in `detail`, for a tooltip or a
- *      details view. A caller that wants the raw text has it; nobody has to
- *      read it to find out what happened.
+ *      shows, the stored reason survives in `detail`, for a tooltip or a
+ *      details view. A database statement does not, since 2026-12-27: it is
+ *      for the server log, and older rows still hold one.
  *   2. **Nothing is ever cut mid-token.** Every clip lands on a whitespace
  *      boundary, so a shortened line ends in a word rather than half of one.
  */
@@ -28,7 +28,7 @@ export type EnrichmentErrorTone = "info" | "warn" | "error";
 export interface EnrichmentErrorLabel {
   label: string;
   tone: EnrichmentErrorTone;
-  /** The stored reason, whole and uncut, for a tooltip or a details view. */
+  /** The stored reason, uncut but for a database statement, for a tooltip or a details view. */
   detail: string;
 }
 
@@ -55,6 +55,15 @@ export function clipAtWordBoundary(raw: string | null | undefined, limit: number
   return `${head}…`;
 }
 
+/** Where a Drizzle message stops being a reason and starts being SQL. */
+const QUERY_DUMP = /(?:^|\s|—\s*)failed query:/i;
+
+/** A saved reason without the statement an older version stored in it; "" when that was all there was. */
+export function withoutQueryText(raw: string): string {
+  const at = raw.search(QUERY_DUMP);
+  return at === -1 ? raw : raw.slice(0, at).replace(/[\s—:]+$/, "");
+}
+
 /**
  * Every distinct message in an error's cause chain, innermost first.
  *
@@ -70,14 +79,13 @@ export function enrichmentReasonFrom(err: unknown): string {
   let e: unknown = err;
   for (let depth = 0; depth < 5 && e != null; depth++) {
     const m = e instanceof Error ? String(e.message ?? "").trim() : depth === 0 ? String(e).trim() : "";
-    if (m && !messages.includes(m)) messages.push(m);
+    // Under a message already reworded for people, the driver's own adds only column names.
+    const underPlain = depth > 0 && typeof (e as { sqlMessage?: unknown }).sqlMessage === "string" && !QUERY_DUMP.test(messages[0] ?? "");
+    if (m && !underPlain && !messages.includes(m)) messages.push(m);
     e = e instanceof Error ? (e as { cause?: unknown }).cause : null;
   }
   return messages.reverse().join(" — ");
 }
-
-/** Where a Drizzle message stops being a reason and starts being SQL. */
-const QUERY_DUMP = /(?:^|\s|—\s*)failed query:/i;
 
 /**
  * Members read a prospect source as such, never by its vendor's name (owner
@@ -107,22 +115,19 @@ function describeEnrichmentErrorRaw(raw: string | null | undefined): EnrichmentE
   // One line, because a stack trace's second line is not a better explanation
   // than its first, and the whole of it is in `detail` either way.
   const line = detail.split(/[\r\n]/, 1)[0].trim();
-  // The SQL is cut from the LABEL and kept in the detail. A column list has
-  // never told anyone why a prospect is stuck, and at this length it is not
-  // merely useless — it crowds out the sentence that would have said.
-  const dump = line.search(QUERY_DUMP);
-  const head = dump === -1 ? line : line.slice(0, dump).replace(/[\s—]+$/, "");
-  if (dump !== -1 && !head) {
-    return {
-      label: "The database rejected the write — only the query was recorded, not the reason",
-      tone: "error",
-      detail,
-    };
+  // The SQL is cut from both. A column list has never told anyone why a
+  // prospect is stuck, and at this length it is not merely useless — it crowds
+  // out the sentence that would have said.
+  const head = withoutQueryText(line);
+  if (!head) {
+    const label = "The database rejected the write — only the query was recorded, not the reason";
+    return { label, tone: "error", detail: label };
   }
+  const kept = withoutQueryText(detail);
   const clipped = clipAtWordBoundary(head);
   // One token, longer than a line. Saying so beats showing a slice of it.
-  if (!clipped) return { label: "Enrichment failed — the recorded reason is not readable text", tone: "error", detail };
-  return { label: clipped, tone: "error", detail };
+  if (!clipped) return { label: "Enrichment failed — the recorded reason is not readable text", tone: "error", detail: kept };
+  return { label: clipped, tone: "error", detail: kept };
 }
 
 // NOTE: the Tailwind classes per tone live in the client (ARECampaignDetail),

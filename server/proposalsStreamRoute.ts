@@ -12,6 +12,7 @@
  * the same builder.
  */
 import type { Express, Request, Response } from "express";
+import { memberMessage, noteFailure } from "./_core/memberError";
 import { resolveStreamAuth } from "./_core/streamHelpers";
 import { streamLLM } from "./_core/llmStream";
 import { researchUseForProposal } from "./services/research/recipient";
@@ -98,8 +99,8 @@ export function registerProposalsStreamRoutes(app: Express) {
         }
         if (!res.writableEnded) send({ type: "done", used: brief.used });
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Stream failed";
-        if (!res.writableEnded) send({ type: "error", error: message });
+        noteFailure(`[stream] ${req.path}`, err);
+        if (!res.writableEnded) send({ type: "error", error: memberMessage(err, "Stream failed") });
       } finally {
         clearInterval(heartbeat);
         if (!res.writableEnded) res.end();

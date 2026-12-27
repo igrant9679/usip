@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "plain-error-messages", at: "2026-12-27T03:25:00Z",
+    title: "Error messages are in plain words",
+    body: "When something failed on our side, the message could show a long line of database text. Now it says that something went wrong and to try again, or names what was wrong with what you entered, such as a company name that's too long. The technical details go to our own log so we can fix it.",
+    href: "/v2/home",
+  },
+  {
     id: "reconnects-by-itself", at: "2026-12-27T02:50:00Z",
     title: "A brief connection problem no longer looks like signing out",
     body: "If Velocity loses touch with its database for a few seconds, you used to be told to log in again, even though you were still signed in. Now the page says it's reconnecting and opens by itself when it's back. If you press Save at that moment, it asks you to try again.",

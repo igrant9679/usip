@@ -21,6 +21,7 @@ import type { Request, Response } from "express";
 import { getDb } from "../db";
 import { SESSION_CHECK_ERR_MSG } from "@shared/const";
 import { sdk } from "./sdk";
+import { memberMessage, noteFailure, tellMember } from "./memberError";
 import { couldNotCheckSession } from "./sessionCheck";
 import { workspaceDoorRefusal } from "./workspace";
 import { clientIpOf } from "./clientIp";
@@ -150,8 +151,7 @@ export async function runSSEStream(
   try {
     built = await opts.buildMessages({ req, res, userId, workspaceId, db });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Bad request";
-    res.status(400).json({ error: message });
+    res.status(400).json({ error: tellMember(`[stream] ${req.path}`, err, "Bad request") });
     return;
   }
 
@@ -214,18 +214,15 @@ export async function runSSEStream(
         console.error("[SSEStream] onComplete failed:", completeErr);
         send({
           type: "error",
-          error:
-            completeErr instanceof Error
-              ? completeErr.message
-              : "Post-stream save failed",
+          error: memberMessage(completeErr, "Post-stream save failed"),
         });
       }
     }
 
     if (!res.writableEnded) send({ type: "done" });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Stream failed";
-    if (!res.writableEnded) send({ type: "error", error: message });
+    noteFailure(`[stream] ${req.path}`, err);
+    if (!res.writableEnded) send({ type: "error", error: memberMessage(err, "Stream failed") });
   } finally {
     clearInterval(heartbeat);
     if (!res.writableEnded) res.end();

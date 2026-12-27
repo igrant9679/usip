@@ -22,3 +22,5 @@ export const WORKSPACE_UNAVAILABLE_ERR_MSG = "This tab's workspace is no longer 
  * request is refused before it does anything, and the client tries again.
  */
 export const SESSION_CHECK_ERR_MSG = "Velocity couldn't check your sign-in just now, so nothing was done. Try again in a moment. (10005)";
+/** A failure nobody wrote a message for: said plainly, with the detail in the server log (2026-12-27). */
+export const UNEXPECTED_ERR_MSG = "Something went wrong on our side. Try again in a moment.";

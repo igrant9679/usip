@@ -24,6 +24,7 @@ import {
   contacts,
   opportunities,
 } from "../drizzle/schema";
+import { memberMessage, noteFailure } from "./_core/memberError";
 import { resolveStreamAuth } from "./_core/streamHelpers";
 import { streamLLM } from "./_core/llmStream";
 
@@ -189,8 +190,8 @@ Keep each section to 2-3 sentences. Be specific, actionable, and sales-focused.`
 
         if (!res.writableEnded) send({ type: "done" });
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Stream failed";
-        if (!res.writableEnded) send({ type: "error", error: message });
+        noteFailure(`[stream] ${req.path}`, err);
+        if (!res.writableEnded) send({ type: "error", error: memberMessage(err, "Stream failed") });
       } finally {
         clearInterval(heartbeat);
         if (!res.writableEnded) res.end();
