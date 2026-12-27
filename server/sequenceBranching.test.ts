@@ -420,7 +420,7 @@ describe("the step editor", () => {
 
   it("offers only later steps as targets, and shows the warnings", () => {
     expect(src).toContain(".filter(({ k }) => k > index + 1)");
-    expect(src).toContain("const warnings = conditionWarnings(allSteps, index, { stopsOnBooking: bookingStops });");
+    expect(src).toContain("const warnings = conditionWarnings(allSteps, index, { stopsOnBooking: bookingStops, clicks });");
     expect(src).toContain("allSteps={steps}");
     expect(src).toContain("index={i}");
   });

@@ -117,12 +117,31 @@ export function branchTargetLabel(target: unknown, at: number, total: number): s
 }
 
 /**
- * Why this If / then may not do what it looks like it does, before anyone
- * runs it: no email before an email question, or no wait between the email
- * and the question (it is asked a minute after the email goes, before anyone
- * has opened it).
+ * Whether clicks on this sequence's emails reach Velocity. Only a mailbox
+ * someone signed in to (Outlook, say) reports them; one set up with its mail
+ * server's details, or with SendGrid, reports none, and links are left as
+ * written there. Read by server/services/email/sequenceClicks.ts.
+ *   counted  they go from a mailbox that reports clicks
+ *   some     some of the mailboxes they can go from do
+ *   none     no mailbox they can go from does
+ *   off      the workspace has click tracking switched off
  */
-export function conditionWarnings(steps: readonly StepLike[], at: number, opts: { stopsOnBooking?: boolean } = {}): string[] {
+export type ClickReporting = "counted" | "some" | "none" | "off";
+
+const CLICK_WARNINGS: Record<Exclude<ClickReporting, "counted">, string> = {
+  none: "This sequence doesn't send from a mailbox that reports clicks, so everyone goes to No. Only a mailbox someone signed in to, such as Outlook, reports them.",
+  some: "Some of the mailboxes this sequence can send from don't report clicks. Anyone emailed from one of those goes to No, even if they clicked.",
+  off: "Click tracking is switched off for this workspace, so everyone goes to No. An admin can switch it on in Settings → Profile → Email settings.",
+};
+
+/**
+ * Why this If / then may not do what it looks like it does, before anyone
+ * runs it: no email before an email question, no wait between the email and
+ * the question (it is asked a minute after the email goes, before anyone has
+ * opened it), or a question about clicks that nothing will report. `clicks`
+ * left out means not known yet, and says nothing.
+ */
+export function conditionWarnings(steps: readonly StepLike[], at: number, opts: { stopsOnBooking?: boolean; clicks?: ClickReporting } = {}): string[] {
   const s = steps[at];
   if (!s || s.type !== "condition") return [];
   const out: string[] = [];
@@ -138,6 +157,8 @@ export function conditionWarnings(steps: readonly StepLike[], at: number, opts: 
     else if (!before.slice(lastEmail + 1).some((x) => x?.type === "wait")) {
       out.push("Put a Wait between the email and this step. It's asked as soon as the email goes, before anyone has had time to open it.");
     }
+    // With no email before it the answer is No whatever the mailbox reports.
+    if (s.check === "clicked" && lastEmail >= 0 && opts.clicks && opts.clicks !== "counted") out.push(CLICK_WARNINGS[opts.clicks]);
   }
   if (s.yes === s.no || branchTargetIndex(s.yes, at, steps.length) === branchTargetIndex(s.no, at, steps.length)) {
     out.push("Yes and No go to the same place, so this step changes nothing.");

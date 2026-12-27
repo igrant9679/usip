@@ -381,7 +381,7 @@ describe("the editor and the reports", () => {
     expect(editor).toContain('{e?.status === "exited" && exitReasonLabel(e?.exitReason) && (');
     expect(editor).toContain("<span data-exit-reason> · {exitReasonLabel(e.exitReason)}</span>");
     expect(editor).toContain("bookingStops={stopsOnBooking(seq.settings)}");
-    expect(editor).toContain("const warnings = conditionWarnings(allSteps, index, { stopsOnBooking: bookingStops });");
+    expect(editor).toContain("const warnings = conditionWarnings(allSteps, index, { stopsOnBooking: bookingStops, clicks });");
   });
 
   it("both reports take booking stops out of the exits they count", () => {

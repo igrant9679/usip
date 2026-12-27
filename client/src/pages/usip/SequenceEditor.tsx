@@ -38,7 +38,7 @@ import {
 } from "lucide-react";
 import {
   CONDITION_CHECKS, CONDITION_CHECK_LABELS, branchTargetIndex, branchTargetLabel, conditionWarnings,
-  remapAfterRemove, remapAfterSwap, type BranchTarget, type ConditionCheck,
+  remapAfterRemove, remapAfterSwap, type BranchTarget, type ClickReporting, type ConditionCheck,
 } from "@shared/sequenceBranch";
 import { exitReasonLabel, stopsOnBooking } from "@shared/sequenceBookingStop";
 import { pressable } from "@/lib/pressable";
@@ -227,6 +227,11 @@ export default function SequenceEditor() {
   const [steps, setSteps] = useState<Step[]>([]);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  /** Whether an "If clicked" step here can hear of a click; asked only when a step asks about clicks. */
+  const clicksQ = trpc.sequences.clickReporting.useQuery(
+    { id },
+    { enabled: Number.isFinite(id) && steps.some((s) => s.type === "condition" && s.check === "clicked") },
+  );
 
   // settings draft
   const [name, setName] = useState("");
@@ -471,6 +476,7 @@ export default function SequenceEditor() {
                               allSteps={steps}
                               index={i}
                               bookingStops={stopsOnBooking(seq.settings)}
+                              clicks={clicksQ.data?.clicks}
                             />
                           </div>
                         )}
@@ -832,7 +838,7 @@ const AI_LENGTHS = [
   { value: "long", label: "Long (a full paragraph)" },
 ] as const;
 
-function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachTemplate, onCommit, enrolledCount, hasVariants, allSteps, index, bookingStops }: {
+function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachTemplate, onCommit, enrolledCount, hasVariants, allSteps, index, bookingStops, clicks }: {
   step: Step;
   onChange: (patch: Partial<Step>) => void;
   accent: string;
@@ -848,6 +854,8 @@ function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachT
   index: number;
   /** Whether this sequence stops anyone who books, so an If / then on booking can say Yes is never reached. */
   bookingStops: boolean;
+  /** Whether clicks on this sequence's emails reach Velocity; undefined until known. */
+  clicks?: ClickReporting;
 }) {
   const ta = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2";
   if (step.type === "condition") {
@@ -863,7 +871,7 @@ function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachT
     };
     const parse = (v: string): BranchTarget => (v === "next" || v === "end" ? v : Number(v));
     const later = allSteps.map((s, k) => ({ s, k })).filter(({ k }) => k > index + 1);
-    const warnings = conditionWarnings(allSteps, index, { stopsOnBooking: bookingStops });
+    const warnings = conditionWarnings(allSteps, index, { stopsOnBooking: bookingStops, clicks });
     const target = (which: "yes" | "no") => (
       <label className="text-xs font-medium space-y-1 block">
         <span>{which === "yes" ? "Yes: go to" : "No: go to"}</span>
@@ -892,7 +900,7 @@ function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachT
           {target("no")}
         </div>
         <p className="text-[11px] text-muted-foreground">
-          Asked when someone reaches this step. Steps only send people forward, so the sequence always ends. Opens that look like mail scanners don't count.
+          Asked when someone reaches this step. Steps only send people forward, so the sequence always ends. Opens and clicks that look like mail scanners don't count.
         </p>
         {warnings.map((w) => <p key={w} data-branch-warning className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-300"><AlertTriangle className="size-3 mt-0.5 shrink-0" />{w}</p>)}
         {blocked && <p className="text-[11px] text-muted-foreground">{blocked}</p>}

@@ -5,7 +5,7 @@ import { assertOwnerInWorkspace } from "../services/foreignIds";
 import { createHash } from "crypto";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { accounts, activities, campaigns, chatAgents, contacts, emailDrafts, emailReplies, enrollments, forms, landingPages, leads, priorityScoreResults, prospects, segmentSequenceRules, senderPoolMembers, sendingAccounts, sequenceAbVariants, sequenceEdges, sequenceNodes, sequences, users, workspaceMembers, workspaces, workspaceSettings } from "../../drizzle/schema";
+import { accounts, activities, chatAgents, contacts, emailDrafts, emailReplies, enrollments, forms, landingPages, leads, priorityScoreResults, prospects, segmentSequenceRules, senderPoolMembers, sendingAccounts, sequenceAbVariants, sequenceEdges, sequenceNodes, sequences, users, workspaceMembers, workspaces, workspaceSettings } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
 import { checkPermission, getDb } from "../db";
 import { createEmailAdapter } from "../emailAdapter";
@@ -18,9 +18,10 @@ import { describeSuppression, findSuppression, leadLinkedinUrl, recordSuppressio
 import { doNotContactCompaniesFor } from "../services/doNotContactCompanies";
 import { blocksInvalidEmails, knownInvalidEmails, setAsidePeople, setAsideReason } from "../services/personStanding";
 import { trackingChoice } from "../services/email/trackingChoice";
+import { sequenceClickReporting } from "../services/email/sequenceClicks";
 import { withOpenImage } from "../services/email/openImage";
 import { isMailboxResting } from "../services/mailboxHealth";
-import { ownMailbox, sharedMailbox } from "../services/mailboxChoice";
+import { ownMailbox, sequenceCampaignSender, sharedMailbox } from "../services/mailboxChoice";
 import { isBadPeopleEmail } from "../services/enrollmentGuard";
 import {
   EDITABLE_DRAFT_STATUSES,
@@ -124,23 +125,7 @@ async function pickAccountForSequenceDraft(
   if (!db) return null;
 
   // Find the most recent live/scheduled campaign that uses this sequence.
-  const [camp] = await db
-    .select({
-      senderType: campaigns.senderType,
-      sendingAccountId: campaigns.sendingAccountId,
-      senderPoolId: campaigns.senderPoolId,
-    })
-    .from(campaigns)
-    .where(
-      and(
-        eq(campaigns.workspaceId, workspaceId),
-        eq(campaigns.sequenceId, sequenceId),
-        inArray(campaigns.status, ["live", "scheduled"]),
-      ),
-    )
-    .orderBy(desc(campaigns.id))
-    .limit(1);
-
+  const camp = await sequenceCampaignSender(db, workspaceId, sequenceId);
   if (!camp) return null;
 
   // senderType=account: use the single configured account. Skip if it's
@@ -831,6 +816,16 @@ export const sequencesRouter = router({
     if (!row) return null;
     const enrolled = await liveEnrolledCounts(db, ctx.workspace.id);
     return { ...row, enrolledCount: enrolled.get(row.id) ?? 0 };
+  }),
+
+  /** Whether an If / then step in this sequence can hear about clicks at all (services/email/sequenceClicks). */
+  clickReporting: workspaceProcedure.input(z.object({ id: z.number() })).query(async ({ ctx, input }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    const [row] = await db.select({ id: sequences.id, assignedToUserId: sequences.assignedToUserId, ownerUserId: sequences.ownerUserId })
+      .from(sequences).where(and(eq(sequences.id, input.id), eq(sequences.workspaceId, ctx.workspace.id))).limit(1);
+    if (!row) return null;
+    return { clicks: await sequenceClickReporting(db, ctx.workspace.id, row) };
   }),
 
   create: repProcedure.input(z.object({ name: z.string().min(1), description: z.string().optional(), steps: z.array(stepSchema).default([]) })).mutation(async ({ ctx, input }) => {
