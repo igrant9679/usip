@@ -135,6 +135,16 @@ export const CONFIRMED_MEETING_STATUSES: readonly MeetingStatus[] = [
  */
 export const HELD_MEETING_STATUSES: readonly MeetingStatus[] = BOOKED_MEETING_STATUSES.filter((s) => s !== "no_show");
 
+/** `meetings.disposition` for a proposal the prospect turned down on its page. */
+export const DECLINED_BY_PROSPECT = "declined_by_prospect";
+
+/**
+ * `meetings.disposition` for a proposal someone here dismissed. The row stays
+ * (cancelled, never sent) so the autopilot does not propose the same person
+ * again, and so it can be put back.
+ */
+export const DISMISSED_PROPOSAL = "dismissed";
+
 /** Mutable copies for Drizzle's `inArray`, which does not take a readonly array. */
 export function liveMeetingStatuses(): MeetingStatus[] {
   return [...LIVE_MEETING_STATUSES];

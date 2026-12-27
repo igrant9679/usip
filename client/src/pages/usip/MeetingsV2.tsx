@@ -17,12 +17,13 @@ import { forbiddenMessage } from "@/lib/forbidden";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
-import { ListPage, ListPageHeader, ListViews, ListEmpty } from "@/components/usip/ListKit";
+import { BulkBar, ListPage, ListPageHeader, ListViews, ListEmpty } from "@/components/usip/ListKit";
 import { urlParam, useUrlState } from "@/lib/urlState";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
@@ -38,9 +39,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
 import {
   CalendarClock, CalendarCheck, CalendarX, Sparkles, Bot, Zap, Check, X, Clock, Video, Send,
-  MoreHorizontal, Plus, AlertTriangle, Link2, Building2, MailWarning, Copy, ExternalLink, UserRound,
+  MoreHorizontal, Plus, AlertTriangle, Link2, Undo2, Building2, MailWarning, Copy, ExternalLink, UserRound,
 } from "lucide-react";
 import { CLOSED_MEETING_STATUSES, liveMeetingStatuses } from "@shared/meetingStatus";
+import { meetingRefusalShort, meetingRefusalText, type InviteOverride } from "@shared/meetingInviteRefusal";
 import { invalidateMeetingReads } from "@/lib/entityCache";
 import { DebriefPanel } from "@/components/usip/DebriefPanel";
 
@@ -49,7 +51,7 @@ import { DebriefPanel } from "@/components/usip/DebriefPanel";
 const PAST_STEP = 15;
 const PAST_MAX = 1000;
 /** The list's views (layout step 5, part 2); "" opens Proposals when there are any, else Upcoming. */
-const MEETING_VIEWS = ["", "upcoming", "proposals", "past"] as const;
+const MEETING_VIEWS = ["", "upcoming", "proposals", "past", "dismissed"] as const;
 type MeetingView = Exclude<(typeof MEETING_VIEWS)[number], "">;
 
 /** A member who can own a proposal, and the calendar its invite would send from. */
@@ -90,8 +92,17 @@ type Meeting = {
   disposition?: string | null;
   /** When the proposal's times were emailed (2026-10-06); null scheduledAt until they pick one. */
   proposalSentAt?: string | Date | null;
+  /** What stands against sending an open proposal (services/meetingStanding). */
+  addressInvalid?: boolean;
+  declinedAt?: string | Date | null;
+  /** The offered times that fall on a public holiday, and which one. */
+  holidayTimes?: { time: string; name: string }[];
   createdAt?: string | Date | null;
+  updatedAt?: string | Date | null;
 };
+
+const isPastTime = (t: string) => { const ms = new Date(t).getTime(); return Number.isFinite(ms) && ms <= Date.now(); };
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 function recordHref(m: Meeting): string | null {
   if (!m.relatedType || !m.relatedId) return null;
@@ -151,7 +162,7 @@ export default function MeetingsV2() {
   const generate = trpc.meetings.generateProposals.useMutation({
     onSuccess: (r) => {
       invalidateAll();
-      if (r.proposed === 0) toast.info(r.skipped > 0 ? "Top prospects already have meetings proposed" : "No best-fit prospects to schedule yet");
+      if (r.proposed === 0) toast.info(r.skipped > 0 ? "No one new to propose: your best-fit people already have a meeting, said no, or can't be emailed" : "No best-fit prospects to schedule yet");
       // Autonomous sends what it finds; Approve leaves it for review.
       else if (r.send) toast.success(`AI proposed ${r.proposed} meeting${r.proposed === 1 ? "" : "s"} and sent ${r.sent} invite${r.sent === 1 ? "" : "s"}${r.sent < r.proposed ? ` (${r.proposed - r.sent} kept for review: see each card)` : ""}`);
       // Paused (2026-10-06): Autonomous drafts instead of sending.
@@ -207,21 +218,8 @@ export default function MeetingsV2() {
       // calendar event is made when the prospect confirms one.
       if (r.sent && r.offered) toast.success(`${r.offered.length} time${r.offered.length === 1 ? "" : "s"} emailed. Nothing goes on the calendar until they pick one.`);
       else if (r.sent) toast.success(`Invite sent for ${fmtDateTime(r.scheduledAt)}`);
-      else if (r.reason === "no_mailbox") toast.error("No mailbox to send from: connect the owner's mailbox (Connected accounts) or add a workspace sending account. Nothing was sent.");
-      else if (r.reason === "suppressed") toast.error("This person has unsubscribed or is on the suppression list. Nothing was sent.");
-      else if (r.reason === "send_limit") toast.error("The mailbox has reached its sending limit for now. Nothing was sent; try again later.");
-      else if (r.reason === "send_failed") toast.error("The mailbox could not send the email. Nothing was sent; the proposal was kept.");
-      else if (r.reason === "already_sent") toast.error("This proposal's times were already emailed.");
-      else if (r.reason === "no_calendar_connected") toast.error("No calendar connected — the invite was not sent and the proposal was kept. Connect a calendar in Settings, or record an agreed meeting manually.");
-      else if (r.reason === "provider_error") toast.error("The calendar provider rejected the invite — nothing was sent; the proposal was kept.");
-      else if (r.reason === "all_times_expired") toast.error("Every proposed time has passed — regenerate the proposal to offer new times.");
-      else if (r.reason === "outside_window") toast.error("The offered times fall outside 9 AM–4 PM in the workspace's time zone (drafted under an older zone). Regenerate the proposal; nothing was sent.");
-      else if (r.reason === "already_invited") toast.error("This person already has an upcoming invite or meeting (perhaps under a duplicate record). Nothing was sent.");
-      else if (r.reason === "no_attendee_email") toast.error("This prospect has no email address, so there is no one to send the invite to. Nothing was sent.");
-      else if (r.reason === "time_taken") toast.error("That time is already booked on the owner's calendar. Pick another offered time; nothing was sent.");
-      else if (r.reason === "days_full") toast.error("The owner already has 3 meetings on every day this proposal offers. Regenerate it for other days; nothing was sent.");
-      else if (r.reason === "all_times_taken") toast.error("Every offered time is already booked on the owner's calendar. Regenerate the proposal for free times; nothing was sent.");
-      else toast.error(`Invite not sent (${r.reason ?? "unknown"}) — the proposal was kept.`);
+      // Why nothing was sent, in the same words as Home's panel and the assistant.
+      else toast.error(meetingRefusalText(r.reason));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -229,14 +227,34 @@ export default function MeetingsV2() {
     onSuccess: (r) => {
       invalidateAll();
       const skippedTotal = Object.values(r.skipped).reduce((a, b) => a + b, 0);
-      const why = Object.entries(r.skipped).map(([k, n]) => `${n} ${k.replace(/_/g, " ")}`).join(", ");
+      const why = Object.entries(r.skipped).map(([k, n]) => `${n} ${meetingRefusalShort(k)}`).join(", ");
       if (r.sent > 0 && skippedTotal === 0) toast.success(`${r.sent} proposal${r.sent === 1 ? "" : "s"} emailed with their times`);
       else if (r.sent > 0) toast.warning(`${r.sent} sent, ${skippedTotal} not sent (${why}) — those proposals were kept`);
       else toast.error(`Nothing sent (${why || "no proposals"}) — the proposals were kept`);
     },
     onError: (e) => toast.error(e.message),
   });
-  const dismiss = trpc.meetings.dismissProposal.useMutation({ onSuccess: invalidateAll, onError: (e) => toast.error(e.message) });
+  // Dismissed proposals are kept, not deleted (2026-12-26): the autopilot
+  // leaves those people alone, and Undo or the Dismissed view puts them back.
+  const restore = trpc.meetings.restoreProposals.useMutation({
+    onSuccess: (r) => {
+      invalidateAll();
+      if (r.ids.length) toast.success(`${plural(r.ids.length, "proposal")} back in the queue`);
+      else toast.info("Already back in the queue");
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const dismiss = trpc.meetings.dismissProposals.useMutation({
+    onSuccess: (r) => {
+      invalidateAll();
+      setPicked((prev) => new Set([...prev].filter((id) => !r.ids.includes(id))));
+      if (r.ids.length) toast.success(`${plural(r.ids.length, "proposal")} dismissed`, { duration: 10_000, action: { label: "Undo", onClick: () => restore.mutate({ ids: r.ids }) } });
+      else toast.info("Nothing to dismiss: already sent or dismissed");
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const pick = (id: number) => setPicked((prev) => { const next = new Set(prev); if (!next.delete(id)) next.add(id); return next; });
   const regenerate = trpc.meetings.regenerateProposal.useMutation({
     onSuccess: () => { invalidateAll(); toast.success("Proposal regenerated — fresh times offered"); },
     onError: (e) => toast.error(e.message),
@@ -336,6 +354,10 @@ export default function MeetingsV2() {
   const morePast = pastAll.length > pastLimit && pastLimit < PAST_MAX;
   const [viewPick, setView] = useUrlState("view", urlParam.oneOf(MEETING_VIEWS, ""));
   const view: MeetingView = viewPick || (proposals.length > 0 ? "proposals" : "upcoming");
+  const dismissedQ = trpc.meetings.list.useQuery({ statuses: ["cancelled"], dismissed: true, limit: 500 }, { enabled: view === "dismissed" });
+  const dismissed = (dismissedQ.data ?? []) as Meeting[];
+  // Ticks for proposals that have since left the queue count for nothing.
+  const chosen = proposals.filter((m) => picked.has(m.id));
 
   const StatCard = ({ label, value, tone }: { label: string; value: number; tone?: "danger" | "ai" | "good" }) => {
     const color = tone === "danger" ? "#e11d48" : tone === "ai" ? "#7c3aed" : tone === "good" ? "#059669" : accent;
@@ -391,8 +413,20 @@ export default function MeetingsV2() {
             { id: "upcoming", label: "Upcoming", count: upcoming.length, hint: "Booked, and invites waiting for an answer" },
             { id: "proposals", label: "Proposals", badge: proposals.length, hint: "Meetings the AI proposed, for you to review and send" },
             { id: "past", label: "Past", hint: "Held, missed or cancelled, newest first" },
+            { id: "dismissed", label: "Dismissed", hint: "Proposals you dismissed. The autopilot leaves these people out" },
           ]}
         />
+        {view === "proposals" && chosen.length > 0 && (
+          <BulkBar count={chosen.length} onClear={() => setPicked(new Set())}>
+            <ConfirmButton size="sm" variant="ghost" className="gap-1.5" disabled={dismiss.isPending}
+              title={`Dismiss ${plural(chosen.length, "proposal")}?`}
+              count={{ n: chosen.length, one: "proposal" }}
+              description="Nothing is sent. The autopilot won't propose these people again. You can put any of them back from the Dismissed tab."
+              confirmLabel="Dismiss" onConfirm={() => dismiss.mutate({ ids: chosen.map((m) => m.id) })}>
+              <X className="size-3.5" /> {dismiss.isPending ? "Dismissing…" : "Dismiss"}
+            </ConfirmButton>
+          </BulkBar>
+        )}
 
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-5">
           {/* Autopilot status strip */}
@@ -469,13 +503,18 @@ export default function MeetingsV2() {
           )}
           {view === "proposals" && proposals.length > 0 && (
             <section data-meeting-view="proposals">
-              <div className="flex items-center justify-between mb-2 gap-2">
-                <h2 className="text-sm font-semibold flex items-center gap-2"><Sparkles className="size-4" style={{ color: "#7c3aed" }} /> AI meeting proposals ({proposals.length})</h2>
+              <div className="flex flex-wrap items-center justify-between mb-2 gap-2">
+                <h2 className="text-sm font-semibold flex items-center gap-2">
+                  <Checkbox aria-label="Select all proposals" className="size-4"
+                    checked={chosen.length === proposals.length ? true : chosen.length > 0 ? "indeterminate" : false}
+                    onCheckedChange={(v) => setPicked(v === true ? new Set(proposals.map((m) => m.id)) : new Set())} />
+                  <Sparkles className="size-4" style={{ color: "#7c3aed" }} /> AI meeting proposals ({proposals.length})
+                </h2>
                 <ConfirmButton size="sm" variant="outline" destructive={false} className="h-7 gap-1.5" disabled={approveAllProposed.isPending || approveSend.isPending}
                   title={`Approve and send all ${proposals.length} proposal${proposals.length === 1 ? "" : "s"}?`}
                   count={{ n: proposals.length, one: "proposal" }}
                   consequence={{ kind: "sends", channel: "email", n: proposals.length }}
-                  description="Each prospect is emailed their proposal now, with every offered time that is still free on the owner's calendar as a link. Nothing goes on the calendar until they confirm a time. Proposals whose times have all passed or are all booked are skipped and kept for you to regenerate."
+                  description="Each prospect is emailed their proposal now, with every offered time that is still free on the owner's calendar as a link. Nothing goes on the calendar until they confirm a time. Proposals whose times have all passed, are all booked or are all on a public holiday are skipped and kept for you to regenerate. So are people who declined a meeting before, and addresses marked invalid."
                   confirmLabel="Approve & send all" onConfirm={() => approveAllProposed.mutate()}>
                   <Send className="size-3.5" /> Approve & send all ({proposals.length})
                 </ConfirmButton>
@@ -484,7 +523,7 @@ export default function MeetingsV2() {
                   disabled={regenerateAllOutdated.isPending}
                   ariaLabel="Regenerate outdated proposals"
                   title="Regenerate outdated proposals?"
-                  description="Fresh times and a fresh invite for every proposal whose offered times have all passed or fall outside 9:00–16:00 in the workspace time zone. Nothing is sent."
+                  description="Fresh times and a fresh invite for every proposal whose offered times have all passed, or that offers a time outside 9:00–16:00 in the workspace time zone or on a public holiday. Nothing is sent."
                   count={{ n: 10, one: "proposal", upTo: true }}
                   cost={{ kind: "ai", calls: 10, what: "at most, one per proposal" }}
                   confirmLabel="Regenerate" onConfirm={() => regenerateAllOutdated.mutate()}>
@@ -551,19 +590,22 @@ export default function MeetingsV2() {
               <div className="space-y-2">
                 {proposals.map((m) => (
                   <ProposalCard key={m.id} m={m}
-                    onApprove={(chosenTime) => confirmAction({
+                    picked={picked.has(m.id)}
+                    onPick={() => pick(m.id)}
+                    onApprove={(anyway, note) => confirmAction({
                       title: `Send this proposal${m.contactName ? ` to ${m.contactName}` : ""}?`,
+                      description: note,
                       consequence: { kind: "sends", channel: "email", n: 1 },
-                      confirmLabel: "Approve & send",
+                      confirmLabel: anyway.length ? "Send anyway" : "Approve & send",
                       destructive: false,
-                    }, () => approveSend.mutate({ id: m.id, chosenTime }))}
-                    onDismiss={() => dismiss.mutate({ id: m.id })}
+                    }, () => approveSend.mutate({ id: m.id, ...(anyway.length ? { anyway } : {}) }))}
+                    onDismiss={() => dismiss.mutate({ ids: [m.id] })}
                     onRegenerate={() => regenerate.mutate({ id: m.id })}
                     onEdit={(patch) => updateProposal.mutate({ id: m.id, ...patch })}
                     owners={owners}
                     onReassign={(toUserId) => reassign.mutate({ toUserId, ids: [m.id] })}
                     editPending={updateProposal.isPending}
-                    pending={approveSend.isPending || regenerate.isPending}
+                    pending={approveSend.isPending || regenerate.isPending || dismiss.isPending}
                     ContactLine={<ContactLine m={m} />}
                   />
                 ))}
@@ -683,6 +725,36 @@ export default function MeetingsV2() {
               )}
             </section>
           )}
+
+          {/* Dismissed: who the autopilot leaves out because someone here said so. */}
+          {view === "dismissed" && dismissedQ.isLoading && (
+            <div className="rounded-xl border bg-card p-3 space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-10 rounded bg-muted/50 animate-pulse" />)}</div>
+          )}
+          {view === "dismissed" && dismissedQ.error && (
+            <div className="rounded-xl border bg-card text-center py-12 px-4">
+              <p className="text-sm text-muted-foreground">Couldn’t load dismissed proposals. {dismissedQ.error.message}</p>
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => dismissedQ.refetch()}>Retry</Button>
+            </div>
+          )}
+          {view === "dismissed" && dismissedQ.data && dismissed.length === 0 && (
+            <ListEmpty icon={X} title="No dismissed proposals" body="When you dismiss a proposal it is listed here, and the autopilot doesn't propose that person again. You can put it back at any time." />
+          )}
+          {view === "dismissed" && dismissed.length > 0 && (
+            <section data-meeting-view="dismissed">
+              <h2 className="text-sm font-semibold mb-1 flex items-center gap-2 text-muted-foreground"><X className="size-4" /> Dismissed ({dismissed.length})</h2>
+              <p className="text-xs text-muted-foreground mb-2">The autopilot won't propose these people again. Nothing was sent to them.</p>
+              <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
+                {dismissed.map((m) => (
+                  <div key={m.id} className="flex items-center gap-3 px-3 py-2 border-b border-border/60 last:border-0">
+                    <div className="min-w-0 flex-1"><div className="text-sm truncate">{m.title}</div><ContactLine m={m} /></div>
+                    <Button variant="outline" size="sm" className="h-7 shrink-0 gap-1" disabled={restore.isPending}
+                      title="Back to the proposals waiting for review. Sends nothing."
+                      onClick={() => restore.mutate({ ids: [m.id] })}><Undo2 className="size-3.5" /> Put back</Button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </ListPage>
 
@@ -710,10 +782,13 @@ function toLocalInput(iso: string): string {
 }
 
 function ProposalCard({
-  m, onApprove, onDismiss, onRegenerate, onEdit, owners, onReassign, editPending, pending, ContactLine,
+  m, picked, onPick, onApprove, onDismiss, onRegenerate, onEdit, owners, onReassign, editPending, pending, ContactLine,
 }: {
   m: Meeting;
-  onApprove: (chosenTime?: string) => void;
+  picked: boolean;
+  onPick: () => void;
+  /** `anyway`: what the person was told and set aside. The server refuses without it. */
+  onApprove: (anyway: InviteOverride[], note?: string) => void;
   onDismiss: () => void;
   onRegenerate: () => void;
   onEdit: (patch: { title?: string; inviteMessage?: string; proposedTimes?: string[]; meetingUrl?: string }) => void;
@@ -755,14 +830,30 @@ function ProposalCard({
   // refuses a past booking (sendMeetingInvite is the one path both this and
   // the autonomous scheduler use); this stops the UI OFFERING one, and stops
   // the default selection being a slot that cannot be sent.
-  const isPast = (t: string) => { const ms = new Date(t).getTime(); return Number.isFinite(ms) && ms <= Date.now(); };
-  const future = times.filter((t) => !isPast(t));
+  const future = times.filter((t) => !isPastTime(t));
   const expired = times.length > 0 && future.length === 0;
+  // Found 2026-12-26: the card offered New Year's Day, a dead address and
+  // someone who had already declined, and said nothing about any of them.
+  const holidayOf = (t: string) => (m.holidayTimes ?? []).find((h) => h.time === t)?.name;
+  const holidays = Array.from(new Set(future.map(holidayOf).filter((n): n is string => !!n)));
+  const holidayOnly = future.length > 0 && future.every((t) => !!holidayOf(t));
+  const badAddress = !noEmail && !!m.addressInvalid;
+  const declinedOn = m.declinedAt ? new Date(m.declinedAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : null;
+  const approve = () => onApprove(
+    [...(declinedOn ? ["declined_before" as const] : []), ...(holidayOnly ? ["public_holiday" as const] : [])],
+    [
+      declinedOn && `They declined a meeting on ${declinedOn}.`,
+      holidayOnly ? `Every time it offers is on a public holiday (${holidays.join(", ")}).`
+        : holidays.length ? `Times on ${holidays.join(" and ")} are left out.` : null,
+    ].filter(Boolean).join(" ") || undefined,
+  );
   // No event until accepted (2026-10-06): Approve emails every offered time
   // that is still free, and the prospect picks; there is no time to choose here.
   return (
     <div className="rounded-xl border bg-card p-3 shadow-sm" style={{ borderColor: "#7c3aed40" }}>
-      <div className="flex items-start gap-3">
+      {/* On a phone the buttons go under the text; beside it they covered it. */}
+      <div className="flex flex-wrap md:flex-nowrap items-start gap-3">
+        <Checkbox checked={picked} onCheckedChange={onPick} aria-label={`Select the proposal for ${m.contactName || m.title}`} className="size-4 mt-2 shrink-0" />
         <span className="shrink-0 size-8 rounded-full flex items-center justify-center mt-0.5" style={{ backgroundColor: "#7c3aed1f", color: "#7c3aed" }}>
           <CalendarClock className="size-4" />
         </span>
@@ -778,11 +869,12 @@ function ProposalCard({
             <div className="flex flex-wrap items-center gap-1.5 mt-2">
               <span className="text-[11px] text-muted-foreground mr-0.5">Offers:</span>
               {times.map((t) => {
-                const past = isPast(t);
+                const past = isPastTime(t);
+                const holiday = past ? undefined : holidayOf(t);
                 return (
-                  <span key={t} title={past ? "This time has already passed" : "Emailed as a link; they pick one"}
-                    className={cn("rounded-full border px-2 py-0.5 text-[11px]", past && "opacity-40 line-through")}>
-                    {fmtDateTime(t)}
+                  <span key={t} title={past ? "This time has already passed" : holiday ? `${holiday}, a public holiday` : "Emailed as a link; they pick one"}
+                    className={cn("rounded-full border px-2 py-0.5 text-[11px]", past && "opacity-40 line-through", holiday && "text-amber-700 dark:text-amber-500")}>
+                    {fmtDateTime(t)}{holiday ? ` · ${holiday}` : ""}
                   </span>
                 );
               })}
@@ -794,6 +886,21 @@ function ProposalCard({
             // is regeneration, not a different click.
             <div className="text-[11px] text-amber-700 dark:text-amber-500 mt-1.5">
               Every proposed time has passed. Regenerate this proposal to offer new times.
+            </div>
+          )}
+          {holidayOnly && (
+            <div className="text-[11px] text-amber-700 dark:text-amber-500 mt-1.5">
+              Every offered time is on a public holiday. Regenerate this proposal for other days.
+            </div>
+          )}
+          {declinedOn && (
+            <div className="text-[11px] text-amber-700 dark:text-amber-500 mt-1.5">
+              They declined a meeting on {declinedOn}. Approve &amp; send all leaves them out.
+            </div>
+          )}
+          {badAddress && (
+            <div className="text-[11px] text-amber-700 dark:text-amber-500 mt-1.5">
+              {m.contactEmail} is marked as an address that doesn't work, so an invite can't be sent. Find a new one, or dismiss this proposal.
             </div>
           )}
           {noEmail && (
@@ -868,17 +975,17 @@ function ProposalCard({
             </div>
           )}
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-1 shrink-0 w-full md:w-auto">
           <Button size="sm" variant="outline" className="h-7 gap-1" disabled={pending}
             title="Fresh times and a freshly written invite for this proposal"
             onClick={onRegenerate}><Sparkles className="size-3.5" /> Regenerate</Button>
           <Button size="sm" variant="outline" className="h-7" disabled={pending || editPending}
             title="Edit the title, invite text or offered times before approving"
             onClick={() => (editing ? setEditing(false) : startEdit())}>{editing ? "Close" : "Edit"}</Button>
-          <Button size="sm" className="h-7 gap-1" disabled={pending || expired || noEmail}
-            title={noEmail ? "This prospect has no email address, so there is no one to send the invite to" : expired ? "Every proposed time has passed — regenerate this proposal" : "Email them the offered times. Nothing goes on the calendar until they pick one."}
-            onClick={() => onApprove()}><Send className="size-3.5" /> Approve &amp; send</Button>
-          <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" title="Dismiss" onClick={onDismiss}><X className="size-4" /></Button>
+          <Button size="sm" className="h-7 gap-1" disabled={pending || expired || noEmail || badAddress}
+            title={noEmail ? "This prospect has no email address, so there is no one to send the invite to" : badAddress ? "This address is marked as one that doesn't work" : expired ? "Every proposed time has passed — regenerate this proposal" : "Email them the offered times. Nothing goes on the calendar until they pick one."}
+            onClick={approve}><Send className="size-3.5" /> Approve &amp; send</Button>
+          <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" title="Dismiss. The autopilot won't propose them again" aria-label="Dismiss" disabled={pending} onClick={onDismiss}><X className="size-4" /></Button>
         </div>
       </div>
     </div>

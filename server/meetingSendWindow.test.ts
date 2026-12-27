@@ -5,6 +5,7 @@
  * meetings at "10:00", which by then meant 6:00 AM Eastern.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { meetingDay } from "./__fakes__/meetingDays";
 import { calendarAccounts, meetings, workspaces } from "../drizzle/schema";
 import type { TrpcContext } from "./_core/context";
 
@@ -52,7 +53,7 @@ const NY = "America/New_York";
 // cases below fell off their boundaries. wallTimeToUtcMs asks the zone what
 // the offset is on the day in question, so these now mean the same wall-clock
 // time on either side of a transition.
-const dayUtc = Math.ceil((Date.now() + 3 * DAY) / DAY) * DAY;
+const dayUtc = meetingDay(3);
 // Noon UTC, so the calendar day is unambiguous in New York (at UTC midnight it
 // is still the previous day there).
 const nyDay = localDateOf(NY, dayUtc + 12 * 3_600_000);

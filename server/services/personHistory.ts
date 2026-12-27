@@ -29,6 +29,7 @@ import {
 } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { genuineReplyScope } from "./replyScope";
+import { notDismissed } from "./meetingStanding";
 import { cleanFact } from "./voiceCallScript";
 
 export const HISTORY_MAX_CHARS = 3000;
@@ -144,7 +145,7 @@ export async function buildPersonHistory(workspaceId: number, prospectId: number
 
     // Meetings and earlier AI calls.
     const mtgs = await db.select({ title: meetings.title, status: meetings.status, scheduledAt: meetings.scheduledAt })
-      .from(meetings).where(and(eq(meetings.workspaceId, workspaceId), eq(meetings.relatedType, "prospect"), eq(meetings.relatedId, prospectId)))
+      .from(meetings).where(and(eq(meetings.workspaceId, workspaceId), eq(meetings.relatedType, "prospect"), eq(meetings.relatedId, prospectId), notDismissed()))
       .orderBy(desc(meetings.createdAt)).limit(3);
     for (const m of mtgs) lines.push(`Meeting ${cleanFact(m.status, 20)}${m.scheduledAt ? ` for ${day(m.scheduledAt)}` : ""}: ${cleanFact(m.title, 100)}`);
 

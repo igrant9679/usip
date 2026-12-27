@@ -51,7 +51,8 @@ describe("expired meeting proposals cannot be booked (report #1)", () => {
     const client = read("client/src/pages/usip/MeetingsV2.tsx");
     // 2026-09-24: extended with noEmail (no attendee, no invite).
     // 2026-10-06: no time to choose on the card any more (every free time is emailed).
-    expect(client).toContain("disabled={pending || expired || noEmail}");
+    // 2026-12-26: and with an address marked invalid.
+    expect(client).toContain("disabled={pending || expired || noEmail || badAddress}");
     expect(client).toMatch(/const future = times\.filter/);
   });
 });

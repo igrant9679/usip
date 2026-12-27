@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { meetingRefusalText } from "@shared/meetingInviteRefusal";
 
 const scheduler = readFileSync(join(__dirname, "services", "meetingScheduler.ts"), "utf8");
 const migrations = readFileSync(join(__dirname, "_core", "rawMigrations.ts"), "utf8");
@@ -71,6 +72,8 @@ describe("migration 0175 removes the phantoms and only the phantoms", () => {
 describe("the UI stops claiming bookings that never happened", () => {
   it("the old 'Meeting booked … connect a calendar' fiction is gone", () => {
     expect(meetingsPage).not.toContain("connect a calendar to auto-send the invite");
-    expect(meetingsPage).toContain('r.reason === "no_calendar_connected"');
+    // The words moved to the one list every screen reads (2026-12-26).
+    expect(meetingsPage).toContain("else toast.error(meetingRefusalText(r.reason));");
+    expect(meetingRefusalText("no_calendar_connected")).toMatch(/^No calendar connected, so the invite was not sent/);
   });
 });

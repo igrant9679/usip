@@ -12,6 +12,7 @@
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { invalidateMeetingReads } from "@/lib/entityCache";
+import { meetingRefusalText } from "@shared/meetingInviteRefusal";
 import { confirmAction } from "@/components/usip/Common";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -63,8 +64,10 @@ export function AttentionPanel() {
   const utils = trpc.useUtils();
   const q = trpc.attention.summary.useQuery(undefined, { refetchInterval: 60_000 });
   const approveMeeting = trpc.meetings.approveAndSend.useMutation({
-    onSuccess: () => {
-      toast.success("Meeting approved — invite sent");
+    onSuccess: (r) => {
+      // It said "invite sent" whatever came back, a refusal included.
+      if (r.sent) toast.success("Meeting approved, and the times were emailed");
+      else toast.error(meetingRefusalText(r.reason));
       invalidateMeetingReads(utils);
     },
     onError: (e) => toast.error(e.message),

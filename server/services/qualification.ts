@@ -6,6 +6,7 @@
  */
 import { and, desc, eq } from "drizzle-orm";
 import { accounts, activities, dealQualifications, meetings, opportunities } from "../../drizzle/schema";
+import { notDismissed } from "./meetingStanding";
 import type { getDb } from "../db";
 import { contentText, invokeLLM } from "../_core/llm";
 import { cleanScores, QUALIFICATION_CRITERIA, qualificationScore, type QualificationScores } from "@shared/qualification";
@@ -49,7 +50,7 @@ export async function suggestQualification(db: Db, workspaceId: number, opportun
     .where(and(eq(activities.workspaceId, workspaceId), eq(activities.relatedType, "opportunity"), eq(activities.relatedId, opportunityId)))
     .orderBy(desc(activities.createdAt)).limit(20);
   const mtgs = await db.select({ title: meetings.title, minutes: meetings.minutes }).from(meetings)
-    .where(and(eq(meetings.workspaceId, workspaceId), eq(meetings.relatedType, "opportunity"), eq(meetings.relatedId, opportunityId))).limit(10);
+    .where(and(eq(meetings.workspaceId, workspaceId), eq(meetings.relatedType, "opportunity"), eq(meetings.relatedId, opportunityId), notDismissed())).limit(10);
   const q = (v: unknown) => String(v ?? "").replace(/"/g, "'");
   const facts = [
     `<deal name="${q(d.name)}" company="${q(acct?.name)}" stage="${q(d.stage)}" value="${q(d.value)}" close_date="${d.closeDate ? new Date(d.closeDate).toISOString().slice(0, 10) : ""}" />`,

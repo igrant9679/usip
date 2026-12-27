@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "meeting-proposals-tidy", at: "2026-12-27T05:45:00Z",
+    title: "Meeting proposals skip holidays, dead addresses and past no's",
+    body: "Proposed times no longer fall on a public holiday. The autopilot leaves out people who declined before, whose proposal you dismissed, or whose address is marked invalid, and each card says so before you approve. You can tick several proposals and dismiss them together. The new Dismissed tab lets you put any of them back.",
+    href: "/v2/meetings",
+  },
+  {
     id: "plain-error-messages", at: "2026-12-27T03:25:00Z",
     title: "Error messages are in plain words",
     body: "When something failed on our side, the message could show a long line of database text. Now it says that something went wrong and to try again, or names what was wrong with what you entered, such as a company name that's too long. The technical details go to our own log so we can fix it.",

@@ -166,7 +166,7 @@ export const SEND_ALLOWLIST: Record<string, string> = {
   "smtpConfig.sendDraft": "SENDS EMAIL NOW: send one approved draft the way the row's Send does (the campaign's or sender's mailbox, caps, footer).",
   "smtpConfig.sendBulkApproved": "SENDS EMAIL NOW: send approved drafts (or the given draftIds), oldest first, one per second, at most 25 a run; what is left stays approved for the next run.",
   "meetings.approveAndSend": "SENDS EMAIL NOW: approve one proposed meeting and email the prospect its offered times as links; the calendar event is made only when they pick one (chosenTime optional: offer only that time).",
-  "meetings.approveAllProposed": "SENDS EMAIL NOW: approve and email every pending meeting proposal with its free offered times; nothing goes on the calendar until each prospect picks (expired ones are skipped and reported).",
+  "meetings.approveAllProposed": "SENDS EMAIL NOW: approve and email every pending meeting proposal with its free offered times; nothing goes on the calendar until each prospect picks (skipped and reported: expired ones, addresses marked invalid, anyone with an earlier declined meeting, and times that are all on a public holiday).",
   // 2026-10-06: in Autonomous this button sends what it finds; the card must say so.
   "meetings.generateProposals": "SENDS EMAIL NOW when Meeting Autopilot is Autonomous: find best-fit prospects and propose meetings; in Autonomous (and with outbound not paused) each invite goes out at once, otherwise the proposals wait for approval.",
   "tasks.sendChatFollowUp": "SENDS EMAIL NOW: approve one chat follow-up task and email the suggested follow-up to the visitor.",
@@ -324,6 +324,11 @@ export function refusesUnattended(path: string, input: unknown): string | null {
   if (path === "are.campaigns.create" && v.launch === true) {
     return "I make campaigns as drafts. Activating one is a second, separate confirmation (are.campaigns.setStatus).";
   }
+  // Sending to someone who said no before, or for a public holiday, is decided
+  // where the card shows which of the two it is.
+  if (path === "meetings.approveAndSend" && Array.isArray(v.anyway) && v.anyway.length > 0) {
+    return "A proposal to someone who declined before, or with times on a public holiday, is sent anyway only from the Meetings page (/v2/meetings), where the card says what stands against it.";
+  }
   if (path === "are.campaigns.setAllAutonomy" && v.mode === "full") {
     return "Switching every campaign to fully unattended is done by an admin on the Autonomy Center (/v2/workflows), not from chat. I can set batch approval.";
   }
@@ -370,6 +375,8 @@ export const ACTION_DESCRIPTIONS: Record<string, string> = {
   "activities.addNote": "Add a note to a record.",
   "meetings.create": "Create a meeting record manually.",
   "meetings.propose": "Draft a meeting proposal for a prospect (lands in the approval queue).",
+  "meetings.dismissProposals": "Dismiss proposed meetings (ids). Sends nothing. The autopilot leaves them out afterwards; restoreProposals puts them back.",
+  "meetings.restoreProposals": "Put dismissed meeting proposals (ids) back in the approval queue. Sends nothing.",
   "meetings.reschedule": "Move a scheduled meeting.",
   "meetings.complete": "Mark a meeting completed with a disposition.",
   "opportunities.create": "Create a deal on an account.",

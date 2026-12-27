@@ -216,10 +216,11 @@ describe("after a Decline the meeting autopilot leaves that person alone (G70)",
     expect((await previewMeetingCandidates(WS, 5)).map((p) => p.id)).toEqual([78]);
   });
 
-  it("an old decline (past the quiet period) no longer holds them back", async () => {
+  // It was let go after 90 days until 2026-12-26: the autopilot does not ask again someone who said no.
+  it("an old decline still holds them back", async () => {
     seedProspects();
     invited({ status: "cancelled", disposition: DECLINED_BY_PROSPECT, updatedAt: new Date(Date.now() - 120 * DAY) });
-    expect((await previewMeetingCandidates(WS, 5)).map((p) => p.id).sort()).toEqual([77, 78]);
+    expect((await previewMeetingCandidates(WS, 5)).map((p) => p.id)).toEqual([78]);
   });
 });
 

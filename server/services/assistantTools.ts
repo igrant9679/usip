@@ -763,7 +763,7 @@ export const ASSISTANT_TOOLS: Tool[] = [
     type: "object",
     properties: { draftIds: { type: "array", items: { type: "number" }, description: "Specific approved draft ids; omit to send every approved draft (max 200)" } },
   }),
-  t("approve_and_send_meetings", "PROPOSE approving proposed meetings and EMAILING the calendar invites NOW (earliest future slot each unless chosenTime is given). Look meetings up first (run_read_action meetings.list with status proposed). Expired proposals are skipped and reported. The user must confirm.", {
+  t("approve_and_send_meetings", "PROPOSE approving proposed meetings and EMAILING the calendar invites NOW (earliest future slot each unless chosenTime is given). Look meetings up first (run_read_action meetings.list with status proposed). Expired proposals, addresses marked invalid, people who declined a meeting before and times that are all on a public holiday are skipped and reported. The user must confirm.", {
     type: "object",
     properties: { meetingIds: { type: "array", items: { type: "number" } }, chosenTime: { type: "string", description: "ISO time to book, when the user picked one (single meeting)" } },
     required: ["meetingIds"],

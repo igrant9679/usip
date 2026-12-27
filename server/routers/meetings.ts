@@ -24,7 +24,12 @@ import { assertOutboundNotPaused, assertOutboundNotPausedFor, isOutboundPaused }
 import { deleteMeetingEvent, hasCalendarEvent, moveMeetingEvent, type CalendarOutcome } from "../services/meetingCalendarEvent";
 import { cancelSentInvites } from "../services/cancelInvites";
 import { firstBookable } from "../services/bookableCalendar";
-import { MEETING_STATUSES, remindableMeetingStatuses } from "@shared/meetingStatus";
+import { DISMISSED_PROPOSAL, MEETING_STATUSES, remindableMeetingStatuses } from "@shared/meetingStatus";
+import { INVITE_OVERRIDES } from "@shared/meetingInviteRefusal";
+import { publicHolidayAt } from "@shared/publicHolidays";
+import { usableEmailOrNull } from "@shared/fieldHygiene";
+import { notDismissed, proposalStanding } from "../services/meetingStanding";
+import { knownInvalidEmails } from "../services/personStanding";
 import { stopSequencesForBooking } from "../sequenceConditions";
 
 // Was a fourth hand-written copy of the enum, for this router's z.enum(). The
@@ -92,6 +97,42 @@ async function createMeetingReboundTask(
   }
 }
 
+/**
+ * Between the queue and Dismissed. The rows are read first so the count and
+ * the audit entry name what moved, and the update names the state it moves
+ * them from again, so a proposal someone else sent in between is not closed.
+ */
+async function moveProposals(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  ctx: { workspace: { id: number }; user: { id: number } },
+  ids: number[],
+  to: "dismiss" | "restore",
+): Promise<{ ids: number[] }> {
+  const movable = and(
+    isNull(meetings.scheduledAt),
+    ...(to === "dismiss"
+      ? [eq(meetings.status, "proposed")]
+      : [eq(meetings.status, "cancelled"), eq(meetings.disposition, DISMISSED_PROPOSAL)]),
+  );
+  const rows = await db.select({ id: meetings.id }).from(meetings)
+    .where(and(eq(meetings.workspaceId, ctx.workspace.id), inArray(meetings.id, ids), movable));
+  if (!rows.length) {
+    const { noteNothingToAudit } = await import("../_core/requestContext");
+    noteNothingToAudit();
+    return { ids: [] };
+  }
+  await db.update(meetings)
+    .set((to === "dismiss" ? { status: "cancelled", disposition: DISMISSED_PROPOSAL } : { status: "proposed", disposition: null }) as never)
+    .where(and(eq(meetings.workspaceId, ctx.workspace.id), inArray(meetings.id, rows.map((r) => r.id)), movable));
+  const moved = rows.map((r) => r.id);
+  await recordAudit({
+    workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "meeting",
+    entityId: moved.length === 1 ? moved[0] : 0,
+    after: to === "dismiss" ? { dismissedProposals: moved } : { restoredProposals: moved },
+  });
+  return { ids: moved };
+}
+
 export const meetingsRouter = router({
   list: workspaceProcedure
     .input(z.object({
@@ -102,6 +143,12 @@ export const meetingsRouter = router({
       /** Only meetings scheduled in [from, to): the weeks the Calendar shows. */
       scheduledFrom: z.date().optional(),
       scheduledTo: z.date().optional(),
+      /**
+       * Only proposals someone here dismissed. Otherwise they are left out:
+       * they were never sent, so they are no part of the past meetings a
+       * status of "cancelled" asks for.
+       */
+      dismissed: z.boolean().optional(),
       limit: z.number().int().min(1).max(1000).default(1000),
     }).optional())
     .query(async ({ ctx, input }) => {
@@ -122,6 +169,7 @@ export const meetingsRouter = router({
           input?.ownerOnly ? eq(meetings.ownerUserId, ctx.user.id) : undefined,
           input?.scheduledFrom ? gte(meetings.scheduledAt, input.scheduledFrom) : undefined,
           input?.scheduledTo ? lt(meetings.scheduledAt, input.scheduledTo) : undefined,
+          input?.dismissed ? eq(meetings.disposition, DISMISSED_PROPOSAL) : notDismissed(),
         ))
         .orderBy(desc(meetings.createdAt))
         .limit(input?.limit ?? 1000);
@@ -138,7 +186,20 @@ export const meetingsRouter = router({
           .where(and(eq(emailReplies.workspaceId, ctx.workspace.id), inArr(emailReplies.meetingId, ids)));
         for (const l of links) if (l.meetingId && !sourceByMeeting.has(l.meetingId)) sourceByMeeting.set(l.meetingId, l.id);
       }
-      return rows.map(({ minutes, ...m }) => ({ ...m, hasMinutes: minutes != null, sourceReplyId: sourceByMeeting.get(m.id) ?? null }));
+      // What the card says before anyone presses Approve (2026-12-26): the
+      // same answers sending would give, and which offered times are on a
+      // public holiday. Asked for open proposals only.
+      const open = rows.filter((m) => m.status === "proposed" && !m.scheduledAt);
+      const standing = await proposalStanding(db, ctx.workspace.id, open);
+      const tz = open.length ? await getWorkspaceTimezone(ctx.workspace.id) : null;
+      const holidays = new Map(open.map((m) => [m.id, (Array.isArray(m.proposedTimes) ? (m.proposedTimes as string[]) : [])
+        .flatMap((time) => { const name = publicHolidayAt(time, tz); return name ? [{ time, name }] : []; })]));
+      return rows.map(({ minutes, ...m }) => ({
+        ...m, hasMinutes: minutes != null, sourceReplyId: sourceByMeeting.get(m.id) ?? null,
+        addressInvalid: standing.get(m.id)?.addressInvalid ?? false,
+        declinedAt: standing.get(m.id)?.declinedAt ?? null,
+        holidayTimes: holidays.get(m.id) ?? [],
+      }));
     }),
 
   stats: workspaceProcedure.query(async ({ ctx }) => {
@@ -172,6 +233,10 @@ export const meetingsRouter = router({
       if (!p) throw new TRPCError({ code: "NOT_FOUND", message: "Prospect not found" });
       if (!p.email?.trim()) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "This prospect has no email address, so a meeting invite can't be sent. Add one first." });
+      }
+      const addr = usableEmailOrNull(p.email);
+      if (!addr || (await knownInvalidEmails(db, ctx.workspace.id, [addr])).has(addr)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: `${p.email.trim()} is marked as an address that doesn't work, so a meeting invite wouldn't arrive. Add a working one first.` });
       }
       const id = await proposeMeetingForProspect(ctx.workspace.id, p as any, ctx.user.id, "manual");
       if (!id) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not draft meeting" });
@@ -402,14 +467,19 @@ export const meetingsRouter = router({
 
   /** Approve a proposal & book it — sends the calendar invite when possible. */
   approveAndSend: repProcedure
-    .input(z.object({ id: z.number(), chosenTime: z.string().optional() }))
+    .input(z.object({
+      id: z.number(),
+      chosenTime: z.string().optional(),
+      /** What the page's confirm said stands against it, and the person set aside. */
+      anyway: z.array(z.enum(INVITE_OVERRIDES)).max(INVITE_OVERRIDES.length).optional(),
+    }))
     .mutation(async ({ ctx, input }) => {
       await assertOutboundNotPaused(ctx.workspace.id);
-      const res = await sendMeetingInvite(ctx.workspace.id, input.id, input.chosenTime);
+      const res = await sendMeetingInvite(ctx.workspace.id, input.id, input.chosenTime, { anyway: input.anyway });
       // "update" + book: true, as Approve & send all records it. The action
       // column is a database enum; "book" was rejected there and swallowed,
       // so single approvals went unrecorded until 2026-09-25.
-      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "meeting", entityId: input.id, after: { ...res, book: true, chosenTime: input.chosenTime ?? null } });
+      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "meeting", entityId: input.id, after: { ...res, book: true, chosenTime: input.chosenTime ?? null, ...(input.anyway?.length ? { anyway: input.anyway } : {}) } });
       return res;
     }),
 
@@ -463,7 +533,7 @@ export const meetingsRouter = router({
 
   /**
    * Every OUTDATED proposal in the queue — times all past, or any time outside
-   * the 9:00–16:00 window — freshened, whatever its source (the button is
+   * the 9:00–16:00 window or on a public holiday — freshened, whatever its source (the button is
    * attended; owner ask 2026-09-24). Bounded at 10 per click so a pass of LLM
    * drafts finishes well inside the client's request timeout; `remaining`
    * tells the page whether to offer another pass. Never sends anything.
@@ -686,14 +756,29 @@ export const meetingsRouter = router({
       return res;
     }),
 
-  /** Dismiss (delete) an unbooked AI proposal. */
-  dismissProposal: repProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
-    const db = await getDb();
-    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    await db.delete(meetings)
-      .where(and(eq(meetings.id, input.id), eq(meetings.workspaceId, ctx.workspace.id), eq(meetings.status, "proposed")));
-    return { ok: true };
-  }),
+  /**
+   * Dismiss proposals, one or many (2026-12-26). This deleted the row, so the
+   * autopilot had nothing to remember it by and proposed the same person
+   * again. The row is kept, closed and marked, and restoreProposals puts it
+   * back. Only an open proposal without an agreed time; anything else in the
+   * list is left alone and not counted. Sends nothing.
+   */
+  dismissProposals: repProcedure
+    .input(z.object({ ids: z.array(z.number().int()).min(1).max(500) }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      return moveProposals(db, ctx, input.ids, "dismiss");
+    }),
+
+  /** Put dismissed proposals back in the queue as they were. Sends nothing. */
+  restoreProposals: repProcedure
+    .input(z.object({ ids: z.array(z.number().int()).min(1).max(500) }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      return moveProposals(db, ctx, input.ids, "restore");
+    }),
 
   getAutopilotSettings: workspaceProcedure.query(async ({ ctx }) => {
     const db = await getDb();

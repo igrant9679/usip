@@ -205,8 +205,8 @@ describe("Calls: the kit's title row and three views", () => {
 describe("Meetings: the kit's title row and three views", () => {
   const s = page("MeetingsV2");
   const body = s.slice(s.indexOf("export default function MeetingsV2()"));
-  it("Upcoming | Proposals | Past; with none chosen, Proposals when any wait, else Upcoming", () => {
-    expect(s).toContain('const MEETING_VIEWS = ["", "upcoming", "proposals", "past"] as const;');
+  it("Upcoming | Proposals | Past | Dismissed; with none chosen, Proposals when any wait, else Upcoming", () => {
+    expect(s).toContain('const MEETING_VIEWS = ["", "upcoming", "proposals", "past", "dismissed"] as const;');
     expect(body).toContain('const [viewPick, setView] = useUrlState("view", urlParam.oneOf(MEETING_VIEWS, ""));');
     expect(body).toContain('const view: MeetingView = viewPick || (proposals.length > 0 ? "proposals" : "upcoming");');
     expect(body).toContain('{ id: "proposals", label: "Proposals", badge: proposals.length');
