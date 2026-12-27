@@ -10,7 +10,8 @@
 
 /**
  * The refusals a person may set aside, having been told: they declined before,
- * or the time is on a public holiday. Only the Meetings page's own confirm and
+ * or the time is on a public holiday. Not an address that isn't marked valid
+ * (owner, 2026-12-27): that one is checked or replaced. Only the Meetings page's own confirm and
  * a time agreed on a phone call pass one; the autopilot, Approve & send all,
  * Home's panel and the assistant never do.
  */
@@ -34,6 +35,7 @@ export const MEETING_REFUSALS: Record<string, { full: string; short: string }> =
   already_invited: { short: "already invited", full: "This person already has an upcoming invite or meeting (perhaps under a duplicate record). Nothing was sent." },
   no_attendee_email: { short: "no email address", full: "This prospect has no email address, so there is no one to send the invite to. Nothing was sent." },
   invalid_address: { short: "address marked invalid", full: "This person's email address is marked invalid, so the invite would not arrive. Nothing was sent. Find a new address, or dismiss the proposal." },
+  unconfirmed_address: { short: "address not marked valid", full: "This person's email address is not marked valid, and meeting invites go only to valid addresses. Nothing was sent. Check the address with Verify on their page, or find another one." },
   declined_before: { short: "declined before", full: "This person has already said no to a meeting. Nothing was sent. To send it anyway, approve it on the Meetings page." },
   time_taken: { short: "time taken", full: "That time is already booked on the owner's calendar. Pick another offered time; nothing was sent." },
   days_full: { short: "days are full", full: "The owner already has 3 meetings on every day this proposal offers. Regenerate it for other days; nothing was sent." },

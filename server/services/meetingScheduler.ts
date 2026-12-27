@@ -51,7 +51,8 @@ import type { InviteOverride } from "@shared/meetingInviteRefusal";
 import { publicHolidayAt } from "@shared/publicHolidays";
 import { usableEmailOrNull } from "@shared/fieldHygiene";
 import { closedToAutopilot, declinedMeetings, proposalStanding } from "./meetingStanding";
-import { BAD_PEOPLE_EMAIL_STATUSES, knownInvalidEmails } from "./personStanding";
+import { recordAudit } from "../audit";
+import { newestEmailVerdicts } from "./personStanding";
 import { affectedRowsOf } from "../_core/claim";
 import { stopSequencesForBooking } from "../sequenceConditions";
 import { findSuppression } from "./suppression";
@@ -696,7 +697,8 @@ export async function sendMeetingInvite(
   workspaceId: number,
   meetingId: number,
   chosenTime?: string,
-  opts: { anyway?: readonly InviteOverride[] } = {},
+  /** `gaveAddress`: on a phone call now, and they have just said where to write. */
+  opts: { anyway?: readonly InviteOverride[]; gaveAddress?: boolean } = {},
 ): Promise<SendInviteResult> {
   const db = await getDb();
   if (!db) return { sent: false, scheduledAt: null, reason: "no_db" };
@@ -704,6 +706,16 @@ export async function sendMeetingInvite(
   const [m] = await db.select().from(meetings).where(and(eq(meetings.id, meetingId), eq(meetings.workspaceId, workspaceId)));
   // Dismissed in another tab: as gone from the queue as when it was deleted.
   if (!m || (m.status === "cancelled" && m.disposition === DISMISSED_PROPOSAL)) return { sent: false, scheduledAt: null, reason: "not_found" };
+  // Where it would go, and what stands against that (2026-12-26): asked first,
+  // because the person's valid address may have replaced the one this was
+  // written with. From here on the proposal has it.
+  const standing = (await proposalStanding(db, workspaceId, [m], { gaveAddress: opts.gaveAddress })).get(m.id);
+  if (standing?.email && m.status === "proposed" && standing.email.toLowerCase() !== (m.contactEmail ?? "").trim().toLowerCase()) {
+    await db.update(meetings).set({ contactEmail: standing.email.slice(0, 320) } as never)
+      .where(and(eq(meetings.id, meetingId), eq(meetings.workspaceId, workspaceId), eq(meetings.status, "proposed")));
+    await recordAudit({ workspaceId, actorUserId: null, action: "update", entityType: "meeting", entityId: meetingId, before: { contactEmail: m.contactEmail }, after: { contactEmail: standing.email, reason: "their valid address in People" } });
+    m.contactEmail = standing.email;
+  }
   // No attendee, no invite (2026-09-24): 8 of CommunityForce's bulk-approved
   // proposals had no email, and each still booked a Teams meeting on the
   // owner's calendar with nobody invited, marked "scheduled, invite sent".
@@ -719,9 +731,10 @@ export async function sendMeetingInvite(
     or(gte(meetings.scheduledAt, new Date()), and(isNull(meetings.scheduledAt), isNotNull(meetings.proposalSentAt))),
   )).limit(1);
   if (already) return { sent: false, scheduledAt: null, reason: "already_invited" };
-  // An address marked invalid, or someone who already said no (2026-12-26).
-  const standing = (await proposalStanding(db, workspaceId, [m])).get(m.id);
+  // An address marked invalid, one not marked valid (owner, 2026-12-27), or
+  // someone who already said no (2026-12-26).
   if (standing?.addressInvalid) return { sent: false, scheduledAt: null, reason: "invalid_address" };
+  if (standing?.addressUnconfirmed) return { sent: false, scheduledAt: null, reason: "unconfirmed_address" };
   if (standing?.declinedAt && !opts.anyway?.includes("declined_before")) return { sent: false, scheduledAt: null, reason: "declined_before" };
 
   const times = Array.isArray(m.proposedTimes) ? (m.proposedTimes as string[]) : [];
@@ -1285,8 +1298,9 @@ async function meetingCandidatePool(
       // be sent one, so proposing to them only fills the review queue.
       isNotNull(prospects.email),
       ne(prospects.email, ""),
-      // Nor can one whose address was checked and found to be no good.
-      or(isNull(prospects.emailStatus), notInArray(prospects.emailStatus, [...BAD_PEOPLE_EMAIL_STATUSES])),
+      // Nor, since 2026-12-27, one whose address is not marked valid. Here and
+      // not in the loop, or a page of them would leave it finding nobody.
+      eq(prospects.emailStatus, "valid"),
       closed.prospectIds.size ? notInArray(prospects.id, [...closed.prospectIds]) : undefined,
       closed.emails.size ? notInArray(prospects.email, [...closed.emails]) : undefined,
       onlyProspectIds ? inArray(prospects.id, onlyProspectIds) : undefined,
@@ -1321,12 +1335,13 @@ async function meetingCandidatePool(
   // so the checks above read them as free, and the next run would have offered
   // times again. For good since 2026-12-26: it was 90 days, and only for a
   // Decline pressed on the proposal's own page. A calendar answer that came by
-  // email, and an address a contact's own check found bad, are asked here, for
-  // the people read.
+  // email, and a newer check of the address on another record, are asked here,
+  // for the people read.
   closed.prospectIds.forEach((id) => busy.add(id));
   closed.emails.forEach((e) => busyEmails.add(e));
   (await declinedMeetings(db, workspaceId, emails)).forEach((_at, e) => busyEmails.add(e));
-  (await knownInvalidEmails(db, workspaceId, emails)).forEach((e) => busyEmails.add(e));
+  const verdicts = await newestEmailVerdicts(db, workspaceId, emails);
+  for (const e of emails) if (verdicts.get(e) !== "valid") busyEmails.add(e);
   for (const p of candidates as any[]) if (!usableEmailOrNull(p.email)) busy.add(p.id);
   return { candidates, busy, busyEmails, emailOf };
 }

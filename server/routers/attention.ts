@@ -32,10 +32,27 @@ import {
 import { workspaceProcedure } from "../_core/workspace";
 import { router } from "../_core/trpc";
 import { remindableMeetingStatuses } from "@shared/meetingStatus";
+import { addressHeld, proposalStanding } from "../services/meetingStanding";
 import { genuineReplyScope, genuineSocialReplyScope } from "../services/replyScope";
 import { countReplies, emailsSent } from "../services/activityMetrics";
 import { allowanceFor } from "../services/prospectAllowance";
 import { allowanceUsedUp, allowanceUsedUpReason } from "@shared/prospectAllowance";
+
+/**
+ * The newest three proposals whose invite may go out (2026-12-27): each has an
+ * Approve button on Home, which would only refuse for one whose address is held.
+ */
+async function meetingsToApprove(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, ws: number) {
+  const open = await db.select({
+    id: meetings.id, title: meetings.title, contactName: meetings.contactName, contactEmail: meetings.contactEmail,
+    source: meetings.source, scheduledAt: meetings.scheduledAt, relatedType: meetings.relatedType, relatedId: meetings.relatedId,
+  }).from(meetings)
+    .where(and(eq(meetings.workspaceId, ws), eq(meetings.status, "proposed")))
+    .orderBy(desc(meetings.id)).limit(25);
+  const standing = await proposalStanding(db, ws, open);
+  return open.filter((m) => !addressHeld(standing.get(m.id))).slice(0, 3)
+    .map(({ id, title, contactName }) => ({ id, title, contactName }));
+}
 
 const EMPTY = {
   totalNeedingYou: 0,
@@ -118,10 +135,7 @@ export const attentionRouter = router({
         .orderBy(desc(emailDrafts.id)).limit(5),
       db.select({ n: sql<number>`count(*)` }).from(meetings)
         .where(and(eq(meetings.workspaceId, ws), eq(meetings.status, "proposed"))),
-      db.select({ id: meetings.id, title: meetings.title, contactName: meetings.contactName })
-        .from(meetings)
-        .where(and(eq(meetings.workspaceId, ws), eq(meetings.status, "proposed")))
-        .orderBy(desc(meetings.id)).limit(3),
+      meetingsToApprove(db, ws),
       db.select({ n: sql<number>`count(*)` }).from(emailReplies)
         .where(and(eq(emailReplies.workspaceId, ws), genuineReplyScope(), isNull(emailReplies.handledAt))),
       db.select({ fromEmail: emailReplies.fromEmail, subject: emailReplies.subject, receivedAt: emailReplies.receivedAt })

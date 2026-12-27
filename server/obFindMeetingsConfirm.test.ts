@@ -52,7 +52,7 @@ const caller = () => appRouter.createCaller({
 function prospect(id: number, first: string, email: string | null, score: number, over: Record<string, unknown> = {}) {
   rows("prospects").push({
     id, workspaceId: WS, firstName: first, lastName: "Test", email, company: `Co ${id}`, title: "VP",
-    confidenceScore: score, verificationStatus: null, linkedContactId: null, linkedLeadId: null,
+    confidenceScore: score, emailStatus: "valid", verificationStatus: null, linkedContactId: null, linkedLeadId: null,
     createdAt: new Date(), updatedAt: new Date(Date.UTC(2026, 9, 1, 12, id)), ...over,
   });
 }

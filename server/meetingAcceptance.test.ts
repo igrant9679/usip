@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { meetingDay } from "./__fakes__/meetingDays";
 import { readFileSync } from "node:fs";
-import { calendarAccounts, calendarEvents, meetings } from "../drizzle/schema";
+import { calendarAccounts, calendarEvents, meetings, prospects } from "../drizzle/schema";
 import { BOOKED_MEETING_STATUSES } from "@shared/meetingStatus";
 
 const h = vi.hoisted(() => ({ db: null as any, getEvent: null as any, createEvent: null as any, attribute: null as any, archived: new Set<number>() }));
@@ -63,6 +63,7 @@ function makeDb() {
           else res([w.meeting]);                                              // sendMeetingInvite
         } else if (st.table === calendarAccounts) res(w.accounts);
         else if (st.table === calendarEvents) res([{ externalId: "ms-evt-1" }]);
+        else if (st.table === prospects) res([{ email: "ada@example.org", status: "valid", at: null }]);
         else res([]);
       },
     };

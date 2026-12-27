@@ -61,6 +61,7 @@ beforeEach(() => {
   __resetLiveBusyCacheForTests();
   rows("workspaces").push({ id: WS, name: "LSI", slug: "lsi", ownerUserId: REP, archivedAt: null, plan: "trial" });
   rows("users").push({ id: REP, name: "A", email: "a@lsi.example" });
+  rows("contacts").push({ id: 1, workspaceId: WS, email: "ann@acme.example", emailVerificationStatus: "valid", emailVerifiedAt: null });
 });
 
 describe("which calendar", () => {

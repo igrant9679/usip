@@ -96,6 +96,10 @@ type Meeting = {
   proposalSentAt?: string | Date | null;
   /** What stands against sending an open proposal (services/meetingStanding). */
   addressInvalid?: boolean;
+  /** Not marked valid, so no invite goes to it: what the last check said, or "unchecked". */
+  addressUnconfirmed?: string | null;
+  /** The address it was written with; contactEmail is where it would go now. */
+  writtenForEmail?: string | null;
   declinedAt?: string | Date | null;
   /** The offered times that fall on a public holiday, and which one. */
   holidayTimes?: { time: string; name: string }[];
@@ -164,7 +168,7 @@ export default function MeetingsV2() {
   const generate = trpc.meetings.generateProposals.useMutation({
     onSuccess: (r) => {
       invalidateAll();
-      if (r.proposed === 0) toast.info(r.skipped > 0 ? "No one new to propose: your best-fit people already have a meeting, said no, or can't be emailed" : "No best-fit prospects to schedule yet");
+      if (r.proposed === 0) toast.info(r.skipped > 0 ? "No one new to propose: your best-fit people already have a meeting, said no, or can't be emailed" : "No one to propose to yet. Meeting invites go only to people whose email address is marked valid");
       // Autonomous sends what it finds; Approve leaves it for review.
       else if (r.send) toast.success(`AI proposed ${r.proposed} meeting${r.proposed === 1 ? "" : "s"} and sent ${r.sent} invite${r.sent === 1 ? "" : "s"}${r.sent < r.proposed ? ` (${r.proposed - r.sent} kept for review: see each card)` : ""}`);
       // Paused (2026-10-06): Autonomous drafts instead of sending.
@@ -360,6 +364,10 @@ export default function MeetingsV2() {
   const dismissed = (dismissedQ.data ?? []) as Meeting[];
   // Ticks for proposals that have since left the queue count for nothing.
   const chosen = proposals.filter((m) => picked.has(m.id));
+  // What Approve & send all sends, not what the queue holds.
+  const held = proposals.filter((m) => !m.contactEmail?.trim() || m.addressInvalid || m.addressUnconfirmed || m.declinedAt).length;
+  const ready = proposals.length - held;
+  const heldNote = held === 0 ? "" : ` ${plural(held, "proposal")} here ${held === 1 ? "is" : "are"} not in this count and won't be sent: the email address is not marked valid, or they declined a meeting before.`;
 
   const StatCard = ({ label, value, tone }: { label: string; value: number; tone?: "danger" | "ai" | "good" }) => {
     const color = tone === "danger" ? "#e11d48" : tone === "ai" ? "#7c3aed" : tone === "good" ? "#059669" : accent;
@@ -515,13 +523,13 @@ export default function MeetingsV2() {
                     onCheckedChange={(v) => setPicked(v === true ? new Set(proposals.map((m) => m.id)) : new Set())} />
                   <Sparkles className="size-4" style={{ color: "#7c3aed" }} /> AI meeting proposals ({proposals.length})
                 </h2>
-                <ConfirmButton size="sm" variant="outline" destructive={false} className="h-7 gap-1.5" disabled={approveAllProposed.isPending || approveSend.isPending}
-                  title={`Approve and send all ${proposals.length} proposal${proposals.length === 1 ? "" : "s"}?`}
-                  count={{ n: proposals.length, one: "proposal" }}
-                  consequence={{ kind: "sends", channel: "email", n: proposals.length }}
-                  description="Each prospect is emailed their proposal now, with every offered time that is still free on the owner's calendar as a link. Nothing goes on the calendar until they confirm a time. Proposals whose times have all passed, are all booked or are all on a public holiday are skipped and kept for you to regenerate. So are people who declined a meeting before, and addresses marked invalid."
+                <ConfirmButton size="sm" variant="outline" destructive={false} className="h-7 gap-1.5" disabled={approveAllProposed.isPending || approveSend.isPending || ready === 0}
+                  title={`Approve and send ${ready === proposals.length ? "all " : ""}${plural(ready, "proposal")}?`}
+                  count={{ n: ready, one: "proposal" }}
+                  consequence={{ kind: "sends", channel: "email", n: ready }}
+                  description={"Each prospect is emailed their proposal now, with every offered time that is still free on the owner's calendar as a link. Nothing goes on the calendar until they confirm a time. Proposals whose times have all passed, are all booked or are all on a public holiday are skipped and kept for you to regenerate." + heldNote}
                   confirmLabel="Approve & send all" onConfirm={() => approveAllProposed.mutate()}>
-                  <Send className="size-3.5" /> Approve & send all ({proposals.length})
+                  <Send className="size-3.5" /> Approve & send all ({ready})
                 </ConfirmButton>
                 {/* Each proposal is one AI call: the cost is said first (audit U5). */}
                 <ConfirmButton size="sm" variant="outline" destructive={false} className="h-7 gap-1.5"
@@ -842,7 +850,10 @@ function ProposalCard({
   const holidayOf = (t: string) => (m.holidayTimes ?? []).find((h) => h.time === t)?.name;
   const holidays = Array.from(new Set(future.map(holidayOf).filter((n): n is string => !!n)));
   const holidayOnly = future.length > 0 && future.every((t) => !!holidayOf(t));
-  const badAddress = !noEmail && !!m.addressInvalid;
+  // Marked invalid, or not marked valid (owner, 2026-12-27): no invite goes to it.
+  const unconfirmed = noEmail ? null : m.addressUnconfirmed ?? null;
+  const badAddress = !noEmail && (!!m.addressInvalid || !!unconfirmed);
+  const newAddress = !noEmail && m.writtenForEmail !== undefined && m.writtenForEmail?.trim().toLowerCase() !== m.contactEmail!.trim().toLowerCase();
   const declinedOn = m.declinedAt ? new Date(m.declinedAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : null;
   const approve = () => onApprove(
     [...(declinedOn ? ["declined_before" as const] : []), ...(holidayOnly ? ["public_holiday" as const] : [])],
@@ -905,7 +916,16 @@ function ProposalCard({
           )}
           {badAddress && (
             <div className="text-[11px] text-amber-700 dark:text-amber-500 mt-1.5">
-              {m.contactEmail} is marked as an address that doesn't work, so an invite can't be sent. Find a new one, or dismiss this proposal.
+              {unconfirmed === "accept_all"
+                ? <>{m.contactEmail} can't be confirmed: their mail server accepts every address, right or wrong. Invites go only to addresses marked valid, so find another one, or dismiss this proposal.</>
+                : unconfirmed
+                  ? <>{m.contactEmail} is not marked valid, and invites go only to valid addresses. A manager can check it with Verify on their page.</>
+                  : <>{m.contactEmail} is marked as an address that doesn't work, so an invite can't be sent. Find a new one, or dismiss this proposal.</>}
+            </div>
+          )}
+          {newAddress && (
+            <div className="text-[11px] text-muted-foreground mt-1.5">
+              Goes to {m.contactEmail}, the valid address now on their record.
             </div>
           )}
           {noEmail && (
@@ -988,7 +1008,7 @@ function ProposalCard({
             title="Edit the title, invite text or offered times before approving"
             onClick={() => (editing ? setEditing(false) : startEdit())}>{editing ? "Close" : "Edit"}</Button>
           <Button size="sm" className="h-7 gap-1" disabled={pending || expired || noEmail || badAddress}
-            title={noEmail ? "This prospect has no email address, so there is no one to send the invite to" : badAddress ? "This address is marked as one that doesn't work" : expired ? "Every proposed time has passed — regenerate this proposal" : "Email them the offered times. Nothing goes on the calendar until they pick one."}
+            title={noEmail ? "This prospect has no email address, so there is no one to send the invite to" : badAddress ? (unconfirmed ? "This address is not marked valid, and invites go only to valid ones" : "This address is marked as one that doesn't work") : expired ? "Every proposed time has passed — regenerate this proposal" : "Email them the offered times. Nothing goes on the calendar until they pick one."}
             onClick={approve}><Send className="size-3.5" /> Approve &amp; send</Button>
           <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" title="Dismiss. The autopilot won't propose them again" aria-label="Dismiss" disabled={pending} onClick={onDismiss}><X className="size-4" /></Button>
         </div>

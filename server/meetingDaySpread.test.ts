@@ -5,7 +5,7 @@
  * stopped counting, and Oct 8 stayed the least-offered day for all eight.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { calendarAccounts, calendarEvents, meetings, workspaceSettings, workspaces } from "../drizzle/schema";
+import { calendarAccounts, calendarEvents, meetings, workspaceSettings, workspaces, prospects } from "../drizzle/schema";
 import { meetingDay } from "./__fakes__/meetingDays";
 
 const h = vi.hoisted(() => ({ db: null as any, createEvent: null as any }));
@@ -96,6 +96,7 @@ function makeDb() {
         }
         if (st.table === calendarAccounts) return res([{ id: 2, workspaceId: 4, userId: 5721, calendarId: null, unipileAccountId: "acc" }]);
         if (st.table === workspaces) return res([{ name: "CommunityForce" }]);
+        if (st.table === prospects) return res([{ email: "ada@example.org", status: "valid", at: null }]);
         if (st.table === calendarEvents || st.table === workspaceSettings) return res([]);
         return res([]);
       },

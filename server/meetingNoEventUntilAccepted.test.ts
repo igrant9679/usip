@@ -9,7 +9,7 @@ import { readFileSync } from "fs";
 import path from "path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { meetingDay } from "./__fakes__/meetingDays";
-import { activities, calendarAccounts, calendarEvents, meetings, notifications, users, workspaces } from "../drizzle/schema";
+import { activities, calendarAccounts, calendarEvents, meetings, notifications, users, workspaces, prospects } from "../drizzle/schema";
 
 const h = vi.hoisted(() => ({
   db: null as any,
@@ -82,6 +82,7 @@ function makeDb() {
       if (table === calendarAccounts) return [{ id: 2, workspaceId: 4, userId: 5721, calendarId: null, unipileAccountId: "acc" }];
       if (table === users) return [{ name: "Khaja Syed" }];
       if (table === workspaces) return [{ name: "CommunityForce" }];
+      if (table === prospects) return [{ email: "ada@example.org", status: "valid", at: null }];
       return [];
     };
     const q: any = {

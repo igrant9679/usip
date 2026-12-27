@@ -12,7 +12,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { meetingDay } from "./__fakes__/meetingDays";
-import { calendarAccounts, calendarEvents, meetings, workspaceSettings, workspaces } from "../drizzle/schema";
+import { calendarAccounts, calendarEvents, meetings, workspaceSettings, workspaces, prospects } from "../drizzle/schema";
 
 const h = vi.hoisted(() => ({ db: null as any, listEvents: null as any, createEvent: null as any }));
 
@@ -98,6 +98,7 @@ function makeDb() {
         if (st.table === meetings) res(fields && Object.keys(fields).length === 1 && "id" in fields ? w.dupes : fields ? w.others : [w.meeting]);
         else if (st.table === calendarAccounts) res(w.accounts);
         else if (st.table === workspaces) res([{ name: "CommunityForce" }]);
+        else if (st.table === prospects) res([{ email: "ada@example.org", status: "valid", at: null }]);
         else if (st.table === calendarEvents || st.table === workspaceSettings) res([]);
         else res([]);
       },

@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "meeting-invites-valid-only", at: "2026-12-27T19:30:00Z",
+    title: "Meeting invites go only to valid addresses",
+    body: "Meeting proposals now follow the same rule as campaigns. If someone's email address isn't marked valid, their card says so and can't be approved. A manager can check the address with Verify on the person's page, and once People has a valid one, the proposal uses it. People who booked through your link, replied to you or agreed a time by phone aren't affected.",
+    href: "/v2/meetings",
+  },
+  {
     id: "booking-link-holidays", at: "2026-12-27T17:15:00Z",
     title: "Your booking link no longer offers public holidays",
     body: "People can't book you on a public holiday any more. In a US time zone that means the federal holidays, and the weekday each is observed on when it falls on a weekend. Anywhere else it's New Year's Day and Christmas Day. To take bookings on those days, press Availability next to your booking link and switch off Block public holidays.",
