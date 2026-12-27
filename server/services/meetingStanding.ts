@@ -12,16 +12,24 @@
  *      Decline button on a proposal's own page, and forgot that after 90 days.
  *   3. Addresses already marked invalid were proposed and could be sent to.
  *
+ * Owner, 2026-12-27: "meeting invites should only go to valid addresses", the
+ * rule campaign email already follows (are/emailGate). One nobody has
+ * confirmed is held here, and Approve cannot get past it. The person's valid
+ * address, once People has one, is used instead of the copy the proposal was
+ * written with, so a held one is not stuck.
+ *
  * Asked by the autopilot's pick, by sendMeetingInvite and by the Meetings
  * page, so the three cannot disagree about a person.
  */
 import { and, eq, inArray, isNull, like, ne, or, type SQL } from "drizzle-orm";
 import { DECLINED_BY_PROSPECT, DISMISSED_PROPOSAL } from "@shared/meetingStatus";
 import { usableEmailOrNull } from "@shared/fieldHygiene";
-import { emailReplies, meetings } from "../../drizzle/schema";
+import { isGenericInboxEmail } from "@shared/genericEmail";
+import { contacts, emailReplies, leads, meetings, prospects, voiceCalls } from "../../drizzle/schema";
 import type { getDb } from "../db";
 import { normalizeSuppressionEmail } from "../unsubscribe";
-import { knownInvalidEmails } from "./personStanding";
+import { isBadPeopleEmail, newestEmailVerdicts } from "./personStanding";
+import { recordSuppressionTarget, suppressionBlockingNewEmail } from "./suppression";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -109,28 +117,99 @@ export async function declinedMeetings(db: Db, workspaceId: number, emails: Arra
 }
 
 export interface ProposalStanding {
+  /** The address the invite would go to: the proposal's own or, when that one can't be used, the person's valid one. */
+  email: string | null;
   /** Not an address, or one the last check marked invalid: an invite would not arrive. */
   addressInvalid: boolean;
+  /** Not marked valid, so the invite is held: what the last check said ("accept_all", "risky"), or "unchecked". */
+  addressUnconfirmed: string | null;
   /** When they last said no to a meeting, if they have. */
   declinedAt: Date | null;
+}
+
+type OpenProposal = {
+  id: number; source?: string | null; scheduledAt?: Date | string | null; contactEmail?: string | null;
+  relatedType?: string | null; relatedId?: number | null;
+};
+
+/** Anything here means no invite goes to the address the proposal has. */
+export function addressHeld(s: ProposalStanding | undefined): boolean {
+  return !!s && (s.addressInvalid || !!s.addressUnconfirmed);
+}
+
+/** The address on the record each proposal is about, as it is now. */
+async function addressesOnRecord(db: Db, workspaceId: number, rows: OpenProposal[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  for (const [type, table] of [["prospect", prospects], ["contact", contacts], ["lead", leads]] as const) {
+    const mine = rows.filter((m) => m.relatedType === type && m.relatedId);
+    if (!mine.length) continue;
+    const found = await db.select({ id: table.id, email: table.email }).from(table)
+      .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, mine.map((m) => m.relatedId!))));
+    const byId = new Map(found.map((r) => [r.id, r.email]));
+    for (const m of mine) {
+      const email = usableEmailOrNull(byId.get(m.relatedId!));
+      if (email) out.set(m.id, email);
+    }
+  }
+  return out;
+}
+
+/** Proposals made on a phone call: the person gave us the address themselves. */
+async function madeOnACall(db: Db, workspaceId: number, ids: number[]): Promise<Set<number>> {
+  if (!ids.length) return new Set();
+  const calls = await db.select({ meetingId: voiceCalls.meetingId }).from(voiceCalls)
+    .where(and(eq(voiceCalls.workspaceId, workspaceId), inArray(voiceCalls.meetingId, ids)));
+  return new Set(calls.map((c) => Number(c.meetingId)));
 }
 
 /**
  * What stands against sending each of these proposals. Nothing does for a time
  * the person already agreed (scheduledAt), nor for one made from their own
- * reply (source "inbound"): they wrote from that address, and asked.
+ * reply (source "inbound"): they wrote from that address, and asked. One they
+ * gave on a phone call need not be marked valid either, but one known to be
+ * dead is still refused. `gaveAddress` is that call, while it is going on.
+ *
+ * Reads only. sendMeetingInvite is what puts a new address on the proposal.
  */
 export async function proposalStanding(
   db: Db,
   workspaceId: number,
-  rows: Array<{ id: number; source?: string | null; scheduledAt?: Date | string | null; contactEmail?: string | null }>,
+  rows: OpenProposal[],
+  opts: { gaveAddress?: boolean } = {},
 ): Promise<Map<number, ProposalStanding>> {
-  const asked = rows.filter((m) => !m.scheduledAt && m.source !== "inbound" && m.contactEmail?.trim());
+  const asked = rows.filter((m) => !m.scheduledAt && m.source !== "inbound");
   if (!asked.length) return new Map();
-  const emails = asked.map((m) => m.contactEmail);
-  const [invalid, declined] = await Promise.all([knownInvalidEmails(db, workspaceId, emails), declinedMeetings(db, workspaceId, emails)]);
+  const verdicts = await newestEmailVerdicts(db, workspaceId, asked.map((m) => m.contactEmail));
+  const verdictOf = (email: string | null | undefined) => verdicts.get(normalizeSuppressionEmail(email));
+  const confirmed = (email: string | null | undefined) => !!usableEmailOrNull(email) && verdictOf(email) === "valid";
+
+  const unsure = asked.filter((m) => !confirmed(m.contactEmail));
+  const gave = opts.gaveAddress ? new Set(unsure.map((m) => m.id)) : await madeOnACall(db, workspaceId, unsure.map((m) => m.id));
+  // The person's address now, for the ones that can't go to the old copy.
+  const instead = await addressesOnRecord(db, workspaceId, unsure.filter((m) => !gave.has(m.id)));
+  for (const [id, email] of Array.from(instead)) {
+    const m = unsure.find((x) => x.id === id)!;
+    if (isGenericInboxEmail(email) || normalizeSuppressionEmail(email) === normalizeSuppressionEmail(m.contactEmail)) instead.delete(id);
+  }
+  if (instead.size) (await newestEmailVerdicts(db, workspaceId, Array.from(instead.values()))).forEach((v, k) => verdicts.set(k, v));
+  for (const [id, email] of Array.from(instead)) {
+    const m = unsure.find((x) => x.id === id)!;
+    // As a campaign taking a newer address does (are/emailGate): an opt-out at
+    // the old one, or against the person, is not lost with it (P86).
+    if (!confirmed(email) || (await suppressionBlockingNewEmail(workspaceId, await recordSuppressionTarget(workspaceId, { relatedType: m.relatedType, relatedId: m.relatedId, email: m.contactEmail })))) instead.delete(id);
+  }
+
+  const declined = await declinedMeetings(db, workspaceId, [...asked.map((m) => m.contactEmail), ...Array.from(instead.values())]);
   return new Map(asked.map((m) => {
-    const key = normalizeSuppressionEmail(m.contactEmail);
-    return [m.id, { addressInvalid: !usableEmailOrNull(m.contactEmail) || invalid.has(key), declinedAt: declined.get(key) ?? null }];
+    const email = instead.get(m.id) ?? (m.contactEmail?.trim() || null);
+    const verdict = verdictOf(email);
+    const addressInvalid = !!email && (!usableEmailOrNull(email) || isBadPeopleEmail(verdict));
+    // A no given at the old address is still theirs.
+    const noes = [email, m.contactEmail].map((e) => declined.get(normalizeSuppressionEmail(e))).filter((d): d is Date => !!d);
+    return [m.id, {
+      email, addressInvalid,
+      addressUnconfirmed: !email || addressInvalid || verdict === "valid" || gave.has(m.id) ? null : verdict ?? "unchecked",
+      declinedAt: noes.length ? new Date(Math.max(...noes.map((d) => d.getTime()))) : null,
+    }];
   }));
 }

@@ -575,7 +575,8 @@ export const realDeps: SessionDeps = {
     }
     if (!id) return { ok: false, meetingId: null, reason: "provider_error" };
     // They agreed this time on the call, so an earlier no, or a holiday, is theirs to set aside.
-    const sent = await sendMeetingInvite(ctx.workspaceId, id, iso, { anyway: INVITE_OVERRIDES });
+    // And they said where to write, so the address need not be marked valid; a dead one is refused.
+    const sent = await sendMeetingInvite(ctx.workspaceId, id, iso, { anyway: INVITE_OVERRIDES, gaveAddress: true });
     return { ok: sent.sent, meetingId: id, reason: sent.reason };
   },
 

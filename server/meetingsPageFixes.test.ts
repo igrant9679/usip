@@ -69,13 +69,18 @@ function person(first: string, score: number, over: Record<string, unknown> = {}
   const id = nextId++;
   rows("prospects").push({
     id, workspaceId: WS, firstName: first, lastName: "Test", email: `${first.toLowerCase()}@example.org`, company: `Co ${id}`, title: "VP",
-    confidenceScore: score, verificationStatus: null, emailStatus: null, emailVerifiedAt: null, linkedContactId: null, linkedLeadId: null,
+    confidenceScore: score, verificationStatus: null, emailStatus: "valid", emailVerifiedAt: null, linkedContactId: null, linkedLeadId: null,
     createdAt: new Date(), updatedAt: new Date(), ...over,
   });
   return id;
 }
+/** A proposal to someone whose address is marked valid, unless a test has put that address on a record itself. */
 function meeting(over: Record<string, unknown> = {}) {
   const id = nextId++;
+  const to = String(over.contactEmail ?? "ada@example.org");
+  if (![...rows("prospects"), ...rows("contacts")].some((r) => r.email === to)) {
+    rows("contacts").push({ id: nextId++, workspaceId: WS, email: to, emailVerificationStatus: "valid", emailVerifiedAt: null });
+  }
   rows("meetings").push({
     id, workspaceId: WS, ownerUserId: ME, relatedType: "prospect", relatedId: null, contactName: "Ada Test", contactEmail: "ada@example.org", company: "Co",
     title: `Intro ${id}`, status: "proposed", disposition: null, attendeeResponse: null, attendeeRespondedAt: null, proposedTimes: [WED, THU],
@@ -163,9 +168,9 @@ describe("who the search proposes to", () => {
     person("Bounced", 80, { emailStatus: "valid", emailVerifiedAt: new Date("2026-01-01") });
     rows("contacts").push({ id: 5, workspaceId: WS, email: "bounced@example.org", emailVerificationStatus: "invalid", emailVerifiedAt: new Date("2026-06-01") });
     person("Placeholder", 70, { email: "unknown" });
-    // Checked and only unconfirmed: still proposed, for a person to look at.
+    // Checked and only unconfirmed: proposed until 2026-12-27, when the owner said valid addresses only.
     person("Risky", 60, { emailStatus: "risky" });
-    expect((await found()).sort()).toEqual(["good@example.org", "risky@example.org"]);
+    expect(await found()).toEqual(["good@example.org"]);
   });
 
   it("not someone whose no came as a calendar answer by email, however long ago", async () => {

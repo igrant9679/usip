@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { meetingDay } from "./__fakes__/meetingDays";
-import { calendarAccounts, meetings, workspaces } from "../drizzle/schema";
+import { calendarAccounts, meetings, workspaces, prospects } from "../drizzle/schema";
 import type { TrpcContext } from "./_core/context";
 
 const h = vi.hoisted(() => ({ db: null as any, createEvent: null as any, tz: "America/New_York" }));
@@ -79,6 +79,7 @@ function makeDb() {
         // ...and the one-invite-per-person check reads ids only: none here.
         } else if (st.table === meetings) res(fields && ("proposedTimes" in (fields as object) || (Object.keys(fields as object).length === 1 && "id" in (fields as object))) ? [] : [w.meeting]);
         else if (st.table === calendarAccounts) res([{ id: 1, workspaceId: 2, userId: 2, calendarId: null, unipileAccountId: "acc" }]);
+        else if (st.table === prospects) res([{ email: "ada@example.org", status: "valid", at: null }]);
         else res([]);
       },
     };

@@ -28,8 +28,9 @@ import { DISMISSED_PROPOSAL, MEETING_STATUSES, remindableMeetingStatuses } from 
 import { INVITE_OVERRIDES } from "@shared/meetingInviteRefusal";
 import { publicHolidayAt } from "@shared/publicHolidays";
 import { usableEmailOrNull } from "@shared/fieldHygiene";
-import { notDismissed, proposalStanding } from "../services/meetingStanding";
-import { knownInvalidEmails } from "../services/personStanding";
+import { addressHeld, notDismissed, proposalStanding } from "../services/meetingStanding";
+import { normalizeSuppressionEmail } from "../unsubscribe";
+import { newestEmailVerdicts, isBadPeopleEmail } from "../services/personStanding";
 import { stopSequencesForBooking } from "../sequenceConditions";
 
 // Was a fourth hand-written copy of the enum, for this router's z.enum(). The
@@ -196,7 +197,12 @@ export const meetingsRouter = router({
         .flatMap((time) => { const name = publicHolidayAt(time, tz); return name ? [{ time, name }] : []; })]));
       return rows.map(({ minutes, ...m }) => ({
         ...m, hasMinutes: minutes != null, sourceReplyId: sourceByMeeting.get(m.id) ?? null,
+        // Where the invite would go: their valid address in People, when the
+        // proposal's own can't be used (sending puts it on the proposal).
+        contactEmail: standing.get(m.id)?.email ?? m.contactEmail,
+        writtenForEmail: m.contactEmail,
         addressInvalid: standing.get(m.id)?.addressInvalid ?? false,
+        addressUnconfirmed: standing.get(m.id)?.addressUnconfirmed ?? null,
         declinedAt: standing.get(m.id)?.declinedAt ?? null,
         holidayTimes: holidays.get(m.id) ?? [],
       }));
@@ -235,8 +241,13 @@ export const meetingsRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: "This prospect has no email address, so a meeting invite can't be sent. Add one first." });
       }
       const addr = usableEmailOrNull(p.email);
-      if (!addr || (await knownInvalidEmails(db, ctx.workspace.id, [addr])).has(addr)) {
+      const verdict = addr ? (await newestEmailVerdicts(db, ctx.workspace.id, [addr])).get(normalizeSuppressionEmail(addr)) : undefined;
+      if (!addr || isBadPeopleEmail(verdict)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: `${p.email.trim()} is marked as an address that doesn't work, so a meeting invite wouldn't arrive. Add a working one first.` });
+      }
+      // Valid addresses only (owner, 2026-12-27): drafting one that can't be sent helps nobody.
+      if (verdict !== "valid") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: `${addr} is not marked valid, and meeting invites go only to valid addresses. Check it with Verify on their page first, or add another one.` });
       }
       const id = await proposeMeetingForProspect(ctx.workspace.id, p as any, ctx.user.id, "manual");
       if (!id) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not draft meeting" });
@@ -490,17 +501,33 @@ export const meetingsRouter = router({
    * so a proposal whose times have all passed is skipped and reported, not
    * silently booked in the past. Bounded at 50 per call; each send is
    * audited exactly like a single approve.
+   *
+   * People whose address can't be written to are counted and passed over
+   * before the 50 are taken (2026-12-27): the newest 50 could all be held, and
+   * the ones behind them would never be reached.
    */
   approveAllProposed: repProcedure.mutation(async ({ ctx }) => {
     await assertOutboundNotPaused(ctx.workspace.id);
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    const rows = await db.select({ id: meetings.id }).from(meetings)
+    const open = await db.select({
+      id: meetings.id, source: meetings.source, scheduledAt: meetings.scheduledAt, contactEmail: meetings.contactEmail,
+      relatedType: meetings.relatedType, relatedId: meetings.relatedId,
+    }).from(meetings)
       .where(and(eq(meetings.workspaceId, ctx.workspace.id), eq(meetings.status, "proposed")))
-      .orderBy(desc(meetings.createdAt)).limit(50);
+      .orderBy(desc(meetings.createdAt)).limit(1000);
+    const standing = await proposalStanding(db, ctx.workspace.id, open);
     let sent = 0;
     const skipped: Record<string, number> = {};
-    for (const m of rows) {
+    const rows: typeof open = [];
+    for (const m of open) {
+      const s = standing.get(m.id);
+      if (!addressHeld(s)) { rows.push(m); continue; }
+      const k = s!.addressInvalid ? "invalid_address" : "unconfirmed_address";
+      skipped[k] = (skipped[k] ?? 0) + 1;
+    }
+    const held = open.length - rows.length;
+    for (const m of rows.slice(0, 50)) {
       try {
         const res = await sendMeetingInvite(ctx.workspace.id, m.id);
         await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "meeting", entityId: m.id, after: { ...res, bulk: true, book: true } });
@@ -509,7 +536,7 @@ export const meetingsRouter = router({
         const k = (e as Error).message || "error"; skipped[k] = (skipped[k] ?? 0) + 1;
       }
     }
-    return { sent, attempted: rows.length, skipped };
+    return { sent, attempted: held + Math.min(rows.length, 50), skipped };
   }),
 
   /**

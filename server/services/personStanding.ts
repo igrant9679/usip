@@ -68,24 +68,25 @@ const chunked = <T,>(xs: T[], n = 1000): T[][] => {
   return out;
 };
 
+/** Two checks of one address at the same moment, or neither dated: the more careful one stands. */
+const severity = (status: string): number => (isBadPeopleEmail(status) ? 2 : status === "valid" ? 0 : 1);
+
 /**
- * Which of these addresses the workspace last found to be no good, from People
- * and contacts alike. The newest verdict wins, so an address re-checked and
- * passed is usable again whichever record holds the older one; "unknown" is no
- * verdict. The caller asks blockInvalidEmailsFromSequences first: whether a
- * sequence may mail such an address is the workspace's setting.
+ * What the last check of each address said ("valid", "accept_all", "risky",
+ * "invalid"), from People and contacts alike. The newest verdict wins,
+ * whichever record holds the older one. "unknown" is no verdict: an address
+ * with none is not in the map.
  */
-export async function knownInvalidEmails(db: Db, workspaceId: number, emails: Array<string | null | undefined>): Promise<Set<string>> {
+export async function newestEmailVerdicts(db: Db, workspaceId: number, emails: Array<string | null | undefined>): Promise<Map<string, string>> {
   const addrs = Array.from(new Set(emails.map((e) => normalizeSuppressionEmail(e)).filter(Boolean)));
-  const newest = new Map<string, { at: number; bad: boolean }>();
+  const newest = new Map<string, { at: number; status: string }>();
   const note = (r: { email: string | null; status: string | null; at: Date | string | null }) => {
     const key = normalizeSuppressionEmail(r.email);
     const status = String(r.status ?? "").trim().toLowerCase();
     if (!key || !status || status === "unknown") return;
     const at = r.at ? new Date(r.at).getTime() || 0 : 0;
-    const bad = isBadPeopleEmail(status);
     const prior = newest.get(key);
-    if (!prior || at > prior.at || (at === prior.at && bad)) newest.set(key, { at, bad });
+    if (!prior || at > prior.at || (at === prior.at && severity(status) > severity(prior.status))) newest.set(key, { at, status });
   };
   for (const part of chunked(addrs)) {
     const [people, crm] = await Promise.all([
@@ -97,7 +98,17 @@ export async function knownInvalidEmails(db: Db, workspaceId: number, emails: Ar
     people.forEach(note);
     crm.forEach(note);
   }
-  return new Set(Array.from(newest).filter(([, v]) => v.bad).map(([k]) => k));
+  return new Map(Array.from(newest, ([k, v]) => [k, v.status]));
+}
+
+/**
+ * Which of these addresses the workspace last found to be no good. An address
+ * re-checked and passed is usable again. The caller asks
+ * blockInvalidEmailsFromSequences first: whether a sequence may mail such an
+ * address is the workspace's setting.
+ */
+export async function knownInvalidEmails(db: Db, workspaceId: number, emails: Array<string | null | undefined>): Promise<Set<string>> {
+  return new Set(Array.from(await newestEmailVerdicts(db, workspaceId, emails)).filter(([, status]) => isBadPeopleEmail(status)).map(([k]) => k));
 }
 
 /**

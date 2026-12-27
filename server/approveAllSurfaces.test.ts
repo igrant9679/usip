@@ -87,7 +87,7 @@ describe("bulk approvals are whole-queue, not page-scoped", () => {
     const proc = server.slice(server.indexOf("approveAllProposed:"), server.indexOf("reschedule:"));
     expect(proc).toContain("sendMeetingInvite(ctx.workspace.id, m.id)"); // no chosenTime → earliest future slot
     expect(proc).toContain("skipped[k]");
-    expect(proc).toMatch(/limit\(50\)/);
+    expect(proc).toContain("rows.slice(0, 50)"); // at most 50 sends a press
   });
 
   it("proposal extensions reuse the single approve (activity log + client email identical)", () => {

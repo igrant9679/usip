@@ -53,11 +53,11 @@ function makeDb() {
       innerJoin() { return b; }, where() { return b; }, orderBy() { return b; }, limit() { return b; },
       then(res: (v: unknown) => void) {
         if (st.table === prospects) res(dupProspects ? [
-          { id: 1, firstName: "Erika", lastName: "D", email: "erika@example.org", company: "Acme" },
-          { id: 2, firstName: "Erika", lastName: "D", email: "Erika@Example.org ", company: "Acme" },
+          { id: 1, firstName: "Erika", lastName: "D", email: "erika@example.org", company: "Acme", status: "valid" },
+          { id: 2, firstName: "Erika", lastName: "D", email: "Erika@Example.org ", company: "Acme", status: "valid" },
         ] : [
-          { id: 1, firstName: "Ada", lastName: "One", email: "ada@example.org", company: "Acme" },
-          { id: 2, firstName: "Bo", lastName: "Two", email: "bo@example.org", company: "Beta" },
+          { id: 1, firstName: "Ada", lastName: "One", email: "ada@example.org", company: "Acme", status: "valid" },
+          { id: 2, firstName: "Bo", lastName: "Two", email: "bo@example.org", company: "Beta", status: "valid" },
         ]);
         // sendMeetingInvite's read of the proposal it is sending: the one just inserted.
         else if (st.table === meetings && !fields) res(inserted.slice(-1).map((v, i) => ({ id: 100 + inserted.length - 1 + i, ...v })));

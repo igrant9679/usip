@@ -44,7 +44,7 @@ describe("a time agreed on a call", () => {
     // No scheduledAt: that is what sends it as a link to confirm rather than a calendar event.
     expect(row).not.toHaveProperty("scheduledAt");
     expect(row.inviteMessage).toContain("Please confirm the time we agreed");
-    expect(sendMeetingInvite).toHaveBeenCalledWith(4, 600, ISO, { anyway: ["declined_before", "public_holiday"] });
+    expect(sendMeetingInvite).toHaveBeenCalledWith(4, 600, ISO, { anyway: ["declined_before", "public_holiday"], gaveAddress: true });
   });
 
   it("a second pick on the same call goes back to a proposal, so a fresh link replaces the first", async () => {
@@ -52,7 +52,7 @@ describe("a time agreed on a call", () => {
     const later = "2026-10-09T15:00:00.000Z";
     await realDeps.book(ctx, later, "dana@acme.com", 600);
     expect(st.updates[0]).toMatchObject({ status: "proposed", proposalToken: null, proposalSentAt: null, inviteSent: false, proposedTimes: [later] });
-    expect(sendMeetingInvite).toHaveBeenCalledWith(4, 600, later, { anyway: ["declined_before", "public_holiday"] });
+    expect(sendMeetingInvite).toHaveBeenCalledWith(4, 600, later, { anyway: ["declined_before", "public_holiday"], gaveAddress: true });
   });
 
   it("if they already confirmed from the email during the call, nothing is changed or re-sent", async () => {

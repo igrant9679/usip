@@ -738,17 +738,18 @@ export const assistantRouter = router({
           // a separate human step, so this stays on the right side of the
           // no-sends line even though a meeting invite is ultimately an email.
           let drafted = 0;
-          const failed: number[] = [];
+          const failed: string[] = [];
           for (const id of args.prospectIds as number[]) {
             try {
               await caller.meetings.propose({ relatedId: id, relatedType: "prospect" } as never);
               drafted++;
-            } catch {
-              failed.push(id);
+            } catch (e) {
+              // Why, or "3 failed" leaves the person guessing (2026-12-27: most are an address not marked valid).
+              failed.push(`#${id}: ${(e as Error).message}`);
             }
           }
           summary = `Drafted ${drafted} meeting proposal(s) — review them in the approval queue`
-            + (failed.length ? `; ${failed.length} failed (#${failed.join(", #")})` : "");
+            + (failed.length ? `; ${failed.length} not drafted (${failed.join(" ")})` : "");
           break;
         }
         case "create_campaign": {

@@ -195,8 +195,8 @@ describe("Decline on the meeting-proposal page (G70)", () => {
 describe("after a Decline the meeting autopilot leaves that person alone (G70)", () => {
   function seedProspects() {
     rows("prospects").push(
-      { id: 77, workspaceId: WS, firstName: "Vee", lastName: "V", email: "vee@visitor.example", company: "V Co", verificationStatus: null, confidenceScore: 90, updatedAt: new Date() },
-      { id: 78, workspaceId: WS, firstName: "Bo", lastName: "B", email: "bo@visitor.example", company: "B Co", verificationStatus: null, confidenceScore: 80, updatedAt: new Date() },
+      { id: 77, workspaceId: WS, firstName: "Vee", lastName: "V", email: "vee@visitor.example", company: "V Co", verificationStatus: null, emailStatus: "valid", confidenceScore: 90, updatedAt: new Date() },
+      { id: 78, workspaceId: WS, firstName: "Bo", lastName: "B", email: "bo@visitor.example", company: "B Co", verificationStatus: null, emailStatus: "valid", confidenceScore: 80, updatedAt: new Date() },
     );
   }
 
@@ -210,7 +210,7 @@ describe("after a Decline the meeting autopilot leaves that person alone (G70)",
 
   it("the same person matched by email under another prospect row is skipped too", async () => {
     seedProspects();
-    rows("prospects").push({ id: 79, workspaceId: WS, firstName: "Vee", lastName: "Dup", email: "Vee@Visitor.example", company: "V Co", verificationStatus: null, confidenceScore: 70, updatedAt: new Date() });
+    rows("prospects").push({ id: 79, workspaceId: WS, firstName: "Vee", lastName: "Dup", email: "Vee@Visitor.example", company: "V Co", verificationStatus: null, emailStatus: "valid", confidenceScore: 70, updatedAt: new Date() });
     invited();
     await declineProposalPick(TOKEN);
     expect((await previewMeetingCandidates(WS, 5)).map((p) => p.id)).toEqual([78]);
