@@ -18,7 +18,7 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "meeting-invites-valid-only", at: "2026-12-27T17:30:00Z",
+    id: "meeting-invites-valid-only", at: "2026-12-27T19:30:00Z",
     title: "Meeting invites go only to valid addresses",
     body: "Meeting proposals now follow the same rule as campaigns. If someone's email address isn't marked valid, their card says so and can't be approved. A manager can check the address with Verify on the person's page, and once People has a valid one, the proposal uses it. People who booked through your link, replied to you or agreed a time by phone aren't affected.",
     href: "/v2/meetings",
