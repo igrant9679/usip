@@ -21,8 +21,8 @@ export function describeWriteError(e: unknown): string | null {
     return field ? `${field} is too long` : "a value is too long";
   }
   if (code === "ER_DUP_ENTRY" || /duplicate entry/i.test(reason)) {
-    const key = reason.match(/for key '([^']+)'/i)?.[1];
-    return key ? `a record with this value already exists (${key})` : "a record with this value already exists";
+    // Not the index's name: that is a column of ours, and one names a data vendor (2026-12-27).
+    return "a record with this value already exists";
   }
   if (code === "ER_BAD_NULL_ERROR" || /cannot be null/i.test(reason)) {
     return field ? `${field} is required` : "a required value is missing";

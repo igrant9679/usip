@@ -21,6 +21,9 @@
  * been limited is what emptied the ARE Active tab in 320072b.
  */
 
+import { UNEXPECTED_ERR_MSG } from "./const";
+import { withoutQueryText } from "./enrichmentErrorLabel";
+
 export type EmailFeedKind = "log" | "draft" | "queued" | "inbound";
 
 export type EmailFeedDirection = "outbound" | "inbound";
@@ -118,7 +121,7 @@ const DELIVERED_STATUSES = new Set(["sent", "received"]);
 export function failureReasonFor(status: string, reason: string | null | undefined): string | null {
   if (!reason) return null;
   if (DELIVERED_STATUSES.has(status)) return null;
-  return reason;
+  return withoutQueryText(reason) || UNEXPECTED_ERR_MSG;
 }
 
 /** A row is "engaged" when the recipient did something with it. */

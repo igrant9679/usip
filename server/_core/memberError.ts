@@ -1,0 +1,63 @@
+/**
+ * What leaves the server when something fails (2026-12-27).
+ *
+ * A message somebody wrote reaches the member as they wrote it, whichever kind
+ * of error carries it. Two kinds nobody wrote do not: database text
+ * (dbErrorText.ts rewords it where it starts; this is the check at the door)
+ * and the language's own complaints, such as "Cannot read properties of
+ * undefined". The log keeps what was replaced.
+ */
+import { TRPCError } from "@trpc/server";
+import { UNEXPECTED_ERR_MSG } from "@shared/const";
+import { driverErrorOf, framesOf, plainDatabaseMessage } from "./dbErrorText";
+
+const FAILED_QUERY = /\bFailed query: /;
+const LANGUAGE_ERRORS = new Set(["TypeError", "ReferenceError", "RangeError", "SyntaxError"]);
+
+/**
+ * A mistake in our code or a reply we could not read. One with a code is Node
+ * answering a question instead: "Invalid URL" is about what somebody typed.
+ */
+function isLanguageError(e: unknown): boolean {
+  return e instanceof Error && LANGUAGE_ERRORS.has(e.name) && typeof (e as { code?: unknown }).code !== "string";
+}
+
+/** The error tRPC wrapped, when it added no words of its own. */
+function unwrapped(e: unknown): unknown {
+  if (!(e instanceof TRPCError) || e.code !== "INTERNAL_SERVER_ERROR") return e;
+  return e.cause && e.cause.message === e.message ? e.cause : e;
+}
+
+/** The message to send, or `fallback` when the error has none. */
+export function memberMessage(e: unknown, fallback: string = UNEXPECTED_ERR_MSG): string {
+  const text = e instanceof Error ? e.message : "";
+  if (!text.trim()) return fallback;
+  const driver = driverErrorOf(e);
+  const driverText = typeof driver?.message === "string" ? driver.message.trim() : "";
+  if (FAILED_QUERY.test(text) || (driverText && text.includes(driverText))) return plainDatabaseMessage(driver ?? e);
+  return isLanguageError(unwrapped(e)) ? UNEXPECTED_ERR_MSG : text;
+}
+
+/** One line for the log: what failed, why and where in our code. */
+export function noteFailure(where: string, e: unknown): void {
+  const source = unwrapped(e);
+  if (!(source instanceof Error)) return void console.error(`${where} failed (${String(source).slice(0, 300)})`);
+  // Somebody pressed Stop or left the page.
+  if (source.name === "AbortError") return;
+  const driver = driverErrorOf(source);
+  // The statement and MySQL's reason are on the [Database] line just above.
+  const what = driver ? `database, ${String(driver.code ?? "no code")}` : FAILED_QUERY.test(source.message) ? "database" : `${source.name}: ${source.message.slice(0, 300)}`;
+  console.error(`${where} failed (${what}) | ${framesOf(source)}`);
+}
+
+/** The message to send from a place onError does not see. What it replaced goes to the log. */
+export function tellMember(where: string, e: unknown, fallback?: string): string {
+  const message = memberMessage(e, fallback);
+  if (e instanceof Error && message !== e.message) noteFailure(where, e);
+  return message;
+}
+
+/** tRPC's onError: a failure on our side used to leave no trace in the log at all. */
+export function noteFailedCall({ error, path }: { error: TRPCError; path?: string }): void {
+  if (error.code === "INTERNAL_SERVER_ERROR") noteFailure(`[tRPC] ${path ?? "unknown"}`, error);
+}

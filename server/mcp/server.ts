@@ -12,6 +12,7 @@
 import type { Express, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { rateLimitKey, clientIpOf } from "../_core/clientIp";
+import { tellMember } from "../_core/memberError";
 import { getDb } from "../db";
 import { resolveToken, type TokenOwner } from "../services/mcpTokens";
 import { OAuthError, authorizationServerMetadata, exchangeToken, protectedResourceMetadata, registerClient } from "../services/mcpOAuth";
@@ -118,7 +119,7 @@ export async function handleRpc(owner: TokenOwner, msg: RpcReq, clientIp?: strin
         return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: JSON.stringify(data) }], isError: false } };
       } catch (e) {
         // The procedure's own message (e.g. "two-factor required"), never a stack.
-        const message = e instanceof Error ? e.message.slice(0, 300) : "That didn't work.";
+        const message = tellMember("[mcp] tool", e, "That didn't work.").slice(0, 300);
         return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: message }], isError: true } };
       }
     }

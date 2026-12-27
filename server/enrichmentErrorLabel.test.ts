@@ -22,6 +22,8 @@ import {
   describeEnrichmentError,
   enrichmentReasonFrom,
 } from "../shared/enrichmentErrorLabel";
+import { failureReasonFor } from "../shared/emailActivity";
+import { UNEXPECTED_ERR_MSG } from "../shared/const";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -70,7 +72,7 @@ describe("an enrichment failure renders as a class, with the evidence on hover",
     expect(QUERY.length).toBeGreaterThan(800);
   });
 
-  it("reads as a class rather than a column list, and keeps the whole string", () => {
+  it("reads as a class rather than a column list, and shows the statement nowhere", () => {
     const d = describeEnrichmentError(QUERY)!;
     expect(d.tone).toBe("error");
     expect(d.label).toBe("The database rejected the write — only the query was recorded, not the reason");
@@ -78,8 +80,8 @@ describe("an enrichment failure renders as a class, with the evidence on hover",
     expect(d.label).not.toContain("insert into");
     expect(d.label).not.toContain("`");
     expect(d.label).not.toContain("default");
-    // Not discarded — moved. A tooltip or a details view still has all of it.
-    expect(d.detail).toBe(QUERY);
+    // Not on hover either, since 2026-12-27: the statement is in the server log.
+    expect(d.detail).toBe(d.label);
   });
 
   it("keeps the driver's reason when there is one, ahead of the SQL", () => {
@@ -93,7 +95,29 @@ describe("an enrichment failure renders as a class, with the evidence on hover",
     expect(stored.startsWith("Data too long for column 'summary' at row 1")).toBe(true);
     // And the label is then the reason, not the generic database class: the
     // generic one is only for when nothing better was recorded.
-    expect(describeEnrichmentError(stored)!.label).toBe("Data too long for column 'summary' at row 1");
+    const d = describeEnrichmentError(stored)!;
+    expect(d.label).toBe("Data too long for column 'summary' at row 1");
+    expect(d.detail).toBe(d.label);
+  });
+
+  it("a message already reworded for people is stored alone, without the driver's column names", () => {
+    // What the server throws since 2026-12-27 (_core/dbErrorText.ts).
+    const cause = Object.assign(new Error("Data too long for column 'summary' at row 1"), { sqlMessage: "Data too long for column 'summary' at row 1" });
+    expect(enrichmentReasonFrom(new Error("That couldn't be saved: summary is too long.", { cause }))).toBe("That couldn't be saved: summary is too long.");
+    // On its own it is all there is, and under a statement it is the useful half.
+    expect(enrichmentReasonFrom(cause)).toBe(cause.message);
+    expect(enrichmentReasonFrom(new Error(QUERY, { cause })).startsWith(cause.message)).toBe(true);
+  });
+
+  it("a statement saved on a later line is left out as well", () => {
+    expect(describeEnrichmentError("The model gave no answer\n" + QUERY)).toEqual({ label: "The model gave no answer", tone: "error", detail: "The model gave no answer" });
+  });
+
+  it("an email's saved reason loses the statement too, and keeps any other", () => {
+    expect(failureReasonFor("failed", QUERY)).toBe(UNEXPECTED_ERR_MSG);
+    expect(failureReasonFor("failed", "Not sent: " + QUERY)).toBe("Not sent");
+    expect(failureReasonFor("failed", "550 mailbox unavailable")).toBe("550 mailbox unavailable");
+    expect(failureReasonFor("sent", QUERY)).toBeNull();
   });
 
   it("walks at most a few causes, and repeats no message twice", () => {
@@ -174,8 +198,8 @@ describe("a clip lands on a word boundary or does not happen", () => {
       // +1 for the ellipsis a clip adds.
       expect(d!.label.length, raw.slice(0, 30)).toBeLessThanOrEqual(ENRICHMENT_LABEL_CHARS + 1);
       expect(d!.label, raw.slice(0, 30)).not.toMatch(/[\r\n]/);
-      // Whole and uncut, with a vendor's name worded out.
-      expect(d!.detail, raw.slice(0, 30)).toBe(raw.trim().replace(/^quickenrich/, "prospect database"));
+      // Whole and uncut, with a vendor's name worded out, but for a statement.
+      expect(d!.detail, raw.slice(0, 30)).toBe(raw === QUERY ? d!.label : raw.trim().replace(/^quickenrich/, "prospect database"));
     }
   });
 

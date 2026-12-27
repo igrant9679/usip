@@ -16,6 +16,7 @@
  * provider call via AbortController.
  */
 import type { Express, Request, Response } from "express";
+import { memberMessage, noteFailure } from "./_core/memberError";
 import { resolveStreamAuth } from "./_core/streamHelpers";
 import { streamLLM } from "./_core/llmStream";
 import type { InvokeParams } from "./_core/llm";
@@ -83,9 +84,9 @@ export function registerLLMStreamRoutes(app: Express) {
         send({ type: "done" });
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Stream failed";
+      noteFailure(`[stream] ${req.path}`, err);
       if (!res.writableEnded) {
-        send({ type: "error", error: message });
+        send({ type: "error", error: memberMessage(err, "Stream failed") });
       }
     } finally {
       clearInterval(heartbeat);
