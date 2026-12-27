@@ -35,6 +35,7 @@ import { hostedPageChatSlug } from "../services/hostedChat";
 import {
   DEFAULT_HORIZON_DAYS, DEFAULT_WORK_DAYS, formatInZone, generateSlots, isValidTimezone,
 } from "@shared/availability";
+import { publicHolidayOn } from "@shared/publicHolidays";
 import { unguessableSlug } from "@shared/slugify";
 import { workspaceBookingZone } from "../mergeVars";
 import { isLiveMeetingStatus } from "@shared/meetingStatus";
@@ -156,6 +157,9 @@ export async function openSlotsForLink(link: BookingLink, nowMs = Date.now()): P
     startHour: link.startHour,
     endHour: link.endHour,
     workDays: parseWorkDays(link.workDays),
+    // Its owner's choice (2026-12-27). Here, so the chat agent, the booking's
+    // own page and the check before a booking is accepted all follow it.
+    skipDate: link.skipHolidays ? (y, m, d) => !!publicHolidayOn(y, m, d, link.timezone) : undefined,
     maxSlots: BOOKING_LINK_MAX_SLOTS,
   });
 }
@@ -745,6 +749,8 @@ export const bookingLinksRouter = router({
       endHour: z.number().int().min(1).max(24).optional(),
       /** Bookable weekdays, JS numbering (0=Sun … 6=Sat). */
       workDays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
+      /** Offer no time on a public holiday in the link's timezone. */
+      skipHolidays: z.boolean().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
@@ -761,6 +767,7 @@ export const bookingLinksRouter = router({
       if (input.startHour !== undefined) set.startHour = input.startHour;
       if (input.endHour !== undefined) set.endHour = input.endHour;
       if (input.workDays !== undefined) set.workDays = [...new Set(input.workDays)].sort().join(",");
+      if (input.skipHolidays !== undefined) set.skipHolidays = input.skipHolidays;
       if (Object.keys(set).length === 0) return { ok: true as const };
       // Cross-field sanity: pull the current row so partial updates can't
       // produce an inverted window (start >= end).

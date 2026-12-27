@@ -5823,6 +5823,12 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
     name: "0465_email_replies_by_sender.sql",
     statements: ["CREATE INDEX `ix_er_ws_from` ON `email_replies` (`workspaceId`, `fromEmail`)"],
   },
+  // Booking links offer no public holiday unless their owner switches that off
+  // (owner, 2026-12-27). On for every existing link.
+  {
+    name: "0466_booking_link_holidays.sql",
+    statements: ["ALTER TABLE `booking_links` ADD COLUMN `skipHolidays` boolean NOT NULL DEFAULT true"],
+  },
 ];
 
 // ---------------------------------------------------------------------------

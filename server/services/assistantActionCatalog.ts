@@ -407,7 +407,7 @@ export const ACTION_DESCRIPTIONS: Record<string, string> = {
   // but an enabled rule still acts with no human in between. Say so.
   "workflows.toggle": "Enable or disable ONE workflow rule. An enabled rule fires on its trigger with no human in between.",
   "prospects.runSweep": "Run an enrichment sweep now — SPENDS Reoon verification credits immediately, bounded by the limit given.",
-  "bookingLinks.update": "Edit your booking link (title, duration, window, timezone).",
+  "bookingLinks.update": "Edit your booking link (title, duration, window, timezone, whether it takes bookings on public holidays).",
   "research.markets.list": "Read every research market with its sectors and their status (draft, researched, verified).",
   "research.sectors.get": "Read one research sector in full: buyers and pains, targeting, messaging (lead with, never say, vocabulary) and market facts. Only a Researched or Verified sector reaches the AI writers.",
   "research.writers.view": "Show which research the AI writers would use for a recipient (by email, or by job title and industry) and the exact text they are given, with the reason it matched.",

@@ -108,7 +108,7 @@ describe("a new booking link starts in the rep's time zone, not UTC (6)", () => 
   it("the dialog suggests the rep's zone, saves what it shows, and says when none is saved", () => {
     const src = read("client/src/pages/usip/MeetingsV2.tsx");
     expect(src).toContain('useState<string>(link?.timezone ?? browserTz ?? "UTC")');
-    expect(src).toContain("save.mutate({ timezone: tz, startHour, endHour, workDays: days })");
+    expect(src).toContain("save.mutate({ timezone: tz, startHour, endHour, workDays: days, skipHolidays })");
     expect(src).not.toContain('tz === "UTC" ? null : tz');
     expect(src).toMatch(/\{noZoneSaved && <p [^>]*data-booking-no-zone=""/);
     expect(src).toContain("trpc.bookingLinks.mine.useQuery({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }");

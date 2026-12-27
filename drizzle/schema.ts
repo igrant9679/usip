@@ -2341,6 +2341,8 @@ export const bookingLinks = mysqlTable(
     endHour: int("endHour").default(17).notNull(),
     /** Bookable days as comma-separated JS weekday numbers (0=Sun … 6=Sat). */
     workDays: varchar("workDays", { length: 20 }).default("1,2,3,4,5").notNull(),
+    /** Offer no time on a public holiday (@shared/publicHolidays), read in the link's timezone. Migration 0466. */
+    skipHolidays: boolean("skipHolidays").default(true).notNull(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },

@@ -149,6 +149,8 @@ export interface AvailabilityOpts {
   endHour?: number;
   /** JS weekday numbers (0=Sun … 6=Sat) that are bookable. */
   workDays?: number[];
+  /** A calendar date in `timezone` that is never offered, such as a public holiday. */
+  skipDate?: (y: number, m: number, d: number) => boolean;
   /** Minimum notice before the first offerable slot. */
   leadMs?: number;
   horizonDays?: number;
@@ -183,6 +185,7 @@ export function generateSlots(
     const dayUtcNoon = Date.UTC(today.y, today.m - 1, today.d + d, 12);
     const local = localDateOf(tz, dayUtcNoon);
     if (!workDays.includes(local.dow)) continue;
+    if (opts.skipDate?.(local.y, local.m, local.d)) continue;
     for (let mins = startHour * 60; mins + durationMin <= endHour * 60; mins += durationMin) {
       const startMs = wallTimeToUtcMs(tz, local.y, local.m, local.d, mins);
       const start = new Date(startMs);

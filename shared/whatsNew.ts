@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "booking-link-holidays", at: "2026-12-27T17:15:00Z",
+    title: "Your booking link no longer offers public holidays",
+    body: "People can't book you on a public holiday any more. In a US time zone that means the federal holidays, and the weekday each is observed on when it falls on a weekend. Anywhere else it's New Year's Day and Christmas Day. To take bookings on those days, press Availability next to your booking link and switch off Block public holidays.",
+    href: "/v2/meetings",
+  },
+  {
     id: "meeting-proposals-tidy", at: "2026-12-27T05:45:00Z",
     title: "Meeting proposals skip holidays, dead addresses and past no's",
     body: "Proposed times no longer fall on a public holiday. The autopilot leaves out people who declined before, whose proposal you dismissed, or whose address is marked invalid, and each card says so before you approve. You can tick several proposals and dismiss them together. The new Dismissed tab lets you put any of them back.",
