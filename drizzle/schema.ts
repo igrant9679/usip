@@ -7636,7 +7636,8 @@ export const newsCompanies = mysqlTable(
     workspaceId: int("workspaceId").notNull(),
     audience: varchar("audience", { length: 20 }).notNull(), // "s12" a sector, "p4" a persona
     company: varchar("company", { length: 200 }).notNull(), // as the headline names it
-    companyKey: varchar("companyKey", { length: 200 }).notNull(), // orgKey(company)
+    companyKey: varchar("companyKey", { length: 200 }).notNull(), // orgName(company).key
+    state: varchar("state", { length: 40 }), // for a name other places share: which one the story is about; null = not known yet
     kind: varchar("kind", { length: 12 }).notNull(), // shared/companyNews NEWS_KINDS
     headline: varchar("headline", { length: 400 }).notNull(),
     url: varchar("url", { length: 1000 }).notNull(),

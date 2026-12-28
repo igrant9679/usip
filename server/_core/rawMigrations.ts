@@ -5875,6 +5875,11 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  // Which state's county of that name a story is about (owner, 2026-12-27).
+  {
+    name: "0469_news_company_state.sql",
+    statements: ["ALTER TABLE `news_companies` ADD COLUMN `state` varchar(40) NULL"],
+  },
 ];
 
 // ---------------------------------------------------------------------------

@@ -8,7 +8,7 @@ export const NEWS_KINDS = ["funding", "launch", "leader"] as const;
 export type NewsKind = (typeof NEWS_KINDS)[number];
 
 export const NEWS_KIND_INFO: Record<NewsKind, { label: string; means: string; terms: string }> = {
-  funding: { label: "Got funding", means: "the company itself received money: a grant, an award of funds, an investment or a loan. Not a company that gave money to others.", terms: "(raises OR funding OR grant OR awarded OR investment OR receives)" },
+  funding: { label: "Got funding", means: "the company itself received money: a grant, an award of funds, an investment or a loan. Not a company that gave money to others, offered a grant, or asked for applications, proposals or bids.", terms: "(raises OR funding OR grant OR awarded OR investment OR receives)" },
   launch: { label: "Launched something", means: "the company itself launched, opened or introduced a product, service, program or location.", terms: "(launches OR unveils OR introduces OR opens OR announces)" },
   leader: { label: "Has a new leader", means: "the company itself appointed, hired or named a new senior leader, such as a chief executive, president, director or department head. Not an honor, a ranking or a sports award.", terms: "(\"new CEO\" OR appoints OR names OR hires OR \"executive director\" OR \"new president\")" },
 };
@@ -86,10 +86,22 @@ export function inTheNewsGuidance(offer: string | null | undefined): string {
   ].filter(Boolean).join("\n");
 }
 
+/** "begins accepting funding proposals", "opens grant applications": it is asking others to apply. */
+const ASKS_OTHERS = /\b(?:(?:accept|seek|invit|request|solicit|tak)(?:s|es|ing)?\b[^.;:]{0,60}|call(?:s|ing)? for\b[^.;:]{0,40}|open(?:s|ing)?\s(?:\w+\s){0,3})\b(?:applications|proposals|bids)\b/i;
+/** "awards $2M to nonprofits": it is the one giving. Read after its name; "awarded $2M" is money it received. */
+const GIVES = /\b(?:awards|gives|donates|distributes|provides|offers|hands out)\b(?!\s(?:an?\s)?(?:update|look|preview|overview|report|details|thanks|tips))[^.;]{0,50}?(?:\$\s?\d|\b(?:grants?|funding|funds|scholarships?|loans?|donations?)\b)/i;
+
+/** Is the story about the company giving money, or asking others to apply for it? Then it has no news to be congratulated on. */
+export function givesMoneyAway(headline: string, company: string): boolean {
+  const at = headline.toLowerCase().indexOf(company.toLowerCase());
+  return ASKS_OTHERS.test(headline) || (at >= 0 && GIVES.test(headline.slice(at + company.length)));
+}
+
 /* ─── Where a company in the news stands ───────────────────────────────── */
 
 export const NEWS_COMPANY_STATUS = {
   ready: "Ready",
+  needs_state: "Choose its state first",
   needs_people: "Nobody here in this role yet",
   nobody_found: "Looked, and found nobody in this role",
   people_held: "The people here can't be added",
