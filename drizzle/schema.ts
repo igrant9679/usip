@@ -7623,3 +7623,34 @@ export const playbookRuns = mysqlTable(
   },
   (t) => ({ byWs: index("ix_playbook_runs_ws").on(t.workspaceId, t.createdAt) }),
 );
+
+/**
+ * Companies the In the news playbook found (services/companyNews.ts): one line
+ * a company and audience, with the story as the feed published it. A story used
+ * in a campaign keeps that campaign's id and the people written to about it.
+ */
+export const newsCompanies = mysqlTable(
+  "news_companies",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    audience: varchar("audience", { length: 20 }).notNull(), // "s12" a sector, "p4" a persona
+    company: varchar("company", { length: 200 }).notNull(), // as the headline names it
+    companyKey: varchar("companyKey", { length: 200 }).notNull(), // orgKey(company)
+    kind: varchar("kind", { length: 12 }).notNull(), // shared/companyNews NEWS_KINDS
+    headline: varchar("headline", { length: 400 }).notNull(),
+    url: varchar("url", { length: 1000 }).notNull(),
+    publisher: varchar("publisher", { length: 160 }),
+    publishedAt: timestamp("publishedAt").notNull(),
+    searchedAt: timestamp("searchedAt"), // people were looked for there: once
+    searchRunId: int("searchRunId"), // the prospect_search_runs row that did it
+    campaignId: int("campaignId"), // the campaign that opens on it
+    people: json("people"), // People ids put into that campaign
+    createdByUserId: int("createdByUserId").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({
+    byPublished: index("ix_news_companies_ws").on(t.workspaceId, t.publishedAt),
+    byCampaign: index("ix_news_companies_campaign").on(t.workspaceId, t.campaignId),
+  }),
+);

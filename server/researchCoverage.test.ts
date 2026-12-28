@@ -72,6 +72,7 @@ const EXCLUDED: Record<string, string> = {
   "server/routers/are/scraper.ts::scrapeGoogleBusiness": INTERNAL,
   "server/routers/are/scraper.ts::scrapeWeb": INTERNAL,
   "server/routers/are/scraper.ts::scrapeNews": INTERNAL,
+  "server/services/companyNews.ts::companiesIn": "picks company names out of numbered headlines for the In the news playbook; the audience's own targeting is in the prompt, and it writes nothing",
   "server/routers/calendar.ts::summarizeMeeting": INTERNAL,
   "server/routers/crm.ts::enrich": INTERNAL,
   // crm.ts::rescore left 2026-11-06 with the procedure (audit P39, R84).

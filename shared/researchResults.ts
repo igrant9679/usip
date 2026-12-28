@@ -54,6 +54,7 @@ export function hookTypeKey(v: unknown): string {
 
 const HOOK_LABEL: Record<string, string> = {
   award: "A public award",
+  news: "News about their company",
   trigger_event: "A recent event",
   pain_signal: "A pain they show",
   personalisation: "Something personal to them",

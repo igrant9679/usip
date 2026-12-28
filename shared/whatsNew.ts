@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "playbook-in-the-news", at: "2026-12-28T01:30:00Z",
+    title: "New playbook: In the news",
+    body: "Find companies in your audience that just got funding, launched something or have a new leader. Velocity shows each headline with a link to the story, finds the right person there, and drafts a campaign whose emails open with the news. You see what a lookup can cost before it runs, and nothing is sent until you approve it.",
+    href: "/playbooks",
+  },
+  {
     id: "job-change-labels", at: "2026-12-28T00:45:00Z",
     title: "Fewer false job change alerts",
     body: "When someone has held several jobs at one company, LinkedIn labels them \"Full-time\" or \"9 yrs 10 mos\", and Velocity sometimes read that label as the name of a new employer. It now reads the real company name, so those people no longer show as having changed jobs in the alerts or in the Changed jobs playbook.",

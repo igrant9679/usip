@@ -15,7 +15,7 @@
  */
 import { publicHolidayOn } from "./publicHolidays";
 
-export const PLAYBOOK_KEYS = ["opened_no_reply", "changed_jobs", "new_audience", "after_event", "after_meeting"] as const;
+export const PLAYBOOK_KEYS = ["opened_no_reply", "changed_jobs", "in_the_news", "new_audience", "after_event", "after_meeting"] as const;
 export type PlaybookKey = (typeof PLAYBOOK_KEYS)[number];
 
 export type PlaybookMakes = "tasks" | "sequence" | "campaign" | "drafts";
@@ -55,6 +55,16 @@ export const PLAYBOOKS: readonly PlaybookInfo[] = [
     result: "A draft sequence of three short emails, with everyone whose new address is valid already in it.",
     steps: ["See who moved", "Find the new addresses that are missing", "Review the sequence and activate it"],
     needs: "Job changes found by Velocity's LinkedIn checks, and a valid address at the new company.",
+  },
+  {
+    key: "in_the_news",
+    name: "In the news",
+    who: "Companies that just got funding, launched something or have a new leader.",
+    when: "News gives you a real reason to write today. Best within a few weeks, while it is still fresh.",
+    makes: "campaign",
+    result: "A draft campaign for the right people at those companies, with emails that open with the news.",
+    steps: ["Search the news for an audience", "Find the right person at each company", "Review the campaign and start it"],
+    needs: "A researched sector or a persona with job titles. Finding people you don't have yet can use credits; you see the most it can use first.",
   },
   {
     key: "new_audience",
@@ -102,6 +112,7 @@ export const HELD_REASONS = {
   company_do_not_contact: "Their company is marked do not contact now",
   in_sequence: "Already in a sequence",
   in_campaign: "A campaign is already working them",
+  existing_business: "A customer, or named on an open deal",
   since_move: "They have been in a sequence since they moved",
   no_email: "No email address",
   needs_address: "Their new work address hasn't been found yet",
