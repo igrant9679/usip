@@ -35,7 +35,7 @@ import {
   CalendarDays, ClipboardCheck, ClipboardList, Database, FileText,
   Filter, GitFork, Globe, Heart, HelpCircle, Home, Inbox, KanbanSquare, Magnet,
   LayoutDashboard, LayoutTemplate, Linkedin, ListChecks, Mail, MailOpen, MailWarning, Megaphone,
-  MessageSquare, Mic2, Network, Package, PenLine, Phone, PieChart, Plug,
+  MessageSquare, Mic2, Network, NotebookPen, Package, PenLine, Phone, PieChart, Plug,
   Radar, Search, Send, Settings, Share2, ShieldCheck, Sparkles, Target,
   Telescope, TrendingUp, Upload, Users, Workflow, Wrench,
 } from "lucide-react";
@@ -184,6 +184,8 @@ export const TOOLS: Tool[] = [
     description: "Every enriched prospect waiting for a decision, in every campaign.", keywords: ["approve", "review", "queue", "are"] },
   { href: "/are/settings", label: "Revenue Engine settings", icon: Wrench, group: "Engage", tabOf: "/are/campaigns",
     description: "Defaults for new campaigns: scoring, the prospect sources and their order, automation.", keywords: ["campaign settings", "sources", "checking order", "scoring"] },
+  { href: "/playbooks", label: "Playbooks", icon: NotebookPen, group: "Engage", primary: true,
+    description: "Ready-made starting points: pick one, see who it reaches, get a draft to review.", keywords: ["templates", "ready-made", "plays", "opened", "changed jobs", "event", "follow up"] },
   { href: "/v2/sequences", label: "Sequences", icon: Activity, group: "Engage", primary: true,
     description: "Multi-step outreach flows with one fixed message per step." },
   { href: "/v2/emails", label: "Emails", icon: Mail, group: "Engage", primary: true,

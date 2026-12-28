@@ -84,6 +84,7 @@ const PAGE_NAMES: Array<[string, string]> = [
   ["/v2/people", "People"],
   ["/v2/companies", "Companies"],
   ["/v2/lists", "Lists"],
+  ["/playbooks", "Playbooks"],
   ["/v2/sequences", "Sequences"],
   ["/v2/emails", "Emails"],
   ["/v2/meetings", "Meetings"],

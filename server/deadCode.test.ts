@@ -189,7 +189,6 @@ const NO_CLIENT_CALLER: Record<string, string> = {
   "emailTemplates.rewriteBlock": STREAM("POST /api/email-builder/rewrite/stream (emailBuilderStreamRoute.ts)"),
   "snippets.setVisibility": WIRE("Snippets has no Private / Team toggle"),
   "savedSections.update": WIRE("EmailBuilder's saved sections can be created and deleted, not renamed"),
-  "emailVerification.verifyBulk": NO_SCREEN("bulk contact verification (its screen went with Contacts.tsx; the cron still runs queued jobs)"),
   "emailVerification.getBulkJobStatus": NO_SCREEN("bulk contact verification (its screen went with Contacts.tsx)"),
   "emailVerification.getHealthTrend": NO_SCREEN("the verification health trend, read from the nightly snapshots"),
   "dataHealth.syncContactsFromPeople": OWNER_TOOL("a one-shot admin backfill, dry run by default"),

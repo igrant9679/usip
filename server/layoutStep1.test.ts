@@ -31,7 +31,7 @@ describe("the rail is five modules between the daily links and Settings", () => 
     expect(rail("Find")).toEqual(["People", "Companies", "Lists", "Data tools"]);
     // Layout step 4 (2026-12-06) made the five Capture rows one Inbound page with tabs.
     expect(rail("Capture")).toEqual(["Inbound"]);
-    expect(rail("Engage")).toEqual(["Campaigns", "Sequences", "Emails", "Calls", "LinkedIn"]);
+    expect(rail("Engage")).toEqual(["Campaigns", "Playbooks", "Sequences", "Emails", "Calls", "LinkedIn"]);
     expect(rail("Close")).toEqual(["Meetings", "Pipeline", "Proposals", "Customers"]);
     expect(rail("Automate and measure")).toEqual(["Autopilots", "Research", "Analytics"]);
     expect(rail("Settings and help")).toEqual([]);
