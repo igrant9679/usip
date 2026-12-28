@@ -9,7 +9,7 @@ export type NewsKind = (typeof NEWS_KINDS)[number];
 
 export const NEWS_KIND_INFO: Record<NewsKind, { label: string; means: string; terms: string }> = {
   funding: { label: "Got funding", means: "the company itself received money: a grant, an award of funds, an investment or a loan. A grant a governor or an agency announced for a county or city, or for a project of its own, counts as received by it. Not a company that gave money to others, offered a grant, or asked for applications, proposals or bids, and not a county or city saying what it will spend or whom it funds.", terms: "(raises|funding|grant|awarded|investment|receives)" },
-  launch: { label: "Launched something", means: "the company itself launched, opened or introduced a product, service, program or location. Not a year in review, a schedule, a closure or an arrest.", terms: "(launches|unveils|introduces|opens|announces)" },
+  launch: { label: "Launched something", means: "the company itself launched, opened or introduced a product, service, program or location. Not a year in review, a schedule, a closure, a toy or food drive, an incident or an arrest.", terms: "(launches|unveils|introduces|opens|announces)" },
   leader: { label: "Has a new leader", means: "the company itself appointed, hired or named a new senior leader, such as a chief executive, president, director or department head. Not someone leaving, a vacancy, an honor or award someone won, a ranking or a sports award.", terms: "(\"new CEO\"|appoints|names|hires|\"executive director\"|\"new president\")" },
 };
 
@@ -188,8 +188,26 @@ const IN_REVIEW = /\b(?:year|month|week|20\d\d) in review\b/i;
 const LEAVES = /\b(?:announces (?:(?:his|her|their) )?(?:retirement|resignation|departure)(?! (?:plan|saving|communit|home|benefit|program|fund|cent|living|village|account|service))|to retire|retires|retiring|resigns|step(?:s|ping) down)\b/i;
 const COMES = /\b(?:names?|named|appoint(?:s|ed)?|hire[sd]?|taps|select(?:s|ed)?|promote[sd]?|picks?|welcomes?|succe\w+|replac\w+|interim|acting|new)\b/i;
 
-/** Is it an honor somebody won, somebody leaving, or a look back over the year? Nothing was launched, nobody was hired and no money came. */
-export const isNoNews = (headline: string): boolean => IN_REVIEW.test(headline) || (HONOR.test(headline) && !MONEY.test(headline)) || (LEAVES.test(headline) && !COMES.test(headline));
+/**
+ * "announces holiday closures", "announces cyber incident": a notice to the
+ * public. Only when the notice is itself what is announced, so the words
+ * between are its own ("temporary road"), and what follows doesn't make it
+ * something else ("incident response team", "closure of its funding round").
+ */
+const NOTICE = new RegExp(
+  "\\b(?:announce[sd]?|posts|releases|unveils|issues|reports|confirms|discloses)\\s+"
+  + "(?:(?!\\b(?:after|ahead|amid|and|as|at|before|behind|by|despite|during|following|for|from|in|into|of|on|since|to|with|without)\\b)[^.;:]){0,60}?"
+  + "\\b(?:schedules?|(?:holiday|office|modified|reduced|adjusted)\\s+(?:\\w+\\s+)?hours"
+  + "|closures?(?!\\s+of\\b[^.;]*(?:\\$|\\b(?:rounds?|series|financing|funding|funds?|acquisition|merger|deal|sale)\\b))"
+  + "|incidents?|cyber\\s?-?attacks?|(?:data|security)\\s+breach(?:es)?|outages?)"
+  + "(?=\\s*(?:$|[,;:.!?|()'\"\u2019\u201d\u2013\u2014])|\\s+(?:-|after|ahead|affecting|along|amid|and|as|at|because|beginning|by|due|during|following|for|from|impacting|in|involving|near|of|on|over|starting|through|to|until|with)(?:\\s|$))",
+  "i",
+);
+/** "launches holiday toy drive": people are asked to give things. A street can be called Holiday Drive. */
+const COLLECTS = /\b(?:toy|food|coat|blood|clothing|diaper|gift|blanket|sock|book|donation|suppl(?:y|ies)) drives?\b/i;
+
+/** Is it an honor somebody won, somebody leaving, a look back over the year, a notice to the public or a collection? Nothing was launched, nobody was hired and no money came. */
+export const isNoNews = (headline: string): boolean => IN_REVIEW.test(headline) || NOTICE.test(headline) || COLLECTS.test(headline) || (HONOR.test(headline) && !MONEY.test(headline)) || (LEAVES.test(headline) && !COMES.test(headline));
 
 /* ─── Where a company in the news stands ───────────────────────────────── */
 
