@@ -29,6 +29,8 @@
  *      / approximate / cannot honour, with the reason on hover.
  *   3. Batch target beside the combined remaining allowance; a warning when
  *      the target exceeds it.
+ *      A ticked source that can count for free says how many people match before
+ *      any is paid for (owner, 2026-12-28).
  *   4. Run → the waterfall previews for free (masked), the page polls, results
  *      land in the table with source, net-new flag and masked-email indicator.
  *   5. Select and promote to People. The units the selection will spend are
@@ -163,6 +165,9 @@ export function SourceSearchPanel() {
   const chosenSet = useMemo(() => chosen ?? new Set<ProspectSourceSlug>(defaultSlugs), [chosen, defaultSlugs]);
   const runSources = usableSlugs.filter((slug) => chosenSet.has(slug));
   const billedPreviews = runSources.filter((slug) => !freeSlugs.includes(slug));
+  // Asked only by its button. Another filter is another question, so the old answer goes.
+  const countable = runSources.filter((slug) => sources.find((s) => s.slug === slug)?.capabilities.countsFree);
+  const count = trpc.prospectSources.countMatches.useQuery({ criteria, sources: countable }, { enabled: false, retry: false });
   const toggleSource = (slug: ProspectSourceSlug) => setChosen((prev) => {
     const next = new Set<ProspectSourceSlug>(prev ?? defaultSlugs);
     if (next.has(slug)) next.delete(slug); else next.add(slug);
@@ -179,6 +184,8 @@ export function SourceSearchPanel() {
   const start = trpc.prospectSources.startSearch.useMutation({
     onSuccess: (r) => {
       setRunId(r.runId); setSelected(new Set()); setShown("role");
+      // What was counted before it is no longer what's left.
+      void utils.prospectSources.countMatches.reset();
       if (r.alreadyRunning) toast.info(`Search #${r.runId} is already running with these filters — showing it instead of starting it again.`);
       else toast.success(`Search #${r.runId} started`);
       utils.prospectSources.listRuns.invalidate();
@@ -424,6 +431,18 @@ export function SourceSearchPanel() {
             Combined remaining allowance: <span className="font-medium text-foreground tabular-nums">{combinedRemaining.sum.toLocaleString()}{combinedRemaining.uncapped ? "+" : ""}</span>
             {!combinedRemaining.uncapped && targetNum > combinedRemaining.sum && <span className="mt-0.5 flex items-center gap-1 text-amber-700 dark:text-amber-400"><AlertTriangle className="size-3.5" /> target exceeds what your sources can acquire today</span>}
           </div>
+          {countable.length > 0 && narrowing.length > 0 && (
+            <div className="space-y-1" data-count-first>
+              <Button variant="outline" size="sm" className="gap-1.5" disabled={count.isFetching} onClick={() => void count.refetch()}>
+                {count.isFetching ? <Loader2 className="size-3.5 animate-spin" /> : <Search className="size-3.5" />} Count first (free)
+              </Button>
+              <div role="status" className="text-[11px] text-muted-foreground">
+                {!count.isFetching && (count.error ? <p>The count couldn't be made: {count.error.message}</p>
+                  : count.data?.length === 0 ? <p>No source could count these just now.</p>
+                  : count.data?.map((c) => <p key={c.slug}>{sourceNames.label(c.slug)}: {c.error ?? (c.total == null ? "it couldn't say how many match." : `${c.total.toLocaleString()} ${c.total === 1 ? "person matches" : "people match"} that you haven't had from it yet.`)}</p>))}
+              </div>
+            </div>
+          )}
           <Button size="sm" className="gap-1.5" disabled={start.isPending || narrowing.length === 0 || runSources.length === 0 || status === "running" || status === "queued"}
             onClick={() => start.mutate({ criteria, batchTarget: targetNum, sources: runSources })}>
             {start.isPending || status === "running" || status === "queued" ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} {billedPreviews.length > 0 ? "Run search (billed preview)" : "Run search (free preview)"}

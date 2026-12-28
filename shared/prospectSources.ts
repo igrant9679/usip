@@ -98,6 +98,7 @@ export function isProspectDatabase(v: unknown): v is ProspectSourceSlug {
  * `supportedFilters` — honoured natively by the vendor's own filter.
  * `approximatedFilters` — accepted, but applied loosely (keyword-matched).
  * `supportsFreePreview` — results can be seen before anything is spent.
+ * `countsFree` — it says for free how many people match, before any is bought.
  * `returnsMaskedPreview` — the preview hides the email until acquisition.
  * `geographicCoverage` — ISO-3166 alpha-2 codes; empty means global.
  */
@@ -105,6 +106,7 @@ export interface SourceCapabilities {
   supportedFilters: FilterType[];
   approximatedFilters: FilterType[];
   supportsFreePreview: boolean;
+  countsFree?: boolean;
   returnsMaskedPreview: boolean;
   supportsMobilePhone: boolean;
   supportsVerification: boolean;
@@ -130,6 +132,7 @@ export const LEADOCEAN_CAPABILITIES: SourceCapabilities = {
   supportedFilters: ["jobTitle", "seniority", "country", "city", "companyName", "companyDomain", "headcountRange", "keyword", "hasEmail", "hasPhone", "technology"],
   approximatedFilters: ["stateProvince", "department", "industry"],
   supportsFreePreview: false,
+  countsFree: true,
   returnsMaskedPreview: true,
   supportsMobilePhone: true,
   supportsVerification: false,

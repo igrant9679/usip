@@ -70,7 +70,7 @@ vi.mock("./services/are/pushPeople", async (a) => {
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
-import { NEWS_COMPANY_STATUS, NEWS_KINDS, canLookForPeople, givesMoneyAway, isItsSchools, isNoNews, statesInWords, inTheNewsGuidance, newsHook, newsSearchSize, newsSearches, NEWS_SEARCH_ROOM, newsTopics, suggestedTopics } from "@shared/companyNews";
+import { NEWS_COMPANY_STATUS, NEWS_KINDS, canLookAgain, canLookForPeople, givesMoneyAway, isItsSchools, isNoNews, statesInWords, inTheNewsGuidance, newsHook, newsSearchSize, newsSearches, NEWS_SEARCH_ROOM, newsTopics, suggestedTopics } from "@shared/companyNews";
 import { US_STATES } from "@shared/places";
 import { HELD_REASONS, PLAYBOOKS } from "@shared/playbooks";
 import { PROSPECT_DATABASE_SLUGS } from "@shared/prospectSources";
@@ -283,6 +283,14 @@ describe("a name other places share", () => {
     expect(of("City of Pine, NC Government")).toBe("city of pine | North Carolina");
     expect(of("City of Pine Arizona")).toBe("city of pine | Arizona");
     expect(of("City of Pine West Virginia")).toBe("city of pine | West Virginia");
+    // A prospect source can write the state twice.
+    for (const n of ["Pine County, Nc North Carolina", "Pine County NC, North Carolina", "Pine County Government, NC, North Carolina"]) expect(of(n), n).toBe("pine county | North Carolina");
+    expect(of("City of Pine Nc, North Carolina")).toBe("city of pine | North Carolina");
+    // Two different ones say nothing certain about the first, and a name may be the state's own.
+    expect(of("Pine County VA, North Carolina")).toBe("pine county va | North Carolina");
+    expect(of("City of New York, New York")).toBe("city of new york | New York");
+    expect(of("Town of Port Washington, Washington")).toBe("town of port washington | Washington");
+    expect(of("Iowa County, Iowa")).toBe("iowa county | Iowa");
   });
   it("keeps separate bodies, and a state that is part of the name, whole", () => {
     expect(orgName("Pine County Public Schools").key).toBe("pine county public schools");
@@ -942,9 +950,107 @@ describe("Find people", () => {
     const f = find("Birch Credit Union");
     h.view = finished([], {}, "running");
     expect((await look(f.id)).note).toMatch(/still running.*won't be charged twice/);
+    // The page still offers it, so there is a next press.
+    rows("prospect_search_runs").push({ id: 901, workspaceId: WS, status: "running" });
+    expect(await status()).toEqual({ "Birch Credit Union": "searching" });
+    expect(canLookForPeople("searching")).toBe(true);
     h.view = finished([row()]);
-    expect(await look(f.id)).toMatchObject({ saved: 1 });
+    expect(await look(f.id)).toMatchObject({ saved: 1, unitsSpent: 5 });
     expect(h.runs).toHaveLength(1);
+  });
+
+  /** A search made earlier, with these results kept. */
+  const searched = (company: string, results: any[], over: Record<string, unknown> = {}) => {
+    const f = find(company, { searchedAt: ago(1), searchRunId: 700, ...over });
+    rows("prospect_search_runs").push({ id: 700, workspaceId: WS, status: "complete" });
+    for (const r of results) rows("prospect_search_results").push({ workspaceId: WS, runId: 700, ...r });
+    h.view = finished(results);
+    return f;
+  };
+
+  it("someone a finished search found and nobody saved can still be saved, and the search isn't paid for again", async () => {
+    covers("North Carolina");
+    const manager = row({ companyName: "Pine County, Nc North Carolina", stateProvince: null });
+    const f = searched("Pine County", [manager, row({ companyName: "Pine County E M" })], { state: "North Carolina" });
+    expect(await status()).toEqual({ "Pine County": "found_unsaved" });
+    expect(canLookForPeople("found_unsaved")).toBe(true);
+    // Two credits for the lookup. The three rows were said to be spent when the search was made.
+    expect(await look(f.id)).toEqual({ company: "Pine County", saved: 1, unitsSpent: 2, note: null });
+    expect(h.runs).toHaveLength(0);
+    expect(h.promoted[0].slice(2, 4)).toEqual([700, [manager.id]]);
+  });
+
+  it("a search with nobody left worth saving is over", async () => {
+    const over: Array<[string, any]> = [
+      ["saved already", row({}, { promotedProspectId: 5 })], ["known already", row({}, { isNetNew: false })], ["no address there", row({ rawSourcePayload: { noAddressFound: true } })],
+      ["another employer", row({ companyName: "Birch Bank" })], ["another role", row({ jobTitle: "Teller" })],
+    ];
+    for (const [why, r] of over) {
+      for (const t of ["news_companies", "prospect_search_runs", "prospect_search_results"]) rows(t).length = 0;
+      searched("Birch Credit Union", [r]);
+      expect(await status(), why).toEqual({ "Birch Credit Union": "nobody_found" });
+    }
+    // Another workspace's search says nothing here.
+    for (const t of ["news_companies", "prospect_search_runs", "prospect_search_results"]) rows(t).length = 0;
+    searched("Birch Credit Union", [{ ...row(), workspaceId: OTHER }]);
+    expect(await status()).toEqual({ "Birch Credit Union": "nobody_found" });
+  });
+
+  it("looks again only for the search a person chose to repeat, so a second press or an old page can't pay twice", async () => {
+    const again = (newsId: number, at: Date | null) => caller().playbooks.findNewsPeople({ sectorId: 11, newsId, again: at });
+    const f = searched("Birch Credit Union", []);
+    const shown = (await list()).companies[0]!;
+    expect(shown.status).toBe("nobody_found");
+    expect(canLookAgain(shown.status) && !canLookForPeople(shown.status)).toBe(true);
+    // What it can cost is there to be shown before anyone says yes.
+    expect((await list()).lookup).toMatchObject({ mostPerCompany: 7 });
+    for (const at of [null, ago(2)]) expect(await again(f.id, at)).toMatchObject({ saved: 0, unitsSpent: 0 });
+    expect(h.runs).toHaveLength(0);
+
+    h.view = finished([row({ companyName: "Birch Bank" })]);
+    expect(await again(f.id, shown.searchedAt)).toMatchObject({ saved: 0, unitsSpent: 3 });
+    expect(h.runs).toHaveLength(1);
+    expect(f.searchRunId).toBe(901);
+    expect(await again(f.id, shown.searchedAt)).toMatchObject({ unitsSpent: 0 });
+    expect(h.runs).toHaveLength(1);
+    // Two at once: one of them has it.
+    const now = (await list()).companies[0]!.searchedAt;
+    f.searchedAt = ago(1);
+    const both = await Promise.allSettled([again(f.id, f.searchedAt as Date), again(f.id, f.searchedAt as Date)]);
+    expect(now).toBeInstanceOf(Date);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(h.runs).toHaveLength(2);
+  });
+
+  it("a search cut off by a restart found nothing out: it can be made again, and one being repeated stays as it was", async () => {
+    const f = find("Birch Credit Union");
+    h.view = finished([], {}, "interrupted");
+    expect((await look(f.id)).note).toBe("Birch Credit Union: the search didn't finish");
+    expect(await status()).toEqual({ "Birch Credit Union": "needs_people" });
+    rows("news_companies").length = 0;
+    const g = searched("Birch Credit Union", []);
+    const at = g.searchedAt as unknown as Date;
+    h.view = finished([], {}, "interrupted");
+    await caller().playbooks.findNewsPeople({ sectorId: 11, newsId: g.id, again: at });
+    expect(g).toMatchObject({ searchedAt: at, searchRunId: 700 });
+  });
+
+  it("holds the full record to the same before it is saved, and says when it was somebody else", async () => {
+    covers("Virginia");
+    const f = find("Pine County", { state: "Virginia" });
+    h.view = finished([row({ companyName: "Pine County", stateProvince: null }), row({ companyName: "Pine County", stateProvince: null, jobTitle: "IT Director" })]);
+    h.promote = { promoted: 0, acquired: 2, unitsSpent: 2, failed: 0, refused: 2, discoveryRunId: null, errors: [] };
+    expect(await look(f.id)).toEqual({ company: "Pine County", saved: 0, unitsSpent: 5, note: "Pine County: 2 people looked up there turned out to have another employer or role, so they weren't saved" });
+    const keep = h.promoted[0][4] as (rec: unknown) => boolean;
+    const full = (over: Record<string, unknown> = {}) => row({ companyName: "Pine County Government", stateProvince: null, email: "ana@pinecountyva.gov", ...over }).normalized;
+    expect(keep(full())).toBe(true);
+    expect(keep(full({ companyName: "Pine County Transit" }))).toBe(false);
+    expect(keep(full({ jobTitle: "Bus Driver" }))).toBe(false);
+    expect(keep(full({ email: "ana@pinecountyoh.gov" }))).toBe(false);
+    h.promote = { ...h.promote, refused: 1 };
+    const g = find("Oak County", { state: "Virginia" });
+    h.view = finished([row({ companyName: "Oak County", stateProvince: null })]);
+    expect((await look(g.id)).note).toBe("Oak County: someone looked up there turned out to have another employer or role, so they weren't saved");
   });
 
   it("a source that refused taught nothing: the company can be tried again, and the reason is given", async () => {
@@ -1066,6 +1172,10 @@ describe("what it says", () => {
     expect(news).toContain('kind: "paidLookup"');
     expect(news).toContain('cost: { kind: "areEnrich", people');
     expect(news + read("shared/companyNews.ts") + JSON.stringify(PLAYBOOKS)).not.toMatch(/apollo|leadocean|quickenrich|warmysender|clugtm|a-leads|google/i);
+    // A finished search is repeated only when it's ticked, and named by its time.
+    expect(news).toContain("canLookAgain(c.status) ? again.has(c.id) : !left.has(c.id)");
+    expect(news).toContain('companies.filter((c) => c.status !== "ready" && ticked(c))');
+    expect(news).toContain("again: canLookAgain(c.status) ? c.searchedAt : null");
     for (const label of Object.values(NEWS_COMPANY_STATUS)) expect(label).not.toMatch(/_/);
     expect(PLAYBOOKS.map((p) => p.key)).toContain("in_the_news");
     expect(NEWS_KINDS).toHaveLength(3);

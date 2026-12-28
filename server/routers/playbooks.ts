@@ -22,7 +22,7 @@ import { areCampaigns, contactImports, notifications, personas, playbookRuns, pr
 import { localDateOf, safeTimezone } from "@shared/availability";
 import {
   NEWS_COMPANIES_MAX, NEWS_KINDS, NEWS_LOOKUP_COMPANIES, NEWS_WITHIN_DAYS, inTheNewsGuidance, newsTopics,
-  canLookForPeople, type NewsKind,
+  canLookAgain, canLookForPeople, type NewsKind,
 } from "@shared/companyNews";
 import { icpLabels } from "@shared/icpShape";
 import { US_STATES } from "@shared/places";
@@ -303,7 +303,7 @@ export const playbooksRouter = router({
     const audience = await newsAudience(db, ws, input);
     const companies = await newsCompaniesFor(db, ws, { audience, kinds: input.kinds, days: input.days });
     // Asked only when there is someone to look for: it reads each source's allowance.
-    const source = companies.some((c) => canLookForPeople(c.status)) ? await peopleSourceFor(ws).catch((e) => { console.error(`[playbooks] ws ${ws} people source:`, (e as Error)?.message ?? e); return null; }) : null;
+    const source = companies.some((c) => canLookForPeople(c.status) || canLookAgain(c.status)) ? await peopleSourceFor(ws).catch((e) => { console.error(`[playbooks] ws ${ws} people source:`, (e as Error)?.message ?? e); return null; }) : null;
     const label = source ? (await sourceNamesFor({ seesNames: seesVendorNames(ctx) })).find((s) => s.slug === source.slug)?.label ?? "Prospect source" : null;
     return { audience: audience.name, titles: audience.titles, states: onlyStates(audience.places), companies, lookup: source ? { source: label!, mostPerCompany: source.mostPerCompany, left: source.left } : null };
   }),
@@ -331,13 +331,14 @@ export const playbooksRouter = router({
   /**
    * Look for the right person at ONE company. The page asks company by
    * company, after stating the most the whole press can use, so it can show
-   * how far it is and stop.
+   * how far it is and stop. `again` is the search a person chose to repeat,
+   * by its time.
    */
-  findNewsPeople: repProcedure.input(audienceInput.extend({ newsId: z.number().int().positive() }).refine(oneAudience, "Choose one audience.")).mutation(async ({ ctx, input }) => {
+  findNewsPeople: repProcedure.input(audienceInput.extend({ newsId: z.number().int().positive(), again: z.date().nullish() }).refine(oneAudience, "Choose one audience.")).mutation(async ({ ctx, input }) => {
     const db = await dbOrThrow();
     const audience = await newsAudience(db, ctx.workspace.id, input);
     if (audience.titles.length === 0) throw noTitles(audience.name);
-    const r = await findPeopleAt(db, ctx.workspace.id, ctx.user.id, input.newsId, audience);
+    const r = await findPeopleAt(db, ctx.workspace.id, ctx.user.id, input.newsId, audience, { again: input.again });
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "news_company", entityId: input.newsId, after: { saved: r.saved, unitsSpent: r.unitsSpent } });
     // A source's own reason can name the vendor; members read "Source N".
     return { ...r, note: await forViewer(r.note, { seesNames: seesVendorNames(ctx) }) };

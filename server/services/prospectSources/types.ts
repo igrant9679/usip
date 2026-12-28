@@ -205,6 +205,8 @@ export interface ProspectSource {
   validateCredentials(c: SourceCredentials): Promise<CredentialValidationResult>;
   /** Free where the vendor allows it. May return masked records. */
   search(criteria: SearchCriteria, c: SourceCredentials, limit: number, ctx: SearchContext): Promise<VendorResult<SearchResultPage>>;
+  /** Free: how many people a search would match that this workspace hasn't had yet, null when the vendor won't say. Goes with `capabilities().countsFree`. */
+  count?(criteria: SearchCriteria, c: SourceCredentials): Promise<VendorResult<{ total: number | null; unitsSpent: number }>>;
   /** Billable. Unmasks / retrieves full detail for the chosen records. */
   acquire(externalIds: string[], c: SourceCredentials, ctx: SearchContext): Promise<VendorResult<AcquisitionResult>>;
   /** Current remaining allowance per bucket, where the vendor exposes it. */

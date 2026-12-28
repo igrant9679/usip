@@ -25,12 +25,12 @@
  * A story belongs to the campaign it was used in (news_companies.campaignId and
  * .people), so newsHookFor puts it in front of that campaign's emails only.
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, like, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, like, or } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { accounts, newsCompanies, prospectSearchResults, prospects } from "../../drizzle/schema";
+import { accounts, newsCompanies, prospectSearchResults, prospectSearchRuns, prospects } from "../../drizzle/schema";
 import { canonicalText } from "@shared/canonicalText";
 import {
-  NEWS_COMPANIES_MAX, NEWS_KINDS, NEWS_KIND_INFO, NEWS_PEOPLE_PER_COMPANY, countyInFull, givesMoneyAway, isItsSchools, isNoNews, newsHook, newsSearches,
+  NEWS_COMPANIES_MAX, NEWS_KINDS, NEWS_KIND_INFO, NEWS_PEOPLE_PER_COMPANY, canLookAgain, canLookForPeople, countyInFull, givesMoneyAway, isItsSchools, isNoNews, newsHook, newsSearches,
   type NewsCompanyStatus, type NewsKind,
 } from "@shared/companyNews";
 import { companyPlace } from "@shared/places";
@@ -379,6 +379,8 @@ export type NewsCompany = {
   /** Other places have this name, so its state matters; null while nobody knows it. */
   sharesName: boolean; state: string | null;
   status: NewsCompanyStatus; people: NewsPerson[]; heldBack: HeldBack[];
+  /** When people were looked for there; null when nobody has. */
+  searchedAt: Date | null;
 };
 
 /**
@@ -420,7 +422,7 @@ export async function newsCompaniesFor(
   }
   const storyOf = ({ row: f, org }: { row: (typeof rows)[number]; org: Org }) => ({
     id: f.id, company: f.company, kind: f.kind as NewsKind, headline: f.headline, url: f.url, publisher: f.publisher ?? null, publishedAt: new Date(f.publishedAt),
-    sharesName: org.shared, state: org.state,
+    sharesName: org.shared, state: org.state, searchedAt: f.searchedAt ? new Date(f.searchedAt) : null,
   });
   const states = onlyStates(input.audience.places);
   const all = Array.from(byOrg.values());
@@ -432,7 +434,7 @@ export async function newsCompaniesFor(
   const forms = Array.from(wanted).flatMap(nameForms);
   // A shared name is written many ways ("Pine County MD", "County of Pine, Iowa"), so every name of its sort is read and compared here.
   const sorts = Array.from(new Set(finds.filter((f) => f.org.shared).map((f) => `%${/^(?:city|town|township|village|borough) of /.exec(f.org.key)?.[0] ?? /(?:county|parish|borough|township)/.exec(f.org.key)![0]}%`)));
-  const [business, companies, spellings, bought] = await Promise.all([
+  const [business, companies, spellings, searches] = await Promise.all([
     loadExistingBusiness(db, workspaceId),
     db.select({
       id: accounts.id, name: accounts.name, normalizedName: accounts.normalizedName, customFields: accounts.customFields,
@@ -440,7 +442,7 @@ export async function newsCompaniesFor(
     }).from(accounts).where(and(eq(accounts.workspaceId, workspaceId), or(inArray(accounts.normalizedName, forms), ...sorts.map((s) => like(accounts.name, s))))),
     sorts.length === 0 ? [] : db.select({ company: prospects.company }).from(prospects)
       .where(and(eq(prospects.workspaceId, workspaceId), or(...sorts.map((s) => like(prospects.company, s))))).groupBy(prospects.company),
-    peopleBoughtIn(db, workspaceId, finds.flatMap((f) => (f.row.searchRunId ? [f.row.searchRunId] : []))),
+    leftBySearches(db, workspaceId, finds.flatMap((f) => (f.row.searchRunId ? [f.row.searchRunId] : []))),
   ]);
   const accountKey = new Map(companies.map((a) => [a.id, orgName(sharesItsName(a.name) ? a.name : a.normalizedName || a.name).key]).filter((x): x is [number, string] => wanted.has(String(x[1]))));
   const accountById = new Map(companies.map((a) => [a.id, a]));
@@ -468,7 +470,7 @@ export async function newsCompaniesFor(
     for (const { row, org } of finds) {
       if (org.key !== key || (org.shared && !org.state)) continue;
       // Someone a search for this very company brought in was checked then.
-      const match = row.searchRunId && bought.get(p.id) === row.searchRunId ? "same" : isIt(org, accountById.get(Number(p.accountId)), p);
+      const match = row.searchRunId && searches.boughtIn.get(p.id) === row.searchRunId ? "same" : isIt(org, accountById.get(Number(p.accountId)), p);
       if (match !== "other") at.set(row.id, [...(at.get(row.id) ?? []), { p, fit, sure: match === "same" }]);
     }
   }
@@ -512,18 +514,40 @@ export async function newsCompaniesFor(
     const people = can.sort((a, b) => b.fit - a.fit || rank[address(a.p)] - rank[address(b.p)] || a.p.id - b.p.id).slice(0, NEWS_PEOPLE_PER_COMPANY).map(({ p }) => ({
       id: p.id, name: shaped.get(p.id)!.name, title: p.title ?? null, place: [p.city, p.state].filter(Boolean).join(", ") || null, address: address(p),
     }));
-    const status: NewsCompanyStatus = people.length ? "ready" : held.length ? "people_held" : f.searchedAt ? "nobody_found" : "needs_people";
+    const run = f.searchRunId ?? 0;
+    const status: NewsCompanyStatus = people.length ? "ready" : held.length ? "people_held"
+      : searches.running.has(run) ? "searching"
+      : (searches.found.get(run) ?? []).some((r) => fitsHere(r.normalized, org, roles)) ? "found_unsaved"
+      : f.searchedAt ? "nobody_found" : "needs_people";
     return { ...story, status, people, heldBack: countHeld([...held, ...Array<HeldReason>(unsure).fill("state_unknown")]) };
   });
   return [...inside, ...outside];
 }
 
-/** Who these people searches brought into People, and which one did. */
-async function peopleBoughtIn(db: Db, workspaceId: number, runIds: number[]): Promise<Map<number, number>> {
-  if (runIds.length === 0) return new Map();
-  const rows = await db.select({ runId: prospectSearchResults.runId, personId: prospectSearchResults.promotedProspectId }).from(prospectSearchResults)
-    .where(and(eq(prospectSearchResults.workspaceId, workspaceId), inArray(prospectSearchResults.runId, runIds), isNotNull(prospectSearchResults.promotedProspectId)));
-  return new Map(rows.map((r) => [Number(r.personId), r.runId]));
+/** What these people searches left: who each brought into People, whom it found that nobody saved, and which are still going. */
+async function leftBySearches(db: Db, workspaceId: number, runIds: number[]) {
+  const boughtIn = new Map<number, number>();
+  const found = new Map<number, Array<{ normalized: unknown }>>();
+  if (runIds.length === 0) return { boughtIn, found, running: new Set<number>() };
+  const [rows, going] = await Promise.all([
+    db.select({ runId: prospectSearchResults.runId, personId: prospectSearchResults.promotedProspectId, isNetNew: prospectSearchResults.isNetNew, normalized: prospectSearchResults.normalized }).from(prospectSearchResults)
+      .where(and(eq(prospectSearchResults.workspaceId, workspaceId), inArray(prospectSearchResults.runId, runIds))),
+    db.select({ id: prospectSearchRuns.id }).from(prospectSearchRuns)
+      .where(and(eq(prospectSearchRuns.workspaceId, workspaceId), inArray(prospectSearchRuns.id, runIds), inArray(prospectSearchRuns.status, ["queued", "running"]))),
+  ]);
+  for (const r of rows) {
+    if (r.personId) boughtIn.set(Number(r.personId), r.runId);
+    else if (r.isNetNew) found.set(r.runId, [...(found.get(r.runId) ?? []), r]);
+  }
+  return { boughtIn, found, running: new Set(going.map((r) => r.id)) };
+}
+
+/** Does this record, as a source gives it, name someone in one of the roles at this very company, and not in another state? */
+function fitsHere(record: unknown, org: Org, roles: ReturnType<typeof titleWordings>): boolean {
+  const rec = record as ProspectRecord | null;
+  return !!rec?.firstName?.trim() && !!rec.lastName?.trim() && !rec.rawSourcePayload?.noAddressFound
+    && orgName(rec.companyName).key === org.key && titleMatchLength(rec.jobTitle ?? "", roles) > 0
+    && (!org.state || stateMatch(org.state, org.key, { names: [rec.companyName], addresses: [rec.companyDomain, rec.email], home: rec.stateProvince }) !== "other");
 }
 
 /**
@@ -573,9 +597,14 @@ export type PeopleFound = { company: string; saved: number; unitsSpent: number; 
  * Look for the audience's roles at one company in the news and save up to two
  * people. Only someone whose record names this company, in one of the roles and
  * not in another state, is bought: a source that matches loosely returns others.
+ * The full record is held to the same before it is saved.
+ *
+ * A search that was paid for and not finished is picked up. One that finished
+ * with nobody is made again only when asked to by when it was made (`again`),
+ * so a second press, or a page left open, can't pay for the next one.
  */
 export async function findPeopleAt(
-  db: Db, workspaceId: number, userId: number, newsId: number, audience: NewsAudience, opts: { waitMs?: number } = {},
+  db: Db, workspaceId: number, userId: number, newsId: number, audience: NewsAudience, opts: { waitMs?: number; again?: Date | null } = {},
 ): Promise<PeopleFound> {
   const [row] = await db.select().from(newsCompanies)
     .where(and(eq(newsCompanies.id, newsId), eq(newsCompanies.workspaceId, workspaceId), eq(newsCompanies.audience, audience.key))).limit(1);
@@ -583,18 +612,21 @@ export async function findPeopleAt(
   const [now] = await newsCompaniesFor(db, workspaceId, { audience, kinds: [row.kind as NewsKind], days: 365, ids: [newsId] });
   if (now?.status === "needs_state") throw fail(`Choose which state's ${row.company} this is first.`);
   if (now?.status === "outside") throw fail(`${row.company} is outside this audience's states, so nobody was looked for.`);
-  let runId = row.searchRunId ?? null;
-  // Searched before and not finished then: that search is picked up, not paid for again.
-  if (!now || (now.status !== "needs_people" && !(now.status === "nobody_found" && runId))) return { company: row.company, saved: 0, unitsSpent: 0, note: null };
+  const again = !!now && canLookAgain(now.status) && !!opts.again && now.searchedAt?.getTime() === opts.again.getTime();
+  if (!now || !(canLookForPeople(now.status) || again)) return { company: row.company, saved: 0, unitsSpent: 0, note: null };
+  // Paid for already and not finished: that search is picked up.
+  let runId = again ? null : row.searchRunId ?? null;
 
   const org = orgOf(row);
-  const release = () => db.update(newsCompanies).set({ searchedAt: null, searchRunId: null }).where(and(eq(newsCompanies.id, newsId), eq(newsCompanies.workspaceId, workspaceId)));
+  const roles = titleWordings(audience.titles);
+  const before = again ? { searchedAt: row.searchedAt, searchRunId: row.searchRunId } : { searchedAt: null, searchRunId: null };
+  const release = () => db.update(newsCompanies).set(before).where(and(eq(newsCompanies.id, newsId), eq(newsCompanies.workspaceId, workspaceId)));
   if (!runId) {
     const source = await peopleSourceFor(workspaceId);
     if (!source) throw fail("None of your prospect sources can look for people by company right now. You can add someone in People yourself.");
     // Taken before anything is spent: a second press finds it taken.
-    if (!(await claimRow(db.update(newsCompanies).set({ searchedAt: new Date() })
-      .where(and(eq(newsCompanies.id, newsId), eq(newsCompanies.workspaceId, workspaceId), isNull(newsCompanies.searchedAt),
+    if (!(await claimRow(db.update(newsCompanies).set({ searchedAt: new Date(), searchRunId: null })
+      .where(and(eq(newsCompanies.id, newsId), eq(newsCompanies.workspaceId, workspaceId), again ? eq(newsCompanies.searchedAt, row.searchedAt!) : isNull(newsCompanies.searchedAt),
         row.state ? eq(newsCompanies.state, row.state) : isNull(newsCompanies.state)))))) throw fail(`${row.company} is being looked up already.`, "CONFLICT");
     try {
       ({ runId } = await startRun(workspaceId, userId, criteriaFor(row.company, audience.titles, org.state), NEWS_ROWS_PER_COMPANY, [source.slug]));
@@ -608,24 +640,21 @@ export async function findPeopleAt(
   const view = await waitForRun(workspaceId, runId, opts.waitMs ?? 45_000);
   if (view && (view.run.status === "queued" || view.run.status === "running")) return { company: row.company, saved: 0, unitsSpent: 0, note: `The search at ${row.company} is still running. Press the button again in a minute; it won't be charged twice.` };
   const outcomes = Object.values((view?.run.perSource ?? {}) as Record<string, { error?: string; unitsSpent?: number; skipped?: string }>);
-  const searchUnits = outcomes.reduce((n, o) => n + (Number(o.unitsSpent) || 0), 0);
-  const error = view?.run.status === "failed" ? "the search failed" : outcomes.find((o) => o.error)?.error;
+  // Said when the search was made, so not said to be spent again now.
+  const searchUnits = now.status === "found_unsaved" ? 0 : outcomes.reduce((n, o) => n + (Number(o.unitsSpent) || 0), 0);
+  const error = view && view.run.status !== "complete" ? "the search didn't finish" : outcomes.find((o) => o.error)?.error;
   if (!view || (error && view.results.length === 0)) {
     // Nothing was looked at, so nothing was learned: it can be tried again.
     await release();
     return { company: row.company, saved: 0, unitsSpent: searchUnits, note: `${row.company}: ${error ?? "the search could not be read back"}` };
   }
-  const roles = titleWordings(audience.titles);
   const fitOf = (r: { normalized: unknown }) => titleMatchLength((r.normalized as ProspectRecord).jobTitle ?? "", roles);
-  const right = view.results.filter((r) => {
-    const rec = r.normalized as ProspectRecord | null;
-    return !!rec && r.isNetNew && !r.promotedProspectId && !!rec.firstName?.trim() && !!rec.lastName?.trim() && orgName(rec.companyName).key === org.key && fitOf(r) > 0
-      && (!org.state || stateMatch(org.state, org.key, { names: [rec.companyName], addresses: [rec.companyDomain, rec.email], home: rec.stateProvince }) !== "other");
-  }).sort((a, b) => fitOf(b) - fitOf(a) || a.id - b.id)
-    .slice(0, NEWS_PEOPLE_PER_COMPANY);
+  const right = view.results.filter((r) => r.isNetNew && !r.promotedProspectId && fitsHere(r.normalized, org, roles))
+    .sort((a, b) => fitOf(b) - fitOf(a) || a.id - b.id).slice(0, NEWS_PEOPLE_PER_COMPANY);
   if (right.length === 0) return { company: row.company, saved: 0, unitsSpent: searchUnits, note: null };
-  const saved = await promoteResults(workspaceId, userId, runId, right.map((r) => r.id));
-  return { company: row.company, saved: saved.promoted, unitsSpent: searchUnits + saved.unitsSpent, note: saved.errors.length ? `${row.company}: ${saved.errors.join("; ")}` : null };
+  const saved = await promoteResults(workspaceId, userId, runId, right.map((r) => r.id), (rec) => fitsHere(rec, org, roles));
+  const notes = [...saved.errors, ...(saved.refused ? [`${saved.refused === 1 ? "someone" : `${saved.refused} people`} looked up there turned out to have another employer or role, so they weren't saved`] : [])];
+  return { company: row.company, saved: saved.promoted, unitsSpent: searchUnits + saved.unitsSpent, note: notes.length ? `${row.company}: ${notes.join("; ")}` : null };
 }
 
 /* ─── The campaign it opens ────────────────────────────────────────────── */

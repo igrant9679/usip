@@ -63,6 +63,26 @@ export function searchFingerprint(workspaceId: number, criteria: SearchCriteria,
   return JSON.stringify([workspaceId, fields, target, only?.length ? Array.from(new Set(only)).sort() : null]);
 }
 
+/** "Has email" / "Has phone" alone do not make a search filtered (P68). */
+function mustNarrow(criteria: SearchCriteria): void {
+  if (narrowingFilters(criteria).length === 0) throw new Error("Set at least one filter besides Has email / Has phone — searching every vendor's whole database is not an audience.");
+}
+
+/**
+ * How many people these filters match, at each of the chosen sources that says
+ * so for free (owner, 2026-12-28). Buys nothing and saves nothing.
+ */
+export async function countMatches(workspaceId: number, criteria: SearchCriteria, only: ProspectSourceSlug[]): Promise<Array<{ slug: ProspectSourceSlug; total: number | null; error: string | null }>> {
+  mustNarrow(criteria);
+  const { singleSourceFor } = await import("../prospectSourceChoice");
+  const single = await singleSourceFor(workspaceId);
+  const { eligible } = await eligibleFor(workspaceId, criteria, { only: single ? [single.slug] : only });
+  return Promise.all(eligible.filter((e) => e.source.count).map(async (e) => {
+    const r = await e.source.count!(criteria, e.credentials);
+    return { slug: e.source.slug, total: r.ok ? r.total : null, error: r.ok ? null : r.message };
+  }));
+}
+
 export async function startRun(
   workspaceId: number,
   userId: number | null,
@@ -73,8 +93,7 @@ export async function startRun(
 ): Promise<{ runId: number; alreadyRunning?: boolean }> {
   const db = await getDb();
   if (!db) throw new Error("DB unavailable");
-  // "Has email" / "Has phone" alone do not make a search filtered (P68).
-  if (narrowingFilters(criteria).length === 0) throw new Error("Set at least one filter besides Has email / Has phone — searching every vendor's whole database is not an audience.");
+  mustNarrow(criteria);
   const target = Math.max(1, Math.min(MAX_BATCH_TARGET, Math.floor(batchTarget)));
   // ONE prospect source for a workspace on a plan (owner 2026-11-25,
   // services/prospectSourceChoice): Source search and the Search box run the
@@ -232,8 +251,12 @@ export async function estimatePromotion(workspaceId: number, runId: number, resu
 /**
  * Acquire (where needed) and promote selected rows into People through the
  * Find Prospects consolidation, writing field provenance per source.
+ *
+ * `keep` judges each full record before it is saved: a lookup can name another
+ * employer or job than the search row did (2026-12-28). One it turns down stays
+ * on its staged row, paid for and never bought again, and is counted in `refused`.
  */
-export async function promoteResults(workspaceId: number, userId: number | null, runId: number, resultIds: number[]) {
+export async function promoteResults(workspaceId: number, userId: number | null, runId: number, resultIds: number[], keep?: (rec: ProspectRecord) => boolean) {
   const db = await getDb();
   if (!db) throw new Error("DB unavailable");
   const wanted = resultIds.length ? resultIds : [-1];
@@ -255,7 +278,7 @@ export async function promoteResults(workspaceId: number, userId: number | null,
       or(isNull(prospectSearchResults.promoteClaim), lt(prospectSearchResults.promoteClaimedAt, new Date(Date.now() - PROMOTE_CLAIM_STALE_MS))),
     ));
   try {
-    return await promoteClaimedResults(db, workspaceId, userId, runId, wanted, claim);
+    return await promoteClaimedResults(db, workspaceId, userId, runId, wanted, claim, keep);
   } finally {
     await db.update(prospectSearchResults)
       .set({ promoteClaim: null, promoteClaimedAt: null } as never)
@@ -273,6 +296,7 @@ async function promoteClaimedResults(
   runId: number,
   wanted: number[],
   claim: string,
+  keep?: (rec: ProspectRecord) => boolean,
 ) {
   const all = await db.select().from(prospectSearchResults)
     .where(and(eq(prospectSearchResults.workspaceId, workspaceId), eq(prospectSearchResults.runId, runId), inArray(prospectSearchResults.id, wanted)));
@@ -283,7 +307,7 @@ async function promoteClaimedResults(
   const errors: string[] = heldElsewhere > 0
     ? [`${heldElsewhere} of the selected row${heldElsewhere === 1 ? " is" : "s are"} already being promoted — nothing was bought for ${heldElsewhere === 1 ? "it" : "them"} again`]
     : [];
-  if (todo.length === 0) return { promoted: 0, acquired: 0, unitsSpent: 0, failed: 0, discoveryRunId: null as number | null, errors };
+  if (todo.length === 0) return { promoted: 0, acquired: 0, unitsSpent: 0, failed: 0, refused: 0, discoveryRunId: null as number | null, errors };
 
   /**
    * The monthly prospect-data allowance (services/prospectAllowance): rows
@@ -298,7 +322,7 @@ async function promoteClaimedResults(
   // What each source that sells the address charged for it, misses included.
   const billedBySource = new Map<string, number>();
   try {
-    return await promoteHeldResults(db, workspaceId, userId, runId, todo, errors, holds, createdBySource, billedBySource);
+    return await promoteHeldResults(db, workspaceId, userId, runId, todo, errors, holds, createdBySource, billedBySource, keep);
   } finally {
     // Each person once per workspace, ever: someone counted before is free.
     for (const [slug, hold] of Array.from(holds.entries())) await hold.settle(createdBySource.get(slug) ?? [], { billed: billedBySource.get(slug) });
@@ -315,8 +339,9 @@ async function promoteHeldResults(
   holds: Map<string, AllowanceHold>,
   createdBySource: Map<string, PersonIdentity[]>,
   billedBySource: Map<string, number>,
+  keep?: (rec: ProspectRecord) => boolean,
 ) {
-  let acquired = 0, unitsSpent = 0, failed = 0;
+  let acquired = 0, unitsSpent = 0, failed = 0, refused = 0;
   const finalRecords = new Map<number, ProspectRecord>();
   const bySource = new Map<string, typeof todo>();
   for (let i = 0; i < todo.length; i++) {
@@ -388,8 +413,9 @@ async function promoteHeldResults(
     }
   }
 
+  for (const [id, rec] of Array.from(finalRecords.entries())) if (keep && !keep(rec)) { finalRecords.delete(id); refused += 1; }
   const ids = Array.from(finalRecords.keys());
-  if (ids.length === 0) return { promoted: 0, acquired, unitsSpent, failed, discoveryRunId: null as number | null, errors };
+  if (ids.length === 0) return { promoted: 0, acquired, unitsSpent, failed, refused, discoveryRunId: null as number | null, errors };
 
   // Promote through the Find Prospects consolidation: one discovery run,
   // raw finds tagged per vendor, processRun → prospects (+ provenance).
@@ -433,7 +459,7 @@ async function promoteHeldResults(
     await db.update(discoveryRuns).set({ status: "failed", errorMessage: `Saving to People failed: ${message}`, completedAt: new Date() } as never)
       .where(and(eq(discoveryRuns.id, discoveryRunId), eq(discoveryRuns.workspaceId, workspaceId)));
     errors.push(`Saving to People failed (${message}); nothing acquired is lost, promote again to retry`);
-    return { promoted: 0, acquired, unitsSpent, failed, discoveryRunId, errors };
+    return { promoted: 0, acquired, unitsSpent, failed, refused, discoveryRunId, errors };
   }
   await db.update(discoveryRuns).set({ status: "complete", completedAt: new Date() } as never)
     .where(and(eq(discoveryRuns.id, discoveryRunId), eq(discoveryRuns.workspaceId, workspaceId)));
@@ -485,7 +511,7 @@ async function promoteHeldResults(
   ].filter(Boolean).join(", ");
   if (notSaved > 0) errors.push(`${notSaved} not saved to People${why ? `: ${why}` : ""}`);
   const { saved: _saved, ...counts } = persisted;
-  return { promoted, acquired, unitsSpent, failed, discoveryRunId, errors, persisted: counts };
+  return { promoted, acquired, unitsSpent, failed, refused, discoveryRunId, errors, persisted: counts };
 }
 
 /** Boot: nothing executes a run that was in flight when the process died. */

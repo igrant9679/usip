@@ -10,6 +10,7 @@
  *   validate          — live vendor check; captures scopes/tier/tool schemas
  *   removeCredentials
  *   ledger            — current-period rows + what the vendor reports
+ *   countMatches      — how many people match, where a source says so for free
  *   startSearch / getRun / listRuns / resultRaw
  *   estimatePromotion — units the selection would spend, before confirming
  *   promote           — acquire on-demand rows, then push into People
@@ -31,7 +32,7 @@ import { describeSources, forgetDisplayBudget, getSource, listSources, periodsFo
 import { credentialView, loadCredentials, recordValidation, saveCredentials } from "../services/prospectSources/credentials";
 import { ledgerView } from "../services/prospectSources/ledger";
 import {
-  MAX_BATCH_TARGET, estimatePromotion, getResultRaw, getRun, listRuns, promoteResults, startRun,
+  MAX_BATCH_TARGET, countMatches, estimatePromotion, getResultRaw, getRun, listRuns, promoteResults, startRun,
 } from "../services/prospectSources/searchRuns";
 
 const slugSchema = z.enum(PROSPECT_SOURCE_SLUGS);
@@ -219,6 +220,14 @@ export const prospectSourcesRouter = router({
       let vendor: Awaited<ReturnType<typeof s.remainingBudget>> = [];
       try { vendor = await s.remainingBudget(creds); } catch { vendor = []; }
       return { configured: true as const, rows, vendor };
+    }),
+
+  /** How many people the filters match, before paying for any (owner, 2026-12-28). A read: it buys and saves nothing. */
+  countMatches: workspaceProcedure
+    .input(z.object({ criteria: criteriaSchema, sources: z.array(slugSchema).min(1) }))
+    .query(async ({ ctx, input }) => {
+      const counts = await countMatches(ctx.workspace.id, input.criteria, input.sources).catch((e) => { throw new TRPCError({ code: "BAD_REQUEST", message: (e as Error).message }); });
+      return forViewer(counts, { seesNames: seesVendorNames(ctx) });
     }),
 
   startSearch: workspaceProcedure
