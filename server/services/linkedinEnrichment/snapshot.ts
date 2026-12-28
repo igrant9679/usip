@@ -10,6 +10,7 @@
 import { createHash } from "crypto";
 import { canonicalText } from "@shared/canonicalText";
 import type { VelocityLinkedInProfile } from "./mapper";
+import { isProfileLabel } from "./profileLabels";
 
 export type ChangePriority = "high" | "medium" | "low";
 
@@ -122,12 +123,15 @@ export function detectChanges(prev: ProfileSnapshot, p: VelocityLinkedInProfile)
   const out: DetectedChange[] = [];
 
   for (const f of SCALAR_FIELDS) {
-    const before = prev.canon[f.key] ?? "";
+    // A label kept as the company before 2026-12-28 was never an employer, so
+    // the real name after it is a first sighting, not a move.
+    const mislabelled = f.key === "current_company_name" && isProfileLabel(prev.raw[f.key]);
+    const before = mislabelled ? "" : prev.canon[f.key] ?? "";
     const after = cur.canon[f.key] ?? "";
     if (before !== after) {
       out.push({
         fieldName: f.key, changeType: f.changeType, priority: f.priority, label: f.label,
-        oldValue: prev.raw[f.key] ?? null, newValue: cur.raw[f.key] ?? null,
+        oldValue: mislabelled ? null : prev.raw[f.key] ?? null, newValue: cur.raw[f.key] ?? null,
         // Learning a field for the first time is NOT the field changing.
         //
         // This compared `(prev ?? "") !== (cur ?? "")`, so an empty previous
