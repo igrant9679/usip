@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "in-the-news-both-searches", at: "2026-12-28T04:36:00Z",
+    title: "In the news finds more from your audience's states",
+    body: "When an audience names a few states, Search the news now looks for stories from those states as well as across the country, and puts them together. In a check on county news it read three times as many headlines about counties in the chosen states. A search for several topics at once also misses fewer recent stories.",
+    href: "/playbooks",
+  },
+  {
     id: "in-the-news-own-states", at: "2026-12-28T02:10:00Z",
     title: "In the news keeps to your audience's states",
     body: "When an audience names the states it covers, counties, cities and towns in other states are now left out of its news list. The list says how many were left out, and you can show them to correct a state that was read wrong. One with no clear state stays until you choose it.",

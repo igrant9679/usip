@@ -8,9 +8,9 @@ export const NEWS_KINDS = ["funding", "launch", "leader"] as const;
 export type NewsKind = (typeof NEWS_KINDS)[number];
 
 export const NEWS_KIND_INFO: Record<NewsKind, { label: string; means: string; terms: string }> = {
-  funding: { label: "Got funding", means: "the company itself received money: a grant, an award of funds, an investment or a loan. Not a company that gave money to others, offered a grant, or asked for applications, proposals or bids.", terms: "(raises OR funding OR grant OR awarded OR investment OR receives)" },
-  launch: { label: "Launched something", means: "the company itself launched, opened or introduced a product, service, program or location.", terms: "(launches OR unveils OR introduces OR opens OR announces)" },
-  leader: { label: "Has a new leader", means: "the company itself appointed, hired or named a new senior leader, such as a chief executive, president, director or department head. Not an honor, a ranking or a sports award.", terms: "(\"new CEO\" OR appoints OR names OR hires OR \"executive director\" OR \"new president\")" },
+  funding: { label: "Got funding", means: "the company itself received money: a grant, an award of funds, an investment or a loan. Not a company that gave money to others, offered a grant, or asked for applications, proposals or bids.", terms: "(raises|funding|grant|awarded|investment|receives)" },
+  launch: { label: "Launched something", means: "the company itself launched, opened or introduced a product, service, program or location.", terms: "(launches|unveils|introduces|opens|announces)" },
+  leader: { label: "Has a new leader", means: "the company itself appointed, hired or named a new senior leader, such as a chief executive, president, director or department head. Not an honor, a ranking or a sports award.", terms: "(\"new CEO\"|appoints|names|hires|\"executive director\"|\"new president\")" },
 };
 
 export const NEWS_WITHIN_DAYS = [14, 30, 60] as const;
@@ -40,9 +40,70 @@ function bothForms(topic: string): string[] {
   return /s$/i.test(topic) ? [topic] : [topic, /[^aeiou]y$/i.test(topic) ? `${topic.slice(0, -1)}ies` : `${topic}s`];
 }
 
-/** One search of the news feed: these topics, this kind of news, this recent. */
-export function newsQuery(topics: readonly string[], kind: NewsKind, days: number): string {
-  return `(${topics.flatMap(bothForms).map((t) => `"${t}"`).join(" OR ")}) ${NEWS_KIND_INFO[kind].terms} when:${Math.max(1, Math.floor(days))}d`;
+/* ─── How a search is worded ──────────────────────────────────────────── */
+
+/** How newspapers shorten a state, where that isn't also a word ("Miss.", "Ill.", "Mass.") and isn't the name itself. */
+const SHORT_STATE: Record<string, string> = {
+  Alabama: "Ala.", Arizona: "Ariz.", California: "Calif.", Colorado: "Colo.", Connecticut: "Conn.", "District of Columbia": "D.C.", Florida: "Fla.",
+  Georgia: "Ga.", Indiana: "Ind.", Kansas: "Kan.", Kentucky: "Ky.", Maryland: "Md.", Michigan: "Mich.", Minnesota: "Minn.", Missouri: "Mo.",
+  Montana: "Mont.", Nebraska: "Neb.", Nevada: "Nev.", "New Hampshire": "N.H.", "New Jersey": "N.J.", "New Mexico": "N.M.", "New York": "N.Y.",
+  "North Carolina": "N.C.", "North Dakota": "N.D.", Oklahoma: "Okla.", Pennsylvania: "Pa.", "Rhode Island": "R.I.", "South Carolina": "S.C.",
+  "South Dakota": "S.D.", Tennessee: "Tenn.", Vermont: "Vt.", Virginia: "Va.", "West Virginia": "W.Va.", Wisconsin: "Wis.", Wyoming: "Wyo.",
+};
+/**
+ * The feed reads only about 35 words of a search, counting each "or" as one,
+ * and ignores the rest without saying so. Measured 2026-12-28: five topics in
+ * one search lost its time limit, and 80 of the 100 stories were too old. So no
+ * search is longer than this: what doesn't fit becomes another search.
+ */
+export const NEWS_SEARCH_ROOM = 34;
+/** The most searches of the audience's own states for one kind of news. An audience wider than that is found by searching the country. */
+const LOCAL_SEARCHES_MAX = 5;
+
+/** The room a piece of a search takes: its words, and its "or"s. */
+export const newsSearchSize = (s: string): number => (s.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) + (s.match(/\|/g)?.length ?? 0);
+const anyOf = (terms: readonly string[]): string => `(${terms.map((t) => `"${t}"`).join("|")})`;
+const widest = (lists: readonly (readonly string[])[]): number => Math.max(...lists.map((l) => newsSearchSize(anyOf(l))));
+/** The lists joined into as few as fit the room. A list is never split. */
+function pack(lists: readonly (readonly string[])[], room: number): string[][] {
+  const out: string[][] = [];
+  for (const l of lists) {
+    const last = out[out.length - 1];
+    if (last && newsSearchSize(anyOf([...last, ...l])) <= room) last.push(...l);
+    else out.push([...l]);
+  }
+  return out;
+}
+
+/**
+ * The searches for one kind of news (owner, 2026-12-28: "build both searches
+ * and combine them"): `country` finds a story wherever it is, `local` those
+ * that say one of the audience's states. On that day the two together had 91
+ * headlines naming a county in Virginia, Maryland or North Carolina, where
+ * the country alone had 29. A state is written both ways: "Va." alone found
+ * more counties but hardly a credit union, "Virginia" alone the other way round.
+ */
+export function newsSearches(topics: readonly string[], kind: NewsKind, days: number, states: readonly string[] | null): { country: string[]; local: string[] } {
+  // First, so that nothing can push it out.
+  const start = `when:${Math.max(1, Math.floor(days))}d`;
+  const { terms } = NEWS_KIND_INFO[kind];
+  const room = NEWS_SEARCH_ROOM - newsSearchSize(`${start} ${terms}`);
+  const phrases = (most: number) => topics.map((t) => { const both = bothForms(t); return newsSearchSize(anyOf(both)) <= most ? both : [t]; });
+  const country = pack(phrases(room), room).map((t) => `${start} ${anyOf(t)} ${terms}`);
+  if (!states) return { country, local: [] };
+
+  // "Virginia" is also in "West Virginia", which took up to 14 of the first 45 places.
+  const not = states.includes("Virginia") && !states.includes("West Virginia") ? ' -"West Virginia"' : "";
+  const left = room - newsSearchSize(not);
+  const searches = (form: (state: string) => string[]) => {
+    const what = phrases(Math.floor(left / 2));
+    const where = pack(states.map(form), left - widest(what));
+    return pack(what, left - widest(where)).flatMap((t) => where.map((s) => `${start} ${anyOf(t)} ${terms} ${anyOf(s)}${not}`));
+  };
+  const both = searches((s) => (s === "District of Columbia" || !SHORT_STATE[s] ? [SHORT_STATE[s] ?? s] : [s, SHORT_STATE[s]!]));
+  if (both.length <= 2) return { country, local: both };
+  const short = searches((s) => [SHORT_STATE[s] ?? s]);
+  return { country, local: short.length <= LOCAL_SEARCHES_MAX ? short : [] };
 }
 
 /**

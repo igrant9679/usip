@@ -28,7 +28,7 @@ import { TRPCError } from "@trpc/server";
 import { accounts, newsCompanies, prospectSearchResults, prospects } from "../../drizzle/schema";
 import { canonicalText } from "@shared/canonicalText";
 import {
-  NEWS_COMPANIES_MAX, NEWS_KINDS, NEWS_KIND_INFO, NEWS_PEOPLE_PER_COMPANY, givesMoneyAway, newsHook, newsQuery,
+  NEWS_COMPANIES_MAX, NEWS_KINDS, NEWS_KIND_INFO, NEWS_PEOPLE_PER_COMPANY, givesMoneyAway, newsHook, newsSearches,
   type NewsCompanyStatus, type NewsKind,
 } from "@shared/companyNews";
 import { companyPlace } from "@shared/places";
@@ -54,8 +54,11 @@ import { safeFetch } from "./scraper/ssrfGuard";
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 const DAY = 86_400_000;
 
-/** Headlines read per kind of news: the feed's most relevant ones. */
-const HEADLINES_PER_KIND = 45;
+/** Headlines read per kind of news from the audience's own states, and as many again from the whole country: the feed's most relevant ones. */
+const HEADLINES_PER_SEARCH = 45;
+/** Feeds read at the same moment, and the wait before asking again when one is refused for asking too often. */
+const FEEDS_AT_ONCE = 3;
+const FEED_RETRY_MS = 2_000;
 /** Stories older than this are no reason to write, whatever was asked. */
 const REMEMBER_DAYS = 90;
 /** Rows one company's people search asks for. Each can be billed. */
@@ -108,7 +111,30 @@ export function parseNewsFeed(xml: string, opts: { since: Date; now: Date }): Fe
   return out;
 }
 
-async function readFeed(query: string, window: { since: Date; now: Date }): Promise<FeedItem[]> {
+/**
+ * Read these searches, a few at a time: asked for too many at once, the feed
+ * refuses some and answers them a moment later. One that couldn't be read is
+ * its error, in its place.
+ */
+async function readFeeds(queries: readonly string[], window: { since: Date; now: Date }): Promise<Array<FeedItem[] | Error>> {
+  const out: Array<FeedItem[] | Error> = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(FEEDS_AT_ONCE, queries.length) }, async () => {
+    while (next < queries.length) {
+      const i = next++;
+      out[i] = await readFeed(queries[i]!, window).catch((e) => (e instanceof Error ? e : new Error(String(e))));
+    }
+  }));
+  return out;
+}
+
+/** The first story of each feed, then the second of each: a feed puts its best first. */
+function byRank(feeds: readonly (readonly FeedItem[])[]): FeedItem[] {
+  const longest = Math.max(0, ...feeds.map((f) => f.length));
+  return Array.from({ length: longest }, (_, i) => feeds.flatMap((f) => (f[i] ? [f[i]!] : []))).flat();
+}
+
+async function readFeed(query: string, window: { since: Date; now: Date }, again = true): Promise<FeedItem[]> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12_000);
   try {
@@ -116,6 +142,10 @@ async function readFeed(query: string, window: { since: Date; now: Date }): Prom
       signal: controller.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; NewsReader/1.0)" },
     });
     const text = await res.text();
+    if (again && (res.status === 429 || res.status === 503)) {
+      await new Promise((r) => setTimeout(r, FEED_RETRY_MS));
+      return await readFeed(query, window, false);
+    }
     // A refusal page is not an empty feed.
     if (!res.ok || !/<rss\b/i.test(text.slice(0, 2000))) throw new Error(`the news feed answered HTTP ${res.status} without a feed`);
     return parseNewsFeed(text, window);
@@ -215,7 +245,7 @@ const FINDS_SCHEMA = {
 async function companiesIn(workspaceId: number, audience: NewsAudience, topics: readonly string[], kinds: readonly NewsKind[], items: readonly FeedItem[]): Promise<NewsFind[]> {
   const list = (label: string, xs: string[]) => (xs.length ? `${label}: ${xs.slice(0, 15).join(", ")}` : null);
   const result = await invokeLLM({
-    task: "enrichment", workspaceId, maxTokens: 6000, temperature: 0.1, response_format: FINDS_SCHEMA,
+    task: "enrichment", workspaceId, maxTokens: 8000, temperature: 0.1, response_format: FINDS_SCHEMA,
     messages: [
       {
         role: "system",
@@ -252,7 +282,9 @@ async function companiesIn(workspaceId: number, audience: NewsAudience, topics: 
 }
 
 /**
- * Search the news for an audience and keep what was found. A company found
+ * Search the news for an audience, in its own states and across the country,
+ * and keep what was found. `unread` are the kinds of news of which a search
+ * couldn't be read, so some may be missing. A company found
  * before keeps one line, with its newest story; one already written to about
  * its news in the last 90 days is not brought back. One outside the audience's
  * states is kept too, so a state read wrong can be put right, but is not
@@ -263,16 +295,29 @@ export async function searchCompanyNews(
   input: { audience: NewsAudience; topics: string[]; kinds: NewsKind[]; days: number }, now = Date.now(),
 ): Promise<{ headlines: number; found: number; added: number; outside: number; unread: NewsKind[] }> {
   const window = { since: new Date(now - input.days * DAY), now: new Date(now) };
-  const feeds = await Promise.allSettled(input.kinds.map((k) => readFeed(newsQuery(input.topics, k, input.days), window)));
-  const unread = input.kinds.filter((_, i) => feeds[i]!.status === "rejected");
-  for (const f of feeds) if (f.status === "rejected") console.error(`[companyNews] ws ${workspaceId}:`, (f.reason as Error)?.message ?? f.reason);
-  if (unread.length === input.kinds.length) throw fail("The news couldn't be read just now. Try again in a few minutes.", "SERVICE_UNAVAILABLE");
+  const states = onlyStates(input.audience.places);
+  const searches = input.kinds.flatMap((kind) => {
+    const { country, local } = newsSearches(input.topics, kind, input.days, states);
+    return [...country.map((query) => ({ kind, local: false, query })), ...local.map((query) => ({ kind, local: true, query }))];
+  });
+  const feeds = await readFeeds(searches.map((s) => s.query), window);
+  const unread = input.kinds.filter((k) => searches.some((s, i) => s.kind === k && feeds[i] instanceof Error));
+  for (const f of feeds) if (f instanceof Error) console.error(`[companyNews] ws ${workspaceId}:`, f.message);
+  if (feeds.every((f) => f instanceof Error)) throw fail("The news couldn't be read just now. Try again in a few minutes.", "SERVICE_UNAVAILABLE");
 
+  // For each kind, the audience's own states first, then the country, each with its own share.
   const items: FeedItem[] = [];
   const seen = new Set<string>();
-  for (const f of feeds) {
-    if (f.status !== "fulfilled") continue;
-    for (const it of f.value.filter((x) => { const k = fold(x.title); return seen.has(k) ? false : (seen.add(k), true); }).slice(0, HEADLINES_PER_KIND)) items.push(it);
+  for (const kind of input.kinds) for (const local of [true, false]) {
+    let room = HEADLINES_PER_SEARCH;
+    for (const it of byRank(searches.flatMap((s, i) => { const f = feeds[i]; return s.kind === kind && s.local === local && f && !(f instanceof Error) ? [f] : []; }))) {
+      if (room === 0) break;
+      const title = fold(it.title);
+      if (seen.has(title)) continue;
+      seen.add(title);
+      items.push(it);
+      room--;
+    }
   }
   if (items.length === 0) return { headlines: 0, found: 0, added: 0, outside: 0, unread };
 
@@ -282,7 +327,6 @@ export async function searchCompanyNews(
     eq(newsCompanies.workspaceId, workspaceId), eq(newsCompanies.audience, input.audience.key),
     gte(newsCompanies.createdAt, new Date(now - REMEMBER_DAYS * DAY)),
   ));
-  const states = onlyStates(input.audience.places);
   let added = 0, outside = 0;
   for (const f of finds) {
     const org = orgOf(f);
