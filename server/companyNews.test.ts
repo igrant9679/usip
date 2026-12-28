@@ -347,6 +347,22 @@ describe("a name other places share", () => {
     for (const t of ["Pine County Police Chief Ben Example announces retirement", "PCSO Announces Retirement of Bureau Chief Ben Example", "Birch Credit Union CEO to retire", "Pine County manager resigns", "Oak Foundation director stepping down in May"]) expect(isNoNews(t), t).toBe(true);
     for (const t of ["Pine County Names Ana Example Acting Police Chief Ahead Of Example's Retirement", "Ana Example to succeed CEO who retires in May", "Birch Credit Union announces retirement plan service", "Pine Retirement Home opens wing", "Birch Credit Union CEO retires; Ana Example appointed"]) expect(isNoNews(t), t).toBe(false);
   });
+  it("a notice to the public is no news, but what is only near one is", () => {
+    for (const t of [
+      "Pine County Government Announces Holiday Schedule", "Pine County announces holiday closures, modified schedules", "Elm County Announces Holiday Office Hours", "Pine County Unveils 2027 Schedule",
+      "Pine County Announces Temporary Road Closures for Culvert Replacements", "Elm County announces two week closure of Oak Road", "Birch Credit Union announces closure", "Birch Credit Union announces closure after 40 years", "Pine County announces outage affecting its phones", "Pine County announces office, park closures as severe weather approaches",
+      "Pine County Announces Cyber Incident Involving Payment System", "Birch Credit Union reports data breach", "Pine County confirms cyberattack", "Pine County announces power outages in the north",
+    ]) expect(isNoNews(t), t).toBe(true);
+    for (const t of [
+      "Pine County launches incident response team", "Pine County announces cyber incident response team", "Pine County announces incident-response center", "Pine County announces outage map", "Pine County announces schedule builder",
+      "Pine County opens clinic ahead of schedule", "Pine County announces new library after closure of the old one", "Pine County announces grant to prevent closures", "Pine County announces hire of a breach adviser",
+      "Birch Bank announces closure of its $20 million funding round", "Oak Labs announces closure of Series A", "Oak Labs announces closure of $20 million raise", "Pine County announces old dam breach for salmon", "Pine County opens clinic with longer hours", "Pine County announces 24 hours of giving", "Pine County names closure director",
+    ]) expect(isNoNews(t), t).toBe(false);
+  });
+  it("a collection is no news, but a street called Drive is no collection", () => {
+    for (const t of ['Pine County Transit Announces "Fill the Van" Holiday Toy Drive', "Oak Foundation launches annual food drive", "Elm County opens coat drives", "Pine County launches school supply drive"]) expect(isNoNews(t), t).toBe(true);
+    for (const t of ["Pine County opens clinic on Holiday Drive", "Pine County launches drive to hire nurses", "Pine County opens food hub", "Pine County unveils drive-through clinic"]) expect(isNoNews(t), t).toBe(false);
+  });
   it("tells news from an honor somebody won or a look back over the year", () => {
     for (const t of ["Pine County Building Inspector Receives Statewide Inspector of the Year Award", "Pine County 2026 Year in Review", "2026 in Review: Pine County", "Ana Example Receives 2026 Public Staff Award", "Pine County receives storm-ready certification", "Birch Credit Union named Best Place to Work finalist, wins medal", "Pine County clerk honored with leadership award"]) expect(isNoNews(t), t).toBe(true);
     for (const t of ["Pine County awarded $37,000 for excellence in veteran services", "Pine County wins $2M award for bridge", "Pine County receives federal award for broadband", "Pine County receives grant award", "Pine County names new manager", "Ana Example named executive director of Pine County tourism bureau", "Pine County opens review of 2026 budget", "Birch Credit Union launches awards program"]) expect(isNoNews(t), t).toBe(false);

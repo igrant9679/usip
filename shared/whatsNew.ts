@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "in-the-news-no-notices", at: "2026-12-28T20:12:00Z",
+    title: "In the news leaves out notices and collections",
+    body: "Holiday schedules, road and office closures, toy and food drives, and incidents such as a data breach or an outage no longer show in the news list. None of them is a reason to congratulate anyone. Lines like that already on your list are gone too.",
+    href: "/playbooks",
+  },
+  {
     id: "in-the-news-each-kind", at: "2026-12-28T19:51:00Z",
     title: "In the news no longer skips stories further down",
     body: "Search the news now reads each kind of news by itself, with one AI call for each kind you tick, so it finds more of what is there. It leaves out awards somebody won, people leaving, year-in-review pages, and counties saying what they spend or whom they fund. A county already on your list gets its state when a search can tell it.",
