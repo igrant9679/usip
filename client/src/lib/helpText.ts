@@ -64,6 +64,7 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/inbound/leads": { body: "Inbound people who haven't been qualified yet — from the chat agent, booking pages and forms. Not the person database: that is People.", article: "leads-contacts-accounts" },
 
   // ── Engage ──
+  "/playbooks": { body: "Ready-made starting points for outreach. Each shows who it would reach and who is left out, and makes tasks or a draft for you to review.", article: "using-playbooks" },
   "/v2/sequences": { body: "Fixed multi-step email follow-ups — the same steps to everyone you enroll. Not the same as a Revenue Engine campaign, which writes per person and can source its own people.", article: "sequences-vs-campaigns" },
   "/v2/lists/segments": { body: "Saved filters over the people in People that stay up to date as data changes. A tab of Lists." },
   "/v2/lists/auto-enroll": { body: "Every hour, each rule that is on enrols the people its segment matches into its sequence. A tab of Lists." },

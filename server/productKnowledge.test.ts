@@ -120,7 +120,13 @@ describe("assistant product knowledge digest", () => {
     // and who can make it the platform default; the digest sat at 15,499, so
     // the room came from here (and 23 characters cut from the Home sentence).
     // The full article is "AI providers: OpenRouter".
-    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(15900);
+    //
+    // 2026-12-27: 15900 → 16050. Playbooks is a new page in the rail (owner
+    // yes 2026-12-27). Asked "how do I follow up after a conference?", a page
+    // map without it sends people to build a sequence by hand. One bracket of
+    // about 125 characters says what the page starts and that none of it sends;
+    // the full article is "Playbooks: ready-made starting points".
+    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(16050);
   });
 
   it("says where Settings is, and names every section the hub has", () => {

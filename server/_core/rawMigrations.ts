@@ -5829,6 +5829,25 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
     name: "0466_booking_link_holidays.sql",
     statements: ["ALTER TABLE `booking_links` ADD COLUMN `skipHolidays` boolean NOT NULL DEFAULT true"],
   },
+  // What each playbook was used for: the page's "Started" list (owner, 2026-12-27).
+  {
+    name: "0467_playbook_runs.sql",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS \`playbook_runs\` (
+        \`id\` int AUTO_INCREMENT NOT NULL,
+        \`workspaceId\` int NOT NULL,
+        \`playbook\` varchar(40) NOT NULL,
+        \`name\` varchar(200) NOT NULL,
+        \`madeType\` varchar(20) NOT NULL,
+        \`madeId\` int,
+        \`people\` int NOT NULL DEFAULT 0,
+        \`startedByUserId\` int NOT NULL,
+        \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (\`id\`),
+        KEY \`ix_playbook_runs_ws\` (\`workspaceId\`, \`createdAt\`)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

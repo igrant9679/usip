@@ -139,6 +139,8 @@ When someone says "add them to the sequence", ask which page they mean.
 
 **Revenue Engine** (/are, **Hub** on the campaign strip) — the hub: funnel from discovered to meetings, per-campaign status, engine logs, ICP link, routing suggestions and campaign proposals.
 
+**Playbooks** (/playbooks) — ready-made starts for tasks, sequences and campaigns: see who each reaches, get a draft, review it.
+
 **Sequences** (/v2/sequences) — fixed multi-step flows with merge tags, delays and subject tests; enroll people or lists; drafts land in Email Drafts when review is required.
 
 **Emails** (/v2/emails) — every email in and out, sitewide. **AI Pipeline** and **Email Drafts** are saved filters of this page where you approve, edit or discard.

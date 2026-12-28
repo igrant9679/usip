@@ -198,6 +198,6 @@ describe("every way in points at the tabs", () => {
     expect(PRODUCT_KNOWLEDGE).toContain("Analytics /v2/analytics (tabs /v2/analytics/ID: overview, campaign-results, reports, dashboards, quota, monday-brief; Email section /v2/analytics#email on Overview)");
     expect(PRODUCT_KNOWLEDGE).toContain("tab Calendar /v2/meetings/calendar");
     for (const from of Object.keys(MODULE_MOVES)) expect(PRODUCT_KNOWLEDGE, from).not.toMatch(new RegExp(`[ (]${from.replace(/\//g, "\\/")}[ ,;).]`));
-    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(15900);
+    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(16050);
   });
 });

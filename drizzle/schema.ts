@@ -7606,3 +7606,20 @@ export const followUpDrafts = mysqlTable(
     byKey: uniqueIndex("uq_follow_up_key").on(t.workspaceId, t.key),
   }),
 );
+
+/** Each time a playbook was started, and what it made (migration 0467; server/routers/playbooks.ts). */
+export const playbookRuns = mysqlTable(
+  "playbook_runs",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    playbook: varchar("playbook", { length: 40 }).notNull(), // shared/playbooks PLAYBOOK_KEYS
+    name: varchar("name", { length: 200 }).notNull(),
+    madeType: varchar("madeType", { length: 20 }).notNull(), // tasks | sequence | campaign | drafts
+    madeId: int("madeId"), // the sequence or campaign; null for tasks and drafts
+    people: int("people").default(0).notNull(),
+    startedByUserId: int("startedByUserId").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({ byWs: index("ix_playbook_runs_ws").on(t.workspaceId, t.createdAt) }),
+);

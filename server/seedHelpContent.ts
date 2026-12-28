@@ -794,6 +794,32 @@ You rarely create Accounts or Contacts by hand — they're produced by convertin
     bodyMarkdown: `**Sequences** (sidebar: *Engage → Sequences*) are multi-step cadences. Click **Create sequence** and choose **AI-assisted**, **Templates** or **From scratch**. The sequence opens in the sequence editor.\n\n**Steps.** On the **Editor** tab, click **Add a step** and pick one: **Email** (subject and body, with \`{{firstName}}\`, \`{{company}}\` and \`{{senderName}}\` merge fields), **Phone call** or **Action item** (a task for the rep), **LinkedIn — connection request**, **LinkedIn — message**, **Wait / delay** (days and hours), or **If / then (branch)**. An email step can use a template, or have AI write it for each person.\n\n**If / then.** An **If / then** step asks one question when someone reaches it: did they **open the last email**, **click a link in the last email**, or **book a meeting** since they enrolled? Pick where **Yes** and **No** go: the next step, a later step, or **End the sequence**. Steps only ever send people forward, so a sequence always ends. Put a **Wait** between an email and a question about it, so people have time to open it; the editor warns you if you don't. Opens and clicks that look like mail scanners don't count. Opens are counted from every mailbox while open tracking is on. Clicks are counted only from a mailbox connected by signing in to it (Outlook, for example), so for one set up with its server details or SendGrid the click question always goes to **No**, and the step says so. The timeline preview follows the No path, and says where Yes goes. A sequence with an If / then step can't be converted to a campaign, because campaigns don't branch.\n\n**One editor.** The visual Canvas was retired on November 7, 2026, and old canvas links open the editor. The editor's tabs are **Editor**, **Contacts**, **A/B tests**, **Activity**, **Report** and **Settings**. If a sequence was drawn on the old canvas with branches that never ran, the editor says so above its steps.\n\n**Settings.** The **Settings** tab holds the **Daily send cap**, **Pause a person when they reply** and **Stop a person when they book a meeting**. Both switches are on unless you switch them off.\n\n**When someone books.** As soon as a person books a meeting (scheduled, moved, held or a no-show; not a proposed time, an unanswered invite or a cancelled one), the sequence stops for them, whatever step they are on. If the sequence was paused when they booked, it stops for them before their next step once it runs again. An auto-enroll rule does not put them back. A draft written for them before they booked is not sent either. The **Contacts** tab shows them as **Exited · Booked a meeting**, and the **Report** tab leaves them out of the exit rate, because booking is the point. Switch this off for a sequence written for people who have booked, like a reminder before the call; an **If / then** step that asks "booked a meeting" only reaches Yes in a sequence with it off.\n\n**Start it.** Click **Add contacts** to enroll people (see "Enroll prospects into a sequence"), then **Activate**. To change the steps of an active sequence, **Pause** it first. Email steps write **drafts** on cadence: nothing is sent until someone reviews and sends them (Emails → Needs review), or auto-send does if it is switched on.`,
   },
   {
+    slug: "using-playbooks",
+    categorySlug: "sequences-email",
+    title: "Playbooks: ready-made starting points",
+    summary: "Pick a playbook, see who it reaches, and get tasks or a draft to review.",
+    readingTimeMinutes: 4,
+    tags: ["playbooks", "sequences", "campaigns", "tasks", "follow-up"],
+    pageKey: "playbooks",
+    bodyMarkdown: `**Playbooks** (in the menu, beside Campaigns) sets up common outreach for you. Press **Use it** on a card, answer a few questions, check who is in and who is left out, and press the button at the bottom. You get tasks or a draft. **Nothing is sent**: you review the wording, start it yourself, and each email waits for your approval.
+
+## The five playbooks
+
+- **Opened but never replied.** People who opened several of your campaign emails in the last six months and never answered. You get call or LinkedIn tasks, a few each working day, for yourself or a teammate. An open is a lead to check, not proof of interest: some mail programs open emails by themselves.
+- **Changed jobs.** People whose LinkedIn profile shows a new company. You get a draft sequence that opens with congratulations. Each person needs a valid address at the *new* company; **Find new addresses** looks for the missing ones. It uses lookups, and tells you the most it can use first.
+- **Launch to a new audience.** A sector you have researched, or a persona. You get a draft campaign with the job titles, places and message filled in. Looking for people starts only when you start the campaign.
+- **After an event.** A people list, or a file you imported. You get a draft three-email sequence that names the event. To use a new file, import it first, then choose it here.
+- **After a meeting or proposal.** Turns on follow-up drafts: a thank-you after a meeting, a nudge on a proposal with no answer, a check-in on a quiet deal. It is one setting for the whole workspace, so an admin turns it on.
+
+## Who is left out, and why
+
+Every preview counts the people it leaves out and gives the reason. Nobody goes in who is on a do-not-contact or unsubscribe list, has been set aside, works at a company marked do not contact, or is already in a sequence or a campaign. The two that make sequences take only addresses marked **valid**; a manager can check the unchecked ones from the preview.
+
+## Afterwards
+
+**Started lately**, at the foot of the page, lists what was started, by whom, with a link to it. To stop something, open it: pause or delete a sequence or campaign as usual, or complete the tasks.`,
+  },
+  {
     slug: "sequences-vs-campaigns",
     categorySlug: "sequences-email",
     title: "Sequences vs. Campaigns: which is which",

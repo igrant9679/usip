@@ -69,7 +69,7 @@ describe("every All tools card has a place", () => {
   it("the sidebar is unchanged: none of the moved pages became a row", () => {
     expect(PRIMARY_TOOLS.map((t) => t.label)).toEqual([
       "Home", "Inbox", "Tasks", "People", "Companies", "Lists", "Data tools", "Inbound",
-      "Campaigns", "Sequences", "Emails", "Calls", "LinkedIn", "Meetings", "Pipeline", "Proposals", "Customers",
+      "Campaigns", "Playbooks", "Sequences", "Emails", "Calls", "LinkedIn", "Meetings", "Pipeline", "Proposals", "Customers",
       "Autopilots", "Research", "Analytics",
     ]);
   });

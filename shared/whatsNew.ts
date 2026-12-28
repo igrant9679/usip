@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "playbooks", at: "2026-12-28T00:35:00Z",
+    title: "New: Playbooks, ready-made starting points",
+    body: "Pick one of five: people who opened your emails but never replied, people who changed jobs, a new audience, the follow-up after an event, or the one after a meeting or proposal. Each shows who it would reach and who is left out, then makes tasks or a draft for you to review. Nothing is sent until you approve it. Playbooks is in the menu beside Campaigns.",
+    href: "/playbooks",
+  },
+  {
     id: "meeting-invites-valid-only", at: "2026-12-27T19:30:00Z",
     title: "Meeting invites go only to valid addresses",
     body: "Meeting proposals now follow the same rule as campaigns. If someone's email address isn't marked valid, their card says so and can't be approved. A manager can check the address with Verify on the person's page, and once People has a valid one, the proposal uses it. People who booked through your link, replied to you or agreed a time by phone aren't affected.",
