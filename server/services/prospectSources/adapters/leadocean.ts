@@ -432,7 +432,7 @@ export interface BuiltFilters {
 }
 
 /** The request's fields that say nothing about who the audience is. */
-const NOT_AN_AUDIENCE = new Set(["order", "limit", "excludeViewed", "viewedSet", "emailStatus", "emailType", "hasPhone"]);
+const NOT_AN_AUDIENCE = new Set(["order", "limit", "excludeViewed", "viewedSet", "emailStatus", "emailType", "hasPhone", "excludeCompanyName"]);
 
 /**
  * SearchCriteria → the people-search body. Values go to LeadOcean as arrays,
@@ -500,6 +500,7 @@ export function buildSearchFilters(
   }
   if (criteria.cities.length) filters.city = criteria.cities;
   if (criteria.companyNames.length) filters.companyName = criteria.companyNames;
+  if (criteria.excludeCompanyNames?.length) filters.excludeCompanyName = criteria.excludeCompanyNames;
   if (criteria.companyDomains.length) filters.domain = criteria.companyDomains;
   if (criteria.keywords.length) filters.keywords = criteria.keywords;
   if (criteria.technologies.length) filters.technologies = criteria.technologies;

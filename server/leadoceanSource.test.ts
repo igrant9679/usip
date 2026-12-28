@@ -502,6 +502,20 @@ describe("what is asked of LeadOcean", () => {
       country: ["US"], city: ["Richmond"], companyName: ["Henrico"], domain: ["henrico.gov"], keywords: ["budget"], technologies: ["Salesforce"],
       minEmployees: 50, maxEmployees: 5000, hasPhone: true,
     }));
+    expect(b.filters).not.toHaveProperty("excludeCompanyName");
+    const less = buildSearchFilters({ ...everything, excludeCompanyNames: ["School"] }, ["verified"], LSI, null);
+    expect(less.filters.excludeCompanyName).toEqual(["School"]);
+    expect(SPEC_FIELDS.has("excludeCompanyName")).toBe(true);
+  });
+
+  it("it is the only source sent a list of names and titles as any of these: the others read one name, or need them all", () => {
+    expect(PROSPECT_SOURCE_SLUGS.filter((s) => getSource(s).capabilities().takesLists)).toEqual(["leadocean"]);
+  });
+
+  it("leaving companies out is no audience by itself", async () => {
+    const v = vendor();
+    expect(bad(await adapter(v).search({ ...emptyCriteria(), excludeCompanyNames: ["School"] }, creds(), 5, {})).reason).toBe("invalid_params");
+    expect(v.calls).toEqual([]);
   });
 
   it("a closed-list filter that keeps no value refuses: it would buy a wider audience than the one asked for", async () => {
@@ -1596,6 +1610,10 @@ describe("Source search with it ticked", () => {
     expect(v.paidCalls()).toEqual([]);
     expect(rows("prospect_search_runs")).toEqual([]);
     expect(await ask(ADMIN, { sources: ["apollo"] })).toEqual([]);
+    // A whole audience's roles at once, and what to leave out, reach the source.
+    const roles = Array.from({ length: 42 }, (_, i) => `Role ${i}`);
+    await ask(ADMIN, { criteria: { ...CRITERIA, jobTitles: roles, excludeCompanyNames: ["School"] } });
+    expect(v.calls.at(-1)!.body).toMatchObject({ title: roles, excludeCompanyName: ["School"], count: true, limit: 1 });
     await expect(ask(ADMIN, { criteria: { ...emptyCriteria(), hasEmail: true } })).rejects.toThrow(/at least one filter/);
 
     vi.stubGlobal("fetch", vendor({ sizing: { unsupportedFilters: ["hqState"] } }).impl);

@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "in-the-news-both-wordings", at: "2026-12-28T22:12:00Z",
+    title: "Find people looks for a title written either way",
+    body: "In the news now asks for every role your audience lists, in both word orders, so a Finance Director is also found as Director of Finance. A county is looked up as both Pine County and County of Pine, and its schools, sheriff's office and libraries are left out of the search. Tick a company where nobody was found to look there again.",
+    href: "/playbooks",
+  },
+  {
     id: "count-first", at: "2026-12-28T21:41:00Z",
     title: "See how many people match before you pay",
     body: "When a ticked prospect source charges for every person it lists, press Count first under your filters on People, Net new. It says how many people match that you haven't had from that source yet. Counting is free and saves nothing, so you can adjust the filters until the number looks right.",

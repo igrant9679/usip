@@ -56,6 +56,12 @@ const criteriaSchema = z.object({
   technologies: z.array(z.string().max(80)).max(20).default([]),
 });
 
+/** A count buys nothing, so it can take a whole audience's roles at once. */
+const countSchema = criteriaSchema.extend({
+  jobTitles: z.array(z.string().max(120)).max(100).default([]),
+  excludeCompanyNames: z.array(z.string().max(60)).max(20).optional(),
+});
+
 export const prospectSourcesRouter = router({
   /** Registry view for Settings and the search page. Criteria optional (adds the match verdict). */
   describe: workspaceProcedure
@@ -224,7 +230,7 @@ export const prospectSourcesRouter = router({
 
   /** How many people the filters match, before paying for any (owner, 2026-12-28). A read: it buys and saves nothing. */
   countMatches: workspaceProcedure
-    .input(z.object({ criteria: criteriaSchema, sources: z.array(slugSchema).min(1) }))
+    .input(z.object({ criteria: countSchema, sources: z.array(slugSchema).min(1) }))
     .query(async ({ ctx, input }) => {
       const counts = await countMatches(ctx.workspace.id, input.criteria, input.sources).catch((e) => { throw new TRPCError({ code: "BAD_REQUEST", message: (e as Error).message }); });
       return forViewer(counts, { seesNames: seesVendorNames(ctx) });

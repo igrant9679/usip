@@ -567,12 +567,30 @@ export async function setNewsState(db: Db, workspaceId: number, newsId: number, 
 
 /* ─── Finding the right person at one of them ──────────────────────────── */
 
-export type PeopleSource = { slug: ProspectSourceSlug; /** The most one company can use, in the source's credits. */ mostPerCompany: number; left: number | null };
+export type PeopleSource = { slug: ProspectSourceSlug; /** The most one company can use, in the source's credits. */ mostPerCompany: number; left: number | null; /** Several titles and names in one search mean any of them. */ lists: boolean };
 
-/** A shared name is asked for with its state, and without one written in it: "Pine County, MD" is "Pine County" in Maryland. */
-const criteriaFor = (company: string, titles: readonly string[], state: string | null = null): SearchCriteria => ({
-  ...emptyCriteria(), companyNames: [state ? company.replace(/\s*[,(].*$/, "") : company], jobTitles: titles.slice(0, 20), stateProvinces: state ? [state] : [],
-});
+/** What carries a county's name and is not the county. Their staff would be paid for, then turned away. */
+const NOT_THE_COUNTY = ["School", "Schools", "Sheriff", "Sheriffs", "Library", "Libraries", "Hospital", "College"];
+
+/**
+ * A shared name is asked for with its state, and without one written in it:
+ * "Pine County, MD" is "Pine County" in Maryland.
+ *
+ * A source matches words in the order they are written, so one that takes a
+ * list (`lists`) is asked for every role in both its word orders, and for
+ * "County of Pine" beside "Pine County". Counted for free on the owner's
+ * account on 2026-12-28: counties that had come back empty had people in
+ * these roles written the other way.
+ */
+function criteriaFor(company: string, titles: readonly string[], state: string | null = null, lists = false): SearchCriteria {
+  const name = state ? company.replace(/\s*[,(].*$/, "") : company;
+  const asked = { ...emptyCriteria(), companyNames: [name], jobTitles: titles.slice(0, 20), stateProvinces: state ? [state] : [] };
+  if (!lists) return asked;
+  asked.jobTitles = titleWordings(titles);
+  const of = / county$/.test(orgName(name).key) ? /^(?:the )?(?:county of (.+)|(.+?) county(?: .*)?)$/i.exec(name) : null;
+  const place = of?.[1] ?? of?.[2];
+  return place ? { ...asked, companyNames: [`${place} County`, `County of ${place}`], excludeCompanyNames: NOT_THE_COUNTY } : asked;
+}
 
 /**
  * The one source a people search for a company runs on: the workspace's chosen
@@ -588,7 +606,7 @@ export async function peopleSourceFor(workspaceId: number): Promise<PeopleSource
   if (!pick) return null;
   const preview = pick.capabilities.supportsFreePreview === false ? NEWS_ROWS_PER_COMPANY : 0;
   const each = pick.source.acquisition !== "on_demand" ? 0 : pick.source.estimateAcquireUnits ? NEWS_UNITS_PER_PERSON : 1;
-  return { slug: pick.source.slug, mostPerCompany: preview + each * NEWS_PEOPLE_PER_COMPANY, left: pick.leadsRemaining };
+  return { slug: pick.source.slug, mostPerCompany: preview + each * NEWS_PEOPLE_PER_COMPANY, left: pick.leadsRemaining, lists: !!pick.capabilities.takesLists };
 }
 
 export type PeopleFound = { company: string; saved: number; unitsSpent: number; note: string | null };
@@ -629,7 +647,7 @@ export async function findPeopleAt(
       .where(and(eq(newsCompanies.id, newsId), eq(newsCompanies.workspaceId, workspaceId), again ? eq(newsCompanies.searchedAt, row.searchedAt!) : isNull(newsCompanies.searchedAt),
         row.state ? eq(newsCompanies.state, row.state) : isNull(newsCompanies.state)))))) throw fail(`${row.company} is being looked up already.`, "CONFLICT");
     try {
-      ({ runId } = await startRun(workspaceId, userId, criteriaFor(row.company, audience.titles, org.state), NEWS_ROWS_PER_COMPANY, [source.slug]));
+      ({ runId } = await startRun(workspaceId, userId, criteriaFor(row.company, audience.titles, org.state, source.lists), NEWS_ROWS_PER_COMPANY, [source.slug]));
     } catch (e) {
       await release();
       throw e;
