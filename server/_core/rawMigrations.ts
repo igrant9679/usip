@@ -5848,6 +5848,33 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  // Companies the In the news playbook found (owner, 2026-12-27).
+  {
+    name: "0468_news_companies.sql",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS \`news_companies\` (
+        \`id\` int AUTO_INCREMENT NOT NULL,
+        \`workspaceId\` int NOT NULL,
+        \`audience\` varchar(20) NOT NULL,
+        \`company\` varchar(200) NOT NULL,
+        \`companyKey\` varchar(200) NOT NULL,
+        \`kind\` varchar(12) NOT NULL,
+        \`headline\` varchar(400) NOT NULL,
+        \`url\` varchar(1000) NOT NULL,
+        \`publisher\` varchar(160),
+        \`publishedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        \`searchedAt\` timestamp NULL DEFAULT NULL,
+        \`searchRunId\` int,
+        \`campaignId\` int,
+        \`people\` json,
+        \`createdByUserId\` int NOT NULL,
+        \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (\`id\`),
+        KEY \`ix_news_companies_ws\` (\`workspaceId\`, \`publishedAt\`),
+        KEY \`ix_news_companies_campaign\` (\`workspaceId\`, \`campaignId\`)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

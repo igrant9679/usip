@@ -240,7 +240,7 @@ async function existingCompany(workspaceId: number, name: string | null, domain:
  * (searchRuns.startRun), so a short poll is all there is to do; a run still
  * going at the deadline is handed back as `pending`, never abandoned.
  */
-async function waitForRun(workspaceId: number, runId: number, waitMs: number): Promise<RunView | null> {
+export async function waitForRun(workspaceId: number, runId: number, waitMs: number): Promise<RunView | null> {
   const deadline = Date.now() + Math.max(0, waitMs);
   for (;;) {
     const view = await getRun(workspaceId, runId);

@@ -63,6 +63,7 @@ import { neverTargetHit } from "@shared/researchTargeting";
 import { clipAtWordBoundary, enrichmentReasonFrom } from "@shared/enrichmentErrorLabel";
 import { downstreamAccountFor } from "../../services/research/downstreamAccounts";
 import { awardHook } from "@shared/downstreamMap";
+import { newsHookFor } from "../../services/companyNews";
 import { router } from "../../_core/trpc";
 import { adminWsProcedure, isAdminRole, requireMinRole, workspaceProcedure } from "../../_core/workspace";
 import { recordAudit } from "../../audit";
@@ -467,12 +468,19 @@ Produce:
     // model's guesses, so primaryHookOf and the copy lead with it.
     const dsAccount = await downstreamAccountFor(workspaceId, { companyDomain: prospect.companyDomain, companyName: prospect.companyName });
     const award = awardHook(dsAccount?.award);
-    const triggerEvents = award
+    let triggerEvents = award
       ? [{ type: "funding_award", description: award.hook, date: dsAccount?.award?.year ?? "", recencyScore: 1, sourceUrl: award.sourceUrl }, ...intelArray(enrichData.triggerEvents)]
       : enrichData.triggerEvents;
-    const personalisationHooks = award
+    let personalisationHooks = award
       ? [{ hook: award.hook, source: award.sourceUrl || "Downstream", verifiedAt: new Date().toISOString(), hookType: "award" }, ...intelArray(enrichData.personalisationHooks)]
       : enrichData.personalisationHooks;
+    // The In the news playbook: the story this campaign was started on goes
+    // ahead of everything. Null for every other campaign.
+    const news = await newsHookFor(db, workspaceId, prospect.campaignId, prospect);
+    if (news) {
+      triggerEvents = [{ type: "news", description: news.hook, date: news.date, recencyScore: 1, sourceUrl: news.sourceUrl }, ...intelArray(triggerEvents)];
+      personalisationHooks = [{ hook: news.hook, source: news.sourceUrl, verifiedAt: new Date().toISOString(), hookType: "news" }, ...intelArray(personalisationHooks)];
+    }
 
     const intelligenceData = {
       prospectQueueId: prospectId,

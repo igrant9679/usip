@@ -803,17 +803,18 @@ You rarely create Accounts or Contacts by hand — they're produced by convertin
     pageKey: "playbooks",
     bodyMarkdown: `**Playbooks** (in the menu, beside Campaigns) sets up common outreach for you. Press **Use it** on a card, answer a few questions, check who is in and who is left out, and press the button at the bottom. You get tasks or a draft. **Nothing is sent**: you review the wording, start it yourself, and each email waits for your approval.
 
-## The five playbooks
+## The six playbooks
 
 - **Opened but never replied.** People who opened several of your campaign emails in the last six months and never answered. You get call or LinkedIn tasks, a few each working day, for yourself or a teammate. An open is a lead to check, not proof of interest: some mail programs open emails by themselves.
 - **Changed jobs.** People whose LinkedIn profile shows a new company. You get a draft sequence that opens with congratulations. Each person needs a valid address at the *new* company; **Find new addresses** looks for the missing ones. It uses lookups, and tells you the most it can use first.
+- **In the news.** Companies in an audience of yours that just got funding, launched something or have a new leader. **Search the news** reads recent headlines, then lists each company with its headline, a link to the story, and the people you already have there. **Find people** looks for the right person at the companies where you have nobody; it can use credits, and tells you the most it can use first. You get a draft campaign whose emails open with the news. Read the story before you start it, and untick any company that only shares a name with the one you mean.
 - **Launch to a new audience.** A sector you have researched, or a persona. You get a draft campaign with the job titles, places and message filled in. Looking for people starts only when you start the campaign.
 - **After an event.** A people list, or a file you imported. You get a draft three-email sequence that names the event. To use a new file, import it first, then choose it here.
 - **After a meeting or proposal.** Turns on follow-up drafts: a thank-you after a meeting, a nudge on a proposal with no answer, a check-in on a quiet deal. It is one setting for the whole workspace, so an admin turns it on.
 
 ## Who is left out, and why
 
-Every preview counts the people it leaves out and gives the reason. Nobody goes in who is on a do-not-contact or unsubscribe list, has been set aside, works at a company marked do not contact, or is already in a sequence or a campaign. The two that make sequences take only addresses marked **valid**; a manager can check the unchecked ones from the preview.
+Every preview counts the people it leaves out and gives the reason. Nobody goes in who is on a do-not-contact or unsubscribe list, has been set aside, works at a company marked do not contact, or is already in a sequence or a campaign. The two that make sequences take only addresses marked **valid**; a manager can check the unchecked ones from the preview. In the news also leaves out your customers and companies with an open deal, and its campaign emails only valid addresses.
 
 ## Afterwards
 

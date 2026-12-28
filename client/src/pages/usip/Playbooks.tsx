@@ -17,10 +17,10 @@ import { PLAYBOOK_PANELS } from "@/components/usip/playbooks/PlaybookPanels";
 import type { StartedPlaybook } from "@/components/usip/playbooks/PlaybookParts";
 import { QueryError, Shell, useAccentColor } from "@/components/usip/Shell";
 import { PLAYBOOKS, playbookInfo, type PlaybookKey, type PlaybookMakes } from "@shared/playbooks";
-import { ArrowRight, Briefcase, CalendarCheck, CheckCircle2, ClipboardList, MailOpen, NotebookPen, Telescope, Ticket } from "lucide-react";
+import { ArrowRight, Briefcase, CalendarCheck, CheckCircle2, ClipboardList, MailOpen, Newspaper, NotebookPen, Telescope, Ticket } from "lucide-react";
 
 const ICONS: Record<PlaybookKey, typeof MailOpen> = {
-  opened_no_reply: MailOpen, changed_jobs: Briefcase, new_audience: Telescope, after_event: Ticket, after_meeting: CalendarCheck,
+  opened_no_reply: MailOpen, changed_jobs: Briefcase, in_the_news: Newspaper, new_audience: Telescope, after_event: Ticket, after_meeting: CalendarCheck,
 };
 const MAKES: Record<PlaybookMakes, string> = { tasks: "Makes tasks", sequence: "Makes a draft sequence", campaign: "Makes a draft campaign", drafts: "Makes email drafts" };
 
@@ -28,6 +28,7 @@ const MAKES: Record<PlaybookMakes, string> = { tasks: "Makes tasks", sequence: "
 const COUNTS: Record<PlaybookKey, (n: number) => string> = {
   opened_no_reply: (n) => (n ? `${n.toLocaleString()} ${n === 1 ? "person" : "people"} opened 3 or more` : "Nobody has opened 3 or more yet"),
   changed_jobs: (n) => (n ? `${n.toLocaleString()} moved in the last 90 days` : "No moves in the last 90 days"),
+  in_the_news: (n) => (n ? `${n.toLocaleString()} ${n === 1 ? "company" : "companies"} found, not used yet` : "Search the news to begin"),
   new_audience: (n) => (n ? `${n.toLocaleString()} ${n === 1 ? "audience" : "audiences"} to choose from` : "No audience set up yet"),
   after_event: (n) => (n ? `${n.toLocaleString()} ${n === 1 ? "list" : "lists"} of people to choose from` : "Import a list to begin"),
   after_meeting: (n) => (n ? `${n.toLocaleString()} due a follow-up now` : "Nobody due a follow-up now"),

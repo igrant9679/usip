@@ -3,21 +3,27 @@
  * The server decides who is in and why anyone is out (services/playbooks.ts);
  * nothing here re-works it.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { invalidateCampaignReads, invalidatePeopleReads, invalidateSequenceReads, invalidateTaskReads } from "@/lib/entityCache";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmAction, fmtDate } from "@/components/usip/Common";
 import { confirmPaidLookup, useSourceBudgets } from "@/components/usip/SpendPreview";
 import { useBulkJob } from "@/components/usip/people/SelectionToolbar";
-import { MOVED_WITHIN_DAYS, NEW_AUDIENCE_PEOPLE, NEW_AUDIENCE_PER_DAY, OPEN_COUNTS, TASKS_PER_DAY, TASK_COUNTS, type PlaybookKey } from "@shared/playbooks";
-import { Loader2, Search, ShieldCheck } from "lucide-react";
+import {
+  NEWS_COMPANY_STATUS, NEWS_KINDS, NEWS_KIND_INFO, NEWS_LOOKUP_COMPANIES, NEWS_PEOPLE_PER_COMPANY, NEWS_TOPICS_MAX, NEWS_WITHIN_DAYS,
+  canLookForPeople, suggestedTopics, type NewsCompanyStatus, type NewsKind,
+} from "@shared/companyNews";
+import { HELD_REASONS, MOVED_WITHIN_DAYS, NEW_AUDIENCE_PEOPLE, NEW_AUDIENCE_PER_DAY, OPEN_COUNTS, TASKS_PER_DAY, TASK_COUNTS, type PlaybookKey } from "@shared/playbooks";
+import { ARE_GENERATE_MAX_AI_CALLS } from "@shared/spendPreview";
+import { Loader2, Newspaper, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Choice, HeldBackList, PeopleList, PlaybookFooter, PreviewBox, peopleN, type PlaybookPanelProps } from "./PlaybookParts";
 
@@ -180,20 +186,209 @@ function MoversPanel({ onStarted, onClose }: PlaybookPanelProps) {
   );
 }
 
-/* ── 3. Launch to a new audience ── */
-
-function AudiencePanel({ onStarted, onClose }: PlaybookPanelProps) {
-  const utils = trpc.useUtils();
+/** The sectors and personas to choose an audience from, for the two playbooks that need one. */
+function useAudienceChoice() {
   const audiences = trpc.playbooks.audiences.useQuery();
   const [picked, setPicked] = useState("");
-  const [name, setName] = useState("");
-  const [offer, setOffer] = useState("");
   const options = [
     ...(audiences.data?.sectors ?? []).map((s) => ({ value: `s${s.id}`, name: s.name, label: s.status === "draft" ? `${s.name} (draft research)` : `${s.name} (research)` })),
     ...(audiences.data?.personas ?? []).map((p) => ({ value: `p${p.id}`, name: p.name, label: `${p.name} (persona)` })),
   ];
   const id = Number(picked.slice(1));
-  const audience = picked.startsWith("s") ? { sectorId: id } : { personaId: id };
+  const audience: { sectorId?: number; personaId?: number } = picked.startsWith("s") ? { sectorId: id } : { personaId: id };
+  return { audiences, options, picked, setPicked, audience };
+}
+
+function AudienceChoice({ choice, onPick }: { choice: ReturnType<typeof useAudienceChoice>; onPick: (name: string) => void }) {
+  const { audiences, options, picked, setPicked } = choice;
+  return (
+    <PreviewBox loading={audiences.isLoading} error={audiences.error?.message} onRetry={() => audiences.refetch()}>
+      {options.length === 0
+        ? <p className="text-sm">There's no audience to choose yet. <Link href="/research" className="underline">Research a sector</Link> or <Link href="/personas" className="underline">add a persona</Link> first.</p>
+        : <Choice label="Audience" value={picked} onChange={(v) => { setPicked(v); onPick(options.find((o) => o.value === v)?.name ?? ""); }} options={options} />}
+    </PreviewBox>
+  );
+}
+
+/* ── 3. In the news ── */
+
+const NEWS_TONE: Partial<Record<NewsCompanyStatus, string>> = { ready: "text-emerald-700 dark:text-emerald-400", needs_people: "text-foreground" };
+const ADDRESS_NOTE = { valid: "valid address", unchecked: "address not checked yet", none: "no address yet" } as const;
+
+function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
+  const utils = trpc.useUtils();
+  const budgets = useSourceBudgets();
+  const choice = useAudienceChoice();
+  const [topics, setTopics] = useState<string | null>(null);
+  const [kinds, setKinds] = useState<NewsKind[]>([...NEWS_KINDS]);
+  const [days, setDays] = useState<number>(30);
+  const [left, setLeft] = useState<Set<number>>(new Set()); // companies unticked
+  const [name, setName] = useState("");
+  const [offer, setOffer] = useState("");
+  const [looking, setLooking] = useState<{ done: number; of: number } | null>(null);
+  const stop = useRef(false);
+  useEffect(() => () => { stop.current = true; }, []);
+
+  const { audience, picked } = choice;
+  const about = trpc.playbooks.previewAudience.useQuery(audience, { enabled: !!picked });
+  const shownTopics = topics ?? (about.data ? suggestedTopics({ name: about.data.name, industries: about.data.industries }, picked.startsWith("s")) : "");
+  const finds = trpc.playbooks.newsCompanies.useQuery({ ...audience, kinds, days }, { enabled: !!picked && kinds.length > 0 });
+  // The card behind counts the same finds.
+  const refresh = () => Promise.all([utils.playbooks.newsCompanies.invalidate(), utils.playbooks.counts.invalidate()]);
+  const search = trpc.playbooks.searchNews.useMutation({
+    onError: (e) => toast.error(e.message),
+    onSuccess: (r) => {
+      void refresh();
+      const read = `Read ${r.headlines.toLocaleString()} ${r.headlines === 1 ? "headline" : "headlines"}`;
+      if (r.unread.length) toast.warning(`${read}. News of this kind couldn't be read just now: ${r.unread.map((k) => NEWS_KIND_INFO[k].label.toLowerCase()).join(", ")}.`);
+      if (r.added) toast.success(`${read} and found ${r.added.toLocaleString()} new ${r.added === 1 ? "company" : "companies"}.`);
+      else toast.info(r.found ? `${read}. Every company found is on the list already, or was written to about its news.` : `${read}, and none was about a company in this audience. Try other words, or a longer period.`);
+    },
+  });
+  const find = trpc.playbooks.findNewsPeople.useMutation({ onError: (e) => toast.error(e.message) });
+  const start = trpc.playbooks.startNews.useMutation({
+    onError: (e) => { toast.error(e.message); void refresh(); },
+    onSuccess: (r) => { void invalidateCampaignReads(utils); onStarted({ message: `Draft campaign "${r.name}" made with ${peopleN(r.people)} in it. Their emails are being written now, one person at a time.`, href: `/are/campaigns/${r.campaignId}`, linkLabel: "Review the campaign" }); },
+  });
+
+  const d = finds.data;
+  const companies = d?.companies ?? [];
+  const chosen = companies.filter((c) => !left.has(c.id));
+  const ready = chosen.filter((c) => c.status === "ready");
+  const people = new Set(ready.flatMap((c) => c.people.map((p) => p.id))).size;
+  const missing = chosen.filter((c) => canLookForPeople(c.status)).slice(0, NEWS_LOOKUP_COMPANIES);
+  const noTitles = !!about.data && about.data.titles.length === 0;
+  const canTick = (c: (typeof companies)[number]) => c.status === "ready" || canLookForPeople(c.status);
+  const tick = (id: number, on: boolean) => setLeft((prev) => { const next = new Set(prev); if (on) next.delete(id); else next.add(id); return next; });
+
+  /** One company after another, so the count moves and closing the window stops it. */
+  const lookForPeople = async () => {
+    stop.current = false;
+    let saved = 0, spent = 0, failed = 0;
+    const notes: string[] = [];
+    setLooking({ done: 0, of: missing.length });
+    for (let i = 0; i < missing.length && !stop.current; i++) {
+      try {
+        const r = await find.mutateAsync({ ...audience, newsId: missing[i]!.id });
+        saved += r.saved; spent += r.unitsSpent;
+        if (r.note) notes.push(r.note);
+        failed = 0;
+      } catch {
+        // Said by the mutation. Twice in a row is the source refusing, not this company.
+        if (++failed >= 2) break;
+      }
+      setLooking({ done: i + 1, of: missing.length });
+    }
+    setLooking(null);
+    void refresh();
+    void invalidatePeopleReads(utils);
+    const used = spent ? ` It used ${spent.toLocaleString()} ${spent === 1 ? "credit" : "credits"}.` : "";
+    if (saved) toast.success(`Found ${peopleN(saved)}.${used}`); else toast.info(`Nobody new was found.${used}`);
+    if (notes.length) toast.warning(notes.slice(0, 3).join(" · "));
+  };
+
+  const most = d?.lookup ? d.lookup.mostPerCompany * missing.length : 0;
+  return (
+    <>
+      <AudienceChoice choice={choice} onPick={(label) => { setTopics(null); setLeft(new Set()); setName(`${label}: in the news`.slice(0, 200)); }} />
+      {picked && noTitles && <p className="text-sm text-destructive">No job titles yet. Add them to this audience first, so the campaign knows who to look for.</p>}
+      {picked && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="pb-news-topics">Look for news about</Label>
+              <Input id="pb-news-topics" value={shownTopics} maxLength={300} placeholder="credit unions, community banks" onChange={(e) => setTopics(e.target.value)} />
+              <p className="text-xs text-muted-foreground">Use the words a headline would. Separate up to {NEWS_TOPICS_MAX} with commas.</p>
+            </div>
+            <Choice label="From the last" value={days} onChange={setDays} options={NEWS_WITHIN_DAYS.map((c) => ({ value: c as number, label: `${c} days` }))} />
+          </div>
+          <fieldset className="space-y-1.5">
+            <legend className="text-sm font-medium">The company</legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {NEWS_KINDS.map((k) => (
+                <label key={k} className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={kinds.includes(k)} onCheckedChange={(on) => setKinds((prev) => NEWS_KINDS.filter((x) => (x === k ? !!on : prev.includes(x))))} />
+                  {NEWS_KIND_INFO[k].label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="outline" size="sm" disabled={search.isPending || kinds.length === 0 || shownTopics.trim().length < 3 || noTitles} onClick={() => search.mutate({ ...audience, kinds, days, topics: shownTopics.trim() })}>
+              {search.isPending ? <Loader2 className="size-4 mr-1.5 animate-spin" /> : <Newspaper className="size-4 mr-1.5" />}
+              {search.isPending ? "Reading the news…" : "Search the news"}
+            </Button>
+            <span className="text-xs text-muted-foreground">Makes 1 AI call and uses no credits.</span>
+          </div>
+          <PreviewBox loading={finds.isLoading && kinds.length > 0} error={finds.error?.message} onRetry={() => finds.refetch()}>
+            {d && companies.length === 0 && <p className="text-sm text-muted-foreground">No companies found yet for this audience and period. Search the news to look for some.</p>}
+            {d && companies.length > 0 && <>
+              <p className="text-sm"><strong>{companies.length.toLocaleString()}</strong> {companies.length === 1 ? "company" : "companies"} in the news. {people > 0 ? <><strong>{peopleN(people)}</strong> to write to at {ready.length.toLocaleString()} of them.</> : "Nobody to write to there yet."}</p>
+              <ul className="rounded-md border divide-y max-h-80 overflow-y-auto" tabIndex={0} aria-label="Companies in the news">
+                {companies.map((c) => (
+                  <li key={c.id} className="px-3 py-2.5 flex items-start gap-3 text-sm">
+                    <Checkbox className="mt-0.5" aria-label={`Include ${c.company}`} disabled={!canTick(c)} checked={canTick(c) && !left.has(c.id)} onCheckedChange={(on) => tick(c.id, !!on)} />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <span className="font-medium break-words">{c.company}</span>
+                        <span className={`text-xs ${NEWS_TONE[c.status] ?? "text-muted-foreground"}`}>{NEWS_COMPANY_STATUS[c.status]}</span>
+                      </div>
+                      <a href={c.url} target="_blank" rel="noopener noreferrer" className="block underline underline-offset-2 break-words">{c.headline}<span className="sr-only"> (opens in a new tab)</span></a>
+                      <div className="text-xs text-muted-foreground">{[NEWS_KIND_INFO[c.kind].label, c.publisher, fmtDate(c.publishedAt)].filter(Boolean).join(", ")}</div>
+                      {c.people.map((p) => <div key={p.id} className="text-xs">{[p.name, p.title, p.place].filter(Boolean).join(", ")} <span className="text-muted-foreground">({ADDRESS_NOTE[p.address]})</span></div>)}
+                      {c.heldBack.map((h) => <div key={h.reason} className="text-xs text-muted-foreground">{h.count.toLocaleString()} left out: {HELD_REASONS[h.reason].charAt(0).toLowerCase() + HELD_REASONS[h.reason].slice(1)}</div>)}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {companies.some(canTick) && <p className="text-xs text-muted-foreground">Untick any that isn't the organization you mean: some share a name.</p>}
+              {(missing.length > 0 || looking) && (d.lookup || looking ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button variant="outline" size="sm" disabled={!!looking || !d.lookup} onClick={() => confirmAction({
+                    title: `Find people at ${missing.length === 1 ? missing[0]!.company : `${missing.length.toLocaleString()} companies`}?`,
+                    description: `Velocity looks for up to ${NEWS_PEOPLE_PER_COMPANY} people in this audience's roles at each, and saves them in People. Each company is searched once.`,
+                    count: { n: missing.length, one: "company", many: "companies" },
+                    cost: most > 0 ? { kind: "paidLookup", vendor: d.lookup!.source, count: missing.length, unit: "credit", perItem: d.lookup!.mostPerCompany, note: d.lookup!.left != null ? `${d.lookup!.left.toLocaleString()} are left now.` : undefined } : { kind: "free" },
+                    confirmLabel: "Find people", destructive: false,
+                  }, () => void lookForPeople())}>
+                    {looking ? <Loader2 className="size-4 mr-1.5 animate-spin" /> : <Search className="size-4 mr-1.5" />}
+                    {looking ? `Looking, ${looking.done.toLocaleString()} of ${looking.of.toLocaleString()} done` : `Find people at ${missing.length.toLocaleString()} ${missing.length === 1 ? "company" : "companies"}`}
+                  </Button>
+                  {!looking && <span className="text-xs text-muted-foreground">{most > 0 ? `Uses at most ${most.toLocaleString()} credits. You confirm first.` : "Uses no credits."}</span>}
+                </div>
+              ) : <p className="text-xs text-muted-foreground">None of your prospect sources can look for people by company right now. Add someone in <Link href="/v2/people" className="underline">People</Link> with the company's name, and they show here.</p>)}
+            </>}
+          </PreviewBox>
+        </>
+      )}
+      <div className="space-y-1.5">
+        <Label htmlFor="pb-news-name">Name of the campaign</Label>
+        <Input id="pb-news-name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="pb-news-offer">What are you offering them? (optional)</Label>
+        <Textarea id="pb-news-offer" rows={3} value={offer} maxLength={1000} onChange={(e) => setOffer(e.target.value)} />
+        <p className="text-xs text-muted-foreground">A sentence or two in your own words. The emails open with the news, then lead to this.</p>
+      </div>
+      <PlaybookFooter onClose={onClose} busy={start.isPending} disabled={!!looking || people === 0 || name.trim().length < 2} label="Create draft campaign"
+        note={`Nothing is sent. You review each email and start the campaign yourself; it sends at most ${NEW_AUDIENCE_PER_DAY} a day, only to valid addresses.`}
+        onStart={() => confirmAction({
+          title: `Write to ${peopleN(people)} about their news?`,
+          description: `Velocity looks up each person now and writes three emails for them to review (up to ${ARE_GENERATE_MAX_AI_CALLS} more AI calls each). Nothing is sent.`,
+          count: { n: people, one: "person", many: "people" }, cost: { kind: "areEnrich", people, budgets: budgets.data }, confirmLabel: "Create draft campaign", destructive: false,
+        }, () => start.mutate({ ...audience, kinds, days, newsIds: ready.map((c) => c.id), name: name.trim(), ...(offer.trim() ? { offer: offer.trim() } : {}) }))} />
+    </>
+  );
+}
+
+/* ── 4. Launch to a new audience ── */
+
+function AudiencePanel({ onStarted, onClose }: PlaybookPanelProps) {
+  const utils = trpc.useUtils();
+  const choice = useAudienceChoice();
+  const { audience, picked } = choice;
+  const [name, setName] = useState("");
+  const [offer, setOffer] = useState("");
   const preview = trpc.playbooks.previewAudience.useQuery(audience, { enabled: !!picked });
   const start = trpc.playbooks.startAudience.useMutation({
     onError: (e) => toast.error(e.message),
@@ -203,11 +398,7 @@ function AudiencePanel({ onStarted, onClose }: PlaybookPanelProps) {
   const row = (label: string, xs: string[]) => xs.length > 0 && <div><span className="font-medium">{label}:</span> {xs.slice(0, 12).join(", ")}{xs.length > 12 ? ` and ${xs.length - 12} more` : ""}</div>;
   return (
     <>
-      <PreviewBox loading={audiences.isLoading} error={audiences.error?.message} onRetry={() => audiences.refetch()}>
-        {options.length === 0
-          ? <p className="text-sm">There's no audience to choose yet. <Link href="/research" className="underline">Research a sector</Link> or <Link href="/personas" className="underline">add a persona</Link> first.</p>
-          : <Choice label="Audience" value={picked} onChange={(v) => { setPicked(v); setName(`${options.find((o) => o.value === v)?.name ?? ""}: first test`.slice(0, 200)); }} options={options} />}
-      </PreviewBox>
+      <AudienceChoice choice={choice} onPick={(label) => setName(`${label}: first test`.slice(0, 200))} />
       {picked && (
         <PreviewBox loading={preview.isLoading} error={preview.error?.message} onRetry={() => preview.refetch()}>
           {d && (
@@ -238,7 +429,7 @@ function AudiencePanel({ onStarted, onClose }: PlaybookPanelProps) {
   );
 }
 
-/* ── 4. After an event ── */
+/* ── 5. After an event ── */
 
 function EventPanel({ onStarted, onClose }: PlaybookPanelProps) {
   const utils = trpc.useUtils();
@@ -294,7 +485,7 @@ function EventPanel({ onStarted, onClose }: PlaybookPanelProps) {
   );
 }
 
-/* ── 5. After a meeting or proposal ── */
+/* ── 6. After a meeting or proposal ── */
 
 const DUE_KIND: Record<string, string> = { meeting: "Meeting in the last two days", proposal: "Proposal with no answer", quiet: "Open deal gone quiet" };
 
@@ -335,6 +526,7 @@ function FollowUpsPanel({ onStarted, onClose }: PlaybookPanelProps) {
 export const PLAYBOOK_PANELS: Record<PlaybookKey, (p: PlaybookPanelProps) => React.JSX.Element> = {
   opened_no_reply: OpenedPanel,
   changed_jobs: MoversPanel,
+  in_the_news: NewsPanel,
   new_audience: AudiencePanel,
   after_event: EventPanel,
   after_meeting: FollowUpsPanel,

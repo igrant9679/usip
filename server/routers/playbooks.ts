@@ -6,6 +6,7 @@
  *   opened_no_reply  tasks, for whoever is chosen
  *   changed_jobs     a draft sequence, its people already in it
  *   new_audience     a draft campaign
+ *   in_the_news      a draft campaign, its people already in it, that opens with the news
  *   after_event      a draft sequence, its people already in it
  *   after_meeting    the Follow-up Autopilot on Approve (admins)
  *
@@ -17,8 +18,12 @@
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { contactImports, notifications, personas, playbookRuns, recordLists, researchSectors, sequences, tasks, users, workspaceSettings } from "../../drizzle/schema";
+import { areCampaigns, contactImports, notifications, personas, playbookRuns, prospectQueue, recordLists, researchSectors, sequences, tasks, users, workspaceSettings } from "../../drizzle/schema";
 import { localDateOf, safeTimezone } from "@shared/availability";
+import {
+  NEWS_COMPANIES_MAX, NEWS_KINDS, NEWS_LOOKUP_COMPANIES, NEWS_WITHIN_DAYS, inTheNewsGuidance, newsTopics,
+  canLookForPeople, type NewsKind,
+} from "@shared/companyNews";
 import { icpLabels } from "@shared/icpShape";
 import {
   MOVED_WITHIN_DAYS, NEW_AUDIENCE_PEOPLE, NEW_AUDIENCE_PER_DAY, SEQUENCE_PEOPLE_MAX, TASK_COUNTS, TASKS_PER_DAY,
@@ -32,13 +37,16 @@ import { router } from "../_core/trpc";
 import { repProcedure, roleRank, workspaceProcedure } from "../_core/workspace";
 import { getDb } from "../db";
 import { retireOldWorkAddress } from "../services/addressFollow";
+import { pushPeopleIntoCampaign } from "../services/are/pushPeople";
 import { queueBulk } from "../services/bulkByFilter";
 import { deadlineFrom } from "../services/calendarDeadline";
+import { countNewsCompanies, findPeopleAt, newsCompaniesFor, peopleSourceFor, returnNewsFrom, searchCompanyNews, takeNewsFor, type NewsAudience } from "../services/companyNews";
 import { assertOwnerInWorkspace } from "../services/foreignIds";
 import {
   OPENED_TASK_SOURCE, countMovers, countOpened, eventAudience, followUpsDue, moversAudience, openedAudience, recordedMove,
   type EventPerson, type EventSource, type Mover, type SequenceCandidate,
 } from "../services/playbooks";
+import { forViewer, seesVendorNames, sourceNamesFor } from "../services/prospectPool";
 import { getWorkspaceTimezone } from "../services/workspaceTimezone";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -131,6 +139,21 @@ async function newAudienceTargeting(db: Db, workspaceId: number, input: { sector
 const audienceInput = z.object({ sectorId: z.number().int().positive().optional(), personaId: z.number().int().positive().optional() });
 const oneAudience = (v: { sectorId?: number; personaId?: number }) => !!v.sectorId !== !!v.personaId;
 
+const newsInput = audienceInput.extend({
+  kinds: z.array(z.enum(NEWS_KINDS)).min(1, "Choose at least one kind of news.").max(NEWS_KINDS.length).default([...NEWS_KINDS]),
+  days: z.number().int().refine((d) => (NEWS_WITHIN_DAYS as readonly number[]).includes(d), "Choose one of the periods offered.").default(30),
+});
+/** The same audience Launch to a new audience uses, as the news search reads it. */
+async function newsAudience(db: Db, workspaceId: number, input: { sectorId?: number; personaId?: number }): Promise<NewsAudience & { seed: Record<string, unknown> }> {
+  const { name, overrides: o, seed } = await newAudienceTargeting(db, workspaceId, input);
+  const list = (v: unknown) => (Array.isArray(v) ? v : []).map(String);
+  return {
+    key: input.sectorId ? `s${input.sectorId}` : `p${input.personaId}`, name, seed,
+    titles: list(o.targetTitles), industries: list(o.targetIndustries), places: list(o.targetGeographies), exclude: list(o.exclude),
+  };
+}
+const noTitles = (name: string) => nobody(`${name} has no job titles yet. Add them first, so the campaign knows who to look for.`);
+
 export const playbooksRouter = router({
   /**
    * How many people or things each playbook has to work with now, for its
@@ -143,16 +166,17 @@ export const playbooksRouter = router({
     const safe = async (what: string, fn: () => Promise<number>): Promise<number | null> => {
       try { return await fn(); } catch (e) { console.error(`[playbooks] ws ${ws} counting ${what}:`, (e as Error)?.message ?? e); return null; }
     };
-    const [opened, movers, sectors, personaCount, lists, due] = await Promise.all([
+    const [opened, movers, news, sectors, personaCount, lists, due] = await Promise.all([
       safe("openers", () => countOpened(db, ws, 3)),
       safe("job changes", () => countMovers(db, ws, 90)),
+      safe("news", () => countNewsCompanies(db, ws, 30)),
       safe("sectors", async () => (await db.select({ id: researchSectors.id }).from(researchSectors).where(eq(researchSectors.workspaceId, ws))).length),
       safe("personas", async () => (await db.select({ id: personas.id }).from(personas).where(eq(personas.workspaceId, ws))).length),
       safe("lists", async () => (await db.select({ id: recordLists.id }).from(recordLists).where(and(eq(recordLists.workspaceId, ws), eq(recordLists.entityType, "people")))).length),
       safe("follow-ups", async () => (await followUpsDue(db, ws)).length),
     ]);
     return {
-      opened_no_reply: opened, changed_jobs: movers,
+      opened_no_reply: opened, changed_jobs: movers, in_the_news: news,
       new_audience: sectors == null || personaCount == null ? null : sectors + personaCount,
       after_event: lists, after_meeting: due,
     };
@@ -257,6 +281,92 @@ export const playbooksRouter = router({
       description: "Made by the Changed jobs playbook: people whose LinkedIn profile shows a new company.",
     });
   }),
+
+  /* ── In the news ── */
+
+  /** What was found for this audience and not used yet, and what looking for people can cost. Spends nothing. */
+  newsCompanies: workspaceProcedure.input(newsInput.refine(oneAudience, "Choose one audience.")).query(async ({ ctx, input }) => {
+    const db = await dbOrThrow();
+    const ws = ctx.workspace.id;
+    const audience = await newsAudience(db, ws, input);
+    const companies = await newsCompaniesFor(db, ws, { audience, kinds: input.kinds, days: input.days });
+    // Asked only when there is someone to look for: it reads each source's allowance.
+    const source = companies.some((c) => canLookForPeople(c.status)) ? await peopleSourceFor(ws).catch((e) => { console.error(`[playbooks] ws ${ws} people source:`, (e as Error)?.message ?? e); return null; }) : null;
+    const label = source ? (await sourceNamesFor({ seesNames: seesVendorNames(ctx) })).find((s) => s.slug === source.slug)?.label ?? "Prospect source" : null;
+    return { audience: audience.name, titles: audience.titles, companies, lookup: source ? { source: label!, mostPerCompany: source.mostPerCompany, left: source.left } : null };
+  }),
+
+  /** One AI call reads the headlines. The finds are kept, so opening the playbook again costs nothing. */
+  searchNews: repProcedure
+    .input(newsInput.extend({ topics: z.string().trim().min(3, "Say what to look for in the news.").max(300) }).refine(oneAudience, "Choose one audience."))
+    .mutation(async ({ ctx, input }) => {
+      const db = await dbOrThrow();
+      const topics = newsTopics(input.topics);
+      if (topics.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Say what to look for in the news, such as credit unions." });
+      const audience = await newsAudience(db, ctx.workspace.id, input);
+      const r = await searchCompanyNews(db, ctx.workspace.id, ctx.user.id, { audience, topics, kinds: input.kinds as NewsKind[], days: input.days });
+      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "news_search", entityId: null, after: { audience: audience.key, topics, kinds: input.kinds, days: input.days, headlines: r.headlines, found: r.found, added: r.added } });
+      return r;
+    }),
+
+  /**
+   * Look for the right person at ONE company. The page asks company by
+   * company, after stating the most the whole press can use, so it can show
+   * how far it is and stop.
+   */
+  findNewsPeople: repProcedure.input(audienceInput.extend({ newsId: z.number().int().positive() }).refine(oneAudience, "Choose one audience.")).mutation(async ({ ctx, input }) => {
+    const db = await dbOrThrow();
+    const audience = await newsAudience(db, ctx.workspace.id, input);
+    if (audience.titles.length === 0) throw noTitles(audience.name);
+    const r = await findPeopleAt(db, ctx.workspace.id, ctx.user.id, input.newsId, audience);
+    await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "news_company", entityId: input.newsId, after: { saved: r.saved, unitsSpent: r.unitsSpent } });
+    // A source's own reason can name the vendor; members read "Source N".
+    return { ...r, note: await forViewer(r.note, { seesNames: seesVendorNames(ctx) }) };
+  }),
+
+  startNews: repProcedure
+    .input(newsInput.extend({ newsIds: z.array(z.number().int().positive()).min(1, "Choose at least one company.").max(NEWS_COMPANIES_MAX), name: nameInput, offer: z.string().trim().max(1000).optional() }).refine(oneAudience, "Choose one audience."))
+    .mutation(async ({ ctx, input }) => {
+      const db = await dbOrThrow();
+      const ws = ctx.workspace.id;
+      const { seed, ...audience } = await newsAudience(db, ws, input);
+      if (audience.titles.length === 0) throw noTitles(audience.name);
+      const ready = (await newsCompaniesFor(db, ws, { audience, kinds: input.kinds as NewsKind[], days: input.days, ids: input.newsIds })).filter((c) => c.status === "ready");
+      const people = Array.from(new Set(ready.flatMap((c) => c.people.map((p) => p.id))));
+      if (people.length === 0) throw nobody("There's nobody to write to at these companies yet. Find people there first.");
+      const made = await (await callerFor(ctx)).are.campaigns.create({
+        name: input.name, description: `Made by the In the news playbook for ${audience.name}.`, ...seed,
+        // These people and no others: the campaign must not go looking for more, who would have no news to open with.
+        prospectSources: [], targetProspectCount: people.length, dailySendCap: NEW_AUDIENCE_PER_DAY,
+        sequenceTemplate: "aggressive_3step", stepGapDays: 7, promptBody: inTheNewsGuidance(input.offer), launch: false,
+      });
+      const id = made.id ?? 0;
+      if (!id) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The campaign couldn't be created. Nothing was changed." });
+      // Made a moment ago and nothing else: a failed start leaves nothing behind.
+      const undo = async () => {
+        await returnNewsFrom(db, ws, id);
+        await db.delete(prospectQueue).where(and(eq(prospectQueue.campaignId, id), eq(prospectQueue.workspaceId, ws)));
+        await db.delete(areCampaigns).where(and(eq(areCampaigns.id, id), eq(areCampaigns.workspaceId, ws)));
+      };
+      let added: number[];
+      try {
+        // The stories first: writing starts as soon as the people are in, and opens on them.
+        const taken = new Set(await takeNewsFor(db, ws, id, ready));
+        const chosen = Array.from(new Set(ready.filter((c) => taken.has(c.id)).flatMap((c) => c.people.map((p) => p.id))));
+        added = (await pushPeopleIntoCampaign(ws, id, chosen)).added.map((a) => a.prospectId);
+      } catch (e) {
+        await undo();
+        throw e;
+      }
+      if (added.length === 0) {
+        await undo();
+        throw nobody("Nobody could be added: each of them was put in a sequence or campaign, or on a stop list, a moment ago. Nothing was changed.");
+      }
+      // A story nobody was added for stays free for another campaign.
+      await returnNewsFrom(db, ws, id, ready.filter((c) => !c.people.some((p) => added.includes(p.id))).map((c) => c.id));
+      await recordRun(db, ctx, { playbook: "in_the_news", name: input.name, madeType: "campaign", madeId: id, people: added.length });
+      return { campaignId: id, name: input.name, people: added.length };
+    }),
 
   /* ── Launch to a new audience ── */
   audiences: workspaceProcedure.query(async ({ ctx }) => {

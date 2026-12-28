@@ -57,7 +57,7 @@ const nameOf = (p: { firstName?: string | null; lastName?: string | null; email?
  * only about those who share an address, a profile, a company or a record with
  * something on the lists: with the same normalising, everyone it could match.
  */
-async function suppressedAmong<T extends { email?: string | null; linkedinUrl?: string | null; companyDomain?: string | null; personId?: number | null }>(
+export async function suppressedAmong<T extends { email?: string | null; linkedinUrl?: string | null; companyDomain?: string | null; personId?: number | null }>(
   db: Db, workspaceId: number, people: T[],
 ): Promise<Set<T>> {
   const out = new Set<T>();
@@ -258,7 +258,7 @@ type Verdict = "ready" | HeldReason;
  * stops someone is the one given. `routers/sequences.bulkEnroll` still runs its
  * own screen when they are put in.
  */
-async function screenForSequence(db: Db, workspaceId: number, people: SequenceCandidate[]): Promise<Map<SequenceCandidate, Verdict>> {
+export async function screenForSequence(db: Db, workspaceId: number, people: SequenceCandidate[]): Promise<Map<SequenceCandidate, Verdict>> {
   const out = new Map<SequenceCandidate, Verdict>();
   if (people.length === 0) return out;
   const pIds = people.filter((p) => p.type === "prospect").map((p) => p.id), cIds = people.filter((p) => p.type === "contact").map((p) => p.id);
