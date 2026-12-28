@@ -356,7 +356,7 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
               {search.isPending ? <Loader2 className="size-4 mr-1.5 animate-spin" /> : <Newspaper className="size-4 mr-1.5" />}
               {search.isPending ? "Reading the news…" : "Search the news"}
             </Button>
-            <span className="text-xs text-muted-foreground">Makes 1 AI call and uses no credits.</span>
+            <span className="text-xs text-muted-foreground">Makes {kinds.length} AI {kinds.length === 1 ? "call" : "calls"} and uses no credits.</span>
           </div>
           <PreviewBox loading={finds.isLoading && kinds.length > 0} error={finds.error?.message} onRetry={() => finds.refetch()}>
             {d && companies.length === 0 && <p className="text-sm text-muted-foreground">No companies found yet for this audience and period. Search the news to look for some{outside.length > 0 ? ", or try a longer period" : ""}.</p>}

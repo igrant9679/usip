@@ -8,9 +8,9 @@ export const NEWS_KINDS = ["funding", "launch", "leader"] as const;
 export type NewsKind = (typeof NEWS_KINDS)[number];
 
 export const NEWS_KIND_INFO: Record<NewsKind, { label: string; means: string; terms: string }> = {
-  funding: { label: "Got funding", means: "the company itself received money: a grant, an award of funds, an investment or a loan. Not a company that gave money to others, offered a grant, or asked for applications, proposals or bids.", terms: "(raises|funding|grant|awarded|investment|receives)" },
-  launch: { label: "Launched something", means: "the company itself launched, opened or introduced a product, service, program or location.", terms: "(launches|unveils|introduces|opens|announces)" },
-  leader: { label: "Has a new leader", means: "the company itself appointed, hired or named a new senior leader, such as a chief executive, president, director or department head. Not an honor, a ranking or a sports award.", terms: "(\"new CEO\"|appoints|names|hires|\"executive director\"|\"new president\")" },
+  funding: { label: "Got funding", means: "the company itself received money: a grant, an award of funds, an investment or a loan. A grant a governor or an agency announced for a county or city, or for a project of its own, counts as received by it. Not a company that gave money to others, offered a grant, or asked for applications, proposals or bids, and not a county or city saying what it will spend or whom it funds.", terms: "(raises|funding|grant|awarded|investment|receives)" },
+  launch: { label: "Launched something", means: "the company itself launched, opened or introduced a product, service, program or location. Not a year in review, a schedule, a closure or an arrest.", terms: "(launches|unveils|introduces|opens|announces)" },
+  leader: { label: "Has a new leader", means: "the company itself appointed, hired or named a new senior leader, such as a chief executive, president, director or department head. Not someone leaving, a vacancy, an honor or award someone won, a ranking or a sports award.", terms: "(\"new CEO\"|appoints|names|hires|\"executive director\"|\"new president\")" },
 };
 
 export const NEWS_WITHIN_DAYS = [14, 30, 60] as const;
@@ -152,11 +152,44 @@ const ASKS_OTHERS = /\b(?:(?:accept|seek|invit|request|solicit|tak)(?:s|es|ing)?
 /** "awards $2M to nonprofits": it is the one giving. Read after its name; "awarded $2M" is money it received. */
 const GIVES = /\b(?:awards|gives|donates|distributes|provides|offers|hands out)\b(?!\s(?:an?\s)?(?:update|look|preview|overview|report|details|thanks|tips))[^.;]{0,50}?(?:\$\s?\d|\b(?:grants?|funding|funds|scholarships?|loans?|donations?)\b)/i;
 
-/** Is the story about the company giving money, or asking others to apply for it? Then it has no news to be congratulated on. */
-export function givesMoneyAway(headline: string, company: string): boolean {
-  const at = headline.toLowerCase().indexOf(company.toLowerCase());
-  return ASKS_OTHERS.test(headline) || (at >= 0 && GIVES.test(headline.slice(at + company.length)));
+/** "announces its community funding awards", "names grant recipients": the same, with nobody named. */
+const NAMES_WHO_GETS_IT = /\b(?:announces|names|selects|approves|unveils)\b[^.;]{0,60}?\b(?:funding|grants?|scholarships?) (?:awards|awardees|recipients|winners)\b/i;
+/** A county that "announces $20 million investment" is spending it, where a company that does has often raised it. */
+const PLACE = /^(?:the )?(?:county|city|town|township|village|borough) of |\b(?:county|parish|borough|township)$/i;
+const SPENDS = /\b(?:announces|approves|allocates|budgets|commits|earmarks|invests|pledges|proposes|sets aside)\b[^.;]{0,30}?\$\s?\d/i;
+const COMES_FROM_ELSEWHERE = /\b(?:from|federal|state|grant|loan|award|awarded|receiv\w+)\b/i;
+
+/** Some papers print "Pine Co." for Pine County. */
+export const countyInFull = (headline: string): string => headline.replace(/\bCo\.(?![a-z])/g, "County");
+/** What a headline says after a company's name; nothing when it doesn't name it. */
+function afterName(headline: string, company: string): string {
+  const text = countyInFull(headline), name = countyInFull(company);
+  const at = text.toLowerCase().indexOf(name.toLowerCase());
+  return at >= 0 ? text.slice(at + name.length) : "";
 }
+const isPlace = (company: string): boolean => PLACE.test(countyInFull(company).trim());
+
+/** Is the story about the company giving or spending money, or asking others to apply for it? Then it has no news to be congratulated on. */
+export function givesMoneyAway(headline: string, company: string): boolean {
+  const after = afterName(headline, company);
+  return ASKS_OTHERS.test(headline) || GIVES.test(after) || NAMES_WHO_GETS_IT.test(after) || (isPlace(company) && SPENDS.test(after) && !COMES_FROM_ELSEWHERE.test(after));
+}
+
+/** "Pine County Public Schools names superintendent" is the school district's news, not the county's. */
+const SCHOOLS_NEXT = /^\s+(?:(?:public|area|city|community|unified)\s+){0,2}schools?\b/i;
+export const isItsSchools = (headline: string, company: string): boolean => isPlace(company) && SCHOOLS_NEXT.test(afterName(headline, company));
+
+/** "receives Inspector of the Year Award": an honor, not a new leader and not money, unless the headline speaks of money. */
+const HONOR = /\b(?:receives?|received|wins?|won|earns?|earned|named|honou?red|recogni[sz]ed|nominated|finalists?)\b[^.;]{0,90}?\b(?:awards?|honou?rs|medals?|prizes?|certification|accreditation|of the year|hall of fame)\b/i;
+const MONEY = /\$\s?\d|\b(?:grants?|fund(?:s|ed|ing)?|loans?|million|federal)\b/i;
+const IN_REVIEW = /\b(?:year|month|week|20\d\d) in review\b/i;
+
+/** "Police chief announces retirement": someone is going, and the headline names nobody who comes. */
+const LEAVES = /\b(?:announces (?:(?:his|her|their) )?(?:retirement|resignation|departure)(?! (?:plan|saving|communit|home|benefit|program|fund|cent|living|village|account|service))|to retire|retires|retiring|resigns|step(?:s|ping) down)\b/i;
+const COMES = /\b(?:names?|named|appoint(?:s|ed)?|hire[sd]?|taps|select(?:s|ed)?|promote[sd]?|picks?|welcomes?|succe\w+|replac\w+|interim|acting|new)\b/i;
+
+/** Is it an honor somebody won, somebody leaving, or a look back over the year? Nothing was launched, nobody was hired and no money came. */
+export const isNoNews = (headline: string): boolean => IN_REVIEW.test(headline) || (HONOR.test(headline) && !MONEY.test(headline)) || (LEAVES.test(headline) && !COMES.test(headline));
 
 /* ─── Where a company in the news stands ───────────────────────────────── */
 
