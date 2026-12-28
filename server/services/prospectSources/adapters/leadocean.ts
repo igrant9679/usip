@@ -692,6 +692,35 @@ export function createLeadOceanSource(deps?: { fetchImpl?: typeof fetch; sleep?:
       keySource: "workspace", feature: campaignId ? "are.discovery" : "sourceSearch",
     });
 
+  /**
+   * How many people these filters match, without buying one. Free, and the only
+   * way to learn a filter would be dropped before paying for rows that ignore
+   * it. A withheld total is not by itself a refusal: a large viewed list
+   * withholds it too, and that drops no filter.
+   */
+  const sizeUp = async (c: SourceCredentials, filters: Json, campaignId?: number | null): Promise<{ ok: true; total: number | null; unitsSpent: number } | VendorFailure> => {
+    const sizing = await call<{ meta?: Json }>(c, "people.search(count)", "POST", "/v1/people/search", { ...filters, count: true, limit: 1 });
+    if (!sizing.ok) return sizing;
+    const meta = metaOf(sizing.json);
+    const dropped = unsupportedOf(meta);
+    if (dropped.length > 0) {
+      const why = str(obj(meta.totalWithheld).message);
+      return {
+        ok: false,
+        reason: "invalid_params",
+        message: `LeadOcean would not apply ${dropped.join(", ")}, so the rows would not be filtered on it. Nothing was bought. ${why ?? "Narrow the employer side with an industry or a company size."}`,
+      };
+    }
+    // Documented free. If it ever is not, the ledger must say what it cost.
+    const units = meta.countOnly === true ? 0 : (num(meta.credits) ?? 0);
+    if (units > 0) await spend(c, campaignId, "search_records", units);
+    return { ok: true, total: num(meta.total), unitsSpent: units };
+  };
+
+  /** The request for these criteria, or why it can't be asked. */
+  const filtersFor = async (criteria: SearchCriteria, c: SourceCredentials): Promise<BuiltFilters> =>
+    buildSearchFilters(criteria, leadoceanAcceptedStatuses(cfg(c).acceptedEmailStatuses), c.workspaceId, criteria.industries.length ? await industryLabels(c, criteria.industries) : null);
+
   return {
     slug: "leadocean",
     displayName: "LeadOcean",
@@ -750,9 +779,14 @@ export function createLeadOceanSource(deps?: { fetchImpl?: typeof fetch; sleep?:
       };
     },
 
+    async count(criteria, c) {
+      const built = await filtersFor(criteria, c);
+      return built.refused ? { ok: false, reason: "invalid_params", message: built.refused } : sizeUp(c, built.filters);
+    },
+
     async search(criteria, c, limit, ctx) {
       const accepted = leadoceanAcceptedStatuses(cfg(c).acceptedEmailStatuses);
-      const built = buildSearchFilters(criteria, accepted, c.workspaceId, criteria.industries.length ? await industryLabels(c, criteria.industries) : null);
+      const built = await filtersFor(criteria, c);
       if (built.refused) return { ok: false, reason: "invalid_params", message: built.refused };
 
       let want = Math.max(1, Math.floor(limit));
@@ -778,25 +812,10 @@ export function createLeadOceanSource(deps?: { fetchImpl?: typeof fetch; sleep?:
       }
 
       const notes = built.notes.slice();
-      // Free, and the only way to learn a filter would be dropped before paying
-      // for rows that ignore it. A withheld total is not by itself a refusal: a
-      // large viewed list withholds it too, and that drops no filter.
-      const sizing = await call<{ meta?: Json }>(c, "people.search(count)", "POST", "/v1/people/search", { ...built.filters, count: true, limit: 1 });
+      const sizing = await sizeUp(c, built.filters, ctx.campaignId);
       if (!sizing.ok) return sizing;
-      const sizingMeta = metaOf(sizing.json);
-      const dropped = unsupportedOf(sizingMeta);
-      if (dropped.length > 0) {
-        const why = str(obj(sizingMeta.totalWithheld).message);
-        return {
-          ok: false,
-          reason: "invalid_params",
-          message: `LeadOcean would not apply ${dropped.join(", ")}, so the rows would not be filtered on it. Nothing was bought. ${why ?? "Narrow the employer side with an industry or a company size."}`,
-        };
-      }
-      // Documented free. If it ever is not, the ledger must say what it cost.
-      let units = sizingMeta.countOnly === true ? 0 : (num(sizingMeta.credits) ?? 0);
-      if (units > 0) await spend(c, ctx.campaignId, "search_records", units);
-      const total = num(sizingMeta.total);
+      let units = sizing.unitsSpent;
+      const total = sizing.total;
       if (total === 0) {
         return { ok: true, records: [], nextCursor: null, totalAvailable: 0, alreadyCharged: false, unitsSpent: units, note: [...notes, "nobody matched; nothing was bought"].join("; ") };
       }

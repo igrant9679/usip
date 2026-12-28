@@ -20,7 +20,7 @@ import { confirmPaidLookup, useSourceBudgets } from "@/components/usip/SpendPrev
 import { useBulkJob } from "@/components/usip/people/SelectionToolbar";
 import {
   NEWS_COMPANY_STATUS, NEWS_KINDS, NEWS_KIND_INFO, NEWS_LOOKUP_COMPANIES, NEWS_PEOPLE_PER_COMPANY, NEWS_TOPICS_MAX, NEWS_WITHIN_DAYS,
-  canLookForPeople, statesInWords, suggestedTopics, type NewsCompanyStatus, type NewsKind,
+  canLookAgain, canLookForPeople, statesInWords, suggestedTopics, type NewsCompanyStatus, type NewsKind,
 } from "@shared/companyNews";
 import { US_STATES } from "@shared/places";
 import { HELD_REASONS, MOVED_WITHIN_DAYS, NEW_AUDIENCE_PEOPLE, NEW_AUDIENCE_PER_DAY, OPEN_COUNTS, TASKS_PER_DAY, TASK_COUNTS, type PlaybookKey } from "@shared/playbooks";
@@ -214,7 +214,7 @@ function AudienceChoice({ choice, onPick }: { choice: ReturnType<typeof useAudie
 
 /* ── 3. In the news ── */
 
-const NEWS_TONE: Partial<Record<NewsCompanyStatus, string>> = { ready: "text-emerald-700 dark:text-emerald-400", needs_people: "text-foreground", needs_state: "text-amber-700 dark:text-amber-300" };
+const NEWS_TONE: Partial<Record<NewsCompanyStatus, string>> = { ready: "text-emerald-700 dark:text-emerald-400", needs_people: "text-foreground", searching: "text-foreground", found_unsaved: "text-foreground", needs_state: "text-amber-700 dark:text-amber-300" };
 const ADDRESS_NOTE = { valid: "valid address", unchecked: "address not checked yet", none: "no address yet" } as const;
 
 function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
@@ -225,6 +225,7 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
   const [kinds, setKinds] = useState<NewsKind[]>([...NEWS_KINDS]);
   const [days, setDays] = useState<number>(30);
   const [left, setLeft] = useState<Set<number>>(new Set()); // companies unticked
+  const [again, setAgain] = useState<Set<number>>(new Set()); // searched with nobody found, and ticked to be searched again
   const [name, setName] = useState("");
   const [offer, setOffer] = useState("");
   const [showOutside, setShowOutside] = useState(false);
@@ -269,11 +270,13 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
   const chosen = companies.filter((c) => !left.has(c.id));
   const ready = chosen.filter((c) => c.status === "ready");
   const people = new Set(ready.flatMap((c) => c.people.map((p) => p.id))).size;
-  const missing = chosen.filter((c) => canLookForPeople(c.status)).slice(0, NEWS_LOOKUP_COMPANIES);
   const unplaced = companies.filter((c) => c.status === "needs_state").length;
   const noTitles = !!about.data && about.data.titles.length === 0;
-  const canTick = (c: (typeof companies)[number]) => c.status === "ready" || canLookForPeople(c.status);
-  const tick = (id: number, on: boolean) => setLeft((prev) => { const next = new Set(prev); if (on) next.delete(id); else next.add(id); return next; });
+  const canTick = (c: (typeof companies)[number]) => c.status === "ready" || canLookForPeople(c.status) || canLookAgain(c.status);
+  // Everything is in until it's unticked, but a finished search is repeated only when it's ticked.
+  const ticked = (c: (typeof companies)[number]) => canTick(c) && (canLookAgain(c.status) ? again.has(c.id) : !left.has(c.id));
+  const missing = companies.filter((c) => c.status !== "ready" && ticked(c)).slice(0, NEWS_LOOKUP_COMPANIES);
+  const tick = (c: (typeof companies)[number], on: boolean) => (canLookAgain(c.status) ? setAgain : setLeft)((prev) => { const next = new Set(prev); if (on === canLookAgain(c.status)) next.add(c.id); else next.delete(c.id); return next; });
 
   /** One company after another, so the count moves and closing the window stops it. */
   const lookForPeople = async () => {
@@ -283,7 +286,8 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
     setLooking({ done: 0, of: missing.length });
     for (let i = 0; i < missing.length && !stop.current; i++) {
       try {
-        const r = await find.mutateAsync({ ...audience, newsId: missing[i]!.id });
+        const c = missing[i]!;
+        const r = await find.mutateAsync({ ...audience, newsId: c.id, again: canLookAgain(c.status) ? c.searchedAt : null });
         saved += r.saved; spent += r.unitsSpent;
         if (r.note) notes.push(r.note);
         failed = 0;
@@ -294,6 +298,7 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
       setLooking({ done: i + 1, of: missing.length });
     }
     setLooking(null);
+    setAgain(new Set());
     void refresh();
     void invalidatePeopleReads(utils);
     const used = spent ? ` It used ${spent.toLocaleString()} ${spent === 1 ? "credit" : "credits"}.` : "";
@@ -303,7 +308,7 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
 
   const line = (c: (typeof found)[number]) => (
     <li key={c.id} className="px-3 py-2.5 flex items-start gap-3 text-sm">
-      <Checkbox className={c.sharesName ? "mt-2" : "mt-0.5"} aria-label={`Include ${c.company}`} disabled={!canTick(c)} checked={canTick(c) && !left.has(c.id)} onCheckedChange={(on) => tick(c.id, !!on)} />
+      <Checkbox className={c.sharesName ? "mt-2" : "mt-0.5"} aria-label={`Include ${c.company}`} disabled={!canTick(c)} checked={ticked(c)} onCheckedChange={(on) => tick(c, !!on)} />
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
@@ -328,7 +333,7 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
   const most = d?.lookup ? d.lookup.mostPerCompany * missing.length : 0;
   return (
     <>
-      <AudienceChoice choice={choice} onPick={(label) => { setTopics(null); setLeft(new Set()); setShowOutside(false); setName(`${label}: in the news`.slice(0, 200)); }} />
+      <AudienceChoice choice={choice} onPick={(label) => { setTopics(null); setLeft(new Set()); setAgain(new Set()); setShowOutside(false); setName(`${label}: in the news`.slice(0, 200)); }} />
       {picked && noTitles && <p className="text-sm text-destructive">No job titles yet. Add them to this audience first, so the campaign knows who to look for.</p>}
       {picked && (
         <>
@@ -367,12 +372,13 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
               </ul>
               {companies.some((c) => c.sharesName)
                 ? <p className="text-xs text-muted-foreground">Many places share a name, so check the state: it's read from the headline and who published it, and people are matched and looked for there.{unplaced > 0 ? ` ${unplaced.toLocaleString()} ${unplaced === 1 ? "has" : "have"} no clear state. Choose ${unplaced === 1 ? "it" : "each one"} to include ${unplaced === 1 ? "it" : "them"}.` : ""}</p>
-                : companies.some(canTick) && <p className="text-xs text-muted-foreground">Untick any that isn't the organization you mean: some share a name.</p>}
+                : companies.some((c) => canTick(c) && !canLookAgain(c.status)) && <p className="text-xs text-muted-foreground">Untick any that isn't the organization you mean: some share a name.</p>}
+              {d.lookup && companies.some((c) => canLookAgain(c.status)) && <p className="text-xs text-muted-foreground">Nobody was found somewhere? Tick it to look there again.</p>}
               {(missing.length > 0 || looking) && (d.lookup || looking ? (
                 <div className="flex flex-wrap items-center gap-3">
                   <Button variant="outline" size="sm" disabled={!!looking || place.isPending || !d.lookup} onClick={() => confirmAction({
                     title: `Find people at ${missing.length === 1 ? [missing[0]!.company, missing[0]!.state].filter(Boolean).join(", ") : `${missing.length.toLocaleString()} companies`}?`,
-                    description: `Velocity looks for up to ${NEWS_PEOPLE_PER_COMPANY} people in this audience's roles at each, and saves them in People. Each company is searched once.`,
+                    description: `Velocity looks for up to ${NEWS_PEOPLE_PER_COMPANY} people in this audience's roles at each, and saves them in People.${missing.some((c) => canLookAgain(c.status)) ? " One you ticked to look at again is searched again." : " Each company is searched once."}`,
                     count: { n: missing.length, one: "company", many: "companies" },
                     cost: most > 0 ? { kind: "paidLookup", vendor: d.lookup!.source, count: missing.length, unit: "credit", perItem: d.lookup!.mostPerCompany, note: d.lookup!.left != null ? `${d.lookup!.left.toLocaleString()} are left now.` : undefined } : { kind: "free" },
                     confirmLabel: "Find people", destructive: false,

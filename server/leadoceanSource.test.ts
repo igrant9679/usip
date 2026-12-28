@@ -42,7 +42,7 @@ import { setVendorCallLogger } from "./services/prospectSources/vendorHttp";
 import { invalidatePoolCache } from "./services/prospectPool";
 import type { ProspectSource, SourceCredentials, VendorFailure } from "./services/prospectSources/types";
 import {
-  LEADOCEAN_CAPABILITIES, TICKED_BY_DEFAULT, emptyCriteria, leadoceanAcceptedStatuses, leadoceanUsesFullLookup, matchCapabilities, type SearchCriteria,
+  LEADOCEAN_CAPABILITIES, PROSPECT_SOURCE_SLUGS, TICKED_BY_DEFAULT, emptyCriteria, leadoceanAcceptedStatuses, leadoceanUsesFullLookup, matchCapabilities, type SearchCriteria,
 } from "@shared/prospectSources";
 import { ARE_DEFAULT_SOURCES, ARE_DEFAULT_SOURCE_ORDER, ARE_OPT_IN_SOURCES, ARE_SOURCE_IDS, normalizeSources, resolveSourceOrder } from "@shared/areSources";
 import { METER_LABEL, VENDOR_LABEL } from "@shared/spendReport";
@@ -328,6 +328,32 @@ describe("every record is counted, truthfully", () => {
     const billed = vendor({ pages: [[person(1)]], sizing: { countOnly: undefined, credits: 1 } });
     const r2 = ok(await adapter(billed).search(CRITERIA, creds(), 25, {}));
     expect(r2.unitsSpent).toBe(2);
+  });
+
+  it("counts for free, with the same request a search makes, and buys nothing", async () => {
+    const v = vendor({ pages: [[person(1)]], sizing: { total: 9 } });
+    expect(ok(await adapter(v).count!(STATES, creds()))).toEqual({ ok: true, total: 9, unitsSpent: 0 });
+    expect(v.paidCalls()).toEqual([]);
+    expect(v.viewedCalls()).toEqual([]);
+    const counted = v.sizingCalls()[0].body;
+    await adapter(v).search(STATES, creds(), 5, {});
+    expect(v.sizingCalls()[1].body).toEqual(counted);
+    expect(counted).toEqual(expect.objectContaining({ hqState: ["Virginia", "Maryland"], excludeViewed: true, viewedSet: viewedSetFor(LSI) }));
+
+    expect(ok(await adapter(vendor({ sizing: { total: null } })).count!(CRITERIA, creds())).total).toBeNull();
+    expect(bad(await adapter(vendor({ sizing: { unsupportedFilters: ["hqState"] } })).count!(STATES, creds())).message).toContain("would not apply hqState");
+    const none = vendor();
+    expect(bad(await adapter(none).count!({ ...emptyCriteria(), hasPhone: true }, creds())).reason).toBe("invalid_params");
+    expect(none.calls).toEqual([]);
+    // If it's ever billed, the ledger says so.
+    expect(ok(await adapter(vendor({ sizing: { countOnly: undefined, credits: 1 } })).count!(CRITERIA, creds())).unitsSpent).toBe(1);
+    expect(spent("search_records")).toBe(2);
+  });
+
+  it("a source says it counts for free exactly when it can", () => {
+    const can = PROSPECT_SOURCE_SLUGS.filter((s) => !!getSource(s).capabilities().countsFree);
+    expect(can).toEqual(PROSPECT_SOURCE_SLUGS.filter((s) => !!getSource(s).count));
+    expect(can).toEqual(["leadocean"]);
   });
 
   it("nobody matching buys nothing and says so", async () => {
@@ -1561,6 +1587,40 @@ describe("Source search with it ticked", () => {
     expect(v.calls.some((c) => c.path.startsWith("/v2/"))).toBe(false);
   });
 
+  it("Count first asks only the ticked sources that can, starts no search, and names no vendor to a member", async () => {
+    addKey(LSI, KEY_LSI);
+    const v = vendor({ sizing: { total: 1 } });
+    vi.stubGlobal("fetch", v.impl);
+    const ask = (user: number, over: object = {}) => caller(user).prospectSources.countMatches({ criteria: CRITERIA, sources: ["leadocean", "apollo"], ...over } as never);
+    expect(await ask(ADMIN)).toEqual([{ slug: "leadocean", total: 1, error: null }]);
+    expect(v.paidCalls()).toEqual([]);
+    expect(rows("prospect_search_runs")).toEqual([]);
+    expect(await ask(ADMIN, { sources: ["apollo"] })).toEqual([]);
+    await expect(ask(ADMIN, { criteria: { ...emptyCriteria(), hasEmail: true } })).rejects.toThrow(/at least one filter/);
+
+    vi.stubGlobal("fetch", vendor({ sizing: { unsupportedFilters: ["hqState"] } }).impl);
+    const [refused] = await ask(REP, { criteria: STATES });
+    expect(refused.total).toBeNull();
+    expect(refused.error).toContain("would not apply hqState");
+    expect(refused.error).not.toMatch(/LeadOcean/);
+
+    // On a plan, the workspace's one chosen source is the only one asked, whatever was ticked.
+    const settings = rows("workspace_settings").find((r) => r.workspaceId === LSI);
+    const idle = vendor();
+    vi.stubGlobal("fetch", idle.impl);
+    Object.assign(settings, { membershipPlan: "member", prospectSource: "quickenrich" });
+    expect(await ask(ADMIN)).toEqual([]);
+    expect(idle.calls).toEqual([]);
+    settings.prospectSource = "leadocean";
+    expect(await ask(ADMIN, { sources: ["quickenrich"] })).toEqual([{ slug: "leadocean", total: 41, error: null }]);
+  });
+
+  it("the page counts only when its button is pressed", () => {
+    const page = read("client/src/pages/usip/SourceSearch.tsx");
+    expect(page).toContain("countMatches.useQuery({ criteria, sources: countable }, { enabled: false, retry: false })");
+    expect(page).toContain("onClick={() => void count.refetch()}");
+  });
+
   it("the estimate for a thin row is its two lookups", async () => {
     addKey(LSI, KEY_LSI);
     rows("prospect_search_runs").push({ id: 12, workspaceId: LSI, userId: ADMIN, criteria: CRITERIA, batchTarget: 5, status: "complete" });
@@ -1592,6 +1652,28 @@ describe("promoting a staged LeadOcean row", () => {
     const again = await promoteResults(LSI, ADMIN, 11, [staged.id]);
     expect(again.unitsSpent).toBe(0);
     expect(spent("lookups")).toBe(1);
+  });
+
+  it("someone whose full record is turned down is not saved, stays paid for, and is never bought again", async () => {
+    addKey(LSI, KEY_LSI);
+    const v = vendor({ pages: [[person(1), person(2)]] });
+    vi.stubGlobal("fetch", v.impl);
+    rows("prospect_search_runs").push({ id: 11, workspaceId: LSI, userId: ADMIN, criteria: CRITERIA, batchTarget: 5, status: "queued" });
+    await executeRun(LSI, 11, { only: ["leadocean"] });
+    const ids = rows("prospect_search_results").map((r) => r.id);
+    const seen: Array<string | null> = [];
+    const keep = (rec: { email: string | null }) => { seen.push(rec.email); return rec.email !== "p1@henrico.gov"; };
+    const r = await promoteResults(LSI, ADMIN, 11, ids, keep);
+    // Judged on the record that was bought, not on the masked row.
+    expect(seen).toEqual(["p1@henrico.gov", "p2@henrico.gov"]);
+    expect(r).toEqual(expect.objectContaining({ acquired: 2, unitsSpent: 2, failed: 0, refused: 1 }));
+    expect(rows("raw_finds").map((f) => f.rawJson.searchResultId)).toEqual([ids[1]]);
+    expect(rows("prospect_search_results")[0]).toEqual(expect.objectContaining({ wasCharged: true }));
+    expect(rows("prospect_search_results")[0].promotedProspectId ?? null).toBeNull();
+
+    const again = await promoteResults(LSI, ADMIN, 11, [ids[0]], keep);
+    expect(again).toEqual(expect.objectContaining({ promoted: 0, unitsSpent: 0, refused: 1 }));
+    expect(spent("lookups")).toBe(2);
   });
 });
 

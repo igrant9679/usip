@@ -216,6 +216,8 @@ export const NEWS_COMPANY_STATUS = {
   needs_state: "Choose its state first",
   outside: "Outside this audience's states",
   needs_people: "Nobody here in this role yet",
+  searching: "Still looking for people here",
+  found_unsaved: "Found someone, not saved yet",
   nobody_found: "Looked, and found nobody in this role",
   people_held: "The people here can't be added",
   customer: "Already a customer",
@@ -230,5 +232,8 @@ export function statesInWords(states: readonly string[]): string {
   return states.length < 2 ? states.join("") : `${states.slice(0, -1).join(", ")} and ${states[states.length - 1]}`;
 }
 
-/** Statuses a search for people can change. */
-export const canLookForPeople = (s: NewsCompanyStatus): boolean => s === "needs_people";
+/** Statuses a search for people can change: not searched yet, or one that was paid for and not finished. */
+export const canLookForPeople = (s: NewsCompanyStatus): boolean => s === "needs_people" || s === "searching" || s === "found_unsaved";
+
+/** Searched to the end with nobody to show for it: looked at again only when someone picks it. */
+export const canLookAgain = (s: NewsCompanyStatus): boolean => s === "nobody_found";

@@ -85,14 +85,15 @@ export function orgName(name: string | null | undefined): { key: string; state: 
   for (let before = ""; before !== s; ) {
     before = s;
     const w = s.split(" ");
-    // Longest first: "west virginia" is not Virginia.
-    for (let n = Math.min(3, w.length - 2); n >= 1 && !state; n--) {
+    // Longest first: "west virginia" is not Virginia. A source can write it twice: "Pine County, Nc North Carolina".
+    for (let n = Math.min(3, w.length - 2); n >= 1; n--) {
       const found = usState(w.slice(-n).join(" "));
+      if (!found || (state && found !== state)) continue;
       const rest = w.slice(0, -n).join(" ");
       const place = rest.replace(/ ,$/, "");
       // "Town of Port Washington" is a name, and so far as anyone can tell "City of Hope in" is not Indiana.
-      const apart = place !== rest || new RegExp(`(?:${KIND}|government)$`).test(place) || (w[w.length - 1]!.length === 2 ? coded : !NAMED_AFTER.test(place));
-      if (found && apart && SHARED.test(place)) { state = found; s = place; }
+      const apart = place !== rest || new RegExp(`(?:${KIND}|government)$`).test(place) || (w[w.length - 1]!.length === 2 ? coded || !!state : !NAMED_AFTER.test(place));
+      if (apart && SHARED.test(place)) { state = found; s = place; break; }
     }
     // "Pine County Government - Human Resources" is the county.
     const itself = ITSELF.exec(s) ?? /^(.+?) government , .+$/.exec(s);

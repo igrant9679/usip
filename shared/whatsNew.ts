@@ -18,6 +18,18 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "count-first", at: "2026-12-28T21:41:00Z",
+    title: "See how many people match before you pay",
+    body: "When a ticked prospect source charges for every person it lists, press Count first under your filters on People, Net new. It says how many people match that you haven't had from that source yet. Counting is free and saves nothing, so you can adjust the filters until the number looks right.",
+    href: "/v2/people?tab=net-new",
+  },
+  {
+    id: "in-the-news-look-again", at: "2026-12-28T21:40:00Z",
+    title: "In the news can look for people again",
+    body: "Where Find people came back with nobody, tick the company to look there again. Someone a search already found can still be saved, without paying for that search twice. Each person's full record is now checked before they're saved, so nobody is added who turns out to work somewhere else or in another role.",
+    href: "/playbooks",
+  },
+  {
     id: "in-the-news-no-notices", at: "2026-12-28T20:12:00Z",
     title: "In the news leaves out notices and collections",
     body: "Holiday schedules, road and office closures, toy and food drives, and incidents such as a data breach or an outage no longer show in the news list. None of them is a reason to congratulate anyone. Lines like that already on your list are gone too.",
