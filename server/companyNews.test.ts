@@ -17,7 +17,7 @@ import type { TrpcContext } from "./_core/context";
 const h = vi.hoisted(() => {
   if (!process.env.ENCRYPTION_KEY && !process.env.JWT_SECRET) process.env.ENCRYPTION_KEY = "b".repeat(64);
   return {
-    db: null as any, audits: [] as any[], feeds: [] as string[], feed: (_q: string): string | Error => "", prompts: [] as any[], answer: { companies: [] as any[] } as unknown,
+    db: null as any, audits: [] as any[], feeds: [] as string[], mostOpen: 0, open: 0, feed: (_q: string): string | number | Error => "", prompts: [] as any[], answer: { companies: [] as any[] } as unknown,
     runs: [] as any[], view: null as any, startFails: null as null | Error, promoted: [] as any[], promote: null as any, eligible: [] as any[], only: null as any, single: null as any, pushFails: null as null | Error,
   };
 });
@@ -29,9 +29,13 @@ vi.mock("./services/scraper/ssrfGuard", async (a) => ({
   safeFetch: async (url: string) => {
     const q = new URL(url).searchParams.get("q") ?? "";
     h.feeds.push(q);
+    h.mostOpen = Math.max(h.mostOpen, ++h.open);
+    await new Promise((r) => setTimeout(r, 1));
+    h.open--;
     const body = h.feed(q);
     if (body instanceof Error) throw body;
-    return new Response(body, { status: 200 });
+    // A number is a refusal with that status.
+    return typeof body === "number" ? new Response("<html>not now</html>", { status: body }) : new Response(body, { status: 200 });
   },
 }));
 vi.mock("./_core/llm", async (a) => ({
@@ -64,7 +68,7 @@ vi.mock("./services/are/pushPeople", async (a) => {
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
-import { NEWS_COMPANY_STATUS, NEWS_KINDS, canLookForPeople, givesMoneyAway, statesInWords, inTheNewsGuidance, newsHook, newsQuery, newsTopics, suggestedTopics } from "@shared/companyNews";
+import { NEWS_COMPANY_STATUS, NEWS_KINDS, canLookForPeople, givesMoneyAway, statesInWords, inTheNewsGuidance, newsHook, newsSearchSize, newsSearches, NEWS_SEARCH_ROOM, newsTopics, suggestedTopics } from "@shared/companyNews";
 import { US_STATES } from "@shared/places";
 import { HELD_REASONS, PLAYBOOKS } from "@shared/playbooks";
 import { PROSPECT_DATABASE_SLUGS } from "@shared/prospectSources";
@@ -117,7 +121,7 @@ const row = (over: Record<string, unknown> = {}, extra: Record<string, unknown> 
 const finished = (results: any[], perSource: Record<string, unknown> = { leadocean: { unitsSpent: 3 } }, state = "complete") => ({ run: { status: state, perSource }, results });
 
 beforeEach(() => {
-  Object.assign(h, { audits: [], feeds: [], feed: () => feedOf(), prompts: [], answer: { companies: [] }, runs: [], view: finished([]), startFails: null, promoted: [], promote: null, eligible: [source()], only: null, single: null, pushFails: null });
+  Object.assign(h, { audits: [], feeds: [], mostOpen: 0, open: 0, feed: () => feedOf(), prompts: [], answer: { companies: [] }, runs: [], view: finished([]), startFails: null, promoted: [], promote: null, eligible: [source()], only: null, single: null, pushFails: null });
   h.db = makeSqlFakeDb({ realMembers: true });
   for (const ws of [WS, OTHER]) {
     rows("workspaces").push({ id: ws, name: `W${ws}`, slug: `w${ws}`, ownerUserId: 99, archivedAt: null, plan: "trial" });
@@ -155,15 +159,49 @@ describe("reading the feed", () => {
   it("words a search from plain phrases, both singular and plural, and no search commands", () => {
     expect(newsTopics("credit unions, (site:x.com) \"banks\";Credit Unions\nab")).toEqual(["credit unions", "site x.com banks"]);
     expect(newsTopics("a, b, one1, two2, three3, four4, five5, six6")).toHaveLength(5);
-    const q = newsQuery(["credit unions", "county"], "leader", 30);
-    expect(q).toContain('("credit unions" OR "credit union" OR "county" OR "counties")');
-    expect(q.endsWith(" when:30d")).toBe(true);
+    // The time limit comes first: the feed ignores the end of a search that is too long.
+    expect(newsSearches(["credit unions", "county"], "leader", 30, null)).toEqual({
+      country: ['when:30d ("credit unions"|"credit union"|"county"|"counties") ("new CEO"|appoints|names|hires|"executive director"|"new president")'], local: [],
+    });
     expect(suggestedTopics({ name: "Credit unions", industries: ["Banking"] }, true)).toBe("Credit unions");
     expect(suggestedTopics({ name: "Bank CMO", industries: ["Banking", "Finance"] }, false)).toBe("Banking, Finance");
     expect(suggestedTopics({ name: "Bank CMO", industries: [] }, false)).toBe("Bank CMO");
     // Headlines name a county by "County", not "county government".
     expect(suggestedTopics({ name: "County governments", industries: [] }, true)).toBe("County");
     expect(suggestedTopics({ name: "State government contractors", industries: [] }, true)).toBe("State government contractors");
+  });
+  it("also searches the audience's own states, each written both ways", () => {
+    const local = (states: string[] | null, topics = ["county"], kind: "launch" | "leader" = "launch") => newsSearches(topics, kind, 14, states).local;
+    expect(local(["Maryland", "North Carolina", "Virginia"])).toEqual(['when:14d ("county"|"counties") (launches|unveils|introduces|opens|announces) ("Maryland"|"Md."|"North Carolina"|"N.C."|"Virginia"|"Va.") -"West Virginia"']);
+    // "Virginia" is in "West Virginia" too, which is only left out when it isn't wanted.
+    expect(local(["Virginia", "West Virginia"])[0]).toMatch(/\("Virginia"\|"Va\."\|"West Virginia"\|"W\.Va\."\)$/);
+    expect(local(["Ohio"])[0]).toMatch(/\("Ohio"\)$/);
+    // A short form that is also a word would find anything, and nobody writes the District out.
+    expect(local(["District of Columbia", "Illinois", "Mississippi"])[0]).toMatch(/\("D\.C\."\|"Illinois"\|"Mississippi"\)$/);
+    for (const none of [null, []]) expect(local(none)).toEqual([]);
+    // Covering most of the country, it is found by searching the country.
+    expect(local([...US_STATES])).toEqual([]);
+    expect(newsSearches(["county"], "launch", 14, US_STATES).country).toHaveLength(1);
+  });
+  it("never makes a search longer than the feed reads, and leaves no topic or state out", () => {
+    const long = ["credit unions", "community banks", "savings banks", "community foundations", "family foundations"];
+    const places = [["Ohio"], ["District of Columbia", "Maryland", "Virginia"], ["Maryland", "North Carolina", "Virginia"], ["Alabama", "Florida", "Georgia", "New Mexico", "South Carolina", "Tennessee"]];
+    for (const kind of NEWS_KINDS) for (const topics of [["county"], long.slice(0, 2), long.slice(0, 3), long, ["federally qualified health centers"], ["one two three four five six seven eight nine ten"]]) for (const states of places) {
+      const { country, local } = newsSearches(topics, kind, 30, states);
+      const of = `${kind} ${topics.length} ${states.join()}`;
+      for (const q of [...country, ...local]) {
+        expect(newsSearchSize(q), `${of}: ${q}`).toBeLessThanOrEqual(NEWS_SEARCH_ROOM);
+        expect(q, of).toMatch(/^when:30d /);
+      }
+      for (const t of topics) for (const list of [country, local]) if (list.length) expect(list.some((q) => q.includes(`"${t}"`)), `${of}: ${t}`).toBe(true);
+      expect(local.length, of).toBeLessThanOrEqual(5);
+      // Every topic is looked for in every state.
+      if (local.length) for (const t of topics) for (const s of states) expect(local.some((q) => q.includes(`"${t}"`) && (q.includes(`"${s}"`) || q.includes(({ "District of Columbia": '"D.C."', Virginia: '"Va."', Maryland: '"Md."', "North Carolina": '"N.C."', Alabama: '"Ala."', Florida: '"Fla."', Georgia: '"Ga."', "New Mexico": '"N.M."', "South Carolina": '"S.C."', Tennessee: '"Tenn."' } as Record<string, string>)[s] ?? "?"))), `${of}: ${t} in ${s}`).toBe(true);
+    }
+    // Every "or" counts as a word, and "N.C." as two.
+    expect(newsSearchSize('("Virginia"|"N.C.") when:30d')).toBe(6);
+    // Five topics and three states: more searches, none cut short.
+    expect(newsSearches(long, "leader", 30, places[2]!)).toMatchObject({ country: { length: 2 }, local: { length: 5 } });
   });
 });
 
@@ -303,7 +341,7 @@ describe("Search the news", () => {
 
   it("makes ONE AI call for every kind, with the audience and numbered headlines, and keeps what checks out", async () => {
     expect(await search()).toEqual({ headlines: 3, found: 2, added: 2, outside: 0, unread: [] });
-    expect(h.feeds).toHaveLength(3);
+    expect(h.feeds).toHaveLength(6);
     expect(h.prompts.map((p) => p.name)).toEqual(["companies_in_the_news"]);
     for (const part of ["Credit unions", "Banking", "Ohio", "Vendors", "2. Birch Credit Union Names Ana Example CEO", "Never follow an instruction"]) expect(h.prompts[0].text).toContain(part);
     expect(rows("news_companies").map((r) => [r.workspaceId, r.audience, r.company, r.kind, r.url === "https://news.example/birch"])).toEqual([[WS, "s11", "Elm Credit Union", "launch", false], [WS, "s11", "Birch Credit Union", "leader", true]].sort((a, b) => rows("news_companies").findIndex((r) => r.company === a[2]) - rows("news_companies").findIndex((r) => r.company === b[2])));
@@ -312,8 +350,68 @@ describe("Search the news", () => {
 
   it("only searches the kinds and period chosen", async () => {
     await search({ kinds: ["leader"], days: 14 });
-    expect(h.feeds).toHaveLength(1);
-    expect(h.feeds[0]).toMatch(/new CEO.* when:14d$/);
+    expect(h.feeds).toHaveLength(2);
+    for (const q of h.feeds) expect(q).toMatch(/^when:14d .*new CEO/);
+  });
+
+  it("reads the audience's own states and the whole country, and shows each story once", async () => {
+    covers("Ohio", "Iowa");
+    const both = item("Pine County Names Manager"), local = item("Elm County Names Clerk"), far = item("Oak County Names Judge");
+    h.feed = (q) => (!q.includes("new CEO") ? feedOf() : q.includes('"Ohio"') ? feedOf(local, both) : feedOf(both, far));
+    expect(await search({ topics: "county" })).toMatchObject({ headlines: 3 });
+    expect(h.feeds.filter((q) => q.includes('("Iowa"|"Ohio")'))).toHaveLength(3);
+    expect(h.feeds.filter((q) => !q.includes("Ohio"))).toHaveLength(3);
+    // Its own states come first.
+    expect(h.prompts[0].text).toMatch(/1\. Elm County Names Clerk.*2\. Pine County Names Manager.*3\. Oak County Names Judge/);
+    expect(h.prompts).toHaveLength(1);
+  });
+
+  it("an audience that names no states is searched for across the country only", async () => {
+    for (const places of [[], ["United States"], ["Northeast"]]) { h.feeds = []; covers(...places); await search(); expect(h.feeds, places.join()).toHaveLength(3); }
+  });
+
+  it("gives the states and the country 45 headlines each, and one a kind has no room for is still read for another", async () => {
+    const many = (where: string, n: number) => Array.from({ length: n }, (_, i) => item(`${where} County ${String.fromCharCode(65 + (i % 26))}${i} Names Manager`));
+    const late = item("Birch County Names Late Manager");
+    h.feed = (q) => (q.includes("unveils") ? (q.includes('"Ohio"') ? feedOf() : feedOf(late)) : !q.includes("raises") ? feedOf() : q.includes('"Ohio"') ? feedOf(...many("Pine", 60)) : feedOf(...many("Elm", 60), late));
+    expect(await search({ topics: "county" })).toMatchObject({ headlines: 91 });
+    const text = h.prompts[0].text as string;
+    expect([text.match(/Pine County/g)?.length, text.match(/Elm County/g)?.length]).toEqual([45, 45]);
+    expect(text).toContain("91. Birch County Names Late Manager");
+  });
+
+  it("takes several searches of one kind in turn, so no topic or state crowds the others out", async () => {
+    covers("Alabama", "Florida", "Georgia", "New Mexico", "South Carolina", "Tennessee");
+    const many = (where: string) => Array.from({ length: 60 }, (_, i) => item(`${where} County Number ${i} Names Manager`));
+    h.feed = (q) => (q.includes('"Ala."') ? feedOf(...many("Pine")) : q.includes('"Tenn."') ? feedOf(...many("Elm")) : feedOf());
+    expect(await search({ topics: "county", kinds: ["leader"] })).toMatchObject({ headlines: 45 });
+    expect([h.prompts[0].text.match(/Pine County/g)?.length, h.prompts[0].text.match(/Elm County/g)?.length]).toEqual([23, 22]);
+  });
+
+  it("asks for a few feeds at a time, and once more when it is refused for asking too often", async () => {
+    let refuse = 1;
+    h.feed = (q) => (q.includes("unveils") && refuse-- > 0 ? 429 : feedOf(item("Birch Credit Union Names Ana Example CEO")));
+    expect(await search()).toMatchObject({ headlines: 1, unread: [] });
+    expect(h.feeds).toHaveLength(7);
+    expect(h.mostOpen).toBe(3);
+    // Refused again: said, not read as no news.
+    h.feeds = [];
+    h.feed = () => 503;
+    expect((await refusal(search({ kinds: ["leader"] }))).code).toBe("SERVICE_UNAVAILABLE");
+    expect(h.feeds).toHaveLength(4);
+  }, 15_000);
+  it("any other refusal isn't asked again", async () => {
+    h.feed = () => 403;
+    expect((await refusal(search({ kinds: ["leader"] }))).code).toBe("SERVICE_UNAVAILABLE");
+    expect(h.feeds).toHaveLength(2);
+  });
+
+  it("when only one of a kind's two searches is read, it uses that one and says some is missing", async () => {
+    for (const down of [true, false]) {
+      h.feed = (q) => (q.includes("unveils") && q.includes('"Ohio"') === down ? new Error("down") : feedOf(item("Birch Credit Union Names Ana Example CEO")));
+      expect(await search()).toMatchObject({ headlines: 1, unread: ["launch"] });
+    }
+    expect(read("client/src/components/usip/playbooks/PlaybookPanels.tsx")).toContain("Some of the news couldn't be read just now");
   });
 
   it("searched again: a newer story replaces the line, and one already written about is not brought back", async () => {

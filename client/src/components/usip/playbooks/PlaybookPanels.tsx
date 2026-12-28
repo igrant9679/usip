@@ -243,7 +243,7 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
     onSuccess: (r) => {
       void refresh();
       const read = `Read ${r.headlines.toLocaleString()} ${r.headlines === 1 ? "headline" : "headlines"}`;
-      if (r.unread.length) toast.warning(`${read}. News of this kind couldn't be read just now: ${r.unread.map((k) => NEWS_KIND_INFO[k].label.toLowerCase()).join(", ")}.`);
+      if (r.unread.length) toast.warning(`${read}. Some of the news couldn't be read just now: ${r.unread.map((k) => NEWS_KIND_INFO[k].label.toLowerCase()).join(", ")}. Search again in a few minutes for the rest.`);
       if (r.added) toast.success(`${read} and found ${r.added.toLocaleString()} new ${r.added === 1 ? "company" : "companies"}.${r.outside ? ` ${r.outside.toLocaleString()} more ${r.outside === 1 ? "is" : "are"} outside this audience's states, so left out.` : ""}`);
       else if (r.outside) toast.info(`${read}. ${r.outside === 1 ? "The one new company found is" : `All ${r.outside.toLocaleString()} new companies found are`} outside this audience's states, so left out.`);
       else toast.info(r.found ? `${read}. Every company found is on the list already, or was written to about its news.` : `${read}, and none was about a company in this audience. Try other words, or a longer period.`);
