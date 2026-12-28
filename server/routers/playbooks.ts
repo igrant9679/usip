@@ -41,6 +41,7 @@ import { retireOldWorkAddress } from "../services/addressFollow";
 import { pushPeopleIntoCampaign } from "../services/are/pushPeople";
 import { queueBulk } from "../services/bulkByFilter";
 import { deadlineFrom } from "../services/calendarDeadline";
+import { onlyStates } from "../services/company/sharedNames";
 import { countNewsCompanies, findPeopleAt, newsCompaniesFor, peopleSourceFor, returnNewsFrom, searchCompanyNews, setNewsState, takeNewsFor, type NewsAudience } from "../services/companyNews";
 import { assertOwnerInWorkspace } from "../services/foreignIds";
 import {
@@ -153,6 +154,16 @@ async function newsAudience(db: Db, workspaceId: number, input: { sectorId?: num
     titles: list(o.targetTitles), industries: list(o.targetIndustries), places: list(o.targetGeographies), exclude: list(o.exclude),
   };
 }
+/** The places of the audience a find was kept for ("s12", "p4"); null once that audience is deleted. */
+async function newsPlaces(db: Db, workspaceId: number, key: string): Promise<string[] | null> {
+  const id = Number(key.slice(1));
+  try {
+    return (await newsAudience(db, workspaceId, key.startsWith("s") ? { sectorId: id } : { personaId: id })).places;
+  } catch (e) {
+    if (e instanceof TRPCError && e.code === "NOT_FOUND") return null;
+    throw e;
+  }
+}
 const noTitles = (name: string) => nobody(`${name} has no job titles yet. Add them first, so the campaign knows who to look for.`);
 
 export const playbooksRouter = router({
@@ -170,7 +181,7 @@ export const playbooksRouter = router({
     const [opened, movers, news, sectors, personaCount, lists, due] = await Promise.all([
       safe("openers", () => countOpened(db, ws, 3)),
       safe("job changes", () => countMovers(db, ws, 90)),
-      safe("news", () => countNewsCompanies(db, ws, 30)),
+      safe("news", () => countNewsCompanies(db, ws, 30, (key) => newsPlaces(db, ws, key))),
       safe("sectors", async () => (await db.select({ id: researchSectors.id }).from(researchSectors).where(eq(researchSectors.workspaceId, ws))).length),
       safe("personas", async () => (await db.select({ id: personas.id }).from(personas).where(eq(personas.workspaceId, ws))).length),
       safe("lists", async () => (await db.select({ id: recordLists.id }).from(recordLists).where(and(eq(recordLists.workspaceId, ws), eq(recordLists.entityType, "people")))).length),
@@ -294,7 +305,7 @@ export const playbooksRouter = router({
     // Asked only when there is someone to look for: it reads each source's allowance.
     const source = companies.some((c) => canLookForPeople(c.status)) ? await peopleSourceFor(ws).catch((e) => { console.error(`[playbooks] ws ${ws} people source:`, (e as Error)?.message ?? e); return null; }) : null;
     const label = source ? (await sourceNamesFor({ seesNames: seesVendorNames(ctx) })).find((s) => s.slug === source.slug)?.label ?? "Prospect source" : null;
-    return { audience: audience.name, titles: audience.titles, companies, lookup: source ? { source: label!, mostPerCompany: source.mostPerCompany, left: source.left } : null };
+    return { audience: audience.name, titles: audience.titles, states: onlyStates(audience.places), companies, lookup: source ? { source: label!, mostPerCompany: source.mostPerCompany, left: source.left } : null };
   }),
 
   /** One AI call reads the headlines. The finds are kept, so opening the playbook again costs nothing. */
@@ -306,7 +317,7 @@ export const playbooksRouter = router({
       if (topics.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Say what to look for in the news, such as credit unions." });
       const audience = await newsAudience(db, ctx.workspace.id, input);
       const r = await searchCompanyNews(db, ctx.workspace.id, ctx.user.id, { audience, topics, kinds: input.kinds as NewsKind[], days: input.days });
-      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "news_search", entityId: null, after: { audience: audience.key, topics, kinds: input.kinds, days: input.days, headlines: r.headlines, found: r.found, added: r.added } });
+      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "news_search", entityId: null, after: { audience: audience.key, topics, kinds: input.kinds, days: input.days, headlines: r.headlines, found: r.found, added: r.added, outside: r.outside } });
       return r;
     }),
 

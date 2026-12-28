@@ -13,7 +13,7 @@
  * county name in the owner's own People on 2026-12-27.
  */
 import { canonicalText } from "@shared/canonicalText";
-import { US_STATES, stateName } from "@shared/places";
+import { US_STATES, countryName, splitRegion, stateName } from "@shared/places";
 import { normalizeCompanyName } from "./normalize";
 
 /** Newspaper abbreviations that aren't the postal code, without their dots. */
@@ -29,6 +29,27 @@ export function usState(raw: unknown): string | null {
   const t = canonicalText(String(raw ?? "").replace(/\./g, ""));
   const named = PRESS[t] ?? stateName(t);
   return US_STATES.includes(named) ? named : null;
+}
+
+/** "Northern Virginia", "Upstate New York": some of a state, so nothing outside it. */
+const PART_OF = /^(?:the )?(?:north(?:ern)?|south(?:ern)?|east(?:ern)?|west(?:ern)?|central|coastal|upstate|rural|state of|commonwealth of) (.+)$/i;
+
+/**
+ * The US states a list of places keeps to, in order, or null when it keeps to
+ * none: no places, a whole country, or one that can't be placed ("Northeast",
+ * "Springfield"), which may reach anywhere. "Austin, TX" is in Texas. The
+ * country named beside states is the one they are in, not the rest of it too.
+ */
+export function onlyStates(places: readonly string[]): string[] | null {
+  const states = new Set<string>();
+  for (const raw of places) {
+    const place = raw.replace(/\s+/g, " ").trim();
+    if (!place) continue;
+    const state = usState(place) ?? usState(splitRegion(place).state) ?? usState(/ ([A-Z]{2})$/.exec(place.replace(/\./g, ""))?.[1]) ?? usState(PART_OF.exec(place)?.[1]);
+    if (state) states.add(state);
+    else if (countryName(place.replace(/^the /i, "")) !== "United States") return null;
+  }
+  return states.size ? US_STATES.filter((s) => states.has(s)) : null;
 }
 
 const KIND = "(?:county|parish|borough|township)";

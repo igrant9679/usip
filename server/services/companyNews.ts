@@ -41,7 +41,7 @@ import { parseLlmJson } from "../routers/are/llmJson";
 import { existingBusinessKind, loadExistingBusiness } from "./are/existingBusiness";
 import { existingClaim, queueIdentityIndexFor } from "./are/queueIdentity";
 import { identityShapeOfPerson } from "./are/pushPeople";
-import { namesSeveral, orgName, sharesItsName, stateAfterName, stateMatch, stateOfAddress, usState } from "./company/sharedNames";
+import { namesSeveral, onlyStates, orgName, sharesItsName, stateAfterName, stateMatch, stateOfAddress, usState } from "./company/sharedNames";
 import { accountSaysDoNotContact } from "./doNotContactCompanies";
 import { screenForSequence, suppressedAmong, type SequenceCandidate } from "./playbooks";
 import { eligibleFor } from "./prospectSources/registry";
@@ -142,6 +142,13 @@ function orgOf(row: { company: string; state: string | null }): Org {
 }
 /** One organization, one line: Pine County in Ohio and in Iowa are two, and one of unknown state stands by itself. */
 const sameOrg = (org: Org, id: number): string => `${org.key}|${!org.shared ? "" : org.state ?? `?${id}`}`;
+
+/**
+ * Is it in a state the audience doesn't cover? (Owner, 2026-12-27: "leave out
+ * counties outside the audience's states".) Only when its state is known: one
+ * that isn't clear stays, for a person to say.
+ */
+const outsideOf = (org: Org, states: readonly string[] | null): boolean => !!states && !!org.state && !states.includes(org.state);
 
 /** A story to write to someone about: one organization, and not one handing out money. */
 const worthWriting = (r: { company: string; headline: string }): boolean => !namesSeveral(r.company) && !givesMoneyAway(r.headline, r.company);
@@ -247,12 +254,14 @@ async function companiesIn(workspaceId: number, audience: NewsAudience, topics: 
 /**
  * Search the news for an audience and keep what was found. A company found
  * before keeps one line, with its newest story; one already written to about
- * its news in the last 90 days is not brought back.
+ * its news in the last 90 days is not brought back. One outside the audience's
+ * states is kept too, so a state read wrong can be put right, but is not
+ * counted as added: the list leaves it out.
  */
 export async function searchCompanyNews(
   db: Db, workspaceId: number, userId: number,
   input: { audience: NewsAudience; topics: string[]; kinds: NewsKind[]; days: number }, now = Date.now(),
-): Promise<{ headlines: number; found: number; added: number; unread: NewsKind[] }> {
+): Promise<{ headlines: number; found: number; added: number; outside: number; unread: NewsKind[] }> {
   const window = { since: new Date(now - input.days * DAY), now: new Date(now) };
   const feeds = await Promise.allSettled(input.kinds.map((k) => readFeed(newsQuery(input.topics, k, input.days), window)));
   const unread = input.kinds.filter((_, i) => feeds[i]!.status === "rejected");
@@ -265,15 +274,16 @@ export async function searchCompanyNews(
     if (f.status !== "fulfilled") continue;
     for (const it of f.value.filter((x) => { const k = fold(x.title); return seen.has(k) ? false : (seen.add(k), true); }).slice(0, HEADLINES_PER_KIND)) items.push(it);
   }
-  if (items.length === 0) return { headlines: 0, found: 0, added: 0, unread };
+  if (items.length === 0) return { headlines: 0, found: 0, added: 0, outside: 0, unread };
 
   const finds = await companiesIn(workspaceId, input.audience, input.topics, input.kinds, items);
-  if (finds.length === 0) return { headlines: items.length, found: 0, added: 0, unread };
+  if (finds.length === 0) return { headlines: items.length, found: 0, added: 0, outside: 0, unread };
   const before = await db.select().from(newsCompanies).where(and(
     eq(newsCompanies.workspaceId, workspaceId), eq(newsCompanies.audience, input.audience.key),
     gte(newsCompanies.createdAt, new Date(now - REMEMBER_DAYS * DAY)),
   ));
-  let added = 0;
+  const states = onlyStates(input.audience.places);
+  let added = 0, outside = 0;
   for (const f of finds) {
     const org = orgOf(f);
     const story = { company: f.company, kind: f.kind, headline: f.title, url: f.url, publisher: f.publisher, publishedAt: f.at };
@@ -282,14 +292,14 @@ export async function searchCompanyNews(
     const known = named.find((b) => b.url === f.url || fold(b.headline) === fold(f.title)) ?? named.find((b) => orgOf(b).state === org.state && (org.state || !org.shared));
     if (!known) {
       await db.insert(newsCompanies).values({ workspaceId, audience: input.audience.key, companyKey: org.key, state: org.state, createdByUserId: userId, ...story });
-      added++;
+      if (outsideOf(org, states)) outside++; else added++;
       continue;
     }
     const change = { ...(f.at > new Date(known.publishedAt) ? story : {}), ...(org.state && !orgOf(known).state ? { state: org.state } : {}) };
     // Only a line still free: one a campaign used keeps the story it was used with.
     if (Object.keys(change).length) await db.update(newsCompanies).set(change).where(and(eq(newsCompanies.id, known.id), eq(newsCompanies.workspaceId, workspaceId), isNull(newsCompanies.campaignId)));
   }
-  return { headlines: items.length, found: finds.length, added, unread };
+  return { headlines: items.length, found: finds.length, added, outside, unread };
 }
 
 /* ─── What was found, and who is there ─────────────────────────────────── */
@@ -302,11 +312,19 @@ export type NewsCompany = {
   status: NewsCompanyStatus; people: NewsPerson[]; heldBack: HeldBack[];
 };
 
-/** Unused finds published in the last `days`, for any audience: the card's number. */
-export async function countNewsCompanies(db: Db, workspaceId: number, days: number, now = Date.now()): Promise<number> {
-  const rows = await db.select({ id: newsCompanies.id, company: newsCompanies.company, state: newsCompanies.state, headline: newsCompanies.headline }).from(newsCompanies)
-    .where(and(eq(newsCompanies.workspaceId, workspaceId), isNull(newsCompanies.campaignId), gte(newsCompanies.publishedAt, new Date(now - days * DAY))));
-  return new Set(rows.filter(worthWriting).map((r) => sameOrg(orgOf(r), r.id))).size;
+/**
+ * Unused finds published in the last `days`, for any audience: the card's
+ * number, so only what opening an audience shows. `placesOf` gives an
+ * audience's places by its key, or null for one that was deleted.
+ */
+export async function countNewsCompanies(db: Db, workspaceId: number, days: number, placesOf: (audience: string) => Promise<readonly string[] | null>, now = Date.now()): Promise<number> {
+  const rows = (await db.select({ id: newsCompanies.id, audience: newsCompanies.audience, company: newsCompanies.company, state: newsCompanies.state, headline: newsCompanies.headline }).from(newsCompanies)
+    .where(and(eq(newsCompanies.workspaceId, workspaceId), isNull(newsCompanies.campaignId), gte(newsCompanies.publishedAt, new Date(now - days * DAY))))).filter(worthWriting);
+  const covers = new Map(await Promise.all(Array.from(new Set(rows.map((r) => r.audience))).map(async (key) => {
+    const places = await placesOf(key);
+    return [key, places && { states: onlyStates(places) }] as const;
+  })));
+  return new Set(rows.filter((r) => { const c = covers.get(r.audience); return !!c && !outsideOf(orgOf(r), c.states); }).map((r) => sameOrg(orgOf(r), r.id))).size;
 }
 
 /**
@@ -316,6 +334,7 @@ export async function countNewsCompanies(db: Db, workspaceId: number, days: numb
  * an address already found bad keeps its person out. At a name other places
  * share, a person or company counts only when its state is the same one; someone
  * whose record doesn't say is left out and counted, and doesn't stop a search.
+ * Those outside the audience's states come last, as `outside`, with nobody.
  */
 export async function newsCompaniesFor(
   db: Db, workspaceId: number, input: { audience: NewsAudience; kinds: readonly NewsKind[]; days: number; /** Only these finds. */ ids?: readonly number[] }, now = Date.now(),
@@ -324,14 +343,21 @@ export async function newsCompaniesFor(
     eq(newsCompanies.workspaceId, workspaceId), eq(newsCompanies.audience, input.audience.key), isNull(newsCompanies.campaignId),
     inArray(newsCompanies.kind, [...input.kinds]), gte(newsCompanies.publishedAt, new Date(now - input.days * DAY)),
     input.ids ? inArray(newsCompanies.id, [...input.ids]) : undefined,
-  )).orderBy(desc(newsCompanies.publishedAt), desc(newsCompanies.id)).limit(NEWS_COMPANIES_MAX * 2);
+  )).orderBy(desc(newsCompanies.publishedAt), desc(newsCompanies.id)).limit(NEWS_COMPANIES_MAX * 8);
   const byOrg = new Map<string, { row: (typeof rows)[number]; org: Org }>();
   for (const row of rows.filter(worthWriting)) {
     const org = orgOf(row);
     if (!byOrg.has(sameOrg(org, row.id))) byOrg.set(sameOrg(org, row.id), { row, org });
   }
-  const finds = Array.from(byOrg.values()).slice(0, NEWS_COMPANIES_MAX);
-  if (finds.length === 0) return [];
+  const storyOf = ({ row: f, org }: { row: (typeof rows)[number]; org: Org }) => ({
+    id: f.id, company: f.company, kind: f.kind as NewsKind, headline: f.headline, url: f.url, publisher: f.publisher ?? null, publishedAt: new Date(f.publishedAt),
+    sharesName: org.shared, state: org.state,
+  });
+  const states = onlyStates(input.audience.places);
+  const all = Array.from(byOrg.values());
+  const outside: NewsCompany[] = all.filter((f) => outsideOf(f.org, states)).slice(0, NEWS_COMPANIES_MAX).map((f) => ({ ...storyOf(f), status: "outside", people: [], heldBack: [] }));
+  const finds = all.filter((f) => !outsideOf(f.org, states)).slice(0, NEWS_COMPANIES_MAX);
+  if (finds.length === 0) return outside;
   const wanted = new Set(finds.map((f) => f.org.key));
 
   const forms = Array.from(wanted).flatMap(nameForms);
@@ -395,11 +421,8 @@ export async function newsCompaniesFor(
     return null;
   };
 
-  return finds.map(({ row: f, org }) => {
-    const story = {
-      id: f.id, company: f.company, kind: f.kind as NewsKind, headline: f.headline, url: f.url, publisher: f.publisher ?? null, publishedAt: new Date(f.publishedAt),
-      sharesName: org.shared, state: org.state,
-    };
+  const inside = finds.map(({ row: f, org }): NewsCompany => {
+    const story = storyOf({ row: f, org });
     if (org.shared && !org.state) return { ...story, status: "needs_state" as const, people: [], heldBack: [] };
     // A customer of that name whose state isn't known may well be this one.
     const mine = companies.filter((a) => accountKey.get(a.id) === org.key && isIt(org, a) !== "other");
@@ -423,6 +446,7 @@ export async function newsCompaniesFor(
     const status: NewsCompanyStatus = people.length ? "ready" : held.length ? "people_held" : f.searchedAt ? "nobody_found" : "needs_people";
     return { ...story, status, people, heldBack: countHeld([...held, ...Array<HeldReason>(unsure).fill("state_unknown")]) };
   });
+  return [...inside, ...outside];
 }
 
 /** Who these people searches brought into People, and which one did. */
@@ -489,6 +513,7 @@ export async function findPeopleAt(
   if (!row) throw fail("That company is not in this workspace.", "NOT_FOUND");
   const [now] = await newsCompaniesFor(db, workspaceId, { audience, kinds: [row.kind as NewsKind], days: 365, ids: [newsId] });
   if (now?.status === "needs_state") throw fail(`Choose which state's ${row.company} this is first.`);
+  if (now?.status === "outside") throw fail(`${row.company} is outside this audience's states, so nobody was looked for.`);
   let runId = row.searchRunId ?? null;
   // Searched before and not finished then: that search is picked up, not paid for again.
   if (!now || (now.status !== "needs_people" && !(now.status === "nobody_found" && runId))) return { company: row.company, saved: 0, unitsSpent: 0, note: null };
