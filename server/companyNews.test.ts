@@ -917,6 +917,38 @@ describe("Find people", () => {
     expect(h.runs[1][2]).toMatchObject({ companyNames: ["Birch Credit Union"], stateProvinces: [] });
   });
 
+  it("a source that takes a list is asked for every role in both word orders, and for the county both ways it is written", async () => {
+    covers("Virginia");
+    const lists = () => source({ capabilities: { supportsFreePreview: false, takesLists: true } });
+    const many = Array.from({ length: 24 }, (_, i) => `Kind ${i} Specialist`);
+    rows("research_sectors").find((s) => s.id === 11).targeting.titles = ["Finance Director", "County Manager", ...many];
+    const asked = async (company: string, state: string | null = "Virginia") => { await look(find(company, { state }).id); return h.runs.at(-1)[2]; };
+    // One that takes no list is asked as before: the first twenty, as written.
+    const plain = await asked("Pine County, VA");
+    expect(plain).toMatchObject({ companyNames: ["Pine County"], jobTitles: ["Finance Director", "County Manager", ...many].slice(0, 20) });
+    expect(plain.excludeCompanyNames).toBeUndefined();
+
+    h.eligible = [lists()];
+    const elm = await asked("Elm County, VA");
+    expect(elm.companyNames).toEqual(["Elm County", "County of Elm"]);
+    expect(elm.stateProvinces).toEqual(["Virginia"]);
+    expect(elm.jobTitles).toEqual(expect.arrayContaining(["Finance Director", "director of finance", "County Manager", many[23]]));
+    expect(elm.excludeCompanyNames).toEqual(expect.arrayContaining(["School", "Schools", "Sheriff", "Library"]));
+    // As it is written, apostrophe and all: a source finds almost nobody without it.
+    expect((await asked("King Oak's County Government")).companyNames).toEqual(["King Oak's County", "County of King Oak's"]);
+    expect((await asked("The County of Ash")).companyNames).toEqual(["Ash County", "County of Ash"]);
+    // An organization of its own is asked for by its own name, with nothing left out.
+    for (const own of ["Pine County Public Libraries", "City of Fir"]) {
+      const c = await asked(own);
+      expect(c.companyNames, own).toEqual([own]);
+      expect(c.excludeCompanyNames, own).toBeUndefined();
+    }
+    const birch = await asked("Birch Credit Union", null);
+    expect(birch.companyNames).toEqual(["Birch Credit Union"]);
+    expect(birch.excludeCompanyNames).toBeUndefined();
+    expect(birch.jobTitles).toContain("director of finance");
+  });
+
   it("someone its own search brought in is there, though their record names no state", async () => {
     covers("Virginia", "Ohio");
     const f = find("Pine County", { state: "Virginia", searchedAt: ago(1), searchRunId: 901 });

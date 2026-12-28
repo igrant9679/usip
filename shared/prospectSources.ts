@@ -99,6 +99,8 @@ export function isProspectDatabase(v: unknown): v is ProspectSourceSlug {
  * `approximatedFilters` — accepted, but applied loosely (keyword-matched).
  * `supportsFreePreview` — results can be seen before anything is spent.
  * `countsFree` — it says for free how many people match, before any is bought.
+ * `takesLists` — several titles or company names in one search mean "any of
+ *   these", however many there are.
  * `returnsMaskedPreview` — the preview hides the email until acquisition.
  * `geographicCoverage` — ISO-3166 alpha-2 codes; empty means global.
  */
@@ -107,6 +109,7 @@ export interface SourceCapabilities {
   approximatedFilters: FilterType[];
   supportsFreePreview: boolean;
   countsFree?: boolean;
+  takesLists?: boolean;
   returnsMaskedPreview: boolean;
   supportsMobilePhone: boolean;
   supportsVerification: boolean;
@@ -133,6 +136,7 @@ export const LEADOCEAN_CAPABILITIES: SourceCapabilities = {
   approximatedFilters: ["stateProvince", "department", "industry"],
   supportsFreePreview: false,
   countsFree: true,
+  takesLists: true,
   returnsMaskedPreview: true,
   supportsMobilePhone: true,
   supportsVerification: false,
@@ -195,6 +199,8 @@ export interface SearchCriteria {
   cities: string[];
   postalCodes: string[];
   companyNames: string[];
+  /** Leave out companies with one of these words in their name. Only narrows: a source that can't do it may ignore it. */
+  excludeCompanyNames?: string[];
   companyDomains: string[];
   headcountRange?: { min?: number; max?: number };
   revenueRange?: { min?: number; max?: number };
