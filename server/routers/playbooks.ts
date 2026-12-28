@@ -25,6 +25,7 @@ import {
   canLookForPeople, type NewsKind,
 } from "@shared/companyNews";
 import { icpLabels } from "@shared/icpShape";
+import { US_STATES } from "@shared/places";
 import {
   MOVED_WITHIN_DAYS, NEW_AUDIENCE_PEOPLE, NEW_AUDIENCE_PER_DAY, SEQUENCE_PEOPLE_MAX, TASK_COUNTS, TASKS_PER_DAY,
   afterEventSteps, changedJobsSteps, midSentence, newAudienceGuidance, openedTaskTitle, playbookInfo, taskDueDays, type PlaybookKey,
@@ -40,7 +41,7 @@ import { retireOldWorkAddress } from "../services/addressFollow";
 import { pushPeopleIntoCampaign } from "../services/are/pushPeople";
 import { queueBulk } from "../services/bulkByFilter";
 import { deadlineFrom } from "../services/calendarDeadline";
-import { countNewsCompanies, findPeopleAt, newsCompaniesFor, peopleSourceFor, returnNewsFrom, searchCompanyNews, takeNewsFor, type NewsAudience } from "../services/companyNews";
+import { countNewsCompanies, findPeopleAt, newsCompaniesFor, peopleSourceFor, returnNewsFrom, searchCompanyNews, setNewsState, takeNewsFor, type NewsAudience } from "../services/companyNews";
 import { assertOwnerInWorkspace } from "../services/foreignIds";
 import {
   OPENED_TASK_SOURCE, countMovers, countOpened, eventAudience, followUpsDue, moversAudience, openedAudience, recordedMove,
@@ -308,6 +309,13 @@ export const playbooksRouter = router({
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "news_search", entityId: null, after: { audience: audience.key, topics, kinds: input.kinds, days: input.days, headlines: r.headlines, found: r.found, added: r.added } });
       return r;
     }),
+
+  /** Which state's county, city or town of that name a story is about, when it wasn't clear or was read wrong. */
+  setNewsState: repProcedure.input(z.object({ newsId: z.number().int().positive(), state: z.string().refine((s) => US_STATES.includes(s), "Choose a state from the list.") })).mutation(async ({ ctx, input }) => {
+    const changed = await setNewsState(await dbOrThrow(), ctx.workspace.id, input.newsId, input.state);
+    if (changed) await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "news_company", entityId: input.newsId, after: { state: input.state } });
+    return { changed };
+  }),
 
   /**
    * Look for the right person at ONE company. The page asks company by

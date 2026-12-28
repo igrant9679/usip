@@ -120,6 +120,7 @@ export const HELD_REASONS = {
   not_checked: "Their address hasn't been checked yet",
   not_valid: "Their address was checked and isn't marked valid",
   duplicate: "On the list twice",
+  state_unknown: "Their record doesn't say which state their organization is in",
 } as const;
 export type HeldReason = keyof typeof HELD_REASONS;
 

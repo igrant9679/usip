@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "in-the-news-states", at: "2026-12-28T01:55:00Z",
+    title: "In the news knows which state a county is in",
+    body: "Many counties, cities and towns share a name. Each one in the news now shows its state, read from the headline and who published it, and you can change it. Velocity uses it to spot the people you already have there and to look for new ones. It also matches a job title in either word order, and leaves out stories about giving money away.",
+    href: "/playbooks",
+  },
+  {
     id: "playbook-in-the-news", at: "2026-12-28T01:30:00Z",
     title: "New playbook: In the news",
     body: "Find companies in your audience that just got funding, launched something or have a new leader. Velocity shows each headline with a link to the story, finds the right person there, and drafts a campaign whose emails open with the news. You see what a lookup can cost before it runs, and nothing is sent until you approve it.",

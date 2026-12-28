@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmAction, fmtDate } from "@/components/usip/Common";
 import { confirmPaidLookup, useSourceBudgets } from "@/components/usip/SpendPreview";
@@ -21,6 +22,7 @@ import {
   NEWS_COMPANY_STATUS, NEWS_KINDS, NEWS_KIND_INFO, NEWS_LOOKUP_COMPANIES, NEWS_PEOPLE_PER_COMPANY, NEWS_TOPICS_MAX, NEWS_WITHIN_DAYS,
   canLookForPeople, suggestedTopics, type NewsCompanyStatus, type NewsKind,
 } from "@shared/companyNews";
+import { US_STATES } from "@shared/places";
 import { HELD_REASONS, MOVED_WITHIN_DAYS, NEW_AUDIENCE_PEOPLE, NEW_AUDIENCE_PER_DAY, OPEN_COUNTS, TASKS_PER_DAY, TASK_COUNTS, type PlaybookKey } from "@shared/playbooks";
 import { ARE_GENERATE_MAX_AI_CALLS } from "@shared/spendPreview";
 import { Loader2, Newspaper, Search, ShieldCheck } from "lucide-react";
@@ -212,7 +214,7 @@ function AudienceChoice({ choice, onPick }: { choice: ReturnType<typeof useAudie
 
 /* ── 3. In the news ── */
 
-const NEWS_TONE: Partial<Record<NewsCompanyStatus, string>> = { ready: "text-emerald-700 dark:text-emerald-400", needs_people: "text-foreground" };
+const NEWS_TONE: Partial<Record<NewsCompanyStatus, string>> = { ready: "text-emerald-700 dark:text-emerald-400", needs_people: "text-foreground", needs_state: "text-amber-700 dark:text-amber-300" };
 const ADDRESS_NOTE = { valid: "valid address", unchecked: "address not checked yet", none: "no address yet" } as const;
 
 function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
@@ -246,6 +248,7 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
     },
   });
   const find = trpc.playbooks.findNewsPeople.useMutation({ onError: (e) => toast.error(e.message) });
+  const place = trpc.playbooks.setNewsState.useMutation({ onError: (e) => toast.error(e.message), onSettled: () => refresh() });
   const start = trpc.playbooks.startNews.useMutation({
     onError: (e) => { toast.error(e.message); void refresh(); },
     onSuccess: (r) => { void invalidateCampaignReads(utils); onStarted({ message: `Draft campaign "${r.name}" made with ${peopleN(r.people)} in it. Their emails are being written now, one person at a time.`, href: `/are/campaigns/${r.campaignId}`, linkLabel: "Review the campaign" }); },
@@ -257,6 +260,7 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
   const ready = chosen.filter((c) => c.status === "ready");
   const people = new Set(ready.flatMap((c) => c.people.map((p) => p.id))).size;
   const missing = chosen.filter((c) => canLookForPeople(c.status)).slice(0, NEWS_LOOKUP_COMPANIES);
+  const unplaced = companies.filter((c) => c.status === "needs_state").length;
   const noTitles = !!about.data && about.data.titles.length === 0;
   const canTick = (c: (typeof companies)[number]) => c.status === "ready" || canLookForPeople(c.status);
   const tick = (id: number, on: boolean) => setLeft((prev) => { const next = new Set(prev); if (on) next.delete(id); else next.add(id); return next; });
@@ -327,10 +331,18 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
               <ul className="rounded-md border divide-y max-h-80 overflow-y-auto" tabIndex={0} aria-label="Companies in the news">
                 {companies.map((c) => (
                   <li key={c.id} className="px-3 py-2.5 flex items-start gap-3 text-sm">
-                    <Checkbox className="mt-0.5" aria-label={`Include ${c.company}`} disabled={!canTick(c)} checked={canTick(c) && !left.has(c.id)} onCheckedChange={(on) => tick(c.id, !!on)} />
+                    <Checkbox className={c.sharesName ? "mt-2" : "mt-0.5"} aria-label={`Include ${c.company}`} disabled={!canTick(c)} checked={canTick(c) && !left.has(c.id)} onCheckedChange={(on) => tick(c.id, !!on)} />
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                        <span className="font-medium break-words">{c.company}</span>
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                          <span className="font-medium break-words min-w-0">{c.company}</span>
+                          {c.sharesName && (
+                            <Select value={place.isPending && place.variables?.newsId === c.id ? place.variables.state : c.state ?? ""} disabled={!!looking || place.isPending} onValueChange={(state) => { if (state && state !== c.state) place.mutate({ newsId: c.id, state }); }}>
+                              <SelectTrigger size="sm" className="w-auto max-w-full text-xs" aria-label={`State ${c.company} is in`}><SelectValue placeholder="Which state?" /></SelectTrigger>
+                              <SelectContent>{US_STATES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                            </Select>
+                          )}
+                        </div>
                         <span className={`text-xs ${NEWS_TONE[c.status] ?? "text-muted-foreground"}`}>{NEWS_COMPANY_STATUS[c.status]}</span>
                       </div>
                       <a href={c.url} target="_blank" rel="noopener noreferrer" className="block underline underline-offset-2 break-words">{c.headline}<span className="sr-only"> (opens in a new tab)</span></a>
@@ -341,11 +353,13 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
                   </li>
                 ))}
               </ul>
-              {companies.some(canTick) && <p className="text-xs text-muted-foreground">Untick any that isn't the organization you mean: some share a name.</p>}
+              {companies.some((c) => c.sharesName)
+                ? <p className="text-xs text-muted-foreground">Many places share a name, so check the state: it's read from the headline and who published it, and people are matched and looked for there.{unplaced > 0 ? ` ${unplaced.toLocaleString()} ${unplaced === 1 ? "has" : "have"} no clear state. Choose ${unplaced === 1 ? "it" : "each one"} to include ${unplaced === 1 ? "it" : "them"}.` : ""}</p>
+                : companies.some(canTick) && <p className="text-xs text-muted-foreground">Untick any that isn't the organization you mean: some share a name.</p>}
               {(missing.length > 0 || looking) && (d.lookup || looking ? (
                 <div className="flex flex-wrap items-center gap-3">
-                  <Button variant="outline" size="sm" disabled={!!looking || !d.lookup} onClick={() => confirmAction({
-                    title: `Find people at ${missing.length === 1 ? missing[0]!.company : `${missing.length.toLocaleString()} companies`}?`,
+                  <Button variant="outline" size="sm" disabled={!!looking || place.isPending || !d.lookup} onClick={() => confirmAction({
+                    title: `Find people at ${missing.length === 1 ? [missing[0]!.company, missing[0]!.state].filter(Boolean).join(", ") : `${missing.length.toLocaleString()} companies`}?`,
                     description: `Velocity looks for up to ${NEWS_PEOPLE_PER_COMPANY} people in this audience's roles at each, and saves them in People. Each company is searched once.`,
                     count: { n: missing.length, one: "company", many: "companies" },
                     cost: most > 0 ? { kind: "paidLookup", vendor: d.lookup!.source, count: missing.length, unit: "credit", perItem: d.lookup!.mostPerCompany, note: d.lookup!.left != null ? `${d.lookup!.left.toLocaleString()} are left now.` : undefined } : { kind: "free" },
@@ -370,7 +384,7 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
         <Textarea id="pb-news-offer" rows={3} value={offer} maxLength={1000} onChange={(e) => setOffer(e.target.value)} />
         <p className="text-xs text-muted-foreground">A sentence or two in your own words. The emails open with the news, then lead to this.</p>
       </div>
-      <PlaybookFooter onClose={onClose} busy={start.isPending} disabled={!!looking || people === 0 || name.trim().length < 2} label="Create draft campaign"
+      <PlaybookFooter onClose={onClose} busy={start.isPending} disabled={!!looking || place.isPending || people === 0 || name.trim().length < 2} label="Create draft campaign"
         note={`Nothing is sent. You review each email and start the campaign yourself; it sends at most ${NEW_AUDIENCE_PER_DAY} a day, only to valid addresses.`}
         onStart={() => confirmAction({
           title: `Write to ${peopleN(people)} about their news?`,

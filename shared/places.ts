@@ -17,6 +17,8 @@ const US: Record<string, string> = {
   sc: "South Carolina", sd: "South Dakota", tn: "Tennessee", tx: "Texas", ut: "Utah", vt: "Vermont", va: "Virginia", wa: "Washington",
   wv: "West Virginia", wi: "Wisconsin", wy: "Wyoming", dc: "District of Columbia",
 };
+/** Every state's name, in order, with the District of Columbia. */
+export const US_STATES: readonly string[] = Object.values(US).sort();
 const CANADA: Record<string, string> = {
   on: "Ontario", qc: "Quebec", bc: "British Columbia", ab: "Alberta", mb: "Manitoba", sk: "Saskatchewan", ns: "Nova Scotia",
   nb: "New Brunswick", nl: "Newfoundland and Labrador", pe: "Prince Edward Island",
