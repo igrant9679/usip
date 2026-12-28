@@ -43,7 +43,7 @@ import { parseLlmJson } from "../routers/are/llmJson";
 import { existingBusinessKind, loadExistingBusiness } from "./are/existingBusiness";
 import { existingClaim, queueIdentityIndexFor } from "./are/queueIdentity";
 import { identityShapeOfPerson } from "./are/pushPeople";
-import { namesSeveral, onlyStates, orgName, sharesItsName, stateAfterName, stateMatch, stateOfAddress, usState } from "./company/sharedNames";
+import { isCountysOwnAddress, namesSeveral, onlyStates, orgName, sharesItsName, stateAfterName, stateMatch, stateOfAddress, usState } from "./company/sharedNames";
 import { accountSaysDoNotContact } from "./doNotContactCompanies";
 import { screenForSequence, suppressedAmong, type SequenceCandidate } from "./playbooks";
 import { eligibleFor } from "./prospectSources/registry";
@@ -517,7 +517,7 @@ export async function newsCompaniesFor(
     const run = f.searchRunId ?? 0;
     const status: NewsCompanyStatus = people.length ? "ready" : held.length ? "people_held"
       : searches.running.has(run) ? "searching"
-      : (searches.found.get(run) ?? []).some((r) => fitsHere(r.normalized, org, roles)) ? "found_unsaved"
+      : (searches.found.get(run) ?? []).some((r) => fitsHere(r.normalized, org, roles, r.wasCharged)) ? "found_unsaved"
       : f.searchedAt ? "nobody_found" : "needs_people";
     return { ...story, status, people, heldBack: countHeld([...held, ...Array<HeldReason>(unsure).fill("state_unknown")]) };
   });
@@ -527,10 +527,10 @@ export async function newsCompaniesFor(
 /** What these people searches left: who each brought into People, whom it found that nobody saved, and which are still going. */
 async function leftBySearches(db: Db, workspaceId: number, runIds: number[]) {
   const boughtIn = new Map<number, number>();
-  const found = new Map<number, Array<{ normalized: unknown }>>();
+  const found = new Map<number, Array<{ normalized: unknown; wasCharged: boolean }>>();
   if (runIds.length === 0) return { boughtIn, found, running: new Set<number>() };
   const [rows, going] = await Promise.all([
-    db.select({ runId: prospectSearchResults.runId, personId: prospectSearchResults.promotedProspectId, isNetNew: prospectSearchResults.isNetNew, normalized: prospectSearchResults.normalized }).from(prospectSearchResults)
+    db.select({ runId: prospectSearchResults.runId, personId: prospectSearchResults.promotedProspectId, isNetNew: prospectSearchResults.isNetNew, wasCharged: prospectSearchResults.wasCharged, normalized: prospectSearchResults.normalized }).from(prospectSearchResults)
       .where(and(eq(prospectSearchResults.workspaceId, workspaceId), inArray(prospectSearchResults.runId, runIds))),
     db.select({ id: prospectSearchRuns.id }).from(prospectSearchRuns)
       .where(and(eq(prospectSearchRuns.workspaceId, workspaceId), inArray(prospectSearchRuns.id, runIds), inArray(prospectSearchRuns.status, ["queued", "running"]))),
@@ -542,11 +542,19 @@ async function leftBySearches(db: Db, workspaceId: number, runIds: number[]) {
   return { boughtIn, found, running: new Set(going.map((r) => r.id)) };
 }
 
-/** Does this record, as a source gives it, name someone in one of the roles at this very company, and not in another state? */
-function fitsHere(record: unknown, org: Org, roles: ReturnType<typeof titleWordings>): boolean {
+/**
+ * Does this record, as a source gives it, name someone in one of the roles at
+ * this very company, and not in another state?
+ *
+ * Its company is checked by name before anyone is bought. The full record that
+ * comes back can name another one all the same: a County Administrator whose
+ * verified address is the county's was "at" a nursing home there (seen
+ * 2026-12-28). So once `bought`, the county's own address is enough.
+ */
+function fitsHere(record: unknown, org: Org, roles: ReturnType<typeof titleWordings>, bought: boolean): boolean {
   const rec = record as ProspectRecord | null;
   return !!rec?.firstName?.trim() && !!rec.lastName?.trim() && !rec.rawSourcePayload?.noAddressFound
-    && orgName(rec.companyName).key === org.key && titleMatchLength(rec.jobTitle ?? "", roles) > 0
+    && (orgName(rec.companyName).key === org.key || (bought && isCountysOwnAddress(rec.email, org.key))) && titleMatchLength(rec.jobTitle ?? "", roles) > 0
     && (!org.state || stateMatch(org.state, org.key, { names: [rec.companyName], addresses: [rec.companyDomain, rec.email], home: rec.stateProvince }) !== "other");
 }
 
@@ -667,10 +675,15 @@ export async function findPeopleAt(
     return { company: row.company, saved: 0, unitsSpent: searchUnits, note: `${row.company}: ${error ?? "the search could not be read back"}` };
   }
   const fitOf = (r: { normalized: unknown }) => titleMatchLength((r.normalized as ProspectRecord).jobTitle ?? "", roles);
-  const right = view.results.filter((r) => r.isNetNew && !r.promotedProspectId && fitsHere(r.normalized, org, roles))
-    .sort((a, b) => fitOf(b) - fitOf(a) || a.id - b.id).slice(0, NEWS_PEOPLE_PER_COMPANY);
+  // Someone already paid for goes first, and costs nothing now.
+  const right = view.results.filter((r) => r.isNetNew && !r.promotedProspectId && fitsHere(r.normalized, org, roles, r.wasCharged))
+    .sort((a, b) => Number(b.wasCharged) - Number(a.wasCharged) || fitOf(b) - fitOf(a) || a.id - b.id).slice(0, NEWS_PEOPLE_PER_COMPANY);
   if (right.length === 0) return { company: row.company, saved: 0, unitsSpent: searchUnits, note: null };
-  const saved = await promoteResults(workspaceId, userId, runId, right.map((r) => r.id), (rec) => fitsHere(rec, org, roles));
+  const saved = await promoteResults(workspaceId, userId, runId, right.map((r) => r.id), (rec) => {
+    if (!fitsHere(rec, org, roles, true)) return null;
+    // Saved under the company they are at, or they would not be found there again.
+    return orgName(rec.companyName).key === org.key ? rec : { ...rec, companyName: [row.company.replace(/\s*[,(].*$/, ""), org.state].filter(Boolean).join(", ") };
+  });
   const notes = [...saved.errors, ...(saved.refused ? [`${saved.refused === 1 ? "someone" : `${saved.refused} people`} looked up there turned out to have another employer or role, so they weren't saved`] : [])];
   return { company: row.company, saved: saved.promoted, unitsSpent: searchUnits + saved.unitsSpent, note: notes.length ? `${row.company}: ${notes.join("; ")}` : null };
 }

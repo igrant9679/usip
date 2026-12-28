@@ -76,7 +76,7 @@ import { HELD_REASONS, PLAYBOOKS } from "@shared/playbooks";
 import { PROSPECT_DATABASE_SLUGS } from "@shared/prospectSources";
 import { costText } from "@shared/spendPreview";
 import { NEWS_ROWS_PER_COMPANY, NEWS_UNITS_PER_PERSON, checkedFinds, newsHookFor, parseNewsFeed } from "./services/companyNews";
-import { namesSeveral, onlyStates, orgName, sharesItsName, stateAfterName, stateMatch, stateOfAddress, usState } from "./services/company/sharedNames";
+import { isCountysOwnAddress, namesSeveral, onlyStates, orgName, sharesItsName, stateAfterName, stateMatch, stateOfAddress, usState } from "./services/company/sharedNames";
 import { DO_NOT_CONTACT_FLAG } from "./services/doNotContactCompanies";
 import { getSource } from "./services/prospectSources/registry";
 import { titleMatchLength, titleWordings } from "./services/research/context";
@@ -311,6 +311,16 @@ describe("a name other places share", () => {
     // Its own name happens to end in a code.
     expect(stateOfAddress("pinopa.gov", "pinopa county")).toBeNull();
     expect(stateOfAddress("ci.pine.nc.us", "city of pine")).toBe("North Carolina");
+  });
+  it("knows a county's own address when the address spells the county out", () => {
+    const own = (a: string | null) => isCountysOwnAddress(a, "king oak county");
+    expect(["ana@kingoakcounty.org", "kingoakcountyva.gov", "https://www.kingoak-county.com/x", "kingoakcountygov.com", "kingoakcountygovernment.org", "countyofkingoak.us", "co.king-oak.va.us", "kingoakco.gov", "kingoakcova.gov"].map(own)).toEqual(Array(9).fill(true));
+    // A company, a town, a school, an office of its own, another county, initials, a code that is no state.
+    expect(["kingoakco.com", "kingoak.gov", "kingoak.org", "kingoakschools.org", "kingoakcountyschools.org", "sheriff.kingoakcounty.org", "kingoakcounty.example.com", "oakcounty.org", "newkingoakcounty.org", "ko.va.us", "kocva.gov", "kingoakcountyzz.gov", "co.king-oak.zz.us", "gmail.com", "", null].map(own)).toEqual(Array(16).fill(false));
+    // Only a county: anybody can have the name of a city or a bank.
+    expect(isCountysOwnAddress("birchcounty.org", "birch credit union")).toBe(false);
+    expect(isCountysOwnAddress("birchcounty.org", "birch")).toBe(false);
+    expect(isCountysOwnAddress("cityofpine.gov", "city of pine")).toBe(false);
   });
   it("reads the state printed after a name, and not a word that only looks like one", () => {
     const after = (t: string) => stateAfterName(t, "Pine County");
@@ -1073,16 +1083,39 @@ describe("Find people", () => {
     h.view = finished([row({ companyName: "Pine County", stateProvince: null }), row({ companyName: "Pine County", stateProvince: null, jobTitle: "IT Director" })]);
     h.promote = { promoted: 0, acquired: 2, unitsSpent: 2, failed: 0, refused: 2, discoveryRunId: null, errors: [] };
     expect(await look(f.id)).toEqual({ company: "Pine County", saved: 0, unitsSpent: 5, note: "Pine County: 2 people looked up there turned out to have another employer or role, so they weren't saved" });
-    const keep = h.promoted[0][4] as (rec: unknown) => boolean;
+    const keep = h.promoted[0][4] as (rec: unknown) => any;
     const full = (over: Record<string, unknown> = {}) => row({ companyName: "Pine County Government", stateProvince: null, email: "ana@pinecountyva.gov", ...over }).normalized;
-    expect(keep(full())).toBe(true);
-    expect(keep(full({ companyName: "Pine County Transit" }))).toBe(false);
-    expect(keep(full({ jobTitle: "Bus Driver" }))).toBe(false);
-    expect(keep(full({ email: "ana@pinecountyoh.gov" }))).toBe(false);
+    const right = full();
+    expect(keep(right)).toBe(right);
+    expect(keep(full({ companyName: "Pine County Transit", email: "ana@pinetransit.org" }))).toBeNull();
+    expect(keep(full({ jobTitle: "Bus Driver" }))).toBeNull();
+    expect(keep(full({ email: "ana@pinecountyoh.gov" }))).toBeNull();
+    // Another employer's name on somebody the county's own address belongs to: they are at the county, and saved there.
+    const misnamed = full({ companyName: "Pine Health And Rehabilitation", email: "ana@pinecounty.org" });
+    expect(keep(misnamed)).toEqual({ ...misnamed, companyName: "Pine County, Virginia" });
+    expect(orgName(keep(misnamed).companyName)).toEqual({ key: "pine county", state: "Virginia" });
+    // Not in another role, not at the other Pine County, and not on an address that isn't the county's.
+    for (const over of [{ jobTitle: "Nurse" }, { email: "ana@pinecountyoh.gov" }, { email: "ana@pinehealth.org" }, { email: null }]) expect(keep(full({ companyName: "Pine Health And Rehabilitation", email: "ana@pinecounty.org", ...over })), JSON.stringify(over)).toBeNull();
     h.promote = { ...h.promote, refused: 1 };
     const g = find("Oak County", { state: "Virginia" });
     h.view = finished([row({ companyName: "Oak County", stateProvince: null })]);
     expect((await look(g.id)).note).toBe("Oak County: someone looked up there turned out to have another employer or role, so they weren't saved");
+  });
+
+  it("somebody paid for and turned away is offered again and goes first, but only a bought record is taken by its address", async () => {
+    covers("Virginia");
+    const f = find("Pine County", { state: "Virginia", searchedAt: ago(1), searchRunId: 901 });
+    const rec = (over: object) => row({ companyName: "Pine Health And Rehabilitation", stateProvince: null, email: "ana@pinecounty.org", ...over }).normalized;
+    const staged = (over: object, wasCharged: boolean) => ({ id: id(), workspaceId: WS, runId: 901, isNetNew: true, promotedProspectId: null, wasCharged, normalized: rec(over) });
+    const unpaid = staged({}, false), paid = staged({ jobTitle: "CEO" }, true), named = staged({ companyName: "County of Pine", email: null }, false), other = staged({ companyName: "County of Pine", email: null, jobTitle: "IT Director" }, false);
+    rows("prospect_search_results").push(unpaid);
+    expect(await status()).toEqual({ "Pine County": "nobody_found" });
+    rows("prospect_search_results").push(paid);
+    expect(await status()).toEqual({ "Pine County": "found_unsaved" });
+    h.view = finished([unpaid, named, other, paid]);
+    await look(f.id);
+    expect(h.runs).toHaveLength(0);
+    expect(h.promoted[0][3]).toEqual([paid.id, named.id]);
   });
 
   it("a source that refused taught nothing: the company can be tried again, and the reason is given", async () => {

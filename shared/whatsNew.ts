@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "in-the-news-own-address", at: "2026-12-28T23:05:00Z",
+    title: "Find people no longer turns away the right person",
+    body: "In the news checks each person's full record before saving them. Sometimes that record gives the wrong employer for somebody whose verified email address is the county's own. They're now saved under the county. Anyone turned away for that reason earlier is offered again, and saving them costs nothing more.",
+    href: "/playbooks",
+  },
+  {
     id: "in-the-news-both-wordings", at: "2026-12-28T22:12:00Z",
     title: "Find people looks for a title written either way",
     body: "In the news now asks for every role your audience lists, in both word orders, so a Finance Director is also found as Director of Finance. A county is looked up as both Pine County and County of Pine, and its schools, sheriff's office and libraries are left out of the search. Tick a company where nobody was found to look there again.",

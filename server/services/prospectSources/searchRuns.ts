@@ -253,10 +253,13 @@ export async function estimatePromotion(workspaceId: number, runId: number, resu
  * Find Prospects consolidation, writing field provenance per source.
  *
  * `keep` judges each full record before it is saved: a lookup can name another
- * employer or job than the search row did (2026-12-28). One it turns down stays
- * on its staged row, paid for and never bought again, and is counted in `refused`.
+ * employer or job than the search row did (2026-12-28). It answers the record to
+ * save, or null. One it turns down stays on its staged row, paid for and never
+ * bought again, and is counted in `refused`.
  */
-export async function promoteResults(workspaceId: number, userId: number | null, runId: number, resultIds: number[], keep?: (rec: ProspectRecord) => boolean) {
+export type KeepRecord = (rec: ProspectRecord) => ProspectRecord | null;
+
+export async function promoteResults(workspaceId: number, userId: number | null, runId: number, resultIds: number[], keep?: KeepRecord) {
   const db = await getDb();
   if (!db) throw new Error("DB unavailable");
   const wanted = resultIds.length ? resultIds : [-1];
@@ -296,7 +299,7 @@ async function promoteClaimedResults(
   runId: number,
   wanted: number[],
   claim: string,
-  keep?: (rec: ProspectRecord) => boolean,
+  keep?: KeepRecord,
 ) {
   const all = await db.select().from(prospectSearchResults)
     .where(and(eq(prospectSearchResults.workspaceId, workspaceId), eq(prospectSearchResults.runId, runId), inArray(prospectSearchResults.id, wanted)));
@@ -339,7 +342,7 @@ async function promoteHeldResults(
   holds: Map<string, AllowanceHold>,
   createdBySource: Map<string, PersonIdentity[]>,
   billedBySource: Map<string, number>,
-  keep?: (rec: ProspectRecord) => boolean,
+  keep?: KeepRecord,
 ) {
   let acquired = 0, unitsSpent = 0, failed = 0, refused = 0;
   const finalRecords = new Map<number, ProspectRecord>();
@@ -413,7 +416,10 @@ async function promoteHeldResults(
     }
   }
 
-  for (const [id, rec] of Array.from(finalRecords.entries())) if (keep && !keep(rec)) { finalRecords.delete(id); refused += 1; }
+  for (const [id, rec] of Array.from(finalRecords.entries())) {
+    const kept = keep ? keep(rec) : rec;
+    if (kept) finalRecords.set(id, kept); else { finalRecords.delete(id); refused += 1; }
+  }
   const ids = Array.from(finalRecords.keys());
   if (ids.length === 0) return { promoted: 0, acquired, unitsSpent, failed, refused, discoveryRunId: null as number | null, errors };
 
