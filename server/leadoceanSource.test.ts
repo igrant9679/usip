@@ -36,7 +36,7 @@ import { credentialView, loadCredentials } from "./services/prospectSources/cred
 import { runWaterfall } from "./services/prospectSources/executor";
 import { Deduper } from "./services/prospectSources/dedupe";
 import { eligibleFor, getSource } from "./services/prospectSources/registry";
-import { estimatePromotion, executeRun, promoteResults, runSourceMaintenance } from "./services/prospectSources/searchRuns";
+import { estimatePromotion, executeRun, promoteResults, runSourceMaintenance, type KeepRecord } from "./services/prospectSources/searchRuns";
 import { parseTargetPlaces } from "./services/placeFit";
 import { setVendorCallLogger } from "./services/prospectSources/vendorHttp";
 import { invalidatePoolCache } from "./services/prospectPool";
@@ -1680,12 +1680,14 @@ describe("promoting a staged LeadOcean row", () => {
     await executeRun(LSI, 11, { only: ["leadocean"] });
     const ids = rows("prospect_search_results").map((r) => r.id);
     const seen: Array<string | null> = [];
-    const keep = (rec: { email: string | null }) => { seen.push(rec.email); return rec.email !== "p1@henrico.gov"; };
+    const keep: KeepRecord = (rec) => { seen.push(rec.email); return rec.email !== "p1@henrico.gov" ? { ...rec, companyName: "Pine County, Virginia" } : null; };
     const r = await promoteResults(LSI, ADMIN, 11, ids, keep);
     // Judged on the record that was bought, not on the masked row.
     expect(seen).toEqual(["p1@henrico.gov", "p2@henrico.gov"]);
     expect(r).toEqual(expect.objectContaining({ acquired: 2, unitsSpent: 2, failed: 0, refused: 1 }));
     expect(rows("raw_finds").map((f) => f.rawJson.searchResultId)).toEqual([ids[1]]);
+    // Saved as the judge gave it back.
+    expect(JSON.stringify(rows("raw_finds")[0])).toContain("Pine County, Virginia");
     expect(rows("prospect_search_results")[0]).toEqual(expect.objectContaining({ wasCharged: true }));
     expect(rows("prospect_search_results")[0].promotedProspectId ?? null).toBeNull();
 

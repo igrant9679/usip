@@ -118,6 +118,27 @@ export function stateAfterName(text: string, name: string): string | null {
   return null;
 }
 
+/** The host of a web or email address. */
+const hostOf = (address: string | null | undefined): string =>
+  String(address ?? "").toLowerCase().trim().replace(/^[a-z]+:\/\//, "").replace(/^.*@/, "").replace(/[/?#:].*$/, "");
+
+/**
+ * Is this address the county government's own: "pinecounty.org",
+ * "pinecountync.gov", "countyofpine.us", "co.pine.va.us"? Only what spells the
+ * county out. "pineco.com" may be anybody, so "co" counts on a public address.
+ */
+export function isCountysOwnAddress(address: string | null | undefined, key: string): boolean {
+  const name = /^(.+) county$/.exec(key)?.[1]?.replace(/ /g, "");
+  if (!name) return false;
+  const parts = hostOf(address).replace(/^www\./, "").split(".");
+  if (parts.length === 4) return parts[0] === "co" && parts[1]!.replace(/-/g, "") === name && !!usState(parts[2]) && parts[3] === "us";
+  if (parts.length !== 2) return false;
+  const label = parts[0]!.replace(/-/g, "");
+  if (label === `countyof${name}`) return true;
+  const after = label.startsWith(name) ? /^(county|co)(gov|government|[a-z]{2})?$/.exec(label.slice(name.length)) : null;
+  return !!after && (after[1] === "county" || /^(?:gov|us)$/.test(parts[1]!)) && (!after[2] || after[2].length > 2 || !!usState(after[2]));
+}
+
 /**
  * The state in a web address, for the organization with this key: a public
  * body's "….va.us", "….ca.gov" or "….maryland.gov", or its own name with the
@@ -126,7 +147,7 @@ export function stateAfterName(text: string, name: string): string | null {
  * "pineco.gov" may be short for Pine County, so it doesn't say Colorado.
  */
 export function stateOfAddress(address: string | null | undefined, key: string): string | null {
-  const host = String(address ?? "").toLowerCase().trim().replace(/^[a-z]+:\/\//, "").replace(/^.*@/, "").replace(/[/?#:].*$/, "");
+  const host = hostOf(address);
   const body = /\.([a-z]{2})\.(?:us|gov)$/.exec(host)?.[1] ?? /(?:^|\.)([a-z]{4,})\.gov$/.exec(host)?.[1];
   const stated = body ? usState(body) : null;
   if (stated) return stated;
