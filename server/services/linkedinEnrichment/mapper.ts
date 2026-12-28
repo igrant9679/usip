@@ -12,6 +12,7 @@
  */
 import { extractLinkedInIdentifier } from "../linkedinLookup";
 import { stripNameCredentials } from "../enrichment/personName";
+import { isProfileLabel } from "./profileLabels";
 import type { UnipileUserProfile } from "../../lib/unipile";
 
 /** Normalized internal LinkedIn profile shape persisted by the enrichment service. */
@@ -136,7 +137,7 @@ export function mapSearchHitToProfile(hit: {
     // owner rule forbids. Null emits no title candidate, leaving whatever the
     // prospect already has; a later full profile fetch supplies the real one.
     currentTitle: null,
-    currentCompanyName: str(hit.company),
+    currentCompanyName: companyName(hit.company),
     currentCompanyLinkedinUrl: null,
     currentCompanyDomain: null,
     currentCompanyStartDate: null,
@@ -148,12 +149,18 @@ export function mapSearchHitToProfile(hit: {
   };
 }
 
+/** A company's name, or null when the value is one of LinkedIn's own labels ("Full-time"). */
+const companyName = (v: unknown): string | null => {
+  const name = str(v);
+  return isProfileLabel(name) ? null : name;
+};
+
 /** Pull a company name/url/domain off the polymorphic current_company field. */
 function currentCompany(p: UnipileUserProfile): { name: string | null; url: string | null; domain: string | null } {
   const c = p.current_company;
-  if (typeof c === "string") return { name: str(c), url: null, domain: null };
+  if (typeof c === "string") return { name: companyName(c), url: null, domain: null };
   if (c && typeof c === "object") {
-    return { name: str(c.name), url: str(c.linkedin_url), domain: str(c.domain) };
+    return { name: companyName(c.name), url: str(c.linkedin_url), domain: str(c.domain) };
   }
   return { name: null, url: null, domain: null };
 }
@@ -214,10 +221,15 @@ export function mapUnipileProfileToVelocitySchema(
   const company = currentCompany(p);
 
   const experience = (p.work_experience ?? []).map((e) => {
-    const name = str(e.company) ?? str(e.company_name);
+    const listed = str(e.company) ?? str(e.company_name);
+    const line = str(e.title) ?? str(e.position);
+    // A group of jobs at one company: its name is on the title line, and which
+    // job they hold now is not given (see profileLabels.ts).
+    const grouped = isProfileLabel(listed);
+    const name = grouped ? line : listed;
     return {
       company: name,
-      title: str(e.title) ?? str(e.position),
+      title: grouped ? null : line,
       location: str(e.location),
       start: toDateOnly(e.start),
       end: toDateOnly(e.end),

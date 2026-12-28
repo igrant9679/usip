@@ -23,6 +23,7 @@ import { getDb } from "../../db";
 import { activities, contacts, leads, prospects, prospectLinkedinFieldChanges, tasks, workspaceSettings } from "../../../drizzle/schema";
 import { recordOwnerOrNotifyUser } from "../../_core/activeMembers";
 import type { DetectedChange } from "./snapshot";
+import { isProfileLabel } from "./profileLabels";
 import { startOfWorkspaceDay } from "../workspaceTimezone";
 
 /** All job-change tasks share this title prefix — used as the dedupe key. */
@@ -44,7 +45,7 @@ const NOT_AN_EMPLOYER = new Set([
 
 function isNotAnEmployer(value: string): boolean {
   const v = value.trim().toLowerCase().replace(/[.,]+$/, "");
-  return NOT_AN_EMPLOYER.has(v);
+  return NOT_AN_EMPLOYER.has(v) || isProfileLabel(v);
 }
 
 /**
@@ -62,6 +63,8 @@ export function reengageBlocker(
   const oldCompany = oldValue?.trim() ?? "";
   const newCompany = newValue?.trim() ?? "";
   if (!oldCompany || !newCompany) return "incomplete_company_change";
+  // "Full-time" is LinkedIn's label, not a company they left (profileLabels.ts).
+  if (isProfileLabel(oldCompany)) return "incomplete_company_change";
   if (isNotAnEmployer(newCompany)) return "new_company_not_an_employer";
   return null;
 }
