@@ -102,6 +102,7 @@ export function givesMoneyAway(headline: string, company: string): boolean {
 export const NEWS_COMPANY_STATUS = {
   ready: "Ready",
   needs_state: "Choose its state first",
+  outside: "Outside this audience's states",
   needs_people: "Nobody here in this role yet",
   nobody_found: "Looked, and found nobody in this role",
   people_held: "The people here can't be added",
@@ -110,6 +111,12 @@ export const NEWS_COMPANY_STATUS = {
   do_not_contact: "Marked do not contact now",
 } as const;
 export type NewsCompanyStatus = keyof typeof NEWS_COMPANY_STATUS;
+
+/** The states an audience keeps to, in a sentence: named when they are few. */
+export function statesInWords(states: readonly string[]): string {
+  if (states.length > 4) return `this audience's ${states.length} states`;
+  return states.length < 2 ? states.join("") : `${states.slice(0, -1).join(", ")} and ${states[states.length - 1]}`;
+}
 
 /** Statuses a search for people can change. */
 export const canLookForPeople = (s: NewsCompanyStatus): boolean => s === "needs_people";

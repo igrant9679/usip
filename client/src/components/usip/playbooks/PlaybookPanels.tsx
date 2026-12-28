@@ -20,7 +20,7 @@ import { confirmPaidLookup, useSourceBudgets } from "@/components/usip/SpendPrev
 import { useBulkJob } from "@/components/usip/people/SelectionToolbar";
 import {
   NEWS_COMPANY_STATUS, NEWS_KINDS, NEWS_KIND_INFO, NEWS_LOOKUP_COMPANIES, NEWS_PEOPLE_PER_COMPANY, NEWS_TOPICS_MAX, NEWS_WITHIN_DAYS,
-  canLookForPeople, suggestedTopics, type NewsCompanyStatus, type NewsKind,
+  canLookForPeople, statesInWords, suggestedTopics, type NewsCompanyStatus, type NewsKind,
 } from "@shared/companyNews";
 import { US_STATES } from "@shared/places";
 import { HELD_REASONS, MOVED_WITHIN_DAYS, NEW_AUDIENCE_PEOPLE, NEW_AUDIENCE_PER_DAY, OPEN_COUNTS, TASKS_PER_DAY, TASK_COUNTS, type PlaybookKey } from "@shared/playbooks";
@@ -227,6 +227,7 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
   const [left, setLeft] = useState<Set<number>>(new Set()); // companies unticked
   const [name, setName] = useState("");
   const [offer, setOffer] = useState("");
+  const [showOutside, setShowOutside] = useState(false);
   const [looking, setLooking] = useState<{ done: number; of: number } | null>(null);
   const stop = useRef(false);
   useEffect(() => () => { stop.current = true; }, []);
@@ -243,19 +244,28 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
       void refresh();
       const read = `Read ${r.headlines.toLocaleString()} ${r.headlines === 1 ? "headline" : "headlines"}`;
       if (r.unread.length) toast.warning(`${read}. News of this kind couldn't be read just now: ${r.unread.map((k) => NEWS_KIND_INFO[k].label.toLowerCase()).join(", ")}.`);
-      if (r.added) toast.success(`${read} and found ${r.added.toLocaleString()} new ${r.added === 1 ? "company" : "companies"}.`);
+      if (r.added) toast.success(`${read} and found ${r.added.toLocaleString()} new ${r.added === 1 ? "company" : "companies"}.${r.outside ? ` ${r.outside.toLocaleString()} more ${r.outside === 1 ? "is" : "are"} outside this audience's states, so left out.` : ""}`);
+      else if (r.outside) toast.info(`${read}. ${r.outside === 1 ? "The one new company found is" : `All ${r.outside.toLocaleString()} new companies found are`} outside this audience's states, so left out.`);
       else toast.info(r.found ? `${read}. Every company found is on the list already, or was written to about its news.` : `${read}, and none was about a company in this audience. Try other words, or a longer period.`);
     },
   });
   const find = trpc.playbooks.findNewsPeople.useMutation({ onError: (e) => toast.error(e.message) });
-  const place = trpc.playbooks.setNewsState.useMutation({ onError: (e) => toast.error(e.message), onSettled: () => refresh() });
+  const place = trpc.playbooks.setNewsState.useMutation({
+    onError: (e) => toast.error(e.message),
+    // It leaves the list as it is chosen, so say where it went.
+    onSuccess: (_r, { newsId, state }) => { if (states && !states.includes(state)) toast.info(`${found.find((c) => c.id === newsId)?.company ?? "It"} is in ${state}, outside this audience's states, so it's left out now.`); },
+    onSettled: () => refresh(),
+  });
   const start = trpc.playbooks.startNews.useMutation({
     onError: (e) => { toast.error(e.message); void refresh(); },
     onSuccess: (r) => { void invalidateCampaignReads(utils); onStarted({ message: `Draft campaign "${r.name}" made with ${peopleN(r.people)} in it. Their emails are being written now, one person at a time.`, href: `/are/campaigns/${r.campaignId}`, linkLabel: "Review the campaign" }); },
   });
 
   const d = finds.data;
-  const companies = d?.companies ?? [];
+  const states = d?.states ?? null;
+  const found = d?.companies ?? [];
+  const companies = found.filter((c) => c.status !== "outside");
+  const outside = found.filter((c) => c.status === "outside");
   const chosen = companies.filter((c) => !left.has(c.id));
   const ready = chosen.filter((c) => c.status === "ready");
   const people = new Set(ready.flatMap((c) => c.people.map((p) => p.id))).size;
@@ -291,10 +301,34 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
     if (notes.length) toast.warning(notes.slice(0, 3).join(" · "));
   };
 
+  const line = (c: (typeof found)[number]) => (
+    <li key={c.id} className="px-3 py-2.5 flex items-start gap-3 text-sm">
+      <Checkbox className={c.sharesName ? "mt-2" : "mt-0.5"} aria-label={`Include ${c.company}`} disabled={!canTick(c)} checked={canTick(c) && !left.has(c.id)} onCheckedChange={(on) => tick(c.id, !!on)} />
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+            <span className="font-medium break-words min-w-0">{c.company}</span>
+            {c.sharesName && (
+              <Select value={place.isPending && place.variables?.newsId === c.id ? place.variables.state : c.state ?? ""} disabled={!!looking || place.isPending} onValueChange={(state) => { if (state && state !== c.state) place.mutate({ newsId: c.id, state }); }}>
+                <SelectTrigger size="sm" className="w-auto max-w-full text-xs" aria-label={`State ${c.company} is in`}><SelectValue placeholder="Which state?" /></SelectTrigger>
+                <SelectContent>{US_STATES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+              </Select>
+            )}
+          </div>
+          <span className={`text-xs ${NEWS_TONE[c.status] ?? "text-muted-foreground"}`}>{NEWS_COMPANY_STATUS[c.status]}</span>
+        </div>
+        <a href={c.url} target="_blank" rel="noopener noreferrer" className="block underline underline-offset-2 break-words">{c.headline}<span className="sr-only"> (opens in a new tab)</span></a>
+        <div className="text-xs text-muted-foreground">{[NEWS_KIND_INFO[c.kind].label, c.publisher, fmtDate(c.publishedAt)].filter(Boolean).join(", ")}</div>
+        {c.people.map((p) => <div key={p.id} className="text-xs">{[p.name, p.title, p.place].filter(Boolean).join(", ")} <span className="text-muted-foreground">({ADDRESS_NOTE[p.address]})</span></div>)}
+        {c.heldBack.map((h) => <div key={h.reason} className="text-xs text-muted-foreground">{h.count.toLocaleString()} left out: {HELD_REASONS[h.reason].charAt(0).toLowerCase() + HELD_REASONS[h.reason].slice(1)}</div>)}
+      </div>
+    </li>
+  );
+
   const most = d?.lookup ? d.lookup.mostPerCompany * missing.length : 0;
   return (
     <>
-      <AudienceChoice choice={choice} onPick={(label) => { setTopics(null); setLeft(new Set()); setName(`${label}: in the news`.slice(0, 200)); }} />
+      <AudienceChoice choice={choice} onPick={(label) => { setTopics(null); setLeft(new Set()); setShowOutside(false); setName(`${label}: in the news`.slice(0, 200)); }} />
       {picked && noTitles && <p className="text-sm text-destructive">No job titles yet. Add them to this audience first, so the campaign knows who to look for.</p>}
       {picked && (
         <>
@@ -325,33 +359,11 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
             <span className="text-xs text-muted-foreground">Makes 1 AI call and uses no credits.</span>
           </div>
           <PreviewBox loading={finds.isLoading && kinds.length > 0} error={finds.error?.message} onRetry={() => finds.refetch()}>
-            {d && companies.length === 0 && <p className="text-sm text-muted-foreground">No companies found yet for this audience and period. Search the news to look for some.</p>}
+            {d && companies.length === 0 && <p className="text-sm text-muted-foreground">No companies found yet for this audience and period. Search the news to look for some{outside.length > 0 ? ", or try a longer period" : ""}.</p>}
             {d && companies.length > 0 && <>
               <p className="text-sm"><strong>{companies.length.toLocaleString()}</strong> {companies.length === 1 ? "company" : "companies"} in the news. {people > 0 ? <><strong>{peopleN(people)}</strong> to write to at {ready.length.toLocaleString()} of them.</> : "Nobody to write to there yet."}</p>
               <ul className="rounded-md border divide-y max-h-80 overflow-y-auto" tabIndex={0} aria-label="Companies in the news">
-                {companies.map((c) => (
-                  <li key={c.id} className="px-3 py-2.5 flex items-start gap-3 text-sm">
-                    <Checkbox className={c.sharesName ? "mt-2" : "mt-0.5"} aria-label={`Include ${c.company}`} disabled={!canTick(c)} checked={canTick(c) && !left.has(c.id)} onCheckedChange={(on) => tick(c.id, !!on)} />
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-                          <span className="font-medium break-words min-w-0">{c.company}</span>
-                          {c.sharesName && (
-                            <Select value={place.isPending && place.variables?.newsId === c.id ? place.variables.state : c.state ?? ""} disabled={!!looking || place.isPending} onValueChange={(state) => { if (state && state !== c.state) place.mutate({ newsId: c.id, state }); }}>
-                              <SelectTrigger size="sm" className="w-auto max-w-full text-xs" aria-label={`State ${c.company} is in`}><SelectValue placeholder="Which state?" /></SelectTrigger>
-                              <SelectContent>{US_STATES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
-                            </Select>
-                          )}
-                        </div>
-                        <span className={`text-xs ${NEWS_TONE[c.status] ?? "text-muted-foreground"}`}>{NEWS_COMPANY_STATUS[c.status]}</span>
-                      </div>
-                      <a href={c.url} target="_blank" rel="noopener noreferrer" className="block underline underline-offset-2 break-words">{c.headline}<span className="sr-only"> (opens in a new tab)</span></a>
-                      <div className="text-xs text-muted-foreground">{[NEWS_KIND_INFO[c.kind].label, c.publisher, fmtDate(c.publishedAt)].filter(Boolean).join(", ")}</div>
-                      {c.people.map((p) => <div key={p.id} className="text-xs">{[p.name, p.title, p.place].filter(Boolean).join(", ")} <span className="text-muted-foreground">({ADDRESS_NOTE[p.address]})</span></div>)}
-                      {c.heldBack.map((h) => <div key={h.reason} className="text-xs text-muted-foreground">{h.count.toLocaleString()} left out: {HELD_REASONS[h.reason].charAt(0).toLowerCase() + HELD_REASONS[h.reason].slice(1)}</div>)}
-                    </div>
-                  </li>
-                ))}
+                {companies.map(line)}
               </ul>
               {companies.some((c) => c.sharesName)
                 ? <p className="text-xs text-muted-foreground">Many places share a name, so check the state: it's read from the headline and who published it, and people are matched and looked for there.{unplaced > 0 ? ` ${unplaced.toLocaleString()} ${unplaced === 1 ? "has" : "have"} no clear state. Choose ${unplaced === 1 ? "it" : "each one"} to include ${unplaced === 1 ? "it" : "them"}.` : ""}</p>
@@ -372,6 +384,18 @@ function NewsPanel({ onStarted, onClose }: PlaybookPanelProps) {
                 </div>
               ) : <p className="text-xs text-muted-foreground">None of your prospect sources can look for people by company right now. Add someone in <Link href="/v2/people" className="underline">People</Link> with the company's name, and they show here.</p>)}
             </>}
+            {states && outside.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <p className="text-xs text-muted-foreground">{outside.length.toLocaleString()} left out: {outside.length === 1 ? "it is" : "they are"} outside {statesInWords(states)}.</p>
+                  <Button variant="ghost" size="sm" aria-expanded={showOutside} onClick={() => setShowOutside((v) => !v)}>{showOutside ? "Hide" : "Show"} {outside.length === 1 ? "it" : "them"}</Button>
+                </div>
+                {showOutside && <>
+                  <ul className="rounded-md border divide-y max-h-60 overflow-y-auto" tabIndex={0} aria-label="Left out for their state">{outside.map(line)}</ul>
+                  <p className="text-xs text-muted-foreground">Is a state wrong? Change it here. One in a state this audience covers goes back on the list.</p>
+                </>}
+              </div>
+            )}
           </PreviewBox>
         </>
       )}

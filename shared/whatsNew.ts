@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "in-the-news-own-states", at: "2026-12-28T02:10:00Z",
+    title: "In the news keeps to your audience's states",
+    body: "When an audience names the states it covers, counties, cities and towns in other states are now left out of its news list. The list says how many were left out, and you can show them to correct a state that was read wrong. One with no clear state stays until you choose it.",
+    href: "/playbooks",
+  },
+  {
     id: "in-the-news-states", at: "2026-12-28T01:55:00Z",
     title: "In the news knows which state a county is in",
     body: "Many counties, cities and towns share a name. Each one in the news now shows its state, read from the headline and who published it, and you can change it. Velocity uses it to spot the people you already have there and to look for new ones. It also matches a job title in either word order, and leaves out stories about giving money away.",

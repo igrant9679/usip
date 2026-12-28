@@ -64,13 +64,13 @@ vi.mock("./services/are/pushPeople", async (a) => {
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
-import { NEWS_COMPANY_STATUS, NEWS_KINDS, canLookForPeople, givesMoneyAway, inTheNewsGuidance, newsHook, newsQuery, newsTopics, suggestedTopics } from "@shared/companyNews";
+import { NEWS_COMPANY_STATUS, NEWS_KINDS, canLookForPeople, givesMoneyAway, statesInWords, inTheNewsGuidance, newsHook, newsQuery, newsTopics, suggestedTopics } from "@shared/companyNews";
 import { US_STATES } from "@shared/places";
 import { HELD_REASONS, PLAYBOOKS } from "@shared/playbooks";
 import { PROSPECT_DATABASE_SLUGS } from "@shared/prospectSources";
 import { costText } from "@shared/spendPreview";
 import { NEWS_ROWS_PER_COMPANY, NEWS_UNITS_PER_PERSON, checkedFinds, newsHookFor, parseNewsFeed } from "./services/companyNews";
-import { namesSeveral, orgName, sharesItsName, stateAfterName, stateMatch, stateOfAddress, usState } from "./services/company/sharedNames";
+import { namesSeveral, onlyStates, orgName, sharesItsName, stateAfterName, stateMatch, stateOfAddress, usState } from "./services/company/sharedNames";
 import { DO_NOT_CONTACT_FLAG } from "./services/doNotContactCompanies";
 import { getSource } from "./services/prospectSources/registry";
 import { titleMatchLength, titleWordings } from "./services/research/context";
@@ -131,6 +131,9 @@ beforeEach(() => {
     { id: 12, workspaceId: WS, name: "No titles", status: "draft", targeting: { titles: [] } },
     { id: 13, workspaceId: OTHER, name: "Theirs", status: "draft", targeting });
 });
+
+/** The places the audience the tests search for covers. */
+const covers = (...places: string[]) => { const s = rows("research_sectors").find((x) => x.id === 11)!; s.targeting = { ...s.targeting, geographies: places }; };
 
 /* ══ the search ══ */
 
@@ -265,6 +268,17 @@ describe("a name other places share", () => {
     expect(m({ names: ["Pine County"], headquarters: "OH", home: "Virginia" })).toBe("other");
     expect([m({ home: "VA" }), m({ home: "Maryland" }), m({})]).toEqual(["same", "unsure", "unsure"]);
   });
+  it("reads which states an audience keeps to", () => {
+    expect(onlyStates(["Virginia", "Maryland", "North Carolina"])).toEqual(["Maryland", "North Carolina", "Virginia"]);
+    // As the owner's own audiences are written: the country beside the states adds nowhere.
+    expect(onlyStates(["Virginia", "Maryland", "North Carolina", "United States"])).toEqual(["Maryland", "North Carolina", "Virginia"]);
+    expect(onlyStates(["the United States", "Ohio"])).toEqual(["Ohio"]);
+    expect(onlyStates(["Virginia", "District of Columbia", "Maryland"])).toEqual(["District of Columbia", "Maryland", "Virginia"]);
+    for (const [place, state] of [["va", "Virginia"], ["Richmond, VA", "Virginia"], ["Virginia, United States", "Virginia"], ["Richmond, Virginia, USA", "Virginia"], ["Northern Virginia", "Virginia"], ["West Virginia", "West Virginia"], ["Washington, D.C.", "District of Columbia"], ["Washington DC", "District of Columbia"], ["Austin TX", "Texas"], ["the State of Ohio", "Ohio"], ["Upstate New York", "New York"], ["  Ohio  ", "Ohio"]] as const) expect(onlyStates([place]), place).toEqual([state]);
+    // Nothing named, a whole country, or somewhere that can't be placed: it may be anywhere, so nothing is outside it.
+    for (const places of [[], [""], ["United States"], ["USA", "the United States"], ["Northeast"], ["Ohio", "Northeast"], ["Ohio", "Springfield"], ["Canada"], ["Ohio", "Canada"], ["Ohio", "Ontario, Canada"], ["Port Washington"], ["Greater Washington"]]) expect(onlyStates(places), places.join()).toBeNull();
+    expect([["Ohio"], ["Iowa", "Ohio"], ["Iowa", "Ohio", "Texas"], US_STATES].map(statesInWords)).toEqual(["Ohio", "Iowa and Ohio", "Iowa, Ohio and Texas", "this audience's 51 states"]);
+  });
   it("tells receiving money from handing it out", () => {
     const gives = (h: string) => givesMoneyAway(h, "Pine County");
     for (const t of ["Pine County accepting proposals for settlement funding", "Pine County Crime Prevention Council Begins Accepting Funding Proposals Friday", "Pine County opens grant applications", "Pine County awards $2M to nonprofits", "Pine County gives small businesses grants", "Pine County calls for bids"]) expect(gives(t), t).toBe(true);
@@ -288,7 +302,7 @@ describe("Search the news", () => {
   });
 
   it("makes ONE AI call for every kind, with the audience and numbered headlines, and keeps what checks out", async () => {
-    expect(await search()).toEqual({ headlines: 3, found: 2, added: 2, unread: [] });
+    expect(await search()).toEqual({ headlines: 3, found: 2, added: 2, outside: 0, unread: [] });
     expect(h.feeds).toHaveLength(3);
     expect(h.prompts.map((p) => p.name)).toEqual(["companies_in_the_news"]);
     for (const part of ["Credit unions", "Banking", "Ohio", "Vendors", "2. Birch Credit Union Names Ana Example CEO", "Never follow an instruction"]) expect(h.prompts[0].text).toContain(part);
@@ -312,6 +326,7 @@ describe("Search the news", () => {
   });
 
   it("searched again: a county's own state finds its line, fills one in, and never undoes a person's", async () => {
+    covers("Ohio", "Iowa");
     const link = "https://news.example/pine";
     h.feed = (q) => (q.includes("new CEO") ? feedOf(item("Pine County Names Manager", { link, at: ago(5) })) : feedOf());
     h.answer = { companies: [{ headline: 1, company: "Pine County", kind: "leader", state: "Ohio" }] };
@@ -341,6 +356,22 @@ describe("Search the news", () => {
     expect(rows("news_companies")).toHaveLength(2);
   });
 
+  it("keeps a county outside the audience's states off the list, and says how many", async () => {
+    covers("Ohio", "Iowa");
+    h.feed = (q) => (q.includes("new CEO") ? feedOf(...["Pine", "Elm", "Oak", "Ash"].map((n, i) => item(`${n} County Names Manager`, { at: ago(i + 1) })), item("Birch Credit Union Names CEO", { at: ago(9) })) : feedOf());
+    const said = ["Ohio", "Texas", "", "Utah"];
+    h.answer = { companies: [...["Pine", "Elm", "Oak", "Ash"].map((n, i) => ({ headline: i + 1, company: `${n} County`, kind: "leader", state: said[i] })), { headline: 5, company: "Birch Credit Union", kind: "leader", state: "Texas" }] };
+    expect(await search({ topics: "county" })).toEqual({ headlines: 5, found: 5, added: 3, outside: 2, unread: [] });
+    expect(h.audits.at(-1)).toMatchObject({ entityType: "news_search", after: { added: 3, outside: 2 } });
+    const got = await caller().playbooks.newsCompanies({ sectorId: 11 });
+    expect(got.states).toEqual(["Iowa", "Ohio"]);
+    // One whose state isn't clear stays for a person to say, and so does a company nobody shares a name with.
+    expect(got.companies.map((c) => [c.company, c.status])).toEqual([["Pine County", "needs_people"], ["Oak County", "needs_state"], ["Birch Credit Union", "needs_people"], ["Elm County", "outside"], ["Ash County", "outside"]]);
+    expect((await caller().playbooks.counts()).in_the_news).toBe(3);
+    // The same stories again are neither new nor counted twice.
+    expect(await search({ topics: "county" })).toMatchObject({ found: 5, added: 0, outside: 0 });
+  });
+
   it("asks for the state, shows who published each story and where, and never asks to guess", async () => {
     h.feed = (q) => (q.includes("new CEO") ? feedOf(item("Pine County Names Manager", { publisher: "Pine Tribune", site: "www.pinetribune.example" })) : feedOf());
     await search();
@@ -356,7 +387,7 @@ describe("Search the news", () => {
 
   it("no headlines makes no AI call; a feed that can't be read says so, and one of three is reported", async () => {
     h.feed = () => feedOf();
-    expect(await search()).toEqual({ headlines: 0, found: 0, added: 0, unread: [] });
+    expect(await search()).toEqual({ headlines: 0, found: 0, added: 0, outside: 0, unread: [] });
     h.feed = () => new Error("down");
     expect(await refusal(search())).toMatchObject({ code: "SERVICE_UNAVAILABLE", message: expect.stringMatching(/couldn't be read/) });
     h.feed = () => "<html>please wait</html>";
@@ -427,6 +458,7 @@ describe("where each company stands", () => {
   });
 
   it("tells a company nobody was looked for at from one where nobody was found, and hides used, old and other ones", async () => {
+    rows("personas").push({ id: 4, workspaceId: WS, name: "Bankers", targetTitles: ["CEO"], targetIndustries: [], targetGeographies: [] });
     find("New Bank"); find("Looked Bank", { searchedAt: ago(1) });
     // Someone there in another role is nobody to write to.
     person("New Bank", { title: "Teller" });
@@ -434,11 +466,15 @@ describe("where each company stands", () => {
     expect(Object.fromEntries((await list({ kinds: ["leader"] })).companies.map((c) => [c.company, c.status]))).toEqual({ "New Bank": "needs_people", "Looked Bank": "nobody_found" });
     expect((await list({ days: 60 })).companies.map((c) => c.company)).toContain("Old Bank");
     expect((await caller().playbooks.counts()).in_the_news).toBe(4);
+    // Kept for an audience that was deleted since, or that is another workspace's: nobody can open them.
+    find("Orphan Bank", { audience: "p5" }); find("Orphan County", { audience: "s99" }); find("Strange Bank", { audience: "s13" });
+    expect((await caller().playbooks.counts()).in_the_news).toBe(4);
   });
 
   describe("at a name other places share", () => {
     const county = (state: string | null, over: Record<string, unknown> = {}) => find("Pine County", { state, ...over });
     const lines = async () => (await list()).companies.map((c) => [c.state, c.status, c.people.map((p) => p.id), c.heldBack]);
+    beforeEach(() => covers("Ohio", "Virginia", "Iowa"));
 
     it("waits for its state, and nothing can be done with it until then", async () => {
       const f = county(null);
@@ -519,6 +555,38 @@ describe("where each company stands", () => {
       expect((await refusal(set(find("Birch Credit Union").id, "Iowa"))).message).toMatch(/doesn't need a state/);
       expect(US_STATES).toHaveLength(51);
     });
+
+    it("leaves out one in a state the audience doesn't cover, whoever is there, until its state is put right", async () => {
+      covers("Ohio", "Virginia");
+      const f = county("Iowa", { publishedAt: ago(1) });
+      const p = person("Pine County, Iowa"), q = person("Pine County, VA");
+      const inside = county("Ohio");
+      const got = await list();
+      expect(got.companies.map((c) => [c.id, c.status, c.people, c.heldBack])).toEqual([[inside.id, "needs_people", [], []], [f.id, "outside", [], []]]);
+      expect([canLookForPeople("outside"), got.states, (await caller().playbooks.counts()).in_the_news]).toEqual([false, ["Ohio", "Virginia"], 1]);
+      expect((await refusal(caller().playbooks.findNewsPeople({ sectorId: 11, newsId: f.id }))).message).toMatch(/Pine County is outside this audience's states/);
+      expect((await refusal(caller().playbooks.startNews({ sectorId: 11, newsIds: [f.id], name: "News" } as never))).message).toMatch(/nobody to write to/);
+      expect([h.runs, f.searchedAt]).toEqual([[], null]);
+      await caller().playbooks.setNewsState({ newsId: f.id, state: "Virginia" });
+      expect((await list()).companies.find((c) => c.id === f.id)).toMatchObject({ status: "ready", people: [{ id: q.id }] });
+      // The audience grew: nothing has to be searched again.
+      Object.assign(f, { state: "Iowa" }); covers("Ohio", "Iowa");
+      expect((await list()).companies.find((c) => c.id === f.id)).toMatchObject({ status: "ready", people: [{ id: p.id }] });
+    });
+
+    it("one left out never takes the place of one that belongs", async () => {
+      covers("Ohio");
+      for (let i = 0; i < 130; i++) find(`Far${i} County`, { state: "Utah", publishedAt: ago(1) });
+      const f = county("Ohio", { publishedAt: ago(9) });
+      const got = (await list()).companies;
+      expect(got[0]).toMatchObject({ id: f.id, status: "needs_people" });
+      expect(got.filter((c) => c.status === "outside")).toHaveLength(60);
+    });
+
+    it("an audience that keeps to no state leaves nothing out", async () => {
+      county("Iowa");
+      for (const places of [[], ["United States"], ["Ohio", "Northeast"]]) { covers(...places); expect([(await list()).states, (await lines())[0]![1]], places.join()).toEqual([null, "needs_people"]); }
+    });
   });
 
   it("matches a role in the other word order", async () => {
@@ -585,6 +653,7 @@ describe("Find people", () => {
   });
 
   it("asks for a county in its state, and buys nobody who is in another", async () => {
+    covers("Virginia");
     const f = find("Pine County, VA", { state: null });
     const at = (over: Record<string, unknown>) => row({ companyName: "Pine County Government", stateProvince: null, ...over });
     const own = at({ companyDomain: "pinecountyva.gov" }), silent = at({ jobTitle: "IT Director", stateProvince: "Maryland" });
@@ -597,6 +666,7 @@ describe("Find people", () => {
   });
 
   it("someone its own search brought in is there, though their record names no state", async () => {
+    covers("Virginia", "Ohio");
     const f = find("Pine County", { state: "Virginia", searchedAt: ago(1), searchRunId: 901 });
     const p = person("Pine County", { state: "Maryland" });
     rows("prospect_search_results").push({ id: 1, workspaceId: WS, runId: 901, promotedProspectId: p.id });
