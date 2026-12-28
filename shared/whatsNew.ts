@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "in-the-news-each-kind", at: "2026-12-28T19:51:00Z",
+    title: "In the news no longer skips stories further down",
+    body: "Search the news now reads each kind of news by itself, with one AI call for each kind you tick, so it finds more of what is there. It leaves out awards somebody won, people leaving, year-in-review pages, and counties saying what they spend or whom they fund. A county already on your list gets its state when a search can tell it.",
+    href: "/playbooks",
+  },
+  {
     id: "in-the-news-both-searches", at: "2026-12-28T04:36:00Z",
     title: "In the news finds more from your audience's states",
     body: "When an audience names a few states, Search the news now looks for stories from those states as well as across the country, and puts them together. In a check on county news it read three times as many headlines about counties in the chosen states. A search for several topics at once also misses fewer recent stories.",
