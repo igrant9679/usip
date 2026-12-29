@@ -404,7 +404,7 @@ export function EndedMembershipsSection() {
     >
       {q.error && <div className="p-4 text-sm text-red-600 dark:text-red-400">Ended memberships could not load: {q.error.message}</div>}
       {q.data && q.data.length > 0 && (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b text-muted-foreground">
