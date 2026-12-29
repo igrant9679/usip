@@ -153,13 +153,16 @@ const hasResearch = (p: PersonaRow) => personaResearchCompleteness(p).filled > 0
  * none of them (owner, 2026-10-15). Titles like "IT Director" or "Finance
  * Director" exist in every industry, so a title alone must not hand a
  * software company's IT director the county-government research. An unknown
- * industry rules nothing out, and a sector chosen on purpose (by id, or by
- * the campaign) is never second-guessed.
+ * industry is judged by the ones the person's campaign looks for (2026-12-29:
+ * an accessibility campaign for banks told mortgage lenders about "your
+ * residents" and Title II). With neither known nothing is ruled out, and a
+ * sector chosen on purpose (by id, or by the campaign) is never second-guessed.
  */
-export function industryRulesOut(sector: SectorContent | null | undefined, industry: string | null | undefined): boolean {
-  if (!sector || !industry?.trim()) return false;
+export function industryRulesOut(sector: SectorContent | null | undefined, industry: string | readonly string[] | null | undefined): boolean {
+  const known = (Array.isArray(industry) ? industry : [industry]).filter((i): i is string => typeof i === "string" && !!i.trim());
+  if (!sector || !known.length) return false;
   const industries = sector.targeting.industries;
-  return industries.length > 0 && titleMatchLength(industry, industries) === 0;
+  return industries.length > 0 && known.every((i) => titleMatchLength(i, industries) === 0);
 }
 
 /* ── The block ──────────────────────────────────────────────────────────── */
@@ -235,6 +238,8 @@ export async function researchContextFor(workspaceId: number, use: ResearchUse):
     let sectorId: number | null = null;
     let persona: PersonaRow | null = null;
     let matchedBy: ResearchContext["matchedBy"] = null;
+    /** The person's own industry, or failing that the ones their campaign looks for. Only ever rules a sector out. */
+    let industries: string[] = use.industry?.trim() ? [use.industry] : [];
     const personaById = (id: number | null | undefined) => (id != null ? snap.personas.find((p) => p.id === id) ?? null : null);
 
     if (use.sectorId != null && snap.sectors.has(use.sectorId)) { sectorId = use.sectorId; matchedBy = "sector"; }
@@ -244,7 +249,7 @@ export async function researchContextFor(workspaceId: number, use: ResearchUse):
       const db = await getDb();
       const [c] = db
         ? await db
-            .select({ sectorId: areCampaigns.researchSectorId, personaId: areCampaigns.personaId })
+            .select({ sectorId: areCampaigns.researchSectorId, personaId: areCampaigns.personaId, targeting: areCampaigns.icpOverrides })
             .from(areCampaigns)
             .where(and(eq(areCampaigns.id, use.campaignId), eq(areCampaigns.workspaceId, workspaceId)))
             .limit(1)
@@ -252,6 +257,7 @@ export async function researchContextFor(workspaceId: number, use: ResearchUse):
       if (c) {
         if (sectorId == null && c.sectorId != null && snap.sectors.has(c.sectorId)) { sectorId = c.sectorId; matchedBy = "campaign"; }
         if (persona == null) { persona = personaById(c.personaId); if (persona) matchedBy ??= "campaign"; }
+        if (!industries.length) industries = icpLabels((c.targeting as { targetIndustries?: unknown } | null)?.targetIndustries, "industry");
       }
     }
 
@@ -267,7 +273,8 @@ export async function researchContextFor(workspaceId: number, use: ResearchUse):
       for (const p of snap.personas) {
         if (!hasResearch(p)) continue;
         if (sectorId != null && p.sectorId !== sectorId) continue;
-        if (sectorId == null && p.sectorId != null && industryRulesOut(snap.sectors.get(p.sectorId)?.content, use.industry)) continue;
+        // A draft sector's personas wait with it: a title must not bring in research nobody finished.
+        if (sectorId == null && p.sectorId != null && (!snap.sectors.has(p.sectorId) || industryRulesOut(snap.sectors.get(p.sectorId)!.content, industries))) continue;
         const len = titleMatchLength(use.prospectTitle, p.titles);
         if (len > best) { best = len; persona = p; }
       }
@@ -280,7 +287,7 @@ export async function researchContextFor(workspaceId: number, use: ResearchUse):
     if (sectorId == null && use.prospectTitle) {
       let best = 0;
       for (const s of Array.from(snap.sectors.values())) {
-        if (industryRulesOut(s.content, use.industry)) continue;
+        if (industryRulesOut(s.content, industries)) continue;
         const len = titleMatchLength(use.prospectTitle, s.content.targeting.titles);
         if (len > best) { best = len; sectorId = s.id; }
       }

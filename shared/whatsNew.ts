@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "campaign-emails-second-pass", at: "2026-12-29T20:46:00Z",
+    title: "Campaign emails: fewer guesses, easier to read",
+    body: "Campaign emails no longer promise results, mention a talk you never had, or state our guesses about a company as fact. Market research written for one industry stays out of campaigns aimed at another. Long emails now come in short paragraphs. The AI adds no sign-off of its own, so write your signature under Settings, Email Prompt Editor in each campaign.",
+    href: "/are/campaigns",
+  },
+  {
     id: "voice-put-through", at: "2026-12-29T20:14:00Z",
     title: "Voice agents can put a caller through to a person",
     body: "Give an agent a phone number under Settings, Voice agents and numbers. When a caller asks for a person, or it can't wait, the agent rings it and says who is calling and why. Press 1 to take the call. If nobody does, the agent comes back, takes a message and alerts you. It works on Plivo numbers, on weekdays from 9 to 5 unless you choose any time.",
