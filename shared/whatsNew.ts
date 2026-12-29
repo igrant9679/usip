@@ -18,10 +18,22 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "download-everything", at: "2026-12-29T20:45:00Z",
+    id: "download-everything", at: "2026-12-29T23:50:00Z",
     title: "Download everything in your workspace",
     body: "A super admin can now take away the whole workspace as one ZIP file: every record as spreadsheets, your attachments, and the newest PDF of each quote and account brief. It's in Settings, Danger Zone, and replaces the summary that only had counts.",
     href: "/v2/settings/danger",
+  },
+  {
+    id: "ended-membership-read-only", at: "2026-12-29T23:49:00Z",
+    title: "If a membership ends, you have 30 days to export",
+    body: "Its workspaces become read-only: you can open everything and download it, but nothing can be changed. We email you when it ends, 7 days before a workspace is due for deletion, and when it has been deleted. Renew before then and everything opens again as you left it. Nothing changes while your membership is active.",
+    href: "/settings",
+  },
+  {
+    id: "campaign-emails-second-pass", at: "2026-12-29T20:46:00Z",
+    title: "Campaign emails: fewer guesses, easier to read",
+    body: "Campaign emails no longer promise results, mention a talk you never had, say what most companies do, or state our guesses about a company as fact. Market research written for one industry stays out of campaigns aimed at another. Long emails now come in short paragraphs. The AI adds no sign-off of its own, so write your signature under Settings, Email Prompt Editor in each campaign.",
+    href: "/are/campaigns",
   },
   {
     id: "voice-put-through", at: "2026-12-29T20:14:00Z",
@@ -51,12 +63,6 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     id: "voice-agent-hint-and-opening", at: "2026-12-29T19:30:00Z",
     title: "Voice agents: the language hint works, the AI notice stays",
     body: "A voice agent's language hint now works on every call. Before, calls the agents placed ignored it. On numbers registered with xAI, writing your own instructions used to replace the built-in script, including the part where the agent says it's an AI. Your instructions now add to that script, and every agent that answers says it's an AI and that the call is transcribed.",
-  },
-  {
-    id: "ended-membership-read-only", at: "2026-12-29T19:15:00Z",
-    title: "If a membership ends, you have 30 days to export",
-    body: "Its workspaces become read-only: you can open everything and download it, but nothing can be changed. We email you when it ends, 7 days before a workspace is due for deletion, and when it has been deleted. Renew before then and everything opens again as you left it. Nothing changes while your membership is active.",
-    href: "/settings",
   },
   {
     id: "ended-membership-data", at: "2026-12-29T18:08:00Z",

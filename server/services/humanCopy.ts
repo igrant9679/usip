@@ -29,7 +29,9 @@ HONESTY, which beats every other instruction:
 - Never promise a result that is not written here: more sales, lower costs, better retention, less legal risk. Say what the reader would get: what is checked or done, and what they are handed.
 - Never say that a law, a regulator or a deadline applies to the reader, or what "most" organizations do or suffer, unless it is written here. Ask instead.
 - Never offer a guide, checklist, report, template or attachment unless it is written here that the sender has it.
-- Never say you looked at, tested or noticed something of the reader's, or that something of theirs is broken, unless it is written here.`.trim();
+- Never say you looked at, tested or noticed something of the reader's, or that something of theirs is broken, unless it is written here. Never tell them what they fail to care about.
+- Never refer to a conversation, call or meeting with the reader unless it is written here that it happened. An earlier message of yours is "my last note", not "our conversation". Never thank them for time, interest or openness they have not given.
+- Never write what "clients ask" or "most directors worry about", even as a way in. Ask the reader the question instead.`.trim();
 
 export const HUMAN_COPY_RULES = `
 STYLE — the reader must never suspect this was AI-written:
@@ -81,6 +83,12 @@ export function humanizeAiCopy(text: string): string {
   s = s.replace(/(^|\s)#{1,4}\s+/gm, "$1"); // # headings
   s = s.replace(/`([^`]+)`/g, "$1"); // `code`
 
+  // "{{bookingLink}}}" is a dead link once the address is filled in.
+  s = s.replace(/\{{2,}\s*(\w+)\s*\}{2,}/g, "{{$1}}");
+  // An escaped full stop, and a word typed twice ("outside vendor vendor responsibility").
+  s = s.replace(/\\([.,;:!?])/g, "$1");
+  s = s.replace(/\b(?!(?:that|very)\b)([a-z]{4,}) \1\b/g, "$1");
+
   // Cliché openers, if the model used one anyway.
   for (const [re, rep] of BANNED_OPENERS) s = s.replace(re, rep);
 
@@ -88,6 +96,42 @@ export function humanizeAiCopy(text: string): string {
   s = s.replace(/[ \t]{2,}/g, " ");
 
   return s.trim();
+}
+
+const ABBR = String.raw`(?<!\b(?:inc|ltd|co|corp|dr|mr|ms|mrs|st|vs|etc|no|jr|sr|e\.g|i\.e|u\.s|v\.i\.p))`;
+/** A sentence: up to its closing mark, or the end of its line. "lsi-media.com" and "2.1" do not end one. */
+export const SENTENCE = new RegExp(String.raw`\S[^\n]*?(?:${ABBR}[.!?]+["')\]]*(?=\s|$)|(?=\n|$))`, "gi");
+
+const PARAGRAPH_WORDS = 45;
+const ASKS = /^when works (?:best )?(?:for you|on your end)\.$|^(?:(?:has|have|is|are|do|does|did|can|could|would|will|should)\b[^?]*, or (?:is|are|do|does|has|have|would|should)\b[^?]*|or (?:is|are|do|does|has|have|would|should) (?:it|you|your|that|this)\b[^?]*)\.$|^(?:is|are|does|has|can|could|would|should) (?:now|it|you|your|that|this|there|we|the|an?|\{\{company\}\})\b[^?]*\.$/i;
+const INVITES = /^(?:ready|want|curious|worth) [^?]*\.$/i;
+
+/**
+ * A plain-text email a person can read: about half of campaign emails came
+ * back as one block of a hundred words (2026-12-29), and some with questions
+ * that end in a full stop. Splits a body that has no line break of its own at
+ * its sentences, with the booking link and the question before it last.
+ * Never changes a word. HTML, and a short note, stay as they are.
+ */
+export function readableEmail(body: string): string {
+  if (/<[a-z][^>]*>/i.test(body)) return body;
+  const lines = body.split("\n").map((line) => {
+    const all = line.match(SENTENCE) ?? [];
+    return all.map((x, i) => (ASKS.test(x) || (INVITES.test(x) && /^\[/.test(all[i + 1] ?? "")) ? `${x.slice(0, -1)}?` : x)).join(" ");
+  });
+  const text = lines.join("\n");
+  const count = (x: string) => x.split(/\s+/).filter(Boolean).length;
+  if (/\n/.test(text) || count(text) <= PARAGRAPH_WORDS) return text;
+  const all = text.match(SENTENCE) ?? [];
+  const link = all.findIndex((x) => /\{\{\s*bookingLink\s*\}\}/.test(x));
+  const ask = link > 0 && /\?$/.test(all[link - 1]) && count(all[link - 1]) <= 14 ? link - 1 : link;
+  const out: string[][] = [];
+  all.forEach((x, i) => {
+    const last = out[out.length - 1];
+    if (!last || i === ask || (i !== link && count([...last, x].join(" ")) > PARAGRAPH_WORDS)) out.push([x]);
+    else last.push(x);
+  });
+  return out.map((p) => p.join(" ")).join("\n\n");
 }
 
 /** Convenience for the common {subject, body} shape. */

@@ -70,9 +70,9 @@ import { recordAudit } from "../../audit";
 import { BULK_INPUT, runBulkAction } from "./prospectsBulk";
 import { notifyIfEnabled } from "../../services/policyNotify";
 import { promoteApprovedProspects } from "../../services/are/approvePromotion";
-import { HUMAN_COPY_RULES, humanizeAiCopy } from "../../services/humanCopy";
+import { HUMAN_COPY_RULES, humanizeAiCopy, readableEmail } from "../../services/humanCopy";
 import { campaignBriefBlock, campaignPlanKey, campaignPurpose, PLAN_HONESTY_RULES } from "../../services/are/campaignBrief";
-import { claimHoldReason, fixUnbackedClaims, type ClaimCheck } from "../../services/are/claimCheck";
+import { claimHoldReason, fixUnbackedClaims, planText, type ClaimCheck } from "../../services/are/claimCheck";
 import { researchContextFor } from "../../services/research/context";
 import { resolveVerifiedEmail } from "../../services/scraper";
 import { suppressionBlockingNewEmail } from "../../services/suppression";
@@ -877,7 +877,20 @@ export async function generateCampaignTemplate(
   // the resulting order undefined.
   const raw = Array.isArray(parsed.steps) ? parsed.steps.slice() : [];
   raw.sort((a, b) => (Number(a?.stepIndex) || 0) - (Number(b?.stepIndex) || 0));
-  const template: CampaignTemplate = { steps: raw.slice(0, stepCount), planKey };
+  const planFacts = [await buildBrandContext(campaign.workspaceId), campaignPurpose(campaign), customInstructions, subjectGuidance, bodyGuidance].filter(Boolean).join("\n\n");
+  const template: CampaignTemplate = {
+    planKey,
+    steps: raw.slice(0, stepCount).map((s, i, all) => {
+      const final = i === all.length - 1;
+      return {
+        ...s,
+        skeleton: planText(String(s?.skeleton ?? ""), planFacts, final) || (final && all.length > 1
+          ? "Say this is the last note, and that they can write back if the subject becomes useful to them."
+          : "Say in plain words what the sender checks or does and what the reader is handed, then ask one good question."),
+        ctaPattern: planText(String(s?.ctaPattern ?? ""), planFacts, final) || "Offer the next step in one plain sentence.",
+      };
+    }),
+  };
   if (template.steps.length !== stepCount) {
     await emitSeqLog(db, campaign.workspaceId, campaign.id, "warn", "sequence.template",
       `Campaign template returned ${template.steps.length} steps for a ${stepCount}-step template (${campaign.sequenceTemplate}) - using what came back`,
@@ -946,7 +959,9 @@ async function personalizeForProspect(
   // string member would interpolate "- undefined: undefined" into the prompt.
   const painSignals = intelArray<{ signal?: string; evidence?: string }>(intel.painSignals)
     .filter((p) => p && typeof p === "object" && (p.signal || p.evidence));
-  const { hook: primaryHook } = primaryHookOf(intel);
+  const { hook: primaryHook, hookType } = primaryHookOf(intel);
+  // Put first by runEnrichAgent with the story's or the award's own link.
+  const hookIsSourced = ["news", "award"].includes(hookType) && !!intelArray<{ verifiedAt?: string }>(intel.personalisationHooks)[0]?.verifiedAt;
 
   const customInstructions = (campaign.sequencePrompt ?? "").trim();
   const subjectGuidance = (campaign.promptSubject ?? "").trim();
@@ -968,20 +983,26 @@ async function personalizeForProspect(
     (subjectGuidance ? `\n\n## Subject line instructions\n${subjectGuidance}` : "") +
     (bodyGuidance ? `\n\n## Body instructions\n${bodyGuidance}` : "") +
     // The signature is appended verbatim after generation, so the model must
-    // NOT invent its own — otherwise every email ends with two sign-offs.
-    (signature ? `\n\n## Sign-off\nDo NOT write any closing, sign-off, or signature (no "Best,", no name) — a fixed signature is appended automatically. End the body on the CTA.` : "");
+    // NOT invent its own — otherwise every email ends with two sign-offs. With
+    // none set it made one up per person: a name on one, a street town on the next.
+    `\n\n## Sign-off\nDo NOT write any closing, sign-off, or signature (no "Best,", no name, address, email address or website) — ${signature ? "a fixed signature is appended automatically" : "the sender's own is added where they have set one"}. End the body on the CTA.`;
 
-  const prospectNotes =
-    `## Prospect\n- Name: ${printableName(prospect.firstName, prospect.lastName)}\n- Title: ${prospect.title ?? "Unknown"}\n- Company: ${prospect.companyName ?? "Unknown"}\n- Industry: ${prospect.industry ?? "Unknown"}\n- Company one-liner: ${intel.companyOneLiner ?? ""}\n- LinkedIn summary: ${intel.linkedinSummary ?? ""}\n\n` +
-    // The hook and the pains are mostly the enrichment model's inference from
-    // a title and an industry, so they are offered as that.
-    `The hook and pain signals below are our own notes. Some are guesses from their title and industry: use them to ask a good question, never state one as something you know about them.\n\n` +
-    `## Primary hook\n${primaryHook}\n\n` +
+  const prospectFacts =
+    `## Prospect\n- Name: ${printableName(prospect.firstName, prospect.lastName)}\n- Title: ${prospect.title ?? "Unknown"}\n- Company: ${prospect.companyName ?? "Unknown"}\n- Industry: ${prospect.industry ?? "Unknown"}\n\n` +
+    (hookIsSourced ? `## Primary hook\nThis happened, and has a source.\n${primaryHook}\n\n` : "");
+  // Everything else is the enrichment model's own idea of the person and the
+  // company (it is asked to "infer from your knowledge"), so it is offered as
+  // that: it once described a loan-software firm as a cryptocurrency one.
+  const guesses =
+    `## Our own notes (unchecked)\nThese are guesses from their title and industry. Use one to ask a good question. Never state one as something you know about them, and never name a brand, subsidiary, product, project, deal or event of theirs from here. Say what their company does only as far as its name or industry above shows it.\n\n` +
+    `- What we think the company does: ${intel.companyOneLiner ?? ""}\n- What we think the person does: ${intel.linkedinSummary ?? ""}\n\n` +
+    (hookIsSourced ? "" : `## Primary hook\n${primaryHook}\n\n`) +
     `## Pain signals\n${painSignals.slice(0, 2).map((p) => `- ${p.signal ?? ""}${p.evidence ? `: ${p.evidence}` : ""}`).join("\n") || "(none)"}\n\n`;
   const userContent =
     `## Template (do not change structure, only fill subject + body)\n${JSON.stringify(template.steps, null, 2)}\n\n` +
-    prospectNotes +
-    `Return one filled step per template step (same stepIndex, day, channel). Keep emails under 120 words. Use {{firstName}} / {{company}} merge tags where natural. When a step's CTA is to book a meeting, make the ask a Markdown link to the sender's scheduling page — [grab 15 minutes]({{bookingLink}}) — instead of proposing specific times; {{bookingLink}} is substituted at send time. Never paste {{bookingLink}} as a raw token.`;
+    prospectFacts +
+    guesses +
+    `Return one filled step per template step (same stepIndex, day, channel). Keep emails under 120 words, in short paragraphs with a blank line between them, and end every question with a question mark. Use {{firstName}} / {{company}} merge tags where natural. When a step's CTA is to book a meeting, make the ask a Markdown link to the sender's scheduling page — [grab 15 minutes]({{bookingLink}}) — instead of proposing specific times; {{bookingLink}} is substituted at send time. Never paste {{bookingLink}} as a raw token.`;
 
   const result = await invokeLLM({
     task: "outreach",
@@ -1061,14 +1082,18 @@ async function personalizeForProspect(
     workspaceId: campaign.workspaceId,
     steps: written,
     senderFacts: [brandBlock, campaignPurpose(campaign), customInstructions, subjectGuidance, bodyGuidance, signature, market.block].filter(Boolean).join("\n\n"),
-    prospectNotes,
+    prospectFacts,
+    guesses,
     brief,
   });
   // Append the literal campaign signature to email steps only. Stored on the
   // generated sequence so it's visible in the viewer and goes out on send.
   // Guard against a re-run double-append (force regen reuses the same step).
-  const steps = claims.steps.map((s) =>
-    signature && s.channel === "email" && !s.body.includes(signature) ? { ...s, body: `${s.body.trimEnd()}\n\n${signature}` } : s);
+  const steps = claims.steps.map((s) => {
+    if (s.channel !== "email") return s;
+    const body = readableEmail(s.body);
+    return { ...s, body: signature && !body.includes(signature) ? `${body.trimEnd()}\n\n${signature}` : body };
+  });
   return { steps, claims };
 }
 
