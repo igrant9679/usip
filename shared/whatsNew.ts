@@ -18,6 +18,24 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "voice-put-through", at: "2026-12-29T20:02:00Z",
+    title: "Voice agents can put a caller through to a person",
+    body: "Give an agent a phone number under Settings, Voice agents and numbers. When a caller asks for a person, or it can't wait, the agent rings it and says who is calling and why. Press 1 to take the call. If nobody does, the agent comes back, takes a message and alerts you. It works on Plivo numbers, on weekdays from 9 to 5 unless you choose any time.",
+    href: "/v2/calls?view=ai",
+  },
+  {
+    id: "voice-incoming-by-reason", at: "2026-12-29T20:01:00Z",
+    title: "Incoming AI calls: help first, and messages taken",
+    body: "When a customer rings, the agent now works out whether they need support, have a billing question or a complaint, or want to buy, and answers to suit instead of steering everyone to a meeting. If it can't help, it takes a message, which becomes a call task for the agent's owner with an alert.",
+    href: "/v2/calls?view=ai",
+  },
+  {
+    id: "voice-call-summaries", at: "2026-12-29T20:00:00Z",
+    title: "Every AI call gets a summary, and promises become tasks",
+    body: "After each AI call, Velocity writes down why the person called, their mood, how urgent it is and anything that was promised. Promises your side made become tasks for the owner, and urgent calls send an alert. Open a call in the call log to see it above the full transcript.",
+    href: "/v2/calls?view=ai",
+  },
+  {
     id: "campaign-emails-on-subject", at: "2026-12-29T19:55:00Z",
     title: "Campaign emails stay on the subject, with nothing made up",
     body: "The AI now writes every campaign email about what that campaign offers, which you can edit under Settings, Email Prompt Editor. It's told never to invent clients, results or guides, and each email is checked: one that claims something you haven't written down is rewritten, or held for you to look at. Emails already waiting to go don't change.",
