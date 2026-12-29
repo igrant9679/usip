@@ -123,20 +123,36 @@ export async function allowanceAccountOf(workspaceId: number): Promise<Allowance
  * of the workspace whose amount it shares. Until it is renewed nothing shared
  * is used here (services/prospectAllowance.holdAllowance and
  * prospectSources/registry.eligibleFor ask this), nobody but the platform
- * owner restores it, and no workspace is made from it. False for a workspace
- * no membership is behind. `accountId`: the account, when the caller has just
- * read it. Throws when it cannot be read.
+ * owner restores it, no workspace is made from it, and nothing in it can be
+ * changed (services/endedMembership). False for a workspace no membership is
+ * behind. `accountId`: the account, when the caller has just read it. Throws
+ * when it cannot be read.
  */
 export async function membershipEnded(workspaceId: number, accountId?: number): Promise<boolean> {
+  return (await endedMembershipOf(workspaceId, accountId)) !== null;
+}
+
+/** The ended membership behind a workspace: when it ended, and whose it was. */
+export type EndedMembership = { endedAt: Date; userId: number };
+
+/** The ended membership behind a workspace (membershipEnded above), or null. Throws when it cannot be read. */
+export async function endedMembershipOf(workspaceId: number, accountId?: number): Promise<EndedMembership | null> {
   const db = await getDb();
-  if (!db) return false;
-  const statusOf = (id: number) => db.select({ status: membershipLinks.status }).from(membershipLinks).where(eq(membershipLinks.workspaceId, id));
-  let rows = await statusOf(workspaceId);
+  if (!db) return null;
+  const linksOf = (id: number) => db
+    .select({ status: membershipLinks.status, endedAt: membershipLinks.endedAt, updatedAt: membershipLinks.updatedAt, userId: membershipLinks.userId })
+    .from(membershipLinks)
+    .where(eq(membershipLinks.workspaceId, id));
+  let rows = await linksOf(workspaceId);
   if (rows.length === 0) {
     const account = accountId ?? (await allowanceAccountOf(workspaceId)).accountId;
-    if (account !== workspaceId) rows = await statusOf(account);
+    if (account !== workspaceId) rows = await linksOf(account);
   }
-  return rows.length > 0 && rows.every((r) => r.status === "ended");
+  if (rows.length === 0 || rows.some((r) => r.status !== "ended")) return null;
+  // With several, the workspace was paid for until the last of them ended.
+  return rows
+    .map((r) => ({ endedAt: new Date(r.endedAt ?? r.updatedAt), userId: r.userId }))
+    .reduce((a, b) => (b.endedAt > a.endedAt ? b : a));
 }
 
 /** The workspace whose amount this one uses when it is on no plan of its own, or null for one that is linked to none. */

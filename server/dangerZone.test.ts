@@ -634,55 +634,28 @@ describe("dangerZone.transferOwnership", () => {
   });
 });
 
-// ─── dangerZone.exportData ───────────────────────────────────────────────────
+// ─── dangerZone.exportUrl (the file itself: workspaceExport.test.ts) ─────────
 
-describe("dangerZone.exportData", () => {
+describe("dangerZone.exportUrl", () => {
   const superActor: FakeMember = { id: 1, userId: 1, role: "super_admin", deactivatedAt: null };
 
-  const counts = new Map<unknown, number>([
-    [contacts, 120],
-    [leads, 45],
-    [accounts, 30],
-    [opportunities, 22],
-    [customers, 7],
-    [tasks, 88],
-  ]);
-
-  it("returns counts for all six entity types, plus workspace identity", async () => {
-    h.db = makeDb({ workspace: WS, actor: superActor, rec: rec(), counts });
-    const out = await appRouter.createCaller(makeCtx(1)).dangerZone.exportData();
-    expect(out.summary).toEqual({
-      contacts: 120, leads: 45, accounts: 30, opportunities: 22, customers: 7, tasks: 88,
-    });
-    expect(out.workspaceId).toBe(1);
-    expect(out.workspaceName).toBe("Acme Corp");
-    expect(new Date(out.exportedAt).getFullYear()).toBeGreaterThanOrEqual(2025);
-  });
-
-  it("consults the per-member export_data permission, not just the role", async () => {
-    h.db = makeDb({ workspace: WS, actor: superActor, rec: rec(), counts });
-    await appRouter.createCaller(makeCtx(1)).dangerZone.exportData();
+  it("answers with this workspace's download, after asking the per-member permission", async () => {
+    h.db = makeDb({ workspace: WS, actor: superActor, rec: rec() });
+    expect(await appRouter.createCaller(makeCtx(1)).dangerZone.exportUrl()).toEqual({ url: "/api/workspace-export?workspaceId=1" });
     expect(h.permissionChecks).toContain("export_data");
   });
 
   it("propagates a permission denial — the override can refuse a super_admin", async () => {
-    h.db = makeDb({ workspace: WS, actor: superActor, rec: rec(), counts });
+    h.db = makeDb({ workspace: WS, actor: superActor, rec: rec() });
     h.permissionError = Object.assign(new Error("no export for you"), { code: "FORBIDDEN" });
-    await expect(appRouter.createCaller(makeCtx(1)).dangerZone.exportData()).rejects.toThrow(/no export for you/);
+    await expect(appRouter.createCaller(makeCtx(1)).dangerZone.exportUrl()).rejects.toThrow(/no export for you/);
   });
 
   it("refuses an admin before the permission check is even reached", async () => {
-    h.db = makeDb({ workspace: WS, actor: { id: 2, userId: 2, role: "admin", deactivatedAt: null }, rec: rec(), counts });
-    const e = await refusal(appRouter.createCaller(makeCtx(2)).dangerZone.exportData());
+    h.db = makeDb({ workspace: WS, actor: { id: 2, userId: 2, role: "admin", deactivatedAt: null }, rec: rec() });
+    const e = await refusal(appRouter.createCaller(makeCtx(2)).dangerZone.exportUrl());
     expect(e.code).toBe("FORBIDDEN");
     expect(e.message).toMatch(/only super admins can export/i);
     expect(h.permissionChecks).toHaveLength(0);
-  });
-
-  it("reports zero counts rather than omitting an entity", async () => {
-    h.db = makeDb({ workspace: WS, actor: superActor, rec: rec(), counts: new Map() });
-    const out = await appRouter.createCaller(makeCtx(1)).dangerZone.exportData();
-    expect(Object.keys(out.summary)).toHaveLength(6);
-    expect(Object.values(out.summary).every((v) => v === 0)).toBe(true);
   });
 });

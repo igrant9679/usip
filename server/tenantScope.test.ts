@@ -335,6 +335,8 @@ parent and add an entry to UPDATE_BASELINE with the reason.
     const ALIASED_OK: Record<string, string> = {
       "server/routers/are/prospects.ts::areExecutionQueue":
         "queueWhere is built immediately above with eq(workspaceId, ctx.workspace.id) as its first term and is used by the count and the update together — hoisting is what keeps those two in agreement.",
+      "server/services/workspaceDeletion.ts::t":
+        "the batched delete of a whole workspace: every caller passes its clause written out (its workspaceId, or ids just read by it), and workspaceDeletion.test.ts holds every table of another workspace unchanged.",
     };
     const offenders: string[] = [];
     for (const f of sourceFiles(join(ROOT, "server"))) {

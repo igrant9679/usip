@@ -17,6 +17,7 @@ import {
 } from "../../drizzle/schema";
 import { invokeLLM } from "../_core/llm";
 import { storagePut } from "../storage";
+import { eraseReplaced } from "../services/workspaceExport";
 
 export const accountBriefsRouter = router({
   /** Generate (or regenerate) an AI brief for an account */
@@ -222,6 +223,7 @@ Keep each section to 2-3 sentences. Be specific, actionable, and sales-focused.`
         .update(accountBriefs)
         .set({ pdfUrl: put.url })
         .where(eq(accountBriefs.id, brief.id));
+      await eraseReplaced(brief.pdfUrl, ctx.workspace.id);
 
       return { url: put.url };
     }),

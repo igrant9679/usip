@@ -746,7 +746,7 @@ describe("G48: the Danger zone offers super-admin actions to super admins", () =
     const d = danger();
     expect(d).toContain("const superOnly = canEdit && isSuperAdmin;");
     for (const b of [
-      "disabled={!superOnly || exportMut.isPending}",
+      "<DownloadEverythingButton disabled={!superOnly} />",
       "disabled={!superOnly || sampleTotal === 0 || removeSample.isPending}",
       "disabled={!superOnly} onClick={() => setShowTransfer((v) => !v)}",
       "disabled={!superOnly || unarchiveMut.isPending}",
@@ -755,11 +755,13 @@ describe("G48: the Danger zone offers super-admin actions to super admins", () =
     expect(d).not.toMatch(/disabled=\{!canEdit[ }]/);
   });
 
-  it("the export is named for what it is: counts, not data", () => {
+  // Counts only until 2026-12-29; now it is the records themselves (services/workspaceExport).
+  it("the export is named for what it is: everything, and what is left out", () => {
     const d = danger();
     expect(d).not.toContain("Export all workspace data");
-    expect(d).toContain("Download workspace summary");
-    expect(d).toContain("Counts only, not the records themselves.");
+    expect(d).toContain("Download everything");
+    expect(d).toContain("every record in this workspace");
+    expect(d).toContain("are left out.");
   });
 });
 

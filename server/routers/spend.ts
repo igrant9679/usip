@@ -13,6 +13,11 @@
  *   spend.setMembershipPlan  the owner's per-workspace membership plan, which
  *                       sets the monthly prospect-data allowance (owner
  *                       approved 2026-11-25; services/prospectAllowance)
+ *   spend.endedMemberships  the workspaces whose membership has ended: still
+ *                       read-only, or due for deletion (services/endedMembership)
+ *   spend.deletionPreview / deleteWorkspace / continueDeletion / deletions
+ *                       deleting one of those, by a person who types its name
+ *                       (services/workspaceDeletion)
  *   spend.allowance     this workspace's allowance this month, for Settings →
  *                       Data sources (anyone in the workspace; counts only)
  *
@@ -262,6 +267,64 @@ export const spendRouter = router({
       });
       return { ok: true as const };
     }),
+
+  /**
+   * Workspaces whose membership has ended (Terms, section 17): read-only for
+   * 30 days, then due for deletion. The soonest first, with who is written to
+   * and which emails went out.
+   */
+  endedMemberships: adminProcedure.query(async () => {
+    const { endedWorkspaces } = await import("../services/endedMembership");
+    const { noticesSent } = await import("../services/membershipNotices");
+    const list = await endedWorkspaces();
+    const told = await noticesSent(list);
+    return list.map((w) => ({
+      id: w.id,
+      name: w.name,
+      endedAt: w.window.endedAt,
+      until: w.window.until,
+      due: w.due,
+      emails: w.people.map((p) => p.email),
+      told: told.get(w.id) ?? { ended: null, deleteSoon: null },
+    }));
+  }),
+
+  /** Why a workspace may not be deleted yet, or what goes with it. */
+  deletionPreview: adminProcedure.input(z.object({ workspaceId: z.number().int().positive() })).query(async ({ input }) => {
+    const { deletionPreview } = await import("../services/workspaceDeletion");
+    return deletionPreview(input.workspaceId);
+  }),
+
+  /**
+   * Delete one workspace for good. Answers once nobody can open it any more;
+   * the rest goes on in the background and `deletions` says how far it is.
+   */
+  deleteWorkspace: adminProcedure
+    .input(z.object({ workspaceId: z.number().int().positive(), typedName: z.string().max(200) }))
+    .mutation(async ({ ctx, input }) => {
+      const { DeletionRefused, beginDeletion, runDeletion } = await import("../services/workspaceDeletion");
+      try {
+        await beginDeletion({ ...input, userId: ctx.user.id });
+      } catch (e) {
+        if (e instanceof DeletionRefused) throw new TRPCError({ code: "PRECONDITION_FAILED", message: e.message });
+        throw e;
+      }
+      void runDeletion(input.workspaceId).catch((e: unknown) => console.error(`[spend] deleting workspace ${input.workspaceId}:`, (e as Error).message));
+      return { ok: true as const };
+    }),
+
+  /** Carry on a deletion that stopped. Does nothing for a workspace no deletion was begun for. */
+  continueDeletion: adminProcedure.input(z.object({ workspaceId: z.number().int().positive() })).mutation(async ({ input }) => {
+    const { runDeletion } = await import("../services/workspaceDeletion");
+    void runDeletion(input.workspaceId).catch((e: unknown) => console.error(`[spend] deleting workspace ${input.workspaceId}:`, (e as Error).message));
+    return { ok: true as const };
+  }),
+
+  /** Every deletion begun: how far, whether it stopped, and whether its owner was told. */
+  deletions: adminProcedure.query(async () => {
+    const { deletionList } = await import("../services/workspaceDeletion");
+    return deletionList();
+  }),
 
   /**
    * The platform owner's per-workspace membership plan (owner approved

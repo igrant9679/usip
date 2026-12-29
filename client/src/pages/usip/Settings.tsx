@@ -2,10 +2,10 @@ import { invalidAllowlistEntries, ipMatchesAllowlist, normalizeAllowlist } from 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { todayLocal } from "@/lib/localDay";
 import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { DownloadEverythingButton } from "@/components/usip/DownloadEverythingButton";
 import { Section, StatusPill, confirmAction, fmt$ } from "@/components/usip/Common";
 import { PageHeader, Shell, StatCard, SubNav } from "@/components/usip/Shell";
 import { SpendSection } from "@/components/usip/SpendReport";
@@ -20,7 +20,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import { SWEEP_DAILY_CAP_DEFAULT, SWEEP_DAILY_CAP_MAX, SWEEP_DAILY_CAP_MIN } from "@shared/enrichmentLimits";
 import { NOTIFY_EVENTS, type NotifyPolicy } from "@shared/notifyPolicy";
-import { AlertTriangle, Bell, Building2, CheckCircle2, CreditCard, Download, ExternalLink, Loader2, Mail, Palette, Plug, ShieldCheck, TestTube2, Trash2, User, XCircle, Zap, Settings as SettingsIcon, Database } from "lucide-react";
+import { AlertTriangle, Bell, Building2, CheckCircle2, CreditCard, ExternalLink, Loader2, Mail, Palette, Plug, ShieldCheck, TestTube2, Trash2, User, XCircle, Zap, Settings as SettingsIcon, Database } from "lucide-react";
 import { useReduceMotion } from "@/components/PageTransition";
 import { useTheme, PALETTES } from "@/contexts/ThemeContext";
 import { SignaturePointer } from "@/components/usip/settings/SignatureSection";
@@ -2134,7 +2134,6 @@ function BillingTab({ usage, canEdit }: { usage: any; canEdit: boolean }) {
 
 function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: boolean }) {
   const superOnly = canEdit && isSuperAdmin;
-  const [exportResult, setExportResult] = useState<Record<string, number> | null>(null);
   const [transferUserId, setTransferUserId] = useState("");
   const [archiveConfirm, setArchiveConfirm] = useState("");
   const [showTransfer, setShowTransfer] = useState(false);
@@ -2162,21 +2161,6 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
     onError: (e) => toast.error(e.message),
   });
 
-  const exportMut = trpc.dangerZone.exportData.useMutation({
-    onSuccess: (data) => {
-      setExportResult(data.summary);
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `workspace-summary-${todayLocal()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast.success("Summary downloaded");
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
   const transferMut = trpc.dangerZone.transferOwnership.useMutation({
     onSuccess: () => { toast.success("Ownership transferred"); setShowTransfer(false); setTransferUserId(""); },
     onError: (e) => toast.error(e.message),
@@ -2184,6 +2168,9 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
 
   const current = trpc.workspace.current.useQuery();
   const isArchived = !!(current.data as any)?.workspace?.archivedAt;
+  const readOnly = current.data?.readOnly ?? null;
+  // Only a renewal reopens an ended membership; the platform owner may do it by hand.
+  const isPlatformOwner = useAuth().user?.role === "admin";
   const archiveMut = trpc.dangerZone.archiveWorkspace.useMutation({
     onSuccess: () => { toast.success("Workspace archived"); setShowArchive(false); current.refetch(); },
     onError: (e) => toast.error(e.message),
@@ -2202,22 +2189,17 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
         {!isSuperAdmin && (
           <p className="text-xs text-muted-foreground">You can see this card because you're an admin. Only a super admin can run these actions.</p>
         )}
-        {/* Export — a SUMMARY: counts per record type, no records. It was
-            called "Export all workspace data" (G48). */}
+        {/* Everything, as one ZIP (services/workspaceExport). It was a file of
+            counts, which is not an export (G48; owner 2026-12-29). */}
         <div className="flex items-start gap-3">
           <div className="flex-1">
-            <div className="text-sm font-medium">Download workspace summary</div>
-            <div className="text-xs text-muted-foreground">A JSON file with how many contacts, leads, accounts, deals, customers and tasks this workspace holds. Counts only, not the records themselves.</div>
-            {exportResult && (
-              <div className="mt-1 text-xs text-emerald-600">
-                In this workspace: {Object.entries(exportResult).map(([k, v]) => `${v} ${k}`).join(" · ")}
-              </div>
-            )}
+            <div className="text-sm font-medium">Download everything</div>
+            <div className="text-xs text-muted-foreground">
+              One ZIP file with every record in this workspace as spreadsheets (CSV), plus your attachments and the newest PDF
+              of each quote and account brief. Keys, passwords and your colleagues' private assistant chats are left out.
+            </div>
           </div>
-          <Button variant="outline" size="sm" disabled={!superOnly || exportMut.isPending} onClick={() => exportMut.mutate()}>
-            {exportMut.isPending ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-            Download
-          </Button>
+          <DownloadEverythingButton disabled={!superOnly} />
         </div>
 
         {/* Remove sample data */}
@@ -2321,17 +2303,19 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
           {isArchived ? (
             <div className="flex items-start gap-3">
               <div className="flex-1">
-                <div className="text-sm font-medium text-amber-700">This workspace is archived</div>
+                <div className="text-sm font-medium text-amber-700">{readOnly ? "This workspace is read-only" : "This workspace is archived"}</div>
                 <div className="text-xs text-muted-foreground">
+                  {readOnly ? readOnly.message : <>
                   Members are locked out and all autonomous activity (campaigns, sequences,
                   autopilots, enrichment) is frozen. No data has been deleted. Restoring
                   re-opens access and lets the engines resume on their next run.
+                  </>}
                 </div>
               </div>
-              <Button variant="outline" size="sm" disabled={!superOnly || unarchiveMut.isPending} onClick={() => unarchiveMut.mutate()}>
+              {(!readOnly || isPlatformOwner) && <Button variant="outline" size="sm" disabled={!superOnly || unarchiveMut.isPending} onClick={() => unarchiveMut.mutate()}>
                 {unarchiveMut.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
                 Restore workspace
-              </Button>
+              </Button>}
             </div>
           ) : (
           <div className="flex items-start gap-3">

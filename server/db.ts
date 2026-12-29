@@ -217,7 +217,7 @@ export type PermissionCtx = { workspace: { id: number }; user: { id: number }; m
  *        2026-09-20 when the key was first enforced; see shared/permissions.ts)
  *
  * WHERE THE SIX KEYS ARE ENFORCED, so the next person does not have to grep:
- *   export_data         admin.ts dangerZone.exportData; reports.ts exportCsv,
+ *   export_data         admin.ts dangerZone.exportUrl; reports.ts exportCsv,
  *                       sendNow, setSchedule(freq !== "none"); are/prospects.ts
  *                       exportRejections; operations.ts audit.exportCsv (the
  *                       audit CSV is rendered here, so unlike the Leads /

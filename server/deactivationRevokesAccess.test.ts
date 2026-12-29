@@ -121,10 +121,15 @@ describe("the scanner has something to scan", () => {
   });
 
   it("the stream routes and the file proxy use the shared door, and keep no lookup of their own", () => {
-    for (const rel of ["server/_core/streamHelpers.ts", "server/_core/storageProxy.ts"]) {
+    // With the caller's address for the IP allowlist since 2026-12-09. A stream
+    // also says it writes, so a read-only workspace refuses it (2026-12-29).
+    const doors = {
+      "server/_core/streamHelpers.ts": "workspaceDoorRefusal(db, user, workspaceId, clientIpOf(req), { writes: true })",
+      "server/_core/storageProxy.ts": "workspaceDoorRefusal(db, user, workspaceId, clientIpOf(req))",
+    };
+    for (const [rel, door] of Object.entries(doors)) {
       const src = strip(readFileSync(join(ROOT, rel), "utf8"));
-      // With the caller's address for the IP allowlist since 2026-12-09.
-      expect(src, rel).toContain("workspaceDoorRefusal(db, user, workspaceId, clientIpOf(req))");
+      expect(src, rel).toContain(door);
       expect(membershipLookups(src), rel).toEqual([]);
     }
   });

@@ -87,6 +87,15 @@ const SURFACES: Array<{
   gate: RegExp;
 }> = [
   {
+    // 2026-12-29: the emails about an ended membership go to whoever really
+    // owns the workspace now, and to the member who paid for it.
+    what: "an ended membership's emails reach an active owner, not a departed one",
+    file: "server/services/endedMembership.ts",
+    start: "export async function endedWorkspaces(",
+    end: "found.push(",
+    gate: /await workspaceNotifyUserId\(w\.id\)/,
+  },
+  {
     what: "the public booking page refuses a departed host",
     file: "server/routers/bookingLinks.ts",
     start: "getPublic: publicProcedure",
@@ -555,8 +564,8 @@ describe("every session-less path that names a member gates on active membership
     // 2026-12-24: 52, with the job-change and rebrand rules, which named no
     // owner at all before.
     // 2026-12-29: 54, with the follow-ups an AI call promised, and the message
-    // a caller leaves with the agent.
-    expect(SURFACES.length).toBe(54);
+    // a caller leaves with the agent; 55 with the emails about an ended membership.
+    expect(SURFACES.length).toBe(55);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 
@@ -661,6 +670,7 @@ describe("no unattended path reads workspaces.ownerUserId raw any more", () => {
     // the owner as team.deactivate and team.delete do. The raw column is the
     // question there too; it addresses nothing to the owner.
     ["server/scimHttp.ts", "setScimActive refuses to deprovision the workspace's owner, comparing the column to the person being deprovisioned"],
+    ["server/services/workspaceDeletion.ts", "refuses to delete a workspace the platform owner owns; it addresses nothing to the owner"],
     // 2026-11-07 (audit F1): picking whose system sender carries a sign-up
     // verification link. The account's own workspaces go through
     // pickResetSenderWorkspace (owned first, the reset mail's order); with
