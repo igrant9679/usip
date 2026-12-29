@@ -20,7 +20,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "campaign-emails-second-pass", at: "2026-12-29T20:46:00Z",
     title: "Campaign emails: fewer guesses, easier to read",
-    body: "Campaign emails no longer promise results, mention a talk you never had, or state our guesses about a company as fact. Market research written for one industry stays out of campaigns aimed at another. Long emails now come in short paragraphs. The AI adds no sign-off of its own, so write your signature under Settings, Email Prompt Editor in each campaign.",
+    body: "Campaign emails no longer promise results, mention a talk you never had, say what most companies do, or state our guesses about a company as fact. Market research written for one industry stays out of campaigns aimed at another. Long emails now come in short paragraphs. The AI adds no sign-off of its own, so write your signature under Settings, Email Prompt Editor in each campaign.",
     href: "/are/campaigns",
   },
   {
