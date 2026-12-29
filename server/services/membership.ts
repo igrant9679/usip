@@ -35,6 +35,10 @@
  * are refused, nothing is deleted. The owner can still open it and read their
  * data but cannot restore it (admin.unarchiveWorkspace asks membershipEnded);
  * an active membership restores it.
+ *
+ * THE WORKSPACES MADE FROM IT share its plan's prospect data (owner,
+ * 2026-12-29; services/allowanceSharing), so its plan changes theirs at once,
+ * and they close and reopen with it.
  */
 import crypto from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, like, notExists, sql } from "drizzle-orm";
@@ -52,6 +56,7 @@ import {
 } from "@shared/membership";
 import type { MembershipPlan } from "@shared/prospectAllowance";
 import { createWorkspace } from "./workspaceCreation";
+import { allowanceAccountOf, closeSharingWorkspaces, reopenSharingWorkspaces } from "./allowanceSharing";
 import { allowanceFor, membershipPlanOf, setMembershipPlan } from "./prospectAllowance";
 import { isEmailVerificationPending } from "./accountEmailVerification";
 
@@ -258,11 +263,11 @@ async function makeLinkedWorkspace(
   source: MembershipSource,
   externalId: string,
   plan: MembershipPlan,
-  make: Parameters<typeof createWorkspace>[1],
+  make: Omit<Parameters<typeof createWorkspace>[1], "allowance">,
 ): Promise<{ id: number; name: string }> {
   let made = 0;
   try {
-    const workspace = await createWorkspace(db, make);
+    const workspace = await createWorkspace(db, { ...make, allowance: { kind: "own-plan" } });
     made = workspace.id;
     await setMembershipPlan(workspace.id, plan);
     await db
@@ -368,6 +373,9 @@ export async function updateMembership(input: UpdateInput): Promise<MembershipVi
       // running. Only a live workspace: one its owner archived keeps its date.
       // The write changes nothing a second time, so it needs no claim.
       await db.update(workspaces).set({ archivedAt: new Date() }).where(and(eq(workspaces.id, link.workspaceId), isNull(workspaces.archivedAt)));
+      // The workspaces sharing its plan too, before "ended" is recorded: a
+      // failure here is answered as one, and the site's retry finishes it.
+      await auditSharing(await closeSharingWorkspaces(link.workspaceId), link.workspaceId, true);
       await claimRow(db.update(membershipLinks).set({ status: "ended", endedAt: new Date() })
         .where(and(eq(membershipLinks.id, link.id), eq(membershipLinks.status, "active"))));
     } else {
@@ -377,7 +385,10 @@ export async function updateMembership(input: UpdateInput): Promise<MembershipVi
       // that its owner had archived themselves.
       const won = await claimRow(db.update(membershipLinks).set({ status: "active", endedAt: null })
         .where(and(eq(membershipLinks.id, link.id), eq(membershipLinks.status, "ended"))));
-      if (won) await db.update(workspaces).set({ archivedAt: null }).where(eq(workspaces.id, link.workspaceId));
+      if (won) {
+        await db.update(workspaces).set({ archivedAt: null }).where(eq(workspaces.id, link.workspaceId));
+        await auditSharing(await reopenSharingWorkspaces(link.workspaceId), link.workspaceId, false);
+      }
     }
     invalidateArchivedWorkspaceCache();
   }
@@ -395,6 +406,20 @@ export async function updateMembership(input: UpdateInput): Promise<MembershipVi
     });
   }
   return { ...after, previous: before };
+}
+
+/** Say in each workspace's own audit log why it closed or reopened: nobody in it did that. */
+async function auditSharing(workspaceIds: number[], sharesWith: number, archived: boolean): Promise<void> {
+  for (const id of workspaceIds) {
+    await recordAudit({
+      workspaceId: id,
+      actorUserId: null,
+      action: "update",
+      entityType: "workspace",
+      entityId: id,
+      after: { via: "membership_site", archived, sharesPlanOfWorkspace: sharesWith },
+    });
+  }
 }
 
 /** What Velocity holds for a membership, with this month's prospect-data use. */
@@ -513,11 +538,20 @@ export async function correctOwnerAddress(input: AddressInput): Promise<Membersh
   return { ...(await viewOf(db, { ...link, userId: account.id })), changed: true };
 }
 
-/** True when this workspace's membership is over, so only a renewal (or the platform owner) restores it. */
+/**
+ * True when the membership this workspace runs on is over, so only a renewal
+ * (or the platform owner) restores it: its own, or that of the workspace
+ * whose plan it shares.
+ */
 export async function membershipEnded(workspaceId: number): Promise<boolean> {
   const db = await getDb();
   if (!db) return false;
-  const rows = await db.select({ status: membershipLinks.status }).from(membershipLinks).where(eq(membershipLinks.workspaceId, workspaceId));
+  const statusOf = (id: number) => db.select({ status: membershipLinks.status }).from(membershipLinks).where(eq(membershipLinks.workspaceId, id));
+  let rows = await statusOf(workspaceId);
+  if (rows.length === 0) {
+    const { accountId } = await allowanceAccountOf(workspaceId);
+    if (accountId !== workspaceId) rows = await statusOf(accountId);
+  }
   return rows.length > 0 && rows.every((r) => r.status === "ended");
 }
 

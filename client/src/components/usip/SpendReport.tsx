@@ -225,23 +225,29 @@ function SharedKeyCell({
  * One workspace's membership plan: the picker saves at once (spend.
  * setMembershipPlan), and the line under it is this month's prospect data.
  * "No plan" = nothing counted or held back, which every workspace is until a
- * plan is picked here.
+ * plan is picked here. One a member made from another workspace shares that
+ * one's amount instead (owner 2026-12-29), and the picker says whose.
  */
 function MembershipPlanCell({
-  workspaceId, allowance,
+  workspaceId, allowance, sharesWith,
 }: {
   workspaceId: number;
+  sharesWith: { name: string; now: boolean } | null;
   allowance: { plan: string | null; used?: number; limit?: number; resetsOn?: string; unreadable?: boolean };
 }) {
   const utils = trpc.useUtils();
   const save = trpc.spend.setMembershipPlan.useMutation({
     onSuccess: (r) => {
       utils.spend.platform.invalidate();
-      toast.success(r.plan ? `Plan set to ${PLAN_LABEL[r.plan]}` : "Plan removed: nothing is counted for this workspace");
+      toast.success(
+        r.plan ? `Plan set to ${PLAN_LABEL[r.plan]}`
+        : sharesWith ? `Plan removed: it shares ${sharesWith.name}'s amount again`
+        : "Plan removed: nothing is counted for this workspace",
+      );
     },
     onError: (e) => toast.error(e.message),
   });
-  const current: MembershipPlan | "" = isMembershipPlan(allowance.plan) ? allowance.plan : "";
+  const current: MembershipPlan | "" = !sharesWith?.now && isMembershipPlan(allowance.plan) ? allowance.plan : "";
   return (
     <div className="space-y-1">
       <select
@@ -251,7 +257,7 @@ function MembershipPlanCell({
         disabled={save.isPending}
         onChange={(e) => save.mutate({ workspaceId, plan: e.target.value === "" ? null : (e.target.value as MembershipPlan) })}
       >
-        <option value="">No plan (not counted)</option>
+        <option value="">{sharesWith ? `Shares ${sharesWith.name}'s amount` : "No plan (not counted)"}</option>
         {MEMBERSHIP_PLANS.map((p) => <option key={p} value={p}>{planOptionLabel(p)}</option>)}
       </select>
       <div className="text-[11px] text-muted-foreground">
@@ -410,7 +416,7 @@ function PlatformSpendSection() {
                       {w.name} <span className="text-muted-foreground">#{w.id}{w.archived ? " · archived" : ""}</span>
                     </td>
                     <td className="px-3 py-2">
-                      <MembershipPlanCell workspaceId={w.id} allowance={w.allowance} />
+                      <MembershipPlanCell workspaceId={w.id} allowance={w.allowance} sharesWith={w.sharesWith} />
                     </td>
                     <td className="px-3 py-2">
                       <SharedKeyCell key={`r${w.sharedReoonDailyCap}`} workspaceId={w.id} vendor="reoon" allowed={w.sharedReoonKey} cap={w.sharedReoonDailyCap}

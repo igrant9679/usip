@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "extra-workspaces-share", at: "2026-12-29T16:05:00Z",
+    title: "Extra workspaces share your plan's prospect data",
+    body: "On a membership plan, a workspace you make for a client now uses the same monthly prospect data as the one you made it from. You can make as many as you need, and the plan's number is what they have between them. Settings, Data sources says how many workspaces share it and what they've all used. Workspaces you already had haven't changed.",
+    href: "/settings",
+  },
+  {
     id: "titles-either-way", at: "2026-12-29T15:19:00Z",
     title: "A job title counts whichever way round it's written",
     body: "Source search and campaigns now read Finance Director, Director of Finance and Director, Finance as the same job, and VP as Vice President. Campaigns used to score the other wording lower, which screened good matches out. And when Velocity has no last name for somebody, your emails, invites and LinkedIn messages leave it out instead of printing (unknown).",
