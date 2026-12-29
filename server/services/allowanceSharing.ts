@@ -22,7 +22,9 @@
  * The workspaces sharing its amount close with it, each marked `closedWith`,
  * and a renewal reopens exactly the marked ones: one its owner had archived
  * themselves stays archived. A workspace the platform owner put on a plan of
- * its own shares nothing and is left alone.
+ * its own shares nothing and is left alone. Their super admin can still open
+ * them, so shared data is stopped by the membership itself (membershipEnded),
+ * not by the archive (owner, 2026-12-29).
  *
  * A FAILED READ IS NOT AN ANSWER: everything here throws when it cannot be
  * read, and services/prospectAllowance then grants nothing shared. The one
@@ -30,7 +32,7 @@
  * not landed): with no table no link was ever written, so nobody is linked.
  */
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { workspaceSettings, workspaceSharedAllowance, workspaces } from "../../drizzle/schema";
+import { membershipLinks, workspaceSettings, workspaceSharedAllowance, workspaces } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { affectedRowsOf } from "../_core/claim";
 import { driverErrorOf } from "../_core/dbErrorText";
@@ -114,6 +116,27 @@ export async function allowanceAccountOf(workspaceId: number): Promise<Allowance
     if (!w) throw new Error(`workspace ${workspaceId} shares the prospect data of workspace ${at}, which does not exist`);
   }
   return { accountId: at, plan: null };
+}
+
+/**
+ * True when the membership this workspace runs on is over: its own, or that
+ * of the workspace whose amount it shares. Until it is renewed nothing shared
+ * is used here (services/prospectAllowance.holdAllowance and
+ * prospectSources/registry.eligibleFor ask this), nobody but the platform
+ * owner restores it, and no workspace is made from it. False for a workspace
+ * no membership is behind. `accountId`: the account, when the caller has just
+ * read it. Throws when it cannot be read.
+ */
+export async function membershipEnded(workspaceId: number, accountId?: number): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const statusOf = (id: number) => db.select({ status: membershipLinks.status }).from(membershipLinks).where(eq(membershipLinks.workspaceId, id));
+  let rows = await statusOf(workspaceId);
+  if (rows.length === 0) {
+    const account = accountId ?? (await allowanceAccountOf(workspaceId)).accountId;
+    if (account !== workspaceId) rows = await statusOf(account);
+  }
+  return rows.length > 0 && rows.every((r) => r.status === "ended");
 }
 
 /** The workspace whose amount this one uses when it is on no plan of its own, or null for one that is linked to none. */

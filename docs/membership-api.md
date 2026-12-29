@@ -152,7 +152,7 @@ The plan changed, or the membership ended or came back. Send `plan`, `status`, o
 
 | `status` | What happens |
 |---|---|
-| `ended` | The workspace is archived: every engine stops (no sending, no discovery, no AI runs), members below the owner are refused, nothing is deleted. The owner can still open it and read or export their data, and cannot restore it themselves. |
+| `ended` | The workspace is archived: every engine stops (no sending, no discovery, no AI runs), members below the owner are refused, nothing is deleted. The owner can still open it and read or export their data, and cannot restore it themselves. Our prospect databases stop for it too, searches included, until `active`; a key of the member's own keeps working. |
 | `active` | A workspace archived by `ended` is restored and its engines resume. |
 
 **Workspaces the member made themselves** (New workspace in the app, one per client) have no id here and need no call. They share the monthly prospect data of the workspace they were made from, so a `plan` change reaches them at once, `ended` archives them with it, and `active` restores the ones `ended` archived. The use reported by `/status` is what all of them took together.

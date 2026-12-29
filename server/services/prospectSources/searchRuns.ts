@@ -76,7 +76,9 @@ export async function countMatches(workspaceId: number, criteria: SearchCriteria
   mustNarrow(criteria);
   const { singleSourceFor } = await import("../prospectSourceChoice");
   const single = await singleSourceFor(workspaceId);
-  const { eligible } = await eligibleFor(workspaceId, criteria, { only: single ? [single.slug] : only });
+  const { eligible, skipped } = await eligibleFor(workspaceId, criteria, { only: single ? [single.slug] : only });
+  const over = eligible.length === 0 ? skipped.find((x) => x.reason === "membership_ended") : null;
+  if (over) throw new Error(over.detail);
   return Promise.all(eligible.filter((e) => e.source.count).map(async (e) => {
     const r = await e.source.count!(criteria, e.credentials);
     return { slug: e.source.slug, total: r.ok ? r.total : null, error: r.ok ? null : r.message };

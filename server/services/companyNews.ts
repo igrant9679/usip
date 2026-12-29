@@ -35,11 +35,13 @@ import {
 } from "@shared/companyNews";
 import { companyPlace } from "@shared/places";
 import { countHeld, type HeldBack, type HeldReason } from "@shared/playbooks";
+import { ALLOWANCE_ENDED_REASON } from "@shared/prospectAllowance";
 import { PROSPECT_DATABASE_SLUGS, TICKED_BY_DEFAULT, emptyCriteria, type ProspectSourceSlug, type SearchCriteria } from "@shared/prospectSources";
 import { claimRow } from "../_core/claim";
 import { invokeLLM } from "../_core/llm";
 import type { getDb } from "../db";
 import { parseLlmJson } from "../routers/are/llmJson";
+import { membershipEnded } from "./allowanceSharing";
 import { existingBusinessKind, loadExistingBusiness } from "./are/existingBusiness";
 import { existingClaim, queueIdentityIndexFor } from "./are/queueIdentity";
 import { identityShapeOfPerson } from "./are/pushPeople";
@@ -656,6 +658,7 @@ export async function findPeopleAt(
   const release = () => db.update(newsCompanies).set(before).where(and(eq(newsCompanies.id, newsId), eq(newsCompanies.workspaceId, workspaceId)));
   if (!runId) {
     const source = await peopleSourceFor(workspaceId);
+    if (!source && await membershipEnded(workspaceId)) throw fail(ALLOWANCE_ENDED_REASON);
     if (!source) throw fail("None of your prospect sources can look for people by company right now. You can add someone in People yourself.");
     // Taken before anything is spent: a second press finds it taken.
     if (!(await claimRow(db.update(newsCompanies).set({ searchedAt: new Date(), searchRunId: null })

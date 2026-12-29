@@ -28,6 +28,12 @@
  * number. A run that dies between hold and settle keeps its units counted
  * (an over-count against the member, never spend past the number).
  *
+ * AN ENDED MEMBERSHIP TAKES NOTHING SHARED (owner, 2026-12-29). Its archived
+ * workspace can still be opened by its super admin, so the hold asks the
+ * membership itself, and a shared or lent key grants nothing until it is
+ * renewed. Searching is refused where sources are picked
+ * (prospectSources/registry.eligibleFor), since a preview holds nothing.
+ *
  * A FAILED READ IS NOT AN ANSWER (the failure-masking class): when the plan
  * or the key's origin cannot be read, the hold grants nothing shared and
  * says so (ALLOWANCE_UNKNOWN_REASON), and the error is logged. It never
@@ -47,9 +53,10 @@ import { affectedRowsOf } from "../_core/claim";
 import { linkedKeyVia, linkedSourceRow } from "./keyShares";
 import { extractLinkedInIdentifier } from "./linkedinLookup";
 import { nameOrgDedupKey } from "./are/queueIdentity";
-import { allowanceAccountOf, workspacesSharing } from "./allowanceSharing";
+import { allowanceAccountOf, membershipEnded, workspacesSharing } from "./allowanceSharing";
 import { sourceUsedUpMessage } from "@shared/sourceNames";
 import {
+  ALLOWANCE_ENDED_REASON,
   ALLOWANCE_UNKNOWN_REASON,
   PLAN_MONTHLY_LIMIT,
   allowanceDay,
@@ -91,14 +98,16 @@ async function usedIn(workspaceId: number, period: string): Promise<number> {
  * This month's allowance: `{ plan, limit, used, remaining, period, resetsOn }`,
  * or `{ plan: null }` when the workspace is on no plan (unlimited, uncounted).
  * `sharedBy` is set when more than one workspace uses the amount: `used` is
- * then what all of them took. Throws when it cannot be read; screens catch
+ * then what all of them took. `ended` when the membership behind it is over
+ * and none of it can be used. Throws when it cannot be read; screens catch
  * and say so.
  */
 export async function allowanceFor(workspaceId: number, at: Date = new Date()): Promise<AllowanceState> {
   const { accountId, plan } = await allowanceAccountOf(workspaceId);
   if (!plan) return { plan: null };
   const period = allowancePeriod(at);
-  return withSharers(buildAllowance(plan, await usedIn(accountId, period), period), accountId);
+  const a = await withSharers(buildAllowance(plan, await usedIn(accountId, period), period), accountId);
+  return (await membershipEnded(workspaceId, accountId)) ? { ...a, ended: true } : a;
 }
 
 async function withSharers(a: ProspectAllowance, accountId: number): Promise<ProspectAllowance> {
@@ -455,6 +464,7 @@ function logUnreadable(workspaceId: number, vendor: AllowanceVendor, what: strin
  *   - a key that is not its own, workspace on a plan: the month's allowance,
  *     the plan's daily cap for this source, and (from the pool) the source's
  *     platform ceiling are all held, together: granted is the least of them;
+ *   - the same key once that workspace's membership has ended: nothing;
  *   - from the pool, workspace on no plan: only the platform ceiling.
  *
  * `opts.unitsEach`: what one person costs the source's account, when it is
@@ -499,6 +509,7 @@ export async function holdAllowance(
   if (origin !== "own") {
     try {
       ({ accountId: account, plan } = await allowanceAccountOf(workspaceId));
+      if (await membershipEnded(workspaceId, account)) return blocked(asked, ALLOWANCE_ENDED_REASON);
     } catch (e) {
       logUnreadable(workspaceId, vendor, "the membership plan", e);
       return blocked(asked, ALLOWANCE_UNKNOWN_REASON);

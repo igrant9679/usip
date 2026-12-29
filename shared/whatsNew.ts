@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "ended-membership-data", at: "2026-12-29T18:08:00Z",
+    title: "When a membership ends, its prospect data stops",
+    body: "Once a membership is over, our prospect databases can't be used in its workspaces, searches and previews included, until it's renewed. Everyone you've already saved stays, and prospect source keys of your own keep working. Nothing changes while your membership is active.",
+    href: "/settings",
+  },
+  {
     id: "extra-workspaces-share", at: "2026-12-29T16:05:00Z",
     title: "Extra workspaces share your plan's prospect data",
     body: "On a membership plan, a workspace you make for a client now uses the same monthly prospect data as the one you made it from. You can make as many as you need, and the plan's number is what they have between them. Settings, Data sources says how many workspaces share it and what they've all used. Workspaces you already had haven't changed.",

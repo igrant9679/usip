@@ -114,7 +114,7 @@ export type SourceChoice = {
   keyFrom: KeyOriginDetail;
   /** False only for an own key nothing counts: the pool workspace's own keys count against the ceilings. */
   counted: boolean;
-  /** Whether it has room this month: the plan's month, today's cap, and the pool's ceiling. */
+  /** Whether it has room this month: the membership, the plan's month, today's cap, and the pool's ceiling. */
   hasRoom: boolean;
   /** Why not, when it has none. */
   roomNote: string | null;
@@ -138,7 +138,9 @@ export async function sourceChoices(workspaceId: number): Promise<{ onPlan: bool
     let hasRoom = true;
     let roomNote: string | null = null;
     const fromPool = await drawsOnPool(workspaceId, slug, keyFrom);
-    if (fromPool && s.monthlyCeiling != null && (await poolUsedThisMonth(slug)) >= s.monthlyCeiling) {
+    if (keyFrom !== "own" && allowance.plan && allowance.ended) {
+      hasRoom = false; roomNote = "off until the membership is renewed";
+    } else if (fromPool && s.monthlyCeiling != null && (await poolUsedThisMonth(slug)) >= s.monthlyCeiling) {
       hasRoom = false; roomNote = "used up for this month";
     } else if (keyFrom !== "own") {
       if (allowance.plan && allowance.remaining <= 0) {

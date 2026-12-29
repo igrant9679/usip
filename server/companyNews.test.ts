@@ -69,6 +69,7 @@ vi.mock("./services/are/pushPeople", async (a) => {
 });
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
+import { ALLOWANCE_ENDED_REASON } from "@shared/prospectAllowance";
 import { appRouter } from "./routers";
 import { NEWS_COMPANY_STATUS, NEWS_KINDS, canLookAgain, canLookForPeople, givesMoneyAway, isItsSchools, isNoNews, statesInWords, inTheNewsGuidance, newsHook, newsSearchSize, newsSearches, NEWS_SEARCH_ROOM, newsTopics, suggestedTopics } from "@shared/companyNews";
 import { US_STATES } from "@shared/places";
@@ -1139,6 +1140,9 @@ describe("Find people", () => {
     expect(await status()).toEqual({ "Birch Credit Union": "needs_people" });
     h.eligible = []; h.startFails = null;
     expect((await refusal(look(f.id))).message).toMatch(/None of your prospect sources/);
+    // When that is because the membership is over, it says so.
+    rows("membership_links").push({ id: 1, source: "meyousocial", externalId: "m-1", workspaceId: WS, userId: 1, email: "member@example.com", status: "ended" });
+    expect((await refusal(look(f.id))).message).toBe(ALLOWANCE_ENDED_REASON);
     expect(rows("news_companies")[0].searchedAt).toBeNull();
   });
 

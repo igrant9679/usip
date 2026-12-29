@@ -276,7 +276,8 @@ export const attentionRouter = router({
     let prospectDataUsedUp: (typeof EMPTY)["prospectDataUsedUp"] = null;
     try {
       const a = await allowanceFor(ws);
-      if (a.plan && allowanceUsedUp(a)) {
+      // Not once the membership is over: it would not start again next month.
+      if (a.plan && !a.ended && allowanceUsedUp(a)) {
         prospectDataUsedUp = { used: a.used, limit: a.limit, planLabel: a.planLabel, resetsOn: a.resetsOn, message: allowanceUsedUpReason(a) };
       }
     } catch (e) {

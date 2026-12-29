@@ -312,16 +312,17 @@ export async function lookupOutside(
       const per = (view.run.perSource ?? {}) as Record<string, { skipped?: string; detail?: string; error?: string; held?: boolean }>;
       const slugs = Object.keys(per);
       const unable: string[] = [];
+      let over: string | null = null;
       for (let i = 0; i < slugs.length; i++) {
         const name = getSource(slugs[i] as ProspectSourceSlug).displayName;
         const o = per[slugs[i]];
-        if (o.skipped) { if (o.skipped === "cannot_honour") unable.push(name); continue; }
+        if (o.skipped) { if (o.skipped === "cannot_honour") unable.push(name); else if (o.skipped === "membership_ended") over = o.detail ?? null; continue; }
         searched.push(name);
         if (o.error) notes.push(`${name}: ${String(o.error).slice(0, 200)}`);
       }
       if (view.run.status !== "complete") notes.push(`The database search did not finish${view.run.error ? `: ${String(view.run.error).slice(0, 200)}` : "."}`);
       else if (searched.filter((s) => s !== "LinkedIn").length === 0) {
-        notes.push(unable.length
+        notes.push(over ? over : unable.length
           ? `${unable.join(", ")} cannot search by ${plan.companyDomains.length ? "company domain" : plan.kind === "company" ? "company name" : "name"}, so no database was asked.`
           : "None of the connected databases could be asked just now.");
       }
