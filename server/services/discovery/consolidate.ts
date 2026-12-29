@@ -36,7 +36,7 @@
 import { and, eq } from "drizzle-orm";
 import { canonicalText } from "@shared/canonicalText";
 import { CONFIDENCE, emailVerdict, mergeAll, type Candidate, type ProvenanceMap } from "../enrichment/fieldMerge";
-import { normalizePersonNamePair } from "../enrichment/personName";
+import { credentialForSurname, normalizePersonNamePair } from "../enrichment/personName";
 import { isConsumerDomain, normalizeCompanyDisplayName, normalizeCompanyName, normalizeDomain, normalizedAccountFields } from "../company/normalize";
 import { COUNTRY_CODES, regionCountry } from "../prospectSources/bridge";
 import { extractLinkedInIdentifier } from "../linkedinLookup";
@@ -572,7 +572,8 @@ export async function persistAsProspects(
       // Fresh insert keeps its shape and now carries a ledger from birth.
       // People "Name" rule (owner 2026-08-25): first + last only,
       // capitalization normalized, at the birth seam.
-      const namePair = normalizePersonNamePair(c.firstName, c.lastName);
+      const real = credentialForSurname(c.firstName, c.lastName, email);
+      const namePair = real ?? normalizePersonNamePair(c.firstName, c.lastName);
       const merged = mergeAll({}, {}, discoveryCandidates);
       const [ins] = await db.insert(prospects).values({
         workspaceId,
@@ -595,7 +596,7 @@ export async function persistAsProspects(
         verificationStatus: c.status,
         verificationSetBy: "discovery",
         verificationSetAt: new Date(),
-        verificationNotes,
+        verificationNotes: real ? [real.note, verificationNotes].filter(Boolean).join(" · ") : verificationNotes,
         sourceUrls: sourceUrlsJson,
         linkedinUrlVerified: c.linkedinUrlVerified,
         lastEnrichedAt: new Date(),

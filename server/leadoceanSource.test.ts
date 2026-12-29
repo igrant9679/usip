@@ -1612,8 +1612,9 @@ describe("Source search with it ticked", () => {
     expect(await ask(ADMIN, { sources: ["apollo"] })).toEqual([]);
     // A whole audience's roles at once, and what to leave out, reach the source.
     const roles = Array.from({ length: 42 }, (_, i) => `Role ${i}`);
-    await ask(ADMIN, { criteria: { ...CRITERIA, jobTitles: roles, excludeCompanyNames: ["School"] } });
-    expect(v.calls.at(-1)!.body).toMatchObject({ title: roles, excludeCompanyName: ["School"], count: true, limit: 1 });
+    const without = Array.from({ length: 30 }, (_, i) => `Kind ${i}`);
+    await ask(ADMIN, { criteria: { ...CRITERIA, jobTitles: roles, excludeCompanyNames: without } });
+    expect(v.calls.at(-1)!.body).toMatchObject({ title: roles, excludeCompanyName: without, count: true, limit: 1 });
     await expect(ask(ADMIN, { criteria: { ...emptyCriteria(), hasEmail: true } })).rejects.toThrow(/at least one filter/);
 
     vi.stubGlobal("fetch", vendor({ sizing: { unsupportedFilters: ["hqState"] } }).impl);

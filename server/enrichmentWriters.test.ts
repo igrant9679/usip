@@ -170,6 +170,20 @@ describe("the person link", () => {
   });
 });
 
+describe("someone new, sent with a credential for a last name", () => {
+  const sent = (id: number, over: object) => upsertPersonForRow(WS, {
+    id, campaignId: 1, sourceType: "leadocean", firstName: "Jon", lastName: "Icma", email: null, linkedinUrl: null, phone: null, title: null, companyName: null, companyDomain: null, ...over,
+  } as never, { source: "test", confidence: 95 });
+  const saved = async (id: number, over: object) => { const r = await sent(id, over); return rows("prospects").find((p) => p.id === r!.personId); };
+
+  it("is saved with the name in their address, or with none", async () => {
+    expect(await saved(21, { email: "jon.pine@newco.example" })).toMatchObject({ firstName: "Jon", lastName: "Pine", verificationNotes: expect.stringContaining('sent "Icma"') });
+    expect(await saved(22, { email: "jpine@newco.example" })).toMatchObject({ firstName: "Jon", lastName: "", verificationNotes: expect.stringContaining("last name is missing") });
+    // Nobody sent one at all: as it was.
+    expect(await saved(23, { lastName: null, email: "jon@newco.example" })).toMatchObject({ firstName: "Jon", lastName: "(unknown)" });
+  });
+});
+
 /* A new address kept the old one's "valid", so one nobody had checked passed
    every gate that asks for a valid address (review 2026-12-24). */
 describe("a new address comes with its own verdict", () => {

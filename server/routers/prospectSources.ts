@@ -59,7 +59,7 @@ const criteriaSchema = z.object({
 /** A count buys nothing, so it can take a whole audience's roles at once. */
 const countSchema = criteriaSchema.extend({
   jobTitles: z.array(z.string().max(120)).max(100).default([]),
-  excludeCompanyNames: z.array(z.string().max(60)).max(20).optional(),
+  excludeCompanyNames: z.array(z.string().max(60)).max(40).optional(),
 });
 
 export const prospectSourcesRouter = router({

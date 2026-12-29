@@ -121,6 +121,20 @@ describe("a find is matched by address or LinkedIn profile, never by name alone 
   });
 });
 
+describe("a credential sent as the last name is not saved as one", () => {
+  it("is replaced by the name in the address, or left blank, and the record says so", async () => {
+    await persistAsProspects(WS, 9, [
+      candidate({ firstName: "Jon", lastName: "Icma", email: "jon.pine@acme.example" }),
+      candidate({ firstName: "Ada D.", lastName: "PMP", email: "adfir@acme.example", notes: ["Seen twice"] }),
+      candidate({ firstName: "Lin", lastName: "Ma", email: "lin.ma@acme.example", notes: ["As sent"] }),
+    ]);
+    const by = (first: string) => rows("prospects").find((p) => p.firstName === first);
+    expect(by("Jon")).toMatchObject({ lastName: "Pine", verificationNotes: expect.stringContaining('sent "Icma"') });
+    expect(by("Ada")).toMatchObject({ lastName: "", email: "adfir@acme.example", verificationNotes: expect.stringMatching(/last name is missing\. · Seen twice$/) });
+    expect(by("Lin")).toMatchObject({ lastName: "Ma", verificationNotes: "As sent" });
+  });
+});
+
 /* ── P74 ──────────────────────────────────────────────────────────────── */
 
 describe("nobody who said no is imported, and no address that cannot be mailed (P74)", () => {

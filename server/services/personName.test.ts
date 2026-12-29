@@ -4,7 +4,7 @@
  * The credentialed examples are the owner's list plus live workspace rows.
  */
 import { describe, it, expect } from "vitest";
-import { repairNamePair, stripNameCredentials } from "./enrichment/personName";
+import { credentialForSurname, repairNamePair, stripNameCredentials } from "./enrichment/personName";
 
 describe("stripNameCredentials", () => {
   it("strips the owner's example credentials", () => {
@@ -103,6 +103,48 @@ describe("repairNamePair", () => {
 
   it("null-in, null-out", () => {
     expect(repairNamePair(null, null)).toEqual({ firstName: null, lastName: null });
+  });
+});
+
+/* A source cut "Jon D. Pine, ICMA-CM" into Jon and Icma (seen 2026-12-28). */
+describe("credentialForSurname", () => {
+  const pair = (first: string | null, last: string | null, email: string | null = null) => {
+    const r = credentialForSurname(first, last, email);
+    return r && [r.firstName, r.lastName];
+  };
+
+  it("takes the surname from an address that spells it out, however the first name is shortened", () => {
+    for (const email of ["jonathan.pine@elm.example", "jon.pine@elm.example", "j.pine@elm.example", "J_Pine2@elm.example", "jonathan.d.pine+news@elm.example"])
+      expect(pair("Jonathan", "Icma", email), email).toEqual(["Jonathan", "Pine"]);
+    expect(pair("Jon", "MBA", "jonathan.pine-fir@elm.example")).toEqual(["Jon", "Pine-Fir"]);
+    expect(pair("JONATHAN D.", "ICMA-CM", "jonathan.mcpine@elm.example")).toEqual(["Jonathan", "McPine"]);
+  });
+
+  it("leaves it blank rather than guess", () => {
+    // "jdpine" may be D. Pine or Dpine, and "johnston" is no John Ston.
+    for (const email of ["jpine@elm.example", "jdpine@elm.example", "jonathanpine@elm.example", "info.pine@elm.example", "jonathan.elm.pine@elm.example", "jonathan.d.e.pine@elm.example", "jonathan.p@elm.example", "jonathan@elm.example", "", null])
+      expect(pair("Jonathan", "Icma", email), String(email)).toEqual(["Jonathan", ""]);
+    expect(pair("Jonathan D.", "PMP")).toEqual(["Jonathan", ""]);
+    for (const last of ["Cfm", "Mbcs", "DrPH", "Ph.D.", "SHRM-CP"]) expect(pair("Jonathan", last), last).toEqual(["Jonathan", ""]);
+  });
+
+  it("says what the source sent, and where the name is from", () => {
+    expect(credentialForSurname("Jon", "Icma", null)!.note).toBe('The source sent "Icma" as the last name, which is a credential. Their last name is missing.');
+    expect(credentialForSurname("Jon", "Icma", "jon.pine@elm.example")!.note).toMatch(/This one is from their email address\.$/);
+  });
+
+  it("leaves a real surname alone, one that looks like a credential included", () => {
+    for (const last of ["Ma", "Do", "Ba", "Safe", "Cisa", "Lee", "Pine", "Pine, PMP", "Ng", "IT", "", null]) expect(pair("Ann", last, "ann.fir@elm.example"), String(last)).toBeNull();
+    // Their own address says so.
+    expect(pair("Ann", "Mpa", "ann.mpa@elm.example")).toBeNull();
+    // The surname is in the first name, which repairNamePair puts right.
+    expect(pair("Ann Fir", "PMP", "ann.fir@elm.example")).toBeNull();
+    expect(pair(null, "PMP")).toBeNull();
+  });
+
+  it("knows local government's credentials beside a name too", () => {
+    expect(stripNameCredentials("Jon Pine, Icma-Cm")).toBe("Jon Pine");
+    expect(stripNameCredentials("Jon Pine AICP")).toBe("Jon Pine");
   });
 });
 

@@ -100,6 +100,15 @@ describe("the same person, queued once (A12)", () => {
     expect(queued().map((p) => p.firstName).sort()).toEqual(["Dana", "Sam"]);
   });
 
+  it("a credential sent as the last name is not queued as one", async () => {
+    await saveScrapeJobAndQueue(WS, 7, "leadocean", "q", [
+      { firstName: "Jon", lastName: "Icma", email: "jon.pine@acme.example" },
+      { firstName: "Ada", lastName: "PMP", email: "adfir@acme.example" },
+      { firstName: "Lin", lastName: "Ma", email: "lin@acme.example" },
+    ]);
+    expect(queued().map((p) => [p.firstName, p.lastName])).toEqual([["Jon", "Pine"], ["Ada", ""], ["Lin", "Ma"]]);
+  });
+
   it("the full scrape saves its sources in turn, so two that found the same person queue one", async () => {
     h.profileHits = [{ firstName: "Dana", lastName: "Reyes", headline: "Clerk", company: "Acme", linkedinUrl: "https://www.linkedin.com/in/dana-reyes", location: "Richmond" }];
     await caller().are.scraper.runFullScrape({ campaignId: 7, queries: { linkedinCompany: "acme", linkedinPeople: "clerk acme" } });
