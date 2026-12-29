@@ -698,6 +698,8 @@ function AgentDialog({
     plivoNumbers: agentNumbers(agent) as string[],
     secret: "",
     languageHint: agent?.languageHint ?? "",
+    transferNumber: agent?.transferNumber ? formatPhone(agent.transferNumber) : "",
+    transferAnyTime: !!agent?.transferAnyTime,
     // One per line (2026-10-06).
     discoveryQuestions: (Array.isArray(agent?.discoveryQuestions) ? agent.discoveryQuestions : []).join("\n") as string,
   }));
@@ -745,6 +747,8 @@ function AgentDialog({
       phoneNumber: f.phoneNumber.trim() || null,
       ...(f.secret.trim() ? { sipWebhookSecret: f.secret.trim() } : {}),
       languageHint: f.languageHint.trim() || null,
+      // Admins only, like the numbers: the workspace pays for the call.
+      ...(isAdmin ? { transferNumber: f.transferNumber.trim() || null, transferAnyTime: f.transferAnyTime } : {}),
       discoveryQuestions: f.discoveryQuestions.split("\n").map((q: string) => q.trim()).filter(Boolean).slice(0, 8),
     };
     let id: number | undefined = agent?.id;
@@ -882,6 +886,22 @@ function AgentDialog({
                 gets the same number again, otherwise one with their area code, otherwise the least used. Each number places up to{" "}
                 {MAX_CALLS_PER_NUMBER_PER_DAY} calls a day, so add numbers to make more calls. Buy numbers in your Plivo console;
                 Velocity sets them up when you save.
+              </p>
+            </div>
+          )}
+
+          {isAdmin && (
+            <div className="space-y-1.5">
+              <Label>Put calls through to <span className="font-normal text-muted-foreground">(optional)</span></Label>
+              <Input aria-label="Put calls through to" type="tel" value={f.transferNumber} onChange={(e) => set("transferNumber", e.target.value)} placeholder="+1 703-555-0100" className="sm:w-1/2" />
+              <label className="flex items-center gap-2 text-[13px]">
+                <input type="checkbox" checked={f.transferAnyTime} onChange={(e) => set("transferAnyTime", e.target.checked)} disabled={!f.transferNumber.trim()} className="size-4" />
+                Any time, not only 9 AM to 5 PM on weekdays
+              </label>
+              <p className="text-[11px] text-muted-foreground">
+                When a caller asks for a person, or it can't wait, the agent rings this phone. Whoever answers hears who is calling and why, and
+                presses 1 to take the call. If nobody does, the agent comes back, takes a message and alerts you. Leave it blank and the agent
+                always takes a message. Works on Plivo numbers, not on an xAI phone number.
               </p>
             </div>
           )}

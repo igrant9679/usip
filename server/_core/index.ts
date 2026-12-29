@@ -608,6 +608,16 @@ async function startServer() {
   setTimeout(runStaleVoiceSweep, 2 * 60 * 1000); // first run 2 minutes after boot
   setInterval(runStaleVoiceSweep, 5 * 60 * 1000); // every 5 minutes
 
+  // A finished call whose summary was cut off by a restart, or failed once
+  // (owner ask 2026-12-29): read it again, at most three times in all.
+  const runCallInsights = () => {
+    import("../services/callInsights")
+      .then((m) => m.sweepCallInsights())
+      .catch((e) => console.error("[CallInsights] sweep failed:", e));
+  };
+  setTimeout(runCallInsights, 4 * 60 * 1000); // first run 4 minutes after boot
+  setInterval(runCallInsights, 5 * 60 * 1000); // every 5 minutes
+
   // AI call dialer (owner ask 2026-10-04): places APPROVED calls only, in
   // each person's calling hours, never while outbound is paused.
   const runAiCalls = () => {

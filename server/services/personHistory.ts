@@ -31,8 +31,15 @@ import { getDb } from "../db";
 import { genuineReplyScope } from "./replyScope";
 import { notDismissed } from "./meetingStanding";
 import { cleanFact } from "./voiceCallScript";
+import { parseCallInsights } from "@shared/callInsights";
 
 export const HISTORY_MAX_CHARS = 3000;
+
+/** ". What it was about" for an earlier AI call, or "" (calls from before 2026-12-29, or not read yet). */
+function callSummaryLine(insights: unknown): string {
+  const i = parseCallInsights(insights);
+  return i ? `. ${cleanFact(i.summary, 240)}` : "";
+}
 
 const day = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString().slice(0, 10) : "undated");
 const plain = (html: unknown, max: number) => cleanFact(String(html ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " "), max);
@@ -149,10 +156,10 @@ export async function buildPersonHistory(workspaceId: number, prospectId: number
       .orderBy(desc(meetings.createdAt)).limit(3);
     for (const m of mtgs) lines.push(`Meeting ${cleanFact(m.status, 20)}${m.scheduledAt ? ` for ${day(m.scheduledAt)}` : ""}: ${cleanFact(m.title, 100)}`);
 
-    const calls = await db.select({ startedAt: voiceCalls.startedAt, status: voiceCalls.status, result: voiceCalls.result, direction: voiceCalls.direction })
+    const calls = await db.select({ startedAt: voiceCalls.startedAt, status: voiceCalls.status, result: voiceCalls.result, direction: voiceCalls.direction, insights: voiceCalls.insights })
       .from(voiceCalls).where(and(eq(voiceCalls.workspaceId, workspaceId), eq(voiceCalls.relatedType, "prospect"), eq(voiceCalls.relatedId, prospectId), inArray(voiceCalls.status, ["completed", "voicemail", "no_answer", "busy"])))
       .orderBy(desc(voiceCalls.startedAt)).limit(2);
-    for (const c of calls) lines.push(`Earlier AI call ${day(c.startedAt)} (${c.direction}): ${cleanFact(c.result ?? c.status, 30).replace(/_/g, " ")}`);
+    for (const c of calls) lines.push(`Earlier AI call ${day(c.startedAt)} (${c.direction}): ${cleanFact(c.result ?? c.status, 30).replace(/_/g, " ")}${callSummaryLine(c.insights)}`);
 
     // Revenue Engine research.
     if (queueIds.length) {

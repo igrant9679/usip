@@ -13,7 +13,7 @@
  * workspace limits (Settings → Voice agents → Calling capacity), never past
  * the ceilings in shared/voiceCapacity.ts; the constants below are the defaults.
  */
-import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, ne, or } from "drizzle-orm";
 import { voiceCalls, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { tryDecryptSecret } from "../_core/crypto";
@@ -33,6 +33,9 @@ export const MAX_AGENT_MINUTES_PER_DAY = DEFAULT_VOICE_LIMITS.dailyMinutes;
 /** A row still ringing/in progress after this lost its bridge (restart mid-call). */
 export const STALE_CALL_MS = MAX_CALL_MS + 5 * 60 * 1000;
 
+/** A call with a person that Plivo never reported the end of. TRANSFER_LIMIT_SEC (callTransfer.ts), and some. */
+export const STALE_TRANSFER_MS = 2 * 60 * 60 * 1000 + 10 * 60 * 1000;
+
 const LIVE = ["ringing", "in_progress"] as const;
 /**
  * A call the dialer placed that Plivo has not reported on yet. It counts
@@ -48,6 +51,10 @@ export type AdmissionRow = {
   startedAt: Date | string | null;
   durationSec: number | null;
   fromNumber: string | null;
+  /** "dialing": a person has the call, so no agent does (callTransfer.ts). */
+  transferStatus?: string | null;
+  /** The agent's own seconds, when a person took over. */
+  agentSec?: number | null;
 };
 
 export type Admission =
@@ -69,10 +76,10 @@ export function decideAdmission(rows: AdmissionRow[], from: string | null, nowMs
   for (const r of rows) {
     const started = r.startedAt ? new Date(r.startedAt).getTime() : NaN;
     if (!Number.isFinite(started)) continue;
-    const isLive = (LIVE as readonly string[]).includes(r.status) && nowMs - started < MAX_CALL_MS;
+    const isLive = (LIVE as readonly string[]).includes(r.status) && nowMs - started < MAX_CALL_MS && r.transferStatus !== "dialing";
     if (isLive || (r.status === "queued" && nowMs - started < QUEUED_COUNTS_MS)) live++;
     if (nowMs - started < DAY_MS) {
-      usedSec += r.durationSec ?? (isLive ? Math.max(0, (nowMs - started) / 1000) : 0);
+      usedSec += r.agentSec ?? r.durationSec ?? (isLive ? Math.max(0, (nowMs - started) / 1000) : 0);
     }
     if (caller && nowMs - started < HOUR_MS && digits(r.fromNumber) === caller) fromCaller++;
   }
@@ -115,6 +122,8 @@ export async function admitInboundCall(workspaceId: number, from: string | null,
       startedAt: voiceCalls.startedAt,
       durationSec: voiceCalls.durationSec,
       fromNumber: voiceCalls.fromNumber,
+      transferStatus: voiceCalls.transferStatus,
+      agentSec: voiceCalls.agentSec,
     })
     .from(voiceCalls)
     .where(and(eq(voiceCalls.workspaceId, workspaceId), gte(voiceCalls.startedAt, new Date(nowMs - DAY_MS - MAX_CALL_MS))));
@@ -152,10 +161,19 @@ export async function sweepStaleVoiceCalls(nowMs = Date.now()): Promise<number> 
   const db = await getDb();
   if (!db) return 0;
   const stale = await db
-    .select({ id: voiceCalls.id, workspaceId: voiceCalls.workspaceId, xaiCallId: voiceCalls.xaiCallId, outcome: voiceCalls.outcome, provider: voiceCalls.provider, plivoCallUuid: voiceCalls.plivoCallUuid })
+    .select({ id: voiceCalls.id, workspaceId: voiceCalls.workspaceId, xaiCallId: voiceCalls.xaiCallId, outcome: voiceCalls.outcome, provider: voiceCalls.provider, plivoCallUuid: voiceCalls.plivoCallUuid, transferStatus: voiceCalls.transferStatus })
     .from(voiceCalls)
     // "queued" too: a Plivo call the dialer placed whose callbacks never came.
-    .where(and(inArray(voiceCalls.status, [...LIVE, "queued"]), lt(voiceCalls.startedAt, new Date(nowMs - STALE_CALL_MS))))
+    .where(and(
+      inArray(voiceCalls.status, [...LIVE, "queued"]),
+      or(
+        // The agent's clock starts again when it goes back on after a missed handover.
+        and(isNull(voiceCalls.transferStatus), lt(voiceCalls.startedAt, new Date(nowMs - STALE_CALL_MS))),
+        and(ne(voiceCalls.transferStatus, "dialing"), lt(voiceCalls.transferAt, new Date(nowMs - STALE_CALL_MS))),
+        // With a person: they may talk for as long as the transfer allows.
+        and(eq(voiceCalls.transferStatus, "dialing"), lt(voiceCalls.transferAt, new Date(nowMs - STALE_TRANSFER_MS))),
+      ),
+    ))
     .limit(100);
   for (const row of stale) {
     if (row.provider === "plivo") {
@@ -165,11 +183,19 @@ export async function sweepStaleVoiceCalls(nowMs = Date.now()): Promise<number> 
     } else if (row.xaiCallId) {
       await hangupXaiCall(await workspaceXaiKey(row.workspaceId), row.xaiCallId);
     }
+    if (row.transferStatus === "dialing") {
+      const { settleTransfer } = await import("./voiceRelay");
+      await settleTransfer(row.id, true).catch((e) => console.error("[VoiceGuards] transfer not settled:", e));
+      continue;
+    }
     const note = "Velocity lost track of this call (most likely a server restart mid-call); the safety sweep hung it up.";
     await db
       .update(voiceCalls)
       .set({ status: "failed", outcome: [row.outcome, note].filter(Boolean).join("\n\n").slice(0, 8000), endedAt: new Date(nowMs) })
       .where(eq(voiceCalls.id, row.id));
+    // A message taken before the line was lost still reaches the team.
+    const { fileCallMessage } = await import("./callMessage");
+    await fileCallMessage(row.id, nowMs).catch((e) => console.error("[VoiceGuards] message not filed:", e));
     if (row.provider === "plivo") {
       const { finishRequestForCall } = await import("./voiceRelay");
       await finishRequestForCall(row.id).catch(() => {});

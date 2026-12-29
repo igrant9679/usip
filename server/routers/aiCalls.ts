@@ -41,7 +41,7 @@ import { getWorkspaceTimezone } from "../services/workspaceTimezone";
 import { cleanNotes } from "../services/voiceCallScript";
 import { placeCall, plivoCreds, plivoUrls } from "../services/plivo";
 import { admitInboundCall } from "../services/voiceGuards";
-import { OUTBOUND_TIME_LIMIT_SEC } from "../services/aiCallDialer";
+import { outboundTimeLimit } from "../services/aiCallDialer";
 import { agentNumberMatching } from "@shared/voiceCapacity";
 
 /** Test calls per workspace in any 24 hours. */
@@ -337,7 +337,7 @@ export const aiCallsRouter = router({
       const [ws] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, wsId)).limit(1);
       const urls = plivoUrls(wsId, rowId);
       try {
-        await placeCall(creds, { from, to, answerUrl: urls.answer, hangupUrl: urls.hangup, timeLimit: OUTBOUND_TIME_LIMIT_SEC, callerName: ws?.name ?? undefined });
+        await placeCall(creds, { from, to, answerUrl: urls.answer, hangupUrl: urls.hangup, timeLimit: outboundTimeLimit(agent), callerName: ws?.name ?? undefined });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         await db.update(voiceCalls).set({ status: "failed", outcome: msg.slice(0, 500), endedAt: new Date(), durationSec: 0 }).where(eq(voiceCalls.id, rowId));

@@ -6883,6 +6883,10 @@ export const voiceAgents = mysqlTable(
     /** Webhook signing secret returned once by xAI at number registration (AES-GCM enc). */
     sipWebhookSecretEnc: text("sipWebhookSecretEnc"),
     languageHint: varchar("languageHint", { length: 16 }),
+    /** Where calls that need a person go (Migration 0473, owner ask 2026-12-29). Null: the agent takes a message. */
+    transferNumber: varchar("transferNumber", { length: 32 }),
+    /** Off: only 9 AM-5 PM on weekdays, workspace time, so nobody's phone rings at night. */
+    transferAnyTime: boolean("transferAnyTime").default(false).notNull(),
     status: mysqlEnum("status", ["active", "paused"]).default("active").notNull(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -6908,8 +6912,29 @@ export const voiceCalls = mysqlTable(
     status: mysqlEnum("status", ["queued", "ringing", "in_progress", "completed", "failed", "no_answer", "voicemail", "busy", "canceled"])
       .default("queued")
       .notNull(),
-    /** Post-call summary/transcript digest (filled by the bridge when available). */
+    /** Result, note, timing and the start of the transcript, capped at 8,000 characters. */
     outcome: text("outcome"),
+    /** The whole transcript (Migration 0471, owner ask 2026-12-29); `outcome` cuts a long call short. */
+    transcript: longtext("transcript"),
+    /** Putting the caller through (Migration 0473): the states are in services/callTransfer.ts. */
+    transferStatus: varchar("transferStatus", { length: 16 }),
+    transferTo: varchar("transferTo", { length: 32 }),
+    transferReason: varchar("transferReason", { length: 300 }),
+    transferAt: timestamp("transferAt"),
+    transferAnsweredAt: timestamp("transferAnsweredAt"),
+    /** Seconds the AI agent was on, when a person took over: what counts toward the daily minutes. Null: the whole call. */
+    agentSec: int("agentSec"),
+    /** The message the caller left with the agent (Migration 0472; services/callMessage.ts). */
+    message: json("message"),
+    /** When that message became a task and a notice: once per call. */
+    messageFiledAt: timestamp("messageFiledAt"),
+    /** What the call was about, read after it ended (shared/callInsights.ts CallInsights). */
+    insights: json("insights"),
+    /** pending | working | done | skipped | failed; null on calls from before 0471. */
+    insightsState: varchar("insightsState", { length: 16 }),
+    insightsTries: int("insightsTries").default(0).notNull(),
+    /** When the last attempt began: a reading cut off by a restart is picked up again. */
+    insightsAt: timestamp("insightsAt"),
     /** Migration 0193 — Plivo calls. `provider` null = the original xAI SIP line. */
     provider: varchar("provider", { length: 16 }),
     plivoCallUuid: varchar("plivoCallUuid", { length: 64 }),
@@ -6917,7 +6942,7 @@ export const voiceCalls = mysqlTable(
     requestId: int("requestId"),
     /** The meeting booked on this call, if any. */
     meetingId: int("meetingId"),
-    /** What came of it: booked | not_interested | call_back | do_not_call | no_decision. */
+    /** What came of it: CALL_RESULTS in services/voiceCallScript.ts. */
     result: varchar("result", { length: 24 }),
     /**
      * A test call (Migration 0197, owner ask 2026-10-05: "a way to Test a

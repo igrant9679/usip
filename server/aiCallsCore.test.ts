@@ -259,7 +259,9 @@ describe("the gates, in the source", () => {
   it("every Plivo callback is signature-checked with a fresh nonce", () => {
     const w = src("plivoWebhook.ts");
     expect(w).toContain("if (!verifyV3(url, params, nonce, sig, creds.authToken) || !nonceIsFresh(nonce)) {");
-    expect(w.match(/const ws = await verified\(req, res\);/g)).toHaveLength(2);
+    // answer, hangup, and the one handler behind next/confirm/dialed.
+    expect(w.match(/const ws = await verified\(req, res\);/g)).toHaveLength(3);
+    expect(w.match(/app\.post\(/g)).toHaveLength(3);
   });
   it("the audio socket needs the token, and opens once per call", () => {
     const w = src("plivoWebhook.ts");
