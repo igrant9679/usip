@@ -283,6 +283,26 @@ describe("nobody picked up", () => {
   });
 });
 
+describe("the caller hangs up as the ringing stops", () => {
+  beforeEach(() => { h.call.transferStatus = "dialing"; });
+  it("before the agent is back on: recorded once, and somebody rings them back", async () => {
+    await plivo("dialed", { DialStatus: "cancel" });
+    expect(h.call.transferStatus).toBe("failed");
+    await plivo("hangup", { CallUUID: "uuid-1", CallStatus: "completed", Duration: "70" });
+    expect(h.call).toMatchObject({ transferStatus: "abandoned", result: "transfer_missed", status: "completed", insightsState: "pending" });
+    await plivo("hangup", { CallUUID: "uuid-1", CallStatus: "completed", Duration: "70" });
+    expect(of("tasks")).toHaveLength(1);
+    expect(of("activities")).toHaveLength(1);
+  });
+  it("after the agent is back on, the relay records it, not the hangup", async () => {
+    await plivo("dialed", { DialStatus: "no-answer" });
+    h.call.status = "in_progress"; // startRelay
+    await plivo("hangup", { CallUUID: "uuid-1", CallStatus: "completed", Duration: "90" });
+    expect(h.call.transferStatus).toBe("failed");
+    expect(of("tasks")).toHaveLength(0);
+  });
+});
+
 describe("when Plivo does not ask where to go next", () => {
   const fetchMock = vi.fn(async () => new Response("{}", { status: 202 }));
   beforeEach(() => { fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });

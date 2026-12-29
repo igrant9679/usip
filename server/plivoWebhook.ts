@@ -154,7 +154,10 @@ export function registerPlivoWebhookRoutes(app: Express): void {
       }).where(eq(voiceCalls.id, row.id));
       // Ended while with a person, or while their phone rang. A handover whose
       // first half is not saved yet (no agentSec) is still the relay's to finish.
-      if (row.transferStatus === "dialing" || (row.transferStatus === "pending" && row.agentSec != null)) {
+      // Nobody took it and the caller was gone before the agent got back on:
+      // no relay is left to record the call, so it is recorded here.
+      const neverResumed = row.transferStatus === "failed" && row.status === "ringing" && !relaying.has(row.id);
+      if (row.transferStatus === "dialing" || (row.transferStatus === "pending" && row.agentSec != null) || neverResumed) {
         await settleTransfer(row.id, row.transferStatus === "dialing" && personTookCall(row, null));
       }
       await finishRequestForCall(row.id);

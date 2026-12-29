@@ -790,11 +790,13 @@ export async function finalizeRelayedCall(
  */
 export async function settleTransfer(callRowId: number, taken: boolean): Promise<void> {
   const to = taken ? "connected" : "abandoned";
-  if (!(await moveTransfer(callRowId, "dialing", to)) && !(await moveTransfer(callRowId, "pending", to))) return;
+  const moved = (await moveTransfer(callRowId, "dialing", to)) || (await moveTransfer(callRowId, "pending", to))
+    || (!taken && (await moveTransfer(callRowId, "failed", to)));
+  if (!moved) return;
   const ctx = await loadCallContext(callRowId);
   if (!ctx) return;
   await finalizeRelayedCall(ctx, {
-    transcript: [taken ? "[A person took the call from here. That part is not transcribed.]" : "[They hung up before anybody picked up]"],
+    transcript: [taken ? "[A person took the call from here. That part is not transcribed.]" : "[They hung up]"],
     result: null, note: null, meetingId: null, answered: true, handover: taken ? "taken" : "missed",
   });
 }
@@ -816,7 +818,7 @@ export async function resumeAfterMiss(callRowId: number): Promise<boolean> {
       userId,
       kind: "system",
       title: `${row.testedByUserId ? "Test call: " : ""}Missed call: ${who} asked for a person`,
-      body: `Nobody picked up at ${formatPhone(row.transferTo)}.${row.transferReason ? ` ${row.transferReason}` : ""} The agent is taking a message.`,
+      body: `Nobody picked up at ${formatPhone(row.transferTo)}.${row.transferReason ? ` ${row.transferReason}` : ""} The agent is going back to them to take a message.`,
       relatedType: "voice_call",
       relatedId: callRowId,
     }).catch(() => {});
