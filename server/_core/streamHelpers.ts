@@ -123,8 +123,9 @@ export async function resolveStreamAuth(req: Request, res: Response): Promise<St
   }
 
   // Deactivation, a pending invite, an archived workspace and required 2FA all
-  // stop this door as they stop workspaceProcedure.
-  const refused = await workspaceDoorRefusal(db, user, workspaceId, clientIpOf(req));
+  // stop this door as they stop workspaceProcedure. So does an ended membership:
+  // a stream writes text, saves it and spends the workspace's AI budget.
+  const refused = await workspaceDoorRefusal(db, user, workspaceId, clientIpOf(req), { writes: true });
   if (refused) {
     res.status(403).json({ error: refused });
     return null;

@@ -43,6 +43,8 @@ export function makeSqlFakeDb(opts: {
   realMembers?: boolean;
   /** Runs before every UPDATE is applied, to simulate a racing write. */
   beforeUpdate?: (table: string) => void;
+  /** Runs before every DELETE is applied: throw to break one, or write a row that arrives late. */
+  beforeDelete?: (table: string) => void;
 }) {
   const tables = new Map<string, Row[]>();
   const seq = new Map<string, number>();
@@ -504,15 +506,23 @@ export function makeSqlFakeDb(opts: {
 
   const del = (table: any) => ({
     where(cond: unknown) {
-      return {
-        then(res: (v: unknown) => void) {
-          const name = getTableName(table);
-          const before = rowsOf(name);
-          const keep = before.filter((r) => !matches(cond, qualify(table, r)));
-          tables.set(name, keep);
-          res([{ affectedRows: before.length - keep.length }]);
+      let max = Infinity;
+      const out = {
+        // DELETE … LIMIT n: the first n that match, the rest stay.
+        limit(n: number) { max = n; return out; },
+        then(res: (v: unknown) => void, rej: (e: unknown) => void) {
+          try {
+            const name = getTableName(table);
+            opts.beforeDelete?.(name);
+            const before = rowsOf(name);
+            let taken = 0;
+            const keep = before.filter((r) => !(taken < max && matches(cond, qualify(table, r)) && ++taken));
+            tables.set(name, keep);
+            res([{ affectedRows: before.length - keep.length }]);
+          } catch (e) { rej(e); }
         },
       };
+      return out;
     },
   });
 

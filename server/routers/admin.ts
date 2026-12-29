@@ -34,6 +34,7 @@ import {
   workspaces,
   workspaceSettings,
 } from "../../drizzle/schema";
+import { EXPORT_ROLE_MESSAGE, EXPORT_RUNNING_MESSAGE, WORKSPACE_EXPORT_PATH } from "@shared/workspaceExport";
 import { checkPermission, getDb, resolvePermissionMap } from "../db";
 import { assertAccountEditableHere } from "../_core/accountScope";
 import { revokeAllAccess } from "../_core/sessionRevocation";
@@ -2765,52 +2766,16 @@ export const dangerZoneRouter = router({
   }),
 
   /**
-   * A JSON summary of the workspace: how many of each record type it holds.
-   * Counts only, no records — the Danger zone card says so (audit 2026-10-20,
-   * G48: it was labelled "Export all workspace data"). A full export would
-   * need streaming per entity.
+   * Where to download everything in this workspace (services/workspaceExport,
+   * served by workspaceExportRoute). A mutation, so the refusals a person can
+   * meet are said on the page and not in a new tab; the download itself is a
+   * plain GET that checks them all again.
    */
-  exportData: adminWsProcedure.mutation(async ({ ctx }) => {
-    const db = await getDb();
-    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    // Role guard: super_admin only (existing), plus per-member permission override
-    if (ctx.member.role !== "super_admin") {
-      throw new TRPCError({ code: "FORBIDDEN", message: "Only super admins can export workspace data" });
-    }
+  exportUrl: adminWsProcedure.mutation(async ({ ctx }) => {
+    if (ctx.member.role !== "super_admin") throw new TRPCError({ code: "FORBIDDEN", message: EXPORT_ROLE_MESSAGE });
     await checkPermission(ctx, "export_data");
-
-    const { contacts, leads, accounts, opportunities, customers, tasks: tasksTable } = await import("../../drizzle/schema");
-
-    const [contactCount] = await db.select({ c: count() }).from(contacts).where(eq(contacts.workspaceId, ctx.workspace.id));
-    const [leadCount] = await db.select({ c: count() }).from(leads).where(eq(leads.workspaceId, ctx.workspace.id));
-    const [accountCount] = await db.select({ c: count() }).from(accounts).where(eq(accounts.workspaceId, ctx.workspace.id));
-    const [oppCount] = await db.select({ c: count() }).from(opportunities).where(eq(opportunities.workspaceId, ctx.workspace.id));
-    const [customerCount] = await db.select({ c: count() }).from(customers).where(eq(customers.workspaceId, ctx.workspace.id));
-    const [taskCount] = await db.select({ c: count() }).from(tasksTable).where(eq(tasksTable.workspaceId, ctx.workspace.id));
-
-    const exportData = {
-      exportedAt: new Date().toISOString(),
-      workspaceId: ctx.workspace.id,
-      workspaceName: ctx.workspace.name,
-      summary: {
-        contacts: Number(contactCount?.c ?? 0),
-        leads: Number(leadCount?.c ?? 0),
-        accounts: Number(accountCount?.c ?? 0),
-        opportunities: Number(oppCount?.c ?? 0),
-        customers: Number(customerCount?.c ?? 0),
-        tasks: Number(taskCount?.c ?? 0),
-      },
-    };
-
-    await recordAudit({
-      workspaceId: ctx.workspace.id,
-      actorUserId: ctx.user.id,
-      action: "create",
-      entityType: "data_export",
-      entityId: ctx.workspace.id,
-      after: exportData.summary,
-    });
-
-    return exportData;
+    const { isExportRunning } = await import("../workspaceExportRoute");
+    if (isExportRunning(ctx.workspace.id)) throw new TRPCError({ code: "CONFLICT", message: EXPORT_RUNNING_MESSAGE });
+    return { url: `${WORKSPACE_EXPORT_PATH}?workspaceId=${ctx.workspace.id}` };
   }),
 });

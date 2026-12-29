@@ -45,6 +45,7 @@ import { csvCell } from "@shared/csvCell";
 import { filtersNotApplied } from "@shared/dashboardPresets";
 import { assertInWorkspace } from "../services/foreignIds";
 import { storagePut } from "../storage";
+import { eraseReplaced } from "../services/workspaceExport";
 import { buildTransporter, decrypt } from "./smtpConfig";
 import { buildDealStuckPayload, evalConditions, executeRuleActions, normalizeConditions } from "../services/workflowEngine";
 import { describeRuleActions } from "../services/workflowDryRun";
@@ -1692,6 +1693,7 @@ export const quotesRouter = router({
     const key = `ws-${ctx.workspace.id}/quotes/${q.quoteNumber}.pdf`;
     const put = await storagePut(key, buf, "application/pdf");
     await db.update(quotes).set({ pdfFileKey: put.key, pdfUrl: put.url }).where(eq(quotes.id, q.id));
+    await eraseReplaced(q.pdfFileKey, ctx.workspace.id);
     return { url: put.url };
   }),
 

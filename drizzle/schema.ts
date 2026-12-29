@@ -2741,6 +2741,53 @@ export const workspaceSharedAllowance = mysqlTable(
 );
 
 /**
+ * One row per email sent about an ended membership (migration 0474), claimed
+ * before it is sent and removed when it did not go out, so each person is
+ * told each thing once. `noticeKey` is what and which ending:
+ * "ended:<ms>" or "delete-soon:<ms>" (services/membershipNotices).
+ */
+export const membershipNotices = mysqlTable(
+  "membership_notices",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    userId: int("userId").notNull(),
+    noticeKey: varchar("noticeKey", { length: 64 }).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({
+    ux: uniqueIndex("ux_membership_notice").on(t.workspaceId, t.userId, t.noticeKey),
+  }),
+);
+
+/**
+ * The record that a workspace was deleted (migration 0475,
+ * services/workspaceDeletion): its name, who deleted it, when and how many
+ * rows, and nothing its customers would recognise. Written before the first
+ * row goes, so a deletion that stops half way is known and can carry on.
+ * `notifyTo` holds who to email, and is cleared once they were told.
+ * `workingAt` is the claim of the server doing the work, renewed as it goes.
+ */
+export const workspaceDeletions = mysqlTable(
+  "workspace_deletions",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    workspaceName: varchar("workspaceName", { length: 200 }).notNull(),
+    requestedByUserId: int("requestedByUserId").notNull(),
+    notifyTo: json("notifyTo"),
+    rowsRemoved: int("rowsRemoved").default(0).notNull(),
+    filesErased: int("filesErased").default(0).notNull(),
+    workingAt: timestamp("workingAt"),
+    lastError: varchar("lastError", { length: 500 }),
+    finishedAt: timestamp("finishedAt"),
+    emailedAt: timestamp("emailedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({ ux: uniqueIndex("ux_workspace_deletion").on(t.workspaceId) }),
+);
+
+/**
  * Platform-wide settings, set only by the platform owner (users.role
  * 'admin'; migration 0445). One row per key, its value JSON. First key:
  * `prospectPool`, the workspace whose prospect-source keys every other

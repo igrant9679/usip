@@ -209,6 +209,69 @@ export const MEMBERSHIP_ENDED_RESTORE_MESSAGE =
 export const MEMBERSHIP_ENDED_CREATE_MESSAGE =
   "This membership has ended, so no new workspace can be made from it. Renew the membership to make one.";
 
+/**
+ * AFTER A MEMBERSHIP ENDS (Terms, section 17): its workspaces can be opened
+ * and exported, but not changed, for READ_ONLY_DAYS. Then a person deletes
+ * them; nothing deletes by itself, so a workspace nobody has deleted yet
+ * stays read-only past that day.
+ */
+export const READ_ONLY_DAYS = 30;
+/** The owner is written to this many days before the workspace is due for deletion. */
+export const DELETE_WARNING_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** When the read-only time began, and the moment the workspace becomes due for deletion. */
+export type ReadOnlyWindow = { endedAt: Date; until: Date };
+
+/**
+ * The window of a workspace that is archived with its membership over. It
+ * starts at the later of the two dates: a workspace the platform owner
+ * reopened by hand and that was closed again later gets its 30 days from
+ * then, and is never due the moment it closes.
+ */
+export function readOnlyWindow(membershipEndedAt: Date, archivedAt: Date): ReadOnlyWindow {
+  const endedAt = new Date(Math.max(membershipEndedAt.getTime(), archivedAt.getTime()));
+  return { endedAt, until: new Date(endedAt.getTime() + READ_ONLY_DAYS * DAY_MS) };
+}
+/** When the warning email goes out. */
+export function deletionWarningAt(w: ReadOnlyWindow): Date {
+  return new Date(w.until.getTime() - DELETE_WARNING_DAYS * DAY_MS);
+}
+/** The read-only days are over: the platform owner may delete it. */
+export function dueForDeletion(w: ReadOnlyWindow, now: Date = new Date()): boolean {
+  return now.getTime() >= w.until.getTime();
+}
+/** "28 January 2027", in UTC: the same day in every email and on every screen. */
+export function membershipDay(d: Date): string {
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/** What the banner says, and why a change was refused. */
+export function readOnlyMessage(w: ReadOnlyWindow, now: Date = new Date()): string {
+  return dueForDeletion(w, now)
+    ? `This workspace's membership ended on ${membershipDay(w.endedAt)} and its ${READ_ONLY_DAYS} read-only days are over, so it is due to be deleted. Export what you need now. Nothing here can be changed unless the membership is renewed.`
+    : `This workspace's membership has ended. Until ${membershipDay(w.until)} you can open it and export your data, but nothing here can be changed. Renew the membership to carry on where you left off.`;
+}
+
+/**
+ * The mutations that still run in a read-only workspace, by tRPC path.
+ * Everything else is refused, so a new mutation is refused until it is listed.
+ */
+export const READ_ONLY_ALLOWED: ReadonlySet<string> = new Set([
+  // Exports: they make a file to take away and change no record.
+  "audit.exportCsv", "reports.exportCsv", "dangerZone.exportUrl", "accountBriefs.exportPdf",
+  "quotes.generatePdf", "graph.downloadUrl",
+  // These refuse an ended membership themselves, each in its own words, and
+  // let the platform owner through (who may reopen a workspace by hand).
+  "dangerZone.unarchiveWorkspace", "workspace.create",
+  // The person's own account, which outlives the workspace.
+  "profile.changeMyEmail", "profile.changeMyPassword", "profile.startTotpEnrollment",
+  "profile.confirmTotpEnrollment", "profile.disableTotp", "profile.regenerateBackupCodes",
+  "profile.signOutSession", "profile.signOutEverywhere", "profile.updateMyAppearance",
+  // Reading: marks what they have seen.
+  "notifications.markRead", "notifications.markAllRead",
+]);
+
 /** The Trial line on the create-your-workspace form. */
 export function trialOfferLine(): string {
   return `You start on the ${PLAN_LABEL[SELF_SERVE_PLAN]} plan, which includes ${PLAN_MONTHLY_LIMIT[SELF_SERVE_PLAN].toLocaleString("en-US")} prospect records a month.`;

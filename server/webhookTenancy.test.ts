@@ -154,7 +154,8 @@ describe("no route writes a workspaceId parsed from the query string", () => {
       const src = strip(readFileSync(f, "utf8"));
       if (!/req\.query\.workspaceId/.test(src)) continue;
       // Having one is fine — believing it without checking is not.
-      if (!src.includes("workspaceMembers")) {
+      // resolveWorkspace is that check: it answers only for a workspace_members row.
+      if (!src.includes("workspaceMembers") && !/await resolveWorkspace\(user\.id, /.test(src)) {
         offenders.push(f.slice(ROOT.length + 1).split(sep).join("/"));
       }
     }

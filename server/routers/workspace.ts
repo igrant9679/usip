@@ -84,10 +84,21 @@ export const workspaceRouter = router({
       }
     }),
 
-  current: workspaceProcedure.query(({ ctx }) => ({
-    workspace: ctx.workspace,
-    member: ctx.member,
-  })),
+  /** `readOnly` is set while the workspace's membership is over: since when, until which day, and the words the banner shows. */
+  current: workspaceProcedure.query(async ({ ctx }) => {
+    const { readOnlyWindowOf } = await import("../services/endedMembership");
+    const { DEFAULT_MEMBERSHIP_SITE_URL, membershipSiteUrl, readOnlyMessage } = await import("@shared/membership");
+    // A failed read hides the banner, never the workspace; the write gate reads for itself.
+    const window = await readOnlyWindowOf(ctx.workspace).catch((e: unknown) => {
+      console.error("[workspace] could not read the ended membership:", (e as Error).message);
+      return null;
+    });
+    return {
+      workspace: ctx.workspace,
+      member: ctx.member,
+      readOnly: window && { ...window, message: readOnlyMessage(window), renewUrl: membershipSiteUrl(process.env) ?? DEFAULT_MEMBERSHIP_SITE_URL },
+    };
+  }),
 
   /**
    * Create a new workspace. **super_admin only.**

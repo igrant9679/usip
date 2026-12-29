@@ -53,7 +53,8 @@ describe("the client reads the workspace role", () => {
     "client/src/components/usip/PageTitleRow.tsx": 1,
     "client/src/components/usip/Shell.tsx": 1,
     "client/src/components/usip/SpendReport.tsx": 1,
-    "client/src/pages/usip/Settings.tsx": 1,
+    // Two since 2026-12-29: only the platform owner reopens an ended membership by hand.
+    "client/src/pages/usip/Settings.tsx": 2,
   };
 
   it("useAuth()'s user.role is read only where a platform-owner feature means it", () => {

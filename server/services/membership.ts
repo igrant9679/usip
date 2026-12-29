@@ -390,6 +390,11 @@ export async function updateMembership(input: UpdateInput): Promise<MembershipVi
       if (won) {
         await db.update(workspaces).set({ archivedAt: null }).where(eq(workspaces.id, link.workspaceId));
         await auditSharing(await reopenSharingWorkspaces(link.workspaceId), link.workspaceId, false);
+      } else {
+        // Another renewal came first, or its deletion has just begun and took
+        // the link away. That one is a 404, never "active": the member paid
+        // for a workspace that is going, and the site must make them a new one.
+        await siteLink(db, input.externalId);
       }
     }
     invalidateArchivedWorkspaceCache();

@@ -94,6 +94,7 @@ import { registerProposalsStreamRoutes } from "../proposalsStreamRoute";
 import { registerEmailBuilderStreamRoutes } from "../emailBuilderStreamRoute";
 import { registerAccountBriefsStreamRoutes } from "../accountBriefsStreamRoute";
 import { registerMailboxStreamRoutes } from "../mailboxStreamRoute";
+import { registerWorkspaceExportRoute } from "../workspaceExportRoute";
 import { seedToursForAllWorkspaces } from "../seedTours";
 import { seedHelpForAllWorkspaces } from "../seedHelpContent";
 import { seedAreDemoForAllWorkspaces } from "../seedAreDemo";
@@ -182,6 +183,7 @@ async function startServer() {
   registerEmailBuilderStreamRoutes(app);
   registerAccountBriefsStreamRoutes(app);
   registerMailboxStreamRoutes(app);
+  registerWorkspaceExportRoute(app);
   reportSecretHealth();
   // tRPC API. JSON-only writes first: tRPC itself also parses form posts,
   // which a hostile page can send without a preflight (csrf.ts).
@@ -997,6 +999,22 @@ async function startServer() {
   );
   setTimeout(runLeadRescore, 29 * 60 * 1000); // stagger: 29 minutes after boot
   setInterval(runLeadRescore, 60 * 60 * 1000); // hourly; bounded per run
+
+  // Emails about an ended membership (Terms, section 17): read-only until
+  // which day, and a warning seven days before deletion. Each claimed first,
+  // so each person is told each thing once.
+  const runMembershipNotices = guardOverlap("MembershipNotices", () =>
+    import("../services/membershipNotices")
+      .then((m) => m.sweepMembershipNotices())
+      .then((r) => {
+        if (r.sent || r.failed) console.log(`[MembershipNotices] sent=${r.sent} failed=${r.failed}`);
+      })
+      // "It has been deleted", for a deletion somebody ran whose email did not go out then.
+      .then(() => import("../services/workspaceDeletion"))
+      .then((m) => m.sendDeletionEmails()),
+  );
+  setTimeout(runMembershipNotices, 13 * 60 * 1000); // stagger: 13 minutes after boot
+  setInterval(runMembershipNotices, 60 * 60 * 1000); // hourly
 
   // Inbound reply poller: check IMAP/Gmail inboxes every 60s for new replies
   startInboundReplyPoller();

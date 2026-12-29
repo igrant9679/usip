@@ -303,7 +303,9 @@ describe("the sweep runs on the existing sequence tick", () => {
     // only proposals' activities and notifications.
     // 49 since 2026-12-29: finished AI calls whose summary was not written
     // (callInsights), which touches only voice_calls, tasks and notifications.
-    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(49);
+    // 50 since 2026-12-29: the emails about an ended membership
+    // (membershipNotices), which writes only membership_notices.
+    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(50);
   });
 });
 

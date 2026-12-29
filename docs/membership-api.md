@@ -152,10 +152,10 @@ The plan changed, or the membership ended or came back. Send `plan`, `status`, o
 
 | `status` | What happens |
 |---|---|
-| `ended` | The workspace is archived: every engine stops (no sending, no discovery, no AI runs), members below the owner are refused, nothing is deleted. The owner can still open it and read or export their data, and cannot restore it themselves. Our prospect databases stop for it too, searches included, until `active`; a key of the member's own keeps working. |
-| `active` | A workspace archived by `ended` is restored and its engines resume. |
+| `ended` | The workspace is archived: every engine stops (no sending, no discovery, no AI runs), members below super admin are refused. For 30 days from then it is read-only: its super admins can open it and export their data, but every change is refused, and they cannot restore it themselves. The owner is emailed within the hour, again 7 days before it is due for deletion, and once it has been deleted. After the 30 days it is listed for the platform owner (Settings → Billing → Ended memberships), who deletes it by typing its name; nothing deletes by itself, and it stays read-only until then. Our prospect databases stop for it too, searches included, until `active`; a key of the member's own keeps working. |
+| `active` | A workspace archived by `ended` is restored, can be changed again, and its engines resume. This works after the 30 days too, as long as nobody has deleted it. Once a deletion has begun, this and every other call for the `externalId` answers `404`: send `provision` to give the member a new, empty workspace. |
 
-**Workspaces the member made themselves** (New workspace in the app, one per client) have no id here and need no call. They share the monthly prospect data of the workspace they were made from, so a `plan` change reaches them at once, `ended` archives them with it, and `active` restores the ones `ended` archived. The use reported by `/status` is what all of them took together.
+**Workspaces the member made themselves** (New workspace in the app, one per client) have no id here and need no call. They share the monthly prospect data of the workspace they were made from, so a `plan` change reaches them at once, `ended` archives them with it and makes them read-only for the same 30 days, and `active` restores the ones `ended` archived. The use reported by `/status` is what all of them took together.
 
 The answer is the same shape as `/status` below, plus `previous: { plan, status }`.
 
@@ -255,7 +255,7 @@ A small plugin (or additions to the site's own plugin) that listens to MemberPre
 | A sign-up completes and the first payment (or free trial) is confirmed | `provision` with the plan that membership maps to |
 | The member moves to another membership (upgrade or downgrade) | `update` with the new `plan` |
 | A subscription or one-time access expires, or a payment is refunded | `update` with `status: "ended"` |
-| An ended member pays again | `update` with `status: "active"` (and `plan` if it changed) |
+| An ended member pays again | `update` with `status: "active"` (and `plan` if it changed). If the answer is `404`, the workspace has been deleted: call `provision` instead |
 | The member turns off auto-renew | Nothing yet: they keep access until the period ends |
 | The account page is shown | `status`, to show the plan, the usage and an "Open Velocity" button (`signInUrl`) |
 | "Email me my activation link again" is pressed | `activation`, then email the new link to `ownerEmail` from the answer |
@@ -310,5 +310,5 @@ A test workspace made this way is real. End it with `update` `status: "ended"` w
 
 - **Sign anyone in.** There is no "log in as" link. The first-sign-in link works only for an owner who has never set a password, and a compromised website cannot use it to enter an existing account.
 - **Reach a workspace it did not make.** Every call finds its workspace through the website's own record of the sale. The operator's and clients' workspaces have no such record.
-- **Delete anything.** Ending a membership archives; removal is the platform owner's decision in the app.
+- **Delete anything.** Ending a membership makes its workspaces read-only; after 30 days they are listed as due for deletion, and the platform owner deletes them in Velocity. No call deletes anything.
 - **Take or store a payment, a card or a password.**

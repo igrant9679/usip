@@ -12,12 +12,13 @@
  * each workspace's membership plan, which is its monthly prospect-data
  * allowance (owner approved 2026-11-25; shared/prospectAllowance.ts).
  */
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Section } from "@/components/usip/Common";
+import { DeleteWorkspacePanel, DeletionsList } from "@/components/usip/WorkspaceDeletion";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { METER_LABEL, VENDOR_LABEL, type SpendSummary } from "@shared/spendReport";
@@ -30,6 +31,7 @@ function useVendorLabel(): (v: string) => string {
   return (v) => (isProspectDatabase(v) ? names.label(v) : VENDOR_LABEL[v] ?? v);
 }
 import { formatUsd } from "@shared/researchModels";
+import { READ_ONLY_DAYS, membershipDay } from "@shared/membership";
 import { MEMBERSHIP_PLANS, PLAN_LABEL, isMembershipPlan, planDailyCap, planOptionLabel, resetDayShort, type MembershipPlan } from "@shared/prospectAllowance";
 
 const n = (v: number) => v.toLocaleString();
@@ -174,7 +176,7 @@ export function SpendSection() {
           </>
         )}
       </Section>
-      {user?.role === "admin" && <><ProspectPoolSection /><PlatformSpendSection /></>}
+      {user?.role === "admin" && <><ProspectPoolSection /><PlatformSpendSection /><EndedMembershipsSection /></>}
     </>
   );
 }
@@ -382,6 +384,69 @@ function PoolSourceRow({ s }: {
         </div>
       </td>
     </tr>
+  );
+}
+
+/**
+ * Workspaces whose membership has ended, for the platform owner: read-only
+ * for 30 days, then due for deletion (Terms, section 17). Nothing deletes by
+ * itself. Hidden while there are none.
+ */
+export function EndedMembershipsSection() {
+  const q = trpc.spend.endedMemberships.useQuery();
+  const deletions = trpc.spend.deletions.useQuery();
+  const [deleting, setDeleting] = useState<number | null>(null);
+  if (!q.error && !q.data?.length && !deletions.error && !deletions.data?.length) return null;
+  return (
+    <Section
+      title="Ended memberships (platform owner)"
+      description={`A workspace is read-only for ${READ_ONLY_DAYS} days after its membership ends, then it is due for deletion. Nothing is deleted by itself, and until somebody deletes it, a renewal reopens it.`}
+    >
+      {q.error && <div className="p-4 text-sm text-red-600 dark:text-red-400">Ended memberships could not load: {q.error.message}</div>}
+      {q.data && q.data.length > 0 && (
+        <div className="relative overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b text-muted-foreground">
+                <th className="text-left font-medium px-3 py-2">Workspace</th>
+                <th className="text-left font-medium px-3 py-2">Ended</th>
+                <th className="text-left font-medium px-3 py-2">Now</th>
+                <th className="text-left font-medium px-3 py-2">Owner</th>
+                <th className="text-left font-medium px-3 py-2">Emails sent</th>
+                <th><span className="sr-only">Delete</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {q.data.map((w) => (
+                <Fragment key={w.id}>
+                <tr className="border-b last:border-0 align-top">
+                  <td className="px-3 py-2">{w.name} <span className="text-muted-foreground">#{w.id}</span></td>
+                  <td className="px-3 py-2 whitespace-nowrap">{membershipDay(w.endedAt)}</td>
+                  <td className="px-3 py-2">
+                    {w.due
+                      ? <span className="font-medium text-rose-700 dark:text-rose-400">Due for deletion since {membershipDay(w.until)}</span>
+                      : <>Read-only until {membershipDay(w.until)}</>}
+                  </td>
+                  <td className="px-3 py-2">{w.emails.join(", ") || "No address"}</td>
+                  <td className="px-3 py-2">
+                    <div>{w.told.ended ? `Ended: ${membershipDay(w.told.ended)}` : "Ended: not sent"}</div>
+                    <div>{w.told.deleteSoon ? `Deletion warning: ${membershipDay(w.told.deleteSoon)}` : "Deletion warning: not sent"}</div>
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    {w.due && deleting !== w.id && (
+                      <Button size="sm" variant="outline" className="h-7 text-rose-700 dark:text-rose-400" onClick={() => setDeleting(w.id)}>Delete…</Button>
+                    )}
+                  </td>
+                </tr>
+                {deleting === w.id && <tr className="border-b last:border-0"><td colSpan={6}><DeleteWorkspacePanel workspaceId={w.id} name={w.name} onClose={() => setDeleting(null)} /></td></tr>}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <DeletionsList />
+    </Section>
   );
 }
 

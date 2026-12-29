@@ -79,8 +79,11 @@ export async function verificationSenderWorkspace(db: Db, userId: number): Promi
     .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
     .where(eq(workspaceMembers.userId, userId));
   const own = pickResetSenderWorkspace(userId, memberships);
-  if (own) return own.workspaceId;
-  // The platform's sender: the oldest live workspace a platform owner owns.
+  return own ? own.workspaceId : platformSenderWorkspace(db);
+}
+
+/** The platform's own sender: the oldest live workspace a platform owner owns. Null when there is none. */
+export async function platformSenderWorkspace(db: Db): Promise<number | null> {
   const [platform] = await db
     .select({ id: workspaces.id })
     .from(workspaces)

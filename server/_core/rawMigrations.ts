@@ -5925,6 +5925,21 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `voice_calls` ADD COLUMN `agentSec` int NULL",
     ],
   },
+  {
+    // Which emails about an ended membership went out (services/membershipNotices).
+    // Additive: with no table yet the sweep sends nothing and tries again in an hour.
+    name: "0474_membership_notices.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `membership_notices` (`id` int NOT NULL AUTO_INCREMENT PRIMARY KEY, `workspaceId` int NOT NULL, `userId` int NOT NULL, `noticeKey` varchar(64) NOT NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY `ux_membership_notice` (`workspaceId`, `userId`, `noticeKey`))",
+    ],
+  },
+  {
+    // The record that a workspace was deleted (services/workspaceDeletion). Additive.
+    name: "0475_workspace_deletions.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `workspace_deletions` (`id` int NOT NULL AUTO_INCREMENT PRIMARY KEY, `workspaceId` int NOT NULL, `workspaceName` varchar(200) NOT NULL, `requestedByUserId` int NOT NULL, `notifyTo` json NULL, `rowsRemoved` int NOT NULL DEFAULT 0, `filesErased` int NOT NULL DEFAULT 0, `workingAt` timestamp NULL, `lastError` varchar(500) NULL, `finishedAt` timestamp NULL, `emailedAt` timestamp NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY `ux_workspace_deletion` (`workspaceId`))",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

@@ -291,6 +291,7 @@ const REVIEWED: Record<string, { calls: number; reason: string }> = {
   "components/usip/BatchPhotoUpload.tsx::prospects.bulkUploadProfileImages": { calls: 1, reason: `${OWN_DIALOG}: every photo is listed beside the person it goes to` },
   "components/usip/emails/DraftEditorTools.tsx::aiPipeline.runBulk": { calls: 1, reason: `${OWN_DIALOG}: AI compose lists each contact and states the AI calls (ConfirmFactList) beside Generate` },
   "components/usip/settings/GuidedMailboxSetup.tsx::sendingAccounts.bulkCreateSmtp": { calls: 1, reason: "connects the mailboxes from the CSV the wizard has just previewed; nothing is deleted or sent" },
+  "components/usip/WorkspaceDeletion.tsx::spend.deleteWorkspace": { calls: 1, reason: `${OWN_DIALOG}, with counts, and the workspace's name typed (checked again on the server)` },
   "components/usip/settings/SocialAccountsSection.tsx::unipile.disconnectAccount": { calls: 1, reason: `${OWN_DIALOG} (pendingDisconnect)` },
   "pages/usip/AREApprovals.tsx::are.prospects.bulkReject": { calls: 1, reason: `${OWN_DIALOG}: "Reject N prospects?" with the reason picker and how to restore them` },
   "pages/usip/EmailSuppressions.tsx::emailSuppressions.remove": { calls: 1, reason: `${OWN_DIALOG}: "Remove Suppression?" says sending to the address is re-enabled` },

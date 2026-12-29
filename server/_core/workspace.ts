@@ -14,6 +14,7 @@ import { clientIpOf } from "./clientIp";
 import { ipMatchesAllowlist, ipNotAllowedMessage } from "@shared/ipAllowlist";
 import { autoAuditSkipped, writeAutoAudit } from "./autoAudit";
 import { MFA_REQUIRED_ERR_MSG, WORKSPACE_UNAVAILABLE_ERR_MSG } from "@shared/const";
+import { READ_ONLY_ALLOWED, readOnlyMessage } from "@shared/membership";
 import { isAdminRole, rankOf, ROLE_RANK } from "@shared/roleRank";
 
 export type WorkspaceCtxExtension = {
@@ -28,7 +29,7 @@ export type WorkspaceCtxExtension = {
  *   2. First workspace the user belongs to
  * If none exist, throws so the frontend can route to onboarding.
  */
-async function resolveWorkspace(userId: number, headerVal?: string) {
+export async function resolveWorkspace(userId: number, headerVal?: string) {
   const db = await getDb();
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
 
@@ -262,6 +263,8 @@ export async function workspaceDoorRefusal(
   workspaceId: number,
   /** `clientIpOf(req)`, for the IP allowlist. Every door passes it. */
   clientIp: string,
+  /** `writes`: what is behind this door makes or spends something, so a read-only workspace refuses it too. */
+  opts: { writes?: boolean } = {},
 ): Promise<string | null> {
   const [found] = await db
     .select({ ws: workspaces, mb: workspaceMembers })
@@ -275,7 +278,28 @@ export async function workspaceDoorRefusal(
     ))
     .limit(1);
   if (!found) return "Not a member of that workspace";
-  return workspaceGateRefusal(found.ws, found.mb, user, undefined, clientIp);
+  const refused = await workspaceGateRefusal(found.ws, found.mb, user, undefined, clientIp);
+  if (refused || !opts.writes) return refused;
+  return workspaceWriteRefusal(found.ws);
+}
+
+/**
+ * Why nothing may be changed here, or null when it may (Terms, section 17:
+ * read-only for 30 days after a membership ends). Only an archived workspace
+ * is asked about, so a live one costs no query, and one an admin archived by
+ * hand while its membership runs, or that has none, answers null: its super
+ * admin works in it as before. `path` is the mutation's tRPC path; exports and
+ * a few others still run (READ_ONLY_ALLOWED). Throws when the membership
+ * cannot be read, so the change is not made.
+ */
+export async function workspaceWriteRefusal(
+  workspace: { id: number; archivedAt?: unknown },
+  path?: string,
+): Promise<string | null> {
+  if (!workspace.archivedAt || (path && READ_ONLY_ALLOWED.has(path))) return null;
+  const { readOnlyWindowOf } = await import("../services/endedMembership");
+  const window = await readOnlyWindowOf(workspace);
+  return window ? readOnlyMessage(window) : null;
 }
 
 /**
@@ -289,6 +313,10 @@ export const workspaceProcedure = protectedProcedure.use(async ({ ctx, next, pat
 
   const refused = await workspaceGateRefusal(workspace, member, ctx.user, path, clientIpOf(ctx.req));
   if (refused) throw new TRPCError({ code: "FORBIDDEN", message: refused });
+  if (type === "mutation") {
+    const readOnly = await workspaceWriteRefusal(workspace, path);
+    if (readOnly) throw new TRPCError({ code: "FORBIDDEN", message: readOnly });
+  }
 
   /**
    * Touch `workspace_members.lastActiveAt`.

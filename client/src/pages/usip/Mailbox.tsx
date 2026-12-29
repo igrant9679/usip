@@ -19,6 +19,7 @@
  * this same mailbox, with its own read, reply and send paths. The page wrapper
  * stays for a one-line undo of the redirect.
  */
+import { useReadOnlyWorkspace } from "@/hooks/useReadOnlyWorkspace";
 import { useState, useEffect, useRef } from "react";
 import { Shell, PageHeader } from "@/components/usip/Shell";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
@@ -660,6 +661,7 @@ function ThreadView({
     { accountId, threadId, folder },
     { enabled: !!accountId && !!threadId }
   );
+  const readOnly = useReadOnlyWorkspace();
   const markRead = trpc.mailbox.markRead.useMutation({
     onSuccess: () => {
       // Also invalidate folder counts so sidebar unread badges refresh
@@ -668,7 +670,8 @@ function ThreadView({
       utils.mailbox.listFolders.invalidate();
       utils.mailbox.listThreads.invalidate();
     },
-    onError: (e) => toast.error("Failed to update read state", { description: e.message }),
+    // Opening mail marks it read by itself; a read-only workspace refuses that, and the banner already says why.
+    onError: (e) => { if (!readOnly) toast.error("Failed to update read state", { description: e.message }); },
   });
   const moveToTrash = trpc.mailbox.moveToTrash.useMutation({
     onSuccess: () => { toast.success("Moved to trash"); onDeleted(); },
