@@ -79,6 +79,8 @@ const RULES: Array<{ kind: ClaimKind; re: RegExp }> = [
   { kind: "clients", re: /(?<!\b(?:your|their) )\b(?:audit|past|former|existing|previous|other|some|many|most|several|recent) (?:[\w-]+ )?clients?\b|(?<!\b(?:your|their|the) )\bclients? (?:\w+ )?(?:ask|asks|asked|worry|worries|raise|raises|say|says|tell|tells|told|want|wants|find|finds|see|choose)\b/i },
   // "Most IT directors ask the same thing", "how other credit unions use those findings".
   { kind: "track_record", re: new RegExp(String.raw`\b(?:most|many|some|other) (?:[\w-]+ ){0,3}${ORG} (?:first |always |usually |often |still |typically |only |never |don't |do not |just )*(?:ask|worry|wonder|realize|realise|tell|told|skip|miss|overlook|ignore|neglect|find|discover|catch|struggle|hesitate|get|face|check|haven't|have not|have never)\b|\bhow other (?:[\w-]+ ){0,2}${ORG}\b|\b${ORG}(?: [\w-]+){0,3} (?:rarely|seldom|hardly ever)\b|\ba typical (?:[\w-]+ ){0,3}${ORG} (?:finds?|sees?|gets?)\b|\bon most (?:[\w-]+ ){0,3}(?:web ?)?(?:sites?|platforms?|portals?|apps?)\b`, "i") },
+  // "Most IT teams don't have visibility there", "for most financial services firms", "most audits find at least one". Asked as a question it claims nothing.
+  { kind: "track_record", re: new RegExp(String.raw`^(?![^\n]*\?["')\]]*$)[^\n]*\bmost (?!(?:on|in|to|for|at|from|about|when|by|with|and|or) )(?:[\w-]+ ){0,3}(?:${ORG}|audits?)\b`, "i") },
   // "One concern we hear", "here's what worries most IT directors".
   { kind: "track_record", re: /\b(?:things?|concerns?|worr(?:y|ies)|questions?|objections?|myths?) (?:that )?(?:we|i)(?:'ve)? (?:often |always |usually |commonly )?(?:hear|heard|get|see)\b|\bworries (?:most|many|some|a lot of)\b/i },
   // "We specialize in modernization for banks": who the sender is known for serving.
@@ -93,6 +95,7 @@ const RULES: Array<{ kind: ClaimKind; re: RegExp }> = [
   { kind: "law", re: /^(?![^\n]*\?["')\]]*$)[^\n]*\b(?:standards?|laws?|rules?|regulations?|requirements?)\b[^.!?\n]{0,30}\b(?:appl(?:y|ies) to|cover|covers|bind|binds) (?:you|your|anything|everything|any|every|all|\{\{company\}\})/i },
   // "The audit we discussed", "back to our earlier conversation".
   { kind: "history", re: /\b(?:we|you and i)(?:'ve| have)? (?:already |recently |previously |briefly )?(?:discussed|spoke|spoken|talked|chatted|met)\b|\b(?:our|my) (?:earlier|last|previous|recent|prior|first) (?:conversation|call|chat|discussion|meeting)s?\b|\b(?:following up on|follow up on|back to|checking in on|picking up) (?:the|our) (?:[\w-]+ ){0,4}(?:conversation|call|chat|discussion|meeting)\b/i },
+  { kind: "history", re: /\b(?:since|after|when) we (?:last )?(?:connected|spoke|talked|met|chatted)\b|\bwe last (?:connected|spoke|talked|met|chatted)\b/i },
   // "Thanks for the time and openness", to somebody who never answered.
   { kind: "history", re: /\b(?:thanks?(?: you| again)?|thank [\w{}]+|appreciate)(?: so much)?(?: for)? (?:the|your|their) (?:time and |time, )?(?:openness|interest|reply|response|conversation|chat|call|meeting|feedback)\b|\bappreciate you taking\b/i },
   // "Cuts implementation costs and risk significantly", said as a fact. A question promises nothing.
@@ -137,8 +140,8 @@ const CONTACT = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\+?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}
 /** A price or a guarantee the sender would have to keep. Only said when the sender's own text says it. */
 const TERMS = /\b(?:fixed[- ](?:scope|price|fee|cost)|flat fee|free (?:audit|assessment|scan|trial|review|consult\w*)|no (?:hidden|surprise|extra) (?:costs?|fees?|charges?)|guarantee[ds]?|money[- ]back|no (?:obligation|commitment))\b/gi;
 
-/** Figures a reader would take as a result: 40%, 3x, $20,000, 1 in 4, "saved 12 hours". Not "15 minutes" or "WCAG 2.1". */
-const FIGURE = /\d[\d,.]*\s?(?:%|percent\b)|\b\d+(?:\.\d+)?x\b|\$\s?\d[\d,.]*|\b\d+ (?:out of|in) (?:every )?\d+\b/gi;
+/** Figures a reader would take as a result, or as something we know about them: 40%, 3x, $20,000, 1 in 4, "50+ exchanges", "saved 12 hours". Not "15 minutes" or "WCAG 2.1". */
+const FIGURE = /\d[\d,.]*\s?(?:%|percent\b)|\b\d+(?:\.\d+)?x\b|\$\s?\d[\d,.]*|\b\d+ (?:out of|in) (?:every )?\d+\b|\b\d[\d,.]*\+(?= [a-z])/gi;
 const CROWD = /\b(?:dozens|hundreds|thousands|millions) of (?!(?:other |different |individual )?(?:WCAG|checkpoints?|criteria|standards?|checks|rules|tests|items|things|ways)\b)[\w-]+/i;
 const TIME_SAVED = /\b(?:cut|cuts|cutting|reduc\w+|sav(?:e|es|ed|ing)|freed?|freeing|shav\w+|from)\b[^.!?\n]{0,50}?\b(\d[\d,.]*|two|three|four|five|six|eight|ten|twelve) (?:full-time |extra )?(?:hours?|days?|weeks?|months?|engineers?|people|staff|ftes?)\b/i;
 
