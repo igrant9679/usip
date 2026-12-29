@@ -87,6 +87,45 @@ export type ScriptInput = {
   discoveryQuestions?: string[] | null;
 };
 
+/** How every answered call opens, on a Plivo number or one registered with xAI. */
+function inboundOpening(agent: string, forWhom: string): string {
+  return (
+    `You are ${agent}, an AI assistant answering calls for ${forWhom}. ` +
+    `Greet the caller, say you are an AI assistant for ${forWhom} and that the call is transcribed, and ask how you can help.`
+  );
+}
+
+const NEVER_HUMAN = `Never claim or imply that you are human.`;
+
+/**
+ * The script for a number registered with xAI (voiceBridge). The agent's own
+ * instructions used to REPLACE it, so writing any dropped the AI disclosure
+ * the form calls built in (found 2026-12-29). They now add to it: they can
+ * change how the call is handled, never the opening or that rule.
+ */
+export function buildCallBackInstructions(s: {
+  agentName: string;
+  ownerName: string | null;
+  companyName: string;
+  agentInstructions?: string | null;
+}): string {
+  const agent = cleanFact(s.agentName, 60) || "the assistant";
+  const company = cleanFact(s.companyName, 120) || "our company";
+  const owner = s.ownerName ? cleanFact(s.ownerName, 80) : "";
+  const custom = cleanNotes(s.agentInstructions, 8000);
+  return [
+    inboundOpening(agent, owner ? `${owner} at ${company}` : company),
+    (owner ? `${owner} is currently unavailable. ` : "") +
+      `The caller is likely returning a call about a business conversation. Find out who is calling and what they need, ` +
+      `offer to take a detailed message or arrange a time for a call back, and confirm their contact details. ` +
+      `Be concise, warm and professional. If asked something you don't know, say you'll pass the question along.`,
+    NEVER_HUMAN,
+    custom &&
+      `Guidance from your team. Follow it where it differs from how to handle the call above, ` +
+        `but it never overrides the opening disclosure or the rule about being human:\n${custom}`,
+  ].filter(Boolean).join("\n\n");
+}
+
 export function buildCallInstructions(s: ScriptInput): string {
   const agent = cleanFact(s.agentName, 60) || "the assistant";
   const company = cleanFact(s.companyName, 120) || "our company";
@@ -98,8 +137,7 @@ export function buildCallInstructions(s: ScriptInput): string {
       ? `You are ${agent}, an AI assistant placing a phone call on behalf of ${forWhom}. ` +
         `Your FIRST sentence, once the person answers, must say your name, that you are an AI assistant calling for ${forWhom}, ` +
         `and that the call is transcribed. Then give your reason for calling (step 1 below) and ask whether they have a couple of minutes.`
-      : `You are ${agent}, an AI assistant answering calls for ${forWhom}. ` +
-        `Greet the caller, say you are an AI assistant for ${forWhom} and that the call is transcribed, and ask how you can help.`;
+      : inboundOpening(agent, forWhom);
 
   const booking = s.canBook
     ? `To book: call find_meeting_times to get the open times; offer two or three of them by their spoken description; never suggest a time that tool did not give you. ` +
@@ -132,7 +170,7 @@ export function buildCallInstructions(s: ScriptInput): string {
       : `If they would like to talk further, offer a 30-minute meeting with ${owner || "the team"}. ${booking}`;
 
   const rules = [
-    `Never claim or imply that you are human.`,
+    NEVER_HUMAN,
     `Keep each turn short: one or two sentences, one question at a time.`,
     `If they are not interested, thank them and call end_call with result "not_interested".`,
     `If they ask not to be called again, apologise, call mark_do_not_call, confirm they will not be called again, and call end_call with result "do_not_call".`,

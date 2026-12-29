@@ -69,6 +69,8 @@ export type CallContext = {
   agentName: string;
   voice: string;
   model: string;
+  /** The agent's language hint (Settings), e.g. "es-MX"; null lets xAI work it out. */
+  languageHint: string | null;
   apiKey: string;
   instructions: string;
   tools: Record<string, unknown>[];
@@ -167,7 +169,11 @@ export class CallSession {
         voice: this.ctx.voice || "eve",
         instructions: this.ctx.instructions,
         audio: {
-          input: { format: { type: "audio/pcmu" } },
+          input: {
+            format: { type: "audio/pcmu" },
+            // Until 2026-12-29 the form saved a hint that calls through Plivo never sent.
+            ...(this.ctx.languageHint ? { transcription: { language_hint: this.ctx.languageHint } } : {}),
+          },
           output: { format: { type: "audio/pcmu" } },
         },
         turn_detection: { type: "server_vad" },
@@ -504,6 +510,7 @@ export async function loadCallContext(callRowId: number): Promise<CallContext | 
     agentName: agent.name,
     voice: agent.voice,
     model: agent.model || DEFAULT_CALL_MODEL,
+    languageHint: agent.languageHint?.trim() || null,
     apiKey,
     instructions,
     tools: callTools(canBook, canSearch),

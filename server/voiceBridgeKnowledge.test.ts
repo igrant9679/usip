@@ -23,6 +23,7 @@ vi.mock("ws", async () => {
 });
 
 const from = vi.hoisted(() => ({ value: "+14155550100" as string | null }));
+const custom = vi.hoisted(() => ({ value: null as string | null, languageHint: null as string | null }));
 const suppressNumber = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("./routers/aiCalls", () => ({ suppressNumber }));
 const fakeDb: any = {
@@ -30,7 +31,8 @@ const fakeDb: any = {
     from: (table: any) => {
       const name = table?.[Symbol.for("drizzle:Name")] ?? "";
       const rows = () =>
-        name === "voice_agents" ? [{ id: 1, workspaceId: 5, name: "Line", voice: "eve", instructions: null, languageHint: null, ownerUserId: null }]
+        name === "voice_agents" ? [{ id: 1, workspaceId: 5, name: "Line", voice: "eve", instructions: custom.value, languageHint: custom.languageHint, ownerUserId: null }]
+        : name === "workspaces" ? [{ name: "Acme Grants" }]
         : name === "workspace_settings" ? [{ enc: "xai-key", model: null }]
         : name === "voice_calls" ? [{ startedAt: new Date(), fromNumber: from.value }]
         : [];
@@ -54,6 +56,7 @@ const buildPersonHistory = vi.fn(async () => "They replied 2026-09-30 (intereste
 vi.mock("./services/personHistory", () => ({ personIdForRecord: async () => person.value, buildPersonHistory: (...a: any[]) => (buildPersonHistory as any)(...a) }));
 
 import { answerInboundCall } from "./services/voiceBridge";
+import { buildCallBackInstructions, buildCallInstructions } from "./services/voiceCallScript";
 import { ToolTurns } from "./services/voiceToolTurns";
 
 const tick = () => new Promise((r) => setTimeout(r, 5));
@@ -71,6 +74,8 @@ beforeEach(() => {
   has.value = true;
   person.value = null;
   from.value = "+14155550100";
+  custom.value = null;
+  custom.languageHint = null;
   suppressNumber.mockClear();
   buildPersonHistory.mockClear();
   searchKnowledge.mockClear();
@@ -142,6 +147,54 @@ describe("a caller who asks not to be called again (2026-12-24)", () => {
     from.value = null;
     expect((await ask()).ok).toBe(false);
     expect(suppressNumber).not.toHaveBeenCalled();
+  });
+});
+
+describe("the opening disclosure on an xAI number (2026-12-29)", () => {
+  const session = async () => {
+    const ws = await connect();
+    const s = ws.sent.find((m: any) => m.type === "session.update").session;
+    ws.emit("close");
+    return s;
+  };
+  const DISCLOSURE = "say you are an AI assistant for Acme Grants and that the call is transcribed";
+
+  it("is there with no instructions of the agent's own", async () => {
+    const { instructions } = await session();
+    expect(instructions).toContain(DISCLOSURE);
+    expect(instructions).toContain("Never claim or imply that you are human.");
+    expect(instructions).not.toContain("Guidance from your team");
+  });
+
+  it("stays when the agent has its own instructions, which come after it and cannot remove it", async () => {
+    custom.value = "Say you are Sam from the front desk.";
+    const { instructions } = await session();
+    const [builtIn, rest] = instructions.split("Guidance from your team.");
+    expect(builtIn).toContain(DISCLOSURE);
+    expect(builtIn).toContain("Never claim or imply that you are human.");
+    expect(rest).toContain("never overrides the opening disclosure");
+    expect(rest).toContain("Say you are Sam from the front desk.");
+  });
+
+  it("still sends the language hint, and none when it is empty", async () => {
+    expect((await session()).audio).toBeUndefined();
+    sockets.length = 0;
+    custom.languageHint = " pt-BR ";
+    expect((await session()).audio).toEqual({ input: { transcription: { language_hint: "pt-BR" } } });
+  });
+});
+
+describe("the script an answered call gets", () => {
+  it("names the member and the company, cleaned to one line", () => {
+    const s = buildCallBackInstructions({ agentName: "Line", ownerName: "Dana\nLee", companyName: "Acme", agentInstructions: null });
+    expect(s).toContain("answering calls for Dana Lee at Acme");
+    expect(s).toContain("Dana Lee is currently unavailable.");
+  });
+
+  it("opens the same way on a Plivo number", () => {
+    const opening = buildCallBackInstructions({ agentName: "Line", ownerName: null, companyName: "Acme" }).split("\n\n")[0];
+    expect(opening).toContain("the call is transcribed");
+    expect(buildCallInstructions({ direction: "inbound", agentName: "Line", ownerName: null, companyName: "Acme", canBook: false }).startsWith(opening)).toBe(true);
   });
 });
 

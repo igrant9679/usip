@@ -925,6 +925,9 @@ function AgentDialog({
           <div className="space-y-1.5 sm:w-1/2">
             <Label>Language hint <span className="font-normal text-muted-foreground">(optional)</span></Label>
             <Input aria-label="Language hint" value={f.languageHint} onChange={(e) => set("languageHint", e.target.value)} placeholder="en" />
+            <p className="text-[11px] text-muted-foreground">
+              Helps the agent understand what callers say. Spanish and Portuguese need a region: es-MX, es-ES, pt-BR or pt-PT. Leave it empty and the agent works the language out.
+            </p>
           </div>
         </div>
 
