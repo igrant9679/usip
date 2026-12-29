@@ -7,6 +7,8 @@
  * number of records a month. Its OWN keys are never counted. A workspace with
  * no plan (`workspace_settings.membershipPlan` NULL) has no allowance at all:
  * nothing is counted and nothing is held back, exactly as before the plans.
+ * Except one a member made from another workspace: it shares that one's
+ * amount (owner 2026-12-29; server/services/allowanceSharing.ts).
  *
  * What counts, in the owner's words: a CSV upload with emails and full
  * contact details does not count unless one of our data sources enriches it;
@@ -97,6 +99,8 @@ export type ProspectAllowance = {
   period: string;
   /** "YYYY-MM-DD": the 1st of next month. */
   resetsOn: string;
+  /** How many workspaces use this amount together, when more than one does. `used` is all of them. */
+  sharedBy?: number;
 };
 
 /** No plan: no allowance, nothing counted. */
@@ -130,9 +134,26 @@ export function allowanceSummaryLine(a: ProspectAllowance): string {
   return `Prospect data is included with your plan: ${n(Math.min(a.used, a.limit))} of ${n(a.limit)} used this month · resets ${resetDayShort(a.resetsOn)}`;
 }
 
+/** " That amount is shared by 3 workspaces.", or nothing when one workspace has the amount to itself. */
+function sharedSentence(a: ProspectAllowance): string {
+  return a.sharedBy && a.sharedBy > 1 ? ` That amount is shared by ${n(a.sharedBy)} workspaces.` : "";
+}
+
 /** Why a shared source was skipped: the month's number is spent. */
 export function allowanceUsedUpReason(a: ProspectAllowance): string {
-  return `Prospect data for this month is used up (${n(Math.min(a.used, a.limit))} of ${n(a.limit)}). It resets on ${resetDayLong(a.resetsOn)}.`;
+  return `Prospect data for this month is used up (${n(Math.min(a.used, a.limit))} of ${n(a.limit)}).${sharedSentence(a)} It resets on ${resetDayLong(a.resetsOn)}.`;
+}
+
+/** Under the bar on Settings → Data sources, when more than one workspace uses the amount; null otherwise. */
+export function allowanceSharedLine(a: ProspectAllowance): string | null {
+  return a.sharedBy && a.sharedBy > 1
+    ? `This amount is shared by ${n(a.sharedBy)} workspaces, so the number above is what all of them have used.`
+    : null;
+}
+
+/** In the New workspace dialog, for a member on a plan: what the new one gets. */
+export function allowanceNewWorkspaceLine(a: ProspectAllowance): string {
+  return `It shares this workspace's prospect data on the ${a.planLabel} plan: ${n(a.limit)} a month between them, ${n(a.remaining)} left this month.`;
 }
 
 /** Why a request was made smaller: only part of it fits in what is left. */

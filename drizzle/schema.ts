@@ -2186,7 +2186,8 @@ export const workspaceSettings = mysqlTable("workspace_settings", {
   sharedQuickenrichDailyCap: int("sharedQuickenrichDailyCap"),
   // ── Membership plan (migration 0444; owner approved 2026-11-25) ──
   // trial | member | contributor | steward | founder, or NULL = not on a
-  // membership plan: no prospect-data allowance is enforced and nothing is
+  // membership plan of its own: it uses the amount of the workspace it was
+  // made from (workspace_shared_allowance), or, linked to none, nothing is
   // counted, exactly as before. A plan sets the monthly number of records the
   // workspace may take from the platform's prospect databases (shared or lent
   // keys; never its own): shared/prospectAllowance.ts. varchar, not an enum
@@ -2713,6 +2714,29 @@ export const prospectAllowanceDaily = mysqlTable(
   },
   (t) => ({
     ux: uniqueIndex("ux_prospect_allowance_daily").on(t.workspaceId, t.source, t.day),
+  }),
+);
+
+/**
+ * Whose monthly prospect data a workspace uses, when it is not its own
+ * (migration 0470; owner 2026-12-29: extra workspaces "share the first
+ * workspace's monthly amount"). One row per workspace a member made from
+ * another: `sharesWith` is the workspace whose amount it draws on. No row =
+ * the workspace stands on its own plan, or on none (the platform owner's).
+ * `closedWith` is the workspace whose ended membership archived this one, so
+ * its renewal reopens it; NULL = not closed that way. Written and read only
+ * by services/allowanceSharing.
+ */
+export const workspaceSharedAllowance = mysqlTable(
+  "workspace_shared_allowance",
+  {
+    workspaceId: int("workspaceId").notNull().primaryKey(),
+    sharesWith: int("sharesWith").notNull(),
+    closedWith: int("closedWith"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({
+    bySharesWith: index("ix_shared_allowance_with").on(t.sharesWith),
   }),
 );
 

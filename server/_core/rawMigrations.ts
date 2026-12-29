@@ -5880,6 +5880,16 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
     name: "0469_news_company_state.sql",
     statements: ["ALTER TABLE `news_companies` ADD COLUMN `state` varchar(40) NULL"],
   },
+  // ── 0470: Extra workspaces share the first one's monthly prospect data (owner, 2026-12-29) ──
+  // One row per workspace a member made from another: whose amount it draws on,
+  // and whether that membership's ending archived it (so a renewal reopens it).
+  // A new table and no backfill: every workspace that exists keeps what it had.
+  {
+    name: "0470_shared_allowance.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `workspace_shared_allowance` (`workspaceId` int NOT NULL PRIMARY KEY, `sharesWith` int NOT NULL, `closedWith` int NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY `ix_shared_allowance_with` (`sharesWith`))",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

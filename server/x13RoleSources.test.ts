@@ -42,12 +42,16 @@ describe("the client reads the workspace role", () => {
    * page descriptions (pageDescriptions.update allows only users.role =
    * "admin"), the platform-wide spend report (spend.platform, the same), and
    * the platform default AI provider on Settings → Integrations
-   * (aiCredentials.platformAi / setPlatformDefault, adminProcedure, 2026-11-27).
+   * (aiCredentials.platformAi / setPlatformDefault, adminProcedure, 2026-11-27),
+   * and the New workspace dialog's line on shared prospect data, which is not
+   * true of the platform owner's workspaces (workspace.create asks
+   * isPlatformOwner, 2026-12-29).
    */
   const PLATFORM_ROLE_SITES: Record<string, number> = {
     // The page-description editor, which moved out of Shell.tsx's PageHeader
     // into the one page header (2026-12-08).
     "client/src/components/usip/PageTitleRow.tsx": 1,
+    "client/src/components/usip/Shell.tsx": 1,
     "client/src/components/usip/SpendReport.tsx": 1,
     "client/src/pages/usip/Settings.tsx": 1,
   };

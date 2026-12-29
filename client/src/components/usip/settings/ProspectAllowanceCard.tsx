@@ -13,7 +13,7 @@
  */
 import { trpc } from "@/lib/trpc";
 import { Database } from "lucide-react";
-import { allowanceSummaryLine, allowanceUsedUp, allowanceUsedUpReason, isMembershipPlan, planDailyCap, type ProspectAllowance } from "@shared/prospectAllowance";
+import { allowanceSharedLine, allowanceSummaryLine, allowanceUsedUp, allowanceUsedUpReason, isMembershipPlan, planDailyCap, type ProspectAllowance } from "@shared/prospectAllowance";
 
 type AllowanceData = ProspectAllowance | { plan: null; unreadable?: true };
 
@@ -55,6 +55,7 @@ export function ProspectAllowanceCard() {
       >
         <div className={usedUp ? "h-full bg-amber-500" : "h-full bg-violet-500"} style={{ width: `${pct}%` }} />
       </div>
+      {allowanceSharedLine(a) && <p className="text-xs text-muted-foreground" data-prospect-allowance-shared>{allowanceSharedLine(a)}</p>}
       {usedUp ? (
         <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
           {allowanceUsedUpReason(a)} Campaigns keep working with the people already found.

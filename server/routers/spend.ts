@@ -111,6 +111,10 @@ export const spendRouter = router({
     // Each workspace's membership plan and this month's prospect data, read
     // through the one service; an unreadable one is shown as such.
     const { allowanceFor } = await import("../services/prospectAllowance");
+    // One a member made from another shares that one's amount whenever it is
+    // on no plan of its own; the picker says so in place of "No plan".
+    const { allowanceAccountOf, sharesWhenOnNoPlan } = await import("../services/allowanceSharing");
+    const nameOf = new Map(wsRows.map((w) => [w.id, w.name]));
 
     const byWorkspace = new Map<number, typeof rows>();
     for (const r of rows) byWorkspace.set(r.workspaceId, [...(byWorkspace.get(r.workspaceId) ?? []), r]);
@@ -118,8 +122,11 @@ export const spendRouter = router({
     const list = [];
     for (const w of wsRows) {
       let allowance: Awaited<ReturnType<typeof allowanceFor>> | { plan: null; unreadable: true };
+      let sharesWith: { id: number; name: string; now: boolean } | null = null;
       try {
         allowance = await allowanceFor(w.id);
+        const other = await sharesWhenOnNoPlan(w.id);
+        if (other) sharesWith = { id: other, name: nameOf.get(other) ?? `workspace ${other}`, now: (await allowanceAccountOf(w.id)).accountId !== w.id };
       } catch (e) {
         console.error(`[spend] prospect-data allowance of workspace ${w.id} unreadable:`, (e as Error)?.message);
         allowance = { plan: null, unreadable: true };
@@ -130,6 +137,8 @@ export const spendRouter = router({
         archived: !!w.archivedAt,
         /** The membership plan and this month's prospect data; plan null = no plan (nothing counted). */
         allowance,
+        /** Whose amount it uses while on no plan of its own (`now`: whether that is so today); null for one linked to none. */
+        sharesWith,
         ownReoonKey: !!tryDecryptSecret(w.reoonApiKeyEnc),
         ownQuickenrichKey: !!tryDecryptSecret(w.quickenrichApiKeyEnc),
         sharedReoonKey: !!w.sharedReoonKey,
@@ -258,8 +267,9 @@ export const spendRouter = router({
    * The platform owner's per-workspace membership plan (owner approved
    * 2026-11-25). A plan sets the monthly number of records the workspace may
    * take from the platform's prospect databases (shared or lent keys; never
-   * its own); null takes it off every plan, and then nothing is counted or
-   * held back. The setter is services/prospectAllowance.setMembershipPlan, the
+   * its own); null takes it off its own plan: one a member made goes back to
+   * sharing (services/allowanceSharing), and for any other nothing is counted
+   * or held back. The setter is services/prospectAllowance.setMembershipPlan, the
    * one a membership-site sync can call later.
    */
   setMembershipPlan: adminProcedure

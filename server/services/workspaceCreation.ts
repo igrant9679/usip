@@ -9,6 +9,9 @@
  *
  * What every new workspace gets:
  *   · a unique slug (the name, plus entropy, retried on a collision);
+ *   · an answer to whose monthly prospect data it uses (`allowance`), which
+ *     every caller has to give: a workspace with no plan is unlimited, so one
+ *     made without saying so is a hole in the limits (owner, 2026-12-29);
  *   · its owner as a super_admin member, or the owner's pending invitation
  *     when they have never signed in (`owner.invite`);
  *   · its workspace_settings row, up front: several setters make it lazily
@@ -16,15 +19,27 @@
  *   · the Help Center content, always. Demo data only when asked for: a
  *     client workspace full of invented accounts is worse than an empty one.
  */
+import { eq } from "drizzle-orm";
 import { slugify } from "@shared/slugify";
 import { workspaceMembers, workspaceSettings, workspaces } from "../../drizzle/schema";
 import { insertIdOf } from "../_core/insertId";
 import type { getDb } from "../db";
+import { linkSharedAllowance } from "./allowanceSharing";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
+/**
+ * Whose monthly prospect data the new workspace uses.
+ *   shared     the amount of the workspace a member made it from
+ *              (services/allowanceSharing);
+ *   own-plan   its own: the caller puts it on a membership plan next;
+ *   unlimited  nobody's: only for a workspace the platform owner makes.
+ */
+export type NewWorkspaceAllowance = { kind: "shared"; sharesWith: number } | { kind: "own-plan" } | { kind: "unlimited" };
+
 export type NewWorkspace = {
   name: string;
+  allowance: NewWorkspaceAllowance;
   owner: {
     userId: number;
     title: string;
@@ -67,6 +82,23 @@ export async function createWorkspace(db: Db, input: NewWorkspace): Promise<{ id
     }
   }
   if (!workspaceId) throw new WorkspaceCreationError("Could not create the workspace.");
+
+  // Before it has a member, so nobody can open it unlinked: a workspace with
+  // no plan and no link is unlimited. One that cannot be linked has nobody in
+  // it, and is archived so no engine runs it either.
+  if (input.allowance.kind === "shared") {
+    try {
+      await linkSharedAllowance(db, { workspaceId, sharesWith: input.allowance.sharesWith });
+    } catch (e) {
+      console.error(`[${input.logTag}] could not link workspace ${workspaceId} to the prospect data of ${input.allowance.sharesWith}:`, (e as Error).message);
+      try {
+        await db.update(workspaces).set({ archivedAt: new Date() }).where(eq(workspaces.id, workspaceId));
+      } catch (closeErr) {
+        console.error(`[${input.logTag}] could not close half-made workspace ${workspaceId}:`, (closeErr as Error).message);
+      }
+      throw new WorkspaceCreationError("Could not create the workspace.");
+    }
+  }
 
   // The owner must be a member, or they cannot open what was just made.
   await db.insert(workspaceMembers).values({

@@ -205,6 +205,10 @@ export const SELF_SERVE_BLOCK_MESSAGE: Record<SelfServeBlock, string> = {
 export const MEMBERSHIP_ENDED_RESTORE_MESSAGE =
   "This workspace's membership has ended, so it cannot be restored here. Renew the membership and it is restored for you. Nothing has been deleted.";
 
+/** Why another workspace is not made from one whose membership is over. */
+export const MEMBERSHIP_ENDED_CREATE_MESSAGE =
+  "This membership has ended, so no new workspace can be made from it. Renew the membership to make one.";
+
 /** The Trial line on the create-your-workspace form. */
 export function trialOfferLine(): string {
   return `You start on the ${PLAN_LABEL[SELF_SERVE_PLAN]} plan, which includes ${PLAN_MONTHLY_LIMIT[SELF_SERVE_PLAN].toLocaleString("en-US")} prospect records a month.`;

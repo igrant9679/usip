@@ -12,6 +12,7 @@ import {
 import { eq } from "drizzle-orm";
 import { stageIndexFor } from "../_core/stageSemantics";
 import { workspaces, workspaceSettings, brandVoiceProfiles } from "../../drizzle/schema";
+import type { NewWorkspaceAllowance } from "../services/workspaceCreation";
 
 export const workspaceRouter = router({
   /**
@@ -104,6 +105,12 @@ export const workspaceRouter = router({
    * those rows as real (the enrichment sweeper has to filter them out by name).
    * Help Center content is always seeded — it is enablement, not demo data.
    * Pipelines self-heal via ensureDefaultPipeline, so an empty workspace works.
+   *
+   * Its monthly prospect data (owner, 2026-12-29): one a member makes shares
+   * the amount of the workspace it is made from, so more workspaces are never
+   * more data; one the platform owner makes stays unlimited. And none is made
+   * from a membership that has ended: its owner can still open the archived
+   * workspace, and this would be a way to go on without renewing.
    */
   create: workspaceProcedure
     .input(z.object({
@@ -117,12 +124,26 @@ export const workspaceRouter = router({
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
+      const { isPlatformOwner } = await import("../services/prospectPool");
+      let allowance: NewWorkspaceAllowance = { kind: "unlimited" };
+      if (!isPlatformOwner(ctx.user)) {
+        const { allowanceAccountOf } = await import("../services/allowanceSharing");
+        const { accountId } = await allowanceAccountOf(ctx.workspace.id);
+        const { membershipEnded } = await import("../services/membership");
+        if (await membershipEnded(accountId)) {
+          const { MEMBERSHIP_ENDED_CREATE_MESSAGE } = await import("@shared/membership");
+          throw new TRPCError({ code: "FORBIDDEN", message: MEMBERSHIP_ENDED_CREATE_MESSAGE });
+        }
+        allowance = { kind: "shared", sharesWith: accountId };
+      }
+
       // The making of it is shared with the two sign-up doors
       // (services/workspaceCreation.ts): slug, owner, settings row, content.
       const { createWorkspace, WorkspaceCreationError } = await import("../services/workspaceCreation");
       try {
         return await createWorkspace(db, {
           name: input.name,
+          allowance,
           owner: { userId: ctx.user.id, title: "Owner" },
           seedDemoData: input.seedDemoData,
           logTag: "workspace.create",

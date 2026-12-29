@@ -470,6 +470,8 @@ She never deletes records. She never changes team members, passwords, keys, key 
 
 **What a new workspace does not inherit:** no prospect-source key of its own, no verification key, no connected mailbox, no brand voice. Set each one up in the new workspace, or share a key from a workspace that already has one. Enrichment and sending will not work in a new workspace until a key and a mailbox are in place. On a membership plan, prospect data from our prospect databases is included up to the plan's monthly number (see *Prospect data included with your plan*), so a data key of its own is optional there; a mailbox is still needed to send.
 
+**What it shares: your plan's prospect data.** A workspace you make uses the same monthly number as the one you made it from. On a plan with 3,000 a month, five client workspaces have 3,000 between them, not 3,000 each. Change the plan and it changes for all of them. If the membership ends, they are archived together, nothing is deleted, and renewing opens them again.
+
 ## Sharing keys between workspaces
 
 An admin can let another workspace use this workspace's key. It is a live link, not a copy.
@@ -651,7 +653,9 @@ Every engine has the same three-way switch, and they all live on one screen: the
 
 **Nothing to connect.** The prospect databases come with your workspace: you do not need a key of your own.
 
-**Who sets the plan.** It is set for the workspace from your membership. A workspace with no plan has no monthly number, and nothing is counted.`,
+**More than one workspace.** Workspaces you make share the number of the one you made them from, and so does the limit for a day. Settings → Data sources says how many workspaces share it, and shows what all of them have used. Each workspace counts its own people: somebody saved in two of them counts twice.
+
+**Who sets the plan.** It is set for the workspace from your membership. A workspace with no plan, and not sharing one, has no monthly number, and nothing is counted.`,
   },
   {
     slug: "needs-review-queue",
@@ -1832,7 +1836,7 @@ export const TOURS: TourSeed[] = [
     roleTags: ["admin"],
     steps: [
       { title: "Switching", bodyMarkdown: "Click the workspace name at the left of the top bar. The menu lists every workspace you belong to and moves between them.", routeTo: "/v2/home", visualTreatment: "coach", advanceCondition: "next_button" },
-      { title: "Creating one", bodyMarkdown: "Super admins get a New workspace option in that same menu. Sample data is off by default — a client workspace full of invented accounts is worse than an empty one.", visualTreatment: "coach", advanceCondition: "next_button" },
+      { title: "Creating one", bodyMarkdown: "Super admins get a New workspace option in that same menu. Sample data is off by default — a client workspace full of invented accounts is worse than an empty one. On a membership plan, the new workspace shares this one's monthly prospect data.", visualTreatment: "coach", advanceCondition: "next_button" },
       { title: "What is shared, and what is not", bodyMarkdown: "Members, mailboxes, autopilot settings and prospects all belong to a single workspace, and a new one starts empty. The one exception is a vendor key: an admin of both workspaces can tick Share keys with other workspaces in Settings, and the other workspace uses that key without ever seeing it.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
   },

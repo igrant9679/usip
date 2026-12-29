@@ -8,7 +8,10 @@
  * prospect pool (services/prospectPool). Its own keys are never counted
  * against its plan. A workspace on a plan is charged once per person, ever
  * (prospect_allowance_people), within its month and its plan's daily cap per
- * source. Whatever draws on a pooled account is also held against the
+ * source. A workspace a member made from another uses that one's amount: its
+ * month and its days are counted on the ACCOUNT (services/allowanceSharing,
+ * owner 2026-12-29), while each workspace still counts its own people.
+ * Whatever draws on a pooled account is also held against the
  * source's platform ceiling, the pool workspace's own use included
  * (prospectPool.drawsOnPool, owner 2026-12-21).
  *
@@ -44,6 +47,7 @@ import { affectedRowsOf } from "../_core/claim";
 import { linkedKeyVia, linkedSourceRow } from "./keyShares";
 import { extractLinkedInIdentifier } from "./linkedinLookup";
 import { nameOrgDedupKey } from "./are/queueIdentity";
+import { allowanceAccountOf, workspacesSharing } from "./allowanceSharing";
 import { sourceUsedUpMessage } from "@shared/sourceNames";
 import {
   ALLOWANCE_UNKNOWN_REASON,
@@ -62,35 +66,14 @@ import {
   type ProspectAllowance,
 } from "@shared/prospectAllowance";
 
-/** The stored plan holds a value no setter writes: read as unknown, never as "no plan". */
-export class UnknownPlanError extends Error {
-  constructor(workspaceId: number, value: string) {
-    super(`workspace ${workspaceId} has membershipPlan "${value.slice(0, 40)}", which is not a plan`);
-    this.name = "UnknownPlanError";
-  }
-}
-
 /**
- * The workspace's membership plan, or null when it is on none. THROWS when
- * the row cannot be read or holds a value that is not a plan, so a caller can
- * tell "no plan" from "could not tell". No database configured reads as no
- * plan: nothing can be stored or counted without one.
+ * The membership plan this workspace runs under, its own or the one it
+ * shares, or null when there is none. THROWS when it cannot be read or holds
+ * a value that is not a plan, so a caller can tell "no plan" from "could not
+ * tell".
  */
 export async function membershipPlanOf(workspaceId: number): Promise<MembershipPlan | null> {
-  if (!workspaceId) return null;
-  const db = await getDb();
-  if (!db) return null;
-  // Read by itself: a select naming a column the table does not have yet
-  // (before migration 0444 lands) fails whole, and that failure must stay here.
-  const [row] = await db
-    .select({ plan: workspaceSettings.membershipPlan })
-    .from(workspaceSettings)
-    .where(eq(workspaceSettings.workspaceId, workspaceId))
-    .limit(1);
-  const v = row?.plan;
-  if (v == null || v === "") return null;
-  if (isMembershipPlan(v)) return v;
-  throw new UnknownPlanError(workspaceId, String(v));
+  return (await allowanceAccountOf(workspaceId)).plan;
 }
 
 async function usedIn(workspaceId: number, period: string): Promise<number> {
@@ -107,13 +90,20 @@ async function usedIn(workspaceId: number, period: string): Promise<number> {
 /**
  * This month's allowance: `{ plan, limit, used, remaining, period, resetsOn }`,
  * or `{ plan: null }` when the workspace is on no plan (unlimited, uncounted).
- * Throws when it cannot be read; screens catch and say so.
+ * `sharedBy` is set when more than one workspace uses the amount: `used` is
+ * then what all of them took. Throws when it cannot be read; screens catch
+ * and say so.
  */
 export async function allowanceFor(workspaceId: number, at: Date = new Date()): Promise<AllowanceState> {
-  const plan = await membershipPlanOf(workspaceId);
+  const { accountId, plan } = await allowanceAccountOf(workspaceId);
   if (!plan) return { plan: null };
   const period = allowancePeriod(at);
-  return buildAllowance(plan, await usedIn(workspaceId, period), period);
+  return withSharers(buildAllowance(plan, await usedIn(accountId, period), period), accountId);
+}
+
+async function withSharers(a: ProspectAllowance, accountId: number): Promise<ProspectAllowance> {
+  const others = await workspacesSharing(accountId);
+  return others.length > 0 ? { ...a, sharedBy: others.length + 1 } : a;
 }
 
 /**
@@ -125,18 +115,19 @@ export async function allowanceFor(workspaceId: number, at: Date = new Date()): 
  * Atomic: the UPDATE only applies while `used + take <= limit`, so a run that
  * loses a race re-reads what is left instead of overspending.
  *
- * `opts.limit` / `opts.period` let a caller that has already read the plan
- * skip the second read (holdAllowance); left out, the plan is read here and a
- * failed read throws.
+ * `opts.limit` / `opts.period` let a caller that has already read the account
+ * skip the second read (holdAllowance): `workspaceId` is then the account
+ * itself. Left out, it is read here and a failed read throws.
  */
 export async function tryConsume(workspaceId: number, n: number, opts: { limit?: number; period?: string } = {}): Promise<number> {
   const want = Math.floor(Number(n) || 0);
   if (want <= 0 || !workspaceId) return 0;
   let limit = opts.limit;
   if (limit == null) {
-    const plan = await membershipPlanOf(workspaceId);
-    if (!plan) return want;
-    limit = PLAN_MONTHLY_LIMIT[plan];
+    const account = await allowanceAccountOf(workspaceId);
+    if (!account.plan) return want;
+    limit = PLAN_MONTHLY_LIMIT[account.plan];
+    workspaceId = account.accountId;
   }
   const db = await getDb();
   // A plan was named but nothing can record it: grant nothing rather than spend uncounted.
@@ -165,7 +156,7 @@ export async function tryConsume(workspaceId: number, n: number, opts: { limit?:
   return 0;
 }
 
-/** Give back `k` units of a period (default: this month) that were held and not delivered. Never below zero. */
+/** Give an account (services/allowanceSharing) back `k` units of a period (default: this month) that were held and not delivered. Never below zero. */
 export async function refund(workspaceId: number, k: number, period: string = allowancePeriod()): Promise<void> {
   const back = Math.floor(Number(k) || 0);
   if (back <= 0 || !workspaceId) return;
@@ -186,7 +177,9 @@ export async function refund(workspaceId: number, k: number, period: string = al
 }
 
 /**
- * Set (or clear, with null) a workspace's membership plan. The ONE setter:
+ * Set (or clear, with null) the plan stored on a workspace. Cleared, one that
+ * a member made goes back to sharing (services/allowanceSharing); any other is
+ * on no plan. The ONE setter:
  * the platform owner's picker calls it today, and a membership-site webhook
  * can call it later. Returns the plan it replaced.
  */
@@ -355,9 +348,9 @@ async function dailyUsedIn(workspaceId: number, source: string, day: string): Pr
   return Number(row?.used ?? 0);
 }
 
-/** Today's shared prospect data from one source, for a workspace on a plan. */
+/** Today's shared prospect data from one source, for a workspace on a plan: what every workspace on its account took. */
 export async function dailyUsedToday(workspaceId: number, source: string): Promise<number> {
-  return dailyUsedIn(workspaceId, source, allowanceDay());
+  return dailyUsedIn((await allowanceAccountOf(workspaceId)).accountId, source, allowanceDay());
 }
 
 async function tryConsumeDaily(workspaceId: number, source: string, n: number, cap: number, day: string): Promise<number> {
@@ -500,10 +493,12 @@ export async function holdAllowance(
   if (origin === "own" && !pooled) return unmetered(asked);
 
   let plan: MembershipPlan | null = null;
+  // Whose month and days are held: this workspace's, or the one it shares with.
+  let account = workspaceId;
   // An own key is never held against the workspace's plan, the pool workspace's included.
   if (origin !== "own") {
     try {
-      plan = await membershipPlanOf(workspaceId);
+      ({ accountId: account, plan } = await allowanceAccountOf(workspaceId));
     } catch (e) {
       logUnreadable(workspaceId, vendor, "the membership plan", e);
       return blocked(asked, ALLOWANCE_UNKNOWN_REASON);
@@ -527,9 +522,9 @@ export async function holdAllowance(
   let monthly = asked, daily = asked, pool = asked;
   try {
     if (chargesWorkspace) {
-      monthly = await tryConsume(workspaceId, asked, { limit, period });
-      daily = monthly > 0 ? await tryConsumeDaily(workspaceId, vendor, monthly, dailyCap, day) : 0;
-      if (daily < monthly) await refund(workspaceId, monthly - daily, period);
+      monthly = await tryConsume(account, asked, { limit, period });
+      daily = monthly > 0 ? await tryConsumeDaily(account, vendor, monthly, dailyCap, day) : 0;
+      if (daily < monthly) await refund(account, monthly - daily, period);
     }
     const want = chargesWorkspace ? daily : asked;
     if (pooled && want > 0) {
@@ -539,8 +534,8 @@ export async function holdAllowance(
       // What is left over cannot pay for a whole person.
       await refundPool(vendor, units - pool * each, period);
       if (chargesWorkspace && pool < want) {
-        await refund(workspaceId, want - pool, period);
-        await refundDaily(workspaceId, vendor, want - pool, day);
+        await refund(account, want - pool, period);
+        await refundDaily(account, vendor, want - pool, day);
       }
     } else {
       pool = want;
@@ -554,7 +549,9 @@ export async function holdAllowance(
   let view: ProspectAllowance | null = null;
   if (plan) {
     try {
-      view = buildAllowance(plan, await usedIn(workspaceId, period), period);
+      view = buildAllowance(plan, await usedIn(account, period), period);
+      // Said when the month is why this ran short: it may be other workspaces that used it.
+      if (chargesWorkspace && monthly < asked) view = await withSharers(view, account);
     } catch {
       view = buildAllowance(plan, chargesWorkspace && monthly < asked ? limit : 0, period);
     }
@@ -596,8 +593,8 @@ export async function holdAllowance(
         }
         if (chargesWorkspace) {
           const back = granted - charged;
-          await refund(workspaceId, back, period);
-          await refundDaily(workspaceId, vendor, back, day);
+          await refund(account, back, period);
+          await refundDaily(account, vendor, back, day);
         }
         // The pool pays for what the vendor charged, else for everything it delivered.
         if (pooled) await settlePool(vendor, granted * each, cost.billed ?? deliveredUnits * each, period);

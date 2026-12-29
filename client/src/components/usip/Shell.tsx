@@ -94,6 +94,7 @@ import { useTheme, PALETTES } from "@/contexts/ThemeContext";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Moon, Sun, Check as CheckIcon, Palette } from "lucide-react";
 import { isAdminRole } from "@shared/roleRank";
+import { allowanceNewWorkspaceLine } from "@shared/prospectAllowance";
 import { tuckedAway } from "@/lib/setupState";
 import { EmailVerificationBanner } from "@/components/usip/EmailVerificationBanner";
 import { WhatsNewBanner } from "@/components/usip/WhatsNew";
@@ -1324,6 +1325,11 @@ function NewWorkspaceDialog({
   const utils = trpc.useUtils();
   const [name, setName] = useState("");
   const [seedDemoData, setSeedDemoData] = useState(false);
+  // What it gets from the plan (owner 2026-12-29: it shares this workspace's
+  // amount). Not said to the platform owner, whose workspaces are unlimited.
+  const { user } = useAuth();
+  const allowance = trpc.spend.allowance.useQuery(undefined, { enabled: open && !!user && user.role !== "admin", staleTime: 30_000, retry: false });
+  const shares = allowance.data?.plan ? allowanceNewWorkspaceLine(allowance.data) : null;
 
   const create = trpc.workspace.create.useMutation({
     onSuccess: async (r: any) => {
@@ -1358,6 +1364,7 @@ function NewWorkspaceDialog({
               You will be its super admin. Members, mailboxes, API keys and autopilot
               settings are all separate from this workspace.
             </p>
+            {shares && <p className="text-[11px] text-muted-foreground" data-new-workspace-shares>{shares}</p>}
           </div>
           <div className="flex items-start justify-between gap-3">
             <div>

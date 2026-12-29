@@ -2653,6 +2653,9 @@ export const dangerZoneRouter = router({
     }
     const { workspaces } = await import("../../drizzle/schema");
     await db.update(workspaces).set({ archivedAt: null }).where(eq(workspaces.id, ctx.workspace.id));
+    // Restored by hand, so a later renewal has nothing to reopen here.
+    const { forgetClosedWith } = await import("../services/allowanceSharing");
+    await forgetClosedWith(ctx.workspace.id);
     invalidateArchivedWorkspaceCache();
     await recordAudit({
       workspaceId: ctx.workspace.id,
