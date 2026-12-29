@@ -36,7 +36,7 @@ describe("speed: no thinking pass, and the wait is measured", () => {
       personTz: "UTC", requestId: null, plivoCallUuid: null, isTest: false } as CallContext;
     const s = new CallSession(ctx, { send: () => {}, close: () => {} }, { send: () => {}, close: () => {} }, {
       findTimes: async () => [], book: async () => ({ ok: false, meetingId: null }), doNotCall: async () => {}, searchKnowledge: async () => [],
-      hangup: async () => {}, finalize, setTimeout: () => 0, clearTimeout: () => {}, now: () => clock.t,
+      takeMessage: async () => {}, hangup: async () => {}, finalize, setTimeout: () => 0, clearTimeout: () => {}, now: () => clock.t,
     });
     const xai = (e: unknown) => s.onXaiMessage(JSON.stringify(e));
     await xai({ type: "session.updated" });
@@ -93,7 +93,9 @@ describe("a consultative outbound call", () => {
 
   it("call-backs stay a helpful receptionist, not a discovery script", () => {
     const s = buildCallInstructions({ ...base, direction: "inbound" });
-    expect(s).not.toContain("How the call goes");
+    // Since 2026-12-29 it has steps of its own, by what the call is about.
+    expect(s).not.toContain("2. Discovery");
+    expect(s).not.toContain("Reason for calling");
     expect(s).toContain("ask how you can help");
   });
 

@@ -304,6 +304,13 @@ const SURFACES: Array<{
     gate: /const ownerUserId = \(await activeOwnerOrNull\(call\.workspaceId, call\.userId\)\) \?\? \(await workspaceNotifyUserId\(call\.workspaceId\)\);\s*if \(!ownerUserId\) return;/,
   },
   {
+    what: "a message left with the phone agent reaches a member who still works here",
+    file: "server/services/callMessage.ts",
+    start: "export async function fileCallMessage(",
+    end: "db.insert(tasks)",
+    gate: /const ownerUserId = \(await activeOwnerOrNull\(call\.workspaceId, call\.userId\)\) \?\? \(await workspaceNotifyUserId\(call\.workspaceId\)\);\s*if \(!ownerUserId\) return false;/,
+  },
+  {
     what: "an inbound call-back reaches somebody who still works here",
     file: "server/voiceWebhook.ts",
     start: "const match = await matchCallerToRecord(",
@@ -547,8 +554,9 @@ describe("every session-less path that names a member gates on active membership
     // that can't sign in; a proposal about to expire).
     // 2026-12-24: 52, with the job-change and rebrand rules, which named no
     // owner at all before.
-    // 2026-12-29: 53, with the follow-ups an AI call promised.
-    expect(SURFACES.length).toBe(53);
+    // 2026-12-29: 54, with the follow-ups an AI call promised, and the message
+    // a caller leaves with the agent.
+    expect(SURFACES.length).toBe(54);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

@@ -19,12 +19,13 @@ import { linkedKey } from "./keyShares";
 import { activeOwnerOrNull } from "../_core/activeMembers";
 import { logCallActivity } from "./voiceCrmLink";
 import { summarizeCall, transcriptFields } from "./callInsights";
+import { callerIsCustomer, fileCallMessage, messageFromArgs, saveCallMessage } from "./callMessage";
 import { buildBrandContext } from "./brandContext";
 import { researchContextFor } from "./research/context";
 import { refFromRelated, researchUseFor } from "./research/recipient";
 import { hasKnowledge, searchKnowledge } from "./knowledgeSearch";
 import { suppressNumber } from "../routers/aiCalls";
-import { buildCallBackInstructions, doNotCallTool, historyBlock, knowledgeSearchRule, knowledgeSearchTool, knowledgeToolResult, VOICE_REASONING } from "./voiceCallScript";
+import { buildCallBackInstructions, doNotCallTool, historyBlock, knowledgeSearchRule, knowledgeSearchTool, knowledgeToolResult, takeMessageTool, VOICE_REASONING } from "./voiceCallScript";
 import { buildPersonHistory, personIdForRecord } from "./personHistory";
 import { ToolTurns } from "./voiceToolTurns";
 // Hard safety cap — hang up runaway calls (also caps vendor spend at $0.05/min).
@@ -118,7 +119,6 @@ export function answerInboundCall(opts: BridgeOpts): void {
       ownerName = owner?.name ?? null;
     }
     const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, agent.workspaceId)).limit(1);
-    const script = buildCallBackInstructions({ agentName: agent.name, ownerName, companyName: workspace?.name ?? "", agentInstructions: agent.instructions });
     // The caller hears the workspace's own company facts and voice (owner ask
     // 2026-09-24: every AI communication informed by the workspace's messaging).
     const brand = await buildBrandContext(agent.workspaceId).catch(() => "");
@@ -129,6 +129,8 @@ export function answerInboundCall(opts: BridgeOpts): void {
     // What the team already knows about the caller, when their number matched
     // a contact, lead or person (2026-10-05). Fenced as information.
     const [callRow] = await db.select({ relatedType: voiceCalls.relatedType, relatedId: voiceCalls.relatedId, fromNumber: voiceCalls.fromNumber }).from(voiceCalls).where(eq(voiceCalls.id, opts.callRowId)).limit(1);
+    const customer = await callerIsCustomer(agent.workspaceId, callRow?.relatedType, callRow?.relatedId);
+    const script = buildCallBackInstructions({ agentName: agent.name, ownerName, companyName: workspace?.name ?? "", agentInstructions: agent.instructions, canSearch, customer });
     const personId = await personIdForRecord(agent.workspaceId, callRow?.relatedType, callRow?.relatedId);
     const history = personId ? await buildPersonHistory(agent.workspaceId, personId) : "";
     // The caller's market, when their number matched a record (2026-11-14):
@@ -167,6 +169,7 @@ export function answerInboundCall(opts: BridgeOpts): void {
         await logCallActivity(opts.callRowId, agent.name).catch((e) =>
           console.error("[VoiceBridge] activity log failed:", e),
         );
+        await fileCallMessage(opts.callRowId).catch((e) => console.error("[VoiceBridge] message not filed:", e));
         void summarizeCall(opts.callRowId);
       }
     };
@@ -194,7 +197,7 @@ export function answerInboundCall(opts: BridgeOpts): void {
         instructions: [instructions, historyBlock(history), canSearch ? knowledgeSearchRule(ownerName) : "", DO_NOT_CALL_RULE].filter(Boolean).join("\n\n"),
         turn_detection: { type: "server_vad" },
         reasoning: VOICE_REASONING,
-        tools: [...(canSearch ? [knowledgeSearchTool()] : []), doNotCallTool()],
+        tools: [...(canSearch ? [knowledgeSearchTool()] : []), takeMessageTool(), doNotCallTool()],
       };
       const languageHint = agent.languageHint?.trim();
       if (languageHint) {
@@ -216,6 +219,15 @@ export function answerInboundCall(opts: BridgeOpts): void {
           try { query = String(JSON.parse(String(evt.arguments ?? "{}"))?.query ?? "").trim().slice(0, 300); } catch { /* malformed: empty query */ }
           void turns.run(String(evt.call_id ?? ""), async () => {
             if (name === "search_knowledge") return knowledgeToolResult(query, query ? await searchKnowledge(agent.workspaceId, query, 3) : []);
+            if (name === "take_message") {
+              let args: unknown = {};
+              try { args = JSON.parse(String(evt.arguments ?? "{}")); } catch { /* malformed: nothing said */ }
+              const m = messageFromArgs(args, callRow?.fromNumber ?? null);
+              if ("error" in m) return { ok: false, error: m.error };
+              await saveCallMessage(opts.callRowId, m.message);
+              transcript.push(`[Message taken: ${m.message.about}]`);
+              return { ok: true };
+            }
             if (name === "mark_do_not_call") {
               if (!callRow?.fromNumber) return { ok: false, error: "The caller's number is hidden. Ask which number not to call, and say the team will see to it." };
               await suppressNumber(agent.workspaceId, callRow.fromNumber, "asked_on_call", personId, null);

@@ -27,6 +27,7 @@ import { activeOwnerOrNull, workspaceNotifyUserId } from "../_core/activeMembers
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { CALL_CATEGORIES, CALL_MOODS, CALL_URGENCIES, parseCallInsights, type CallInsights } from "@shared/callInsights";
 import { mayFileAutoTask } from "./autoTaskCap";
+import { messageTaskTitle, storedMessage } from "./callMessage";
 import { quoteIsIn } from "./stageSuggestions";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -102,7 +103,7 @@ export async function readCall(workspaceId: number, call: Pick<CallRow, "directi
       { role: "system", content: INSIGHTS_PROMPT },
       { role: "user", content: [
         `<call direction="${call.direction}"${day ? ` date="${day}"` : ""} />`,
-        alreadyFiled ? `<already_a_task>${alreadyFiled}</already_a_task>\nDo not list that one again in followUps.` : "",
+        alreadyFiled ? `<already_a_task>${alreadyFiled}</already_a_task>\nCalling them back and passing their message on are covered by that task: list neither in followUps.` : "",
         `<transcript>\n${text}\n</transcript>`,
       ].filter(Boolean).join("\n") },
     ],
@@ -136,7 +137,8 @@ export async function summarizeCall(callRowId: number, nowMs = Date.now()): Prom
     }
     let insights: CallInsights;
     try {
-      insights = await readCall(call.workspaceId, call);
+      const message = storedMessage(call.message);
+      insights = await readCall(call.workspaceId, call, message ? messageTaskTitle(message) : null);
     } catch (e) {
       console.error(`[CallInsights] call ${callRowId} could not be read:`, (e as Error).message);
       await db.update(voiceCalls).set({ insightsState: call.insightsTries >= MAX_TRIES ? "failed" : "pending" }).where(eq(voiceCalls.id, callRowId));
@@ -175,7 +177,8 @@ async function actOnInsights(db: Db, call: CallRow, insights: CallInsights, nowM
       ...(call.relatedType && call.relatedId ? { relatedType: call.relatedType, relatedId: call.relatedId } : {}),
     });
   }
-  if (insights.urgency === "high") {
+  // An urgent message has already told them.
+  if (insights.urgency === "high" && !storedMessage(call.message)?.urgent) {
     await db.insert(notifications).values({
       workspaceId: call.workspaceId,
       userId: ownerUserId,

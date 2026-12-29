@@ -49,6 +49,10 @@ vi.mock("./services/brandContext", () => ({ buildBrandContext: async () => "BRAN
 vi.mock("./services/voiceCrmLink", () => ({ logCallActivity: async () => {} }));
 const has = { value: true };
 const searchKnowledge = vi.fn(async () => [{ title: "Pricing", page: 2, content: "Enterprise: $2,400 a year." }]);
+const saveCallMessage = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("./services/callMessage", async (orig) => ({ ...(await orig<object>()), saveCallMessage, fileCallMessage: async () => false, callerIsCustomer: async () => customer.value }));
+const customer = vi.hoisted(() => ({ value: false }));
+vi.mock("./services/callInsights", () => ({ summarizeCall: async () => "skipped", transcriptFields: () => ({}) }));
 vi.mock("./services/knowledgeSearch", () => ({ hasKnowledge: async () => has.value, searchKnowledge: (...a: any[]) => (searchKnowledge as any)(...a) }));
 
 const person = { value: null as number | null };
@@ -87,10 +91,10 @@ describe("the xAI SIP bridge and the knowledge base", () => {
   it("offers the search tool and says when to use it, keeping its own script and brand block", async () => {
     const ws = await connect();
     const update = ws.sent.find((m: any) => m.type === "session.update");
-    expect(update.session.tools.map((t: any) => t.name)).toEqual(["search_knowledge", "mark_do_not_call"]);
+    expect(update.session.tools.map((t: any) => t.name)).toEqual(["search_knowledge", "take_message", "mark_do_not_call"]);
     expect(update.session.instructions).toContain("BRAND BLOCK");
     expect(update.session.instructions).toContain("call search_knowledge with the question");
-    expect(update.session.instructions.indexOf("BRAND BLOCK")).toBeLessThan(update.session.instructions.indexOf("search_knowledge"));
+    expect(update.session.instructions.indexOf("BRAND BLOCK")).toBeLessThan(update.session.instructions.indexOf("call search_knowledge with the question"));
     ws.emit("close");
   });
 
@@ -117,13 +121,52 @@ describe("the xAI SIP bridge and the knowledge base", () => {
     ws.emit("close");
   });
 
-  it("without documents, only the do-not-call tool is offered", async () => {
+  it("without documents, only taking a message and the do-not-call list are offered", async () => {
     has.value = false;
     const ws = await connect();
     const update = ws.sent.find((m: any) => m.type === "session.update");
-    expect(update.session.tools.map((t: any) => t.name)).toEqual(["mark_do_not_call"]);
+    expect(update.session.tools.map((t: any) => t.name)).toEqual(["take_message", "mark_do_not_call"]);
     expect(update.session.instructions).not.toContain("search_knowledge");
     ws.emit("close");
+  });
+});
+
+describe("a message left on an xAI number (2026-12-29)", () => {
+  const leave = async (args: unknown) => {
+    const ws = await connect();
+    await emit(ws, { type: "response.function_call_arguments.done", name: "take_message", call_id: "c3", arguments: JSON.stringify(args) });
+    const out = JSON.parse(ws.sent.find((m: any) => m.type === "conversation.item.create").item.output);
+    ws.emit("close");
+    return out;
+  };
+  it("is saved on the call, with the number they rang from when they give no other", async () => {
+    saveCallMessage.mockClear();
+    expect(await leave({ name: "Dana", about: "The November invoice", urgent: false })).toEqual({ ok: true });
+    expect(saveCallMessage).toHaveBeenCalledWith(expect.any(Number), { name: "Dana", number: "+14155550100", about: "The November invoice", bestTime: null, urgent: false });
+  });
+  it("with the number hidden and none given, the agent has to ask", async () => {
+    saveCallMessage.mockClear();
+    from.value = null;
+    const out = await leave({ about: "The November invoice", urgent: false });
+    expect(out.ok).toBe(false);
+    expect(out.error).toContain("hidden");
+    expect(saveCallMessage).not.toHaveBeenCalled();
+  });
+  it("the agent is told when the caller is a customer, and handles the call by what it is about", async () => {
+    const instr = async () => {
+      sockets.length = 0;
+      const ws = await connect();
+      const s: string = ws.sent.find((m: any) => m.type === "session.update").session.instructions;
+      ws.emit("close");
+      return s;
+    };
+    expect(await instr()).not.toContain("Already a customer");
+    customer.value = true;
+    const s = await instr();
+    customer.value = false;
+    expect(s).toContain("Already a customer of ours: yes");
+    expect(s).toContain("A bill, a payment or a refund");
+    expect(s).toContain("take a message so the team can follow up");
   });
 });
 

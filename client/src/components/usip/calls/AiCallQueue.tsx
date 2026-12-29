@@ -31,6 +31,7 @@ const RESULT_LABEL: Record<string, string> = {
   wrong_person: "Wrong person",
   do_not_call: "Asked not to be called",
   no_decision: "No decision",
+  message_taken: "Message taken",
   voicemail: "Voicemail",
   no_answer: "No answer",
   busy: "Busy",

@@ -54,6 +54,7 @@ function harness(c: CallContext = ctx(), depOver: Partial<SessionDeps> = {}) {
     book: vi.fn(async () => ({ ok: true, meetingId: 501 })),
     doNotCall: vi.fn(async () => {}),
     searchKnowledge: vi.fn(async () => [{ title: "Pricing.pdf", page: 2, content: "Enterprise: $2,400 a year." }]),
+    takeMessage: vi.fn(async () => {}),
     hangup: vi.fn(async () => {}),
     finalize: vi.fn(async () => {}),
     setTimeout: (fn, ms) => { const t = { fn, ms, cleared: false }; timers.push(t); return t; },
@@ -332,5 +333,35 @@ describe("ending the call", () => {
     h.s.onXaiOpen();
     await h.s.finish();
     expect((h.deps.finalize as any).mock.calls[0][1].answered).toBe(false);
+  });
+});
+
+describe("a caller leaves a message (2026-12-29)", () => {
+  const inbound = () => harness(ctx({ direction: "inbound", otherNumber: "+14155550100" }));
+
+  it("is saved at once, under the name their number matched, and is what the call came to", async () => {
+    const h = inbound();
+    await ready(h);
+    expect(await toolCall(h, "take_message", { about: "The invoice is wrong", urgent: false })).toEqual({ ok: true });
+    expect(h.deps.takeMessage).toHaveBeenCalledWith(expect.anything(), { name: "Dana Lee", number: "+14155550100", about: "The invoice is wrong", bestTime: null, urgent: false });
+    await toolCall(h, "end_call", { result: "no_decision" }, "fc2");
+    h.s.hangupNow();
+    expect((h.deps.finalize as any).mock.calls[0][1].result).toBe("message_taken");
+  });
+
+  it("does not hide a booking or a do-not-call request on the same call", async () => {
+    const h = inbound();
+    await ready(h);
+    await toolCall(h, "mark_do_not_call", {});
+    await toolCall(h, "take_message", { about: "Close my account", urgent: true }, "fc2");
+    h.s.hangupNow();
+    expect((h.deps.finalize as any).mock.calls[0][1].result).toBe("do_not_call");
+  });
+
+  it("the agent is not told it was saved when it was not", async () => {
+    const h = harness(ctx({ direction: "inbound" }), { takeMessage: vi.fn(async () => { throw new Error("db"); }) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await ready(h);
+    expect((await toolCall(h, "take_message", { about: "x", urgent: false })).ok).toBe(false);
   });
 });

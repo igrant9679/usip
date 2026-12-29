@@ -43,6 +43,7 @@ import { getWorkspaceTimezone } from "./workspaceTimezone";
 import { bookableCalendarFor } from "./bookableCalendar";
 import { logCallActivity, matchCallerToRecord } from "./voiceCrmLink";
 import { summarizeCall, transcriptFields } from "./callInsights";
+import { callerIsCustomer, fileCallMessage, messageFromArgs, saveCallMessage, type CallMessage } from "./callMessage";
 import { MAX_CALL_MS } from "./voiceGuards";
 import { buildCallInstructions, callTools, CALL_RESULTS, knowledgeToolResult, plausibleEmail, spokenTime, VOICE_REASONING, type CallResult } from "./voiceCallScript";
 import { hangupCall, plivoCreds } from "./plivo";
@@ -98,6 +99,7 @@ export type SessionDeps = {
   book(ctx: CallContext, iso: string, email: string, meetingId: number | null): Promise<{ ok: boolean; meetingId: number | null; reason?: string }>;
   doNotCall(ctx: CallContext): Promise<void>;
   searchKnowledge(ctx: CallContext, query: string): Promise<{ title: string; page: number | null; content: string }[]>;
+  takeMessage(ctx: CallContext, message: CallMessage): Promise<void>;
   hangup(ctx: CallContext): Promise<void>;
   finalize(ctx: CallContext, f: { transcript: string[]; result: CallResult | null; note: string | null; meetingId: number | null; answered: boolean; timing?: string | null }): Promise<void>;
   setTimeout(fn: () => void, ms: number): unknown;
@@ -339,6 +341,16 @@ export class CallSession {
         // Short: the agent reads these mid-conversation.
         return knowledgeToolResult(q, q ? await this.deps.searchKnowledge(this.ctx, q) : []);
       }
+      case "take_message": {
+        const m = messageFromArgs(args, this.ctx.otherNumber);
+        if ("error" in m) return { ok: false, error: m.error };
+        // They are matched from their number and need not say it again.
+        m.message.name ??= this.ctx.personName;
+        await this.deps.takeMessage(this.ctx, m.message);
+        if (this.result !== "booked" && this.result !== "do_not_call") this.result = "message_taken";
+        this.transcript.push(`[Message taken: ${m.message.about}]`);
+        return { ok: true };
+      }
       case "mark_do_not_call":
         await this.deps.doNotCall(this.ctx);
         this.result = "do_not_call";
@@ -346,8 +358,8 @@ export class CallSession {
         return { ok: true };
       case "end_call": {
         const r = String(args.result ?? "");
-        // A booking or a do-not-call request outranks whatever the agent says at the end.
-        if (this.result !== "booked" && this.result !== "do_not_call") {
+        // A booking, a do-not-call request or a message outranks whatever the agent says at the end.
+        if (this.result !== "booked" && this.result !== "do_not_call" && this.result !== "message_taken") {
           this.result = (CALL_RESULTS as readonly string[]).includes(r) ? (r as CallResult) : "no_decision";
         }
         if (typeof args.note === "string" && args.note.trim()) this.note = args.note.trim().slice(0, 500);
@@ -488,6 +500,7 @@ export async function loadCallContext(callRowId: number): Promise<CallContext | 
   // A call-in matched to a contact or lead still finds the person behind it (2026-10-05).
   const historyPersonId = row.testedByUserId ? historyFor : prospectId ?? (await personIdForRecord(wsId, row.relatedType, row.relatedId));
   const history = historyPersonId ? await buildPersonHistory(wsId, historyPersonId) : null;
+  const customer = row.testedByUserId ? false : await callerIsCustomer(wsId, prospectId ? "prospect" : row.relatedType, prospectId ?? row.relatedId);
   const instructions = buildCallInstructions({
     direction,
     agentName: agent.name,
@@ -497,7 +510,7 @@ export async function loadCallContext(callRowId: number): Promise<CallContext | 
     research,
     agentInstructions: agent.instructions,
     callNotes: request?.callNotes ?? null,
-    person: person.name || person.company ? person : null,
+    person: person.name || person.company ? { ...person, customer } : null,
     canBook,
     canSearch,
     history,
@@ -514,7 +527,7 @@ export async function loadCallContext(callRowId: number): Promise<CallContext | 
     languageHint: agent.languageHint?.trim() || null,
     apiKey,
     instructions,
-    tools: callTools(canBook, canSearch),
+    tools: callTools(canBook, canSearch, { messages: direction === "inbound" }),
     canBook,
     ownerUserId,
     ownerName,
@@ -601,6 +614,10 @@ export const realDeps: SessionDeps = {
     return searchKnowledge(ctx.workspaceId, query, 3);
   },
 
+  async takeMessage(ctx, message) {
+    await saveCallMessage(ctx.callRowId, message);
+  },
+
   async hangup(ctx) {
     const creds = await plivoCreds(ctx.workspaceId);
     const db = await getDb();
@@ -624,6 +641,8 @@ const RESULT_TITLE: Record<string, string> = {
   wrong_person: "wrong person",
   do_not_call: "asked not to be called again",
   no_decision: "no decision",
+  answered: "questions answered",
+  message_taken: "message taken",
 };
 
 /** Write what happened onto the call row, the request, the timeline, and tell the owner. */
@@ -658,7 +677,9 @@ export async function finalizeRelayedCall(
 
   if (!f.answered) return;
   await logCallActivity(ctx.callRowId, ctx.agentName).catch((e) => console.error("[VoiceRelay] activity log failed:", e));
-  const notifyUserId = ctx.ownerUserId ?? (await workspaceNotifyUserId(ctx.workspaceId));
+  // A message has its own notice, with the number and what it is about.
+  const messageFiled = await fileCallMessage(ctx.callRowId).catch((e) => { console.error("[VoiceRelay] message not filed:", e); return false; });
+  const notifyUserId = messageFiled ? null : ctx.ownerUserId ?? (await workspaceNotifyUserId(ctx.workspaceId));
   if (notifyUserId) {
     const who = ctx.personName || formatPhone(ctx.otherNumber) || "a caller";
     await db.insert(notifications).values({

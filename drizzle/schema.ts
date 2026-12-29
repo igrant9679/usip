@@ -6912,6 +6912,10 @@ export const voiceCalls = mysqlTable(
     outcome: text("outcome"),
     /** The whole transcript (Migration 0471, owner ask 2026-12-29); `outcome` cuts a long call short. */
     transcript: longtext("transcript"),
+    /** The message the caller left with the agent (Migration 0472; services/callMessage.ts). */
+    message: json("message"),
+    /** When that message became a task and a notice: once per call. */
+    messageFiledAt: timestamp("messageFiledAt"),
     /** What the call was about, read after it ended (shared/callInsights.ts CallInsights). */
     insights: json("insights"),
     /** pending | working | done | skipped | failed; null on calls from before 0471. */
@@ -6926,7 +6930,7 @@ export const voiceCalls = mysqlTable(
     requestId: int("requestId"),
     /** The meeting booked on this call, if any. */
     meetingId: int("meetingId"),
-    /** What came of it: booked | not_interested | call_back | do_not_call | no_decision. */
+    /** What came of it: CALL_RESULTS in services/voiceCallScript.ts. */
     result: varchar("result", { length: 24 }),
     /**
      * A test call (Migration 0197, owner ask 2026-10-05: "a way to Test a

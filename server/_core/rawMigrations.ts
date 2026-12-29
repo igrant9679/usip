@@ -5902,6 +5902,14 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `voice_calls` ADD COLUMN `insightsAt` timestamp NULL",
     ],
   },
+  // Same ask, step 2: the message a caller leaves with the agent.
+  {
+    name: "0472_call_message.sql",
+    statements: [
+      "ALTER TABLE `voice_calls` ADD COLUMN `message` json NULL",
+      "ALTER TABLE `voice_calls` ADD COLUMN `messageFiledAt` timestamp NULL",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

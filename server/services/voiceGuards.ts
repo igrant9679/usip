@@ -170,6 +170,9 @@ export async function sweepStaleVoiceCalls(nowMs = Date.now()): Promise<number> 
       .update(voiceCalls)
       .set({ status: "failed", outcome: [row.outcome, note].filter(Boolean).join("\n\n").slice(0, 8000), endedAt: new Date(nowMs) })
       .where(eq(voiceCalls.id, row.id));
+    // A message taken before the line was lost still reaches the team.
+    const { fileCallMessage } = await import("./callMessage");
+    await fileCallMessage(row.id, nowMs).catch((e) => console.error("[VoiceGuards] message not filed:", e));
     if (row.provider === "plivo") {
       const { finishRequestForCall } = await import("./voiceRelay");
       await finishRequestForCall(row.id).catch(() => {});
