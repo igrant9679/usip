@@ -577,8 +577,15 @@ export async function setNewsState(db: Db, workspaceId: number, newsId: number, 
 
 export type PeopleSource = { slug: ProspectSourceSlug; /** The most one company can use, in the source's credits. */ mostPerCompany: number; left: number | null; /** Several titles and names in one search mean any of them. */ lists: boolean };
 
-/** What carries a county's name and is not the county. Their staff would be paid for, then turned away. */
-const NOT_THE_COUNTY = ["School", "Schools", "Sheriff", "Sheriffs", "Library", "Libraries", "Hospital", "College"];
+/**
+ * What carries a county's name and is not the county. Each of their staff is a
+ * credit to list, then turned away. Whole words, so "Chamber" leaves Chambers
+ * County be. No "Council" or "Commission": those are the county.
+ */
+const NOT_THE_COUNTY = [
+  "School", "Schools", "Sheriff", "Sheriffs", "Library", "Libraries", "Hospital", "Medical", "College", "University",
+  "Church", "Foundation", "Nonprofit", "Community", "Chamber", "Association", "Society", "Coalition", "Partnership", "Leadership", "Habitat", "Arc",
+];
 
 /**
  * A shared name is asked for with its state, and without one written in it:

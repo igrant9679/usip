@@ -25,6 +25,7 @@ import { searchLinkedInProfiles } from "../../services/linkedinLookup";
 import { queueIdentityColumns } from "../../services/are/queueIdentity";
 import { safeFetch } from "../../services/scraper/ssrfGuard";
 import { findSuppression } from "../../services/suppression";
+import { credentialForSurname } from "../../services/enrichment/personName";
 
 // isAdminRole comes from _core/workspace.ts — one rank map for the repo.
 
@@ -565,13 +566,16 @@ export async function saveScrapeJobAndQueue(
       // Shape rules, not just token cleaning: an email without an @ or a
       // phone without a digit is scraper garbage whatever it says.
       const email = usableEmailOrNull(p.email) ?? undefined;
+      const real = credentialForSurname(cleanName(p.firstName, 80), cleanName(p.lastName, 80), email);
+      const firstName = real?.firstName ?? cleanName(p.firstName, 80);
+      const lastName = real?.lastName ?? cleanName(p.lastName, 80);
       return {
         workspaceId,
         campaignId,
         sourceType: rowSourceType(p),
         sourceUrl: String(p.sourceUrl ?? ""), // text column — no clamp needed
-        firstName: cleanName(p.firstName, 80),
-        lastName: cleanName(p.lastName, 80),
+        firstName,
+        lastName,
         email,
         linkedinUrl: p.linkedinUrl && !isPlaceholderToken(p.linkedinUrl) ? String(p.linkedinUrl) : undefined, // text column
         phone: usablePhoneOrNull(p.phone) ?? undefined,
@@ -582,7 +586,7 @@ export async function saveScrapeJobAndQueue(
         industry: cleanScrapedField(p.industry, 80),
         geography: cleanScrapedField(p.geography, 120),
         // Its stored keys, so the next check finds it by index (A34).
-        ...queueIdentityColumns({ email, linkedinUrl: p.linkedinUrl && !isPlaceholderToken(p.linkedinUrl) ? String(p.linkedinUrl) : undefined, firstName: cleanName(p.firstName, 80), lastName: cleanName(p.lastName, 80), companyName: cleanScrapedField(p.companyName, 200), companyDomain: usableDomainOrNull(p.companyDomain) ?? undefined }),
+        ...queueIdentityColumns({ email, linkedinUrl: p.linkedinUrl && !isPlaceholderToken(p.linkedinUrl) ? String(p.linkedinUrl) : undefined, firstName, lastName, companyName: cleanScrapedField(p.companyName, 200), companyDomain: usableDomainOrNull(p.companyDomain) ?? undefined }),
         // int column 0-100 — round and clamp (scores can arrive as floats)
         icpMatchScore: Math.max(0, Math.min(100, Math.round(Number((p as any).icpMatchScore ?? 0) || 0))),
         enrichmentStatus: "pending" as const,

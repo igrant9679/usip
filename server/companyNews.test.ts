@@ -943,7 +943,9 @@ describe("Find people", () => {
     expect(elm.companyNames).toEqual(["Elm County", "County of Elm"]);
     expect(elm.stateProvinces).toEqual(["Virginia"]);
     expect(elm.jobTitles).toEqual(expect.arrayContaining(["Finance Director", "director of finance", "County Manager", many[23]]));
-    expect(elm.excludeCompanyNames).toEqual(expect.arrayContaining(["School", "Schools", "Sheriff", "Library"]));
+    expect(elm.excludeCompanyNames).toEqual(expect.arrayContaining(["School", "Schools", "Sheriff", "Library", "University", "Church", "Foundation", "Nonprofit", "Community", "Chamber", "Society", "Association", "Leadership", "Arc"]));
+    // Never a word the county itself goes by, nor "Chambers", which is one.
+    for (const own of ["Council", "Commission", "Commissioners", "Government", "Administration", "Board", "Chambers"]) expect(elm.excludeCompanyNames, own).not.toContain(own);
     // As it is written, apostrophe and all: a source finds almost nobody without it.
     expect((await asked("King Oak's County Government")).companyNames).toEqual(["King Oak's County", "County of King Oak's"]);
     expect((await asked("The County of Ash")).companyNames).toEqual(["Ash County", "County of Ash"]);

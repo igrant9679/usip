@@ -505,7 +505,8 @@ export const prospectsRouter = router({
     .input(z.object({
       id: z.number().int(),
       firstName: z.string().trim().min(1).max(80).optional(),
-      lastName: z.string().trim().min(1).max(80).optional(),
+      /** Blank when nobody knows it (credentialForSurname). */
+      lastName: z.string().trim().max(80).optional(),
       title: editText(120),
       company: editText(200),
       companyDomain: editText(200),

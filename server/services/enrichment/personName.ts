@@ -42,6 +42,20 @@ const KNOWN_CREDENTIALS = new Set([
   "cissp", "cisa", "cism", "crisc", "ccsp", "ceh", "ccna", "ccnp", "togaf",
   // Engineering / real estate / legal
   "pe", "eit", "aia", "leed", "ccim", "crs", "gri", "esq", "esquire",
+  // Local government
+  "icma", "icmacm", "aicp", "cgfo", "cgfm", "cpfo", "cppo", "cppb", "drph",
+  // Seen standing in as last names in People
+  "cfm", "mbcs",
+]);
+
+/** Those that are nobody's surname. Ma, Do, Safe and Cisa are, so they stay out of here. */
+const NEVER_A_SURNAME = new Set([
+  "mba", "phd", "psyd", "dba", "dnp", "pharmd", "drph", "mph", "mpa", "msw", "bba", "bsn", "msn", "llm",
+  "aprn", "crna", "lcsw", "lpc", "lmft", "lnha", "fache", "facp", "fnpbc", "cphq",
+  "pmp", "capm", "cptm", "pgmp", "csm", "cspo", "cscp", "cpim", "cltd", "cpsm", "lssbb", "lssgb", "cssbb", "cssgb",
+  "cpa", "cfa", "cfp", "cfe", "cgma", "shrmcp", "shrmscp", "sphr", "gphr", "cebs", "cplp", "cfre",
+  "cissp", "cism", "crisc", "ccsp", "ccna", "ccnp", "ccim", "esq",
+  "icma", "icmacm", "aicp", "cgfo", "cgfm", "cpfo", "cppo", "cppb", "cfm", "mbcs",
 ]);
 
 const GENERATIONAL = new Set(["jr", "sr", "ii", "iii", "iv", "v"]);
@@ -195,6 +209,44 @@ export function normalizePersonNamePair(
   return {
     firstName: f ? cap(f) : repaired.firstName,
     lastName: l ? cap(l) : repaired.lastName,
+  };
+}
+
+/**
+ * The surname an address spells out after the first name: "jon.pine@" for
+ * Jonathan. Never one run together: "jdpine@" is Pine with a middle initial,
+ * and nothing says so.
+ */
+function surnameInAddress(first: string, email: string | null | undefined): string | null {
+  const parts = String(email ?? "").toLowerCase().replace(/[+@].*$/, "").split(/[._]+/).filter(Boolean);
+  const given = first.toLowerCase();
+  if (parts.length < 2 || parts.length > 3 || (parts.length === 3 && parts[1]!.length > 1)) return null;
+  if (!given.startsWith(parts[0]!) && !parts[0]!.startsWith(given)) return null;
+  const last = parts[parts.length - 1]!.replace(/\d+$/, "");
+  return /^[a-z]{2,}(?:-[a-z]{2,})?$/.test(last) ? last : null;
+}
+
+/**
+ * A source can cut "Jon D. Pine, ICMA-CM" into Jon and Icma, and the surname is
+ * gone (2026-12-28). Null when the last name is anything else, or the address
+ * says it is theirs after all. Otherwise the pair to save: with the surname
+ * the address spells out, or with none, since a blank reads right wherever a
+ * name is printed and a guess goes out in an email. `note` is for the record.
+ */
+export function credentialForSurname(
+  first: string | null | undefined, last: string | null | undefined, email: string | null | undefined,
+): { firstName: string; lastName: string; note: string } | null {
+  const sent = (stripNameCredentials(last) ?? "").trim();
+  const token = norm(sent).replace(/-/g, "");
+  const given = (stripNameCredentials(first) ?? "").split(/\s+/).filter(Boolean);
+  // "Ron Pine" and "PSP": the surname is in the first name, which repairNamePair puts right.
+  if (!NEVER_A_SURNAME.has(token) || !given.length || given.slice(1).some((t) => norm(t).length > 1)) return null;
+  const found = surnameInAddress(given[0]!, email);
+  if (found?.replace(/-/g, "") === token) return null;
+  return {
+    firstName: capitalizeNameToken(given[0]!, false),
+    lastName: found ? capitalizeNameToken(found, true) : "",
+    note: `The source sent "${sent}" as the last name, which is a credential. ${found ? "This one is from their email address." : "Their last name is missing."}`,
   };
 }
 

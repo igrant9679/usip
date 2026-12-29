@@ -72,6 +72,12 @@ describe("an address corrected on one record", () => {
     expect(row("contacts", 8).emailVerificationStatus).toBeNull();
   });
 
+  it("someone whose last name nobody knows can still be corrected, but not left with no first name", async () => {
+    await caller().prospects.update({ id: 301, lastName: "", email: NEW });
+    expect(row("prospects", 301)).toMatchObject({ lastName: "", email: NEW });
+    await expect(caller().prospects.update({ id: 301, firstName: "" })).rejects.toThrow();
+  });
+
   it("on the person, and on the lead: the same", async () => {
     await caller().prospects.update({ id: 301, email: NEW });
     expect(emails()).toEqual({ person: NEW, contact: NEW, lead: NEW, campaign: NEW });

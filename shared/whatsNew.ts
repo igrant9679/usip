@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "in-the-news-only-the-county", at: "2026-12-29T14:02:00Z",
+    title: "County searches skip lookalikes; credentials aren't names",
+    body: "Find people on In the news no longer spends searches on churches, foundations, nonprofits, chambers of commerce and universities that have the county's name in theirs. And when a source sends a credential such as PMP as somebody's last name, Velocity uses the name in their email address if it's spelled out there. If not, it leaves the last name blank and says so on their page.",
+    href: "/playbooks",
+  },
+  {
     id: "in-the-news-own-address", at: "2026-12-28T23:05:00Z",
     title: "Find people no longer turns away the right person",
     body: "In the news checks each person's full record before saving them. Sometimes that record gives the wrong employer for somebody whose verified email address is the county's own. They're now saved under the county. Anyone turned away for that reason earlier is offered again, and saving them costs nothing more.",

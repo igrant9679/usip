@@ -31,7 +31,7 @@ import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import { getDb } from "../db";
 import { contacts, prospects, prospectQueue, prospectLinkedinEnrichments } from "../../drizzle/schema";
 import { CONFIDENCE, emailVerdict, mergeAll, type Candidate, type ProvenanceMap } from "./enrichment/fieldMerge";
-import { normalizePersonNamePair, stripNameCredentials } from "./enrichment/personName";
+import { credentialForSurname, normalizePersonNamePair, stripNameCredentials } from "./enrichment/personName";
 import { cleanPlaceholder, normalizeJobTitle } from "./enrichment/recordNormalize";
 import { cleanScrapedField, isPlaceholderToken, usableEmailOrNull } from "@shared/fieldHygiene";
 import { normalizeCompanyDisplayName, normalizeCompanyName, normalizeDomain } from "./company/normalize";
@@ -282,14 +282,15 @@ export async function upsertPersonForRow(
   // New person — normalized through the same seams every import uses.
   // People "Name" rule (owner 2026-08-25): first + last only, capitalization
   // normalized — the pair normalizer wraps the credential strip.
-  const pair = normalizePersonNamePair(row.firstName, row.lastName);
+  const real = credentialForSurname(row.firstName, row.lastName, row.email);
+  const pair = real ?? normalizePersonNamePair(row.firstName, row.lastName);
   const first = (pair.firstName ?? row.firstName ?? "").trim().slice(0, 80);
   const last = (pair.lastName ?? row.lastName ?? "").trim().slice(0, 80);
   const merged = mergeAll({}, {}, candidatesFromRow(row, now, provenance));
   const values: typeof prospects.$inferInsert = {
     workspaceId,
     firstName: first || "(unknown)",
-    lastName: last || "(unknown)",
+    lastName: last || (real ? "" : "(unknown)"),
     title: cleanPlaceholder(normalizeJobTitle(row.title))?.slice(0, 120) ?? undefined,
     email: merged.fields.email?.slice(0, 320),
     phone: merged.fields.phone?.slice(0, 40),
@@ -300,7 +301,7 @@ export async function upsertPersonForRow(
     fieldProvenance: merged.ledger,
     ...(match.tier === "ambiguous"
       ? { verificationNotes: "Created as NEW person: 2+ existing name-based matches were ambiguous — merge manually if appropriate." }
-      : {}),
+      : real ? { verificationNotes: real.note } : {}),
   };
   const [inserted] = await db.insert(prospects).values(values).$returningId();
   return { personId: inserted.id, created: true, tier: match.tier };
