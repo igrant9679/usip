@@ -6883,6 +6883,10 @@ export const voiceAgents = mysqlTable(
     /** Webhook signing secret returned once by xAI at number registration (AES-GCM enc). */
     sipWebhookSecretEnc: text("sipWebhookSecretEnc"),
     languageHint: varchar("languageHint", { length: 16 }),
+    /** Where calls that need a person go (Migration 0473, owner ask 2026-12-29). Null: the agent takes a message. */
+    transferNumber: varchar("transferNumber", { length: 32 }),
+    /** Off: only 9 AM-5 PM on weekdays, workspace time, so nobody's phone rings at night. */
+    transferAnyTime: boolean("transferAnyTime").default(false).notNull(),
     status: mysqlEnum("status", ["active", "paused"]).default("active").notNull(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -6912,6 +6916,14 @@ export const voiceCalls = mysqlTable(
     outcome: text("outcome"),
     /** The whole transcript (Migration 0471, owner ask 2026-12-29); `outcome` cuts a long call short. */
     transcript: longtext("transcript"),
+    /** Putting the caller through (Migration 0473): the states are in services/callTransfer.ts. */
+    transferStatus: varchar("transferStatus", { length: 16 }),
+    transferTo: varchar("transferTo", { length: 32 }),
+    transferReason: varchar("transferReason", { length: 300 }),
+    transferAt: timestamp("transferAt"),
+    transferAnsweredAt: timestamp("transferAnsweredAt"),
+    /** Seconds the AI agent was on, when a person took over: what counts toward the daily minutes. Null: the whole call. */
+    agentSec: int("agentSec"),
     /** The message the caller left with the agent (Migration 0472; services/callMessage.ts). */
     message: json("message"),
     /** When that message became a task and a notice: once per call. */

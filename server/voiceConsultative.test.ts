@@ -33,10 +33,10 @@ describe("speed: no thinking pass, and the wait is measured", () => {
     const finalize = vi.fn(async () => {});
     const ctx = { workspaceId: 1, callRowId: 1, direction: "outbound", agentName: "A", voice: "eve", model: "m", apiKey: "k", instructions: "", tools: [], canBook: false,
       ownerUserId: null, ownerName: null, companyName: "C", otherNumber: null, prospectId: null, personName: null, personCompany: null, emailOnFile: null,
-      personTz: "UTC", requestId: null, plivoCallUuid: null, isTest: false } as CallContext;
+      personTz: "UTC", requestId: null, plivoCallUuid: null, isTest: false, transferTo: null, resumed: false } as CallContext;
     const s = new CallSession(ctx, { send: () => {}, close: () => {} }, { send: () => {}, close: () => {} }, {
       findTimes: async () => [], book: async () => ({ ok: false, meetingId: null }), doNotCall: async () => {}, searchKnowledge: async () => [],
-      takeMessage: async () => {}, hangup: async () => {}, finalize, setTimeout: () => 0, clearTimeout: () => {}, now: () => clock.t,
+      takeMessage: async () => {}, requestTransfer: async () => false, handOver: async () => {}, hangup: async () => {}, finalize, setTimeout: () => 0, clearTimeout: () => {}, now: () => clock.t,
     });
     const xai = (e: unknown) => s.onXaiMessage(JSON.stringify(e));
     await xai({ type: "session.updated" });

@@ -32,6 +32,8 @@ const RESULT_LABEL: Record<string, string> = {
   do_not_call: "Asked not to be called",
   no_decision: "No decision",
   message_taken: "Message taken",
+  transferred: "Put through to a person",
+  transfer_missed: "Asked for a person, nobody picked up",
   voicemail: "Voicemail",
   no_answer: "No answer",
   busy: "Busy",

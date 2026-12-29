@@ -6,6 +6,11 @@
  *        call the dialer placed; without, someone rang an agent's number.
  *   POST /api/voice/plivo/hangup?ws=N[&call=R]  the call ended: final status,
  *        duration, voicemail; closes the request.
+ *   POST /api/voice/plivo/next     the agent is putting the caller through:
+ *        ring the person (services/callTransfer.ts has the whole path).
+ *   POST /api/voice/plivo/confirm  they picked up: who is calling, press 1.
+ *   POST /api/voice/plivo/dialed   that call ended, or nobody took it: hang
+ *        up, or put the caller back on with the agent.
  *   WS   /api/voice/plivo/stream?c=R&t=TOKEN    the audio, relayed to xAI.
  *
  * Every callback must carry a valid X-Plivo-Signature-V3 for the
@@ -17,16 +22,18 @@ import type { Express, Request, Response } from "express";
 import type { Server } from "http";
 import { WebSocketServer } from "ws";
 import { and, eq, inArray } from "drizzle-orm";
-import { voiceAgents, voiceCalls } from "../drizzle/schema";
+import { contacts, leads, prospects, voiceAgents, voiceCalls, workspaces } from "../drizzle/schema";
 import { getDb } from "./db";
 import { appBaseUrl } from "./appUrl";
 import { activeOwnerOrNull } from "./_core/activeMembers";
 import { isWorkspaceLive } from "./_core/workspaceArchive";
 import { checkStreamToken, hangupXml, nonceIsFresh, plivoCreds, streamXml, verifyV3 } from "./services/plivo";
 import { toE164 } from "@shared/phoneFormat";
+import { printableName } from "@shared/fieldHygiene";
 import { admitInboundCall } from "./services/voiceGuards";
 import { matchCallerToRecord } from "./services/voiceCrmLink";
-import { finishRequestForCall, startRelay } from "./services/voiceRelay";
+import { finishRequestForCall, resumeAfterMiss, settleTransfer, startRelay } from "./services/voiceRelay";
+import { answerXml, confirmXml, dialXml, moveTransfer, personTookCall } from "./services/callTransfer";
 import { agentNumberMatching } from "@shared/voiceCapacity";
 
 const digits = (s: unknown) => String(s ?? "").replace(/\D/g, "");
@@ -53,6 +60,7 @@ async function verified(req: Request, res: Response): Promise<number | null> {
 }
 
 export function registerPlivoWebhookRoutes(app: Express): void {
+  registerTransferRoutes(app);
   app.post("/api/voice/plivo/answer", async (req: Request, res: Response) => {
     try {
       const ws = await verified(req, res);
@@ -67,12 +75,13 @@ export function registerPlivoWebhookRoutes(app: Express): void {
       // An approved outbound call the dialer placed.
       if (req.query.call) {
         const rowId = Number(req.query.call);
-        const [row] = await db.select({ id: voiceCalls.id, status: voiceCalls.status }).from(voiceCalls)
+        const [row] = await db.select({ id: voiceCalls.id, status: voiceCalls.status, agentId: voiceCalls.agentId }).from(voiceCalls)
           .where(and(eq(voiceCalls.id, rowId), eq(voiceCalls.workspaceId, ws), eq(voiceCalls.direction, "outbound"), eq(voiceCalls.provider, "plivo"))).limit(1);
         if (!row || !["queued", "ringing", "in_progress"].includes(row.status)) { sendXml(res, hangupXml()); return; }
         await db.update(voiceCalls).set({ plivoCallUuid: callUuid || null, status: "ringing" })
           .where(and(eq(voiceCalls.id, rowId), inArray(voiceCalls.status, ["queued", "ringing"])));
-        sendXml(res, streamXml(rowId));
+        const [caller] = await db.select().from(voiceAgents).where(and(eq(voiceAgents.id, row.agentId), eq(voiceAgents.workspaceId, ws))).limit(1);
+        sendXml(res, answerXml(ws, rowId, caller));
         return;
       }
 
@@ -89,7 +98,7 @@ export function registerPlivoWebhookRoutes(app: Express): void {
       if (callUuid) {
         const [seen] = await db.select({ id: voiceCalls.id }).from(voiceCalls)
           .where(and(eq(voiceCalls.workspaceId, ws), eq(voiceCalls.plivoCallUuid, callUuid))).limit(1);
-        if (seen) { sendXml(res, streamXml(seen.id)); return; }
+        if (seen) { sendXml(res, answerXml(ws, seen.id, agent)); return; }
       }
 
       const admission = await admitInboundCall(ws, from);
@@ -112,7 +121,7 @@ export function registerPlivoWebhookRoutes(app: Express): void {
         ...(admission.ok ? {} : { endedAt: new Date(), durationSec: 0 }),
       });
       const rowId = Number((ins as any)[0]?.insertId ?? (ins as any)?.insertId ?? 0);
-      sendXml(res, admission.ok && rowId ? streamXml(rowId) : hangupXml());
+      sendXml(res, admission.ok && rowId ? answerXml(ws, rowId, agent) : hangupXml());
     } catch (e) {
       console.error("[PlivoWebhook] answer failed:", e);
       if (!res.headersSent) sendXml(res, hangupXml());
@@ -143,12 +152,78 @@ export function registerPlivoWebhookRoutes(app: Express): void {
         endedAt: row.endedAt ?? new Date(),
         ...(status === "voicemail" && !row.result ? { result: null } : {}),
       }).where(eq(voiceCalls.id, row.id));
+      // Ended while with a person, or while their phone rang. A handover whose
+      // first half is not saved yet (no agentSec) is still the relay's to finish.
+      if (row.transferStatus === "dialing" || (row.transferStatus === "pending" && row.agentSec != null)) {
+        await settleTransfer(row.id, row.transferStatus === "dialing" && personTookCall(row, null));
+      }
       await finishRequestForCall(row.id);
       res.status(200).end();
     } catch (e) {
       console.error("[PlivoWebhook] hangup failed:", e);
       if (!res.headersSent) res.status(200).end();
     }
+  });
+}
+
+/** Putting a caller through to a person: the three requests Plivo makes on the way. */
+function registerTransferRoutes(app: Express): void {
+  /** The signed request's call, or null when it is not one of this workspace's (nothing sent yet). */
+  const callOf = async (req: Request, ws: number) => {
+    const db = await getDb();
+    const id = Number(req.query.call);
+    if (!db || !Number.isInteger(id) || id <= 0) return null;
+    const [row] = await db.select().from(voiceCalls).where(and(eq(voiceCalls.id, id), eq(voiceCalls.workspaceId, ws), eq(voiceCalls.provider, "plivo"))).limit(1);
+    return row ? { db, row } : null;
+  };
+  const live = (status: string) => ["ringing", "in_progress"].includes(status);
+
+  const route = (step: "next" | "confirm" | "dialed", handle: (ws: number, c: NonNullable<Awaited<ReturnType<typeof callOf>>>, b: Record<string, string>) => Promise<string>) => {
+    app.post(`/api/voice/plivo/${step}`, async (req: Request, res: Response) => {
+      try {
+        const ws = await verified(req, res);
+        if (ws == null) return;
+        const c = (await isWorkspaceLive(ws)) ? await callOf(req, ws) : null;
+        sendXml(res, c ? await handle(ws, c, (req.body ?? {}) as Record<string, string>) : hangupXml());
+      } catch (e) {
+        console.error(`[PlivoWebhook] ${step} failed:`, e);
+        if (!res.headersSent) sendXml(res, hangupXml());
+      }
+    });
+  };
+
+  // The audio closed. Only a call the agent is putting through goes anywhere.
+  route("next", async (ws, { row }) => {
+    if (!live(row.status) || !row.transferTo) return hangupXml();
+    // Already ringing: Plivo is asking again, so it gets the same answer.
+    if (row.transferStatus !== "dialing" && !(await moveTransfer(row.id, "pending", "dialing", { transferAt: new Date() }))) return hangupXml();
+    return dialXml({ workspaceId: ws, callRowId: row.id, to: row.transferTo, callerId: row.direction === "inbound" ? row.toNumber : row.fromNumber });
+  });
+
+  route("confirm", async (ws, { db, row }) => {
+    if (row.transferStatus !== "dialing") return hangupXml();
+    if (!row.transferAnsweredAt) await db.update(voiceCalls).set({ transferAnsweredAt: new Date() }).where(eq(voiceCalls.id, row.id));
+    const [agent] = await db.select({ name: voiceAgents.name }).from(voiceAgents).where(and(eq(voiceAgents.id, row.agentId), eq(voiceAgents.workspaceId, ws))).limit(1);
+    const [w] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, ws)).limit(1);
+    const from = row.relatedType === "contact" ? contacts : row.relatedType === "lead" ? leads : row.relatedType === "prospect" ? prospects : null;
+    const [p] = from && row.relatedId
+      ? await db.select({ firstName: from.firstName, lastName: from.lastName }).from(from).where(and(eq(from.id, row.relatedId), eq(from.workspaceId, ws))).limit(1)
+      : [];
+    return confirmXml({ agentName: agent?.name ?? "", companyName: w?.name ?? "", who: p ? printableName(`${p.firstName ?? ""} ${p.lastName ?? ""}`.trim()) : null, reason: row.transferReason });
+  });
+
+  route("dialed", async (_ws, { row }, b) => {
+    // Asked again after the agent went back on: the same stream.
+    if (row.transferStatus === "failed" && row.status === "ringing") return streamXml(row.id);
+    if (row.transferStatus !== "dialing") return hangupXml();
+    const taken = personTookCall(row, String(b.DialStatus ?? ""));
+    // Plivo's docs do not say what an unpressed key reports; this is how we find out.
+    console.log(`[PlivoWebhook] call ${row.id} transfer ended: ${JSON.stringify({ status: b.DialStatus, ring: b.DialRingStatus, cause: b.DialHangupCause, answered: !!row.transferAnsweredAt, taken })}`);
+    if (!live(row.status) || taken) {
+      await settleTransfer(row.id, taken);
+      return hangupXml();
+    }
+    return (await resumeAfterMiss(row.id)) ? streamXml(row.id) : hangupXml();
   });
 }
 

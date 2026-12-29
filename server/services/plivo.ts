@@ -169,6 +169,13 @@ export async function hangupCall(creds: PlivoCreds, callUuid: string | null | un
   await call(creds, "DELETE", `Call/${uuid}/`).catch(() => {});
 }
 
+/** Send a live call to a new set of instructions. Like hangupCall, never without the call's own uuid. */
+export async function transferCall(creds: PlivoCreds, callUuid: string | null | undefined, url: string): Promise<void> {
+  const uuid = String(callUuid ?? "").trim();
+  if (!uuid || !/^[A-Za-z0-9-]+$/.test(uuid)) throw new PlivoError("Plivo: no call to transfer", 400);
+  await call(creds, "POST", `Call/${uuid}/`, { legs: "aleg", aleg_url: url, aleg_method: "POST" });
+}
+
 /* ── Signature V3 (plivo-node lib/utils/v3Security.js, reimplemented) ──── */
 
 /**

@@ -43,10 +43,11 @@ import { getWorkspaceTimezone } from "./workspaceTimezone";
 import { bookableCalendarFor } from "./bookableCalendar";
 import { logCallActivity, matchCallerToRecord } from "./voiceCrmLink";
 import { summarizeCall, transcriptFields } from "./callInsights";
-import { callerIsCustomer, fileCallMessage, messageFromArgs, saveCallMessage, type CallMessage } from "./callMessage";
+import { callerIsCustomer, fileCallMessage, messageFromArgs, saveCallMessage, storedMessage, type CallMessage } from "./callMessage";
 import { MAX_CALL_MS } from "./voiceGuards";
 import { buildCallInstructions, callTools, CALL_RESULTS, knowledgeToolResult, plausibleEmail, spokenTime, VOICE_REASONING, type CallResult } from "./voiceCallScript";
-import { hangupCall, plivoCreds } from "./plivo";
+import { hangupCall, plivoCreds, transferCall } from "./plivo";
+import { handoverFor, moveTransfer, requestTransfer, transferUrl } from "./callTransfer";
 import { hasKnowledge, searchKnowledge } from "./knowledgeSearch";
 import { buildPersonHistory, personIdForRecord } from "./personHistory";
 import { suppressNumber } from "../routers/aiCalls";
@@ -91,6 +92,10 @@ export type CallContext = {
   plivoCallUuid: string | null;
   /** A test call (2026-10-05): nothing is written to anyone's record or the do-not-call list. */
   isTest: boolean;
+  /** The phone to put them through to, when that can be offered now (callTransfer.ts). */
+  transferTo: string | null;
+  /** Back on the line after nobody took the call. */
+  resumed: boolean;
 };
 
 /** What the session needs from the outside world. Real implementations below; tests pass fakes. */
@@ -100,8 +105,12 @@ export type SessionDeps = {
   doNotCall(ctx: CallContext): Promise<void>;
   searchKnowledge(ctx: CallContext, query: string): Promise<{ title: string; page: number | null; content: string }[]>;
   takeMessage(ctx: CallContext, message: CallMessage): Promise<void>;
+  /** Ask for the caller to be put through. False when it cannot be done. */
+  requestTransfer(ctx: CallContext, reason: string): Promise<boolean>;
+  /** The agent's part is over and a person's phone is about to ring: keep what was said. */
+  handOver(ctx: CallContext, f: { transcript: string[]; result: CallResult | null; meetingId: number | null; agentMs: number }): Promise<void>;
   hangup(ctx: CallContext): Promise<void>;
-  finalize(ctx: CallContext, f: { transcript: string[]; result: CallResult | null; note: string | null; meetingId: number | null; answered: boolean; timing?: string | null }): Promise<void>;
+  finalize(ctx: CallContext, f: { transcript: string[]; result: CallResult | null; note: string | null; meetingId: number | null; answered: boolean; timing?: string | null; agentMs?: number }): Promise<void>;
   setTimeout(fn: () => void, ms: number): unknown;
   now(): number;
   clearTimeout(t: unknown): void;
@@ -159,8 +168,10 @@ export class CallSession {
   /** When the person stopped talking, until the agent's voice starts: how long they waited. */
   private waitingSince: number | null = null;
   private latencies: number[] = [];
+  private startedAt: number;
 
   constructor(private ctx: CallContext, private plivo: Sock, private xai: Sock, private deps: SessionDeps) {
+    this.startedAt = deps.now();
     this.timers.push(deps.setTimeout(() => this.hangupNow("Call ended by the 30-minute safety cap."), MAX_CALL_MS));
   }
 
@@ -204,6 +215,7 @@ export class CallSession {
       }
       case "playedStream":
         if (m.name === "goodbye") this.hangupNow();
+        if (m.name === "handover") void this.handOverNow();
         return;
       default:
         return;
@@ -219,7 +231,8 @@ export class CallSession {
         this.ready = true;
         for (const audio of this.buffered) this.xai.send(JSON.stringify({ type: "input_audio_buffer.append", audio }));
         this.buffered = [];
-        if (this.ctx.direction === "inbound") {
+        // Back after nobody took the call: they are waiting to hear what happened.
+        if (this.ctx.direction === "inbound" || this.ctx.resumed) {
           this.xai.send(JSON.stringify({ type: "response.create" }));
         } else {
           // Outbound: let the person say "hello" first; speak if they don't.
@@ -351,6 +364,18 @@ export class CallSession {
         this.transcript.push(`[Message taken: ${m.message.about}]`);
         return { ok: true };
       }
+      case "transfer_to_person": {
+        const reason = String(args.reason ?? "").trim().slice(0, 280);
+        if (!this.ctx.transferTo || !(await this.deps.requestTransfer(this.ctx, reason))) {
+          return { ok: false, error: "Nobody can take the call right now. Say so, and offer to take a message." };
+        }
+        this.transcript.push(`[Putting them through to a person${reason ? `: ${reason}` : ""}]`);
+        this.ending = true;
+        // As with end_call: let "one moment" finish playing first.
+        if (this.streamId) this.plivo.send(JSON.stringify({ event: "checkpoint", streamId: this.streamId, name: "handover" }));
+        this.timers.push(this.deps.setTimeout(() => { void this.handOverNow(); }, GOODBYE_MAX_MS));
+        return { ok: true };
+      }
       case "mark_do_not_call":
         await this.deps.doNotCall(this.ctx);
         this.result = "do_not_call";
@@ -375,6 +400,24 @@ export class CallSession {
     }
   }
 
+  /**
+   * The agent leaves; the call goes on. What was said is kept first, then the
+   * audio closes, which is what makes Plivo ask Velocity where to go next.
+   * Nothing is finalized: that happens when the whole call is over.
+   */
+  async handOverNow(): Promise<void> {
+    if (this.finished) return;
+    this.finished = true;
+    for (const t of this.timers) this.deps.clearTimeout(t);
+    try { this.xai.close(); } catch { /* noop */ }
+    try {
+      await this.deps.handOver(this.ctx, { transcript: this.transcript, result: this.result, meetingId: this.meetingId, agentMs: this.deps.now() - this.startedAt });
+    } catch (e) {
+      console.error("[VoiceRelay] handover not recorded:", e);
+    }
+    try { this.plivo.close(); } catch { /* noop */ }
+  }
+
   /** End the call in Plivo; the stream closing then finishes the session. */
   hangupNow(note?: string): void {
     if (this.finished) return;
@@ -397,6 +440,7 @@ export class CallSession {
       meetingId: this.meetingId,
       answered: this.answered,
       timing: responseTimeSummary(this.latencies),
+      agentMs: this.deps.now() - this.startedAt,
     });
   }
 
@@ -501,7 +545,13 @@ export async function loadCallContext(callRowId: number): Promise<CallContext | 
   const historyPersonId = row.testedByUserId ? historyFor : prospectId ?? (await personIdForRecord(wsId, row.relatedType, row.relatedId));
   const history = historyPersonId ? await buildPersonHistory(wsId, historyPersonId) : null;
   const customer = row.testedByUserId ? false : await callerIsCustomer(wsId, prospectId ? "prospect" : row.relatedType, prospectId ?? row.relatedId);
+  // Put through to a person: offered once per call, when somebody can take it.
+  const otherNumber = direction === "outbound" ? (request?.toNumber ?? row.toNumber) : row.fromNumber;
+  const resumed = row.transferStatus === "failed";
+  const handover = row.transferStatus ? null : handoverFor(agent, otherNumber, wsTz);
   const instructions = buildCallInstructions({
+    handover,
+    resumedFrom: resumed ? row.transcript ?? "" : null,
     direction,
     agentName: agent.name,
     ownerName,
@@ -527,12 +577,12 @@ export async function loadCallContext(callRowId: number): Promise<CallContext | 
     languageHint: agent.languageHint?.trim() || null,
     apiKey,
     instructions,
-    tools: callTools(canBook, canSearch, { messages: direction === "inbound" }),
+    tools: callTools(canBook, canSearch, { messages: direction === "inbound" || handover != null || resumed, transfer: handover === "yes" }),
     canBook,
     ownerUserId,
     ownerName,
     companyName,
-    otherNumber: direction === "outbound" ? (request?.toNumber ?? row.toNumber) : row.fromNumber,
+    otherNumber,
     prospectId,
     personName: person.name,
     personCompany: person.company,
@@ -541,6 +591,8 @@ export async function loadCallContext(callRowId: number): Promise<CallContext | 
     requestId: request?.id ?? null,
     plivoCallUuid: row.plivoCallUuid,
     isTest: !!row.testedByUserId,
+    transferTo: handover === "yes" ? agent.transferNumber : null,
+    resumed,
   };
 }
 
@@ -618,6 +670,18 @@ export const realDeps: SessionDeps = {
     await saveCallMessage(ctx.callRowId, message);
   },
 
+  async requestTransfer(ctx, reason) {
+    return !!ctx.transferTo && requestTransfer(ctx.callRowId, ctx.transferTo, reason);
+  },
+
+  async handOver(ctx, f) {
+    // Whatever becomes of the write, make sure the call moves on.
+    setTimeout(() => { void nudgeTransfer(ctx.callRowId); }, NUDGE_MS);
+    const db = await getDb();
+    await db?.update(voiceCalls).set({ transcript: f.transcript.join("\n"), result: f.result, meetingId: f.meetingId, agentSec: Math.max(0, Math.round(f.agentMs / 1000)) })
+      .where(eq(voiceCalls.id, ctx.callRowId));
+  },
+
   async hangup(ctx) {
     const creds = await plivoCreds(ctx.workspaceId);
     const db = await getDb();
@@ -643,12 +707,17 @@ const RESULT_TITLE: Record<string, string> = {
   no_decision: "no decision",
   answered: "questions answered",
   message_taken: "message taken",
+  transferred: "put through to a person",
+  transfer_missed: "asked for a person, nobody picked up",
 };
+
+/** Plivo asks for the next step as soon as the audio closes; give it this long before moving the call ourselves. */
+const NUDGE_MS = 5000;
 
 /** Write what happened onto the call row, the request, the timeline, and tell the owner. */
 export async function finalizeRelayedCall(
   ctx: CallContext,
-  f: { transcript: string[]; result: CallResult | null; note: string | null; meetingId: number | null; answered: boolean; timing?: string | null },
+  f: { transcript: string[]; result: CallResult | null; note: string | null; meetingId: number | null; answered: boolean; timing?: string | null; agentMs?: number; handover?: "taken" | "missed" },
 ): Promise<void> {
   const db = await getDb();
   if (!db) return;
@@ -656,19 +725,35 @@ export async function finalizeRelayedCall(
   if (!row) return;
   const ended = new Date();
   const started = row.startedAt ? new Date(row.startedAt).getTime() : ended.getTime();
+  // Before anybody was rung, then after: one call, one transcript.
+  const lines = row.transferStatus && row.transcript ? [row.transcript, ...f.transcript] : f.transcript;
+  // What was settled before the handover stands: a booking is not undone by a chat with a person.
+  const settled = ["booked", "do_not_call", "message_taken"].includes(row.result ?? "") && f.result !== "booked" && f.result !== "do_not_call";
+  let result: string | null = settled ? row.result : f.handover === "taken" ? "transferred" : f.result;
+  // They asked for a person, got nobody and left no message: the team still has to ring them.
+  const missed = f.handover === "missed" || row.transferStatus === "pending" || row.transferStatus === "failed";
+  if (missed && !storedMessage(row.message) && [null, "no_decision", "call_back"].includes(result)) {
+    result = "transfer_missed";
+    await saveCallMessage(ctx.callRowId, {
+      name: ctx.personName, number: ctx.otherNumber, bestTime: null, urgent: true,
+      about: `Asked for a person and nobody picked up${row.transferReason ? `: ${row.transferReason}` : ""}`,
+    }).catch((e) => console.error("[VoiceRelay] missed handover not saved:", e));
+  }
   const outcome = [
-    f.result ? `Result: ${RESULT_TITLE[f.result] ?? f.result}` : null,
+    result ? `Result: ${RESULT_TITLE[result] ?? result}` : null,
     f.note,
     f.timing,
-    f.transcript.length ? f.transcript.join("\n") : null,
+    lines.length ? lines.join("\n") : null,
   ].filter(Boolean).join("\n\n") || null;
   // The hangup callback may already have set voicemail/no_answer/busy: keep it.
   const live = ["queued", "ringing", "in_progress"].includes(row.status);
   await db.update(voiceCalls).set({
     ...(live ? { status: f.answered ? "completed" : "failed" } : {}),
     outcome: outcome?.slice(0, 8000) ?? row.outcome,
-    ...transcriptFields(f.answered ? f.transcript : []),
-    result: f.result ?? row.result,
+    ...transcriptFields(f.answered ? lines : []),
+    ...(row.transferStatus === "pending" ? { transferStatus: "abandoned" } : {}),
+    ...(row.transferStatus && f.agentMs != null ? { agentSec: (row.agentSec ?? 0) + Math.max(0, Math.round(f.agentMs / 1000)) } : {}),
+    result: result ?? row.result,
     meetingId: f.meetingId ?? row.meetingId,
     endedAt: row.endedAt ?? ended,
     durationSec: row.durationSec ?? Math.max(0, Math.round((ended.getTime() - started) / 1000)),
@@ -686,8 +771,8 @@ export async function finalizeRelayedCall(
       workspaceId: ctx.workspaceId,
       userId: notifyUserId,
       kind: "system",
-      title: `${ctx.isTest ? "Test call: " : ""}AI call ${ctx.direction === "outbound" ? "to" : "from"} ${who}: ${RESULT_TITLE[f.result ?? "no_decision"] ?? "finished"}`,
-      body: f.result === "booked"
+      title: `${ctx.isTest ? "Test call: " : ""}AI call ${ctx.direction === "outbound" ? "to" : "from"} ${who}: ${RESULT_TITLE[result ?? "no_decision"] ?? "finished"}`,
+      body: result === "booked"
         ? `${ctx.agentName} agreed a time with ${who} and emailed them a link to confirm it. It goes on your calendar, and counts, once they confirm.`
         : `${ctx.agentName} finished a call with ${who}.${f.note ? ` Note: ${f.note}` : ""}`,
       relatedType: "voice_call",
@@ -696,6 +781,68 @@ export async function finalizeRelayedCall(
   }
   // Last, and not waited for: the record above stands whatever the model does.
   void summarizeCall(ctx.callRowId);
+}
+
+/**
+ * The end of a call that left the agent for a person: they talked and hung
+ * up, or the caller gave up while the phone rang. Recorded like any other
+ * call, once, whichever of Plivo's requests gets here first.
+ */
+export async function settleTransfer(callRowId: number, taken: boolean): Promise<void> {
+  const to = taken ? "connected" : "abandoned";
+  if (!(await moveTransfer(callRowId, "dialing", to)) && !(await moveTransfer(callRowId, "pending", to))) return;
+  const ctx = await loadCallContext(callRowId);
+  if (!ctx) return;
+  await finalizeRelayedCall(ctx, {
+    transcript: [taken ? "[A person took the call from here. That part is not transcribed.]" : "[They hung up before anybody picked up]"],
+    result: null, note: null, meetingId: null, answered: true, handover: taken ? "taken" : "missed",
+  });
+}
+
+/** Nobody took the call: the agent is going back on, and whoever it was for hears about it now. */
+export async function resumeAfterMiss(callRowId: number): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const [row] = await db.select().from(voiceCalls).where(eq(voiceCalls.id, callRowId)).limit(1);
+  if (!row) return false;
+  const transcript = [row.transcript, "[Nobody picked up]"].filter(Boolean).join("\n");
+  // "ringing" lets the audio stream open again (plivoWebhook attachPlivoStream).
+  if (!(await moveTransfer(callRowId, "dialing", "failed", { status: "ringing", transcript }))) return false;
+  const userId = (await activeOwnerOrNull(row.workspaceId, row.userId)) ?? (await workspaceNotifyUserId(row.workspaceId));
+  if (userId) {
+    const who = formatPhone(row.direction === "outbound" ? row.toNumber : row.fromNumber) || "A caller";
+    await db.insert(notifications).values({
+      workspaceId: row.workspaceId,
+      userId,
+      kind: "system",
+      title: `${row.testedByUserId ? "Test call: " : ""}Missed call: ${who} asked for a person`,
+      body: `Nobody picked up at ${formatPhone(row.transferTo)}.${row.transferReason ? ` ${row.transferReason}` : ""} The agent is taking a message.`,
+      relatedType: "voice_call",
+      relatedId: callRowId,
+    }).catch(() => {});
+  }
+  return true;
+}
+
+/** The audio closed but Plivo never asked where to go next: move the call with the REST API. */
+export async function nudgeTransfer(callRowId: number): Promise<void> {
+  try {
+    const db = await getDb();
+    const [row] = db ? await db.select().from(voiceCalls).where(eq(voiceCalls.id, callRowId)).limit(1) : [];
+    if (row?.transferStatus !== "pending") return;
+    if (row.endedAt) { await settleTransfer(callRowId, false); return; }
+    const creds = await plivoCreds(row.workspaceId);
+    try {
+      if (!creds) throw new Error("Plivo is not connected");
+      await transferCall(creds, row.plivoCallUuid, transferUrl("next", row.workspaceId, callRowId));
+    } catch (e) {
+      console.error(`[VoiceRelay] call ${callRowId} could not be put through:`, (e as Error).message);
+      if (creds) await hangupCall(creds, row.plivoCallUuid);
+      await settleTransfer(callRowId, false);
+    }
+  } catch (e) {
+    console.error("[VoiceRelay] handover check failed:", e);
+  }
 }
 
 const STATUS_RESULT: Record<string, string> = { voicemail: "voicemail", no_answer: "no_answer", busy: "busy", failed: "failed", canceled: "failed" };

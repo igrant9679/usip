@@ -36,6 +36,8 @@ const ctx = (over: Partial<CallContext> = {}): CallContext => ({
   requestId: 3,
   plivoCallUuid: "uuid-1",
   isTest: false,
+  transferTo: null,
+  resumed: false,
   ...over,
 });
 
@@ -55,6 +57,8 @@ function harness(c: CallContext = ctx(), depOver: Partial<SessionDeps> = {}) {
     doNotCall: vi.fn(async () => {}),
     searchKnowledge: vi.fn(async () => [{ title: "Pricing.pdf", page: 2, content: "Enterprise: $2,400 a year." }]),
     takeMessage: vi.fn(async () => {}),
+    requestTransfer: vi.fn(async () => true),
+    handOver: vi.fn(async () => {}),
     hangup: vi.fn(async () => {}),
     finalize: vi.fn(async () => {}),
     setTimeout: (fn, ms) => { const t = { fn, ms, cleared: false }; timers.push(t); return t; },
@@ -363,5 +367,79 @@ describe("a caller leaves a message (2026-12-29)", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     await ready(h);
     expect((await toolCall(h, "take_message", { about: "x", urgent: false })).ok).toBe(false);
+  });
+});
+
+describe("putting them through to a person (2026-12-29)", () => {
+  const withPhone = (over: Partial<SessionDeps> = {}) => harness(ctx({ direction: "inbound", transferTo: "+17035550123" }), over);
+
+  it("lets 'one moment' finish, keeps what was said, then closes the audio without hanging up", async () => {
+    const h = withPhone();
+    await ready(h);
+    await h.fromXai({ type: "response.output_audio_transcript.done", transcript: "One moment, I'll try to put you through." });
+    expect(await toolCall(h, "transfer_to_person", { reason: "Dana Lee, site is down" })).toEqual({ ok: true });
+    expect(h.deps.requestTransfer).toHaveBeenCalledWith(expect.anything(), "Dana Lee, site is down");
+    expect(h.plivoOut).toContainEqual({ event: "checkpoint", streamId: "st-1", name: "handover" });
+    expect(h.plivo.close).not.toHaveBeenCalled();
+    clock.t += 42_000;
+    h.fromPlivo({ event: "playedStream", name: "handover" });
+    await vi.waitFor(() => expect(h.plivo.close).toHaveBeenCalledTimes(1));
+    expect(h.deps.handOver).toHaveBeenCalledWith(expect.anything(), {
+      transcript: ["Agent: One moment, I'll try to put you through.", "[Putting them through to a person: Dana Lee, site is down]"],
+      result: null, meetingId: null, agentMs: 42_000,
+    });
+    expect((h.deps.handOver as any).mock.invocationCallOrder[0]).toBeLessThan(h.plivo.close.mock.invocationCallOrder[0]);
+    expect(h.xai.close).toHaveBeenCalled();
+    expect(h.deps.hangup).not.toHaveBeenCalled();
+    // Both sockets closing afterwards is not the end of the call.
+    h.s.onXaiClosed();
+    await h.s.finish();
+    expect(h.deps.finalize).not.toHaveBeenCalled();
+    expect(h.deps.hangup).not.toHaveBeenCalled();
+  });
+
+  it("does not wait for ever on the checkpoint", async () => {
+    const h = withPhone();
+    await ready(h);
+    await toolCall(h, "transfer_to_person", { reason: "x" });
+    h.fire(8000);
+    await vi.waitFor(() => expect(h.plivo.close).toHaveBeenCalled());
+    expect(h.deps.handOver).toHaveBeenCalledTimes(1);
+  });
+
+  it("the caller hanging up first ends the call like any other", async () => {
+    const h = withPhone();
+    await ready(h);
+    await toolCall(h, "transfer_to_person", { reason: "x" });
+    await h.s.finish();
+    expect(h.deps.finalize).toHaveBeenCalledTimes(1);
+    h.fire(8000);
+    expect(h.deps.handOver).not.toHaveBeenCalled();
+  });
+
+  it("with no phone set, or a second try, the agent is told to take a message and stays on", async () => {
+    for (const h of [harness(ctx({ direction: "inbound" })), withPhone({ requestTransfer: vi.fn(async () => false) })]) {
+      await ready(h);
+      const out = await toolCall(h, "transfer_to_person", { reason: "x" });
+      expect(out.ok).toBe(false);
+      expect(out.error).toContain("take a message");
+      expect(h.plivoOut.some((m) => m.event === "checkpoint")).toBe(false);
+      expect(types(h.xaiOut).filter((t) => t === "response.create")).toHaveLength(2); // the greeting, then carrying on
+    }
+  });
+
+  it("a call moves on even when what was said could not be saved", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const h = withPhone({ handOver: vi.fn(async () => { throw new Error("db"); }) });
+    await ready(h);
+    await toolCall(h, "transfer_to_person", { reason: "x" });
+    h.fire(8000);
+    await vi.waitFor(() => expect(h.plivo.close).toHaveBeenCalled());
+  });
+
+  it("back on the line after nobody picked up, the agent speaks first, even on a call we placed", async () => {
+    const h = harness(ctx({ direction: "outbound", resumed: true }));
+    await ready(h);
+    expect(types(h.xaiOut)).toContain("response.create");
   });
 });

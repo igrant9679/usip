@@ -41,6 +41,7 @@ import {
   numberFields,
   VOICE_LIMIT_CEILINGS,
 } from "@shared/voiceCapacity";
+import { checkedTransferNumber } from "../services/callTransfer";
 import { formatPhone } from "@shared/phoneFormat";
 import { OUTCOME_MAX } from "@shared/callInsights";
 
@@ -92,6 +93,9 @@ const agentFields = z.object({
   status: z.enum(["active", "paused"]),
   /** Questions an outreach agent works into the call, one at a time (2026-10-06). */
   discoveryQuestions: z.array(z.string().max(200)).max(8).optional(),
+  /** A person's phone for calls that need one (2026-12-29). Admins only: the workspace pays for the call. */
+  transferNumber: z.string().max(40).nullable().optional(),
+  transferAnyTime: z.boolean().optional(),
 });
 const agentInput = agentFields.extend({
   voice: agentFields.shape.voice.default("eve"),
@@ -100,6 +104,28 @@ const agentInput = agentFields.extend({
 });
 
 const cleanQuestions = (qs: string[] | undefined) => (qs ?? []).map((q) => q.trim()).filter(Boolean).slice(0, 8);
+
+/** The transfer fields to store, checked. Members cannot change them: a call put through is the workspace's to pay for. */
+async function transferPatch(
+  workspaceId: number,
+  role: string,
+  input: { transferNumber?: string | null; transferAnyTime?: boolean },
+): Promise<{ transferNumber?: string | null; transferAnyTime?: boolean }> {
+  if (input.transferNumber === undefined && input.transferAnyTime === undefined) return {};
+  if (!isAdmin(role)) throw new TRPCError({ code: "FORBIDDEN", message: "Only admins can change where calls are put through." });
+  const patch: { transferNumber?: string | null; transferAnyTime?: boolean } = {};
+  if (input.transferNumber !== undefined) {
+    const db = await requireDb();
+    const agents = await db.select().from(voiceAgents).where(eq(voiceAgents.workspaceId, workspaceId));
+    try {
+      patch.transferNumber = checkedTransferNumber(input.transferNumber, agents);
+    } catch (e) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: (e as Error).message });
+    }
+  }
+  if (input.transferAnyTime !== undefined) patch.transferAnyTime = input.transferAnyTime;
+  return patch;
+}
 
 /** Non-admins may only manage their own callback agent. Throws otherwise. */
 function assertCanManage(role: string, userId: number, agent: { purpose: string; ownerUserId: number | null }) {
@@ -420,7 +446,9 @@ export const voiceAgentsRouter = router({
     // the owner is someone working here (audit 2026-10-20, G68): any user id
     // was accepted, another workspace's people and leavers included.
     await assertOwnerInWorkspace(ctx.workspace.id, ownerUserId);
+    const transfer = await transferPatch(ctx.workspace.id, ctx.member.role, input);
     const r = await db.insert(voiceAgents).values({
+      ...transfer,
       workspaceId: ctx.workspace.id,
       ownerUserId,
       name: input.name.trim(),
@@ -480,8 +508,13 @@ export const voiceAgentsRouter = router({
       if (input.languageHint !== undefined) patch.languageHint = input.languageHint?.trim() || null;
       if (input.status !== undefined) patch.status = input.status;
       if (input.discoveryQuestions !== undefined) patch.discoveryQuestions = cleanQuestions(input.discoveryQuestions);
+      const transfer = await transferPatch(ctx.workspace.id, ctx.member.role, input);
+      Object.assign(patch, transfer);
       if (Object.keys(patch).length > 0) {
         await db.update(voiceAgents).set(patch).where(eq(voiceAgents.id, agent.id));
+      }
+      if (transfer.transferNumber !== undefined && transfer.transferNumber !== agent.transferNumber) {
+        await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "voice_agent", entityId: agent.id, before: { transferNumber: agent.transferNumber }, after: { transferNumber: transfer.transferNumber } });
       }
       return { ok: true };
     }),
