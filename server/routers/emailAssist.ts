@@ -33,6 +33,7 @@ import { router } from "../_core/trpc";
 import { invokeLLM } from "../_core/llm";
 import { buildBrandContext } from "../services/brandContext";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "../services/humanCopy";
+import { printableName } from "@shared/fieldHygiene";
 
 /**
  * The fixed verbs the editor offers. `write` composes from the instruction;
@@ -129,7 +130,7 @@ export const emailAssistRouter = router({
 
       const contextLines = [
         input.subject ? `Email subject: ${input.subject}` : "",
-        input.recipientName ? `Recipient: ${input.recipientName}` : "",
+        printableName(input.recipientName) ? `Recipient: ${printableName(input.recipientName)}` : "",
         input.recipientCompany ? `Recipient company: ${input.recipientCompany}` : "",
       ].filter(Boolean).join("\n");
 

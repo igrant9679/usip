@@ -13,6 +13,8 @@
  * f.last, last.first, etc.) to keep Reoon credit spend at 3 per prospect.
  */
 
+import { printableName } from "@shared/fieldHygiene";
+
 export type EmailPattern = {
   /** Generated email address */
   email: string;
@@ -38,7 +40,8 @@ export function generatePatterns(
   domain: string | null | undefined,
 ): EmailPattern[] {
   const first = clean(firstName ?? "");
-  const last = clean(lastName ?? "");
+  // "(unknown)" is no surname: it was guessed as jon.unknown@.
+  const last = clean(printableName(lastName));
   const d = (domain ?? "").trim().toLowerCase();
 
   if (!first || !last || !d) return [];

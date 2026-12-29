@@ -24,6 +24,7 @@ import {
 import { getDb } from "../../db";
 import { invokeLLM } from "../../_core/llm";
 import { areNotify } from "./notify";
+import { printableName } from "@shared/fieldHygiene";
 
 /** Trigger signal types that warrant hook enhancement */
 const ENHANCEMENT_TRIGGERS = new Set([
@@ -78,12 +79,12 @@ export async function runSignalEnhancement(
     const triggerEvents = (intel.triggerEvents as Array<{ type: string; description: string }> | null) ?? [];
 
     const companyName = prospect.companyName ?? "the company";
-    const firstName = prospect.firstName ?? "there";
+    const firstName = printableName(prospect.firstName) || "there";
     const title = prospect.title ?? "";
 
     // Build context for the LLM
     const contextParts: string[] = [
-      `Prospect: ${firstName} ${prospect.lastName ?? ""}, ${title} at ${companyName}`,
+      `Prospect: ${printableName(firstName, prospect.lastName)}, ${title} at ${companyName}`,
     ];
     if (recentNews.length > 0) {
       contextParts.push(

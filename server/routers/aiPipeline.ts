@@ -19,6 +19,7 @@ import { invokeLLM } from "../_core/llm";
 import { researchUseFor } from "../services/research/recipient";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "../services/humanCopy";
 import { affectedRowsOf } from "../_core/claim";
+import { printableName } from "@shared/fieldHygiene";
 
 /* ─── Helpers ─────────────────────────────────────────────────────────── */
 
@@ -98,7 +99,7 @@ export async function runPipelineForContact(
       return;
     }
 
-    const fullName = `${firstName} ${lastName}`.trim();
+    const fullName = printableName(firstName, lastName);
 
     // Stage 1 — Org Research
     const marketResearch = { surface: "research" as const, prospectTitle: title, industry };
@@ -285,7 +286,7 @@ Org context: ${orgResearch.slice(0, 300)}`,
         body = humanizeAiCopy(parsed.body ?? "");
       } catch {
         subject = `Reaching out to ${companyName}`;
-        body = `Hi ${firstName},\n\nI wanted to reach out about how we can help ${companyName}.\n\nBest,`;
+        body = `Hi ${printableName(firstName) || "there"},\n\nI wanted to reach out about how we can help ${companyName}.\n\nBest,`;
       }
 
       // Stage 5 — Queue draft for review

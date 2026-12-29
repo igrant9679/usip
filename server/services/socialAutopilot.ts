@@ -23,6 +23,7 @@
  */
 import { archivedWorkspaceIds, isWorkspaceLive } from "../_core/workspaceArchive";
 import { and, desc, eq, gte, inArray, isNull, like, lt, ne, notInArray, or, sql } from "drizzle-orm";
+import { printableName } from "@shared/fieldHygiene";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import {
   activities,
@@ -78,7 +79,7 @@ async function generateOpener(
   workspaceId: number,
   who: { name: string; title?: string | null; company?: string | null; ref?: RecipientRef },
 ): Promise<string> {
-  const firstName = who.name.split(/\s+/)[0] || who.name;
+  const firstName = printableName(who.name).split(/\s+/)[0] || "there";
   const ctx = [
     who.title ? `their title is ${who.title}` : null,
     who.company ? `they work at ${who.company}` : null,
@@ -448,7 +449,7 @@ export async function generateInviteNote(
   workspaceId: number,
   who: { name: string; title?: string | null; company?: string | null; ref?: RecipientRef },
 ): Promise<string> {
-  const firstName = who.name.split(/\s+/)[0] || who.name;
+  const firstName = printableName(who.name).split(/\s+/)[0] || "there";
   const ctx = [who.title ? `a ${who.title}` : null, who.company ? `at ${who.company}` : null].filter(Boolean).join(" ");
   const prompt = `Write a LinkedIn connection-request note to ${firstName}${ctx ? ` (${ctx})` : ""}.
 Rules: under 180 characters, warm and specific, no pitch, no "I hope this finds you well", no emojis/links, and NEVER an em dash. Return ONLY the note text.`;
@@ -639,7 +640,7 @@ export async function runSocialAutopilotInvitesForWorkspace(
 
   if (mode === "approval" || ready.size > 0) {
     for await (const lead of leadsToInvite(workspaceId, mode)) {
-      const name = `${lead.firstName ?? ""} ${lead.lastName ?? ""}`.trim() || "there";
+      const name = printableName(lead.firstName, lead.lastName) || "there";
       const owned = lead.ownerUserId != null ? acctByUser.get(lead.ownerUserId) : undefined;
       const account = owned ?? fallback.id;
       if (mode === "auto" && (!ready.has(account) || (failedLeadUntil.get(lead.id) ?? 0) > Date.now())) continue;

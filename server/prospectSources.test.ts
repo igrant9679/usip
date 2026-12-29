@@ -26,6 +26,7 @@ import { backoffMs, classifyHttpFailure, isRetryable, setVendorCallLogger, vendo
 import { criteriaFromTargeting, recordToQueueRow } from "./services/prospectSources/bridge";
 import { Deduper, dedupeKeysFor } from "./services/prospectSources/dedupe";
 import type { ProspectRecord, ProspectSource, SourceCredentials } from "./services/prospectSources/types";
+import { titleWordings } from "@shared/jobTitles";
 
 const ROOT = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -229,6 +230,8 @@ describe("WarmySender adapter", () => {
     "Director of Information Technology", "IT Director", "Chief Information Officer", "Public Information Officer", "Communications Director",
     "Communications Manager", "Digital Communications Specialist", "Web Content Manager", "ADA Coordinator", "ADA Title II Coordinator",
     "Risk Manager", "County Attorney", "Purchasing Director", "Procurement Manager", "Purchasing Agent", "Finance Director", "Budget Director"];
+  /** What is walked: those, then the same roles in the other word orders (2026-12-29). */
+  const WALKED = titleWordings(COUNTY_TITLES);
   const COUNTY = criteriaFromTargeting({
     titles: COUNTY_TITLES,
     industries: ["Government Administration", "Executive Offices", "Legislative Offices"],
@@ -292,11 +295,13 @@ describe("WarmySender adapter", () => {
     const first = planSearchLeadsCalls(COUNTY, LIVE_SCHEMA, 50, null);
     expect(first.calls.map((c) => c.args.jobTitle)).toEqual(COUNTY_TITLES.slice(0, MAX_TITLE_SEARCHES));
     expect(first.calls.every((c) => c.args.state === "Virginia, Maryland, North Carolina" && c.args.limit === 9 && c.limit === 9 && !("page" in c.args))).toBe(true);
-    expect(first.titleWalk).toEqual({ titles: COUNTY_TITLES, page: 1, offset: 0 });
+    expect(first.titleWalk).toEqual({ titles: WALKED, page: 1, offset: 0 });
+    expect(WALKED.slice(0, 22)).toEqual(COUNTY_TITLES);
+    expect(WALKED.length).toBeGreaterThan(22);
     // A title list that ORs (an array parameter) stays one call.
     const asArray = planSearchLeadsCalls(COUNTY, { properties: { jobTitle: { type: "array" } } }, 50, null);
     expect(asArray.calls).toHaveLength(1);
-    expect(asArray.calls[0].args.jobTitle).toEqual(COUNTY_TITLES);
+    expect(asArray.calls[0].args.jobTitle).toEqual(WALKED);
     expect(asArray.titleWalk).toBeNull();
     // A cursor for other titles starts over; one past the end wraps.
     expect(parseTitleCursor("1:6:zzz", COUNTY_TITLES)).toEqual({ page: 1, offset: 0 });
@@ -337,20 +342,21 @@ describe("WarmySender adapter", () => {
     expect(p1.records.map((r) => r.jobTitle)).toEqual(["County Administrator", "Deputy County Administrator", "County Manager",
       "Assistant County Manager", "Chief Administrative Officer", "Director of Information Technology"]);
     expect(p1.records.every((r) => r.email === null && r.emailIsMasked)).toBe(true);
-    expect(p1.note).toBe("titles 1–6 of 22, one per search");
-    expect(parseTitleCursor(p1.nextCursor, COUNTY_TITLES)).toEqual({ page: 1, offset: 6 });
+    expect(p1.note).toBe(`titles 1–6 of ${WALKED.length}, one per search`);
+    expect(parseTitleCursor(p1.nextCursor, WALKED)).toEqual({ page: 1, offset: 6 });
 
     // The last window: nobody left on a full page, so the walk wraps to the start.
     sent.length = 0;
-    const p4 = await src.search(COUNTY, c, 50, { cursor: p1.nextCursor!.replace(/^1:6:/, "1:18:") });
+    const last = `1:${WALKED.length - 4}:`;
+    const p4 = await src.search(COUNTY, c, 50, { cursor: p1.nextCursor!.replace(/^1:6:/, last) });
     if (!p4.ok) throw new Error(p4.message);
-    expect(sent.map((a) => a.jobTitle)).toEqual(COUNTY_TITLES.slice(18));
+    expect(sent.map((a) => a.jobTitle)).toEqual(WALKED.slice(-4));
     expect(p4.nextCursor).toBeNull();
     // A full page on some title: the next pass is page 2.
     rowsFor = (a) => Array.from({ length: Number(a.limit) }, (_, i) => ({ id: `${a.jobTitle}-${a.page ?? 1}-${i}`, firstName: "A", lastName: `B${i}`, email: "x***@y.gov" }));
-    const p5 = await src.search(COUNTY, c, 50, { cursor: p1.nextCursor!.replace(/^1:6:/, "1:18:") });
+    const p5 = await src.search(COUNTY, c, 50, { cursor: p1.nextCursor!.replace(/^1:6:/, last) });
     if (!p5.ok) throw new Error(p5.message);
-    expect(parseTitleCursor(p5.nextCursor, COUNTY_TITLES)).toEqual({ page: 2, offset: 0 });
+    expect(parseTitleCursor(p5.nextCursor, WALKED)).toEqual({ page: 2, offset: 0 });
     sent.length = 0;
     await src.search(COUNTY, c, 50, { cursor: p5.nextCursor });
     expect(sent.every((a) => a.page === 2)).toBe(true);
@@ -386,7 +392,7 @@ describe("WarmySender adapter", () => {
     const partial = await src.search(COUNTY, c, 50, { cursor: null });
     if (!partial.ok) throw new Error(partial.message);
     expect(partial.records.map((r) => r.jobTitle)).toEqual(COUNTY_TITLES.slice(0, 2));
-    expect(parseTitleCursor(partial.nextCursor, COUNTY_TITLES)).toEqual({ page: 1, offset: 2 });
+    expect(parseTitleCursor(partial.nextCursor, WALKED)).toEqual({ page: 1, offset: 2 });
   });
 
   it("a tool result's JSON is found past a prose block; its shape is told without values", () => {

@@ -48,6 +48,12 @@ describe("discoverViaInternalCrm filters before the limit, not after", () => {
     expect(fn).toContain("isNull(contacts.email)");
   });
 
+  it("both pages ask for the title in either word order, and read it again (2026-12-29)", () => {
+    expect(fn).toContain("const title = crmTitleMatch(wanted);");
+    for (const t of ["title.where(contacts.title),", "title.where(leads.title),", "!title.fits(c.title)", "!title.fits(l.title)"]) expect(fn, t).toContain(t);
+    expect(fn).not.toMatch(/like\((?:contacts|leads)\.title/);
+  });
+
   it("both pages are ordered", () => {
     expect(fn).toContain("orderBy(desc(contacts.id))");
     expect(fn).toContain("orderBy(desc(leads.id))");

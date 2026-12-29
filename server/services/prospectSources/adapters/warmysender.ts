@@ -44,6 +44,7 @@ import { vendorFetch, classifyHttpFailure } from "../vendorHttp";
 import { normalizeDomain } from "../../scraper/domain";
 import { stripNameCredentials } from "../../enrichment/personName";
 import { canonicalText } from "@shared/canonicalText";
+import { titleWordings } from "@shared/jobTitles";
 
 /** JSON key comparison: one canonical rule (@shared/canonicalText), spaces dropped so first_name ≡ firstName. */
 function keyNorm(s: string): string {
@@ -699,13 +700,15 @@ export interface SearchLeadsPlan {
  * filter takes one (see joinsAsOr) become one call per title, at most
  * MAX_TITLE_SEARCHES, sharing the page size; the cursor walks on through
  * the rest of the titles, then the next page of each. Otherwise one call.
+ * Each title goes in every word order, those as typed first (previews are free).
  */
 export function planSearchLeadsCalls(
-  criteria: SearchCriteria,
+  asked: SearchCriteria,
   schema: unknown,
   limit: number,
   cursor: string | null,
 ): SearchLeadsPlan {
+  const criteria = { ...asked, jobTitles: titleWordings(asked.jobTitles) };
   const titleParam = schema ? paramNameFor(schema, "jobTitle") : "job_title";
   const titlesTakeList = !!titleParam && (propType(schema, titleParam) === "array" || joinsAsOr(schema, titleParam, "jobTitle"));
   const limName = (schema ? paramNameFor(schema, "limit") : null) ?? "limit";

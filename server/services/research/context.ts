@@ -27,6 +27,7 @@ import { areCampaigns, personas, researchMarkets, researchSectors } from "../../
 import { getDb } from "../../db";
 import { cleanPersonaResearch, cleanSectorContent, personaResearchCompleteness, type SectorContent } from "@shared/researchShape";
 import { icpLabels } from "@shared/icpShape";
+import { titleMatchLength } from "@shared/jobTitles";
 import { pausedDownstreamFilter } from "./downstreamAccounts";
 
 /** What the writer produces, which decides how much research it gets. */
@@ -143,48 +144,6 @@ async function snapshot(workspaceId: number): Promise<Snapshot | null> {
 }
 
 /* ── Matching ───────────────────────────────────────────────────────────── */
-
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9& ]+/g, " ").replace(/\s+/g, " ").trim();
-
-const ROLE = "(?:vice president|director|manager|officer|head|lead|coordinator|administrator|supervisor|superintendent|specialist)";
-/** "Assistant County Manager", "Chief Administrative Officer": rank or place before the role, not what it is over. */
-const RANK = /^(?:chief .+|(?:(?:county|city|town|state|district|regional|area|general|executive|managing|assistant|associate|deputy|senior|vice|chief|interim|acting|program|project|office) ?)+)$/;
-
-/**
- * The same roles in the other word order: a "Communications Director" is also
- * a "Director of Communications" or "Director, Communications" (owner,
- * 2026-12-27). For matching only. Read on the owner's 2,123 titles with one of
- * these words: "Manager, X" is left out, where all it found was "Project
- * Manager - Communications".
- */
-export function titleWordings(titles: readonly string[]): string[] {
-  const out = new Set<string>();
-  for (const raw of titles) {
-    const t = norm(raw);
-    if (!t) continue;
-    out.add(raw);
-    const over = new RegExp(`^(.+) (${ROLE})$`).exec(t);
-    if (over && !RANK.test(over[1]!)) {
-      out.add(`${over[2]} of ${over[1]}`);
-      if (/^(?:vice president|director|head)$/.test(over[2]!)) out.add(`${over[2]} ${over[1]}`);
-    }
-    const of = new RegExp(`^(${ROLE}) of (.+)$`).exec(t);
-    if (of) { out.add(`${of[2]} ${of[1]}`); if (/^(?:vice president|director|head)$/.test(of[1]!)) out.add(`${of[1]} ${of[2]}`); }
-  }
-  return Array.from(out);
-}
-
-/** The length of the longest of `titles` found in `title` (word-bounded), or 0. */
-export function titleMatchLength(title: string, titles: string[]): number {
-  const t = ` ${norm(title)} `;
-  let best = 0;
-  for (const raw of titles) {
-    const x = norm(raw);
-    if (x.length < 3) continue;
-    if (t.includes(` ${x} `) && x.length > best) best = x.length;
-  }
-  return best;
-}
 
 // One rule with the Personas page's completeness badge (audit U18).
 const hasResearch = (p: PersonaRow) => personaResearchCompleteness(p).filled > 0;

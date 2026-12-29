@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "titles-either-way", at: "2026-12-29T15:19:00Z",
+    title: "A job title counts whichever way round it's written",
+    body: "Source search and campaigns now read Finance Director, Director of Finance and Director, Finance as the same job, and VP as Vice President. Campaigns used to score the other wording lower, which screened good matches out. And when Velocity has no last name for somebody, your emails, invites and LinkedIn messages leave it out instead of printing (unknown).",
+    href: "/v2/people?tab=net-new",
+  },
+  {
     id: "in-the-news-only-the-county", at: "2026-12-29T14:02:00Z",
     title: "County searches skip lookalikes; credentials aren't names",
     body: "Find people on In the news no longer spends searches on churches, foundations, nonprofits, chambers of commerce and universities that have the county's name in theirs. And when a source sends a credential such as PMP as somebody's last name, Velocity uses the name in their email address if it's spelled out there. If not, it leaves the last name blank and says so on their page.",

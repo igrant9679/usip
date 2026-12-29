@@ -33,6 +33,7 @@ import { linkedKey } from "./keyShares";
 import { activeOwnerOrNull, workspaceNotifyUserId } from "../_core/activeMembers";
 import { timezoneForRegion } from "@shared/callingHours";
 import { formatPhone } from "@shared/phoneFormat";
+import { printableName } from "@shared/fieldHygiene";
 import { buildBrandContext } from "./brandContext";
 import { researchContextFor } from "./research/context";
 import { refFromRelated, researchUseFor } from "./research/recipient";
@@ -466,6 +467,9 @@ export async function loadCallContext(callRowId: number): Promise<CallContext | 
       if (l) person = { name: `${(l as any).firstName ?? ""} ${(l as any).lastName ?? ""}`.trim() || null, title: (l as any).title ?? null, company: (l as any).company ?? null, email: l.email, tz: null };
     }
   }
+
+  // The agent says this name out loud, so never "(unknown)".
+  person.name = printableName(person.name) || null;
 
   // The brand block carries the knowledge base's overview; the search tool
   // reaches the rest. History: what the team already knows about them.

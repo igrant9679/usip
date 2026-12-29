@@ -21,6 +21,7 @@ import { and, desc, eq, gte, inArray, isNotNull, lte } from "drizzle-orm";
 import { emailDrafts, emailLog, followUpDrafts, meetings, notifications, proposals, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
+import { printableName } from "@shared/fieldHygiene";
 import { heldMeetingStatuses } from "@shared/meetingStatus";
 import { contentText, invokeLLM } from "../_core/llm";
 import { insertIdOf } from "../_core/insertId";
@@ -59,7 +60,7 @@ export async function followUpCandidates(db: Db, workspaceId: number, now = Date
     .orderBy(desc(meetings.scheduledAt)).limit(cap);
   for (const m of meets) {
     out.push({
-      kind: "meeting", key: `meeting:${m.id}`, toEmail: String(m.contactEmail).toLowerCase(), toName: m.contactName ?? null,
+      kind: "meeting", key: `meeting:${m.id}`, toEmail: String(m.contactEmail).toLowerCase(), toName: printableName(m.contactName) || null,
       toContactId: m.relatedType === "contact" ? m.relatedId : null, ownerUserId: m.ownerUserId ?? null,
       label: `Meeting follow-up: ${m.title}`,
       facts: `<meeting title="${q(m.title)}" when="${m.scheduledAt ? new Date(m.scheduledAt).toISOString() : ""}" />`,

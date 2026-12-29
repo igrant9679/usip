@@ -79,7 +79,7 @@ import { NEWS_ROWS_PER_COMPANY, NEWS_UNITS_PER_PERSON, checkedFinds, newsHookFor
 import { isCountysOwnAddress, namesSeveral, onlyStates, orgName, sharesItsName, stateAfterName, stateMatch, stateOfAddress, usState } from "./services/company/sharedNames";
 import { DO_NOT_CONTACT_FLAG } from "./services/doNotContactCompanies";
 import { getSource } from "./services/prospectSources/registry";
-import { titleMatchLength, titleWordings } from "./services/research/context";
+import { titleMatchLength, titleWordings } from "@shared/jobTitles";
 
 const WS = 2, OTHER = 5, ME = 1, VIEWER = 4;
 const DAY = 86_400_000;
@@ -942,7 +942,7 @@ describe("Find people", () => {
     const elm = await asked("Elm County, VA");
     expect(elm.companyNames).toEqual(["Elm County", "County of Elm"]);
     expect(elm.stateProvinces).toEqual(["Virginia"]);
-    expect(elm.jobTitles).toEqual(expect.arrayContaining(["Finance Director", "director of finance", "County Manager", many[23]]));
+    expect(elm.jobTitles).toEqual(expect.arrayContaining(["Finance Director", "Director of Finance", "County Manager", many[23]]));
     expect(elm.excludeCompanyNames).toEqual(expect.arrayContaining(["School", "Schools", "Sheriff", "Library", "University", "Church", "Foundation", "Nonprofit", "Community", "Chamber", "Society", "Association", "Leadership", "Arc"]));
     // Never a word the county itself goes by, nor "Chambers", which is one.
     for (const own of ["Council", "Commission", "Commissioners", "Government", "Administration", "Board", "Chambers"]) expect(elm.excludeCompanyNames, own).not.toContain(own);
@@ -958,7 +958,14 @@ describe("Find people", () => {
     const birch = await asked("Birch Credit Union", null);
     expect(birch.companyNames).toEqual(["Birch Credit Union"]);
     expect(birch.excludeCompanyNames).toBeUndefined();
-    expect(birch.jobTitles).toContain("director of finance");
+    expect(birch.jobTitles).toContain("Director of Finance");
+  });
+
+  it("somebody found with the title the other way round is one of the audience's", async () => {
+    rows("research_sectors").find((s) => s.id === 11).targeting.titles = ["Finance Director"];
+    const f = find("Birch Credit Union");
+    h.view = finished([row({ jobTitle: "Director of Finance" })]);
+    expect(await look(f.id)).toMatchObject({ saved: 1 });
   });
 
   it("someone its own search brought in is there, though their record names no state", async () => {

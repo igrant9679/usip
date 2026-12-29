@@ -105,6 +105,7 @@ function secondsToUtcMidnight(now: Date): number {
 
 export function buildAdvancedSearchBody(criteria: SearchCriteria, page: number): Json {
   const f: Json = {};
+  // As typed: "smart" matches related titles by meaning, whatever the word order.
   if (criteria.jobTitles.length) { f.job_title = criteria.jobTitles; f.job_title_match_mode = "smart"; }
   if (criteria.seniorities.length) f.member_management_level = criteria.seniorities;
   if (criteria.departments.length) f.experimental_member_department = criteria.departments;

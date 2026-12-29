@@ -54,6 +54,7 @@ import { appBaseUrl as publicAppOrigin } from "../appUrl";
 import { getSequenceAbVariantStats } from "../services/performanceMetrics";
 import { escapeHtml as sharedEscapeHtml } from "@shared/escapeHtml";
 import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
+import { printableName } from "@shared/fieldHygiene";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "../services/humanCopy";
 import { renderMergeFields, renderSequenceOptOut, resolveBookingUrl, scrubForSend } from "../mergeVars";
 import { assertOutboundNotPaused } from "../services/outboundPause";
@@ -2013,9 +2014,9 @@ async function sendClaimedDraft(
   // provision, "" when deactivated — the scrub drops empty-link carriers).
   const bookingLink = await resolveBookingUrl(workspaceId, userId);
   const mergeVars: Record<string, string> = {
-    firstName: firstName ?? "",
-    lastName: lastName ?? "",
-    fullName: [firstName, lastName].filter(Boolean).join(" "),
+    firstName: printableName(firstName),
+    lastName: printableName(lastName),
+    fullName: printableName(firstName, lastName),
     email: toEmail,
     title: title ?? "",
     company: company ?? "",
@@ -2608,13 +2609,13 @@ export const emailDraftsRouter = router({
       if (input.toContactId) {
         const [c] = await db.select().from(contacts).where(and(eq(contacts.id, input.toContactId), eq(contacts.workspaceId, ctx.workspace.id)));
         if (c) {
-          contextLine = `Recipient: ${c.firstName} ${c.lastName}, ${c.title ?? "?"}`;
+          contextLine = `Recipient: ${printableName(c.firstName, c.lastName)}, ${c.title ?? "?"}`;
           toEmail = c.email ?? null;
         }
       } else if (input.toLeadId) {
         const [l] = await db.select().from(leads).where(and(eq(leads.id, input.toLeadId), eq(leads.workspaceId, ctx.workspace.id)));
         if (l) {
-          contextLine = `Recipient: ${l.firstName} ${l.lastName}, ${l.title ?? "?"} at ${l.company ?? "?"}`;
+          contextLine = `Recipient: ${printableName(l.firstName, l.lastName)}, ${l.title ?? "?"} at ${l.company ?? "?"}`;
           toEmail = l.email ?? null;
         }
       }

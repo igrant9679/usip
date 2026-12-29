@@ -49,7 +49,7 @@ import { activeMemberIds } from "../_core/activeMembers";
 import { DECLINED_BY_PROSPECT, DISMISSED_PROPOSAL, liveMeetingStatuses, remindableMeetingStatuses } from "@shared/meetingStatus";
 import type { InviteOverride } from "@shared/meetingInviteRefusal";
 import { publicHolidayAt } from "@shared/publicHolidays";
-import { usableEmailOrNull } from "@shared/fieldHygiene";
+import { printableName, usableEmailOrNull } from "@shared/fieldHygiene";
 import { closedToAutopilot, declinedMeetings, proposalStanding } from "./meetingStanding";
 import { recordAudit } from "../audit";
 import { newestEmailVerdicts } from "./personStanding";
@@ -235,7 +235,7 @@ export async function createMeetingProposal(workspaceId: number, target: Meeting
       ownerUserId,
       relatedType: target.relatedType ?? null,
       relatedId: target.relatedId ?? null,
-      contactName: target.name || "there",
+      contactName: printableName(target.name) || "there",
       contactEmail: target.email ?? null,
       company: target.company ?? null,
       title: draft.title,
@@ -358,7 +358,7 @@ async function ownerCommitments(
 async function draftProposalContent(workspaceId: number, target: MeetingTarget, opts: { excludeMeetingId?: number } = {}) {
   const db = await getDb();
   const { slots, durationMin, timezone: workspaceTz } = await openSlotsForOwner(workspaceId, target.ownerUserId ?? null, 3, opts);
-  const name = target.name || "there";
+  const name = printableName(target.name) || "there";
   return draftProposalText(db, workspaceId, target, slots, durationMin, workspaceTz, name);
 }
 
@@ -434,7 +434,7 @@ async function draftProposalText(
   workspaceTz: string,
   name: string,
 ) {
-  const firstName = target.firstName || name.split(" ")[0] || "there";
+  const firstName = printableName(target.firstName) || name.split(" ")[0] || "there";
 
   // Who the SENDER is. Without this the model had no identity to represent,
   // and the prompt's example title literally said "Velocity <> Acme" — so
@@ -854,7 +854,7 @@ export async function sendMeetingInvite(
   if (acc) {
     try {
       const adapter = createCalendarAdapter(acc);
-      const attendees = m.contactEmail ? [{ email: m.contactEmail, name: m.contactName ?? undefined }] : undefined;
+      const attendees = m.contactEmail ? [{ email: m.contactEmail, name: printableName(m.contactName) || undefined }] : undefined;
       // The join link (owner ask 2026-09-24): an alternate link set on the
       // proposal is used as-is and written into the invite text; otherwise
       // the calendar generates a Microsoft Teams meeting, whose join details
@@ -1373,7 +1373,7 @@ export async function previewMeetingCandidates(
     if (busy.has(p.id) || busyEmails.has(emailOf(p)) || (await mayNotMeet(workspaceId, p))) continue;
     busy.add(p.id);
     busyEmails.add(emailOf(p));
-    out.push({ id: p.id, name: [p.firstName, p.lastName].filter(Boolean).join(" ") || p.email, email: p.email, company: p.company ?? null });
+    out.push({ id: p.id, name: printableName(p.firstName, p.lastName) || p.email, email: p.email, company: p.company ?? null });
   }
   return out;
 }

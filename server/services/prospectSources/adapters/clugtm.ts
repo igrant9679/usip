@@ -39,6 +39,7 @@ import { and, eq, isNull, or } from "drizzle-orm";
 import type { SearchCriteria, SourceCapabilities } from "@shared/prospectSources";
 import { allowancePeriod } from "@shared/prospectAllowance";
 import { usableEmailOrNull } from "@shared/fieldHygiene";
+import { titleSpellings } from "@shared/jobTitles";
 import type { BudgetPeriod, ProspectRecord, ProspectSource, SourceCredentials, VendorFailure } from "../types";
 import { vendorFetch, type VendorFetchOk } from "../vendorHttp";
 import { recordSpend as recordLedgerSpend } from "../ledger";
@@ -99,15 +100,17 @@ export function headcountBuckets(range: SearchCriteria["headcountRange"]): strin
 
 const titleCase = (s: string) => s.toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase());
 
-/** Titles match exactly and case-sensitively: send each as typed and in Title Case. */
+/**
+ * Titles match exactly and case-sensitively: send each as typed and in Title
+ * Case, then the same roles in the other word orders ("Director of Finance",
+ * "Director, Finance" for "Finance Director"), in the capitals they were typed in.
+ */
 export function titleVariants(titles: string[]): string[] {
-  const out: string[] = [];
-  for (const t of titles) {
-    const v = t.trim();
-    if (!v) continue;
-    for (const x of [v, titleCase(v)]) if (!out.includes(x)) out.push(x);
-  }
-  return out;
+  const typed = titles.map((t) => t.trim()).filter(Boolean);
+  return Array.from(new Set([
+    ...typed.flatMap((t) => [t, titleCase(t)]),
+    ...titleSpellings(typed).filter((t) => !typed.includes(t)).map((t) => t.replace(/\b[a-z]/g, (m) => m.toUpperCase()).replace(/\b(?:Of|And|For|The)\b/g, (m) => m.toLowerCase())),
+  ]));
 }
 
 export function buildFindBody(criteria: SearchCriteria, limit: number, cursor: string | null): Json {

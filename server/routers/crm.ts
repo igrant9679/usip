@@ -77,6 +77,7 @@ import { appBaseUrl as publicAppOrigin } from "../appUrl";
 import { centsToDecimal, computeQuoteTotals, toCents } from "@shared/quoteTotals";
 import { escapeHtml as sharedEscapeHtml } from "@shared/escapeHtml";
 import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
+import { printableName } from "@shared/fieldHygiene";
 import { renderMergeFields, resolveBookingUrl, scrubForSend } from "../mergeVars";
 import { businessDomainFromEmail, normalizedAccountFields } from "../services/company/normalize";
 import { accountMatchesForLead, findContactByEmail } from "../services/crmMatching";
@@ -934,9 +935,9 @@ export const contactsRouter = router({
         // BEFORE the HTML wrap, otherwise escapeHtml would corrupt the
         // token delimiters and the regex would no longer match.
         const mergeVars: Record<string, string> = {
-          firstName: contact.firstName ?? "",
-          lastName: contact.lastName ?? "",
-          fullName: [contact.firstName, contact.lastName].filter(Boolean).join(" "),
+          firstName: printableName(contact.firstName),
+          lastName: printableName(contact.lastName),
+          fullName: printableName(contact.firstName, contact.lastName),
           email: contact.email ?? "",
           title: contact.title ?? "",
           company: contact.accountName ?? "",
@@ -1803,9 +1804,9 @@ export const leadsRouter = router({
 
       // Merge fields (leads carry their own company string — no join).
       const mergeVars: Record<string, string> = {
-        firstName: lead.firstName ?? "",
-        lastName: lead.lastName ?? "",
-        fullName: [lead.firstName, lead.lastName].filter(Boolean).join(" "),
+        firstName: printableName(lead.firstName),
+        lastName: printableName(lead.lastName),
+        fullName: printableName(lead.firstName, lead.lastName),
         email: lead.email ?? "",
         title: lead.title ?? "",
         company: lead.company ?? "",
