@@ -115,6 +115,35 @@ describe("which research applies", () => {
     expect(await ctx("Chief Widget Officer", "Computer Software")).toMatchObject({ sectorId: 12, matchedBy: "title" });
   });
 
+  it("an unknown industry is judged by the ones the campaign looks for", async () => {
+    // 2026-12-29: an accessibility campaign for banks wrote to lenders' IT directors about "your residents".
+    seed(h.db);
+    const target = (id: number, targetIndustries?: unknown) => h.db.rowsOf("are_campaigns").push({ id, workspaceId: 2, name: `C${id}`, researchSectorId: null, personaId: null, icpOverrides: targetIndustries ? { targetIndustries } : null });
+    target(20, ["Banking", "Higher Education"]);
+    target(21, ["Banking", "Government Administration"]);
+    target(22);
+    const ctx = (campaignId: number, prospectTitle: string, industry?: string) => researchContextFor(2, { surface: "outreach", campaignId, prospectTitle, industry });
+    for (const title of ["County Administrator", "ADA Coordinator"]) {
+      expect(await ctx(20, title)).toMatchObject({ sectorId: null, personaId: null, block: "" });
+      expect(await ctx(21, title)).toMatchObject({ sectorId: 10 });
+      expect(await ctx(22, title)).toMatchObject({ sectorId: 10 }); // nothing known, nothing ruled out
+    }
+    // What is known about the person comes first, either way.
+    expect(await ctx(20, "County Administrator", "Government Administration")).toMatchObject({ sectorId: 10, matchedBy: "title" });
+    expect(await ctx(21, "County Administrator", "Computer Software")).toMatchObject({ sectorId: null, block: "" });
+    // Another workspace's campaign says nothing about this one's people.
+    h.db.rowsOf("are_campaigns").push({ id: 23, workspaceId: 4, name: "Theirs", researchSectorId: null, personaId: null, icpOverrides: { targetIndustries: ["Banking"] } });
+    expect(await ctx(23, "County Administrator")).toMatchObject({ sectorId: 10 });
+  });
+
+  it("a title does not bring in a persona whose sector is still a draft", async () => {
+    seed(h.db);
+    h.db.rowsOf("personas").push({ id: 110, workspaceId: 2, name: "City clerk", sectorId: 11, targetTitles: ["City Clerk"], cares: "Records", pains: ["Backlog"], objections: [], angle: "Start small" });
+    expect(await researchContextFor(2, { surface: "outreach", prospectTitle: "City Clerk" })).toMatchObject({ sectorId: null, personaId: null, block: "" });
+    // Chosen on purpose, it is used.
+    expect(await researchContextFor(2, { surface: "outreach", personaId: 110 })).toMatchObject({ personaId: 110, matchedBy: "persona" });
+  });
+
   it("never a draft sector, never a persona without research, never another workspace's research", async () => {
     seed(h.db);
     expect((await researchContextFor(2, { surface: "outreach", prospectTitle: "City Manager" })).block).toBe("");

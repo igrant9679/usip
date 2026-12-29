@@ -66,7 +66,10 @@ export const PLAN_HONESTY_RULES =
   `## Proof\n` +
   `- Use the social_proof archetype only when the facts you were given name a real client, project or result of the sender's, and write that fact into the skeleton. Use resource only when they name something the sender really has to send, and name it. Otherwise choose opener, value, check_in or break_up.\n` +
   `- Never ask for a client, similar company, case study, metric, result, number, guide, checklist, template or report that is not in those facts, and never leave a placeholder for one: the writer would have to make it up.\n` +
-  `- A step with no proof behind it can explain why the subject matters to this kind of organization, say exactly what the sender checks or does and what the reader is handed, answer a common worry, or ask one good question. It never promises a result (more sales, lower costs, less risk). Give each step a different job.`;
+  `- A step with no proof behind it can explain why the subject matters to this kind of organization, say exactly what the sender checks or does and what the reader is handed, answer a common worry, or ask one good question. It never promises a result (more sales, lower costs, less risk). Give each step a different job.\n` +
+  `- Never build a step on what clients ask, raise or worry about, or on an earlier conversation: there may have been neither. A later step can mention "my last note". They have not answered, so no step thanks them for their time, thought or openness, and only the final step says it is the last.\n` +
+  `- Never describe the sender as having helped, moved or served other organizations unless those facts say so, and never say what the sender usually finds, or what most organizations do, miss or find out too late.\n` +
+  `- No step asks for contact details, a website or a signature: those are added for the sender.`;
 
 /**
  * Stamped on the campaign's saved plan. A plan written for another purpose,
@@ -74,7 +77,7 @@ export const PLAN_HONESTY_RULES =
  * being reused, whichever screen or job changed the description.
  * Raise the version when the plan's own instructions change.
  */
-const PLAN_VERSION = 1;
+const PLAN_VERSION = 2;
 export function campaignPlanKey(c: BriefSource): string {
   return createHash("sha256").update(JSON.stringify([PLAN_VERSION, topicName(c.name), campaignPurpose(c)])).digest("hex").slice(0, 16);
 }

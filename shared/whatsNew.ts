@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "campaign-emails-second-pass", at: "2026-12-29T20:40:00Z",
+    title: "Campaign emails: fewer guesses, easier to read",
+    body: "Campaign emails no longer promise results, mention a talk you never had, or state our guesses about a company as fact. Market research written for one industry stays out of campaigns aimed at another. Long emails now come in short paragraphs. The AI adds no sign-off of its own, so write your signature under Settings, Email Prompt Editor in each campaign.",
+    href: "/are/campaigns",
+  },
+  {
     id: "campaign-emails-on-subject", at: "2026-12-29T19:55:00Z",
     title: "Campaign emails stay on the subject, with nothing made up",
     body: "The AI now writes every campaign email about what that campaign offers, which you can edit under Settings, Email Prompt Editor. It's told never to invent clients, results or guides, and each email is checked: one that claims something you haven't written down is rewritten, or held for you to look at. Emails already waiting to go don't change.",
