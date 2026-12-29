@@ -19,6 +19,7 @@ const ctx = (over: Partial<CallContext> = {}): CallContext => ({
   agentName: "Ava",
   voice: "eve",
   model: "grok-voice-think-fast-2.0",
+  languageHint: null,
   apiKey: "k",
   instructions: "INSTR",
   tools: [{ type: "function", name: "end_call" }],
@@ -97,6 +98,15 @@ describe("session setup and audio", () => {
         reasoning: { effort: "none" },
         tools: [{ type: "function", name: "end_call" }],
       },
+    });
+  });
+
+  it("sends the agent's language hint beside the audio format (2026-12-29: it was saved and never sent)", () => {
+    const h = harness(ctx({ languageHint: "es-MX" }));
+    h.s.onXaiOpen();
+    expect(h.xaiOut[0].session.audio).toEqual({
+      input: { format: { type: "audio/pcmu" }, transcription: { language_hint: "es-MX" } },
+      output: { format: { type: "audio/pcmu" } },
     });
   });
 
