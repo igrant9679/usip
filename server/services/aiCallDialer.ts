@@ -30,6 +30,7 @@ import { isWithinCallingHours } from "@shared/callingHours";
 import { admitInboundCall } from "./voiceGuards";
 import { agentNumbers, clampVoiceLimits, DEFAULT_VOICE_LIMITS, MAX_CALLS_PER_NUMBER_PER_DAY, pickFromNumber } from "@shared/voiceCapacity";
 import { PlivoError, placeCall, plivoCreds, plivoUrls } from "./plivo";
+import { TRANSFER_LIMIT_SEC } from "./callTransfer";
 import { affectedRowsOf } from "../_core/claim";
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 
@@ -39,6 +40,10 @@ export const MAX_DIALS_PER_MINUTE_PER_WORKSPACE = DEFAULT_VOICE_LIMITS.dialsPerM
 export { MAX_CALLS_PER_NUMBER_PER_DAY };
 /** Plivo hangs up at this point (seconds from answer), whatever happens to Velocity. */
 export const OUTBOUND_TIME_LIMIT_SEC = 20 * 60;
+/** The same, with room for a person to take the call over when the agent can put it through. */
+export function outboundTimeLimit(agent: { transferNumber?: string | null }): number {
+  return OUTBOUND_TIME_LIMIT_SEC + (agent.transferNumber ? TRANSFER_LIMIT_SEC : 0);
+}
 
 export const WAIT = {
   paused: "Waiting: AI calls are paused for this workspace (Settings → Voice agents).",
@@ -181,7 +186,7 @@ export async function dialWorkspace(db: Db, ws: number, nowMs: number): Promise<
         to: r.toNumber,
         answerUrl: urls.answer,
         hangupUrl: urls.hangup,
-        timeLimit: OUTBOUND_TIME_LIMIT_SEC,
+        timeLimit: outboundTimeLimit(agent),
         callerName: wsRow?.name ?? undefined,
       });
       dialed++;

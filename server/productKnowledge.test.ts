@@ -126,7 +126,13 @@ describe("assistant product knowledge digest", () => {
     // map without it sends people to build a sequence by hand. One bracket of
     // about 125 characters says what the page starts and that none of it sends;
     // the full article is "Playbooks: ready-made starting points".
-    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(16050);
+    //
+    // 2026-12-29: 16050 → 16250. Voice agents now sort incoming calls, take
+    // messages, put callers through to a person and summarise every call
+    // (owner ask 2026-12-29). Asked "can a caller reach a human?", the old
+    // paragraph had no answer. Two sentences of about 205 characters; the
+    // full article is "AI voice agents (Grok)".
+    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(16250);
   });
 
   it("says where Settings is, and names every section the hub has", () => {

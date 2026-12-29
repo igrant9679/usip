@@ -5890,6 +5890,41 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE TABLE IF NOT EXISTS `workspace_shared_allowance` (`workspaceId` int NOT NULL PRIMARY KEY, `sharesWith` int NOT NULL, `closedWith` int NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY `ix_shared_allowance_with` (`sharesWith`))",
     ],
   },
+  // Owner ask 2026-12-29: understand each AI call. The whole transcript, and
+  // what the call was about. No backfill: older calls keep their digest.
+  {
+    name: "0471_call_insights.sql",
+    statements: [
+      "ALTER TABLE `voice_calls` ADD COLUMN `transcript` longtext NULL",
+      "ALTER TABLE `voice_calls` ADD COLUMN `insights` json NULL",
+      "ALTER TABLE `voice_calls` ADD COLUMN `insightsState` varchar(16) NULL",
+      "ALTER TABLE `voice_calls` ADD COLUMN `insightsTries` int NOT NULL DEFAULT 0",
+      "ALTER TABLE `voice_calls` ADD COLUMN `insightsAt` timestamp NULL",
+    ],
+  },
+  // Same ask, step 2: the message a caller leaves with the agent.
+  {
+    name: "0472_call_message.sql",
+    statements: [
+      "ALTER TABLE `voice_calls` ADD COLUMN `message` json NULL",
+      "ALTER TABLE `voice_calls` ADD COLUMN `messageFiledAt` timestamp NULL",
+    ],
+  },
+  // Same ask, step 3: put a caller through to a person. No number is set on
+  // any agent, so nothing changes until an admin enters one.
+  {
+    name: "0473_call_transfer.sql",
+    statements: [
+      "ALTER TABLE `voice_agents` ADD COLUMN `transferNumber` varchar(32) NULL",
+      "ALTER TABLE `voice_agents` ADD COLUMN `transferAnyTime` tinyint(1) NOT NULL DEFAULT 0",
+      "ALTER TABLE `voice_calls` ADD COLUMN `transferStatus` varchar(16) NULL",
+      "ALTER TABLE `voice_calls` ADD COLUMN `transferTo` varchar(32) NULL",
+      "ALTER TABLE `voice_calls` ADD COLUMN `transferReason` varchar(300) NULL",
+      "ALTER TABLE `voice_calls` ADD COLUMN `transferAt` timestamp NULL",
+      "ALTER TABLE `voice_calls` ADD COLUMN `transferAnsweredAt` timestamp NULL",
+      "ALTER TABLE `voice_calls` ADD COLUMN `agentSec` int NULL",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

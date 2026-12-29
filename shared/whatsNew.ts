@@ -18,10 +18,28 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "campaign-emails-second-pass", at: "2026-12-29T20:40:00Z",
+    id: "campaign-emails-second-pass", at: "2026-12-29T20:46:00Z",
     title: "Campaign emails: fewer guesses, easier to read",
     body: "Campaign emails no longer promise results, mention a talk you never had, or state our guesses about a company as fact. Market research written for one industry stays out of campaigns aimed at another. Long emails now come in short paragraphs. The AI adds no sign-off of its own, so write your signature under Settings, Email Prompt Editor in each campaign.",
     href: "/are/campaigns",
+  },
+  {
+    id: "voice-put-through", at: "2026-12-29T20:14:00Z",
+    title: "Voice agents can put a caller through to a person",
+    body: "Give an agent a phone number under Settings, Voice agents and numbers. When a caller asks for a person, or it can't wait, the agent rings it and says who is calling and why. Press 1 to take the call. If nobody does, the agent comes back, takes a message and alerts you. It works on Plivo numbers, on weekdays from 9 to 5 unless you choose any time.",
+    href: "/v2/calls?view=ai",
+  },
+  {
+    id: "voice-incoming-by-reason", at: "2026-12-29T20:13:00Z",
+    title: "Incoming AI calls: help first, and messages taken",
+    body: "When a customer rings, the agent now works out whether they need support, have a billing question or a complaint, or want to buy, and answers to suit instead of steering everyone to a meeting. If it can't help, it takes a message, which becomes a call task for the agent's owner with an alert.",
+    href: "/v2/calls?view=ai",
+  },
+  {
+    id: "voice-call-summaries", at: "2026-12-29T20:12:00Z",
+    title: "Every AI call gets a summary, and promises become tasks",
+    body: "After each AI call, Velocity writes down why the person called, their mood, how urgent it is and anything that was promised. Promises your side made become tasks for the owner, and urgent calls send an alert. Open a call in the call log to see it above the full transcript.",
+    href: "/v2/calls?view=ai",
   },
   {
     id: "campaign-emails-on-subject", at: "2026-12-29T19:55:00Z",

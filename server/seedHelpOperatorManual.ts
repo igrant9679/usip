@@ -147,7 +147,7 @@ When someone says "add them to the sequence", ask which page they mean.
 
 **Replies** (Inbox, /v2/inbox) — inbound replies that need a human, classified with sentiment and a suggested reply. Handling one stops the sequence for that person. The Social counters count replies to OUR outreach only (a DM from someone we messaged or invited first), so they will not match a raw DM count; strangers sit under the **Not our outreach** filter, unclassified and never auto-answered.
 
-**Calls** (/v2/calls) is the call queue and log, plus the AI voice agents: they answer calls to their numbers, and place the outbound calls a manager or admin approved under AI calls → To approve. Every call is logged with its transcript.
+**Calls** (/v2/calls) is the call queue and log, plus the AI voice agents: they answer calls to their numbers, and place the outbound calls a manager or admin approved under AI calls → To approve. On incoming calls the agent works out what the call is about, then answers, takes a message, offers a meeting, or puts the caller through to the phone set on the agent (**Put calls through to**). Every call is logged with its transcript and a summary (reason, mood, urgency, promises); messages and promises become tasks for the agent's owner.
 
 **LinkedIn** (/social; called Social until December 2026) — LinkedIn invites, DMs and replies under the Social Autopilot and LinkedIn limits. **LinkedIn limits** (/v2/settings/linkedin-limits, a Settings section, on the LinkedIn page's strip) — per-account caps, pacing, working hours and the Active/Paused switch; people searches, invites, messages and profile lookups all pass this gate, so Paused stops the Revenue Engine's LinkedIn discovery too.
 

@@ -28,7 +28,7 @@ describe("placing a test call", () => {
   });
   it("goes through the same spend limits, and Plivo cuts it at the same time limit", () => {
     expect(test).toContain("const admission = await admitInboundCall(wsId, null);");
-    expect(test).toContain("timeLimit: OUTBOUND_TIME_LIMIT_SEC");
+    expect(test).toContain("timeLimit: outboundTimeLimit(agent)");
   });
   it("is marked a test, with who asked, and audited", () => {
     expect(test).toContain("testedByUserId: ctx.user.id,");
