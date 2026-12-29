@@ -31,6 +31,7 @@ import { proposalLibrary, proposalMilestones, proposals, proposalSections, works
 import type { getDb } from "../db";
 import { currentPricing } from "./quoteFold";
 import { proposalSectionDef, proposalSectionLabel, sectionPlanOf } from "@shared/proposalSections";
+import { plainText } from "@shared/htmlText";
 export { cleanDraftHtml } from "@shared/proposalSections";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -83,22 +84,7 @@ export function rankLibrary<T extends LibraryEntry>(entries: T[], proposalText: 
     .map((x) => x.e);
 }
 
-/** Section HTML as plain text, for the "already written" block. */
-export function plainText(html: string | null | undefined): string {
-  return String(html ?? "")
-    .replace(/<\/(p|h[1-6]|li|tr|div)>/gi, "\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
+export { plainText };
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
 const block = (tag: string, body: string | null | undefined, attrs = "") =>

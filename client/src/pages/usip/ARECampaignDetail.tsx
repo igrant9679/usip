@@ -25,6 +25,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { AreBulkActionBar, useRowSelection, type BulkActionDef } from "@/components/usip/AreBulkActionBar";
 import { describeEnrichmentError, type EnrichmentErrorTone } from "@shared/enrichmentErrorLabel";
+import { plainText } from "@shared/htmlText";
 import { QueryError } from "@/components/usip/Shell";
 import { NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
 
@@ -959,15 +960,27 @@ function ProspectNotes({ prospectId, campaignId }: { prospectId: number; campaig
 
 /* ─── Email prompt editor — top of the Sequences tab ───────────────────── */
 /**
- * Structured prompting editor. Four fields drive how the Sequence Agent writes
+ * Structured prompting editor. Five fields drive how the Sequence Agent writes
  * each prospect's email:
+ *   - What this campaign offers is the subject of every message.
  *   - General / Subject / Body are AI GUIDANCE woven into the LLM prompts.
  *   - Signature is a LITERAL block appended verbatim to every email step (the
  *     agent is told not to write its own sign-off).
- * All four persist on the campaign; subject/body/general edits clear the cached
- * template server-side so they take effect on the next generation.
+ * All five persist on the campaign; editing any but the signature makes the
+ * server write a new template, so it takes effect on the next generation.
  */
 const PROMPT_FIELDS = [
+  {
+    // Typed in a rich-text box when the campaign is made, so it is read and
+    // saved here as the words in it.
+    key: "description" as const,
+    label: "What this campaign offers",
+    kind: "The subject of every email",
+    max: 2000,
+    rows: 3,
+    help: "Say what you'd do for the reader, in a sentence or two. Every email stays on this. Name real clients or results here if you want them used: the AI is told not to make any up.",
+    placeholder: "e.g. Accessibility audits of bank websites. We test against WCAG 2.1 AA and hand over a ranked list of fixes.",
+  },
   {
     key: "sequencePrompt" as const,
     label: "General instructions",
@@ -1012,7 +1025,7 @@ function SequencePromptCard({ campaignId, campaign }: { campaignId: number; camp
   const [drafts, setDrafts] = useState<Record<string, string | null>>({});
   const update = trpc.are.campaigns.update.useMutation();
 
-  const saved = (key: string): string => (campaign?.[key] ?? "") as string;
+  const saved = (key: string): string => (key === "description" ? plainText(campaign?.description) : (campaign?.[key] ?? "") as string);
   const valueOf = (key: string): string => {
     const d = drafts[key];
     return d !== undefined && d !== null ? d : saved(key);
@@ -1056,7 +1069,7 @@ function SequencePromptCard({ campaignId, campaign }: { campaignId: number; camp
           Email Prompt Editor
         </CardTitle>
         <CardDescription className="text-[11px] leading-relaxed">
-          Controls how the Sequence Agent writes each prospect's email. Subject and Body are instructions
+          Controls what the Sequence Agent writes to each prospect, and how. Subject and Body are instructions
           that steer the AI; the Signature is added to every email exactly as you type it. Changes apply to
           the next generation — existing sequences are untouched until regenerated.
         </CardDescription>
@@ -1363,7 +1376,7 @@ function SequencesTab({ campaignId, campaign, focus, onOpenSettings }: { campaig
                 </div>
                 {r.copyHoldReason && (
                   <span className="text-[10px] shrink-0 rounded px-1.5 py-0.5 bg-amber-500/15 text-amber-700 dark:text-amber-300" title={r.copyHoldReason}>
-                    Held: avoid rule
+                    Held for review
                   </span>
                 )}
                 {r.addressOnHold && <AddressHoldBadge />}
@@ -1478,7 +1491,7 @@ function SequenceDrawer({ row, campaignGapDays, onClose, refetch }: { row: any; 
     onError: (e) => toast.error(e.message),
     onSuccess: async () => { toast.success("Released — it enrolls on the next engine run"); await refetch(); },
   });
-  // Releasing overrides a research avoid rule: a manager's (A36).
+  // Releasing overrides a research avoid rule, or vouches for a claim nothing backs up: a manager's (A36).
   const canRelease = useWorkspaceRole().isManager;
   const [editing, setEditing] = useState<{ arrayIndex: number; subject: string; body: string } | null>(null);
   const steps = (row.generatedSequence ?? []) as any[];

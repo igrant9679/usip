@@ -664,11 +664,11 @@ export default function ARECampaigns() {
                 />
               </div>
               <div>
-                <Label className="text-xs text-muted-foreground mb-1.5 block">Description (optional)</Label>
+                <Label className="text-xs text-muted-foreground mb-1.5 block">What this campaign offers</Label>
                 <RichTextEditor
                   value={form.description}
                   onChange={(html) => setForm((f) => ({ ...f, description: html }))}
-                  placeholder="What is this campaign targeting and why?"
+                  placeholder="e.g. Accessibility audits of bank websites: we test against WCAG 2.1 AA and hand over a ranked list of fixes."
                   minHeight="60px"
                   maxHeight="160px"
                   compact

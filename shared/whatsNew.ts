@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "campaign-emails-on-subject", at: "2026-12-29T19:55:00Z",
+    title: "Campaign emails stay on the subject, with nothing made up",
+    body: "The AI now writes every campaign email about what that campaign offers, which you can edit under Settings, Email Prompt Editor. It's told never to invent clients, results or guides, and each email is checked: one that claims something you haven't written down is rewritten, or held for you to look at. Emails already waiting to go don't change.",
+    href: "/are/campaigns",
+  },
+  {
     id: "voice-agent-hint-and-opening", at: "2026-12-29T19:30:00Z",
     title: "Voice agents: the language hint works, the AI notice stays",
     body: "A voice agent's language hint now works on every call. Before, calls the agents placed ignored it. On numbers registered with xAI, writing your own instructions used to replace the built-in script, including the part where the agent says it's an AI. Your instructions now add to that script, and every agent that answers says it's an AI and that the call is transcribed.",

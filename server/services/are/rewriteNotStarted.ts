@@ -56,7 +56,7 @@ export interface RewriteJobState {
   rewritten: number;
   startedMeanwhile: number;
   noSteps: number;
-  /** New copy broke a research avoid rule, so the prospect kept its old sends (A13). */
+  /** New copy broke a research avoid rule (A13) or made a claim nothing backs up, so the prospect kept its old sends. */
   held: number;
   failed: number;
   startedAt: string | null;
@@ -76,12 +76,12 @@ type RewritePayload = { targets: NotStartedTarget[] };
 const OUTCOME_TEXT: Record<Exclude<RewriteOutcome, "rewritten">, string> = {
   started_meanwhile: "started_meanwhile: a step went out while the copy was written, so the queue was left as it was",
   no_steps: "no_steps: the new sequence had no usable steps",
-  held: "held: the new copy breaks a research avoid rule, so the old sends stay",
+  held: "held: the new copy breaks a research avoid rule or claims something nothing backs up, so the old sends stay",
   failed: "failed: the rewrite failed",
 };
 
-/** Enrolled prospects in this workspace whose queue rows are ALL still scheduled. */
-export async function findNotStartedEnrolled(workspaceId: number): Promise<NotStartedTarget[]> {
+/** Enrolled prospects in this workspace, or in one of its campaigns, whose queue rows are ALL still scheduled. */
+export async function findNotStartedEnrolled(workspaceId: number, campaignId?: number): Promise<NotStartedTarget[]> {
   const db = await getDb();
   if (!db) return [];
   const rows = await db
@@ -90,6 +90,7 @@ export async function findNotStartedEnrolled(workspaceId: number): Promise<NotSt
     .where(and(
       eq(prospectQueue.workspaceId, workspaceId),
       eq(prospectQueue.sequenceStatus, "enrolled"),
+      ...(campaignId === undefined ? [] : [eq(prospectQueue.campaignId, campaignId)]),
       sql`EXISTS (SELECT 1 FROM \`are_execution_queue\` e WHERE e.\`prospectQueueId\` = ${prospectQueue.id} AND e.\`status\` = 'scheduled')`,
       sql`NOT EXISTS (SELECT 1 FROM \`are_execution_queue\` e WHERE e.\`prospectQueueId\` = ${prospectQueue.id} AND e.\`status\` <> 'scheduled')`,
     ))

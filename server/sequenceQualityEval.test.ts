@@ -48,7 +48,7 @@ const fn = src.slice(src.indexOf("async function evaluateSequenceQuality"), src.
 
 describe("evaluateSequenceQuality sees its subject", () => {
   it("accepts the prospect + intel the writer had, and lists them for the judge", () => {
-    expect(fn).toContain("facts?: { prospect: typeof prospectQueue.$inferSelect; intel: typeof prospectIntelligence.$inferSelect }");
+    expect(fn).toContain("facts?: { prospect: typeof prospectQueue.$inferSelect; intel: typeof prospectIntelligence.$inferSelect; brief?: string }");
     expect(fn).toContain('## What the writer knew about the prospect');
     for (const s of ["`- Name: ${printableName(p.firstName, p.lastName)}`", "`- Title: ${p.title ?? \"unknown\"}`", "i.companyOneLiner", "primaryHookOf(i)", "painSignals"]) expect(fn).toContain(s);
   });
@@ -63,6 +63,6 @@ describe("evaluateSequenceQuality sees its subject", () => {
   });
 
   it("runSequenceAgent passes the dossier — not just the steps", () => {
-    expect(src).toContain("const quality = await evaluateSequenceQuality(steps, workspaceId, { prospect, intel });");
+    expect(src).toContain("const quality = await evaluateSequenceQuality(steps, workspaceId, { prospect, intel, brief: campaignBriefBlock(campaign) });");
   });
 });

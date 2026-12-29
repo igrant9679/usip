@@ -71,6 +71,9 @@ import { BULK_INPUT, runBulkAction } from "./prospectsBulk";
 import { notifyIfEnabled } from "../../services/policyNotify";
 import { promoteApprovedProspects } from "../../services/are/approvePromotion";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "../../services/humanCopy";
+import { campaignBriefBlock, campaignPlanKey, campaignPurpose, PLAN_HONESTY_RULES } from "../../services/are/campaignBrief";
+import { claimHoldReason, fixUnbackedClaims, type ClaimCheck } from "../../services/are/claimCheck";
+import { researchContextFor } from "../../services/research/context";
 import { resolveVerifiedEmail } from "../../services/scraper";
 import { suppressionBlockingNewEmail } from "../../services/suppression";
 import { ADDRESS_HOLD_STATUSES, addressHoldRows, campaignEmails, heldAmong } from "../../services/are/emailGate";
@@ -707,7 +710,7 @@ Produce:
  *      are_campaigns.generatedTemplate. Produces an N-step skeleton, N from
  *      the campaign's sequenceTemplate (shared/areSequenceTemplates.ts), with
  *      structure / archetype / day / channel / CTA pattern. No prospect
- *      data; only the campaign's voice + goal + custom prompt.
+ *      data; only the campaign's purpose + voice + goal + custom prompt.
  *   2. personalizeForProspect — one LLM call per prospect that takes the
  *      template + prospect dossier and fills the parts a human notices
  *      (subject + body) keeping the structure intact.
@@ -730,7 +733,8 @@ type TemplateStep = {
   ctaPattern: string;
 };
 
-type CampaignTemplate = { steps: TemplateStep[] };
+/** `planKey`: which purpose the plan was written for (services/are/campaignBrief). */
+type CampaignTemplate = { steps: TemplateStep[]; planKey?: string };
 
 /**
  * Every step the campaign hands downstream lands on a channel that can send.
@@ -765,7 +769,11 @@ export async function generateCampaignTemplate(
   const db = await getDb();
   if (!db) return { steps: [] };
 
-  if (!force && campaign.generatedTemplate) {
+  // A plan written for another purpose, or before plans were given one, is
+  // written again (campaignBrief.ts): it is what told the writer to cite "a
+  // success story from {recentClient}".
+  const planKey = campaignPlanKey(campaign);
+  if (!force && (campaign.generatedTemplate as CampaignTemplate | null)?.planKey === planKey) {
     const cached = campaign.generatedTemplate as CampaignTemplate | null;
     if (cached && Array.isArray(cached.steps) && cached.steps.length > 0) return clampTemplateChannels(cached);
   }
@@ -793,11 +801,14 @@ export async function generateCampaignTemplate(
 
   const systemContent =
     `You are an elite B2B sales sequence architect. Design a reusable ${stepCount}-step outreach skeleton for a single campaign. The skeleton will be filled in per-prospect later, so do NOT write subject lines or bodies — write the STRUCTURE (archetype, cadence, what each step should accomplish, the CTA pattern) so that any prospect's data can be slotted in.` +
+    `\n\n${PLAN_HONESTY_RULES}` +
     (customInstructions ? `\n\n## Campaign-specific instructions\n${customInstructions}` : "") +
     (subjectGuidance ? `\n\n## Subject line preferences (the per-prospect writer will follow these)\n${subjectGuidance}` : "") +
     (bodyGuidance ? `\n\n## Body preferences (the per-prospect writer will follow these)\n${bodyGuidance}` : "");
 
+  const brief = campaignBriefBlock(campaign);
   const userContent =
+    (brief ? `${brief}\n\n` : "") +
     `## Campaign goal\n${goalText}\n\n` +
     `## Channels enabled\n${JSON.stringify(sendableChannels.length ? sendableChannels : ["email"])}\n\n` +
     // Days are stated EXACTLY, not as a window for the model to divide. The
@@ -806,7 +817,7 @@ export async function generateCampaignTemplate(
     // is the same constant normalizeSequence falls back to, so a sequence
     // that arrives without days schedules on the rhythm the prompt asked for.
     `## Cadence rules\n- First step on day 0.\n- Exactly ${DEFAULT_STEP_GAP_DAYS} days between consecutive steps: the day for step i is i × ${DEFAULT_STEP_GAP_DAYS} (${Array.from({ length: stepCount }, (_, i) => defaultDayForStep(i)).join(", ")}).\n- No two consecutive steps on the same channel unless both are email.\n- Final step is a polite break-up.\n\n` +
-    `Return ${stepCount} steps. For each: stepIndex (0-based), day (cumulative from start), channel, archetype (one of: opener | value | social_proof | resource | check_in | break_up), skeleton (1–2 sentences describing what to write — placeholders like {hook}, {pain}, {company}, {firstName} for what the personalizer will fill), and ctaPattern (one short sentence like "Open with question, close with a 15-min Tue/Thu offer").`;
+    `Return ${stepCount} steps. For each: stepIndex (0-based), day (cumulative from start), channel, archetype (one of: opener | value | social_proof | resource | check_in | break_up), skeleton (1–2 sentences describing what to write — name the campaign's subject in it; the only placeholders are {hook}, {pain}, {company} and {firstName}, which the personalizer fills), and ctaPattern (one short sentence like "Open with question, close with a 15-min Tue/Thu offer").`;
 
   const result = await invokeLLM({
     task: "outreach",
@@ -866,7 +877,7 @@ export async function generateCampaignTemplate(
   // the resulting order undefined.
   const raw = Array.isArray(parsed.steps) ? parsed.steps.slice() : [];
   raw.sort((a, b) => (Number(a?.stepIndex) || 0) - (Number(b?.stepIndex) || 0));
-  const template: CampaignTemplate = { steps: raw.slice(0, stepCount) };
+  const template: CampaignTemplate = { steps: raw.slice(0, stepCount), planKey };
   if (template.steps.length !== stepCount) {
     await emitSeqLog(db, campaign.workspaceId, campaign.id, "warn", "sequence.template",
       `Campaign template returned ${template.steps.length} steps for a ${stepCount}-step template (${campaign.sequenceTemplate}) - using what came back`,
@@ -922,13 +933,14 @@ export function primaryHookOf(
  * enrichment dossier. One LLM call, no retries. The eval pass that
  * follows records a quality score but doesn't trigger a regenerate.
  */
+type WrittenStep = { stepIndex: number; day: number; channel: string; subject: string; body: string; variantKey: string };
 async function personalizeForProspect(
   template: CampaignTemplate,
   prospect: typeof prospectQueue.$inferSelect,
   intel: typeof prospectIntelligence.$inferSelect,
   campaign: typeof areCampaigns.$inferSelect,
-): Promise<Array<{ stepIndex: number; day: number; channel: string; subject: string; body: string; variantKey: string }>> {
-  if (template.steps.length === 0) return [];
+): Promise<{ steps: WrittenStep[]; claims: ClaimCheck<WrittenStep> | null }> {
+  if (template.steps.length === 0) return { steps: [], claims: null };
 
   // Through the drift guard, and only entries shaped like a pain signal — a
   // string member would interpolate "- undefined: undefined" into the prompt.
@@ -943,12 +955,15 @@ async function personalizeForProspect(
   // The seller's own company + brand voice (migration 0125), plus the
   // knowledge-base passages that match this prospect (2026-10-05). "" when
   // there is neither.
-  const knowledgeQuery = areKnowledgeQuery(prospect, intel, painSignals, primaryHook, [customInstructions, bodyGuidance]);
+  const knowledgeQuery = areKnowledgeQuery(prospect, intel, painSignals, primaryHook, [campaignPurpose(campaign), customInstructions, bodyGuidance]);
   const brandBlock = await buildBrandContext(campaign.workspaceId, { query: knowledgeQuery });
+  // What this campaign offers: until 2026-12-29 the writer was never told.
+  const brief = campaignBriefBlock(campaign);
   const systemContent =
-    `You are an elite B2B sales copywriter. You will be given a campaign skeleton and a prospect dossier. Fill in subject+body for each step, keeping the structure, cadence, and CTA pattern from the skeleton. Every message must reference something real about the prospect. Never use generic openers ("I hope this finds you well", "I wanted to reach out").` +
+    `You are an elite B2B sales copywriter. You will be given a campaign skeleton and a prospect dossier. Fill in subject+body for each step, keeping the structure, cadence, and CTA pattern from the skeleton. Every message must reference something real about the prospect; their role and what their organization does is enough. Never use generic openers ("I hope this finds you well", "I wanted to reach out").` +
     `\n\n${HUMAN_COPY_RULES}` +
     (brandBlock ? `\n\n${brandBlock}` : "") +
+    (brief ? `\n\n${brief}` : "") +
     (customInstructions ? `\n\n## Campaign-specific instructions\n${customInstructions}` : "") +
     (subjectGuidance ? `\n\n## Subject line instructions\n${subjectGuidance}` : "") +
     (bodyGuidance ? `\n\n## Body instructions\n${bodyGuidance}` : "") +
@@ -956,11 +971,16 @@ async function personalizeForProspect(
     // NOT invent its own — otherwise every email ends with two sign-offs.
     (signature ? `\n\n## Sign-off\nDo NOT write any closing, sign-off, or signature (no "Best,", no name) — a fixed signature is appended automatically. End the body on the CTA.` : "");
 
+  const prospectNotes =
+    `## Prospect\n- Name: ${printableName(prospect.firstName, prospect.lastName)}\n- Title: ${prospect.title ?? "Unknown"}\n- Company: ${prospect.companyName ?? "Unknown"}\n- Industry: ${prospect.industry ?? "Unknown"}\n- Company one-liner: ${intel.companyOneLiner ?? ""}\n- LinkedIn summary: ${intel.linkedinSummary ?? ""}\n\n` +
+    // The hook and the pains are mostly the enrichment model's inference from
+    // a title and an industry, so they are offered as that.
+    `The hook and pain signals below are our own notes. Some are guesses from their title and industry: use them to ask a good question, never state one as something you know about them.\n\n` +
+    `## Primary hook\n${primaryHook}\n\n` +
+    `## Pain signals\n${painSignals.slice(0, 2).map((p) => `- ${p.signal ?? ""}${p.evidence ? `: ${p.evidence}` : ""}`).join("\n") || "(none)"}\n\n`;
   const userContent =
     `## Template (do not change structure, only fill subject + body)\n${JSON.stringify(template.steps, null, 2)}\n\n` +
-    `## Prospect\n- Name: ${printableName(prospect.firstName, prospect.lastName)}\n- Title: ${prospect.title ?? "Unknown"}\n- Company: ${prospect.companyName ?? "Unknown"}\n- Industry: ${prospect.industry ?? "Unknown"}\n- Company one-liner: ${intel.companyOneLiner ?? ""}\n- LinkedIn summary: ${intel.linkedinSummary ?? ""}\n\n` +
-    `## Primary hook\n${primaryHook}\n\n` +
-    `## Pain signals\n${painSignals.slice(0, 2).map((p) => `- ${p.signal ?? ""}${p.evidence ? `: ${p.evidence}` : ""}`).join("\n") || "(none)"}\n\n` +
+    prospectNotes +
     `Return one filled step per template step (same stepIndex, day, channel). Keep emails under 120 words. Use {{firstName}} / {{company}} merge tags where natural. When a step's CTA is to book a meeting, make the ask a Markdown link to the sender's scheduling page — [grab 15 minutes]({{bookingLink}}) — instead of proposing specific times; {{bookingLink}} is substituted at send time. Never paste {{bookingLink}} as a raw token.`;
 
   const result = await invokeLLM({
@@ -1010,14 +1030,14 @@ async function personalizeForProspect(
     },
   });
   const content = result.choices[0]?.message?.content;
-  if (!content) return [];
+  if (!content) return { steps: [], claims: null };
   const parsed = parseLlmJson(content, "personalizeForProspect");
   // "Return one filled step per template step" is a request, not a guarantee —
   // and this array, not the skeleton, is what becomes the prospect's stored
   // sequence and their areExecutionQueue rows. Bound it to the skeleton so a
   // model that returns extra steps cannot lengthen a campaign nobody asked to
   // lengthen; a SHORT result is reported by the caller, not padded here.
-  return (parsed.steps ?? []).slice(0, template.steps.length).map((s: any) => {
+  const written: WrittenStep[] = (parsed.steps ?? []).slice(0, template.steps.length).map((s: any) => {
     // Belt to the template clamp's braces: this array, not the skeleton, is
     // what becomes areExecutionQueue rows, and the writer can invent a channel
     // the skeleton never asked for. A step on a channel with no provider is
@@ -1027,18 +1047,29 @@ async function personalizeForProspect(
     // the prompt asks, the scrub guarantees. Runs BEFORE the signature
     // append so the owner's own signature text is never rewritten.
     s = { ...s, subject: humanizeAiCopy(String(s.subject ?? "")) };
-    let body = humanizeAiCopy(String(s.body ?? ""));
-    // Append the literal campaign signature to email steps only. Stored on the
-    // generated sequence so it's visible in the viewer and goes out on send.
-    // Guard against a re-run double-append (force regen reuses the same step).
-    if (signature && channel === "email" && !body.includes(signature)) {
-      body = `${body.trimEnd()}\n\n${signature}`;
-    }
+    const body = humanizeAiCopy(String(s.body ?? ""));
     // The only variant that exists. Assigned here rather than accepted from the
     // model, and normalised again at the read in shared/areSequenceSteps.ts so
     // sequences generated before this still fold into the same cell.
     return { ...s, channel, body, variantKey: DEFAULT_VARIANT_KEY };
   });
+
+  // Clients, results and guides nothing backs up are taken out here, before
+  // the signature goes on: the prompt asks, this guarantees (claimCheck.ts).
+  const market = await researchContextFor(campaign.workspaceId, { surface: "outreach", campaignId: campaign.id, prospectTitle: prospect.title, industry: prospect.industry });
+  const claims = await fixUnbackedClaims({
+    workspaceId: campaign.workspaceId,
+    steps: written,
+    senderFacts: [brandBlock, campaignPurpose(campaign), customInstructions, subjectGuidance, bodyGuidance, signature, market.block].filter(Boolean).join("\n\n"),
+    prospectNotes,
+    brief,
+  });
+  // Append the literal campaign signature to email steps only. Stored on the
+  // generated sequence so it's visible in the viewer and goes out on send.
+  // Guard against a re-run double-append (force regen reuses the same step).
+  const steps = claims.steps.map((s) =>
+    signature && s.channel === "email" && !s.body.includes(signature) ? { ...s, body: `${s.body.trimEnd()}\n\n${signature}` } : s);
+  return { steps, claims };
 }
 
 /**
@@ -1058,7 +1089,7 @@ async function personalizeForProspect(
 async function evaluateSequenceQuality(
   steps: unknown[],
   workspaceId: number,
-  facts?: { prospect: typeof prospectQueue.$inferSelect; intel: typeof prospectIntelligence.$inferSelect },
+  facts?: { prospect: typeof prospectQueue.$inferSelect; intel: typeof prospectIntelligence.$inferSelect; brief?: string },
 ): Promise<{ score: number; breakdown: Record<string, number>; feedback: string }> {
   if (!Array.isArray(steps) || steps.length === 0) return { score: 0, breakdown: {}, feedback: "Empty sequence" };
   const known = facts
@@ -1088,8 +1119,9 @@ async function evaluateSequenceQuality(
         `- {{firstName}}, {{company}} and similar tags are merge fields filled with the real values at send time; treat them as the correct name/company, not as missing personalisation.\n` +
         `- A Markdown link whose target is {{bookingLink}} is a working scheduling page; it is a clear, low-friction CTA.\n` +
         `- A fixed sign-off block at the end of a body is appended by the system; do not score it.\n` +
-        `- Specificity means the copy USES the facts listed under "What the writer knew". If the dossier is thin, score how well the copy uses what exists, and do not penalise it for facts nobody had — but do penalise invented claims about the prospect.` },
-      { role: "user", content: `## What the writer knew about the prospect\n${known}\n\n## Sequence to evaluate\n${JSON.stringify(steps, null, 2)}\n\nScore (0-10 each):\n1. Specificity (uses the known facts; no invented ones)\n2. Clarity (value prop clear)\n3. Brevity (<150 words per email)\n4. CTA (clear, low-friction)` },
+        `- Specificity means the copy USES the facts listed under "What the writer knew". If the dossier is thin, score how well the copy uses what exists, and do not penalise it for facts nobody had — but do penalise invented claims about the prospect.` +
+        (facts?.brief ? `\n- Clarity means the reader can tell what is on offer, and that it is what the campaign is about. An email about something else scores 0 to 3 on clarity, however well it reads.` : "") },
+      { role: "user", content: `${facts?.brief ? `${facts.brief}\n\n` : ""}## What the writer knew about the prospect\n${known}\n\n## Sequence to evaluate\n${JSON.stringify(steps, null, 2)}\n\nScore (0-10 each):\n1. Specificity (uses the known facts; no invented ones)\n2. Clarity (value prop clear)\n3. Brevity (<150 words per email)\n4. CTA (clear, low-friction)` },
     ],
     response_format: {
       type: "json_schema",
@@ -1143,7 +1175,7 @@ export interface SequenceAgentResult {
   qualityScore: number;
   durationMs: number;
   prospectId: number;
-  /** With `onlyIfClean`: the new copy broke an avoid rule and was NOT saved; the reason. */
+  /** With `onlyIfClean`: the new copy broke an avoid rule, or claims something nothing backs up, and was NOT saved; the reason. */
   held?: string;
 }
 
@@ -1316,7 +1348,7 @@ export async function runSequenceAgent(
       `Campaign template ready: ${template.steps.length} step skeleton (cached)`, { prospectId, steps: template.steps.length });
 
     // (2) Personalize for this prospect (one LLM call).
-    const steps = await personalizeForProspect(template, prospect, intel, campaign);
+    const { steps, claims } = await personalizeForProspect(template, prospect, intel, campaign);
     if (steps.length === 0) {
       throw new Error("Personalization returned 0 steps — LLM did not respond with parseable JSON");
     }
@@ -1331,8 +1363,14 @@ export async function runSequenceAgent(
     await emitSeqLog(db, workspaceId, campaignId, "info", "sequence.personalize",
       `Personalized ${steps.length} steps for ${prospect.firstName} ${prospect.lastName}`, { prospectId, steps: steps.length });
 
+    if (claims?.fixed.length) {
+      await emitSeqLog(db, workspaceId, campaignId, "info", "sequence.claims",
+        `Wrote ${claims.fixed.length} of ${prospect.firstName} ${prospect.lastName}'s emails again without claims nothing backs up`,
+        { prospectId, emails: claims.fixed.map((f) => ({ email: f.step + 1, claims: f.claims })) });
+    }
+
     // (3) Single-pass quality flag — judged against the dossier the writer had.
-    const quality = await evaluateSequenceQuality(steps, workspaceId, { prospect, intel });
+    const quality = await evaluateSequenceQuality(steps, workspaceId, { prospect, intel, brief: campaignBriefBlock(campaign) });
     await emitSeqLog(db, workspaceId, campaignId, "info", "sequence.eval",
       `Quality: ${quality.score}/40`, { prospectId, score: quality.score, breakdown: quality.breakdown });
 
@@ -1342,11 +1380,14 @@ export async function runSequenceAgent(
     // results count (phase 6). Runs only when the matched research has any of
     // them; a check that cannot run holds nothing and says so.
     const brief = await checkBrief(workspaceId, { campaignId, prospectTitle: prospect.title, industry: prospect.industry }, steps);
-    const copyHoldReason = holdReason(brief.violations) || null;
+    // A claim still standing after the rewrite holds it too: a person can say
+    // whether it is true, and nobody else can.
+    const copyHoldReason = holdReason(brief.violations) || claimHoldReason(claims?.left ?? []) || null;
     if (brief.error) {
       await emitSeqLog(db, workspaceId, campaignId, "warn", "sequence.avoid",
         `Could not check ${prospect.firstName} ${prospect.lastName}'s copy against your research's avoid rules: ${brief.error.slice(0, 200)}`, { prospectId });
-    } else if (copyHoldReason && options.onlyIfClean) {
+    }
+    if (copyHoldReason && options.onlyIfClean) {
       await emitSeqLog(db, workspaceId, campaignId, "warn", "sequence.avoid",
         `Did not use the new copy for ${prospect.firstName} ${prospect.lastName}: ${copyHoldReason}. Their current sequence is unchanged.`, { prospectId, violations: brief.violations });
       return { ok: false, reused: false, steps: steps.length, qualityScore: quality.score, durationMs: Date.now() - startedAt, prospectId, held: copyHoldReason };
