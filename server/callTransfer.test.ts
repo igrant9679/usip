@@ -68,6 +68,7 @@ import { finalizeRelayedCall, loadCallContext, nudgeTransfer } from "./services/
 import { decideAdmission, STALE_TRANSFER_MS } from "./services/voiceGuards";
 import { outboundTimeLimit, OUTBOUND_TIME_LIMIT_SEC } from "./services/aiCallDialer";
 import { buildCallInstructions } from "./services/voiceCallScript";
+import { transferPatch } from "./routers/voiceAgents";
 
 const routes = new Map<string, (req: any, res: any) => Promise<void>>();
 registerPlivoWebhookRoutes({ post: (p: string, fn: any) => routes.set(p, fn) } as any);
@@ -134,6 +135,23 @@ describe("when it is offered", () => {
     h.call.transferStatus = null;
     expect(await requestTransfer(77, "+17035550123", "x")).toBe(true);
     expect(await requestTransfer(77, "+17035550123", "x")).toBe(false);
+  });
+});
+
+describe("who may set the number", () => {
+  it("admins only, whichever field it is, even to clear it", async () => {
+    for (const input of [{ transferNumber: "+17035550123" }, { transferNumber: null }, { transferAnyTime: true }]) {
+      await expect(transferPatch(2, "rep", input)).rejects.toThrow(/Only admins/);
+      await expect(transferPatch(2, "manager", input)).rejects.toThrow(/Only admins/);
+    }
+  });
+  it("a member saving their own agent, which sends neither, is not stopped", async () => {
+    expect(await transferPatch(2, "rep", {})).toEqual({});
+  });
+  it("an admin's number is stored in one form, and refused when an agent answers it", async () => {
+    expect(await transferPatch(2, "admin", { transferNumber: "(703) 555-0123", transferAnyTime: true })).toEqual({ transferNumber: "+17035550123", transferAnyTime: true });
+    expect(await transferPatch(2, "admin", { transferNumber: "" })).toEqual({ transferNumber: null });
+    await expect(transferPatch(2, "admin", { transferNumber: "703-797-1086" })).rejects.toThrow(/voice agents/);
   });
 });
 

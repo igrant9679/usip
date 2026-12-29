@@ -33,6 +33,7 @@ import { claimRow } from "../_core/claim";
 import { callableNumber, isWithinCallingHours } from "@shared/callingHours";
 import { agentNumberMatching, type AgentNumberFields } from "@shared/voiceCapacity";
 import { formatPhone } from "@shared/phoneFormat";
+import { escapeHtml } from "@shared/escapeHtml";
 import { cleanFact } from "./voiceCallScript";
 import { streamXml } from "./plivo";
 
@@ -116,7 +117,6 @@ export function personTookCall(
 
 /* ── the XML ──────────────────────────────────────────────────────────── */
 
-const xmlText = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const DOC = `<?xml version="1.0" encoding="UTF-8"?>\n`;
 
 export function transferUrl(step: "next" | "dialed" | "confirm", workspaceId: number, callRowId: number): string {
@@ -127,12 +127,12 @@ export function transferUrl(step: "next" | "dialed" | "confirm", workspaceId: nu
 export function answerXml(workspaceId: number, callRowId: number, agent: TransferAgent | null | undefined): string {
   const xml = streamXml(callRowId);
   if (!agent?.transferNumber) return xml;
-  return xml.replace("</Response>", `<Redirect method="POST">${xmlText(transferUrl("next", workspaceId, callRowId))}</Redirect></Response>`);
+  return xml.replace("</Response>", `<Redirect method="POST">${escapeHtml(transferUrl("next", workspaceId, callRowId))}</Redirect></Response>`);
 }
 
 /** Ring the person. `callerId` is the agent's own number, which the account holds. */
 export function dialXml(p: { workspaceId: number; callRowId: number; to: string; callerId: string | null }): string {
-  const url = (step: "dialed" | "confirm") => xmlText(transferUrl(step, p.workspaceId, p.callRowId));
+  const url = (step: "dialed" | "confirm") => escapeHtml(transferUrl(step, p.workspaceId, p.callRowId));
   const from = digits(p.callerId);
   return (
     `${DOC}<Response><Dial action="${url("dialed")}" method="POST" timeout="${RING_SEC}" timeLimit="${TRANSFER_LIMIT_SEC}"` +
@@ -144,7 +144,7 @@ export function dialXml(p: { workspaceId: number; callRowId: number; to: string;
 /** What the person hears before they press 1, read twice. */
 export function confirmXml(p: { agentName: string; companyName: string; who: string | null; reason: string | null }): string {
   const about = p.reason ? ` about: ${cleanFact(p.reason, 160)}` : "";
-  const line = xmlText(
+  const line = escapeHtml(
     `This is ${cleanFact(p.agentName, 60) || "the assistant"}, the AI assistant for ${cleanFact(p.companyName, 80) || "your company"}. ` +
     `I have ${cleanFact(p.who, 80) || "a caller"} on the line${about}. Press 1 to take the call.`,
   );

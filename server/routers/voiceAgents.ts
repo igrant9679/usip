@@ -106,7 +106,7 @@ const agentInput = agentFields.extend({
 const cleanQuestions = (qs: string[] | undefined) => (qs ?? []).map((q) => q.trim()).filter(Boolean).slice(0, 8);
 
 /** The transfer fields to store, checked. Members cannot change them: a call put through is the workspace's to pay for. */
-async function transferPatch(
+export async function transferPatch(
   workspaceId: number,
   role: string,
   input: { transferNumber?: string | null; transferAnyTime?: boolean },
