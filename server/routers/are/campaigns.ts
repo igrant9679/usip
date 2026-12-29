@@ -634,13 +634,14 @@ export const campaignsRouter = router({
    * not-yet-started prospects" — see services/are/rewriteNotStarted.ts).
    * Admin only. DRY RUN BY DEFAULT: returns what would be rewritten, per
    * campaign, and changes nothing; `dryRun: false` starts the background job.
+   * `campaignId` keeps it to one campaign.
    * Never sends; never moves a scheduled time; skips anyone already started.
    */
   rewriteNotStartedSequences: adminWsProcedure
-    .input(z.object({ dryRun: z.boolean().default(true) }).optional())
+    .input(z.object({ dryRun: z.boolean().default(true), campaignId: z.number().int().positive().optional() }).optional())
     .mutation(async ({ ctx, input }) => {
       const { findNotStartedEnrolled, startRewriteNotStarted } = await import("../../services/are/rewriteNotStarted");
-      const targets = await findNotStartedEnrolled(ctx.workspace.id);
+      const targets = await findNotStartedEnrolled(ctx.workspace.id, input?.campaignId);
       const byCampaign: Record<number, number> = {};
       for (const t of targets) byCampaign[t.campaignId] = (byCampaign[t.campaignId] ?? 0) + 1;
       if (input?.dryRun !== false) return { dryRun: true, eligible: targets.length, byCampaign, started: false };

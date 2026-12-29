@@ -42,7 +42,7 @@ const TOP_REASON: Record<string, string> = {
   campaignNotActive: "This campaign is not active — the engine only works active campaigns.",
   windowClosed: "The send window is closed, and steps are waiting on it.",
   capUsed: "Today's send cap is used up.",
-  copyHeld: "Sequences are held for a research avoid rule and need a person.",
+  copyHeld: "Sequences are held because of something they say, and need a person.",
   addressHeld: "Some people's email addresses are not marked valid, so their email is on hold.",
   noEmail: "Approved people are waiting for an email address.",
   unusableSequence: "Written sequences have no sendable steps — they need regenerating.",
@@ -282,7 +282,7 @@ export function CampaignStallPanel({ campaignId, onJump }: {
                 jumpLabel="Sequences"
               />
               <Gate
-                label="Copy held for a research avoid rule"
+                label="Copy held for something it says"
                 value={g.copyHeld.count}
                 note="Release or regenerate on the person's dossier."
                 onJump={() => onJump("prospects")}

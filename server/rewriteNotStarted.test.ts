@@ -111,13 +111,13 @@ describe("the endpoint", () => {
 
   it("is admin-only and a dry run by default", () => {
     expect(ep.length).toBeGreaterThan(100);
-    expect(ep).toContain("z.object({ dryRun: z.boolean().default(true) }).optional()");
+    expect(ep).toContain("z.object({ dryRun: z.boolean().default(true), campaignId: z.number().int().positive().optional() }).optional()");
     expect(ep).toContain('if (input?.dryRun !== false) return { dryRun: true, eligible: targets.length, byCampaign, started: false };');
     expect(ep.indexOf("startRewriteNotStarted(")).toBeGreaterThan(ep.indexOf("if (input?.dryRun !== false)"));
   });
 
   it("is audited and scoped to the caller's workspace", () => {
-    expect(ep).toContain("findNotStartedEnrolled(ctx.workspace.id)");
+    expect(ep).toContain("findNotStartedEnrolled(ctx.workspace.id, input?.campaignId)");
     expect(ep).toContain('entityType: "are_rewrite_not_started"');
   });
 });

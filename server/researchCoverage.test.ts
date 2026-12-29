@@ -44,6 +44,7 @@ const EXCLUDED: Record<string, string> = {
   "server/routers/are/signalEnhancement.ts::runSignalEnhancement": "Its output (prospect_intelligence.enhancedHook) is not read anywhere.",
   "server/services/replyClassifier.ts::classifyAndHandleSocialMessage": "Its suggested reply is generated but never saved or shown; the classification is internal.",
   "server/routers/are/prospects.ts::evaluateSequenceQuality": "Quality score. The research's avoid rules are checked separately, by the brief check in services/research/avoidCheck.",
+  "server/services/are/claimCheck.ts::askOnce": "Takes unbacked claims out of what the wired campaign writer wrote; the research block the writer had is already among the facts it is given (personalizeForProspect passes market.block).",
   "server/services/research/avoidCheck.ts::checkBrief": "The brief check: it is given the avoid rules, pains and lead-with points themselves, not the selling block.",
   // True since 2026-11-14: the research router is in the assistant's catalog (researchReach.test.ts pins it).
   "server/routers/assistant.ts::chat": "The assistant answers the rep through its tools; research reaches it through them (research.* in its catalog), not a prompt block.",

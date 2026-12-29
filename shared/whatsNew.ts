@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "campaign-emails-on-subject", at: "2026-12-29T19:55:00Z",
+    title: "Campaign emails stay on the subject, with nothing made up",
+    body: "The AI now writes every campaign email about what that campaign offers, which you can edit under Settings, Email Prompt Editor. It's told never to invent clients, results or guides, and each email is checked: one that claims something you haven't written down is rewritten, or held for you to look at. Emails already waiting to go don't change.",
+    href: "/are/campaigns",
+  },
+  {
     id: "ended-membership-data", at: "2026-12-29T18:08:00Z",
     title: "When a membership ends, its prospect data stops",
     body: "Once a membership is over, our prospect databases can't be used in its workspaces, searches and previews included, until it's renewed. Everyone you've already saved stays, and prospect source keys of your own keep working. Nothing changes while your membership is active.",

@@ -17,6 +17,20 @@
  * its output ships with the tells the owner explicitly asked to remove.
  */
 
+/**
+ * Nothing made up about the sender. In every writer's prompt through
+ * HUMAN_COPY_RULES (2026-12-29): the campaign writer had no such rule, and
+ * told people about clients and results that did not exist. Campaign copy is
+ * also checked after it is written (services/are/claimCheck).
+ */
+export const NO_MADE_UP_CLAIMS = `
+HONESTY, which beats every other instruction:
+- Never mention a client, past project, case study, result, figure or quote of the sender's unless it is written here, in the instructions or the text you were given. "We've helped", "we worked with", "teams like yours saw", "directors tell us" and "we see this a lot" are claims too. With nothing written to back one up, say what the sender does or ask a question.
+- Never promise a result that is not written here: more sales, lower costs, better retention, less legal risk. Say what the reader would get: what is checked or done, and what they are handed.
+- Never say that a law, a regulator or a deadline applies to the reader, or what "most" organizations do or suffer, unless it is written here. Ask instead.
+- Never offer a guide, checklist, report, template or attachment unless it is written here that the sender has it.
+- Never say you looked at, tested or noticed something of the reader's, or that something of theirs is broken, unless it is written here.`.trim();
+
 export const HUMAN_COPY_RULES = `
 STYLE — the reader must never suspect this was AI-written:
 - NEVER use em dashes (—) or en dashes (–). Use a comma, a period, or parentheses instead.
@@ -26,7 +40,9 @@ STYLE — the reader must never suspect this was AI-written:
 - At most one exclamation mark in the entire message, and usually zero.
 - Don't open with a compliment template ("Impressive work at..."). Open with the specific reason you're writing.
 - No "As an AI" or any reference to being generated.
-- It's fine to be slightly imperfect: starting a sentence with "And" or "But" is human.`.trim();
+- It's fine to be slightly imperfect: starting a sentence with "And" or "But" is human.
+
+${NO_MADE_UP_CLAIMS}`.trim();
 
 /** Words the prompt bans — exported so the test and the scrub agree. */
 const BANNED_OPENERS: Array<[RegExp, string]> = [
