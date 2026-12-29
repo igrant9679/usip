@@ -22,6 +22,7 @@ import { Shell, useAccentColor, StatCard } from "@/components/usip/Shell";
 import { ListPageHeader } from "@/components/usip/ListKit";
 import { ColorAvatar } from "@/components/usip/ColorAvatar";
 import { trpc } from "@/lib/trpc";
+import { CallDetail } from "@/components/usip/calls/CallDetail";
 import { formatPhone } from "@shared/phoneFormat";
 import { nextActionFor } from "@/lib/replyNextAction";
 import { cn } from "@/lib/utils";
@@ -457,11 +458,7 @@ export function VoiceCallsChannel({ accent }: { accent: string }) {
                 </button>
                 {expandedId === c.id && (
                   <div className="border-t border-border/40 bg-muted/30 px-4 py-3">
-                    {c.outcome ? (
-                      <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-foreground/90">{c.outcome}</pre>
-                    ) : (
-                      <p className="text-xs text-muted-foreground">No transcript recorded for this call.</p>
-                    )}
+                    <CallDetail call={c} />
                   </div>
                 )}
               </div>

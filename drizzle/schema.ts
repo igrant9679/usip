@@ -6908,8 +6908,17 @@ export const voiceCalls = mysqlTable(
     status: mysqlEnum("status", ["queued", "ringing", "in_progress", "completed", "failed", "no_answer", "voicemail", "busy", "canceled"])
       .default("queued")
       .notNull(),
-    /** Post-call summary/transcript digest (filled by the bridge when available). */
+    /** Result, note, timing and the start of the transcript, capped at 8,000 characters. */
     outcome: text("outcome"),
+    /** The whole transcript (Migration 0471, owner ask 2026-12-29); `outcome` cuts a long call short. */
+    transcript: longtext("transcript"),
+    /** What the call was about, read after it ended (shared/callInsights.ts CallInsights). */
+    insights: json("insights"),
+    /** pending | working | done | skipped | failed; null on calls from before 0471. */
+    insightsState: varchar("insightsState", { length: 16 }),
+    insightsTries: int("insightsTries").default(0).notNull(),
+    /** When the last attempt began: a reading cut off by a restart is picked up again. */
+    insightsAt: timestamp("insightsAt"),
     /** Migration 0193 — Plivo calls. `provider` null = the original xAI SIP line. */
     provider: varchar("provider", { length: 16 }),
     plivoCallUuid: varchar("plivoCallUuid", { length: 64 }),

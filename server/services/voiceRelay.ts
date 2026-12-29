@@ -42,6 +42,7 @@ import { configuredProposalOwner, openSlotsForOwner, sendMeetingInvite } from ".
 import { getWorkspaceTimezone } from "./workspaceTimezone";
 import { bookableCalendarFor } from "./bookableCalendar";
 import { logCallActivity, matchCallerToRecord } from "./voiceCrmLink";
+import { summarizeCall, transcriptFields } from "./callInsights";
 import { MAX_CALL_MS } from "./voiceGuards";
 import { buildCallInstructions, callTools, CALL_RESULTS, knowledgeToolResult, plausibleEmail, spokenTime, VOICE_REASONING, type CallResult } from "./voiceCallScript";
 import { hangupCall, plivoCreds } from "./plivo";
@@ -647,6 +648,7 @@ export async function finalizeRelayedCall(
   await db.update(voiceCalls).set({
     ...(live ? { status: f.answered ? "completed" : "failed" } : {}),
     outcome: outcome?.slice(0, 8000) ?? row.outcome,
+    ...transcriptFields(f.answered ? f.transcript : []),
     result: f.result ?? row.result,
     meetingId: f.meetingId ?? row.meetingId,
     endedAt: row.endedAt ?? ended,
@@ -671,6 +673,8 @@ export async function finalizeRelayedCall(
       relatedId: ctx.callRowId,
     }).catch(() => {});
   }
+  // Last, and not waited for: the record above stands whatever the model does.
+  void summarizeCall(ctx.callRowId);
 }
 
 const STATUS_RESULT: Record<string, string> = { voicemail: "voicemail", no_answer: "no_answer", busy: "busy", failed: "failed", canceled: "failed" };

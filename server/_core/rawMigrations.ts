@@ -5890,6 +5890,18 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE TABLE IF NOT EXISTS `workspace_shared_allowance` (`workspaceId` int NOT NULL PRIMARY KEY, `sharesWith` int NOT NULL, `closedWith` int NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY `ix_shared_allowance_with` (`sharesWith`))",
     ],
   },
+  // Owner ask 2026-12-29: understand each AI call. The whole transcript, and
+  // what the call was about. No backfill: older calls keep their digest.
+  {
+    name: "0471_call_insights.sql",
+    statements: [
+      "ALTER TABLE `voice_calls` ADD COLUMN `transcript` longtext NULL",
+      "ALTER TABLE `voice_calls` ADD COLUMN `insights` json NULL",
+      "ALTER TABLE `voice_calls` ADD COLUMN `insightsState` varchar(16) NULL",
+      "ALTER TABLE `voice_calls` ADD COLUMN `insightsTries` int NOT NULL DEFAULT 0",
+      "ALTER TABLE `voice_calls` ADD COLUMN `insightsAt` timestamp NULL",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

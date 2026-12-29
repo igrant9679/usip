@@ -18,6 +18,7 @@ import {
 import { useIsMobile } from "@/hooks/useMobile";
 import { urlParam, useUrlState } from "@/lib/urlState";
 import { AiCallQueue } from "@/components/usip/calls/AiCallQueue";
+import { CallDetail } from "@/components/usip/calls/CallDetail";
 import { formatPhone } from "@shared/phoneFormat";
 import { agentNumbers } from "@shared/voiceCapacity";
 import { trpc } from "@/lib/trpc";
@@ -195,11 +196,7 @@ function VoiceAgentsPanel({ accent }: { accent: string }) {
                   </button>
                   {expandedId === c.id && (
                     <div className="border-t border-border/40 bg-muted/30 px-4 py-3">
-                      {c.outcome ? (
-                        <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-foreground/90">{c.outcome}</pre>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">No transcript or notes recorded for this call.</p>
-                      )}
+                      <CallDetail call={c} />
                     </div>
                   )}
                 </div>

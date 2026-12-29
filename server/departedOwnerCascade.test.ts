@@ -297,6 +297,13 @@ const SURFACES: Array<{
     gate: /const userId = await activeOwnerOrNull\(ws, agent\.ownerUserId\);/,
   },
   {
+    what: "what an AI call promised is a task for a member who still works here",
+    file: "server/services/callInsights.ts",
+    start: "async function actOnInsights(",
+    end: "db.insert(tasks)",
+    gate: /const ownerUserId = \(await activeOwnerOrNull\(call\.workspaceId, call\.userId\)\) \?\? \(await workspaceNotifyUserId\(call\.workspaceId\)\);\s*if \(!ownerUserId\) return;/,
+  },
+  {
     what: "an inbound call-back reaches somebody who still works here",
     file: "server/voiceWebhook.ts",
     start: "const match = await matchCallerToRecord(",
@@ -540,7 +547,8 @@ describe("every session-less path that names a member gates on active membership
     // that can't sign in; a proposal about to expire).
     // 2026-12-24: 52, with the job-change and rebrand rules, which named no
     // owner at all before.
-    expect(SURFACES.length).toBe(52);
+    // 2026-12-29: 53, with the follow-ups an AI call promised.
+    expect(SURFACES.length).toBe(53);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

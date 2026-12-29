@@ -42,6 +42,7 @@ import {
   VOICE_LIMIT_CEILINGS,
 } from "@shared/voiceCapacity";
 import { formatPhone } from "@shared/phoneFormat";
+import { OUTCOME_MAX } from "@shared/callInsights";
 
 export const XAI_API_BASE = "https://api.x.ai/v1";
 // Pinned by name (owner 2026-10-04: "Go with Think Fast 2.0"). grok-voice-latest
@@ -523,6 +524,7 @@ export const voiceAgentsRouter = router({
             .where(and(eq(voiceAgents.workspaceId, ctx.workspace.id), inArray(voiceAgents.id, agentIds)))
         : [];
       const agentById = new Map(agents.map((a) => [a.id, a.name]));
-      return rows.map((r) => ({ ...r, agentName: agentById.get(r.agentId) ?? `Agent #${r.agentId}` }));
+      // The whole transcript only where the outcome cut it short (shared/callInsights callText).
+      return rows.map((r) => ({ ...r, transcript: (r.outcome ?? "").length >= OUTCOME_MAX ? r.transcript : null, agentName: agentById.get(r.agentId) ?? `Agent #${r.agentId}` }));
     }),
 });

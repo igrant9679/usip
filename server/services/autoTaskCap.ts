@@ -32,6 +32,7 @@ export const AUTO_TASK_SOURCES = {
   proposal_followup: "Proposal follow-ups",
   proposal_escalation: "Proposal extension escalations",
   sequence_step: "Sequence task steps",
+  voice_call: "Follow-ups promised on AI calls",
 } as const;
 export type AutoTaskSource = keyof typeof AUTO_TASK_SOURCES;
 

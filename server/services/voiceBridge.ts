@@ -18,6 +18,7 @@ import { tryDecryptSecret } from "../_core/crypto";
 import { linkedKey } from "./keyShares";
 import { activeOwnerOrNull } from "../_core/activeMembers";
 import { logCallActivity } from "./voiceCrmLink";
+import { summarizeCall, transcriptFields } from "./callInsights";
 import { buildBrandContext } from "./brandContext";
 import { researchContextFor } from "./research/context";
 import { refFromRelated, researchUseFor } from "./research/recipient";
@@ -47,7 +48,7 @@ type BridgeOpts = {
 
 async function finalizeRow(
   callRowId: number,
-  patch: { status: "completed" | "failed"; outcome?: string | null; startedAtMs?: number },
+  patch: { status: "completed" | "failed"; outcome?: string | null; transcript?: string[]; startedAtMs?: number },
 ): Promise<void> {
   try {
     const db = await getDb();
@@ -60,6 +61,7 @@ async function finalizeRow(
       .set({
         status: patch.status,
         outcome: patch.outcome?.slice(0, 8000) ?? null,
+        ...transcriptFields(patch.transcript ?? []),
         endedAt: ended,
         durationSec: started ? Math.max(0, Math.round((ended.getTime() - started) / 1000)) : null,
       })
@@ -156,6 +158,7 @@ export function answerInboundCall(opts: BridgeOpts): void {
       await finalizeRow(opts.callRowId, {
         status,
         outcome: [note, digest].filter(Boolean).join("\n\n") || null,
+        transcript,
         startedAtMs,
       });
       // Completed calls that matched a CRM record land on its timeline as a
@@ -164,6 +167,7 @@ export function answerInboundCall(opts: BridgeOpts): void {
         await logCallActivity(opts.callRowId, agent.name).catch((e) =>
           console.error("[VoiceBridge] activity log failed:", e),
         );
+        void summarizeCall(opts.callRowId);
       }
     };
 
