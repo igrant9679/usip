@@ -44,6 +44,28 @@ Consumers: `areEngine.runDiscovery` (campaign discovery is now a waterfall
 across **all** sources; the `warmysender` branch calls the registry) and the
 Source search page.
 
+## Job titles, in either word order
+
+A title is compared by one rule, `shared/jobTitles.ts` (owner, 2026-12-29):
+"Finance Director", "Director of Finance" and "Director, Finance" are one job,
+and VP is Vice President. A rank or a place is not turned round ("County
+Manager", "Executive Director"). Criteria and campaigns keep the titles as
+typed; the wordings are added where they are used:
+
+| Where | What is asked |
+| --- | --- |
+| LeadOcean | every wording, in one filter |
+| CluGTM (exact, case-sensitive) | every wording in proper capitals, with the comma |
+| WarmySender (one title a search) | the typed titles first, then the other wordings; the cursor walks them all |
+| A-Leads, Apollo, QuickEnrich, LinkedIn | as typed: they return both orders already (A-Leads by its docs, the rest seen in the owner's own finds) |
+| The campaign's CRM source | `crmTitleMatch` in `areEngine.ts` |
+| The campaign's first score | `scoreIcpMatch`: either order is a full title match (35), a shared word is 18 |
+
+The score mattered most. The sources that already returned both orders found
+473 people for the owner's campaigns whose title was the other way round, and
+the 17 points they lost took them under the enrichment gate. Changing the rule
+does not bring back anyone screened out earlier.
+
 ## Adding a vendor
 
 1. Add the slug to `PROSPECT_SOURCE_SLUGS` in `shared/prospectSources.ts`.
@@ -118,7 +140,7 @@ Reset semantics per vendor:
 - **A person costs two records:** one search row, one lookup. `supportsFreePreview` is false, so the source is opt-in everywhere: `ARE_OPT_IN_SOURCES` keeps it out of `ARE_DEFAULT_SOURCES` (the new-campaign default and the fallback for a null source list), `eligibleFor` skips it unless a run names it, and Source search starts it unticked. The executor adds `page.unitsSpent` to the lookups and does not overfetch it. `alreadyCharged` stays false because the row is not the deliverable.
 - **Free calls, in order, per `search()`:** `/v1/account` (held if paced), then `count=true, limit=1` (refuses when `meta.unsupportedFilters` names a filter, because LeadOcean returns the rows anyway, unfiltered on it). A company-side filter such as `hqState` is dropped when it matches more than 50,000 employers: add an industry or company size. `meta.total` null with `totalWithheld.reason: viewed_set_too_large` is not a refusal.
 - **Counting alone.** `count()` sends the same request as `search()` with `count=true, limit=1` and buys nothing; a source that has it says `countsFree`. It answers how many people the workspace has not seen yet. Used by Count first on Net new (`prospectSources.countMatches`).
-- **Words match in the order they are written** (counted 2026-12-28). "Finance Director" does not find "Director of Finance", "Pine County" does not find "County of Pine", and a name without its apostrophe finds almost nobody; upper and lower case make no difference. Several values in one filter are "any of these", with no limit found, so `takesLists` is set and In the news sends both word orders (`criteriaFor`). The `hqState` filter was checked at the same time and is not what empties a county search.
+- **Words match in the order they are written** (counted 2026-12-28). "Finance Director" does not find "Director of Finance", "Pine County" does not find "County of Pine", and a name without its apostrophe finds almost nobody; upper and lower case make no difference. Several values in one filter are "any of these", with no limit found, so `takesLists` is set and the adapter sends every wording of a title (next section). The `hqState` filter was checked at the same time and is not what empties a county search.
 - **A county's schools match its name too**, and so do churches, nonprofits, chambers of commerce and universities ("University of Elm, Pine County"). `excludeCompanyNames` on the criteria leaves them out before they are charged. Only this source reads it. It matches whole words: leaving out "Chamber" keeps all of Chambers County. The words in `NOT_THE_COUNTY` were counted for free on ten counties on 2026-12-29: of 171 people left after the first eight words, "University" took out 12, "Association" 4, "Community" and "Society" 3 each. "Council" is not one of them, because a county's council is the county.
 - **A last name can be a credential** (seen 2026-12-28): "Jon Pine, ICMA-CM" arrived as Jon and Icma. `credentialForSurname` takes the surname from an address that spells it out ("jon.pine@"), else leaves the last name blank, and writes what was sent in the person's verification notes. It never reads one out of "jdpine@", where a middle initial can't be told from the name.
 - **A lookup can disagree with its row** (seen 2026-12-28): the full record named another employer and job than the search row did. A caller that needs a certain employer or role passes `keep` to `promoteResults`, which judges the bought record and gives back what to save. The company name is the least reliable part: a County Administrator with a verified address at the county came back under a nursing home's name. In the news therefore takes the county's own address (`isCountysOwnAddress`) over the name on a bought record, and saves the person under the county.

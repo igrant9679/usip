@@ -1237,6 +1237,14 @@ describe("LinkedIn steps send the text that was written, for this person (O7, O1
     expect(rows("unipile_messages")[0].text).toBe("Hi Ann, User 21 at LSI Media here about Acme Corp.");
   });
 
+  it("a missing last name is left out, not printed as (unknown)", async () => {
+    Object.assign(row("contacts", 101), { firstName: "Ann", lastName: "(unknown)" });
+    seq(1, [dm("Hi {{fullName}}, [{{lastName}}] [{{lastName|friend}}]")]);
+    enr(11, 1, { contactId: 101 });
+    await processEnrollments();
+    expect(h.dms[0].text).toBe("Hi Ann, [] [friend]");
+  });
+
   it("an invite note is rendered and kept within 300 characters", async () => {
     const long = "Hi {{firstName}}, " + "I enjoyed your post on revenue operations and would value connecting. ".repeat(6);
     seq(1, [{ type: "linkedin_invite", note: long }, email()]);

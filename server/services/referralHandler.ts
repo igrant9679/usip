@@ -26,7 +26,7 @@ import { invokeLLM } from "../_core/llm";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "./humanCopy";
 import { buildBrandContext } from "./brandContext";
 import { upsertPersonForRow } from "./personLink";
-import { usableEmailOrNull } from "../../shared/fieldHygiene";
+import { printableName, usableEmailOrNull } from "../../shared/fieldHygiene";
 
 export interface ReferralOutcome {
   handled: boolean;
@@ -108,7 +108,7 @@ export async function handleReferralReply(
     return { handled: false, detail: "extraction failed" };
   }
 
-  const fullName = String(extracted.name ?? "").trim().slice(0, 160);
+  const fullName = printableName(extracted.name).slice(0, 160);
   if (!fullName) return { handled: false, detail: "no person named in the reply" };
   const parts = fullName.split(/\s+/);
   const firstName = parts[0] ?? "";

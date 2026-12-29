@@ -15,6 +15,7 @@
 
 import { archivedWorkspaceIds } from "./_core/workspaceArchive";
 import { branchTargetIndex } from "@shared/sequenceBranch";
+import { printableName } from "@shared/fieldHygiene";
 import { conditionMet, endIfBooked } from "./sequenceConditions";
 import { inSendWindow } from "./services/sendWindow";
 import { enrollmentRecipientZone, sequenceUsesRecipientTime } from "./services/recipientZone";
@@ -361,12 +362,10 @@ async function linkedinMergeVars(
     ? await db.select({ name: users.name }).from(users).where(eq(users.id, senderUserId)).limit(1)
     : [];
   const [ws] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
-  const firstName = person.firstName ?? "";
-  const lastName = person.lastName ?? "";
   return {
-    firstName,
-    lastName,
-    fullName: [firstName, lastName].filter(Boolean).join(" "),
+    firstName: printableName(person.firstName),
+    lastName: printableName(person.lastName),
+    fullName: printableName(person.firstName, person.lastName),
     title: person.title ?? "",
     company: person.company ?? "",
     accountName: person.company ?? "",

@@ -48,6 +48,7 @@ import {
   type SearchCriteria,
 } from "@shared/prospectSources";
 import { usableEmailOrNull, usablePhoneOrNull } from "@shared/fieldHygiene";
+import { titleWordings } from "@shared/jobTitles";
 import type {
   BudgetSnapshot,
   ProspectRecord,
@@ -457,7 +458,8 @@ export function buildSearchFilters(
   };
   const refuse = (message: string): BuiltFilters => ({ filters, notes, refused: message });
 
-  if (criteria.jobTitles.length) filters.title = criteria.jobTitles;
+  // It matches the words in the order they are written; case makes no difference.
+  if (criteria.jobTitles.length) filters.title = titleWordings(criteria.jobTitles);
 
   if (criteria.seniorities.length) {
     const s = through(criteria.seniorities, (v) => SENIORITY[v.trim().toLowerCase()] ?? null);

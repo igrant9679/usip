@@ -50,7 +50,7 @@ describe("evaluateSequenceQuality sees its subject", () => {
   it("accepts the prospect + intel the writer had, and lists them for the judge", () => {
     expect(fn).toContain("facts?: { prospect: typeof prospectQueue.$inferSelect; intel: typeof prospectIntelligence.$inferSelect }");
     expect(fn).toContain('## What the writer knew about the prospect');
-    for (const s of ["`- Name: ${p.firstName} ${p.lastName}`", "`- Title: ${p.title ?? \"unknown\"}`", "i.companyOneLiner", "primaryHookOf(i)", "painSignals"]) expect(fn).toContain(s);
+    for (const s of ["`- Name: ${printableName(p.firstName, p.lastName)}`", "`- Title: ${p.title ?? \"unknown\"}`", "i.companyOneLiner", "primaryHookOf(i)", "painSignals"]) expect(fn).toContain(s);
   });
 
   it("explains merge tags, the booking link and the fixed sign-off, and forbids credit for invented facts", () => {

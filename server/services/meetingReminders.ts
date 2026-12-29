@@ -19,6 +19,7 @@ import { meetings } from "../../drizzle/schema";
 import { sendWorkspaceEmail } from "../emailDelivery";
 import { resolveBookingUrl } from "../mergeVars";
 import { escapeHtml } from "@shared/escapeHtml";
+import { printableName } from "@shared/fieldHygiene";
 import { confirmedMeetingStatuses } from "@shared/meetingStatus";
 import { formatInZone } from "@shared/availability";
 import { getWorkspaceTimezone } from "./workspaceTimezone";
@@ -110,7 +111,7 @@ export async function sendDueMeetingReminders(): Promise<{ sent: number; conside
       continue;
     }
     const when = fmtWhen(m.scheduledAt as Date, await getWorkspaceTimezone(m.workspaceId));
-    const name = m.contactName?.trim() || "there";
+    const name = printableName(m.contactName) || "there";
 
     let bookingUrl = "";
     try { bookingUrl = await resolveBookingUrl(m.workspaceId, m.ownerUserId); } catch { /* best-effort */ }

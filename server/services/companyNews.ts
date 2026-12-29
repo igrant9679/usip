@@ -50,7 +50,7 @@ import { eligibleFor } from "./prospectSources/registry";
 import { promoteResults, startRun } from "./prospectSources/searchRuns";
 import type { ProspectRecord } from "./prospectSources/types";
 import { waitForRun } from "./recordLookup";
-import { titleMatchLength, titleWordings } from "./research/context";
+import { titleMatchLength, titleWordings } from "@shared/jobTitles";
 import { safeFetch } from "./scraper/ssrfGuard";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;

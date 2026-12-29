@@ -32,7 +32,8 @@ vi.mock("@anthropic-ai/sdk", () => ({
 }));
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
-import { __clearResearchContextCache, formatResearchBlock, researchContextFor, titleMatchLength } from "./services/research/context";
+import { __clearResearchContextCache, formatResearchBlock, researchContextFor } from "./services/research/context";
+import { titleMatchLength } from "@shared/jobTitles";
 import { researchUseFor } from "./services/research/recipient";
 import { checkBrief, holdReason } from "./services/research/avoidCheck";
 import { invokeLLM } from "./_core/llm";

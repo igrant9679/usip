@@ -14,6 +14,7 @@ import type { getDb } from "../db";
 import { stageIndexFor } from "../_core/stageSemantics";
 import { notABounce } from "./replyScope";
 import { activeTaskStatuses } from "@shared/taskStatus";
+import { printableName } from "@shared/fieldHygiene";
 import { heldMeetingStatuses } from "@shared/meetingStatus";
 import { relationshipHealth, type Health, type HealthInputs } from "@shared/relationshipHealth";
 
@@ -203,10 +204,10 @@ export async function dealRecipient(db: Db, workspaceId: number, h: Pick<Company
     if (roles.length) {
       const [c] = await db.select().from(contacts)
         .where(and(eq(contacts.workspaceId, workspaceId), inArray(contacts.id, roles.map((r) => r.contactId)), isNotNull(contacts.email))).limit(1);
-      if (c?.email) return { id: c.id, email: c.email.toLowerCase(), name: `${c.firstName ?? ""} ${c.lastName ?? ""}`.trim() };
+      if (c?.email) return { id: c.id, email: c.email.toLowerCase(), name: printableName(c.firstName, c.lastName) };
     }
   }
   const [c] = await db.select().from(contacts)
     .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.accountId, h.accountId), isNotNull(contacts.email))).limit(1);
-  return c?.email ? { id: c.id, email: c.email.toLowerCase(), name: `${c.firstName ?? ""} ${c.lastName ?? ""}`.trim() } : null;
+  return c?.email ? { id: c.id, email: c.email.toLowerCase(), name: printableName(c.firstName, c.lastName) } : null;
 }

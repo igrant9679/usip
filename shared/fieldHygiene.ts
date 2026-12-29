@@ -52,6 +52,23 @@ export function cleanScrapedField(value: unknown, max: number): string | undefin
   return s.length > max ? s.slice(0, max) : s;
 }
 
+/** What Velocity stores where a name is missing: "(unknown)", and "(company)" for a business with no person. */
+const NAME_SENTINEL = /[<(\[]\s*(?:unknown|company|prospect|n\/?a|none|null|not\s*(?:available|found|known))\s*[>)\]]/gi;
+
+/**
+ * A name as it may be printed in a message: the parts joined, with none that
+ * only marks a missing one. "Jon" and "(unknown)" is "Jon", and so is a joined
+ * "Jon (unknown)" already stored on a meeting. "" when nothing is left.
+ * Everything that fills a name into something people receive goes through here
+ * (owner, 2026-12-29: 223 people have no last name on file).
+ */
+export function printableName(...parts: unknown[]): string {
+  return parts
+    .map((p) => String(p ?? "").replace(NAME_SENTINEL, " ").replace(/\s+/g, " ").trim())
+    .filter((p) => /^(?:Na|Null)$/.test(p) || !isPlaceholderToken(p)) // Real surnames, written as one.
+    .join(" ");
+}
+
 /** Something that can actually receive mail, lowercased — or null. */
 export function usableEmailOrNull(value: unknown): string | null {
   const s = String(value ?? "").trim();

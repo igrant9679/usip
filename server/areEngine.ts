@@ -37,6 +37,7 @@
  */
 import { createHash } from "node:crypto";
 import { and, desc, eq, exists, gte, inArray, isNotNull, isNull, like, lt, lte, ne, notExists, notInArray, or, sql } from "drizzle-orm";
+import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import { getDb } from "./db";
 import {
   areCampaigns,
@@ -135,7 +136,8 @@ import { noticeCampaignFinished } from "./services/are/campaignFinished";
 import { recountCampaignCounters } from "./services/are/campaignCounters";
 import { addressHeld, addressReady, adoptVerifiedAddresses, enrolmentHeldForAddress, isAddressHeld } from "./services/are/emailGate";
 import { parseTargetPlaces, placeFit, placeStringOf } from "./services/placeFit";
-import { cleanScrapedField } from "@shared/fieldHygiene";
+import { cleanScrapedField, printableName } from "@shared/fieldHygiene";
+import { titleMatchLength, titleSpellings, titleWordings } from "@shared/jobTitles";
 import { buildMergeLookup, isEmptyLinkToken, parseMergeToken, resolveMergeName, stripEmptyLinkCarriers } from "@shared/mergeKeys";
 import { affectedRowsOf } from "./_core/claim";
 
@@ -266,13 +268,13 @@ export function applyMerge(text: string, p: Prospect, bookingUrl = ""): string {
    * 20 in-sequence prospects carried an empty or placeholder company when
    * this shipped.
    */
-  const firstName = cleanScrapedField(p.firstName, 100);
-  const lastName = cleanScrapedField(p.lastName, 100);
+  const firstName = printableName(p.firstName).slice(0, 100);
+  const lastName = printableName(p.lastName).slice(0, 100);
   const company = cleanScrapedField(p.companyName, 200);
   const title = cleanScrapedField(p.title, 200);
   const lookup = buildMergeLookup(Object.entries({
-    firstName: firstName ?? "there",
-    lastName: lastName ?? "",
+    firstName: firstName || "there",
+    lastName,
     company: company ?? "your company",
     companyName: company ?? "your company",
     title: title ?? "",
@@ -3597,7 +3599,9 @@ export function scoreIcpMatch(
   let score = 0;
   // Title / seniority match (the strongest signal).
   if (icp.titles.length > 0) {
-    const full = icp.titles.some((t) => { const tt = norm(t); return tt && title.includes(tt); });
+    // Either word order (shared/jobTitles): a "Director of IT" is the "IT Director" asked for.
+    const full = icp.titles.some((t) => { const tt = norm(t); return tt && title.includes(tt); })
+      || titleMatchLength(title, titleWordings(icp.titles)) > 0;
     const token = !full && icp.titles.some((t) => norm(t).split(/\s+/).some((tok) => tok.length > 2 && title.includes(tok)));
     score += full ? 35 : token ? 18 : 0;
   } else {
@@ -4030,6 +4034,22 @@ async function discoverViaQuickenrich(
 }
 
 /**
+ * The CRM people whose title is one of these, in either word order. LIKE reads
+ * inside words: "%IT Director%" is also every "Audit Director". So the other
+ * wordings must begin a word in SQL, where the page is limited, and `fits`
+ * reads the row again for the end of it ("Director of Item Control").
+ */
+export function crmTitleMatch(titles: string[]) {
+  const typed = titles.map((t) => t.toLowerCase());
+  const others = titleSpellings(titles).filter((t) => !titles.includes(t));
+  return {
+    where: (col: AnyMySqlColumn) => or(...titles.map((t) => like(col, `%${t}%`)), ...others.flatMap((t) => [like(col, `${t}%`), like(col, `% ${t}%`)])),
+    fits: (title: string | null) =>
+      typed.some((t) => (title ?? "").toLowerCase().includes(t)) || titleMatchLength(title ?? "", others) > 0,
+  };
+}
+
+/**
  * Internal CRM discovery — seeds a campaign from people the workspace ALREADY
  * has, instead of only hunting strangers.
  *
@@ -4064,6 +4084,8 @@ async function discoverViaInternalCrm(
     return [];
   }
 
+  const title = crmTitleMatch(wanted);
+
   const out: Array<Record<string, unknown>> = [];
 
   /**
@@ -4096,7 +4118,7 @@ async function discoverViaInternalCrm(
       .where(
         and(
           eq(contacts.workspaceId, campaign.workspaceId),
-          or(...wanted.map((t) => like(contacts.title, `%${t}%`))),
+          title.where(contacts.title),
           excludedAccounts.length > 0 ? or(isNull(contacts.accountId), notInArray(contacts.accountId, excludedAccounts)) : undefined,
           excludedContacts.length > 0 ? notInArray(contacts.id, excludedContacts) : undefined,
           excludedDomains.length > 0 ? or(isNull(contacts.companyDomain), notInArray(contacts.companyDomain, excludedDomains)) : undefined,
@@ -4145,7 +4167,7 @@ async function discoverViaInternalCrm(
       // Belt-and-braces: the WHERE above owns this now. Kept because the
       // predicate here is the readable statement of what "actionable" means
       // and the SQL is a translation of it.
-      if (!c.email && !c.companyDomain && !c.companyName) continue;
+      if ((!c.email && !c.companyDomain && !c.companyName) || !title.fits(c.title)) continue;
       out.push({
         firstName: c.firstName,
         lastName: c.lastName,
@@ -4181,18 +4203,20 @@ async function discoverViaInternalCrm(
           and(
             eq(leads.workspaceId, campaign.workspaceId),
             notInArray(leads.status, ["converted", "unqualified"]),
-            or(...wanted.map((t) => like(leads.title, `%${t}%`))),
+            title.where(leads.title),
           ),
         )
-        // The loop below discards nothing, so this page was never starved the
-        // way the contact one was — but an unordered LIMIT still means an
-        // arbitrary slice, so which leads a campaign sources is a coin flip.
+        // The loop below discards next to nothing (a title that only begins the
+        // same), so this page was never starved the way the contact one was —
+        // but an unordered LIMIT still means an arbitrary slice, so which leads
+        // a campaign sources is a coin flip.
         // (It CAN still spend slots on already-queued leads; that waste is
         // invisible from here and is not addressed.)
         .orderBy(desc(leads.id))
         .limit(remaining);
 
       for (const l of leadRows) {
+        if (!title.fits(l.title)) continue;
         out.push({
           firstName: l.firstName,
           lastName: l.lastName,

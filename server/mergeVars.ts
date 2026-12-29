@@ -24,6 +24,7 @@ import { isActiveMember } from "./_core/activeMembers";
 import { contacts, accounts, leads, prospects, bookingLinks, users, workspaceSettings } from "../drizzle/schema";
 import { escapeHtml } from "@shared/escapeHtml";
 import { isHtmlBody } from "@shared/emailBody";
+import { printableName } from "@shared/fieldHygiene";
 import { unguessableSlug } from "@shared/slugify";
 import { isValidTimezone } from "@shared/availability";
 import { clickSignature } from "./services/trackedLinks";
@@ -143,9 +144,9 @@ function buildVarMap(ctx: MergeContext): Map<string, string> {
   const s = ctx.sender ?? {};
 
   // Contact fields
-  m.set("firstName", c.firstName ?? "");
-  m.set("lastName", c.lastName ?? "");
-  m.set("fullName", [c.firstName, c.lastName].filter(Boolean).join(" "));
+  m.set("firstName", printableName(c.firstName));
+  m.set("lastName", printableName(c.lastName));
+  m.set("fullName", printableName(c.firstName, c.lastName));
   m.set("title", c.title ?? "");
   m.set("email", c.email ?? "");
   m.set("phone", c.phone ?? "");
