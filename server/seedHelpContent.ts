@@ -651,6 +651,8 @@ Every engine has the same three-way switch, and they all live on one screen: the
 
 **When it is used up.** Our prospect databases are skipped for the rest of the month, and each place that would have used them says so: a campaign's Logs, the web discovery run log and the search by role, company and place (when you save) on People → Net new, the enrichment sweep's result, the line under Run discovery, Settings → Data sources and Home. Campaigns keep working with the people already found. The allowance starts again on the 1st of the month (UTC).
 
+**When the membership ends.** Our prospect databases stop for every workspace on that membership, searches and previews included, until it is renewed. The people you already have stay, and a key of your own keeps working.
+
 **Nothing to connect.** The prospect databases come with your workspace: you do not need a key of your own.
 
 **More than one workspace.** Workspaces you make share the number of the one you made them from, and so does the limit for a day. Settings → Data sources says how many workspaces share it, and shows what all of them have used. Each workspace counts its own people: somebody saved in two of them counts twice.

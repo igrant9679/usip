@@ -34,7 +34,9 @@
  * exists (_core/workspaceArchive): engines skip it, members below super_admin
  * are refused, nothing is deleted. The owner can still open it and read their
  * data but cannot restore it (admin.unarchiveWorkspace asks membershipEnded);
- * an active membership restores it.
+ * an active membership restores it. Prospect data on a key that is not its
+ * own stops too, by hand as well (owner, 2026-12-29: "stop ended memberships
+ * from taking shared data"; services/prospectAllowance).
  *
  * THE WORKSPACES MADE FROM IT share its plan's prospect data (owner,
  * 2026-12-29; services/allowanceSharing), so its plan changes theirs at once,
@@ -56,7 +58,7 @@ import {
 } from "@shared/membership";
 import type { MembershipPlan } from "@shared/prospectAllowance";
 import { createWorkspace } from "./workspaceCreation";
-import { allowanceAccountOf, closeSharingWorkspaces, reopenSharingWorkspaces } from "./allowanceSharing";
+import { closeSharingWorkspaces, reopenSharingWorkspaces } from "./allowanceSharing";
 import { allowanceFor, membershipPlanOf, setMembershipPlan } from "./prospectAllowance";
 import { isEmailVerificationPending } from "./accountEmailVerification";
 
@@ -538,22 +540,7 @@ export async function correctOwnerAddress(input: AddressInput): Promise<Membersh
   return { ...(await viewOf(db, { ...link, userId: account.id })), changed: true };
 }
 
-/**
- * True when the membership this workspace runs on is over, so only a renewal
- * (or the platform owner) restores it: its own, or that of the workspace
- * whose plan it shares.
- */
-export async function membershipEnded(workspaceId: number): Promise<boolean> {
-  const db = await getDb();
-  if (!db) return false;
-  const statusOf = (id: number) => db.select({ status: membershipLinks.status }).from(membershipLinks).where(eq(membershipLinks.workspaceId, id));
-  let rows = await statusOf(workspaceId);
-  if (rows.length === 0) {
-    const { accountId } = await allowanceAccountOf(workspaceId);
-    if (accountId !== workspaceId) rows = await statusOf(accountId);
-  }
-  return rows.length > 0 && rows.every((r) => r.status === "ended");
-}
+export { membershipEnded } from "./allowanceSharing";
 
 /**
  * True when this workspace was made for this person by a membership bought on

@@ -17,7 +17,11 @@
  *      a new one from a membership that is over;
  *   4. what cannot be read or linked is never unlimited;
  *   5. every door that makes a workspace says whose amount it uses;
- *   6. the screens say it is shared.
+ *   6. the screens say it is shared;
+ *   7. (owner, the same day: "stop ended memberships from taking shared data")
+ *      an ended membership takes nothing on a shared or lent key, by hand
+ *      either, in any of its workspaces, until it is renewed; its own keys,
+ *      and every workspace no membership is behind, work as before.
  *
  * Real routers and services against the SQL-evaluating fake.
  */
@@ -55,14 +59,19 @@ import { appRouter } from "./routers";
 import { encryptSecret } from "./_core/crypto";
 import { invalidateArchivedWorkspaceCache } from "./_core/workspaceArchive";
 import { allowanceAccountOf, workspacesSharing } from "./services/allowanceSharing";
-import { allowanceFor, dailyUsedToday, holdAllowance, membershipPlanOf, tryConsume } from "./services/prospectAllowance";
+import { allowanceFor, dailyUsedToday, holdAllowance, membershipPlanOf, setMembershipPlan, tryConsume } from "./services/prospectAllowance";
 import { invalidatePoolCache } from "./services/prospectPool";
-import { singleSourceFor } from "./services/prospectSourceChoice";
+import { singleSourceFor, sourceChoices } from "./services/prospectSourceChoice";
+import { eligibleFor } from "./services/prospectSources/registry";
+import { countMatches, startRun } from "./services/prospectSources/searchRuns";
+import { quickenrichFindEmailByLinkedIn } from "./services/quickenrich";
+import { lookupOutside, waitForRun } from "./services/recordLookup";
+import { emptyCriteria } from "@shared/prospectSources";
 import { membershipEnded, membershipState, provisionMembership, updateMembership } from "./services/membership";
 import { ARTICLES } from "./seedHelpContent";
 import { MEMBERSHIP_ENDED_CREATE_MESSAGE, MEMBERSHIP_ENDED_RESTORE_MESSAGE, parseProvision } from "@shared/membership";
 import {
-  ALLOWANCE_UNKNOWN_REASON, PLAN_MONTHLY_LIMIT, allowanceNewWorkspaceLine, allowancePeriod, allowanceSharedLine, allowanceUsedUpReason, buildAllowance, planDailyCap,
+  ALLOWANCE_ENDED_REASON, ALLOWANCE_UNKNOWN_REASON, PLAN_MONTHLY_LIMIT, allowanceLauncherLine, allowanceNewWorkspaceLine, allowancePeriod, allowanceSharedLine, allowanceUsedUpReason, buildAllowance, planDailyCap,
 } from "@shared/prospectAllowance";
 import { workspaceSharedAllowance } from "../drizzle/schema";
 import { ProspectAllowanceCard } from "../client/src/components/usip/settings/ProspectAllowanceCard";
@@ -517,5 +526,151 @@ describe("6. the screens, the words and the schema", () => {
     }
     expect(sql).toContain("CREATE TABLE IF NOT EXISTS `workspace_shared_allowance`");
     expect(sql).toContain("`workspaceId` int NOT NULL PRIMARY KEY");
+  });
+});
+
+describe("7. an ended membership takes no shared prospect data", () => {
+  const criteria = { ...emptyCriteria(), jobTitles: ["Finance Director"] };
+  const who = { linkedinUrl: "https://www.linkedin.com/in/someone-0" };
+  const vendorCalls = () => vi.mocked(globalThis.fetch).mock.calls.length;
+  /** Whether a search here may use the source, and if not, why. */
+  const search = async (ws: number) => {
+    const { eligible, skipped } = await eligibleFor(ws, criteria, { only: ["quickenrich"] });
+    return eligible.length > 0 ? "runs" : skipped.find((s) => s.slug === "quickenrich");
+  };
+  const STOPPED = { reason: "membership_ended", detail: ALLOWANCE_ENDED_REASON };
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no vendor may be asked"); }));
+    return () => vi.unstubAllGlobals();
+  });
+
+  it("nothing is held or searched in any of its workspaces, and a renewal gives back what was left", async () => {
+    const first = await buy();
+    const second = await make(MEMBER, first);
+    await (await holdAllowance(first, "quickenrich", 10)).settle(people(10, "a"));
+    for (const id of [first, second]) expect(await search(id), String(id)).toBe("runs");
+
+    await site({ status: "ended" });
+    for (const id of [first, second]) {
+      expect(await holdAllowance(id, "quickenrich", 5), String(id)).toMatchObject({ metered: true, granted: 0, reason: ALLOWANCE_ENDED_REASON });
+      expect(await search(id), String(id)).toMatchObject(STOPPED);
+    }
+    expect(monthUsed(first)).toBe(10);
+
+    await site({ status: "active" });
+    for (const id of [first, second]) {
+      expect((await holdAllowance(id, "quickenrich", 5)).granted, String(id)).toBe(5);
+      expect(await search(id), String(id)).toBe("runs");
+    }
+    expect(monthUsed(first)).toBe(20);
+  });
+
+  it("its owner, by hand in the archived workspace: a search, a count, a lookup and an email lookup ask no vendor", async () => {
+    const first = await buy();
+    await (await holdAllowance(first, "quickenrich", 1)).settle([who]);
+    await site({ status: "ended" });
+    // They can still open it.
+    expect(await caller(MEMBER, first).spend.allowance()).toMatchObject({ plan: "contributor", ended: true });
+    const { runId } = await startRun(first, MEMBER, criteria, 25, ["quickenrich"]);
+    const view = await waitForRun(first, runId, 5000);
+    expect(view?.run).toMatchObject({ status: "complete", recordsReturned: 0 });
+    expect((view!.run.perSource as any).quickenrich).toEqual({ skipped: "membership_ended", detail: ALLOWANCE_ENDED_REASON });
+    await expect(countMatches(first, criteria, ["quickenrich"])).rejects.toThrow(ALLOWANCE_ENDED_REASON);
+    const looked = await lookupOutside({ workspaceId: first, userId: MEMBER, isAdmin: true }, "Acme Foundation", "company");
+    expect(looked.notes).toContain(ALLOWANCE_ENDED_REASON);
+    // Not even for somebody it had paid for before.
+    expect(await quickenrichFindEmailByLinkedIn("pool-qe-key", who.linkedinUrl, { workspaceId: first, feature: "test" }))
+      .toMatchObject({ email: null, reason: "allowance_exhausted", note: ALLOWANCE_ENDED_REASON });
+    expect(vendorCalls()).toBe(0);
+  });
+
+  it("a key lent to it, or the deployment's own, is stopped like the pool's", async () => {
+    const first = await buy();
+    rows("workspace_key_shares").push({ id: 1, ownerWorkspaceId: LSI, targetWorkspaceId: first, keyKind: "quickenrich" });
+    rows("prospect_pool_sources").find((r) => r.slug === "quickenrich").shared = false;
+    invalidatePoolCache();
+    expect((await holdAllowance(first, "quickenrich", 1)).granted).toBe(1);
+    expect((await holdAllowance(first, "quickenrich", 1, { apiKey: "deployment-key" })).granted).toBe(1);
+    await site({ status: "ended" });
+    expect(await holdAllowance(first, "quickenrich", 1)).toMatchObject({ granted: 0, reason: ALLOWANCE_ENDED_REASON });
+    expect(await holdAllowance(first, "quickenrich", 1, { apiKey: "deployment-key" })).toMatchObject({ granted: 0, reason: ALLOWANCE_ENDED_REASON });
+    expect(await search(first)).toMatchObject(STOPPED);
+  });
+
+  it("a key of its own keeps working", async () => {
+    const first = await buy();
+    settings(first).quickenrichApiKeyEnc = encryptSecret("their-own-key");
+    await site({ status: "ended" });
+    expect(await holdAllowance(first, "quickenrich", 40)).toMatchObject({ metered: false, granted: 40, reason: null });
+    expect(await search(first)).toBe("runs");
+  });
+
+  it("taking it off its plan, or restoring it by hand, does not turn shared data back on: a renewal does", async () => {
+    const first = await buy();
+    const second = await make(MEMBER, first);
+    joins(second, OWNER);
+    await site({ status: "ended" });
+    await setMembershipPlan(first, null);
+    await caller(OWNER, second).dangerZone.unarchiveWorkspace();
+    expect(workspace(second).archivedAt).toBeNull();
+    for (const id of [first, second]) {
+      expect(await holdAllowance(id, "quickenrich", 5), String(id)).toMatchObject({ granted: 0, reason: ALLOWANCE_ENDED_REASON });
+      expect(await search(id), String(id)).toMatchObject(STOPPED);
+    }
+  });
+
+  it("leaves alone every workspace that membership is not behind", async () => {
+    const first = await buy();
+    const onItsOwnPlan = await make(MEMBER, first);
+    settings(onItsOwnPlan).membershipPlan = "member";
+    const trial = await signUp();
+    // One the platform owner made for a client: on no plan, linked to nothing.
+    const client = await make(OWNER, LSI);
+    await site({ status: "ended" });
+    for (const id of [onItsOwnPlan, trial, client]) {
+      expect((await holdAllowance(id, "quickenrich", 5)).granted, String(id)).toBe(5);
+      expect(await search(id), String(id)).toBe("runs");
+      expect(await allowanceFor(id), String(id)).not.toHaveProperty("ended");
+    }
+    expect((await holdAllowance(LSI, "quickenrich", 5000)).granted).toBe(5000);
+  });
+
+  it("when it cannot be read whether it has ended, nothing shared is used and it does not say it has", async () => {
+    const first = await buy();
+    settings(LSI).membershipPlan = null;
+    h.failRead = { table: "membership_links", error: Object.assign(new Error("lost"), { code: "ER_LOCK_DEADLOCK", sqlMessage: "deadlock" }) };
+    expect(await holdAllowance(first, "quickenrich", 5)).toMatchObject({ granted: 0, reason: ALLOWANCE_UNKNOWN_REASON });
+    expect(await search(first)).toMatchObject({ reason: "membership_unreadable", detail: ALLOWANCE_UNKNOWN_REASON });
+    expect(await caller(MEMBER, first).spend.allowance()).toEqual({ plan: null, unreadable: true });
+    // The platform owner's own keys never ask.
+    expect((await holdAllowance(LSI, "quickenrich", 5)).granted).toBe(5);
+    expect(await search(LSI)).toBe("runs");
+  });
+
+  it("the screens say so in place of a number that cannot be used", async () => {
+    const first = await buy();
+    setUsed(first, 3000);
+    await site({ status: "ended" });
+    const a = await allowanceFor(first);
+    if (!a.plan) throw new Error("expected a plan");
+    h.card = a;
+    const card = renderToStaticMarkup(createElement(ProspectAllowanceCard));
+    expect(card).toContain(ALLOWANCE_ENDED_REASON);
+    // Not "it resets on the 1st": it would not.
+    expect(card).not.toMatch(/resets|used this month|3,000/);
+    expect(allowanceLauncherLine(a)).toBe("Prospect data: off until the membership is renewed");
+    expect(allowanceNewWorkspaceLine(a)).toMatch(/^This membership has ended/);
+    const { choices } = await sourceChoices(first);
+    expect(choices.length).toBeGreaterThan(0);
+    expect(choices.every((c) => !c.hasRoom && c.roomNote === "off until the membership is renewed")).toBe(true);
+    expect((await caller(MEMBER, first).attention.summary()).prospectDataUsedUp).toBeNull();
+    await site({ status: "active" });
+    expect((await caller(MEMBER, first).attention.summary()).prospectDataUsedUp).toMatchObject({ used: 3000 });
+  });
+
+  it("the help and the site's contract say it", () => {
+    expect(ARTICLES.find((x) => x.slug === "prospect-data-allowance")!.bodyMarkdown).toContain("**When the membership ends.** Our prospect databases stop for every workspace on that membership");
+    expect(read("docs/membership-api.md")).toContain("Our prospect databases stop for it too, searches included, until `active`");
   });
 });

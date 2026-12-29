@@ -29,9 +29,11 @@ import {
   type SourceCapabilities,
 } from "@shared/prospectSources";
 import { ARE_SOURCE_IDS, resolveSourceOrder, type AreSourceId } from "@shared/areSources";
+import { ALLOWANCE_ENDED_REASON, ALLOWANCE_UNKNOWN_REASON } from "@shared/prospectAllowance";
 import type { BudgetSnapshot, ProspectSource, SourceCredentials } from "./types";
 import { credentialView, loadCredentials, type CredentialRowView } from "./credentials";
 import { circuitState, type CircuitState } from "./circuit";
+import { membershipEnded } from "../allowanceSharing";
 import { remainingUnits } from "./ledger";
 import { createWarmySenderSource } from "./adapters/warmysender";
 import { createQuickEnrichSource } from "./adapters/quickenrich";
@@ -206,7 +208,7 @@ export interface EligibleSource {
 
 export interface SkippedSource {
   slug: ProspectSourceSlug;
-  reason: "no_credentials" | "credential_invalid" | "disabled" | "cannot_honour" | "budget_exhausted" | "circuit_open" | "not_implemented" | "not_selected";
+  reason: "no_credentials" | "credential_invalid" | "disabled" | "cannot_honour" | "budget_exhausted" | "circuit_open" | "not_implemented" | "not_selected" | "membership_ended" | "membership_unreadable";
   detail: string;
 }
 
@@ -218,6 +220,22 @@ export interface SkippedSource {
 export async function sourceSwitchedOff(workspaceId: number, slug: ProspectSourceSlug): Promise<boolean> {
   const { mask } = await workspaceOrder(workspaceId);
   return mask[slug] === false;
+}
+
+/**
+ * Why this workspace may not search on a shared or lent key, or null when it
+ * may: its membership is over (owner, 2026-12-29: "stop ended memberships
+ * from taking shared data"), or that could not be read. A search is never
+ * counted against a plan, so the allowance's own hold does not see one: it is
+ * stopped here, where every search, preview and free count picks its sources.
+ */
+async function sharedDataStopped(workspaceId: number): Promise<Pick<SkippedSource, "reason" | "detail"> | null> {
+  try {
+    return (await membershipEnded(workspaceId)) ? { reason: "membership_ended", detail: ALLOWANCE_ENDED_REASON } : null;
+  } catch (e) {
+    console.error(`[prospectSources] could not read whether workspace ${workspaceId}'s membership has ended; shared sources are not used until it can be:`, (e as Error)?.message);
+    return { reason: "membership_unreadable", detail: ALLOWANCE_UNKNOWN_REASON };
+  }
 }
 
 /**
@@ -246,6 +264,9 @@ export async function eligibleFor(
   const skipped: SkippedSource[] = [];
   const sources = listSources();
   const only = opts?.only ? new Set(opts.only) : null;
+  // Asked once, and only when a source here runs on a key that is not its own.
+  let over: Promise<Pick<SkippedSource, "reason" | "detail"> | null> | null = null;
+  const sharedStopped = () => (over ??= sharedDataStopped(workspaceId));
   for (let i = 0; i < sources.length; i++) {
     const s = sources[i];
     if (!isImplemented(s)) { skipped.push({ slug: s.slug, reason: "not_implemented", detail: "registered, not implemented" }); continue; }
@@ -256,6 +277,10 @@ export async function eligibleFor(
     if (mask[s.slug] === false) { skipped.push({ slug: s.slug, reason: "disabled", detail: "disabled in workspace Settings" }); continue; }
     const creds = await loadCredentials(workspaceId, s);
     if (!creds) { skipped.push({ slug: s.slug, reason: "no_credentials", detail: "no API key for this workspace" }); continue; }
+    if (creds.origin !== "own") {
+      const stop = await sharedStopped();
+      if (stop) { skipped.push({ slug: s.slug, ...stop }); continue; }
+    }
     if (s.credentialMode === "table") {
       const view = await credentialView(workspaceId, s);
       if (view.status === "invalid") { skipped.push({ slug: s.slug, reason: "credential_invalid", detail: view.validationError ?? "key failed validation" }); continue; }

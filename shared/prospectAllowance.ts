@@ -101,6 +101,8 @@ export type ProspectAllowance = {
   resetsOn: string;
   /** How many workspaces use this amount together, when more than one does. `used` is all of them. */
   sharedBy?: number;
+  /** The membership behind it is over: none of it can be used until it is renewed (owner 2026-12-29). */
+  ended?: true;
 };
 
 /** No plan: no allowance, nothing counted. */
@@ -153,6 +155,7 @@ export function allowanceSharedLine(a: ProspectAllowance): string | null {
 
 /** In the New workspace dialog, for a member on a plan: what the new one gets. */
 export function allowanceNewWorkspaceLine(a: ProspectAllowance): string {
+  if (a.ended) return "This membership has ended, so no new workspace can be made from it until it is renewed.";
   return `It shares this workspace's prospect data on the ${a.planLabel} plan: ${n(a.limit)} a month between them, ${n(a.remaining)} left this month.`;
 }
 
@@ -169,8 +172,17 @@ export function allowanceShrunkReason(a: ProspectAllowance, granted: number, ask
 export const ALLOWANCE_UNKNOWN_REASON =
   "This workspace's prospect-data allowance could not be read, so the shared prospect databases were not used this time. It is tried again on the next run.";
 
+/**
+ * Why a shared or lent source is not used, for a workspace whose membership
+ * is over (owner, 2026-12-29: "stop ended memberships from taking shared
+ * data"). Its own keys keep working.
+ */
+export const ALLOWANCE_ENDED_REASON =
+  "This membership has ended, so our prospect databases cannot be used here until it is renewed. A key of your own still works, and nothing has been deleted.";
+
 /** The launchers' line: "Prospect data: 2,588 of 3,000 left this month", or the used-up sentence. */
 export function allowanceLauncherLine(a: ProspectAllowance): string {
+  if (a.ended) return "Prospect data: off until the membership is renewed";
   if (allowanceUsedUp(a)) return `Prospect data: used up this month (${n(a.limit)} of ${n(a.limit)}), resets ${resetDayShort(a.resetsOn)}`;
   return `Prospect data: ${n(a.remaining)} of ${n(a.limit)} left this month`;
 }

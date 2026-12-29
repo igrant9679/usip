@@ -8,12 +8,13 @@
  * prospect data comes from our prospect databases up to the month's number,
  * and a key of the workspace's own is only needed to go past it (own keys are
  * never counted). Used up, it says so in the words every run uses
- * (shared/prospectAllowance). A workspace on no plan sees nothing here: its
+ * (shared/prospectAllowance). Once the membership has ended it says only that.
+ * A workspace on no plan sees nothing here: its
  * page is exactly what it was.
  */
 import { trpc } from "@/lib/trpc";
 import { Database } from "lucide-react";
-import { allowanceSharedLine, allowanceSummaryLine, allowanceUsedUp, allowanceUsedUpReason, isMembershipPlan, planDailyCap, type ProspectAllowance } from "@shared/prospectAllowance";
+import { ALLOWANCE_ENDED_REASON, allowanceSharedLine, allowanceSummaryLine, allowanceUsedUp, allowanceUsedUpReason, isMembershipPlan, planDailyCap, type ProspectAllowance } from "@shared/prospectAllowance";
 
 type AllowanceData = ProspectAllowance | { plan: null; unreadable?: true };
 
@@ -34,6 +35,13 @@ export function ProspectAllowanceCard() {
     );
   }
   const a = d as ProspectAllowance;
+  if (a.ended) {
+    return (
+      <section role="status" className="rounded-xl border border-amber-300/70 bg-amber-50/60 dark:bg-amber-950/20 p-4 text-xs" data-prospect-allowance-card data-membership-ended>
+        {ALLOWANCE_ENDED_REASON}
+      </section>
+    );
+  }
   const usedUp = allowanceUsedUp(a);
   const pct = a.limit > 0 ? Math.min(100, Math.round((a.used / a.limit) * 100)) : 100;
   return (
