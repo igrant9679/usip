@@ -228,7 +228,7 @@ describe("the inbound voice agent", () => {
     const bridge = read("server/services/voiceBridge.ts");
     expect(bridge).toContain('const researchUse = await researchUseFor(agent.workspaceId, "voice", refFromRelated(callRow?.relatedType, callRow?.relatedId));');
     expect(bridge).toContain("const research = (await researchContextFor(agent.workspaceId, researchUse)).block;");
-    expect(bridge).toContain("defaultInstructions(agent.name, ownerName), brand, research].filter(Boolean)");
+    expect(bridge).toContain("const instructions = [script, brand, research].filter(Boolean)");
   });
 
   it("the brief is short and carries no statistics, and an unmatched caller gets none", async () => {

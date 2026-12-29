@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "voice-agent-hint-and-opening", at: "2026-12-29T19:30:00Z",
+    title: "Voice agents: the language hint works, the AI notice stays",
+    body: "A voice agent's language hint now works on every call. Before, calls the agents placed ignored it. On numbers registered with xAI, writing your own instructions used to replace the built-in script, including the part where the agent says it's an AI. Your instructions now add to that script, and every agent that answers says it's an AI and that the call is transcribed.",
+    href: "/settings",
+  },
+  {
     id: "ended-membership-data", at: "2026-12-29T18:08:00Z",
     title: "When a membership ends, its prospect data stops",
     body: "Once a membership is over, our prospect databases can't be used in its workspaces, searches and previews included, until it's renewed. Everyone you've already saved stays, and prospect source keys of your own keep working. Nothing changes while your membership is active.",

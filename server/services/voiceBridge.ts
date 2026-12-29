@@ -12,7 +12,7 @@
  */
 import WebSocket from "ws";
 import { eq } from "drizzle-orm";
-import { users, voiceAgents, voiceCalls, workspaceSettings } from "../../drizzle/schema";
+import { users, voiceAgents, voiceCalls, workspaceSettings, workspaces } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { tryDecryptSecret } from "../_core/crypto";
 import { linkedKey } from "./keyShares";
@@ -23,7 +23,7 @@ import { researchContextFor } from "./research/context";
 import { refFromRelated, researchUseFor } from "./research/recipient";
 import { hasKnowledge, searchKnowledge } from "./knowledgeSearch";
 import { suppressNumber } from "../routers/aiCalls";
-import { doNotCallTool, historyBlock, knowledgeSearchRule, knowledgeSearchTool, knowledgeToolResult, VOICE_REASONING } from "./voiceCallScript";
+import { buildCallBackInstructions, doNotCallTool, historyBlock, knowledgeSearchRule, knowledgeSearchTool, knowledgeToolResult, VOICE_REASONING } from "./voiceCallScript";
 import { buildPersonHistory, personIdForRecord } from "./personHistory";
 import { ToolTurns } from "./voiceToolTurns";
 // Hard safety cap — hang up runaway calls (also caps vendor spend at $0.05/min).
@@ -69,17 +69,6 @@ async function finalizeRow(
   }
 }
 
-function defaultInstructions(agentName: string, ownerName: string | null): string {
-  const onBehalf = ownerName ? ` You answer calls on behalf of ${ownerName}, who is currently unavailable.` : "";
-  return (
-    `You are ${agentName}, a professional AI phone assistant.${onBehalf} ` +
-    `The caller is likely returning a call about a business conversation. Greet them briefly, ` +
-    `find out who is calling and what they need, offer to take a detailed message or arrange a ` +
-    `time for a call back, and confirm their contact details. Be concise, warm and professional. ` +
-    `Never claim to be human. If asked something you don't know, say you'll pass the question along.`
-  );
-}
-
 /**
  * Answer an inbound call. Fire-and-forget from the webhook (the webhook must
  * ACK xAI quickly); all outcomes land on the voice_calls row.
@@ -106,9 +95,9 @@ export function answerInboundCall(opts: BridgeOpts): void {
       return;
     }
     /**
-     * 🔴 THIS NAME IS SPOKEN TO A LIVE CALLER. `defaultInstructions` puts it in
-     * the agent's system prompt as "You answer calls on behalf of {ownerName},
-     * who is currently unavailable" — so an agent whose owner has left the
+     * 🔴 THIS NAME IS SPOKEN TO A LIVE CALLER. `buildCallBackInstructions` puts it
+     * in the agent's system prompt as "an AI assistant answering calls for
+     * {ownerName} at {company}" — so an agent whose owner has left the
      * company introduces itself on their behalf, out loud, to a customer.
      *
      * A DELETED member happened to be safe by accident (no users row, so the
@@ -126,6 +115,8 @@ export function answerInboundCall(opts: BridgeOpts): void {
       const [owner] = await db.select({ name: users.name }).from(users).where(eq(users.id, voiceOwnerUserId)).limit(1);
       ownerName = owner?.name ?? null;
     }
+    const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, agent.workspaceId)).limit(1);
+    const script = buildCallBackInstructions({ agentName: agent.name, ownerName, companyName: workspace?.name ?? "", agentInstructions: agent.instructions });
     // The caller hears the workspace's own company facts and voice (owner ask
     // 2026-09-24: every AI communication informed by the workspace's messaging).
     const brand = await buildBrandContext(agent.workspaceId).catch(() => "");
@@ -191,7 +182,7 @@ export function answerInboundCall(opts: BridgeOpts): void {
 
     sock.on("open", () => {
       opened = true;
-      const instructions = [agent.instructions?.trim() || defaultInstructions(agent.name, ownerName), brand, research].filter(Boolean).join("\n\n");
+      const instructions = [script, brand, research].filter(Boolean).join("\n\n");
       const session: Record<string, unknown> = {
         voice: agent.voice || "eve",
         // The brand block carries the knowledge base's overview; with
@@ -201,8 +192,9 @@ export function answerInboundCall(opts: BridgeOpts): void {
         reasoning: VOICE_REASONING,
         tools: [...(canSearch ? [knowledgeSearchTool()] : []), doNotCallTool()],
       };
-      if (agent.languageHint) {
-        session.audio = { input: { transcription: { language_hint: agent.languageHint } } };
+      const languageHint = agent.languageHint?.trim();
+      if (languageHint) {
+        session.audio = { input: { transcription: { language_hint: languageHint } } };
       }
       sock.send(JSON.stringify({ type: "session.update", session }));
       // Trigger the greeting — the agent speaks first on a call-back.
