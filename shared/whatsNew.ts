@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "data-health-faster", at: "2026-12-30T23:59:00Z",
+    title: "Data Health loads faster",
+    body: "Checking for people who are in both People and your contacts could take more than half a minute in a large workspace. Velocity now looks each address up directly instead of reading everyone.",
+    href: "/data-health",
+  },
+  {
     id: "header-buttons-fit", at: "2026-12-30T23:58:00Z",
     title: "Buttons no longer run off the side of the page",
     body: "On a laptop, some buttons at the top of a page were cut off at the right edge: Connect Account in Settings, and Clone and Archive on a campaign. They now move to a second line when they don't fit. On Connected accounts, the one-time set-up buttons are under More.",
