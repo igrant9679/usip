@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "voice-short-calls", at: "2026-12-30T20:10:00Z",
+    title: "AI calls are shorter and go straight to the meeting",
+    body: "When a voice agent calls someone, it says a simple hello, asks for less than a minute of their time, gives one plain reason for calling and asks for a meeting. It no longer asks several questions first. If the person is unsure, it asks one, and it takes a clear no for an answer.",
+    href: "/v2/calls?view=ai",
+  },
+  {
     id: "voice-greets-first", at: "2026-12-30T19:40:00Z",
     title: "Voice agents say hello first when nobody speaks",
     body: "If someone answers an AI call and says nothing, the agent now greets them after about two seconds. It also hears a hello said the moment they pick up. Some finished calls were missing their summary, timeline entry and notice; new calls get them. The call log updates by itself during a call.",

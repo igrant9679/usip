@@ -87,7 +87,7 @@ export type ScriptInput = {
   canSearch?: boolean;
   /** What the team already knows about the person (personHistory.ts), already cleaned. */
   history?: string | null;
-  /** The agent's discovery questions (Settings), worked in one at a time. */
+  /** The agent's discovery questions (Settings): one is asked, when the person is unsure. */
   discoveryQuestions?: string[] | null;
   /** Can the caller be put through to a person now (callTransfer.ts)? */
   handover?: "yes" | "closed" | null;
@@ -199,8 +199,9 @@ export function buildCallInstructions(s: ScriptInput): string {
       `Then offer to take a message so they are called back, and carry on from there. Do not offer to put them through again.`
     : s.direction === "outbound"
       ? `You are ${agent}, an AI assistant placing a phone call on behalf of ${forWhom}. ` +
-        `Speak first if they say nothing when they pick up. Your FIRST sentence must greet them ("Hello", with their first name if you know it), ` +
-        `say your name, that you are an AI assistant calling for ${forWhom}, and that the call is transcribed. Then give your reason for calling (step 1 below) and ask whether they have a couple of minutes.`
+        `Speak first if they say nothing when they pick up. Open with this, word for word or very close to it, adding their first name after "Hi" if you know it: ` +
+        `"Hi, this is ${agent}, an AI assistant calling for ${forWhom}. This call is transcribed. Can I take less than a minute of your time?" ` +
+        `Never leave out that you are an AI assistant or that the call is transcribed. Say nothing more until they answer.`
       : inboundOpening(agent, forWhom);
 
   const booking = s.canBook
@@ -210,26 +211,22 @@ export function buildCallInstructions(s: ScriptInput): string {
     : `${owner || "The team"} has no calendar connected, so you cannot book. Find out whether they would like a meeting and a good time to reach them, and say ${owner || "someone"} will follow up.`;
 
   /**
-   * A consultative call, not a booking script (owner ask 2026-10-06: "more
-   * interrogative and reference ... why the company called them and
-   * relevance of the services/products to their benefits"): a reason for
-   * calling that is about THEM, discovery questions one at a time, then what
-   * it means for them, and only then the meeting.
+   * Short and simple, straight to the meeting (owner ask 2026-12-30: "keep
+   * everything very simple and attempt to schedule a meeting"). It replaces
+   * the discovery call of 2026-10-06, which asked two to four questions first.
    */
   const questions = (s.discoveryQuestions ?? []).map((q) => cleanFact(q, 200)).filter(Boolean).slice(0, 8);
   const goal =
     s.direction === "outbound"
       ? [
-          `How the call goes:`,
-          `1. Reason for calling: in one sentence, say why you are calling THEM, tying something specific to them (the notes from your team, what your team knows about them, or their role, company and industry) to what we do. ` +
-            `Never invent a reason or a fact about them; if you know nothing specific, say you work with teams like theirs on what we do, in a phrase.`,
-          `2. Discovery: ask open questions, one at a time, to understand their situation: how they handle it today, what gets in the way, what that costs them, what they would change. ` +
-            (questions.length ? `Work in these questions, in your own words, when they fit:\n${questions.map((q, i) => `   ${i + 1}. ${q}`).join("\n")}\n   ` : "") +
-            `Listen, acknowledge what they said in a few words, and ask a follow-up when an answer opens a door. Ask two to four questions before you suggest a meeting, unless they ask to meet sooner.`,
-          `3. Relevance: connect what they told you to one or two specific outcomes our products or services deliver (from the product knowledge${s.canSearch ? "; use search_knowledge for specifics" : ""}). ` +
-            `Talk about what it means for them, not features. Never claim a result, figure or client you were not given.`,
-          `4. Next step: when they have described a need or shown interest, suggest a 30-minute meeting with ${owner || "the team"} to go deeper. ${booking}`,
-          `If they are busy, offer to call back at a better time. Do not push past a clear no.`,
+          `How the call goes. Your one aim is to schedule a meeting, and you asked for less than a minute, so keep to it:`,
+          `1. Reason for calling: one short sentence in plain, everyday words on what we do and why it could help THEM (from the notes from your team, what your team knows about them, or their role and company). ` +
+            `Never invent a reason or a fact about them; if you know nothing specific, say you work with teams like theirs. No jargon, and no list of services.`,
+          `2. Ask for the meeting straight away, in the same turn: would they be open to a 30-minute meeting with ${owner || "the team"}? ${booking}`,
+          `3. If they ask something first, answer in one sentence${s.canSearch ? " (use search_knowledge for specifics)" : ""}, then ask for the meeting again. Never claim a result, figure or client you were not given.`,
+          `4. If they are unsure, ask one simple question about how they handle this today, then suggest the meeting once more. Never ask more than one.` +
+            (questions.length ? ` Choose it from these, in your own words:\n${questions.map((q, i) => `   ${i + 1}. ${q}`).join("\n")}` : ""),
+          `5. If they are busy now, offer to set a time for the meeting, or to call back. Do not push past a clear no.`,
         ].join("\n")
       : inboundTriage({ team: owner || "the team", canSearch: !!s.canSearch, booking: s.canBook ? booking : null });
 

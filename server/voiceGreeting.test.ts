@@ -160,8 +160,8 @@ describe("a voicemail Plivo took for a person", () => {
     const base = { agentName: "Elsi", ownerName: "Idris Grant", companyName: "LSI Media", brand: "", agentInstructions: null, callNotes: null, person: null, canBook: false };
     const out = buildCallInstructions({ ...base, direction: "outbound" });
     expect(out).toContain(`end_call with result "voicemail"`);
-    expect(out).toContain("Speak first if they say nothing when they pick up. Your FIRST sentence must greet them");
-    expect(out).toContain("that the call is transcribed");
+    expect(out).toContain("Speak first if they say nothing when they pick up. Open with this");
+    expect(out).toContain("This call is transcribed.");
     expect(buildCallInstructions({ ...base, direction: "inbound" })).not.toContain(`result "voicemail"`);
     const end = callTools(false).find((t) => t.name === "end_call") as any;
     expect(end.parameters.properties.result.enum).toContain("voicemail");
