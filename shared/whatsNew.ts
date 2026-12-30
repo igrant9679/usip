@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "header-buttons-fit", at: "2026-12-30T23:58:00Z",
+    title: "Buttons no longer run off the side of the page",
+    body: "On a laptop, some buttons at the top of a page were cut off at the right edge: Connect Account in Settings, and Clone and Archive on a campaign. They now move to a second line when they don't fit. On Connected accounts, the one-time set-up buttons are under More.",
+    href: "/v2/settings/connected-accounts",
+  },
+  {
     id: "own-targeting-own-scoring", at: "2026-12-30T23:08:00Z",
     title: "Campaigns with their own targeting are scored on it",
     body: "The ICP page's anti-patterns, learned from past deals, no longer lower a prospect's score in a campaign that has its own job titles or industries. To leave people out of such a campaign, use Never target in its Settings. Scores already given stay as they are.",
