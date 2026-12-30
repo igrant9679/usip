@@ -4,7 +4,7 @@
  * → dialed. A voicemail is not a person; nobody picking up puts the caller
  * back on with the agent; every ending is recorded once.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getTableName } from "drizzle-orm";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 
@@ -97,6 +97,27 @@ beforeEach(() => {
   h.inserts = []; h.updates = []; h.sumarised = []; h.live = true;
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("Plivo heard an answering machine on a call we placed (2026-12-30)", () => {
+  const deleted = () => (globalThis.fetch as any).mock.calls.filter((c: any[]) => c[1]?.method === "DELETE").map((c: any[]) => String(c[0]));
+  beforeEach(() => {
+    Object.assign(h.call, { direction: "outbound", status: "ringing", transferStatus: null, transcript: null });
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 204, text: async () => "", json: async () => ({}) })));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is logged as voicemail and hung up, before any agent is on the line", async () => {
+    expect((await plivo("machine", { Machine: "true", Event: "MachineDetection", CallUUID: "uuid-1" })).status).toBe(200);
+    expect(h.call.status).toBe("voicemail");
+    expect(deleted()).toEqual([expect.stringContaining("/Call/uuid-1/")]);
+  });
+  it("a person, or a request Plivo did not sign, changes nothing", async () => {
+    await plivo("machine", { Machine: "false", CallUUID: "uuid-1" });
+    expect((await plivo("machine", { Machine: "true", CallUUID: "uuid-1" }, "wrong")).status).toBe(401);
+    expect(h.call.status).toBe("ringing");
+    expect(deleted()).toEqual([]);
+  });
 });
 
 describe("when it is offered", () => {

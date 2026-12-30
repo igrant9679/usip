@@ -30,6 +30,7 @@ import { isWithinCallingHours } from "@shared/callingHours";
 import { admitInboundCall } from "./voiceGuards";
 import { agentNumbers, clampVoiceLimits, DEFAULT_VOICE_LIMITS, MAX_CALLS_PER_NUMBER_PER_DAY, pickFromNumber } from "@shared/voiceCapacity";
 import { PlivoError, placeCall, plivoCreds, plivoUrls } from "./plivo";
+import { prepareCall } from "./voiceRelay";
 import { TRANSFER_LIMIT_SEC } from "./callTransfer";
 import { affectedRowsOf } from "../_core/claim";
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
@@ -186,10 +187,12 @@ export async function dialWorkspace(db: Db, ws: number, nowMs: number): Promise<
         to: r.toNumber,
         answerUrl: urls.answer,
         hangupUrl: urls.hangup,
+        machineUrl: urls.machine,
         timeLimit: outboundTimeLimit(agent),
         callerName: wsRow?.name ?? undefined,
       });
       dialed++;
+      prepareCall(rowId);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       await db.update(voiceCalls).set({ status: "failed", outcome: msg.slice(0, 500), endedAt: new Date(), durationSec: 0 }).where(eq(voiceCalls.id, rowId));
