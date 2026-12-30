@@ -13,10 +13,12 @@
  * a second row; People's Import wrapped), and a module hub put its tabs above
  * the title. PageHeader (Shell) and ListPageHeader (ListKit) both draw this.
  *
- * From lg up the row never wraps: the description gives way (truncating, the
- * full text on hover) and the actions keep their place. Below lg the
- * description is hidden and the row may wrap, so nothing runs off a phone
- * (O58, R78). The tabs are the `tabs` prop, or a module hub's tab row
+ * From lg up the description gives way (truncating, the full text on hover)
+ * and takes no part in whether the row fits, so it never pushes the actions
+ * down. The actions move to a line of their own, kept to the right, only when
+ * the title and they don't fit on one: until 2026-12-30 they ran off the edge
+ * instead, and Connect Account could not be seen on a laptop. Below lg the
+ * description is hidden, so nothing runs off a phone (O58, R78). The tabs are the `tabs` prop, or a module hub's tab row
  * (HeaderTabs).
  *
  * With a pageKey the line is the description an admin saved for the page,
@@ -32,7 +34,7 @@ import { cn } from "@/lib/utils";
 import { useHeaderTabs } from "@/components/usip/HeaderTabs";
 
 /** The row's own classes, pinned by the phone tests. */
-export const PAGE_TITLE_ROW = "flex flex-wrap lg:flex-nowrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5";
+export const PAGE_TITLE_ROW = "flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 min-h-11 py-1.5";
 
 export function PageTitleRow({ icon, title, description, pageKey, accent, descriptionTestId, tabs, children, className, style }: {
   /** An icon element; drawn at 16px in the accent. */
@@ -92,7 +94,8 @@ export function PageTitleRow({ icon, title, description, pageKey, accent, descri
       <div className={PAGE_TITLE_ROW}>
         {icon && <span className="shrink-0 flex items-center [&_svg]:size-4" style={{ color: accent }}>{icon}</span>}
         <h1 className="text-[15px] font-semibold tracking-tight truncate max-w-[60vw] lg:max-w-[40%] lg:shrink-0" title={title}>{title}</h1>
-        {/* Grows to fill the row, so it is also what pushes the actions right. */}
+        {/* Grows to fill the row, so it is also what pushes the actions right. It
+            starts from no width (flex-1), so a long line never makes the row wrap. */}
         <div className="flex-1 min-w-0 flex items-center gap-1.5 group/desc">
           {editing ? (
             <>
@@ -134,7 +137,7 @@ export function PageTitleRow({ icon, title, description, pageKey, accent, descri
             </>
           )}
         </div>
-        {children && <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 lg:shrink-0" data-page-actions>{children}</div>}
+        {children && <div className="flex flex-wrap items-center gap-2 min-w-0 lg:ml-auto lg:justify-end" data-page-actions>{children}</div>}
       </div>
       {tabRow}
     </div>

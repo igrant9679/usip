@@ -74,12 +74,16 @@ describe("one header component", () => {
 describe("the row: title and actions on one line, then tabs", () => {
   const row = read("client/src/components/usip/PageTitleRow.tsx");
 
-  it("from lg up the row holds one line and the actions keep their place", () => {
-    expect(row).toContain('PAGE_TITLE_ROW = "flex flex-wrap lg:flex-nowrap items-center');
-    // The description takes the slack and truncates; the actions never shrink.
+  it("the description never moves the actions; they take a line of their own only when they don't fit", () => {
+    // 2026-12-30: with lg:flex-nowrap and lg:shrink-0 the actions ran off the
+    // right edge instead: seven on Connected Accounts, Archive on a campaign.
+    expect(row).toContain('PAGE_TITLE_ROW = "flex flex-wrap items-center');
+    expect(row).not.toMatch(/className="[^"]*lg:flex-nowrap/);
+    // The description takes the slack from no width of its own (flex-1) and truncates.
     expect(row).toContain('<div className="flex-1 min-w-0 flex items-center gap-1.5 group/desc">');
     expect(row).toContain('<p className="hidden lg:block min-w-0 truncate text-xs text-muted-foreground"');
-    expect(row).toContain("lg:shrink-0\" data-page-actions>");
+    expect(row).toContain('<div className="flex flex-wrap items-center gap-2 min-w-0 lg:ml-auto lg:justify-end" data-page-actions>');
+    expect(row).not.toMatch(/shrink-0"? data-page-actions/);
   });
 
   it("draws title, description, actions, then the tab row, in that order", () => {
