@@ -94,7 +94,9 @@ export function CampaignTargetingCard({ campaign }: { campaign: { id: number; ic
         <p className="text-xs text-muted-foreground leading-relaxed">
           Who discovery looks for and what new prospects are scored against, from the next run. Never-target words also
           reject people still waiting in the queue the next time they are screened; anyone approved or in a sequence is
-          not affected. A field left empty falls back to the workspace's ICP (or research, per the ICP page).
+          not affected. A field left empty falls back to the workspace's ICP (or research, per the ICP page). With job
+          titles or industries of its own, a campaign is scored without the ICP's anti-patterns: list who to leave out
+          under Never target.
         </p>
         <TagInput label="Job titles" value={t.titles} onChange={(v) => patch({ titles: v })} placeholder="County Administrator, IT Director…" />
         <TagInput label="Industries" value={t.industries} onChange={(v) => patch({ industries: v })} placeholder="Government Administration…" />

@@ -14,7 +14,7 @@ Owners often say "sequence" meaning a Revenue Engine campaign. Clarify by page.
 A third thing, **Broadcast** (Marketing `/campaigns`), was retired on 2026-10-27: it never sent, and one message to a segment is now a fixed-copy Revenue Engine campaign.
 
 ## Campaign anatomy
-- **Targeting**: titles, industries, geographies, keywords, company size, personas; drives discovery and the ICP screen.
+- **Targeting**: titles, industries, geographies, keywords, company size, personas; drives discovery and the ICP screen. A campaign with its own titles or industries is scored without the workspace ICP's anti-patterns (2026-12-30); it leaves people out with its own Never target words.
 - **Prospect sources** (`prospectSources`): which discovery sources this campaign may use (QuickEnrich contact finder, Apollo search-only, LinkedIn search, web/news/Google-business scrapes, existing People). **An explicit empty list means NO discovery** (since 2026-09-04; before that, `[]` silently fell back to defaults and pulled strangers into a curated campaign).
 - **targetProspectCount**: discovery runs only while working prospects < target.
 - **Copy mode**: `per_person` (writer reads the dossier + campaign brief + brand voice + the campaign's research sector and persona, set under **Research for this campaign**; copy that breaks one of the sector's never-say rules is held before enrolment) or `fixed` template. **Sequence prompt**: the campaign brief in the writer's ear; put the voice and the do-not list here. A good prompt states what the company does in one plain sentence, forbids inventing programs or numbers the dossier does not show, and keeps one meaning across steps (new angle = new question, not new product).

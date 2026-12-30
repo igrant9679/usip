@@ -735,6 +735,9 @@ export default function AREIcpAgent() {
                 </IcpSection>
                 <IcpSection icon={AlertTriangle} title="Anti-patterns (Disqualifiers)" color="#F87171">
                   <TagCloud items={antiPatterns} color="#F87171" />
+                  <p className="mt-3 text-[11px] text-muted-foreground">
+                    These lower a prospect's score only in campaigns with no job titles or industries of their own.
+                  </p>
                 </IcpSection>
                 <IcpSection icon={TrendingUp} title="Company Sizing" color="#FB923C">
                   <div className="space-y-3">
