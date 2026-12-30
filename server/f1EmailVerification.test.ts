@@ -14,6 +14,7 @@
  * with real membership rows.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
@@ -171,10 +172,14 @@ describe("a stranger who registers must confirm the address", () => {
     const u = userBy("c2@example.com");
     const good = linkToken(h.sent[0].html);
     const [payload, sig] = good.split(".");
-    // The same claim for the platform owner's account, under this link's signature.
-    const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(payload, "base64url").toString("utf8")), u: 99 }), "utf8").toString("base64url");
+    // This account and address, given another month, under the link's own
+    // signature: only checking the signature refuses it. The same payload
+    // signed for a sign-in email change is refused by the separate secret.
+    const longer = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(payload, "base64url").toString("utf8")), x: Date.now() + 30 * EMAIL_VERIFY_TTL_MS }), "utf8").toString("base64url");
+    const otherSecret = `email-change:${process.env.JWT_SECRET || process.env.ENCRYPTION_KEY || "dev-only"}`;
+    const signedForOther = createHmac("sha256", otherSecret).update(payload).digest("base64url");
     const bad = [
-      "", "f".repeat(64), payload, `${payload}.`, `${forged}.${sig}`, good.slice(0, -4), `${good}.x`,
+      "", "f".repeat(64), payload, `${payload}.`, `${longer}.${sig}`, `${payload}.${signedForOther}`, good.slice(0, -4), `${good}.x`,
       makeEmailVerifyToken({ userId: u.id, email: "someone.else@example.com" }),
       makeEmailVerifyToken({ userId: 123_456, email: "c2@example.com" }),
       // A sign-in email change is signed too, for something else.
