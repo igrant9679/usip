@@ -18,6 +18,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "confirm-email-links", at: "2026-12-30T18:30:00Z",
+    title: "Confirming a new account's email is easier",
+    body: "When someone new signs up, any confirmation link we sent them in the last day now works, not only the newest one. Opening a link again after confirming says the address is already confirmed instead of showing an error, and a link that has run out has a button to send a new one.",
+  },
+  {
     id: "download-everything", at: "2026-12-29T23:50:00Z",
     title: "Download everything in your workspace",
     body: "A super admin can now take away the whole workspace as one ZIP file: every record as spreadsheets, your attachments, and the newest PDF of each quote and account brief. It's in Settings, Danger Zone, and replaces the summary that only had counts.",

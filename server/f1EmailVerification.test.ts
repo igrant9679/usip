@@ -3,8 +3,8 @@
  * final pass 2026-11-07), and the sign-up policy it completes (F2).
  *
  * Register gave a session with no confirmation email. Now a stranger's new
- * account carries a verification link's hash, the link goes out through the
- * system sender a password reset uses (honouring the outbound pause), the
+ * account is marked as waiting, a signed link goes out through the system
+ * sender a password reset uses (honouring the outbound pause), the
  * account shows a banner with Resend until it is opened, and accepting an
  * invitation, completing a password reset or confirming a new sign-in email
  * verifies it too. Every existing account counts as verified (migration
@@ -39,6 +39,7 @@ import { resetAccountLockouts } from "./services/accountLockout";
 import { hashResetToken } from "./services/passwordReset";
 import { makeEmailChangeToken } from "./services/emailChangeToken";
 import { isEmailVerificationPending } from "./services/accountEmailVerification";
+import { EMAIL_VERIFY_TTL_MS, emailVerifyKey, makeEmailVerifyToken, readEmailVerifyToken } from "./services/emailVerifyToken";
 import { invalidateSendWindowCache } from "./services/sendWindow";
 
 const root = join(__dirname, "..");
@@ -117,8 +118,12 @@ describe("a stranger who registers must confirm the address", () => {
     await settle();
     expect(h.sent).toHaveLength(1);
     expect(h.sent[0]).toMatchObject({ ws: PLATFORM_WS, to: "new.person@example.com" });
-    // The mail carries the raw token; the row only its hash.
-    expect(hashResetToken(linkToken(h.sent[0].html))).toBe(u.emailVerifyTokenHash);
+    // The link names the account and the address it proves, for a day. Nothing
+    // on the row can be turned into it, and the address isn't readable in it.
+    const token = linkToken(h.sent[0].html);
+    expect(readEmailVerifyToken(token)).toEqual({ userId: u.id, emailKey: emailVerifyKey("new.person@example.com"), expired: false });
+    expect(hashResetToken(token)).not.toBe(u.emailVerifyTokenHash);
+    expect(Buffer.from(token.split(".")[0], "base64url").toString("utf8")).not.toContain("example.com");
     expect((h.sent[0] as any).logPreview).toContain("link withheld");
   });
 
@@ -131,26 +136,69 @@ describe("a stranger who registers must confirm the address", () => {
     expect(publicUser(rows("users").find((r) => r.id === 98))!.emailVerificationPending).toBe(false);
   });
 
-  it("opening the link verifies the account, once", async () => {
+  it("opening the link verifies the account, and opening it again says it is already confirmed", async () => {
     await post("/api/auth/register", { email: "b@example.com", password: "a long enough password" });
     await settle();
     const token = linkToken(h.sent[0].html);
-    expect(await caller(null).accountVerification.confirm({ token })).toEqual({ ok: true, email: "b@example.com" });
+    expect(await caller(null).accountVerification.confirm({ token })).toEqual({ ok: true, email: "b@example.com", already: false });
     const u = userBy("b@example.com");
-    expect(u.emailVerifiedAt).toBeInstanceOf(Date);
+    const at = u.emailVerifiedAt;
+    expect(at).toBeInstanceOf(Date);
     expect(u.emailVerifyTokenHash).toBeNull();
     expect(isEmailVerificationPending(u)).toBe(false);
-    await expect(caller(null).accountVerification.confirm({ token })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(await caller(null).accountVerification.confirm({ token })).toEqual({ ok: true, email: "b@example.com", already: true });
+    expect(userBy("b@example.com").emailVerifiedAt).toBe(at);
+    // However old the link is by then.
+    const old = makeEmailVerifyToken({ userId: u.id, email: "b@example.com" }, Date.now() - 40 * EMAIL_VERIFY_TTL_MS);
+    expect(await caller(null).accountVerification.confirm({ token: old })).toMatchObject({ already: true });
   });
 
-  it("an expired or made-up link verifies nothing", async () => {
+  it("a link past its day verifies nothing, and says that rather than that it is no good", async () => {
     await post("/api/auth/register", { email: "c@example.com", password: "a long enough password" });
     await settle();
-    const token = linkToken(h.sent[0].html);
-    userBy("c@example.com").emailVerifyExpiresAt = new Date(Date.now() - 1000);
-    await expect(caller(null).accountVerification.confirm({ token })).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    await expect(caller(null).accountVerification.confirm({ token: "f".repeat(64) })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    const { id } = userBy("c@example.com");
+    const token = makeEmailVerifyToken({ userId: id, email: "c@example.com" }, Date.now() - EMAIL_VERIFY_TTL_MS - 1000);
+    await expect(caller(null).accountVerification.confirm({ token })).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: expect.stringContaining("more than a day old") });
     expect(isEmailVerificationPending(userBy("c@example.com"))).toBe(true);
+    // A minute inside the day it still works.
+    const inTime = makeEmailVerifyToken({ userId: id, email: "c@example.com" }, Date.now() - EMAIL_VERIFY_TTL_MS + 60_000);
+    expect(await caller(null).accountVerification.confirm({ token: inTime })).toMatchObject({ already: false });
+  });
+
+  it("a made-up, altered or half-copied link, or one for another address, verifies nothing and sends nothing", async () => {
+    await post("/api/auth/register", { email: "c2@example.com", password: "a long enough password" });
+    await settle();
+    const u = userBy("c2@example.com");
+    const good = linkToken(h.sent[0].html);
+    const [payload, sig] = good.split(".");
+    // The same claim for the platform owner's account, under this link's signature.
+    const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(payload, "base64url").toString("utf8")), u: 99 }), "utf8").toString("base64url");
+    const bad = [
+      "", "f".repeat(64), payload, `${payload}.`, `${forged}.${sig}`, good.slice(0, -4), `${good}.x`,
+      makeEmailVerifyToken({ userId: u.id, email: "someone.else@example.com" }),
+      makeEmailVerifyToken({ userId: 123_456, email: "c2@example.com" }),
+      // A sign-in email change is signed too, for something else.
+      makeEmailChangeToken({ userId: u.id, oldEmail: "c2@example.com", newEmail: "c2@example.com" }),
+    ];
+    for (const token of bad) {
+      await expect(caller(null).accountVerification.confirm({ token }), token).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("This link doesn't work") });
+      await expect(caller(null).accountVerification.resendFromLink({ token }), token).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+    expect(isEmailVerificationPending(userBy("c2@example.com"))).toBe(true);
+    expect(h.sent).toHaveLength(1);
+  });
+
+  it("a link sent before links were signed still works for its day, then offers a new one", async () => {
+    await post("/api/auth/register", { email: "old@example.com", password: "a long enough password" });
+    await settle();
+    const token = "0123456789abcdef".repeat(4);
+    Object.assign(userBy("old@example.com"), { emailVerifyTokenHash: hashResetToken(token), emailVerifyExpiresAt: new Date(Date.now() - 1000) });
+    await expect(caller(null).accountVerification.confirm({ token })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(await caller(null).accountVerification.resendFromLink({ token })).toMatchObject({ sent: true });
+    expect(h.sent).toHaveLength(2);
+    // Sending another leaves the old one as it was.
+    userBy("old@example.com").emailVerifyExpiresAt = new Date(Date.now() + 60_000);
+    expect(await caller(null).accountVerification.confirm({ token })).toEqual({ ok: true, email: "old@example.com", already: false });
   });
 
   it("while the sender's workspace has outbound paused, no link is sent, and Resend says why", async () => {
@@ -165,19 +213,35 @@ describe("a stranger who registers must confirm the address", () => {
     expect(h.sent).toHaveLength(0);
   });
 
-  it("Resend makes a new link (the old one stops working) and is capped", async () => {
+  it("Resend sends another link, the first one goes on working, and it is capped", async () => {
     await post("/api/auth/register", { email: "e@example.com", password: "a long enough password" });
     await settle();
     const first = linkToken(h.sent[0].html);
     const id = userBy("e@example.com").id;
-    const out = await caller(id).accountVerification.resend();
-    expect(out.sent).toBe(true);
-    expect(h.sent).toHaveLength(2);
-    await expect(caller(null).accountVerification.confirm({ token: first })).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    for (let i = 0; i < 4; i++) await caller(id).accountVerification.resend();
+    for (let i = 0; i < 5; i++) expect((await caller(id).accountVerification.resend()).sent).toBe(true);
+    expect(h.sent).toHaveLength(6);
     await expect(caller(id).accountVerification.resend()).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
-    // A verified account is told so and sent nothing.
+    // The link's page and the banner count together.
+    await expect(caller(null).accountVerification.resendFromLink({ token: first })).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+    expect(h.sent).toHaveLength(6);
+    expect(isEmailVerificationPending(userBy("e@example.com"))).toBe(true);
+    expect(await caller(null).accountVerification.confirm({ token: first })).toMatchObject({ already: false });
+    // The newest, opened after that, says it's done; and a verified account is sent nothing.
+    expect(await caller(null).accountVerification.confirm({ token: linkToken(h.sent[5].html) })).toMatchObject({ already: true });
     expect((await caller(98).accountVerification.resend()).alreadyVerified).toBe(true);
+  });
+
+  it("a link that ran out can ask for a new one without signing in, sent only to the account's own address", async () => {
+    await post("/api/auth/register", { email: "m@example.com", password: "a long enough password" });
+    await settle();
+    const token = makeEmailVerifyToken({ userId: userBy("m@example.com").id, email: "m@example.com" }, Date.now() - 3 * EMAIL_VERIFY_TTL_MS);
+    expect(await caller(null).accountVerification.resendFromLink({ token })).toMatchObject({ sent: true, alreadyVerified: false });
+    expect(h.sent).toHaveLength(2);
+    expect(h.sent[1].to).toBe("m@example.com");
+    expect(await caller(null).accountVerification.confirm({ token: linkToken(h.sent[1].html) })).toMatchObject({ already: false });
+    // Once confirmed, the same old link sends nothing.
+    expect(await caller(null).accountVerification.resendFromLink({ token })).toMatchObject({ sent: false, alreadyVerified: true });
+    expect(h.sent).toHaveLength(2);
   });
 
   it("an activation-link member's link comes from their own workspace's sender", async () => {
@@ -218,6 +282,8 @@ describe("other ways the address is proven", () => {
     rows("users").push(pending(52, "i@example.com", { passwordResetTokenHash: hashResetToken(token), passwordResetExpiresAt: new Date(Date.now() + 60_000) }));
     expect((await post("/api/auth/reset-password", { token, password: "a brand new password" })).status).toBe(200);
     expect(isEmailVerificationPending(userBy("i@example.com"))).toBe(false);
+    // The sign-up link, opened after that, says there is nothing left to do.
+    expect(await caller(null).accountVerification.confirm({ token: makeEmailVerifyToken({ userId: 52, email: "i@example.com" }) })).toMatchObject({ already: true });
   });
 
   it("confirming a new sign-in email", async () => {
@@ -225,6 +291,8 @@ describe("other ways the address is proven", () => {
     const token = makeEmailChangeToken({ userId: 53, oldEmail: "j@example.com", newEmail: "k@example.com" });
     await caller(null).profile.confirmEmailChange({ token });
     expect(isEmailVerificationPending(userBy("k@example.com"))).toBe(false);
+    // The sign-up link went to the address the account no longer has.
+    await expect(caller(null).accountVerification.confirm({ token: makeEmailVerifyToken({ userId: 53, email: "j@example.com" }) })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 });
 
@@ -257,6 +325,23 @@ describe("the screens", () => {
     const page = read("client/src/pages/VerifyEmail.tsx");
     expect(page).toContain("onClick={() => { setError(null); confirm.mutate({ token }); }}");
     expect(page).not.toMatch(/useEffect\([^)]*confirm\.mutate/);
+  });
+
+  it("the page offers a new link only for one that ran out, and never the same button for one that can't work", () => {
+    const page = read("client/src/pages/VerifyEmail.tsx");
+    const expired = between(page, 'outcome?.kind === "expired" ? (', ") : (");
+    expect(expired).toContain("resend.mutate({ token })");
+    const dead = between(page, 'outcome?.kind === "dead" ? (', ") : outcome");
+    expect(dead).toContain('<GoTo label="Go to sign in" />');
+    expect(dead).not.toContain("mutate(");
+    expect(page).toContain('e.data?.code === "PRECONDITION_FAILED") setOutcome({ kind: "expired"');
+    expect(page).toContain('e.data?.code === "BAD_REQUEST") setOutcome({ kind: "dead"');
+  });
+
+  it("the two public actions share the public write limit", () => {
+    const list = between(read("server/publicRateLimit.ts"), "const PUBLIC_WRITE_PROCEDURES = [", "];");
+    expect(list).toContain('"accountVerification.confirm"');
+    expect(list).toContain('"accountVerification.resendFromLink"');
   });
 });
 

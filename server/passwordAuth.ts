@@ -31,7 +31,7 @@ import { useTotpStep } from "./_core/sessionRevocation";
 import { recordReissuedSession, recordSignIn, sessionTokenOf } from "./_core/sessionRecords";
 import { clearFailures, isLockedOut, noteFailure, SIGN_IN_LOCKED, signInKey } from "./services/accountLockout";
 import { backupCodesLeft, looksLikeBackupCode, useBackupCode } from "./services/mfaBackupCodes";
-import { markEmailVerified, mintEmailVerification, sendVerificationEmail } from "./services/accountEmailVerification";
+import { markEmailVerified, sendVerificationEmail, waitingForVerification } from "./services/accountEmailVerification";
 import { insertIdOf } from "./_core/insertId";
 import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import { escapeHtml } from "@shared/escapeHtml";
@@ -788,7 +788,7 @@ export function registerPasswordAuthRoutes(app: Express) {
 
       let userId: number;
       let openId: string;
-      let verification: ReturnType<typeof mintEmailVerification> | null = null;
+      let mustVerify = false;
 
       if (existing && claimedInvite) {
         // The invitee's own placeholder, claimed with its invite token. Setting
@@ -817,11 +817,11 @@ export function registerPasswordAuthRoutes(app: Express) {
         openId = `local:${nanoid(24)}`;
         /**
          * A stranger's new account is unverified until its link is opened
-         * (audit 2026-10-20, F1): the token's hash goes in with the row, so
+         * (audit 2026-10-20, F1): the waiting mark goes in with the row, so
          * the very first page already shows the banner, and the mail itself
          * is sent after the answer, below.
          */
-        verification = mintEmailVerification(now.getTime());
+        mustVerify = true;
         const [insertResult] = await db.insert(users).values({
           openId,
           email: normalizedEmail,
@@ -829,7 +829,7 @@ export function registerPasswordAuthRoutes(app: Express) {
           passwordHash,
           loginMethod: "password",
           lastSignedIn: now,
-          ...verification.columns,
+          ...waitingForVerification(),
         });
         userId = insertIdOf(insertResult);
       }
@@ -879,15 +879,14 @@ export function registerPasswordAuthRoutes(app: Express) {
       const redirect = safeReturnPath(returnPath);
       const acceptsJson = (req.headers.accept ?? "").includes("application/json");
       if (acceptsJson) {
-        res.json({ ok: true, redirect, emailVerificationPending: !!verification });
+        res.json({ ok: true, redirect, emailVerificationPending: mustVerify });
       } else {
         res.redirect(302, redirect);
       }
       // Answer first, send after, as forgot-password does: the mail must not
       // hold up the sign-up, and a failed send leaves the banner's Resend.
-      if (verification) {
-        const token = verification.token;
-        void sendVerificationEmail(db, userId, token).catch((e) =>
+      if (mustVerify) {
+        void sendVerificationEmail(db, userId).catch((e) =>
           console.error("[register] verification email failed:", e instanceof Error ? e.message : e));
       }
     },
