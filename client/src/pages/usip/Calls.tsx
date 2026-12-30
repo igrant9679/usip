@@ -30,6 +30,7 @@ import {
   AudioLines, PhoneIncoming, PhoneOutgoing, ChevronDown, Settings2,
 } from "lucide-react";
 import { invalidateTaskReads } from "@/lib/entityCache";
+import { callsRefreshMs } from "@shared/callInsights";
 
 type Task = {
   id: number;
@@ -98,7 +99,7 @@ function VoiceAgentsPanel({ accent }: { accent: string }) {
   const agents = trpc.voiceAgents.list.useQuery();
   // The log stopped at the latest 50 (rough-edges review, 2026-12-09).
   const [callLimit, setCallLimit] = useState(AI_CALLS_STEP);
-  const calls = trpc.voiceAgents.listCalls.useQuery({ limit: callLimit }, { placeholderData: (prev) => prev });
+  const calls = trpc.voiceAgents.listCalls.useQuery({ limit: callLimit }, { placeholderData: (prev) => prev, refetchInterval: (q) => callsRefreshMs(q.state.data as any) });
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
   const agentRows = (agents.data ?? []) as Record<string, any>[];

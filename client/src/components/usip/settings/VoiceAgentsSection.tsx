@@ -45,6 +45,7 @@ import {
 } from "lucide-react";
 import { isAdminRole } from "@shared/roleRank";
 import { formatPhone } from "@shared/phoneFormat";
+import { callsRefreshMs } from "@shared/callInsights";
 import {
   agentNumbers,
   DEFAULT_VOICE_LIMITS,
@@ -88,7 +89,7 @@ export function VoiceAgentsSection() {
   const settings = trpc.voiceAgents.getSettings.useQuery();
   const agents = trpc.voiceAgents.list.useQuery();
   const voices = trpc.voiceAgents.listVoices.useQuery();
-  const calls = trpc.voiceAgents.listCalls.useQuery({ limit: 10 });
+  const calls = trpc.voiceAgents.listCalls.useQuery({ limit: 10 }, { refetchInterval: (q) => callsRefreshMs(q.state.data as any) });
   const team = trpc.team.list.useQuery(undefined, { enabled: isAdmin });
 
   const [dialog, setDialog] = useState<{ open: boolean; agent?: Agent | null }>({ open: false });

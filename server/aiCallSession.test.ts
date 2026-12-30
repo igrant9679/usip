@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./db", () => ({ getDb: async () => null }));
 
-import { CallSession, type CallContext, type SessionDeps } from "./services/voiceRelay";
+import { CallSession, HELLO_GRACE_MS, OPENING_MAX_MS, SILENT_PICKUP_MS, type CallContext, type SessionDeps } from "./services/voiceRelay";
 import { MAX_CALL_MS } from "./services/voiceGuards";
 
 const ctx = (over: Partial<CallContext> = {}): CallContext => ({
@@ -44,7 +44,7 @@ const ctx = (over: Partial<CallContext> = {}): CallContext => ({
 type Timer = { fn: () => void; ms: number; cleared: boolean };
 const clock = { t: 1_000_000 };
 
-function harness(c: CallContext = ctx(), depOver: Partial<SessionDeps> = {}) {
+function harness(c: CallContext = ctx(), depOver: Partial<SessionDeps> = {}, pickedUpAt?: number) {
   const plivoOut: any[] = [];
   const xaiOut: any[] = [];
   const timers: Timer[] = [];
@@ -68,7 +68,7 @@ function harness(c: CallContext = ctx(), depOver: Partial<SessionDeps> = {}) {
   };
   const plivo = { send: (d: string) => plivoOut.push(JSON.parse(d)), close: vi.fn() };
   const xai = { send: (d: string) => xaiOut.push(JSON.parse(d)), close: vi.fn() };
-  const s = new CallSession(c, plivo, xai, deps);
+  const s = new CallSession(c, plivo, xai, deps, pickedUpAt);
   const fire = (ms: number) => timers.filter((t) => t.ms === ms && !t.cleared).forEach((t) => t.fn());
   const fromPlivo = (o: unknown) => s.onPlivoMessage(JSON.stringify(o));
   const fromXai = (o: unknown) => s.onXaiMessage(JSON.stringify(o));
@@ -147,18 +147,45 @@ describe("session setup and audio", () => {
 });
 
 describe("who speaks first", () => {
-  it("outbound: waits for the person; speaks after 4 s of silence", async () => {
+  const spoke = (h: ReturnType<typeof harness>) => types(h.xaiOut).filter((t) => t === "response.create").length;
+
+  it("outbound: waits for the person; greets them after 2 s of silence, once", async () => {
     const h = harness();
     await ready(h);
-    expect(types(h.xaiOut)).not.toContain("response.create");
-    h.fire(4000);
-    expect(types(h.xaiOut)).toContain("response.create");
+    expect(spoke(h)).toBe(0);
+    expect(SILENT_PICKUP_MS).toBe(2000);
+    h.fire(SILENT_PICKUP_MS);
+    expect(spoke(h)).toBe(1);
+    h.fire(OPENING_MAX_MS);
+    expect(spoke(h)).toBe(1);
+  });
+  it("outbound: getting ready counts as waiting, with a moment left to hear a hello said meanwhile", async () => {
+    const some = harness(ctx(), {}, clock.t - 500);
+    await ready(some);
+    some.fire(1500);
+    expect(spoke(some)).toBe(1);
+    const all = harness(ctx(), {}, clock.t - 3000);
+    await ready(all);
+    expect(spoke(all)).toBe(0);
+    all.fire(HELLO_GRACE_MS);
+    expect(spoke(all)).toBe(1);
+  });
+  it("outbound: a noise that leads to no reply does not leave them in silence", async () => {
+    const h = harness();
+    await ready(h);
+    await h.fromXai({ type: "input_audio_buffer.speech_started" });
+    h.fire(SILENT_PICKUP_MS);
+    expect(spoke(h)).toBe(0);
+    h.fire(OPENING_MAX_MS);
+    expect(spoke(h)).toBe(1);
   });
   it("outbound: does not talk over a person who already said hello", async () => {
     const h = harness();
     await ready(h);
     await h.fromXai({ type: "input_audio_buffer.speech_started" });
-    h.fire(4000);
+    await h.fromXai({ type: "response.created" }); // xAI answers them by itself
+    h.fire(SILENT_PICKUP_MS);
+    h.fire(OPENING_MAX_MS);
     expect(types(h.xaiOut)).not.toContain("response.create");
   });
   it("inbound: the agent greets at once", async () => {

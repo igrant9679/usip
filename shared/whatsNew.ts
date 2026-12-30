@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "voice-greets-first", at: "2026-12-30T19:40:00Z",
+    title: "Voice agents say hello first when nobody speaks",
+    body: "If someone answers an AI call and says nothing, the agent now greets them after about two seconds. It also hears a hello said the moment they pick up. Some finished calls were missing their summary, timeline entry and notice; new calls get them. The call log updates by itself during a call.",
+    href: "/v2/calls?view=ai",
+  },
+  {
     id: "download-everything", at: "2026-12-29T23:50:00Z",
     title: "Download everything in your workspace",
     body: "A super admin can now take away the whole workspace as one ZIP file: every record as spreadsheets, your attachments, and the newest PDF of each quote and account brief. It's in Settings, Danger Zone, and replaces the summary that only had counts.",
