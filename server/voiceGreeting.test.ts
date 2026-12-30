@@ -5,7 +5,7 @@
  * be lost. Driven through startRelay with a line that speaks at once.
  */
 import { EventEmitter } from "node:events";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getTableName } from "drizzle-orm";
 
 type Row = Record<string, any>;
@@ -57,7 +57,7 @@ vi.mock("./services/meetingScheduler", () => ({ configuredProposalOwner: async (
 vi.mock("./services/keyShares", () => ({ linkedKey: async () => "" }));
 vi.mock("./services/plivo", async (orig) => ({ ...(await orig<object>()), plivoCreds: async () => null }));
 
-import { finalizeRelayedCall, loadCallContext, startRelay } from "./services/voiceRelay";
+import { callAnswered, dropPrepared, finalizeRelayedCall, loadCallContext, prepareCall, startRelay, voicemailReached } from "./services/voiceRelay";
 import { buildCallInstructions, callTools } from "./services/voiceCallScript";
 import { callsRefreshMs } from "@shared/callInsights";
 
@@ -131,6 +131,95 @@ describe("what is said while the agent loads", () => {
     await settle();
     expect(xai.closed).toBe(true);
     expect(h.call.endedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("ready before they answer (owner, 2026-12-30: say hello far quicker)", () => {
+  const ok = Buffer.from(JSON.stringify({ type: "session.updated" }));
+  afterEach(() => dropPrepared(77));
+
+  it("loads while it rings, connects the voice on pick-up, and uses both when the audio opens", async () => {
+    prepareCall(77);
+    await settle();
+    expect(h.xai).toHaveLength(0); // ringing costs no voice time
+    await callAnswered(77);
+    await callAnswered(77); // Plivo asking twice
+    expect(h.xai).toHaveLength(1);
+    h.xai[0].emit("open");
+    expect(h.xai[0].out[0]).toMatchObject({ type: "session.update" });
+    h.xai[0].emit("message", ok); // before anybody listens: kept
+    // The audio opens. Nothing is loaded again: the database would hang here.
+    h.gate = new Promise(() => {});
+    const line = new Line();
+    void startRelay(line as any, 77);
+    line.hears(START);
+    line.hears({ event: "media", media: { track: "inbound", payload: "SEVMTE8=" } });
+    await settle();
+    expect(h.xai).toHaveLength(1);
+    expect(h.xai[0].out.map((m: any) => m.type)).toEqual(["session.update", "input_audio_buffer.append"]);
+    await new Promise((r) => setTimeout(r, 900));
+    expect(h.xai[0].out.at(-1)).toEqual({ type: "response.create" }); // said nothing: greeted
+    h.gate = null;
+    line.close();
+  });
+
+  it("connects again when the voice made ready has dropped", async () => {
+    prepareCall(77);
+    await callAnswered(77);
+    h.xai[0].readyState = 3;
+    h.xai[0].emit("close");
+    const line = new Line();
+    await startRelay(line as any, 77);
+    expect(h.xai).toHaveLength(2);
+    h.xai[1].emit("open");
+    expect(h.xai[1].out[0]).toMatchObject({ type: "session.update" });
+    line.close();
+    await settle();
+  });
+
+  it("the audio opening first takes the call: one voice, not two", async () => {
+    let load = () => {};
+    h.gate = new Promise((r) => { load = r; });
+    const answered = callAnswered(77);
+    const line = new Line();
+    const relay = startRelay(line as any, 77);
+    load();
+    await Promise.all([answered, relay]);
+    expect(h.xai).toHaveLength(1);
+    line.close();
+    await settle();
+  });
+
+  it("a call that ends while the agent loads never connects a voice", async () => {
+    let load = () => {};
+    h.gate = new Promise((r) => { load = r; });
+    const answered = callAnswered(77);
+    dropPrepared(77); // they hung up
+    load();
+    await answered;
+    expect(h.xai).toHaveLength(0);
+  });
+
+  it("a call nobody answered lets go of its voice", async () => {
+    await callAnswered(77);
+    dropPrepared(77);
+    expect(h.xai[0].closed).toBe(true);
+  });
+});
+
+describe("an answering machine, heard by Plivo beside the call", () => {
+  it("takes the agent off the line and logs voicemail, with no summary or notice", async () => {
+    const { xai, line } = await pickUp((l) => l.hears(START));
+    xai.emit("message", says("conversation.item.input_audio_transcription.completed", "You have reached Dana."));
+    await settle();
+    expect(voicemailReached(77)).toBe(true);
+    await settle();
+    expect(xai.closed).toBe(true);
+    expect(h.call).toMatchObject({ status: "voicemail", result: "voicemail" });
+    expect(h.summarised).toEqual([]);
+    expect(h.inserts).toEqual([]);
+    line.close();
+    expect(voicemailReached(77)).toBe(false); // nobody on any more
   });
 });
 

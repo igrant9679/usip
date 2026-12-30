@@ -220,14 +220,16 @@ describe("Plivo REST", () => {
     expect(((fetchMock.mock.calls[0] as unknown[])[1] as RequestInit).method).toBe("DELETE");
   });
 
-  it("places a call with a carrier-side time limit and voicemail hang-up", async () => {
+  it("places a call with a carrier-side time limit and voicemail detection beside the call", async () => {
     vi.stubGlobal("fetch", fetchMock);
-    const r = await placeCall(creds, { from: "+1 703-797-1086", to: "+14155550100", answerUrl: "https://x/a", hangupUrl: "https://x/h", timeLimit: 1200 });
+    const r = await placeCall(creds, { from: "+1 703-797-1086", to: "+14155550100", answerUrl: "https://x/a", hangupUrl: "https://x/h", machineUrl: "https://x/m", timeLimit: 1200 });
     expect(r.requestUuid).toBe("req-1");
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://api.plivo.com/v1/Account/MAXXXXXXXXXXXXXXXXXX/Call/");
     const body = JSON.parse(String(init.body));
-    expect(body).toMatchObject({ from: "+17037971086", to: "+14155550100", answer_url: "https://x/a", hangup_url: "https://x/h", time_limit: 1200, machine_detection: "hangup" });
+    expect(body).toMatchObject({ from: "+17037971086", to: "+14155550100", answer_url: "https://x/a", hangup_url: "https://x/h", time_limit: 1200,
+      // Beside the call, never holding it: Velocity hangs up when told (2026-12-30).
+      machine_detection: "true", machine_detection_url: "https://x/m", machine_detection_method: "POST" });
     // Silence outlasts the listening time, so somebody who says nothing is not hung up on.
     expect(body.machine_detection_initial_silence).toBeGreaterThan(body.machine_detection_time);
     expect((init.headers as Record<string, string>).Authorization).toBe(`Basic ${Buffer.from(`${creds.authId}:tok`).toString("base64")}`);
@@ -262,9 +264,9 @@ describe("the gates, in the source", () => {
   it("every Plivo callback is signature-checked with a fresh nonce", () => {
     const w = src("plivoWebhook.ts");
     expect(w).toContain("if (!verifyV3(url, params, nonce, sig, creds.authToken) || !nonceIsFresh(nonce)) {");
-    // answer, hangup, and the one handler behind next/confirm/dialed.
-    expect(w.match(/const ws = await verified\(req, res\);/g)).toHaveLength(3);
-    expect(w.match(/app\.post\(/g)).toHaveLength(3);
+    // answer, machine, hangup, and the one handler behind next/confirm/dialed.
+    expect(w.match(/const ws = await verified\(req, res\);/g)).toHaveLength(4);
+    expect(w.match(/app\.post\(/g)).toHaveLength(4);
   });
   it("the audio socket needs the token, and opens once per call", () => {
     const w = src("plivoWebhook.ts");

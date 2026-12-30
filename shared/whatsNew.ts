@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "voice-faster-hello", at: "2026-12-30T20:20:00Z",
+    title: "Voice agents say hello sooner",
+    body: "On AI calls the agent now gets ready while the phone is still ringing, so it can speak soon after someone picks up. If they say nothing, it greets them within about a second instead of two or more. The call log shows how long the hello took.",
+    href: "/v2/calls?view=ai",
+  },
+  {
     id: "voice-short-calls", at: "2026-12-30T20:10:00Z",
     title: "AI calls are shorter and go straight to the meeting",
     body: "When a voice agent calls someone, it says a simple hello, asks for less than a minute of their time, gives one plain reason for calling and asks for a meeting. It no longer asks several questions first. If the person is unsure, it asks one, and it takes a clear no for an answer.",

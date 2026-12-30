@@ -6,6 +6,8 @@
  *        call the dialer placed; without, someone rang an agent's number.
  *   POST /api/voice/plivo/hangup?ws=N[&call=R]  the call ended: final status,
  *        duration, voicemail; closes the request.
+ *   POST /api/voice/plivo/machine?ws=N&call=R  an answering machine took a call
+ *        we placed: hang up, leave no message.
  *   POST /api/voice/plivo/next     the agent is putting the caller through:
  *        ring the person (services/callTransfer.ts has the whole path).
  *   POST /api/voice/plivo/confirm  they picked up: who is calling, press 1.
@@ -27,12 +29,12 @@ import { getDb } from "./db";
 import { appBaseUrl } from "./appUrl";
 import { activeOwnerOrNull } from "./_core/activeMembers";
 import { isWorkspaceLive } from "./_core/workspaceArchive";
-import { checkStreamToken, hangupXml, nonceIsFresh, plivoCreds, streamXml, verifyV3 } from "./services/plivo";
+import { checkStreamToken, hangupCall, hangupXml, nonceIsFresh, plivoCreds, streamXml, verifyV3 } from "./services/plivo";
 import { toE164 } from "@shared/phoneFormat";
 import { printableName } from "@shared/fieldHygiene";
 import { admitInboundCall } from "./services/voiceGuards";
 import { matchCallerToRecord } from "./services/voiceCrmLink";
-import { finishRequestForCall, resumeAfterMiss, settleTransfer, startRelay } from "./services/voiceRelay";
+import { callAnswered, dropPrepared, finishRequestForCall, resumeAfterMiss, settleTransfer, startRelay, voicemailReached } from "./services/voiceRelay";
 import { answerXml, confirmXml, dialXml, moveTransfer, personTookCall } from "./services/callTransfer";
 import { agentNumberMatching } from "@shared/voiceCapacity";
 
@@ -78,6 +80,8 @@ export function registerPlivoWebhookRoutes(app: Express): void {
         const [row] = await db.select({ id: voiceCalls.id, status: voiceCalls.status, agentId: voiceCalls.agentId }).from(voiceCalls)
           .where(and(eq(voiceCalls.id, rowId), eq(voiceCalls.workspaceId, ws), eq(voiceCalls.direction, "outbound"), eq(voiceCalls.provider, "plivo"))).limit(1);
         if (!row || !["queued", "ringing", "in_progress"].includes(row.status)) { sendXml(res, hangupXml()); return; }
+        // Connects the agent while the rest of this answer, and the audio, are on their way.
+        void callAnswered(rowId).catch((e) => console.error("[PlivoWebhook] agent not made ready:", e));
         await db.update(voiceCalls).set({ plivoCallUuid: callUuid || null, status: "ringing" })
           .where(and(eq(voiceCalls.id, rowId), inArray(voiceCalls.status, ["queued", "ringing"])));
         const [caller] = await db.select().from(voiceAgents).where(and(eq(voiceAgents.id, row.agentId), eq(voiceAgents.workspaceId, ws))).limit(1);
@@ -128,6 +132,29 @@ export function registerPlivoWebhookRoutes(app: Express): void {
     }
   });
 
+  app.post("/api/voice/plivo/machine", async (req: Request, res: Response) => {
+    try {
+      const ws = await verified(req, res);
+      if (ws == null) return;
+      res.status(200).end();
+      if (String((req.body as Record<string, string>)?.Machine ?? "").toLowerCase() !== "true") return;
+      const db = await getDb();
+      if (!db) return;
+      const [row] = await db.select({ id: voiceCalls.id, uuid: voiceCalls.plivoCallUuid }).from(voiceCalls)
+        .where(and(eq(voiceCalls.id, Number(req.query.call)), eq(voiceCalls.workspaceId, ws), eq(voiceCalls.direction, "outbound"), eq(voiceCalls.provider, "plivo"),
+          inArray(voiceCalls.status, ["queued", "ringing", "in_progress"]))).limit(1);
+      if (!row) return;
+      // The agent on the line hangs up and records it; with none on yet, do both here.
+      if (voicemailReached(row.id)) return;
+      await db.update(voiceCalls).set({ status: "voicemail" }).where(eq(voiceCalls.id, row.id));
+      const creds = await plivoCreds(ws);
+      if (creds) await hangupCall(creds, row.uuid ?? String((req.body as Record<string, string>).CallUUID ?? ""));
+    } catch (e) {
+      console.error("[PlivoWebhook] voicemail not handled:", e);
+      if (!res.headersSent) res.status(200).end();
+    }
+  });
+
   app.post("/api/voice/plivo/hangup", async (req: Request, res: Response) => {
     try {
       const ws = await verified(req, res);
@@ -142,6 +169,7 @@ export function registerPlivoWebhookRoutes(app: Express): void {
       if (!where) { res.status(200).end(); return; }
       const [row] = await db.select().from(voiceCalls).where(where).limit(1);
       if (!row) { res.status(200).end(); return; }
+      dropPrepared(row.id);
 
       const status = hangupStatus(b, row.status);
       const dur = Number(b.Duration ?? b.BillDuration);
