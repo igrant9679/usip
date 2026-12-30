@@ -74,6 +74,10 @@ const PUBLIC_WRITE_PROCEDURES = [
   "meetingPicks.decline",
   // The link sent to a new sign-in email (G32): token-gated, but public.
   "profile.confirmEmailChange",
+  // A new account's confirmation link (F1), and asking for a new one from the
+  // page of a link that ran out, which sends an email.
+  "accountVerification.confirm",
+  "accountVerification.resendFromLink",
   // The landing page's view beacon (L12): a counter a script could spin.
   "landingPages.recordView",
   // Its twin for forms (F47), and a booking's own reschedule and cancel.

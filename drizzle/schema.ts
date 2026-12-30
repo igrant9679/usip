@@ -77,10 +77,13 @@ export const users = mysqlTable("users", {
   mfaLastStep: int("mfa_last_step"),
   /**
    * Email verification for self-registered accounts (migration 0312, audit
-   * 2026-10-20, F1). `emailVerifyTokenHash` is the SHA-256 of the link's
-   * token, set when a stranger registers and cleared when the link is opened,
-   * an invitation is accepted or a password reset is completed (each proves
-   * the mailbox). An account is waiting on verification only while it has a
+   * 2026-10-20, F1). `emailVerifyTokenHash` marks an account as waiting: set
+   * when a stranger registers and cleared when a link is opened, an
+   * invitation is accepted or a password reset is completed (each proves the
+   * mailbox). Until 2026-12-30 it was the hash of the link's own token, and
+   * `emailVerifyExpiresAt` that link's end; links are signed now
+   * (services/emailVerifyToken.ts) and the end is only kept for the old ones.
+   * An account is waiting on verification only while it has a
    * token hash and no `emailVerifiedAt`: every account from before this, and
    * every invitee, SCIM or OAuth row, counts as verified.
    */
