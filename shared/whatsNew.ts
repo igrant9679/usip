@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "own-targeting-own-scoring", at: "2026-12-30T23:08:00Z",
+    title: "Campaigns with their own targeting are scored on it",
+    body: "The ICP page's anti-patterns, learned from past deals, no longer lower a prospect's score in a campaign that has its own job titles or industries. To leave people out of such a campaign, use Never target in its Settings. Scores already given stay as they are.",
+    href: "/are/campaigns",
+  },
+  {
     id: "confirm-email-links", at: "2026-12-30T22:50:00Z",
     title: "Confirming a new account's email is easier",
     body: "When someone new signs up, any confirmation link we sent them in the last day now works, not only the newest one. Opening a link again after confirming says the address is already confirmed instead of showing an error, and a link that has run out has a button to send a new one.",

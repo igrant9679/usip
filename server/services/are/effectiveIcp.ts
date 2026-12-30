@@ -4,7 +4,13 @@
  * campaign router (phase 3, 2026-09-02) needed the same rule for N campaigns
  * at once; a second copy would have drifted. Pure: no DB, no LLM.
  *
- * Overrides win per-field; the ICP fills gaps and supplies anti-patterns.
+ * Overrides win per-field; the ICP fills gaps. Its anti-patterns (who is a poor
+ * fit) describe the buyers the workspace has already sold to, so they come
+ * along only while the ICP is also what says who to look for: a campaign with
+ * its own job titles or industries is scored without them (owner, 2026-12-30).
+ * A profile learned from one market had been marking down the very people a
+ * campaign for another market names. Such a campaign rules people out with its
+ * own never-target words.
  * Scoring only the global ICP once graded a nonprofit campaign's Executive
  * Directors against a B2B-tech profile — every on-audience prospect scored
  * 10-40 and screening auto-rejected them all. Returns null when there is
@@ -24,6 +30,12 @@ export interface IcpOverrides {
   employeeMax?: number;
 }
 
+/** The campaign says for itself who to look for: job titles or industries. Places and company size alone only narrow the ICP. */
+export function namesItsOwnBuyers(icpOverrides: unknown): boolean {
+  const ov = (icpOverrides ?? {}) as IcpOverrides;
+  return icpLabels(ov.targetTitles, "title").length > 0 || icpLabels(ov.targetIndustries, "industry").length > 0;
+}
+
 export function buildEffectiveIcp(
   icp: IcpProfileRow | undefined,
   icpOverrides: unknown,
@@ -41,7 +53,7 @@ export function buildEffectiveIcp(
     targetGeographies: ov.targetGeographies?.length ? ov.targetGeographies : (icp?.targetGeographies ?? []),
     targetCompanySizeMin: ov.employeeMin ?? icp?.targetCompanySizeMin ?? null,
     targetCompanySizeMax: ov.employeeMax ?? icp?.targetCompanySizeMax ?? null,
-    antiPatterns: icp?.antiPatterns ?? [],
+    antiPatterns: namesItsOwnBuyers(ov) ? [] : (icp?.antiPatterns ?? []),
   } as IcpProfileRow;
 }
 
