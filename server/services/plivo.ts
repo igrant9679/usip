@@ -154,6 +154,9 @@ export async function placeCall(creds: PlivoCreds, p: PlaceCall): Promise<{ requ
     ring_timeout: p.ringTimeout ?? 30,
     machine_detection: "hangup",
     machine_detection_time: 3500,
+    // Longer than it listens for: someone who picks up and says nothing is not
+    // a machine, and the agent greets them (2026-12-30).
+    machine_detection_initial_silence: 10000,
     ...(p.callerName ? { caller_name: p.callerName.slice(0, 50) } : {}),
   });
   return { requestUuid: String(res.request_uuid ?? "") };

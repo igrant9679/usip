@@ -18,9 +18,15 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "confirm-email-links", at: "2026-12-30T18:30:00Z",
+    id: "confirm-email-links", at: "2026-12-30T20:00:00Z",
     title: "Confirming a new account's email is easier",
     body: "When someone new signs up, any confirmation link we sent them in the last day now works, not only the newest one. Opening a link again after confirming says the address is already confirmed instead of showing an error, and a link that has run out has a button to send a new one.",
+  },
+  {
+    id: "voice-greets-first", at: "2026-12-30T19:40:00Z",
+    title: "Voice agents say hello first when nobody speaks",
+    body: "If someone answers an AI call and says nothing, the agent now greets them after about two seconds. It also hears a hello said the moment they pick up. Some finished calls were missing their summary, timeline entry and notice; new calls get them. The call log updates by itself during a call.",
+    href: "/v2/calls?view=ai",
   },
   {
     id: "download-everything", at: "2026-12-29T23:50:00Z",

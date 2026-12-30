@@ -228,6 +228,8 @@ describe("Plivo REST", () => {
     expect(url).toBe("https://api.plivo.com/v1/Account/MAXXXXXXXXXXXXXXXXXX/Call/");
     const body = JSON.parse(String(init.body));
     expect(body).toMatchObject({ from: "+17037971086", to: "+14155550100", answer_url: "https://x/a", hangup_url: "https://x/h", time_limit: 1200, machine_detection: "hangup" });
+    // Silence outlasts the listening time, so somebody who says nothing is not hung up on.
+    expect(body.machine_detection_initial_silence).toBeGreaterThan(body.machine_detection_time);
     expect((init.headers as Record<string, string>).Authorization).toBe(`Basic ${Buffer.from(`${creds.authId}:tok`).toString("base64")}`);
   });
 });
@@ -236,6 +238,7 @@ describe("hangupStatus", () => {
   it("voicemail wins; a relayed call stays completed; otherwise Plivo's status", () => {
     expect(hangupStatus({ Machine: "true", CallStatus: "completed" }, "completed")).toBe("voicemail");
     expect(hangupStatus({ CallStatus: "completed", Duration: "40" }, "completed")).toBe("completed");
+    expect(hangupStatus({ CallStatus: "completed", Duration: "9" }, "voicemail")).toBe("voicemail");
     expect(hangupStatus({ CallStatus: "busy" }, "queued")).toBe("busy");
     expect(hangupStatus({ CallStatus: "no-answer" }, "ringing")).toBe("no_answer");
     expect(hangupStatus({ CallStatus: "timeout" }, "queued")).toBe("no_answer");

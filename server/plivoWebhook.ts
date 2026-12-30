@@ -238,6 +238,7 @@ function registerTransferRoutes(app: Express): void {
 export function hangupStatus(b: Record<string, string>, current: string): "completed" | "failed" | "no_answer" | "voicemail" | "busy" | "canceled" {
   if (String(b.Machine ?? "").toLowerCase() === "true") return "voicemail";
   const s = String(b.CallStatus ?? "").toLowerCase();
+  if (current === "voicemail") return "voicemail"; // the agent recognised it
   if (current === "completed") return "completed";
   if (s === "busy") return "busy";
   if (s === "no-answer" || s === "timeout") return "no_answer";

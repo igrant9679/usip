@@ -22,7 +22,7 @@
  * socket, so nothing in it can break the message format.
  */
 
-export const CALL_RESULTS = ["booked", "not_interested", "call_back", "wrong_person", "do_not_call", "no_decision", "answered", "message_taken"] as const;
+export const CALL_RESULTS = ["booked", "not_interested", "call_back", "wrong_person", "do_not_call", "no_decision", "answered", "message_taken", "voicemail"] as const;
 /** What a call we place, with no message to take, can end in. */
 const OUTBOUND_RESULTS = CALL_RESULTS.filter((r) => r !== "answered" && r !== "message_taken");
 
@@ -199,8 +199,8 @@ export function buildCallInstructions(s: ScriptInput): string {
       `Then offer to take a message so they are called back, and carry on from there. Do not offer to put them through again.`
     : s.direction === "outbound"
       ? `You are ${agent}, an AI assistant placing a phone call on behalf of ${forWhom}. ` +
-        `Your FIRST sentence, once the person answers, must say your name, that you are an AI assistant calling for ${forWhom}, ` +
-        `and that the call is transcribed. Then give your reason for calling (step 1 below) and ask whether they have a couple of minutes.`
+        `Speak first if they say nothing when they pick up. Your FIRST sentence must greet them ("Hello", with their first name if you know it), ` +
+        `say your name, that you are an AI assistant calling for ${forWhom}, and that the call is transcribed. Then give your reason for calling (step 1 below) and ask whether they have a couple of minutes.`
       : inboundOpening(agent, forWhom);
 
   const booking = s.canBook
@@ -254,6 +254,9 @@ export function buildCallInstructions(s: ScriptInput): string {
       `If you answered everything they rang about, call end_call with result "answered".`);
   }
   if (s.canSearch) rules.splice(rules.length - 2, 0, knowledgeSearchRule(owner || null));
+  if (s.direction === "outbound" && s.resumedFrom == null) {
+    rules.push(`If you hear a recorded voicemail greeting or a beep instead of a person, leave no message and say no goodbye: call end_call with result "voicemail" straight away.`);
+  }
 
   const person = s.person ?? null;
   const facts = person

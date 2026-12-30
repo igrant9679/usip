@@ -56,8 +56,12 @@ const XAI_REALTIME = "wss://api.x.ai/v1/realtime";
 export const DEFAULT_CALL_MODEL = "grok-voice-think-fast-2.0";
 /** Plivo caps a WebSocket message at 64 KB and recommends ≤16 KB of base64. Multiple of 4: valid base64 per piece. */
 const PLAY_CHUNK = 16000;
-/** Outbound: if the person says nothing this long after the audio is up, the agent speaks first. */
-const SILENT_PICKUP_MS = 4000;
+/** Outbound: if the person says nothing this long after they picked up, the agent greets them (owner ask 2026-12-30; was 4 s after set-up). */
+export const SILENT_PICKUP_MS = 2000;
+/** Set-up can use all of that up: still leave this long for a "hello" said meanwhile to be heard. */
+export const HELLO_GRACE_MS = 700;
+/** Something was heard (a cough, a TV) but it led to no reply: the agent speaks by now whatever happens. */
+export const OPENING_MAX_MS = 6000;
 /** After end_call, wait for the goodbye to finish playing, but no longer than this. */
 const GOODBYE_MAX_MS = 8000;
 /** Caller audio buffered while the xAI session is configured (~5 s of 20 ms chunks). */
@@ -158,6 +162,8 @@ export class CallSession {
   private meetingId: number | null = null;
   private options: { option: string; iso: string; spoken: string }[] | null = null;
   private speechSeen = false;
+  /** The agent has started its first reply, so the opening is settled. */
+  private opened = false;
   private answered = false;
   private finished = false;
   private ending = false;
@@ -170,7 +176,8 @@ export class CallSession {
   private latencies: number[] = [];
   private startedAt: number;
 
-  constructor(private ctx: CallContext, private plivo: Sock, private xai: Sock, private deps: SessionDeps) {
+  /** `pickedUpAt`: when their line opened, which is before the agent was ready. */
+  constructor(private ctx: CallContext, private plivo: Sock, private xai: Sock, private deps: SessionDeps, private pickedUpAt: number = deps.now()) {
     this.startedAt = deps.now();
     this.timers.push(deps.setTimeout(() => this.hangupNow("Call ended by the 30-minute safety cap."), MAX_CALL_MS));
   }
@@ -200,11 +207,12 @@ export class CallSession {
   onPlivoMessage(raw: string): void {
     let m: any;
     try { m = JSON.parse(raw); } catch { return; }
+    // Any of the caller's audio proves they are on the line, not only "start".
+    if (m?.event === "start" || m?.event === "media") {
+      this.answered = true;
+      this.streamId ??= m.start?.streamId ?? m.streamId ?? null;
+    }
     switch (m?.event) {
-      case "start":
-        this.streamId = m.start?.streamId ?? m.streamId ?? null;
-        this.answered = true;
-        return;
       case "media": {
         if (m.media?.track && m.media.track !== "inbound") return;
         const audio = m.media?.payload;
@@ -235,10 +243,10 @@ export class CallSession {
         if (this.ctx.direction === "inbound" || this.ctx.resumed) {
           this.xai.send(JSON.stringify({ type: "response.create" }));
         } else {
-          // Outbound: let the person say "hello" first; speak if they don't.
-          this.timers.push(this.deps.setTimeout(() => {
-            if (!this.speechSeen && !this.finished) this.xai.send(JSON.stringify({ type: "response.create" }));
-          }, SILENT_PICKUP_MS));
+          // Outbound: let the person say "hello" first; greet them if they don't.
+          const waited = this.deps.now() - this.pickedUpAt;
+          this.timers.push(this.deps.setTimeout(() => { if (!this.speechSeen) this.greet(); }, Math.max(HELLO_GRACE_MS, SILENT_PICKUP_MS - waited)));
+          this.timers.push(this.deps.setTimeout(() => this.greet(), Math.max(HELLO_GRACE_MS, OPENING_MAX_MS - waited)));
         }
         return;
       }
@@ -274,6 +282,7 @@ export class CallSession {
         }
         return;
       case "response.created":
+        this.opened = true;
         this.responseDone = false;
         return;
       case "response.done":
@@ -290,6 +299,13 @@ export class CallSession {
       default:
         return;
     }
+  }
+
+  /** Speak first on a call we placed, once. */
+  private greet(): void {
+    if (this.opened || this.finished) return;
+    this.opened = true;
+    this.xai.send(JSON.stringify({ type: "response.create" }));
   }
 
   private async runTool(name: string, callId: string, argsJson: string): Promise<void> {
@@ -707,6 +723,7 @@ const RESULT_TITLE: Record<string, string> = {
   no_decision: "no decision",
   answered: "questions answered",
   message_taken: "message taken",
+  voicemail: "reached voicemail, no message left",
   transferred: "put through to a person",
   transfer_missed: "asked for a person, nobody picked up",
 };
@@ -747,10 +764,12 @@ export async function finalizeRelayedCall(
   ].filter(Boolean).join("\n\n") || null;
   // The hangup callback may already have set voicemail/no_answer/busy: keep it.
   const live = ["queued", "ringing", "in_progress"].includes(row.status);
+  // The agent recognised a recorded greeting that Plivo had taken for a person.
+  const machine = result === "voicemail";
   await db.update(voiceCalls).set({
-    ...(live ? { status: f.answered ? "completed" : "failed" } : {}),
+    ...(machine ? { status: "voicemail" as const } : live ? { status: f.answered ? "completed" as const : "failed" as const } : {}),
     outcome: outcome?.slice(0, 8000) ?? row.outcome,
-    ...transcriptFields(f.answered ? lines : []),
+    ...transcriptFields(f.answered && !machine ? lines : []),
     ...(row.transferStatus === "pending" ? { transferStatus: "abandoned" } : {}),
     ...(row.transferStatus && f.agentMs != null ? { agentSec: (row.agentSec ?? 0) + Math.max(0, Math.round(f.agentMs / 1000)) } : {}),
     result: result ?? row.result,
@@ -760,7 +779,7 @@ export async function finalizeRelayedCall(
   }).where(eq(voiceCalls.id, ctx.callRowId));
   await finishRequestForCall(ctx.callRowId);
 
-  if (!f.answered) return;
+  if (!f.answered || machine) return;
   await logCallActivity(ctx.callRowId, ctx.agentName).catch((e) => console.error("[VoiceRelay] activity log failed:", e));
   // A message has its own notice, with the number and what it is about.
   const messageFiled = await fileCallMessage(ctx.callRowId).catch((e) => { console.error("[VoiceRelay] message not filed:", e); return false; });
@@ -867,8 +886,33 @@ export async function finishRequestForCall(callRowId: number): Promise<void> {
 
 /* ── wiring to the real sockets ───────────────────────────────────────── */
 
+/**
+ * Keep what the phone line says until the agent is ready to hear it. Plivo
+ * sends "start" and the first "hello" at once, while loading the agent takes
+ * a second or more; until 2026-12-30 nothing was listening then, so both were
+ * lost, and the call was recorded as never answered (no summary, no notice).
+ */
+export function holdLine(ws: Pick<WebSocket, "on">): (onMessage: (raw: string) => void, onEnd: () => void) => void {
+  const held: string[] = [];
+  let ended = false;
+  let message: ((raw: string) => void) | null = null;
+  let end: (() => void) | null = null;
+  ws.on("message", (buf: unknown) => { const raw = String(buf); if (message) message(raw); else held.push(raw); });
+  const over = () => { ended = true; end?.(); };
+  ws.on("close", over);
+  ws.on("error", over);
+  return (onMessage, onEnd) => {
+    message = onMessage;
+    end = onEnd;
+    for (const raw of held.splice(0)) onMessage(raw);
+    if (ended) onEnd();
+  };
+}
+
 /** Plivo's audio socket for call row `callRowId` is open (token already checked). */
 export async function startRelay(plivoWs: WebSocket, callRowId: number): Promise<void> {
+  const pickedUpAt = Date.now();
+  const listen = holdLine(plivoWs); // before anything is awaited
   const ctx = await loadCallContext(callRowId).catch((e) => { console.error("[VoiceRelay] context failed:", e); return null; });
   if (!ctx) {
     try { plivoWs.close(); } catch { /* noop */ }
@@ -887,12 +931,11 @@ export async function startRelay(plivoWs: WebSocket, callRowId: number): Promise
     { send: (d) => { if (plivoWs.readyState === WebSocket.OPEN) plivoWs.send(d); }, close: () => plivoWs.close() },
     { send: (d) => { if (xaiWs.readyState === WebSocket.OPEN) xaiWs.send(d); }, close: () => xaiWs.close() },
     realDeps,
+    pickedUpAt,
   );
   xaiWs.on("open", () => session.onXaiOpen());
   xaiWs.on("message", (buf) => { void session.onXaiMessage(buf.toString()); });
   xaiWs.on("close", () => session.onXaiClosed());
   xaiWs.on("error", (err) => { console.error("[VoiceRelay] xAI socket error:", err.message); session.onXaiClosed(); });
-  plivoWs.on("message", (buf) => session.onPlivoMessage(buf.toString()));
-  plivoWs.on("close", () => { void session.finish(); });
-  plivoWs.on("error", () => { void session.finish(); });
+  listen((raw) => session.onPlivoMessage(raw), () => { void session.finish(); });
 }
