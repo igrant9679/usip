@@ -761,7 +761,7 @@ export const unipileRouter = router({
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
           message:
-            "MANUS_APP_URL is not set — Unipile needs a reachable webhook URL.",
+            "Velocity doesn't know its own web address here, so nothing was registered.",
         });
       }
       const requestUrl = `${appBase}/api/unipile/mail-webhook`;
@@ -795,7 +795,7 @@ export const unipileRouter = router({
       if (!appBase) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "MANUS_APP_URL is not set — Unipile needs a reachable webhook URL.",
+          message: "Velocity doesn't know its own web address here, so nothing was registered.",
         });
       }
       const requestUrl = `${appBase}/api/unipile/messaging-webhook`;
@@ -824,7 +824,7 @@ export const unipileRouter = router({
       if (!appBase) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "MANUS_APP_URL is not set — Unipile needs a reachable webhook URL.",
+          message: "Velocity doesn't know its own web address here, so nothing was registered.",
         });
       }
       const requestUrl = `${appBase}/api/unipile/users-webhook`;
@@ -854,7 +854,7 @@ export const unipileRouter = router({
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
           message:
-            "MANUS_APP_URL is not set — Unipile needs a reachable webhook URL.",
+            "Velocity doesn't know its own web address here, so nothing was registered.",
         });
       }
       const requestUrl = `${appBase}/api/unipile/calendar-webhook`;
@@ -884,7 +884,7 @@ export const unipileRouter = router({
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
           message:
-            "MANUS_APP_URL is not set — Unipile needs a reachable webhook URL.",
+            "Velocity doesn't know its own web address here, so nothing was registered.",
         });
       }
       const requestUrl = `${appBase}/api/unipile/email-tracking-webhook`;

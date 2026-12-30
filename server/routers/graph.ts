@@ -55,7 +55,7 @@ export const graphRouter = router({
     if (!graphEnvConfigured()) {
       throw new TRPCError({
         code: "PRECONDITION_FAILED",
-        message: "MS_GRAPH_CLIENT_ID / MS_GRAPH_CLIENT_SECRET are not set on the server yet.",
+        message: "Connecting a Microsoft account isn't available in Velocity yet.",
       });
     }
     const state = await signOAuthState({ userId: ctx.user.id, workspaceId: ctx.workspace.id });

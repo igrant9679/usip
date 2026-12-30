@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "plain-setup-words", at: "2026-12-31T00:20:00Z",
+    title: "Connected accounts says plainly what isn't available yet",
+    body: "The Microsoft 365 card showed server setup details that only the people who run Velocity can act on. It now says in plain words when connecting a Microsoft account isn't available yet, and that there is nothing for you to set up.",
+    href: "/v2/settings/connected-accounts",
+  },
+  {
     id: "data-health-faster", at: "2026-12-30T23:59:00Z",
     title: "Data Health loads faster",
     body: "Checking for people who are in both People and your contacts could take more than half a minute in a large workspace. Velocity now looks each address up directly instead of reading everyone.",

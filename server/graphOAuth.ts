@@ -31,7 +31,7 @@ export function registerGraphOAuthRoutes(app: Express): void {
       res.redirect(302, `/v2/settings/connected-accounts?graph=error&reason=${encodeURIComponent(reason.slice(0, 200))}`);
 
     try {
-      if (!graphEnvConfigured()) return fail("MS_GRAPH_CLIENT_ID / MS_GRAPH_CLIENT_SECRET are not set");
+      if (!graphEnvConfigured()) return fail("Connecting a Microsoft account isn't available in Velocity yet");
       const { code, state, error, error_description } = req.query as Record<string, string | undefined>;
       if (error) return fail(error_description ?? error);
       if (!code || !state) return fail("Missing code or state");

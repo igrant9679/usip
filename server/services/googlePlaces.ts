@@ -104,7 +104,7 @@ function getApiKey(): string {
   if (!key) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
-      message: "GOOGLE_PLACES_API_KEY is not configured.",
+      message: "Searching Google Maps isn't available in Velocity yet.",
     });
   }
   return key;
