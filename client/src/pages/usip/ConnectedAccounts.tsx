@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import { trpc } from "@/lib/trpc";
 import { Shell, PageHeader } from "@/components/usip/Shell";
+import { HeaderActions } from "@/components/usip/HeaderActions";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { isAdminRole } from "@shared/roleRank";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -201,6 +204,7 @@ function ConnectDialog({
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function ConnectedAccounts() {
+  const isAdmin = isAdminRole(useWorkspace().current?.role);
   const [connectOpen, setConnectOpen] = useState(false);
   // The Graph OAuth callback bounces here with ?graph=connected|error —
   // surface it once, then clean the URL so refresh doesn't re-toast.
@@ -375,11 +379,24 @@ export default function ConnectedAccounts() {
         pageKey="connected-accounts"
         icon={<Link2 className="size-5" />}
       >
-        <div className="flex gap-2">
+        {/* The five one-time set-up buttons are for admins (the server refuses anyone
+            else) and fold into More, so Connect Account is always in view. */}
+        <HeaderActions keep={1} desktopKeep={1} label="More account actions" pinned={
+          <Button
+            size="sm"
+            className="bg-violet-600 hover:bg-violet-700 text-white"
+            onClick={() => setConnectOpen(true)}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Connect Account
+          </Button>
+        }>
           <Button variant="outline" size="sm" onClick={() => refetch()}>
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
           </Button>
+          {isAdmin && (
+          <>
           <Button
             variant="outline"
             size="sm"
@@ -413,7 +430,7 @@ export default function ConnectedAccounts() {
             size="sm"
             onClick={() => registerEmailTrackingWebhook.mutate({ origin: window.location.origin })}
             disabled={registerEmailTrackingWebhook.isPending}
-            title="One-time setup: tell Unipile to push email open + click events to this app. Counts populate emailDrafts.openCount / clickCount. Admin-only."
+            title="One-time setup: tell Unipile to push email open + click events to this app, so opens and clicks are counted. Admin-only."
           >
             {registerEmailTrackingWebhook.isPending ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -450,15 +467,9 @@ export default function ConnectedAccounts() {
             )}
             Register connection webhook
           </Button>
-          <Button
-            size="sm"
-            className="bg-violet-600 hover:bg-violet-700 text-white"
-            onClick={() => setConnectOpen(true)}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Connect Account
-          </Button>
-        </div>
+          </>
+          )}
+        </HeaderActions>
       </PageHeader>
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
