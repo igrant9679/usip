@@ -5940,6 +5940,15 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE TABLE IF NOT EXISTS `workspace_deletions` (`id` int NOT NULL AUTO_INCREMENT PRIMARY KEY, `workspaceId` int NOT NULL, `workspaceName` varchar(200) NOT NULL, `requestedByUserId` int NOT NULL, `notifyTo` json NULL, `rowsRemoved` int NOT NULL DEFAULT 0, `filesErased` int NOT NULL DEFAULT 0, `workingAt` timestamp NULL, `lastError` varchar(500) NULL, `finishedAt` timestamp NULL, `emailedAt` timestamp NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY `ux_workspace_deletion` (`workspaceId`))",
     ],
   },
+  {
+    // The People email index. drizzle/0048 creates it, but that file was never
+    // in drizzle's journal, and the copy of 0048 at the top of this list left
+    // it out, so it never existed: matching contacts to People by address
+    // (Data Health) read every person for every contact, 36 s on 2026-12-30.
+    // Additive. server/declaredIndexes.test.ts now checks every declared index.
+    name: "0476_people_email_index.sql",
+    statements: ["CREATE INDEX `ix_pro_email` ON `prospects` (`email`)"],
+  },
 ];
 
 // ---------------------------------------------------------------------------
