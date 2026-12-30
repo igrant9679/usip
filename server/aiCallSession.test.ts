@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./db", () => ({ getDb: async () => null }));
 
-import { CallSession, HELLO_GRACE_MS, OPENING_MAX_MS, SILENT_PICKUP_MS, type CallContext, type SessionDeps } from "./services/voiceRelay";
+import { CallSession, HELLO_GRACE_MS, OPENING_MAX_MS, REPLY_OVERDUE_MS, SILENT_PICKUP_MS, sessionUpdate, type CallContext, type SessionDeps } from "./services/voiceRelay";
 import { MAX_CALL_MS } from "./services/voiceGuards";
 
 const ctx = (over: Partial<CallContext> = {}): CallContext => ({
@@ -77,7 +77,6 @@ function harness(c: CallContext = ctx(), depOver: Partial<SessionDeps> = {}, pic
 
 const types = (arr: any[]) => arr.map((m) => m.type ?? m.event);
 async function ready(h: ReturnType<typeof harness>) {
-  h.s.onXaiOpen();
   h.fromPlivo({ event: "start", start: { streamId: "st-1", callId: "uuid-1" } });
   await h.fromXai({ type: "session.updated" });
 }
@@ -90,9 +89,7 @@ async function toolCall(h: ReturnType<typeof harness>, name: string, args: unkno
 
 describe("session setup and audio", () => {
   it("configures G.711 μ-law both ways, server VAD, no thinking pass, and the tools", () => {
-    const h = harness();
-    h.s.onXaiOpen();
-    expect(h.xaiOut[0]).toEqual({
+    expect(sessionUpdate(ctx())).toEqual({
       type: "session.update",
       session: {
         voice: "eve",
@@ -107,9 +104,7 @@ describe("session setup and audio", () => {
   });
 
   it("sends the agent's language hint beside the audio format (2026-12-29: it was saved and never sent)", () => {
-    const h = harness(ctx({ languageHint: "es-MX" }));
-    h.s.onXaiOpen();
-    expect(h.xaiOut[0].session.audio).toEqual({
+    expect((sessionUpdate(ctx({ languageHint: "es-MX" })) as any).session.audio).toEqual({
       input: { format: { type: "audio/pcmu" }, transcription: { language_hint: "es-MX" } },
       output: { format: { type: "audio/pcmu" } },
     });
@@ -117,10 +112,9 @@ describe("session setup and audio", () => {
 
   it("holds caller audio until the session is configured, then passes it through untouched", async () => {
     const h = harness();
-    h.s.onXaiOpen();
     h.fromPlivo({ event: "start", start: { streamId: "st-1" } });
     h.fromPlivo({ event: "media", media: { track: "inbound", payload: "AAAA" } });
-    expect(types(h.xaiOut)).toEqual(["session.update"]);
+    expect(h.xaiOut).toEqual([]);
     await h.fromXai({ type: "session.updated" });
     h.fromPlivo({ event: "media", media: { track: "inbound", payload: "BBBB" } });
     h.fromPlivo({ event: "media", media: { track: "outbound", payload: "CCCC" } }); // not the caller
@@ -149,20 +143,20 @@ describe("session setup and audio", () => {
 describe("who speaks first", () => {
   const spoke = (h: ReturnType<typeof harness>) => types(h.xaiOut).filter((t) => t === "response.create").length;
 
-  it("outbound: waits for the person; greets them after 2 s of silence, once", async () => {
+  it("outbound: waits for the person; greets them within a second of silence, once", async () => {
     const h = harness();
     await ready(h);
     expect(spoke(h)).toBe(0);
-    expect(SILENT_PICKUP_MS).toBe(2000);
+    expect(SILENT_PICKUP_MS).toBeLessThan(1000); // owner, 2026-12-30: "far quicker" than 2 s
     h.fire(SILENT_PICKUP_MS);
     expect(spoke(h)).toBe(1);
     h.fire(OPENING_MAX_MS);
     expect(spoke(h)).toBe(1);
   });
   it("outbound: getting ready counts as waiting, with a moment left to hear a hello said meanwhile", async () => {
-    const some = harness(ctx(), {}, clock.t - 500);
+    const some = harness(ctx(), {}, clock.t - 300);
     await ready(some);
-    some.fire(1500);
+    some.fire(SILENT_PICKUP_MS - 300);
     expect(spoke(some)).toBe(1);
     const all = harness(ctx(), {}, clock.t - 3000);
     await ready(all);
@@ -178,6 +172,29 @@ describe("who speaks first", () => {
     expect(spoke(h)).toBe(0);
     h.fire(OPENING_MAX_MS);
     expect(spoke(h)).toBe(1);
+  });
+  it("outbound: they spoke and no reply came, so it greets them a second later, but not while they talk", async () => {
+    const h = harness();
+    await ready(h);
+    await h.fromXai({ type: "input_audio_buffer.speech_started" });
+    h.fire(REPLY_OVERDUE_MS);
+    expect(spoke(h)).toBe(0);
+    await h.fromXai({ type: "input_audio_buffer.speech_stopped" });
+    h.fire(REPLY_OVERDUE_MS);
+    expect(spoke(h)).toBe(1);
+    // Later in the call it is never used again.
+    const n = h.timers.length;
+    await h.fromXai({ type: "input_audio_buffer.speech_stopped" });
+    expect(h.timers.length).toBe(n);
+  });
+  it("outbound: the log says how long the hello took from pick-up, once", async () => {
+    const h = harness(ctx(), {}, clock.t - 1100);
+    await ready(h);
+    await h.fromXai({ type: "response.output_audio.delta", delta: "AAAA" });
+    clock.t += 5000;
+    await h.fromXai({ type: "response.output_audio.delta", delta: "AAAA" });
+    await h.s.finish();
+    expect((h.deps.finalize as any).mock.calls[0][1].timing).toBe("Said hello 1.1 s after they picked up.");
   });
   it("outbound: does not talk over a person who already said hello", async () => {
     const h = harness();
@@ -361,7 +378,6 @@ describe("ending the call", () => {
 
   it("a call that never connected is recorded as not answered", async () => {
     const h = harness();
-    h.s.onXaiOpen();
     await h.s.finish();
     expect((h.deps.finalize as any).mock.calls[0][1].answered).toBe(false);
   });

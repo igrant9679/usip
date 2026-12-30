@@ -95,6 +95,7 @@ export function plivoUrls(workspaceId: number, callRowId?: number) {
   return {
     answer: `${base}/api/voice/plivo/answer?${q}`,
     hangup: `${base}/api/voice/plivo/hangup?${q}`,
+    machine: `${base}/api/voice/plivo/machine?${q}`,
   };
 }
 
@@ -131,6 +132,8 @@ export type PlaceCall = {
   to: string;
   answerUrl: string;
   hangupUrl: string;
+  /** Told when an answering machine took the call. */
+  machineUrl: string;
   /** Seconds from answer; Plivo hangs up at this point whatever Velocity does. */
   timeLimit: number;
   ringTimeout?: number;
@@ -138,9 +141,10 @@ export type PlaceCall = {
 };
 
 /**
- * Dial. machine_detection "hangup": Plivo ends the call itself when it hears
- * voicemail and reports Machine=true to the hangup URL. Velocity does not
- * leave AI voicemails.
+ * Dial. Plivo listens for voicemail beside the call and reports it to
+ * machineUrl, which hangs up: Velocity does not leave AI voicemails. Until
+ * 2026-12-30 it was asked to hang up by itself ("hangup"), and nothing in its
+ * documents says the call is not held while it listens.
  */
 export async function placeCall(creds: PlivoCreds, p: PlaceCall): Promise<{ requestUuid: string }> {
   const res = await call<{ request_uuid?: string }>(creds, "POST", "Call/", {
@@ -152,7 +156,9 @@ export async function placeCall(creds: PlivoCreds, p: PlaceCall): Promise<{ requ
     hangup_method: "POST",
     time_limit: p.timeLimit,
     ring_timeout: p.ringTimeout ?? 30,
-    machine_detection: "hangup",
+    machine_detection: "true",
+    machine_detection_url: p.machineUrl,
+    machine_detection_method: "POST",
     machine_detection_time: 3500,
     // Longer than it listens for: someone who picks up and says nothing is not
     // a machine, and the agent greets them (2026-12-30).

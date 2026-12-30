@@ -40,6 +40,7 @@ import { configuredProposalOwner } from "../services/meetingScheduler";
 import { getWorkspaceTimezone } from "../services/workspaceTimezone";
 import { cleanNotes } from "../services/voiceCallScript";
 import { placeCall, plivoCreds, plivoUrls } from "../services/plivo";
+import { prepareCall } from "../services/voiceRelay";
 import { admitInboundCall } from "../services/voiceGuards";
 import { outboundTimeLimit } from "../services/aiCallDialer";
 import { agentNumberMatching } from "@shared/voiceCapacity";
@@ -337,12 +338,13 @@ export const aiCallsRouter = router({
       const [ws] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, wsId)).limit(1);
       const urls = plivoUrls(wsId, rowId);
       try {
-        await placeCall(creds, { from, to, answerUrl: urls.answer, hangupUrl: urls.hangup, timeLimit: outboundTimeLimit(agent), callerName: ws?.name ?? undefined });
+        await placeCall(creds, { from, to, answerUrl: urls.answer, hangupUrl: urls.hangup, machineUrl: urls.machine, timeLimit: outboundTimeLimit(agent), callerName: ws?.name ?? undefined });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         await db.update(voiceCalls).set({ status: "failed", outcome: msg.slice(0, 500), endedAt: new Date(), durationSec: 0 }).where(eq(voiceCalls.id, rowId));
         throw new TRPCError({ code: "BAD_REQUEST", message: msg });
       }
+      prepareCall(rowId);
       await recordAudit({ workspaceId: wsId, actorUserId: ctx.user.id, action: "create", entityType: "ai_test_call", entityId: rowId, after: { agentId: agent.id, to, from, asProspectId: input.asProspectId ?? null } });
       return { callId: rowId, to, from };
     }),

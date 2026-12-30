@@ -46,7 +46,7 @@ describe("speed: no thinking pass, and the wait is measured", () => {
     clock.t = 5000; await xai({ type: "input_audio_buffer.speech_stopped" });
     clock.t = 7400; await xai({ type: "response.output_audio.delta", delta: "CCCC" });
     await s.finish();
-    expect((finalize.mock.calls[0] as any[])[1].timing).toBe("Response times: typically 0.7 s, slowest 2.4 s, over 2 replies.");
+    expect((finalize.mock.calls[0] as any[])[1].timing).toBe("Said hello 1.7 s after they picked up. Response times: typically 0.7 s, slowest 2.4 s, over 2 replies.");
   });
 
   it("the call log shows it", () => {
