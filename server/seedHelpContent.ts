@@ -1415,7 +1415,7 @@ The page reads the numbers once when it opens. Press **Refresh** to read them ag
 
 **Browser errors today.** Errors that browsers in this workspace reported in the last day, grouped, with a count, when the last one happened and the page it happened on.
 
-**Slow database queries.** How many queries ran slower than the threshold since the server started, and how long the slowest took.
+**Slow database queries.** How many queries ran slower than the threshold since the server started, and how long the slowest took. A super admin also sees the ten slowest, worst first, with how often each one was slow.
 
 **How to use it.** When something looks stuck, such as emails not going out or a campaign not moving, look here first. A **Failing** engine or a growing **Due now** number shows where the problem is. If the engines say **OK** and the queues are empty, the hold-up is somewhere else: a paused campaign, a daily cap, or the send window.`,
   },

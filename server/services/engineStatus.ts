@@ -128,5 +128,5 @@ export async function engineStatusFor(db: Db, workspaceId: number, opts: { showE
   // an admin sees the counts, a super admin also the error text and the
   // statements (literals already blanked).
   const slow = slowQueryStats();
-  return { at: now, engines, queues, autoTasks, clientErrors: errors, slowQueries: opts.showErrors ? slow : { ...slow, samples: [] } };
+  return { at: now, engines, queues, autoTasks, clientErrors: errors, slowQueries: opts.showErrors ? slow : { ...slow, samples: [], slowest: [] } };
 }
