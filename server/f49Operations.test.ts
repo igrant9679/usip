@@ -84,6 +84,35 @@ describe("slow queries are timed and sampled", () => {
     expect(s.samples.map((x) => x.sql)).toEqual(["select 3"]);
   });
 
+  it("the slowest statements are kept whatever the sample says, one entry each, worst first", () => {
+    const env = { SLOW_QUERY_MS: "500", SLOW_QUERY_SAMPLE: "0" } as any;
+    const slow = (sql: string, ms: number) => noteQuery(sql, ms, () => 0.99, env);
+    slow("select * from `a` where `email` = 'ann@example.com'", 700);
+    slow("select * from `b`", 36_000);
+    slow("select * from `a` where `email` = 'bo@example.com'", 900);
+    slow("select * from `a` where `email` = 'cy@example.com'", 600);
+    slow("select * from `c`", 499); // quick: not a slow query at all
+    const s = slowQueryStats();
+    expect(s.samples).toEqual([]);
+    expect(s.slowest.map(({ sql, ms, times }) => ({ sql, ms, times }))).toEqual([
+      { sql: "select * from `b`", ms: 36_000, times: 1 },
+      { sql: "select * from `a` where `email` = '?'", ms: 900, times: 3 },
+    ]);
+  });
+
+  it("many different slow statements: the slowest stay, however late they come, and ten are shown", () => {
+    const env = { SLOW_QUERY_MS: "500", SLOW_QUERY_SAMPLE: "0" } as any;
+    for (let i = 0; i < 300; i++) noteQuery(`select ${i} from \`t\``, 600 + i, () => 0.99, env);
+    noteQuery("select 1 from `late`", 20_000, () => 0.99, env);
+    noteQuery("select 1 from `quickest`", 501, () => 0.99, env);
+    const s = slowQueryStats();
+    expect(s.slow).toBe(302);
+    expect(s.slowest).toHaveLength(10);
+    expect(s.slowest[0]).toMatchObject({ sql: "select 1 from `late`", ms: 20_000 });
+    expect(s.slowest[1].ms).toBe(899);
+    expect(s.slowest[9].ms).toBe(891);
+  });
+
   it("a statement keeps its shape, never its values", () => {
     expect(querySignature("select * from `prospects` where `email` = 'jane@acme.example' and `phone` = \"555 0100\" and `id` = 123456"))
       .toBe("select * from `prospects` where `email` = '?' and `phone` = \"?\" and `id` = ?");
@@ -294,7 +323,9 @@ describe("the engine status page", () => {
     expect(asSuper.engines.find((e: any) => e.name === name)).toMatchObject({ lastError: "secret detail from workspace 4" });
     expect(asAdmin.slowQueries.slow).toBe(1);
     expect(asAdmin.slowQueries.samples).toEqual([]);
+    expect(asAdmin.slowQueries.slowest).toEqual([]);
     expect(asSuper.slowQueries.samples).toHaveLength(1);
+    expect(asSuper.slowQueries.slowest).toEqual([expect.objectContaining({ sql: "select 1 from `t`", ms: 10_000, times: 1 })]);
   });
 
   it("a rep cannot open it", async () => {
