@@ -198,13 +198,17 @@ export default function EngineStatus() {
               <p className="text-sm">
                 {data.slowQueries.slow.toLocaleString()} {data.slowQueries.slow === 1 ? "query" : "queries"} over {data.slowQueries.thresholdMs} ms since the server started
                 {data.slowQueries.slow > 0 ? `; the slowest took ${(data.slowQueries.slowestMs / 1000).toFixed(1)} s` : ""}.
-                <span className="text-muted-foreground"> {Math.round(data.slowQueries.sampleRate * 100)}% of them are logged.</span>
+                {data.slowQueries.slowest.length > 0 && <span className="text-muted-foreground"> The slowest are listed here, worst first.</span>}
               </p>
-              {data.slowQueries.samples.length > 0 && (
+              {data.slowQueries.slowest.length > 0 && (
                 <ul className="mt-2 space-y-1.5">
-                  {data.slowQueries.samples.slice(0, 20).map((s, i) => (
-                    <li key={i} className="text-xs font-mono rounded border bg-muted/30 p-2 break-all">
-                      <span className="text-destructive font-sans font-medium mr-2">{s.ms} ms</span>{s.sql}
+                  {data.slowQueries.slowest.map((s) => (
+                    <li key={s.sql} className="text-xs font-mono rounded border bg-muted/30 p-2 break-all">
+                      <span className="font-sans mr-2">
+                        <span className="text-destructive font-medium">{(s.ms / 1000).toFixed(1)} s</span>
+                        <span className="text-muted-foreground"> at worst, {s.times === 1 ? "once" : `${s.times.toLocaleString()} times`}, last {ago(s.lastAt)}</span>
+                      </span>
+                      {s.sql}
                     </li>
                   ))}
                 </ul>

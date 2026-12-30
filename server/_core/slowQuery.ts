@@ -4,8 +4,12 @@
  * Nothing timed a query, so a screen that got slow was found by a customer.
  * The database pool's query and execute are wrapped once (db.ts): a query
  * that takes longer than SLOW_QUERY_MS (default 500) is counted, and a sample
- * of them (SLOW_QUERY_SAMPLE, default 0.2) is logged and kept, newest first,
- * for the admin engine status page.
+ * of them (SLOW_QUERY_SAMPLE, default 0.2) is logged and kept, newest first.
+ *
+ * The slowest statements are kept whatever the sample says, one entry each with
+ * its longest time and how often it was slow: the engine status page lists
+ * those. Until 2026-12-30 it listed the sample, so four in five were never
+ * seen, and a 36-second one showed there only by chance.
  *
  * What is kept is the statement's text with its literals blanked, never its
  * bound values: drizzle sends values separately, and a quoted string or long
@@ -17,6 +21,9 @@
 const DEFAULT_THRESHOLD_MS = 500;
 const DEFAULT_SAMPLE = 0.2;
 const KEEP = 50;
+/** Different statements remembered: past this the quickest makes way. */
+const KEEP_STATEMENTS = 100;
+const SHOW_SLOWEST = 10;
 
 export interface SlowQuerySample {
   at: Date;
@@ -24,12 +31,38 @@ export interface SlowQuerySample {
   sql: string;
 }
 
+export interface SlowStatement {
+  sql: string;
+  /** Its longest run. */
+  ms: number;
+  times: number;
+  lastAt: Date;
+}
+
 const state = {
   slow: 0,
   slowestMs: 0,
   since: new Date(),
   samples: [] as SlowQuerySample[],
+  statements: new Map<string, SlowStatement>(),
 };
+
+/** Count this run against its statement, keeping the slowest statements when there are too many. */
+function noteStatement(sql: string, ms: number): void {
+  const seen = state.statements.get(sql);
+  if (seen) {
+    seen.times++;
+    seen.ms = Math.max(seen.ms, ms);
+    seen.lastAt = new Date();
+    return;
+  }
+  if (state.statements.size >= KEEP_STATEMENTS) {
+    const quickest = Array.from(state.statements.values()).reduce((a, b) => (b.ms < a.ms ? b : a));
+    if (quickest.ms >= ms) return;
+    state.statements.delete(quickest.sql);
+  }
+  state.statements.set(sql, { sql, ms, times: 1, lastAt: new Date() });
+}
 
 export function slowQueryThresholdMs(env: NodeJS.ProcessEnv = process.env): number {
   const n = Number(env.SLOW_QUERY_MS);
@@ -53,13 +86,15 @@ export function querySignature(sql: string): string {
     .slice(0, 400);
 }
 
-/** Note one finished query. `random` is injectable for tests. */
+/** Note one finished query; true when it was also sampled for the log. `random` is injectable for tests. */
 export function noteQuery(sql: string, ms: number, random: () => number = Math.random, env: NodeJS.ProcessEnv = process.env): boolean {
   if (!(ms >= slowQueryThresholdMs(env))) return false;
   state.slow++;
   if (ms > state.slowestMs) state.slowestMs = ms;
+  const signature = querySignature(sql);
+  noteStatement(signature, Math.round(ms));
   if (random() >= slowQuerySampleRate(env)) return false;
-  const sample = { at: new Date(), ms: Math.round(ms), sql: querySignature(sql) };
+  const sample = { at: new Date(), ms: Math.round(ms), sql: signature };
   state.samples.unshift(sample);
   if (state.samples.length > KEEP) state.samples.length = KEEP;
   console.warn(`[SlowQuery] ${sample.ms} ms: ${sample.sql}`);
@@ -74,6 +109,7 @@ export function slowQueryStats() {
     slow: state.slow,
     slowestMs: Math.round(state.slowestMs),
     samples: state.samples.slice(),
+    slowest: Array.from(state.statements.values()).sort((a, b) => b.ms - a.ms).slice(0, SHOW_SLOWEST).map((s) => ({ ...s })),
   };
 }
 
@@ -83,6 +119,7 @@ export function resetSlowQueryStats(): void {
   state.slowestMs = 0;
   state.since = new Date();
   state.samples = [];
+  state.statements.clear();
 }
 
 type Callback = (err: unknown, ...rest: unknown[]) => void;

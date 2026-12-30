@@ -88,7 +88,7 @@ function OverflowMenu({ label, items }: { label: string; items: ReactNode[] }) {
       <PopoverContent
         align="end"
         data-header-overflow=""
-        className="w-64 max-w-[calc(100vw-1rem)] p-2 flex flex-col gap-1.5 [&>*]:w-full [&>button]:justify-start"
+        className="w-72 max-w-[calc(100vw-1rem)] p-2 flex flex-col gap-1.5 [&>*]:w-full [&>button]:justify-start"
       >
         {items}
       </PopoverContent>
