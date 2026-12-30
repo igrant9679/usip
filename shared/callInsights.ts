@@ -64,6 +64,19 @@ export function parseCallInsights(v: unknown): CallInsights | null {
 /** The most `outcome` holds; past it, the transcript is the only full copy. */
 export const OUTCOME_MAX = 8000;
 
+/**
+ * How soon a call list should look again (ms). A test call sat at "Queued" on
+ * an open page after it had ended (2026-12-30): quickly while a call is live
+ * or its summary is being written, otherwise often enough to show a new one.
+ */
+export function callsRefreshMs(rows: readonly Record<string, any>[] | undefined, nowMs = Date.now()): number {
+  const since = (v: unknown) => (v ? nowMs - new Date(v as string).getTime() : Infinity);
+  const moving = (rows ?? []).some((c) =>
+    (["queued", "ringing", "in_progress"].includes(c.status) && since(c.startedAt ?? c.createdAt) < 3 * 3_600_000) ||
+    (["pending", "working"].includes(c.insightsState) && since(c.endedAt) < 5 * 60_000));
+  return moving ? 5_000 : 30_000;
+}
+
 /** The text to show for a call: its outcome, or the whole transcript when that was cut short. */
 export function callText(c: { outcome?: string | null; transcript?: string | null }): string {
   if (c.transcript && (c.outcome ?? "").length >= OUTCOME_MAX) return c.transcript;
