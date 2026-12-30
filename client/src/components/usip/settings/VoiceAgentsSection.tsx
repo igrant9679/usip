@@ -937,8 +937,8 @@ function AgentDialog({
                 className="w-full rounded-md border border-border bg-background px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ring"
               />
               <p className="text-[11px] text-muted-foreground">
-                The agent gives a reason for calling that is about them, asks two to four open questions one at a time (working these in when they fit),
-                connects what they say to what you offer, and only then suggests a meeting.
+                The agent keeps calls short: it asks for less than a minute, gives one reason for calling and suggests a meeting.
+                If the person is unsure, it asks one of these first.
               </p>
             </div>
           )}

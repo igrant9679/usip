@@ -18,7 +18,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "confirm-email-links", at: "2026-12-30T20:00:00Z",
+    id: "voice-short-calls", at: "2026-12-30T20:10:00Z",
+    title: "AI calls are shorter and go straight to the meeting",
+    body: "When a voice agent calls someone, it says a simple hello, asks for less than a minute of their time, gives one plain reason for calling and asks for a meeting. It no longer asks several questions first. If the person is unsure, it asks one, and it takes a clear no for an answer.",
+    href: "/v2/calls?view=ai",
+  },
+  {
+    id: "confirm-email-links", at: "2026-12-30T20:09:00Z",
     title: "Confirming a new account's email is easier",
     body: "When someone new signs up, any confirmation link we sent them in the last day now works, not only the newest one. Opening a link again after confirming says the address is already confirmed instead of showing an error, and a link that has run out has a button to send a new one.",
   },
