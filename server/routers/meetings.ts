@@ -137,6 +137,9 @@ async function moveProposals(
   return { ids: moved };
 }
 
+/** How many meetings are asked about at once, under the 200 from which MySQL only guesses. */
+const SOURCES_AT_ONCE = 150;
+
 export const meetingsRouter = router({
   list: workspaceProcedure
     .input(z.object({
@@ -184,10 +187,13 @@ export const meetingsRouter = router({
       const { inArray: inArr } = await import("drizzle-orm");
       const ids = rows.map((m) => m.id);
       const sourceByMeeting = new Map<number, number>();
-      if (ids.length > 0) {
+      // In parts: asked for 200 or more at once, MySQL guesses what the index
+      // saves instead of looking, and read all 61,000 replies for a list of
+      // 206 meetings (0.8 s, 2026-12-31).
+      for (let i = 0; i < ids.length; i += SOURCES_AT_ONCE) {
         const links = await db.select({ id: emailReplies.id, meetingId: emailReplies.meetingId })
           .from(emailReplies)
-          .where(and(eq(emailReplies.workspaceId, ctx.workspace.id), inArr(emailReplies.meetingId, ids)));
+          .where(and(eq(emailReplies.workspaceId, ctx.workspace.id), inArr(emailReplies.meetingId, ids.slice(i, i + SOURCES_AT_ONCE))));
         for (const l of links) if (l.meetingId && !sourceByMeeting.has(l.meetingId)) sourceByMeeting.set(l.meetingId, l.id);
       }
       // What the card says before anyone presses Approve (2026-12-26): the

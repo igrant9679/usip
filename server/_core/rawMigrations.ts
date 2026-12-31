@@ -6014,6 +6014,18 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE INDEX `ix_er_ws_answered` ON `email_replies` (`workspaceId`, `draftId`, `campaignId`, `receivedAt`, `replyClass`, `copyOf`)",
     ],
   },
+  {
+    // Which of our emails a reply answers is found by the Message-ID it
+    // quotes. Three of the four tables looked in had no index for it, so each
+    // incoming reply read all of them: 1.3 s for the mailbox copies alone
+    // (Engine status, 2026-12-31). Additive.
+    name: "0483_message_id_indexes.sql",
+    statements: [
+      "CREATE INDEX `ix_elog_msgid` ON `email_log` (`workspaceId`, `messageId`)",
+      "CREATE INDEX `ix_aeq_external` ON `are_execution_queue` (`workspaceId`, `externalId`)",
+      "CREATE INDEX `ix_uec_msgid` ON `unipile_emails_cache` (`workspaceId`, `providerMessageId`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------
