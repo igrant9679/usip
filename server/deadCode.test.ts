@@ -151,7 +151,6 @@ const NO_CLIENT_CALLER: Record<string, string> = {
     "execution.addSuppression", "scraper.scrapeGoogleBusiness", "scraper.scrapeLinkedInCompany", "scraper.scrapeLinkedInPeople", "scraper.scrapeWeb",
     "scraper.scrapeNews", "scraper.scrapeIndustryEvents", "scraper.runFullScrape", "engine.enrollOnly", "metrics.abVariants", "metrics.thresholds",
   ].map((p) => [`are.${p}`, ARES])),
-  "tasks.update": WIRE("TasksV2's row menu has Complete, Snooze and Delete but no Edit"),
   // Batch CRMP's, merged 2026-11-07.
   "imports.discard": THIS_WEEK("f504f4dd", "batch CRMP added it to throw away a pending upload; its control is that pipeline's to wire"),
   "prospects.findContactInfoBatch": "called slice by slice by the bulk job, as the person who started it (services/bulkByFilter.ts runChunk)",

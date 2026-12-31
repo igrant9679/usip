@@ -54,13 +54,13 @@ describe("the assignee picker on create (/v2/tasks)", () => {
 });
 
 describe("the owner on each queue row", () => {
-  it("is on the row's type and is rendered when the task has one", () => {
+  it("is on the row's type and is rendered, or the row says no one has it", () => {
     expect(v2).toContain("ownerUserId?: number | null;");
-    // Guarded on != null, so a task with no owner shows nothing rather than a
-    // blank chip, and ownerUserId 0 would still render (it cannot occur — the
-    // server takes a positive int — but the guard must not be falsy-based).
-    expect(v2).toContain("{t.ownerUserId != null && (");
-    expect(v2).toMatch(/<User className="size-3" \/>\{memberName\(t\.ownerUserId\)\}/);
+    // memberName gives null only for null, so a task with no owner says so
+    // (2026-12-31: it showed nothing, and 476 of one workspace's 480 open AI
+    // tasks had none), and an owner who has left still reads as theirs.
+    expect(v2).toContain("if (userId == null) return null;");
+    expect(v2).toContain('<User className="size-3" />{memberName(t.ownerUserId) ?? "No one yet"}</span>');
   });
 
   it("names a departed member by id rather than claiming nobody owns it", () => {
@@ -73,8 +73,9 @@ describe("the owner on each queue row", () => {
 describe("the assignee filter", () => {
   it("scopes the queue and compares the same way the legacy page did", () => {
     expect(v2).toContain('const [assigneeFilter, setAssigneeFilter] = useState<string>("");');
-    expect(v2).toContain('String(t.ownerUserId ?? "") === assigneeFilter');
+    expect(v2).toContain('String(t.ownerUserId ?? "none") === assigneeFilter');
     expect(v2).toContain('<option value="">Anyone</option>');
+    expect(v2).toContain('<option value="none">No one yet</option>');
     expect(v2).toContain('<label htmlFor="queue-assignee"');
   });
 
@@ -86,7 +87,7 @@ describe("the assignee filter", () => {
     // one, so the queue filters queueAll by both through `passes`; the
     // denominator is still the unfiltered list.
     expect(v2).toMatch(/const queue = useMemo\(\n\s*\(\) => \(filtersOn \? queueAll\.filter\(passes\) : queueAll\)/);
-    expect(v2).toContain('(!assigneeFilter || String(t.ownerUserId ?? "") === assigneeFilter)');
+    expect(v2).toContain('(!assigneeFilter || String(t.ownerUserId ?? "none") === assigneeFilter)');
     expect(v2).toMatch(/\{queue\.length\} of \{queueAll\.length\} in queue/);
   });
 

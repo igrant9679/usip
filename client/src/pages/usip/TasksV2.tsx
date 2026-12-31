@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel,
+  DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
 } from "@/components/ui/dropdown-menu";
 import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
@@ -49,6 +50,7 @@ import {
 } from "lucide-react";
 import { confirmAction, ConfirmButton } from "@/components/usip/Common";
 import { HeaderActions } from "@/components/usip/HeaderActions";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
 import { RelatedRecordPicker, type RelatedRecord } from "@/components/usip/RelatedRecordPicker";
@@ -196,6 +198,7 @@ export default function TasksV2() {
   // owner's tasks to everyone. The AI drafts below stay the workspace's
   // review queue, because "Approve all" approves all of them.
   const { current } = useWorkspace();
+  const { user } = useAuth();
   const seesAll = seesAllTasks(current?.role);
   const { timezone } = useWorkspaceTimezone();
   const active = trpc.tasks.list.useQuery({ mine: true });
@@ -231,8 +234,15 @@ export default function TasksV2() {
     destructive: false,
   }, () => generate.mutate({ limit: 10 }));
   const approveDraft = trpc.tasks.approveDraft.useMutation({ onSuccess: invalidateAll, onError: (e) => toast.error(e.message) });
-  const dismissDraft = trpc.tasks.dismissDraft.useMutation({ onSuccess: invalidateAll, onError: (e) => toast.error(e.message) });
-  // Dismissed drafts are kept, and the autopilot leaves those people alone for a while (2026-12-31).
+  // Dismissed drafts are kept, and the autopilot leaves those people alone for
+  // a while (2026-12-31), so a slip of the finger can be taken back.
+  const dismissDraft = trpc.tasks.dismissDraft.useMutation({
+    onSuccess: (_r, v) => {
+      invalidateAll();
+      toast.success("Draft dismissed", { action: { label: "Undo", onClick: () => restoreDrafts.mutate({ ids: [v.id] }) } });
+    },
+    onError: (e) => toast.error(e.message),
+  });
   const restoreDrafts = trpc.tasks.restoreDrafts.useMutation({
     onSuccess: (r) => { invalidateAll(); toast.success(`${nDrafts(r.restored)} back for review`); },
     onError: (e) => toast.error(e.message),
@@ -253,6 +263,11 @@ export default function TasksV2() {
   const remove = trpc.tasks.delete.useMutation({
     onSuccess: () => { invalidateAll(); toast.success("Task deleted"); },
     onError: (e: any) => toast.error(e?.message ?? "Could not delete the task"),
+  });
+  // Give a task to somebody. They are told, unless it is you.
+  const assign = trpc.tasks.update.useMutation({
+    onSuccess: (_r, v) => { invalidateAll(); toast.success(`Given to ${memberName(v.patch.ownerUserId)}`); },
+    onError: (e) => toast.error(e.message),
   });
   const snooze = trpc.tasks.snooze.useMutation({ onSuccess: invalidateAll, onError: (e) => toast.error(e.message) });
   // Reopen a closed task and Cancel an open one, as /tasks did (R72, X6.3).
@@ -282,7 +297,7 @@ export default function TasksV2() {
     if (userId == null) return null;
     return memberOpts.find((m) => m.userId === userId)?.name ?? `User ${userId}`;
   };
-  // "" = anyone. Scopes the QUEUE only, which is why it lives in that section's
+  // "" = anyone, "none" = tasks nobody has. Scopes the QUEUE only, which is why it lives in that section's
   // header: the stat cards above come from tasks.stats on the server and count
   // everything this person can see (R72), and a filter that silently re-scoped the list while
   // leaving those numbers alone is how a header ends up counting one population
@@ -301,7 +316,7 @@ export default function TasksV2() {
   };
   const filtersOn = !!assigneeFilter || !!relTypeFilter;
   const passes = (t: Task) =>
-    (!assigneeFilter || String(t.ownerUserId ?? "") === assigneeFilter) &&
+    (!assigneeFilter || String(t.ownerUserId ?? "none") === assigneeFilter) &&
     (!relTypeFilter || t.relatedType === relTypeFilter);
 
   const mode = autopilot.data?.mode ?? "off";
@@ -422,11 +437,8 @@ export default function TasksV2() {
             {href
               ? <Link href={href} className="inline-flex items-center gap-1 hover:underline"><Link2 className="size-3" /> {t.relatedType}</Link>
               : <span>No linked record</span>}
-            {/* Whose task it is. Absent rather than guessed when the row has no
-                owner, or has one who is no longer a workspace member. */}
-            {t.ownerUserId != null && (
-              <span className="inline-flex items-center gap-1 shrink-0"><User className="size-3" />{memberName(t.ownerUserId)}</span>
-            )}
+            {/* Whose task it is. "No one" is said too: no rep has it in their list. */}
+            <span className="inline-flex items-center gap-1 shrink-0"><User className="size-3" />{memberName(t.ownerUserId) ?? "No one yet"}</span>
             {t.aiReasoning && <span className="truncate italic">· {t.aiReasoning}</span>}
           </div>
         </div>
@@ -454,6 +466,16 @@ export default function TasksV2() {
             <DropdownMenuItem onClick={() => snooze.mutate({ id: t.id, snoozedUntil: plusDays(3) })}>In 3 days</DropdownMenuItem>
             <DropdownMenuItem onClick={() => snooze.mutate({ id: t.id, snoozedUntil: plusDays(7) })}>Next week</DropdownMenuItem>
             <DropdownMenuSeparator />
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger><User className="size-3.5 mr-2" /> Give to</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="max-h-72 w-36 sm:w-48 overflow-y-auto">
+                {memberOpts.filter((m) => m.userId !== t.ownerUserId).map((m) => (
+                  <DropdownMenuItem key={m.userId} onClick={() => assign.mutate({ id: t.id, patch: { ownerUserId: m.userId } })}>
+                    <span className="truncate">{memberName(m.userId)}{m.userId === user?.id ? " (you)" : ""}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
             {/* /tasks' Cancel (R72, X6.3): closes the task and keeps it in the
                 history, where Reopen brings it back; Delete removes it. */}
             <DropdownMenuItem onClick={() => setStatus.mutate({ id: t.id, status: "cancelled" })}><X className="size-3.5 mr-2" /> Cancel task</DropdownMenuItem>
@@ -682,7 +704,7 @@ export default function TasksV2() {
                     onClick={() => confirmAction({
                       title: `Approve all ${draftTasks.length} AI draft task${draftTasks.length === 1 ? "" : "s"}?`,
                       count: { n: draftTasks.length, one: "draft task" },
-                      description: "Every draft becomes an open task in your queue. Nothing is sent to anyone.",
+                      description: "Every draft becomes an open task, and the ones nobody has yet become yours. Nothing is sent to anyone.",
                       confirmLabel: "Approve all", destructive: false,
                     }, () => approveAll.mutate())}>
                     <CheckCheck className="size-3.5" /> Approve all ({draftTasks.length})
@@ -735,6 +757,7 @@ export default function TasksV2() {
                     onChange={(e) => setAssigneeFilter(e.target.value)}
                   >
                     <option value="">Anyone</option>
+                    <option value="none">No one yet</option>
                     {memberOpts.map((m) => (
                       <option key={m.userId} value={String(m.userId)}>{m.name ?? `User ${m.userId}`}</option>
                     ))}
@@ -782,9 +805,9 @@ export default function TasksV2() {
                 // and the queue is not "clear" while queueAll still has rows.
                 <div className="text-center py-14 px-4">
                   <Inbox className="size-8 mx-auto text-muted-foreground opacity-50 mb-2" />
-                  <div className="text-sm font-medium">Nothing assigned to {memberName(Number(assigneeFilter)) ?? "them"}</div>
+                  <div className="text-sm font-medium">{assigneeFilter === "none" ? "Every task here is somebody's" : `Nothing assigned to ${memberName(Number(assigneeFilter))}`}</div>
                   <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-                    {queueAll.length} task{queueAll.length === 1 ? "" : "s"} in the queue{queueAll.length ? " belong to someone else" : ""}.
+                    {queueAll.length} task{queueAll.length === 1 ? "" : "s"} in the queue{queueAll.length && assigneeFilter !== "none" ? " belong to someone else" : ""}.
                   </p>
                   <div className="flex items-center justify-center gap-2 mt-3">
                     <Button size="sm" variant="outline" onClick={() => setAssigneeFilter("")}>Show anyone</Button>

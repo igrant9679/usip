@@ -73,13 +73,14 @@ describe("moving the times in an invite", () => {
     expect(moveInviteTimes(invite(OLD), OLD, NEW, "UTC")).toBeNull();
   });
 
-  it.each(["next week", "on Thursday", "before the holidays", "by the 7th", "this month", "tomorrow", "before the end of the year", "in October", "around 3 pm", "at noon", "in 2026", "on 10/7", "in March", "by May"])(
+  it.each(["next week", "on Thursday", "before the holidays", "by the 7th", "this month", "tomorrow", "before the end of the year", "in October", "around 3 pm", "at noon", "in 2026", "on 10/7", "in March", "by May",
+    "before year-end", "before quarter end", "early in Q1", "as we discussed two weeks ago", "over the next few weeks", "in the coming couple of months", "as I said yesterday"])(
     "and when something else in it would go out of date: %s", (words) => {
       expect(moveInviteTimes(`${invite(OLD)} It would help to talk ${words}.`, OLD, NEW, NY)).toBeNull();
     });
 
   it("everyday words that only look like dates do not stop it", () => {
-    const more = " It is friendly, monthly and sundry work; may I send a summary? We march on, answer 24/7, and decide together.";
+    const more = " It is friendly, monthly and sundry work; may I send a summary? We march on, answer 24/7, and decide together. We spent 15 years, week in and week out, on this.";
     expect(moveInviteTimes(invite(OLD) + more, OLD, NEW, NY)).toBe(invite(NEW) + more);
   });
 });

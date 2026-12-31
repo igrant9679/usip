@@ -351,10 +351,10 @@ const SURFACES: Array<{
   },
   {
     what: "the autopilot's per-prospect owner (the linked contact/lead's rep) still works here",
-    file: "server/services/meetingScheduler.ts",
+    file: "server/services/prospectOwners.ts",
     start: "const stillHere = await activeMemberIds(",
-    end: "const ownerFor = (p: any)",
-    gate: /cOwners\.filter\(\(r: any\) => stillHere\.has\(r\.owner\)\)/,
+    end: "const byContact =",
+    gate: /rows\.filter\(\(r\) => r\.owner != null && stillHere\.has\(r\.owner\)\)/,
   },
   {
     what: "an inbound reply's notification reaches someone who still works here (or the standing recipient)",
@@ -521,6 +521,27 @@ const SURFACES: Array<{
     gate: /ownerUserId: await recordOwnerOrNotifyUser\(workspaceId, owner\)/,
   },
   {
+    what: "an unattended Task Autopilot run files its tasks with somebody who is here",
+    file: "server/services/taskAutopilot.ts",
+    start: "const owners = opts.ownerUserId",
+    end: "await db.insert(tasks).values({",
+    gate: /mode === "auto" \? await recordOwnerOrNotifyUser\(workspaceId, null\) : null/,
+  },
+  {
+    what: "a deal's AI task is not filed with an owner who has left",
+    file: "server/services/dealAutopilot.ts",
+    start: 'autoSource: "deal_autopilot",',
+    end: 'relatedType: "opportunity",',
+    gate: /mode === "auto" \? await recordOwnerOrNotifyUser\(workspaceId, o\.ownerUserId\) : await activeOwnerOrNull\(workspaceId, o\.ownerUserId\)/,
+  },
+  {
+    what: "a sequence's task step is filed with somebody who is here",
+    file: "server/sequenceEngine.ts",
+    start: 'autoSource: "sequence_step",',
+    end: 'status: "open",',
+    gate: /ownerUserId: await recordOwnerOrNotifyUser\(enrollment\.workspaceId, seq\.assignedToUserId \?\? seq\.ownerUserId\)/,
+  },
+  {
     what: "a rebrand rule acts for the account's owner only while they are here",
     file: "server/services/company/brandReconciler.ts",
     start: "if (identityChanged) {\n    try {",
@@ -565,7 +586,9 @@ describe("every session-less path that names a member gates on active membership
     // owner at all before.
     // 2026-12-29: 54, with the follow-ups an AI call promised, and the message
     // a caller leaves with the agent; 55 with the emails about an ended membership.
-    expect(SURFACES.length).toBe(55);
+    // 2026-12-31: 58, with the Task and Deal Autopilots' tasks and a sequence's
+    // task step, which had no owner at all.
+    expect(SURFACES.length).toBe(58);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

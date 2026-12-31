@@ -75,6 +75,7 @@ vi.mock("@/components/ui/dropdown-menu", async () => {
   const pass = ({ children }: any) => el("div", null, children);
   return {
     DropdownMenu: pass, DropdownMenuTrigger: pass, DropdownMenuContent: pass, DropdownMenuLabel: pass,
+    DropdownMenuSub: pass, DropdownMenuSubTrigger: pass, DropdownMenuSubContent: pass,
     DropdownMenuSeparator: () => null,
     DropdownMenuItem: (props: any) => { h.items.push(props); return el("div", { role: "menuitem" }, props.children); },
   };

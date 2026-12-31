@@ -40,6 +40,7 @@ import {
 import { sendLinkedInInvitation, sendMessage } from "./lib/unipile";
 import { getDb } from "./db";
 import { claimRow } from "./_core/claim";
+import { recordOwnerOrNotifyUser } from "./_core/activeMembers";
 import { invokeLLM } from "./_core/llm";
 import type { ResearchUse } from "./services/research/context";
 import { researchUseFor } from "./services/research/recipient";
@@ -812,6 +813,9 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
           dueAt: new Date(now.getTime() + (step.taskDueOffsetDays ?? 1) * 86_400_000),
           relatedType: enrollment.contactId ? "contact" : enrollment.leadId ? "lead" : "prospect",
           relatedId: (enrollment.contactId ?? enrollment.leadId ?? enrollment.prospectId) as number,
+          // Whoever the sequence's emails go out as. A rep sees only their own
+          // tasks, so a call step with no owner reached nobody (2026-12-31).
+          ownerUserId: await recordOwnerOrNotifyUser(enrollment.workspaceId, seq.assignedToUserId ?? seq.ownerUserId),
           status: "open",
           priority: "normal",
         });
@@ -1165,12 +1169,17 @@ export async function pauseOnReply(
     .where(and(eq(enrollments.id, enrollmentId), eq(enrollments.workspaceId, workspaceId), eq(enrollments.status, "active"))));
   if (!won) return;
 
+  // For whoever the sequence is assigned to, like its other tasks.
+  const [seq] = await db.select({ ownerUserId: sequences.ownerUserId, assignedToUserId: sequences.assignedToUserId }).from(sequences)
+    .where(and(eq(sequences.id, enrollment.sequenceId), eq(sequences.workspaceId, enrollment.workspaceId))).limit(1);
+
   // Create review task, on the record the enrolment is for. A prospect
   // enrolment's task was filed as a lead with no id, so it belonged to
   // nobody (audit 2026-10-20, O52).
   await db.insert(tasks).values({
     workspaceId,
     title: "Reply detected — review sequence enrollment",
+    ownerUserId: await recordOwnerOrNotifyUser(workspaceId, seq?.assignedToUserId ?? seq?.ownerUserId),
     dueAt: new Date(Date.now() + 86400000), // due tomorrow
     relatedType: enrollment.contactId ? "contact" : enrollment.leadId ? "lead" : "prospect",
     relatedId: (enrollment.contactId ?? enrollment.leadId ?? enrollment.prospectId) as number,

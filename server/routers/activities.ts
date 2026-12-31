@@ -52,6 +52,21 @@ async function wakeSnoozedTasks(db: NonNullable<Awaited<ReturnType<typeof getDb>
     .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.status, "snoozed"), lte(tasks.snoozedUntil, new Date())));
 }
 
+/** A draft nobody has becomes the approver's: left unowned, it dropped out of a rep's list the moment they approved it (2026-12-31). */
+const approvedBy = (userId: number) => ({ status: "open", ownerUserId: sql`COALESCE(${tasks.ownerUserId}, ${userId})` });
+
+/** Tell somebody a colleague gave them a task. */
+async function tellAssignee(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, a: { workspaceId: number; userId: number; taskId: number; title: string }) {
+  await db.insert(notifications).values({
+    workspaceId: a.workspaceId,
+    userId: a.userId,
+    kind: "task_assigned",
+    title: `Task assigned: ${a.title}`,
+    relatedType: "task",
+    relatedId: a.taskId,
+  });
+}
+
 /** `mine`: the task pages' scope (R72) — a rep's own tasks, a manager's everyone's. */
 function taskScopeOwner(ctx: { user: { id: number }; member: { role: string } }, mine: boolean | undefined): number | null {
   return mine && !seesAllTasks(ctx.member.role) ? ctx.user.id : null;
@@ -135,14 +150,7 @@ export const tasksRouter = router({
       });
       const id = Number((r as any)[0]?.insertId ?? 0);
       if (input.ownerUserId && input.ownerUserId !== ctx.user.id) {
-        await db.insert(notifications).values({
-          workspaceId: ctx.workspace.id,
-          userId: input.ownerUserId,
-          kind: "task_assigned",
-          title: `Task assigned: ${input.title}`,
-          relatedType: "task",
-          relatedId: id,
-        });
+        await tellAssignee(db, { workspaceId: ctx.workspace.id, userId: input.ownerUserId, taskId: id, title: input.title });
       }
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "task", entityId: id, after: input });
       return { id };
@@ -203,7 +211,14 @@ export const tasksRouter = router({
     if (patch.dueAt && typeof patch.dueAt === "string") patch.dueAt = deadlineFrom(patch.dueAt, await getWorkspaceTimezone(ctx.workspace.id));
     if (patch.snoozedUntil && typeof patch.snoozedUntil === "string") patch.snoozedUntil = new Date(patch.snoozedUntil);
     if (Object.keys(patch).length === 0) return { ok: true };
+    const [was] = patch.ownerUserId
+      ? await db.select({ title: tasks.title, ownerUserId: tasks.ownerUserId }).from(tasks).where(and(eq(tasks.id, input.id), eq(tasks.workspaceId, ctx.workspace.id))).limit(1)
+      : [];
     await db.update(tasks).set(patch).where(and(eq(tasks.id, input.id), eq(tasks.workspaceId, ctx.workspace.id)));
+    // Handing a task over tells its new owner, as giving them a new one does.
+    if (was && was.ownerUserId !== patch.ownerUserId && patch.ownerUserId !== ctx.user.id) {
+      await tellAssignee(db, { workspaceId: ctx.workspace.id, userId: patch.ownerUserId, taskId: input.id, title: patch.title ?? was.title });
+    }
     return { ok: true };
   }),
 
@@ -382,11 +397,11 @@ export const tasksRouter = router({
       return res;
     }),
 
-  /** Approve a single AI draft → live open task. */
+  /** Approve a single AI draft → live open task, the approver's if nobody has it. */
   approveDraft: repProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    await db.update(tasks).set({ status: "open" } as never)
+    await db.update(tasks).set(approvedBy(ctx.user.id) as never)
       .where(and(eq(tasks.id, input.id), eq(tasks.workspaceId, ctx.workspace.id), eq(tasks.status, "draft")));
     return { ok: true };
   }),
@@ -395,7 +410,7 @@ export const tasksRouter = router({
   approveAllDrafts: repProcedure.mutation(async ({ ctx }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    const r = await db.update(tasks).set({ status: "open" } as never)
+    const r = await db.update(tasks).set(approvedBy(ctx.user.id) as never)
       .where(and(eq(tasks.workspaceId, ctx.workspace.id), eq(tasks.status, "draft")));
     const approved = affectedRowsOf(r);
     return { approved };

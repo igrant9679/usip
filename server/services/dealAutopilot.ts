@@ -15,6 +15,7 @@
  * Best-effort: one deal failing never aborts the batch.
  */
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
+import { activeOwnerOrNull, recordOwnerOrNotifyUser } from "../_core/activeMembers";
 import { and, eq, gte, inArray, lt, max, notInArray, sql } from "drizzle-orm";
 import { activeTaskStatuses, DISMISSED_SUGGESTION_DAYS } from "@shared/taskStatus";
 import { activities, opportunities, tasks, workspaceSettings } from "../../drizzle/schema";
@@ -212,7 +213,8 @@ Return: {
           priority,
           status: mode === "auto" ? "open" : "draft",
           dueAt: new Date(Date.now() + 2 * 86400000),
-          ownerUserId: o.ownerUserId ?? null,
+          // Approve: a deal nobody owns gives a draft its approver takes on.
+          ownerUserId: mode === "auto" ? await recordOwnerOrNotifyUser(workspaceId, o.ownerUserId) : await activeOwnerOrNull(workspaceId, o.ownerUserId),
           relatedType: "opportunity",
           relatedId: o.id,
           source: "ai",

@@ -23,6 +23,8 @@ import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { activeTaskStatuses, DISMISSED_SUGGESTION_DAYS } from "@shared/taskStatus";
 import { approvalRoom } from "@shared/approvalQueue";
 import { taskDraftsWaiting } from "./approvalQueue";
+import { prospectOwners } from "./prospectOwners";
+import { recordOwnerOrNotifyUser } from "../_core/activeMembers";
 import { prospects, tasks, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { invokeLLM, contentText } from "../_core/llm";
@@ -99,6 +101,14 @@ export async function generateTasksForWorkspace(
     ));
   const busy = new Set(existing.map((t) => t.relatedId));
 
+  // Whose job it is: whoever pressed the button, else whoever looks after the
+  // person. A draft nobody has yet becomes the approver's (tasks.approveDraft);
+  // on Auto nobody approves, so it goes to whoever hears about unattended work.
+  // Every task of the nightly run belonged to no one, and a rep sees only
+  // their own (2026-12-31).
+  const owners = opts.ownerUserId ? new Map<number, number>() : await prospectOwners(db, workspaceId, candidates.filter((p) => !busy.has(p.id)));
+  const nobodys = opts.ownerUserId ?? (mode === "auto" ? await recordOwnerOrNotifyUser(workspaceId, null) : null);
+
   const result: AutopilotResult = { ...EMPTY };
 
   for (const p of candidates) {
@@ -165,7 +175,7 @@ Return: {
         priority,
         status: targetStatus,
         dueAt,
-        ownerUserId: opts.ownerUserId ?? null,
+        ownerUserId: owners.get(p.id) ?? nobodys,
         relatedType: "prospect",
         relatedId: p.id,
         source: "ai",
