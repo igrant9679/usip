@@ -3,7 +3,9 @@
  * newest first. Add an entry with every member-visible change, written for
  * the people who use Velocity (no internal names, no prospect-data vendor
  * names). `at` is when it went live (UTC); the banner shows entries newer
- * than the person's last look, or the last seven days.
+ * than the person's last look, or the last seven days. An entry dated ahead
+ * stays hidden until then, so several on one day go a minute apart, not an
+ * hour: on 2026-12-31 that had put nineteen of them up to 18 hours late.
  */
 export type WhatsNewEntry = {
   id: string;
@@ -18,113 +20,113 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "button-labels-readable", at: "2027-01-01T01:30:00Z",
+    id: "button-labels-readable", at: "2026-12-31T08:19:00Z",
     title: "Button labels are easier to read",
     body: "On pages with a blue, violet, slate or teal accent, the main button had dark words on a dark colour. Each label is now light or dark to suit its button, in every colour theme, and on your chat page and landing pages too. The colours themselves haven't changed.",
   },
   {
-    id: "campaign-start-says-the-same", at: "2027-01-01T01:00:00Z",
+    id: "campaign-start-says-the-same", at: "2026-12-31T08:18:00Z",
     title: "Starting a campaign says the same everywhere",
     body: "Start on the Autopilots page, and Elsie's card when you ask her to start a campaign, now say what the campaign page says: who it writes to, when, how many a day, and anything to know first. If something would make it fail, you are told what to fix and it isn't offered.",
     href: "/v2/workflows",
   },
   {
-    id: "campaign-long-silence", at: "2027-01-01T00:30:00Z",
+    id: "campaign-long-silence", at: "2026-12-31T08:17:00Z",
     title: "Restarting an old campaign says who it left waiting",
     body: "When you activate a campaign that has been paused for a while, Velocity now says how many people last heard from it more than 30 days ago and still have steps waiting. Their next step goes out once it runs. To leave someone out, pause or cancel their sequence first.",
     href: "/are/campaigns",
   },
   {
-    id: "sources-told-apart", at: "2027-01-01T00:00:00Z",
+    id: "sources-told-apart", at: "2026-12-31T08:16:00Z",
     title: "Prospect sources you can tell apart",
     body: "Where you tick the sources for a campaign, each prospect database now has its own name, such as Source 1 or Source 2. All of them used to be called \"Prospect source\". The review before you create a campaign uses the same names.",
     href: "/are/campaigns",
   },
   {
-    id: "task-queue-in-reach", at: "2026-12-31T23:00:00Z",
+    id: "task-queue-in-reach", at: "2026-12-31T08:15:00Z",
     title: "Your task queue is back in reach",
     body: "On Tasks, five AI drafts now show first and the rest are one press away, so your own tasks no longer start below all of them. Also, a link from an email that has run out, or was cut short, now has a button for what to do next.",
     href: "/v2/tasks",
   },
   {
-    id: "forms-say-what-to-fix", at: "2026-12-31T22:00:00Z",
+    id: "forms-say-what-to-fix", at: "2026-12-31T08:14:00Z",
     title: "A form that can't be saved says what to fix",
     body: "When something in a form isn't right, Velocity now tells you in a sentence, such as \"Fill in the job title\" or \"The daily limit must be 40 or less\". Most pages used to show a block of program text instead.",
   },
   {
-    id: "tasks-in-bulk", at: "2026-12-31T21:00:00Z",
+    id: "tasks-in-bulk", at: "2026-12-31T08:13:00Z",
     title: "Give or cancel many tasks at once",
     body: "On Tasks, press Select, tick the ones you mean or select them all, then give them to a colleague or cancel them. Filters count, so you can hand on every task no one has yet in one go. Your colleague gets one notification, and a cancel can be undone.",
     href: "/v2/tasks",
   },
   {
-    id: "tasks-have-an-owner", at: "2026-12-31T20:00:00Z",
+    id: "tasks-have-an-owner", at: "2026-12-31T08:12:00Z",
     title: "Every new task belongs to somebody",
     body: "Tasks from a sequence, an autopilot or a job change now go to whoever looks after that person or sequence. Approve a draft nobody has yet and it becomes yours; before, it could drop out of sight. On Tasks you can also give a task to a colleague, who is told, and list the ones no one has yet.",
     href: "/v2/tasks",
   },
   {
-    id: "proposals-keep-wording", at: "2026-12-31T19:00:00Z",
+    id: "proposals-keep-wording", at: "2026-12-31T08:11:00Z",
     title: "A waiting meeting proposal keeps its wording",
     body: "When every time a proposal offers has passed, Velocity moves it to new times and leaves the rest of the invite alone, including anything you changed. Before, the whole invite was written again. To get new wording, press Regenerate.",
     href: "/v2/meetings",
   },
   {
-    id: "approval-lists-stop", at: "2026-12-31T18:00:00Z",
+    id: "approval-lists-stop", at: "2026-12-31T08:10:00Z",
     title: "Lists waiting for approval stop growing",
     body: "On Approve, the Task and Meeting Autopilots stop adding once two days' worth is waiting for an answer, and carry on when you approve or dismiss some. The page says so while they wait. Autonomous, and the buttons you press yourself, work as before.",
     href: "/v2/meetings",
   },
   {
-    id: "charts-in-dark-theme", at: "2026-12-31T17:00:00Z",
+    id: "charts-in-dark-theme", at: "2026-12-31T08:09:00Z",
     title: "Charts can be read on the dark theme",
     body: "Chart labels, gridlines and pop-up boxes now use the theme's own colours. On the dark theme the labels were black on a dark background and could not be seen. On the light theme they are now the same grey as other small text.",
     href: "/v2/home?view=pipeline",
   },
   {
-    id: "tasks-on-a-phone", at: "2026-12-31T16:00:00Z",
+    id: "tasks-on-a-phone", at: "2026-12-31T08:08:00Z",
     title: "Tasks can be read on a phone",
     body: "On a phone, the Tasks page now shows each task's whole title, with its priority and due date on the line below. Titles used to be cut to their first few letters. AI drafts and items waiting for your approval got the same room.",
     href: "/v2/tasks",
   },
   {
-    id: "elsie-home-agrees", at: "2026-12-31T15:00:00Z",
+    id: "elsie-home-agrees", at: "2026-12-31T08:07:00Z",
     title: "Elsie and Home now give the same numbers",
     body: "Elsie's suggestions on Home count what came in during the last 30 days, the same as the cards beside them. On a phone, the three numbers at the top of Home share one row, so there is more room for the list.",
     href: "/v2/home?view=today",
   },
   {
-    id: "clear-old-task-drafts", at: "2026-12-31T14:00:00Z",
+    id: "clear-old-task-drafts", at: "2026-12-31T08:06:00Z",
     title: "Clear old AI-drafted tasks in one press",
     body: "On Tasks, a button now dismisses every AI draft older than 30 days, with an Undo. Nothing is sent, and dismissed drafts are kept in the All view. When you dismiss a suggestion, the autopilot leaves that person alone for 90 days, or that deal until something new happens on it. It used to suggest them again on its next run.",
     href: "/v2/tasks",
   },
   {
-    id: "home-new-and-older", at: "2026-12-31T13:00:00Z",
+    id: "home-new-and-older", at: "2026-12-31T08:05:00Z",
     title: "Home counts what's new, not everything ever left waiting",
     body: "The number under Needs your attention, and the cards below it, are now what came in during the last 30 days. Anything that has waited longer is named on one line underneath, with a link to each list, so nothing is hidden. Paused campaigns are listed there too and no longer add to the number.",
     href: "/v2/home?view=today",
   },
   {
-    id: "elsie-longer-reports", at: "2026-12-31T12:00:00Z",
+    id: "elsie-longer-reports", at: "2026-12-31T08:04:00Z",
     title: "Elsie can run longer reports",
     body: "Ask Elsie for a report on your contacts, people, emails or activities and she now answers however many rows it has. A report of about 40 rows or more used to fail. She sees the first rows, the full count and the totals, and tells you when there are more than she can list.",
     href: "/reports",
   },
   {
-    id: "easier-on-a-phone-or-tablet", at: "2026-12-31T11:00:00Z",
+    id: "easier-on-a-phone-or-tablet", at: "2026-12-31T08:03:00Z",
     title: "Velocity is easier to read on a phone or a tablet",
     body: "On a small screen, Replies, Autopilots, Meetings and some Settings pages squeezed their text into a narrow strip beside the buttons. The text now has its room, with buttons and dates below it. On a tablet held upright, or in a narrow window, the menu now opens from the button at the top left, as on a phone. On a full-size screen it stays where it was.",
     href: "/v2/inbox",
   },
   {
-    id: "mailbox-search-by-name", at: "2026-12-31T10:00:00Z",
+    id: "mailbox-search-by-name", at: "2026-12-31T08:02:00Z",
     title: "Search your Mailbox by someone's name",
     body: "Type the name of someone who has written to you, and the Mailbox search brings their emails and the ones you sent them, old ones too. A search now brings up to 100 matches instead of 30, and says so when there are older ones: add a word to find those.",
     href: "/v2/inbox?tab=mailbox",
   },
   {
-    id: "mailbox-on-a-phone", at: "2026-12-31T09:00:00Z",
+    id: "mailbox-on-a-phone", at: "2026-12-31T08:01:00Z",
     title: "Your Mailbox fits a phone, and Load more adds to the list",
     body: "On a phone, Inbox, Mailbox shows your emails, then the one you open, with an arrow to go back. Mailboxes and folders are behind the button at the top. Load more now adds older emails below instead of taking the newer ones away, and it's in the Central Inbox too. An email you delete or move leaves the list right away.",
     href: "/v2/inbox?tab=mailbox",

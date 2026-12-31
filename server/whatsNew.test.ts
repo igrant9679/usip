@@ -48,6 +48,11 @@ describe("the entries", () => {
     for (const e of WHATS_NEW) expect(e.at, e.id).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
   });
 
+  it("are not dated ahead: an entry stays hidden until its time, so one dated tomorrow tells nobody today", () => {
+    // Can only start passing as time goes by, never stop.
+    for (const e of WHATS_NEW) expect(new Date(e.at).getTime(), e.id).toBeLessThan(Date.now() + 2 * 3_600_000);
+  });
+
   it("are written for members: plain text, no vendor names, links to real pages", () => {
     const routes = [...read("client/src/App.tsx").matchAll(/<Route path="([^"]+)"/g)].map((m) => m[1]);
     for (const e of WHATS_NEW) {

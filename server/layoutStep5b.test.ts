@@ -58,7 +58,7 @@ describe("the kit's new parts", () => {
     const chosen = out.slice(out.indexOf('aria-selected="true"'));
     expect(chosen.slice(0, chosen.indexOf("</button>"))).toContain("Proposals");
     expect(out).toContain(">12</span>");
-    expect(out).toContain("background-color:#123456\">3</span>");
+    expect(out).toContain("background-color:#123456;color:#ffffff\">3</span>");
     const past = out.slice(out.lastIndexOf("<button"));
     expect(past).not.toContain(">0</span>");
   });
