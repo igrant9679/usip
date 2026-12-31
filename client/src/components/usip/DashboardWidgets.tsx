@@ -90,7 +90,7 @@ export function LeaderboardWidget({ data }: { data: any }) {
         <li key={r.rank} className="flex items-center gap-2">
           <span
             className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
-            style={{ background: MEDAL[r.rank - 1] ?? "hsl(var(--secondary))", color: r.rank <= 3 ? "#000" : "hsl(var(--foreground))" }}
+            style={{ background: MEDAL[r.rank - 1] ?? "var(--secondary)", color: r.rank <= 3 ? "#000" : "var(--foreground)" }}
           >
             {r.rank <= 3 ? <Trophy className="h-2.5 w-2.5" /> : r.rank}
           </span>

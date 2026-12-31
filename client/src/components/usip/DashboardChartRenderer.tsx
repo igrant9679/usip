@@ -57,9 +57,9 @@ const tooltipStyle = {
     fontSize: 11,
     padding: "4px 8px",
     borderRadius: 6,
-    border: "1px solid hsl(var(--border))",
-    background: "hsl(var(--card))",
-    color: "hsl(var(--card-foreground))",
+    border: "1px solid var(--border)",
+    background: "var(--card)",
+    color: "var(--card-foreground)",
   },
 };
 
@@ -77,7 +77,7 @@ function fmtNumber(v: number) {
 }
 
 /* ─── Axis tick styles ───────────────────────────────────────────────────── */
-const axisTick = { fontSize: 10, fill: "hsl(var(--muted-foreground))" };
+const axisTick = { fontSize: 10, fill: "var(--muted-foreground)" };
 
 /* ═══════════════════════════════════════════════════════════════════════════
    LINE CHART
@@ -89,7 +89,7 @@ function LineChartWidget({ data, height = 160 }: { data: any; height?: number })
   return (
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={series} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis dataKey="label" tick={axisTick} />
         <YAxis tick={axisTick} tickFormatter={fmtNumber} />
         <Tooltip {...tooltipStyle} />
@@ -115,7 +115,7 @@ function BarChartWidget({ data, height = 160 }: { data: any; height?: number }) 
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={series} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis dataKey="label" tick={axisTick} />
         <YAxis tick={axisTick} tickFormatter={fmtNumber} />
         <Tooltip {...tooltipStyle} />
@@ -141,7 +141,7 @@ function StackedBarChartWidget({ data, height = 160 }: { data: any; height?: num
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={series} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis dataKey="label" tick={axisTick} />
         <YAxis tick={axisTick} tickFormatter={fmtNumber} />
         <Tooltip {...tooltipStyle} />
@@ -172,7 +172,7 @@ function AreaChartWidget({ data, height = 160 }: { data: any; height?: number })
             </linearGradient>
           ))}
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis dataKey="label" tick={axisTick} />
         <YAxis tick={axisTick} tickFormatter={fmtNumber} />
         <Tooltip {...tooltipStyle} />
@@ -269,7 +269,7 @@ function ScatterChartWidget({ data, height = 160 }: { data: any; height?: number
   return (
     <ResponsiveContainer width="100%" height={height}>
       <ScatterChart margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis dataKey="x" type="number" name="Days in Stage" tick={axisTick} label={{ value: "Days", position: "insideBottom", offset: -2, fontSize: 9 }} />
         <YAxis dataKey="y" type="number" name="Value" tick={axisTick} tickFormatter={fmtNumber} />
         <Tooltip
@@ -332,7 +332,7 @@ function HeatmapWidget({ data }: { data: any }) {
                 title={`${day} ${h}:00 — ${count} activities`}
                 style={{
                   background: count === 0
-                    ? "hsl(var(--secondary))"
+                    ? "var(--secondary)"
                     : `rgba(20, 184, 154, ${0.15 + intensity * 0.85})`,
                 }}
               />
@@ -357,7 +357,7 @@ function GaugeWidget({ data }: { data: any }) {
   const pct = format === "percent" ? Math.max(0, Math.min(100, value)) : 0;
   const gaugeData = [
     { name: "Value", value: pct, fill: "var(--primary)" },
-    { name: "Remaining", value: 100 - pct, fill: "hsl(var(--secondary))" },
+    { name: "Remaining", value: 100 - pct, fill: "var(--secondary)" },
   ];
   return (
     <div className="flex flex-col items-center">

@@ -372,7 +372,7 @@ export default function EmailAnalytics() {
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 11 }}
+                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
                   tickFormatter={(v: string) => {
                     if (chartDays <= 30) return v.slice(5).replace("-", "/");
                     const d = new Date(v + "T00:00:00");
@@ -383,11 +383,11 @@ export default function EmailAnalytics() {
                   }}
                   interval={chartDays <= 14 ? 0 : chartDays <= 30 ? 3 : 6}
                 />
-                <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                <YAxis tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} allowDecimals={false} />
                 <Tooltip
                   contentStyle={{
-                    background: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--border))",
+                    background: "var(--card)",
+                    border: "1px solid var(--border)",
                     borderRadius: "8px",
                     fontSize: 12,
                   }}

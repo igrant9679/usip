@@ -38,7 +38,7 @@ import { pageRange } from "@/lib/listPaging";
 import { tabProps, tablistProps } from "@/lib/tabs";
 import { cn } from "@/lib/utils";
 
-const ACCENT = "var(--list-accent, var(--people-accent, hsl(var(--foreground))))";
+const ACCENT = "var(--list-accent, var(--people-accent, var(--foreground)))";
 
 /** The column beside the filter rail: toolbar, bars, results, pager. */
 export const LIST_SECTION = "flex-1 min-w-0 flex flex-col min-h-0";
