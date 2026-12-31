@@ -328,7 +328,7 @@ export const EXCLUDED_POLY_REFS: Record<string, string> = {
   "scoreModels.objectType": "no object id at all — the discriminator says what KIND of row the model scores, not which row.",
   "attachments.relatedId": "CRM records only: both callers (EntityDetail, RecordDrawer) pass a CrmEntityType — account | contact | lead | opportunity | customer.",
   "workflowRuns.relatedId": "fireRecordCreated/fireRecordUpdated type the entity as lead | contact | opportunity; the rest write 'task' or null.",
-  "notifications.relatedId": "every writer names a FEATURE, not a person — are_campaign, prospect_queue, icp_profile, proposal, task, voice_call, email_reply, places_budget.",
+  "notifications.relatedId": "every writer names a FEATURE, not a person — are_campaign, prospect_queue, icp_profile, proposal, task, voice_call, email_reply, places_budget, engine_status.",
   "recordFiles.relatedId": "graph.ts gates it on RELATED_TYPES = contact | lead | account | opportunity.",
 };
 

@@ -5,6 +5,7 @@
  *         getByShareToken (public), generateSectionContent (AI),
  *         duplicate, sendToClient, acceptProposal, acceptByToken
  */
+import { visiting } from "../_core/requestContext";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, gt, inArray, isNull, like, lt, ne, or, sql } from "drizzle-orm";
 import crypto from "crypto";
@@ -1208,6 +1209,7 @@ export const proposalsRouter = router({
       // A draft is not served, and says what an unknown link says (G40).
       if (!rows[0] || !servedOnPortal(rows[0].status)) throw new TRPCError({ code: "NOT_FOUND", message: PORTAL_UNAVAILABLE });
       const proposal = rows[0];
+      visiting(proposal.workspaceId);
       const [sections, milestones, pricing] = await Promise.all([
         getSections(db, proposal.id),
         getMilestones(db, proposal.id),
@@ -1274,11 +1276,12 @@ export const proposalsRouter = router({
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
       const rows = await db
-        .select({ id: proposals.id, status: proposals.status })
+        .select({ id: proposals.id, status: proposals.status, workspaceId: proposals.workspaceId })
         .from(proposals)
         .where(eq(proposals.shareToken, input.token))
         .limit(1);
       if (!rows[0] || !servedOnPortal(rows[0].status)) throw new TRPCError({ code: "NOT_FOUND", message: PORTAL_UNAVAILABLE });
+      visiting(rows[0].workspaceId);
       await db.insert(proposalFeedback).values({
         proposalId: rows[0].id,
         authorName: input.authorName,
@@ -1323,6 +1326,7 @@ export const proposalsRouter = router({
         .limit(1);
       if (!rows[0]) throw new TRPCError({ code: "NOT_FOUND", message: "Proposal not found" });
       const proposal = rows[0];
+      visiting(proposal.workspaceId);
       // Idempotent: if already accepted, return ok
       if (proposal.status === "accepted") return { ok: true, alreadyAccepted: true };
       // Only a proposal that is out with the client, and not expired, can be
@@ -1485,6 +1489,7 @@ export const proposalsRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
       const [proposal] = await db.select().from(proposals).where(eq(proposals.shareToken, input.token)).limit(1);
       if (!proposal || !servedOnPortal(proposal.status)) throw new TRPCError({ code: "NOT_FOUND", message: PORTAL_UNAVAILABLE });
+      visiting(proposal.workspaceId);
       if (proposal.status === "not_accepted") return { ok: true, alreadyDeclined: true };
       const claim = await db
         .update(proposals)
@@ -1934,6 +1939,7 @@ export const proposalsRouter = router({
         .where(eq(proposals.shareToken, input.token))
         .limit(1);
       if (!rows[0] || !servedOnPortal(rows[0].status)) throw new TRPCError({ code: "NOT_FOUND", message: PORTAL_UNAVAILABLE });
+      visiting(rows[0].workspaceId);
       const proposal = rows[0];
       // PUBLIC PATH — extension request from a share link, same reasoning.
       const ownerUserId = await workspaceNotifyUserId(proposal.workspaceId);
@@ -2195,11 +2201,12 @@ ${input.reason ? `<p>${input.reason}</p>` : ""}
       const db = await getDb();
       if (!db) return [];
       const rows = await db
-        .select({ id: proposals.id, status: proposals.status })
+        .select({ id: proposals.id, status: proposals.status, workspaceId: proposals.workspaceId })
         .from(proposals)
         .where(eq(proposals.shareToken, input.token))
         .limit(1);
       if (!rows[0] || !servedOnPortal(rows[0].status)) return [];
+      visiting(rows[0].workspaceId);
       const proposalId = rows[0].id;
       const events = await db
         .select({
@@ -2305,11 +2312,12 @@ ${input.reason ? `<p>${input.reason}</p>` : ""}
       const db = await getDb();
       if (!db) return { status: "none" as const, resolvedAt: null, newExpiresAt: null, reason: null };
       const [proposal] = await db
-        .select({ id: proposals.id, expiresAt: proposals.expiresAt, status: proposals.status })
+        .select({ id: proposals.id, expiresAt: proposals.expiresAt, status: proposals.status, workspaceId: proposals.workspaceId })
         .from(proposals)
         .where(eq(proposals.shareToken, input.token))
         .limit(1);
       if (!proposal || !servedOnPortal(proposal.status)) return { status: "none" as const, resolvedAt: null, newExpiresAt: null, reason: null };
+      visiting(proposal.workspaceId);
       // Get all extension-related activities for this proposal, newest first
       const extActs = await db
         .select({ id: activities.id, subject: activities.subject, body: activities.body, occurredAt: activities.occurredAt })

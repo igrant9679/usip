@@ -32,8 +32,8 @@ import { deployedCommit } from "./health";
 
 export const CLIENT_ERROR_KINDS = ["error", "rejection", "boundary"] as const;
 export type ClientErrorKind = (typeof CLIENT_ERROR_KINDS)[number];
-/** What the table holds: a browser's kinds, and "server", which only failedCalls.ts writes. */
-export const STORED_ERROR_KINDS = [...CLIENT_ERROR_KINDS, "server"] as const;
+/** What the table holds: a browser's kinds, and the two only failedCalls.ts writes. */
+export const STORED_ERROR_KINDS = [...CLIENT_ERROR_KINDS, "server", "visitor"] as const;
 
 const MESSAGE_MAX = 500;
 const STACK_MAX = 4000;

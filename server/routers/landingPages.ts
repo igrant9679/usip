@@ -8,6 +8,8 @@
  * creates + routes + optionally enrolls a lead — the same inbound pipeline as
  * public forms. Best-effort on sub-steps so a submission is never lost.
  */
+import { visiting } from "../_core/requestContext";
+import { keepVisitorFailure } from "../failedCalls";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -25,7 +27,7 @@ import { slugify } from "@shared/slugify";
 import { isAllowedRedirect, REDIRECT_URL_ERROR, safeRedirectUrl } from "@shared/safeRedirect";
 import { assertRowInWorkspace, sequenceInWorkspace } from "../services/foreignIds";
 import { cleanSubmission, submissionData } from "../services/publicSubmission";
-import { assertHumanSubmission, issueSubmitToken, landingScope, turnstileSiteKey } from "../services/publicCaptureGuard";
+import { NOT_RECORDED, assertHumanSubmission, issueSubmitToken, landingScope, turnstileSiteKey } from "../services/publicCaptureGuard";
 
 type FormField = { key: string; label: string; required?: boolean };
 const DEFAULT_FIELDS: FormField[] = [
@@ -210,6 +212,7 @@ export const landingPagesRouter = router({
     const [p] = await db.select().from(landingPages).where(eq(landingPages.slug, input.slug));
     if (!p || p.status !== "published") throw new TRPCError({ code: "NOT_FOUND", message: "Page not available" });
     if (!(await isWorkspaceLive(p.workspaceId))) throw new TRPCError({ code: "NOT_FOUND", message: "Page not available" });
+    visiting(p.workspaceId);
     // No view is counted here any more (audit L12): every refresh, crawler and
     // link preview fetched this and added one. recordView below counts.
     /**
@@ -305,6 +308,7 @@ export const landingPagesRouter = router({
       const [page] = await db.select().from(landingPages).where(eq(landingPages.slug, input.slug));
       if (!page || page.status !== "published") throw new TRPCError({ code: "NOT_FOUND", message: "Page not available" });
       if (!(await isWorkspaceLive(page.workspaceId))) throw new TRPCError({ code: "NOT_FOUND", message: "Page not available" });
+      visiting(page.workspaceId);
 
       // The fields the page renders (getBySlug's own fallback), nothing else (G41).
       const fields = Array.isArray(page.formFields) && page.formFields.length ? page.formFields : DEFAULT_FIELDS;
@@ -360,7 +364,10 @@ export const landingPagesRouter = router({
             ownerUserId,
           } as never);
           leadId = Number((r as any)[0]?.insertId ?? 0) || null;
-        } catch (e) { console.error("[landingPages.submit] lead insert failed:", e); }
+        } catch (e) {
+          console.error("[landingPages.submit] lead insert failed:", e);
+          void keepVisitorFailure(page.workspaceId, "landingPages.submit", e);
+        }
         // Scored on creation (audit P12), without a model call; never throws.
         if (leadId) await (await import("./leadScoring")).rescoreLead(page.workspaceId, leadId);
 
@@ -440,8 +447,10 @@ export const landingPagesRouter = router({
        * from "routed to Sam".
        *
        * Best-effort like its counterpart in forms.submit — a capture surface
-       * must never fail the visitor's submit because bookkeeping failed.
+       * must never fail the visitor's submit because bookkeeping failed. The
+       * exception is when no lead was saved either: nothing is left of it then.
        */
+      let kept = false;
       try {
         await db.insert(landingPageSubmissions).values({
           workspaceId: page.workspaceId,
@@ -453,7 +462,12 @@ export const landingPagesRouter = router({
           leadId,
           routedToUserId,
         } as never);
-      } catch (e) { console.error("[landingPages.submit] submission insert failed:", e); }
+        kept = true;
+      } catch (e) {
+        console.error("[landingPages.submit] submission insert failed:", e);
+        void keepVisitorFailure(page.workspaceId, "landingPages.submit", e);
+      }
+      if (!kept && !leadId) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: NOT_RECORDED });
 
       try {
         await db.update(landingPages).set({ submitCount: sql`${landingPages.submitCount} + 1` } as never)

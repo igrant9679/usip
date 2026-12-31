@@ -101,7 +101,7 @@ describe("a failed call is kept", () => {
   it("the member's own answer does not wait for it or change when it cannot be stored", async () => {
     h.db.insert = () => { throw new Error("table is gone"); };
     expect(await call("bug")).toBe(500);
-    await expect(keepFailure({ userId: 3, workspaceId: WS }, "x", new Error("y"))).resolves.toBeUndefined();
+    await expect(keepFailure({ userId: 3, workspaceId: WS }, "x", new Error("y"))).resolves.toBe(false);
   });
 });
 

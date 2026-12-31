@@ -39,6 +39,8 @@ export const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile
 
 export const CAPTURE_STALE = "This page is out of date. Please reload it and submit again.";
 export const CAPTURE_TOO_FAST = "That was quicker than a person can fill this in. Please check your details and press Submit again.";
+/** Nothing of a submission could be saved: the visitor still has it on the page, so they are asked to send it again. */
+export const NOT_RECORDED = "We couldn't record that just now. Please press Submit again in a moment.";
 export const CAPTURE_CHALLENGE = "Please complete the verification check, then submit again.";
 
 function signingKey(): string {

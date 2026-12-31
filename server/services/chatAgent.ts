@@ -19,6 +19,7 @@
  * model can want to book all it likes; an agent in `approval` mode will still
  * only hand the visitor to a human.
  */
+import { keepVisitorFailure } from "../failedCalls";
 import { invokeLLM } from "../_core/llm";
 import { buildBrandContext } from "./brandContext";
 import { chatKnowledgeQuery } from "./knowledgeQueries";
@@ -569,6 +570,8 @@ Return JSON:
     return sanitizeTurn(JSON.parse(typeof content === "string" && content ? content : "{}"), fallback);
   } catch (e) {
     console.error("[chatAgent] turn failed:", (e as Error).message);
+    // The visitor gets a stock line, so nobody would know the agent is not answering.
+    void keepVisitorFailure(input.workspaceId, "chatAgents.send", e);
     return sanitizeTurn({}, fallback);
   }
 }

@@ -15,6 +15,8 @@
  * a later refinement. Times are returned as ISO and shown in the visitor's local
  * timezone by the public page.
  */
+import { visiting } from "../_core/requestContext";
+import { keepVisitorFailure } from "../failedCalls";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, eq, gte, lte, ne, sql } from "drizzle-orm";
@@ -326,6 +328,7 @@ export async function bookSlotForLink(link: BookingLink, opts: BookSlotOpts) {
       leadId = Number((r as any)[0]?.insertId ?? 0) || null;
     } catch (e) {
       console.error("[bookingLinks] lead insert failed:", (e as Error).message);
+      void keepVisitorFailure(link.workspaceId, "bookingLinks.book", e);
     }
     // Only inside the `!leadId` branch: a booker the caller already has a lead
     // for is not a new record, and firing on every booking would announce the
@@ -511,6 +514,7 @@ async function meetingByManageToken(token: string): Promise<ManagedMeeting | nul
   const db = await getDb();
   if (!db || !token) return null;
   const [m] = await db.select().from(meetings).where(eq(meetings.manageToken, token)).limit(1);
+  if (m) visiting(m.workspaceId);
   return m ?? null;
 }
 
@@ -792,6 +796,7 @@ export const bookingLinksRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       const [link] = await db.select().from(bookingLinks).where(eq(bookingLinks.slug, input.slug));
       if (!link || !link.active) throw new TRPCError({ code: "NOT_FOUND", message: BOOKING_UNAVAILABLE });
+      visiting(link.workspaceId);
       // …and when the workspace is archived (audit 2026-10-20, G36).
       if (!(await isWorkspaceLive(link.workspaceId))) throw new TRPCError({ code: "NOT_FOUND", message: BOOKING_UNAVAILABLE });
       /**
@@ -835,6 +840,7 @@ export const bookingLinksRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       const [link] = await db.select().from(bookingLinks).where(eq(bookingLinks.slug, input.slug));
       if (!link || !link.active) throw new TRPCError({ code: "NOT_FOUND", message: "This booking link is not available." });
+      visiting(link.workspaceId);
 
       const start = new Date(input.startAt);
       if (Number.isNaN(start.getTime()) || start.getTime() < Date.now()) {

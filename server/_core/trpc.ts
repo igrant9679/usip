@@ -3,7 +3,7 @@ import { inputMessage } from "@shared/inputMessage";
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
-import { mergeRequestContext } from "./requestContext";
+import { mergeRequestContext, noteVisitFailed } from "./requestContext";
 import { clientIpOf } from "./clientIp";
 import { checkerIssues, memberMessage } from "./memberError";
 
@@ -51,7 +51,10 @@ const withRequestContext = t.middleware(async ({ ctx, next, path }) => {
   const clientIp = clientIpOf(ctx.req);
   // The path is what a paid call made inside this request is reported under
   // (services/spend): "prospects.verifyEmail", not "unknown".
-  return await mergeRequestContext({ clientIp, feature: path }, () => next());
+  const visit: { workspaceId?: number } = {};
+  const result = await mergeRequestContext({ clientIp, feature: path, visit }, () => next());
+  if (!result.ok) noteVisitFailed(result.error, visit);
+  return result;
 });
 
 export const publicProcedure = t.procedure.use(withRequestContext);

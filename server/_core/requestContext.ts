@@ -39,9 +39,30 @@ export type RequestStore = {
    * not a flag, so a store merged deeper in the call still points at it.
    */
   auditMark?: { recorded: boolean };
+  /**
+   * Whose page a visitor is on (2026-12-31). A public call names no workspace:
+   * it finds a booking link, a form or a token first, and says so with
+   * `visiting`. An object, for the same reason as auditMark.
+   */
+  visit?: { workspaceId?: number };
 };
 
 const als = new AsyncLocalStorage<RequestStore>();
+
+/** A public call found whose page this is. If it fails from here on, that workspace is told (failedCalls.ts). */
+export function visiting(workspaceId: number): void {
+  const visit = als.getStore()?.visit;
+  if (visit) visit.workspaceId = workspaceId;
+}
+
+/** Which workspace's visitor met an error. Kept beside the error, because tRPC reports it outside this context. */
+const visitOf = new WeakMap<object, number>();
+export function noteVisitFailed(error: object, visit: { workspaceId?: number }): void {
+  if (visit.workspaceId) visitOf.set(error, visit.workspaceId);
+}
+export function visitedWorkspaceOf(error: object): number | null {
+  return visitOf.get(error) ?? null;
+}
 
 /** recordAudit's half of the G49 handshake: this request wrote its own audit entry. */
 export function noteAuditRecorded(): void {
