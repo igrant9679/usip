@@ -9,6 +9,7 @@
  *
  * Pure: takes what resolveWidgetData returned and the workspace's zone.
  */
+import { clearYear } from "@shared/clearYear";
 import { escapeHtml } from "@shared/escapeHtml";
 
 type Line = { label: string; value: string };
@@ -80,7 +81,7 @@ export function widgetLines(data: any, tz: string): { value?: string; lines?: Li
       return {
         lines: (Array.isArray(data.items) ? data.items : []).map((a: any) => {
           const at = new Date(a.occurredAt);
-          const when = Number.isNaN(at.getTime()) ? "—" : at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
+          const when = Number.isNaN(at.getTime()) ? "—" : at.toLocaleString("en-US", { ...clearYear(at), month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
           return { label: String(a.subject ?? words(a.type)), value: when };
         }),
       };

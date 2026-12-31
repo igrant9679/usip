@@ -20,6 +20,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "dates-with-years", at: "2026-12-31T19:40:00Z",
+    title: "Older dates say their year",
+    body: "From January on, \"Apr 30\" could be last April or this coming one. Tasks, emails, replies, calls, meetings and campaigns now add the year to a date from another year, unless it is only weeks away.",
+  },
+  {
     id: "files-kept", at: "2026-12-31T19:25:00Z",
     title: "Pages open with less waiting between visits",
     body: "Your browser asked about every part of Velocity again on each visit. It now keeps each part until an update changes it, so a page you have opened before opens without that wait.",

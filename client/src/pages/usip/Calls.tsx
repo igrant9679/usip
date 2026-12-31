@@ -8,6 +8,7 @@
  * tied to the existing `tasks.list` / `tasks.setStatus` endpoints. Calls are
  * scheduled/logged from a contact, lead or account record.
  */
+import { clearYear } from "@shared/clearYear";
 import { accentFill } from "@/lib/accentFill";
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
@@ -58,7 +59,7 @@ function fmtDue(d?: string | Date | null): string {
   if (!d) return "No due date";
   const date = new Date(d);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return date.toLocaleDateString(undefined, { ...clearYear(date), month: "short", day: "numeric" }) + " " + date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
 // Matches the tasks.priority enum: low | normal | high | urgent.
@@ -181,7 +182,7 @@ function VoiceAgentsPanel({ accent }: { accent: string }) {
                     </span>
                     <span className="shrink-0 w-12 text-right text-xs tabular-nums text-muted-foreground">{fmtDuration(c.durationSec)}</span>
                     <span className="shrink-0 w-28 text-right text-[11px] text-muted-foreground">
-                      {c.createdAt ? new Date(c.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}
+                      {c.createdAt ? new Date(c.createdAt).toLocaleString(undefined, { ...clearYear(c.createdAt), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}
                     </span>
                     <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", expandedId === c.id && "rotate-180")} />
                   </button>

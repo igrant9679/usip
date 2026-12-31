@@ -15,6 +15,7 @@
  * opener's variant card once ended up empty beside a phantom cell.
  */
 import { stepIndexOf } from "@shared/areSequenceSteps";
+import { clearYear } from "@shared/clearYear";
 import { cn } from "@/lib/utils";
 import { Check, Clock, Ban, AlertTriangle, Pause } from "lucide-react";
 
@@ -39,7 +40,7 @@ function when(d: string | Date | null | undefined): string {
   if (!d) return "";
   const dt = typeof d === "string" ? new Date(d) : d;
   if (Number.isNaN(dt.getTime())) return "";
-  return dt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return dt.toLocaleDateString(undefined, { ...clearYear(dt), month: "short", day: "numeric" });
 }
 
 export function ActiveSequenceTimeline({

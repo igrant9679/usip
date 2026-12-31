@@ -14,6 +14,7 @@
  * console.
  */
 import { useMemo, useState } from "react";
+import { clearYear } from "@shared/clearYear";
 import { trpc } from "@/lib/trpc";
 import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { KeySharingCard, VOICE_KEY_KINDS } from "./KeySharingCard";
@@ -199,7 +200,7 @@ export function VoiceAgentsSection() {
                       {c.durationSec != null ? `${Math.floor(c.durationSec / 60)}:${String(c.durationSec % 60).padStart(2, "0")}` : "—"}
                     </span>
                     <span className="shrink-0 w-28 text-right text-[11px] text-muted-foreground">
-                      {c.createdAt ? new Date(c.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}
+                      {c.createdAt ? new Date(c.createdAt).toLocaleString(undefined, { ...clearYear(c.createdAt), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}
                     </span>
                   </div>
                 ))}
