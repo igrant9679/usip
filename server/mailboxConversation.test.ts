@@ -26,7 +26,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ScrollArea } from "../client/src/components/ui/scroll-area";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { firstSeenUnread, newestHere, replyAddressing } from "@shared/mailCompose";
+import { eachThreadOnce, firstSeenUnread, newestHere, olderPage, replyAddressing } from "@shared/mailCompose";
 import { UnipileMailAdapter } from "./unipileMailAdapter";
 
 const ME = "sam@lsi.example", PAT = "pat@pike.example";
@@ -102,5 +102,54 @@ describe("what its buttons act on", () => {
   });
   it("Reply answers them, also when the conversation was opened from Sent", async () => {
     expect(replyAddressing(await open("sent"), ME)).toMatchObject({ to: PAT, inReplyTo: "thanks" });
+  });
+});
+
+describe("the list", () => {
+  const page = readFileSync(join(__dirname, "../client/src/pages/usip/Mailbox.tsx"), "utf8").replace(/\r\n/g, "\n");
+  it("goes on where the last page ended, and tries a page that failed again", () => {
+    expect(olderPage({ nextPageToken: "2", error: null }, null)).toBe("2");
+    expect(olderPage({ error: "busy" }, "3")).toBe("3");
+    expect(olderPage({ nextPageToken: undefined, error: null }, "3")).toBeNull();
+    expect(olderPage({ error: "busy" }, undefined)).toBeNull();
+  });
+  it("lists a conversation with emails on two pages once, where its newest one is", () => {
+    const t = (threadId: string, subject: string) => ({ threadId, subject });
+    expect(eachThreadOnce([t("a", "Re: Lunch"), t("b", "Hi"), t("a", "Lunch"), t("c", "Yes")])).toEqual([t("a", "Re: Lunch"), t("b", "Hi"), t("c", "Yes")]);
+  });
+  it("Load more adds to it, in the folder and in the Central Inbox", () => {
+    expect(page).toContain("trpc.mailbox.listThreads.useInfiniteQuery(");
+    expect(page).not.toMatch(/listThreads\.useQuery|setPageToken/);
+    expect(page).toContain("threads: eachThreadOnce(pages.flatMap(");
+    expect(page.split("<LoadOlder ").length - 1).toBe(2);
+  });
+  it("is read again after Delete, Move and Mark read", () => {
+    const view = page.slice(page.indexOf("function ThreadView("), page.indexOf("function ThreadRow("));
+    const lists = view.slice(view.indexOf("const refreshLists = () => {"), view.indexOf("const markRead ="));
+    for (const q of ["getThread", "listFolders", "listThreads", "searchThreads"]) expect(lists).toContain(`utils.mailbox.${q}.invalidate(`);
+    expect(view).toContain('toast.success("Moved to trash"); refreshLists(); onDeleted();');
+    expect(view).toContain('toast.success("Message moved"); refreshLists(); onMoved();');
+  });
+});
+
+describe("on a phone", () => {
+  // Drawn and measured at 375, 784 and 1040 px when it was made; this keeps the pieces in place.
+  const page = readFileSync(join(__dirname, "../client/src/pages/usip/Mailbox.tsx"), "utf8").replace(/\r\n/g, "\n");
+  const panel = page.slice(page.indexOf("export function MailboxPanel"));
+  it("one column shows at a time: the folders, the list or the email", () => {
+    expect(panel).toContain('cn("@container flex flex-col", className)');
+    expect(panel).toContain('w-full @2xl:w-52 @2xl:flex",\n          showFolders ? "flex" : "hidden", selectedThreadId && "@2xl:hidden @5xl:flex")');
+    expect(panel).toContain('w-full @2xl:w-80 @2xl:flex", showFolders || selectedThreadId ? "hidden" : "flex")');
+    expect(panel).toContain('overflow-hidden @2xl:flex", selectedThreadId && !showFolders ? "flex" : "hidden")');
+  });
+  it("choosing a mailbox or a folder goes to its list", () => {
+    const picks = panel.split("\n").filter((l) => /onClick=\{\(\) => \{ setSelected(View|Folder)\(/.test(l));
+    expect(picks).toHaveLength(3);
+    for (const l of picks) expect(l).toContain("setShowFolders(false)");
+  });
+  it("a button that is only an icon there has a name, and Back shows wherever the folders stepped aside", () => {
+    const view = page.slice(page.indexOf("function ThreadView("), page.indexOf("export function MailboxPanel"));
+    for (const n of ["Reply", "Reply all", "Forward", "Move", "Delete"]) expect(view).toContain(`aria-label="${n}"`);
+    expect(view).toContain('onClick={onBack} className="@5xl:hidden shrink-0"');
   });
 });
