@@ -43,6 +43,10 @@
  * pass `archived: true`: someone set aside in People is not enrolled and gets
  * no further automatic step. A person's own one-off email or message doesn't
  * ask it: whoever writes to them has just decided to.
+ *
+ * Through a shared mailbox (2026-12-31). Workspaces that send from the same
+ * mailbox are one sender to the person, so an address that said no to one of
+ * them, or bounced there, gets no email from the others either.
  */
 import { and, eq, inArray, or } from "drizzle-orm";
 import { areSuppressionList, contacts, emailSuppressions, leads, prospectQueue, prospects } from "../../drizzle/schema";
@@ -56,6 +60,8 @@ export type SuppressionHit = {
   list: "email_suppressions" | "are_suppression_list" | "people";
   matched: "email" | "linkedin" | "domain" | "person";
   reason: string;
+  /** The person said no to another workspace that sends from the same mailbox. */
+  sharedMailbox?: true;
 };
 
 export type SuppressionTarget = {
@@ -213,6 +219,40 @@ export async function findSuppression(
   target: SuppressionTarget,
   channel: SuppressionChannel,
   opts: { domain?: boolean; archived?: boolean } = {},
+): Promise<SuppressionHit | null> {
+  return (await suppressionHere(workspaceId, target, channel, opts)) ?? (channel === "linkedin" ? null : await suppressionThroughASharedMailbox(workspaceId, target.email, channel));
+}
+
+/** On the Revenue Engine's list: the person's own no, or an address that doesn't work. A company another workspace doesn't prospect says nothing here. */
+const SAID_NO = new Set(["unsubscribe", "do_not_contact", "bounce"]);
+
+/**
+ * Workspaces that share a mailbox write from the same address (owner,
+ * 2026-12-31), so somebody who told one of them to stop is left alone by the
+ * others as well: to that person it is one sender. By address only, and only
+ * what the person said or their mail server did.
+ */
+async function suppressionThroughASharedMailbox(workspaceId: number, address: string | null | undefined, channel: SuppressionChannel): Promise<SuppressionHit | null> {
+  const email = normalizeSuppressionEmail(address);
+  if (!email) return null;
+  const { workspacesSharingWith } = await import("./lentMailboxes");
+  const others = await workspacesSharingWith(workspaceId);
+  if (others.length === 0) return null;
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable — suppression could not be checked");
+  const byAddress = (await db.select({ reason: emailSuppressions.reason }).from(emailSuppressions)
+    .where(and(inArray(emailSuppressions.workspaceId, others), eq(emailSuppressions.email, email)))).find((r) => stops(String(r.reason), channel));
+  if (byAddress) return { list: "email_suppressions", matched: "email", reason: String(byAddress.reason), sharedMailbox: true };
+  const listed = (await db.select({ reason: areSuppressionList.reason }).from(areSuppressionList)
+    .where(and(inArray(areSuppressionList.workspaceId, others), eq(areSuppressionList.email, email)))).find((r) => SAID_NO.has(String(r.reason)) && stops(String(r.reason), channel));
+  return listed ? { list: "are_suppression_list", matched: "email", reason: String(listed.reason), sharedMailbox: true } : null;
+}
+
+async function suppressionHere(
+  workspaceId: number,
+  target: SuppressionTarget,
+  channel: SuppressionChannel,
+  opts: { domain?: boolean; archived?: boolean },
 ): Promise<SuppressionHit | null> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable — suppression could not be checked");
@@ -373,5 +413,5 @@ export function describeSuppression(hit: SuppressionHit): string {
   if (hit.list === "people") return "record is archived in People";
   const what = hit.matched === "email" ? "address" : hit.matched === "linkedin" ? "LinkedIn profile" : hit.matched === "person" ? "person" : "company domain";
   const list = hit.list === "email_suppressions" ? "email suppression list" : "do-not-contact list";
-  return `${what} is on the ${list} (${hit.reason})`;
+  return `${what} is on the ${list}${hit.sharedMailbox ? " of a workspace that shares a mailbox with this one" : ""} (${hit.reason})`;
 }

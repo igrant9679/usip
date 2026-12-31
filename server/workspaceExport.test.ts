@@ -109,7 +109,7 @@ describe("1. every table is sorted", () => {
   const owned = [...WORKSPACE_TABLES, ...CHILD_TABLES.map((c) => c.table)].map((t) => getTableName(t));
 
   it("belongs to a workspace, or is kept with a reason, and never both", () => {
-    const groups = [...owned, ...Object.keys(KEPT_TABLES), getTableName(TWO_SIDED), getTableName(BY_CONNECTED_ACCOUNT), "workspaces"];
+    const groups = [...owned, ...Object.keys(KEPT_TABLES), ...TWO_SIDED.map((t) => getTableName(t)), getTableName(BY_CONNECTED_ACCOUNT), "workspaces"];
     expect(ALL_TABLE_NAMES.filter((n) => !groups.includes(n)), "a new table: add it to services/workspaceTables").toEqual([]);
     expect(groups.filter((n, i) => groups.indexOf(n) !== i)).toEqual([]);
     expect(groups.filter((n) => !ALL_TABLE_NAMES.includes(n))).toEqual([]);

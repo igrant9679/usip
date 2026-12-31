@@ -526,6 +526,21 @@ function buildEmailAdapter(account: SendingAccount): EmailAdapter {
 }
 
 /**
+ * A mailbox another workspace lends this one (services/lentMailboxes) sends
+ * with the lender's sign-in as it is at that moment. The signature, the log
+ * and the counts stay this workspace's.
+ */
+function throughLender(account: SendingAccount, adapter: EmailAdapter): EmailAdapter {
+  const sendOwn = adapter.sendEmail.bind(adapter);
+  adapter.sendEmail = async (input) => {
+    const { asLent } = await import("./services/lentMailboxes");
+    const lent = await asLent(account);
+    return lent ? buildEmailAdapter(lent).sendEmail({ ...input, fromEmail: lent.fromEmail }) : sendOwn(input);
+  };
+  return adapter;
+}
+
+/**
  * Every adapter, with its `sendEmail` metered.
  *
  * `usage_counters.emailsSent` is read by usage.currentMonth and rendered on
@@ -556,7 +571,7 @@ function buildEmailAdapter(account: SendingAccount): EmailAdapter {
  * multi-day reporting series and the home of bounceCount/spamCount.
  */
 export function createEmailAdapter(account: SendingAccount): EmailAdapter {
-  const adapter = buildEmailAdapter(account);
+  const adapter = throughLender(account, buildEmailAdapter(account));
   const send = adapter.sendEmail.bind(adapter);
   adapter.sendEmail = async (input) => {
     // The inbox's own signature and opt-out, applied to EVERY outreach email

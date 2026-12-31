@@ -78,6 +78,7 @@ export function KeySharingCard({ kinds }: { kinds?: ShareableKind[] }) {
           description: `${target.name} will use ${here}'s key wherever it has none of its own, and what it uses is charged to this key's account. Nobody in ${target.name} can see the key.`,
           consequence: { kind: "reversible", undo: "untick the box to stop sharing" },
           confirmLabel: "Share key",
+          destructive: false,
         },
         () => share.mutate({ kind: k.kind, targetWorkspaceId: target.id }),
       );

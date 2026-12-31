@@ -35,6 +35,7 @@ import { endedWorkspaces } from "./endedMembership";
 import { deletableFrom, noticesSent, platformSender, reachable } from "./membershipNotices";
 import { LSI_MEDIA_WORKSPACE_ID, poolConfig } from "./prospectPool";
 import { idBatches, isOwnFile, storedFiles, type StoredFile } from "./workspaceExport";
+import { endSharesOf } from "./lentMailboxes";
 import { CHILD_TABLES, TWO_SIDED, WORKSPACE_TABLES } from "./workspaceTables";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -104,8 +105,9 @@ export async function deletionPreview(workspaceId: number, now: Date = new Date(
     blocked = e.message;
   }
   const db = (await getDb())!;
-  // Workspaces that use a key of this one's lose it with the deletion, so they are named.
-  const lent = await db.select({ id: TWO_SIDED.targetWorkspaceId }).from(TWO_SIDED).where(eq(TWO_SIDED.ownerWorkspaceId, workspaceId));
+  // Workspaces that use a key or a mailbox of this one's lose it with the deletion, so they are named.
+  const lent: Array<{ id: number }> = [];
+  for (const t of TWO_SIDED) lent.push(...await db.select({ id: t.targetWorkspaceId }).from(t).where(eq(t.ownerWorkspaceId, workspaceId)));
   const borrowers = lent.length
     ? await db.select({ name: workspaces.name }).from(workspaces).where(inArray(workspaces.id, [...new Set(lent.map((l) => l.id))])).orderBy(asc(workspaces.id))
     : [];
@@ -188,6 +190,9 @@ export async function runDeletion(workspaceId: number): Promise<boolean> {
   /** Says "still here" as it goes, and how far it is. */
   const progress = () => db.update(workspaceDeletions).set({ workingAt: new Date(), rowsRemoved: rows, filesErased: files }).where(eq(workspaceDeletions.workspaceId, workspaceId));
   try {
+    // Whoever borrows a mailbox of this workspace loses it first: without its
+    // share, their row would look like a mailbox of their own that can't send.
+    await endSharesOf(workspaceId);
     await disconnectAccounts(db, workspaceId, progress);
     const had = files;
     await eraseFiles(db, workspaceId, async (n) => { files = had + n; await progress(); });
@@ -208,7 +213,7 @@ export async function runDeletion(workspaceId: number): Promise<boolean> {
         for await (const ids of idBatches(db, c.parent, eq(c.parent.workspaceId, workspaceId))) await remove(c.table, inArray(c.column, ids));
       }
       for (const t of WORKSPACE_TABLES) await remove(t, eq(t.workspaceId, workspaceId));
-      await remove(TWO_SIDED, or(eq(TWO_SIDED.ownerWorkspaceId, workspaceId), eq(TWO_SIDED.targetWorkspaceId, workspaceId)));
+      for (const t of TWO_SIDED) await remove(t, or(eq(t.ownerWorkspaceId, workspaceId), eq(t.targetWorkspaceId, workspaceId)));
       await remove(workspaces, eq(workspaces.id, workspaceId));
       if (rows === start) break;
     }

@@ -249,7 +249,8 @@ function addressList(v: unknown): Person[] {
 
 export interface InboundReplyData {
   workspaceId: number;
-  sendingAccountId: number;
+  /** The mailbox it arrived in. Null when it came to the workspace's reply address, which is no mailbox's: then it is filed under the one the email it answers left from. */
+  sendingAccountId: number | null;
   userId?: number;
   fromEmail: string;
   fromName: string;
@@ -399,6 +400,20 @@ async function thenAlso(what: string, emailReplyId: number, run: () => Promise<u
   }
 }
 
+/**
+ * The mailbox to file an answer under when nothing says which one it answers:
+ * a SendGrid one first (only those send with the reply address), a switched-on
+ * one before one that is off. 0 when the workspace has none left: the answer
+ * is kept and shown all the same. It used to be dropped, so switching the last
+ * mailbox off also threw away what people answered to email already sent.
+ */
+async function anyMailboxOf(db: any, workspaceId: number): Promise<number> {
+  const boxes = await db.select({ id: sendingAccounts.id, provider: sendingAccounts.provider, enabled: sendingAccounts.enabled })
+    .from(sendingAccounts).where(eq(sendingAccounts.workspaceId, workspaceId)).orderBy(sendingAccounts.id);
+  const rank = (b: { provider: unknown; enabled: unknown }) => (b.enabled ? 2 : 0) + (b.provider === "sendgrid" ? 1 : 0);
+  return boxes.reduce((best: any, b: any) => (!best || rank(b) > rank(best) ? b : best), null)?.id ?? 0;
+}
+
 export async function processInboundReply(received: InboundReplyData) {
   const db = await getDb();
   if (!db) return;
@@ -455,6 +470,7 @@ export async function processInboundReply(received: InboundReplyData) {
 
   const sentMatch = await matchSentByMessageId(db, data.workspaceId, referencedMessageIds(received.inReplyTo, received.references));
   matchedDraft = sentMatch.draft;
+  const mailboxId = data.sendingAccountId ?? sentMatch.mailboxId ?? (await anyMailboxOf(db, data.workspaceId));
 
   /**
    * 1a. A delivery-failure notice is a bounce of that send, not a reply to it
@@ -474,7 +490,7 @@ export async function processInboundReply(received: InboundReplyData) {
       emailKey,
       workspaceId: data.workspaceId,
       draftId: filed.draftId,
-      sendingAccountId: data.sendingAccountId,
+      sendingAccountId: mailboxId,
       userId: data.userId,
       fromEmail: data.fromEmail,
       fromName: data.fromName?.slice(0, 200),
@@ -599,7 +615,7 @@ export async function processInboundReply(received: InboundReplyData) {
     emailKey,
     workspaceId: data.workspaceId,
     draftId: matchedDraft?.id ?? null,
-    sendingAccountId: data.sendingAccountId,
+    sendingAccountId: mailboxId,
     userId: data.userId,
     fromEmail: data.fromEmail,
     fromName: data.fromName?.slice(0, 200),

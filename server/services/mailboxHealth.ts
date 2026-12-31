@@ -31,7 +31,7 @@ export const SERVER_REST_MS = 10 * 60_000;
 export type MailboxFault = "login" | "server";
 
 const LOGIN_MESSAGE = /^SMTP not configured|^Invalid ciphertext|^No SendGrid API key|SendGrid rejected the API key|verified Sender Identity|authorization grant is invalid|^Unipile \S+ \S+ → 40[13]:|disconnected_account|invalid_credentials|expired_credentials/i;
-const SERVER_MESSAGE = /^SendGrid rate limit hit|^Unipile \S+ \S+ → 429:/i;
+const SERVER_MESSAGE = /^SendGrid rate limit hit|^Unipile \S+ \S+ → 429:|^Not sent: .+ (?:no longer shares|has switched) this mailbox/i;
 
 /**
  * Which fault of the MAILBOX this error is, or null when the fault is the
@@ -95,12 +95,14 @@ export async function noteMailboxFault(account: FaultAccount, err: unknown): Pro
     }
     const userId = await workspaceNotifyUserId(account.workspaceId);
     if (!userId) return;
+    const { lenderOf } = await import("./lentMailboxes");
+    const lender = await lenderOf(account.id);
     await db.insert(notifications).values({
       workspaceId: account.workspaceId,
       userId,
       kind: "system",
       title: `${account.fromEmail ?? "A mailbox"} can't sign in`.slice(0, 240),
-      body: `Velocity skips this mailbox and tries it again every hour. To fix it, open Settings → Sending accounts and update its sign-in details. Its mail server said: ${reason.slice(0, 300)}`,
+      body: `Velocity skips this mailbox and tries it again every hour. ${lender ? `${lender} shares it with this workspace, so its sign-in details are fixed there.` : "To fix it, open Settings → Sending accounts and update its sign-in details."} Its mail server said: ${reason.slice(0, 300)}`,
     });
   } catch (e) {
     console.error(`[mailboxHealth] could not record account ${account.id}'s fault:`, (e as Error).message);

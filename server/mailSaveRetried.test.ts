@@ -38,6 +38,7 @@ import { RETRY_AFTER_MS, handledOrRetried } from "./services/handledOrRetried";
 import { registerSendGridInboundRoute } from "./sendgridInbound";
 import { registerUnipileWebhookRoutes } from "./unipileWebhook";
 import { arrivedAt } from "./inboundReplyPoller";
+import { replyAccountFor } from "./services/introductions";
 
 const rows = (t: string) => h.db.rowsOf(t) as any[];
 const routes = new Map<string, (req: any, res: any) => Promise<void>>();
@@ -58,8 +59,8 @@ const arrives = (over: Record<string, unknown> = {}) => hook("/api/unipile/mail-
 /** A LinkedIn message from the same person. */
 const writes = () => hook("/api/unipile/messaging-webhook", { account_id: "acc1", message: { id: "msg1", chat_id: "chat1", text: "Tuesday works.", sender_id: "pat-li" } });
 /** A reply posted by SendGrid to the address with this code; what it was answered. */
-const posted = async (token: string) => {
-  const fields = { to: `r-${token}@in.example`, from: "Pat Pike <pat@pike.example>", subject: "Re: Hello", text: "Tuesday works.", headers: "Message-ID: <m2@pike.example>" };
+const posted = async (token: string, headers = "Message-ID: <m2@pike.example>") => {
+  const fields = { to: `r-${token}@in.example`, from: "Pat Pike <pat@pike.example>", subject: "Re: Hello", text: "Tuesday works.", headers };
   const form = Object.entries(fields).map(([k, v]) => `--x\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`).join("") + "--x--\r\n";
   const req: any = Readable.from([Buffer.from(form)]);
   req.headers = { "content-type": "multipart/form-data; boundary=x" };
@@ -134,6 +135,44 @@ describe("an arriving email whose save fails", () => {
     await vi.advanceTimersByTimeAsync(3_600_000);
     expect(replies()).toHaveLength(1);
     expect(rows("notifications")).toHaveLength(1);
+  });
+});
+
+describe("an answer to the workspace's reply address", () => {
+  const CODE = "a1b2c3d4e5f6a7b8";
+  const box = (id: number, over: object = {}) => ({ id, workspaceId: 2, provider: "sendgrid", fromEmail: `box${id}@lsi.example`, enabled: true, ...over });
+  const filedUnder = () => rows("email_replies").map((r) => [r.bodyText, r.sendingAccountId]);
+  beforeEach(() => {
+    rows("workspace_settings").push({ id: 1, workspaceId: 2, sendgridInboundToken: CODE, sendgridInboundDomain: "in.example" });
+  });
+
+  it("is filed under the mailbox the email it answers left from", async () => {
+    rows("sending_accounts").push(box(12), box(13));
+    rows("email_log").push({ id: 1, workspaceId: 2, sendingAccountId: 13, rfcMessageId: "<sent1@lsi.example>", messageId: "x", toEmail: "pat@pike.example", status: "sent" });
+    await posted(CODE, "Message-ID: <m2@pike.example>\r\nIn-Reply-To: <sent1@lsi.example>");
+    expect(filedUnder()).toEqual([["Tuesday works.", 13]]);
+  });
+  it("is kept when every mailbox is switched off, and when none is left", async () => {
+    rows("sending_accounts").length = 0;
+    rows("sending_accounts").push(box(12, { enabled: false }));
+    await posted(CODE);
+    expect(filedUnder()).toEqual([["Tuesday works.", 12]]);
+    rows("sending_accounts").length = 0;
+    await posted(CODE, "Message-ID: <m3@pike.example>");
+    expect(filedUnder()).toEqual([["Tuesday works.", 12], ["Tuesday works.", 0]]);
+  });
+  it("goes to a SendGrid mailbox that is on when nothing says which", async () => {
+    rows("sending_accounts").push(box(12, { enabled: false }), box(13));
+    await posted(CODE);
+    expect(filedUnder()).toEqual([["Tuesday works.", 13]]);
+  });
+  it("an introduction is answered from a mailbox that can still send", async () => {
+    rows("sending_accounts").push(box(12, { enabled: false }), box(13));
+    const got = (id: number, sendingAccountId: number, day: number) => ({ id, workspaceId: 2, userId: 1, sendingAccountId, receivedAt: new Date(2026, 11, day) });
+    rows("email_replies").push(got(1, 12, 3), got(2, 99, 2), got(3, 13, 1));
+    for (const id of [1, 2, 3, null]) expect(await replyAccountFor(h.db, 2, 1, id)).toBe(13);
+    rows("sending_accounts").length = 0;
+    expect(await replyAccountFor(h.db, 2, 1, 1)).toBeNull();
   });
 });
 

@@ -224,6 +224,7 @@ export const READ_ONLY_PATHS: Record<string, string> = {
   "spend.report": "READ ONLY: spend by vendor and feature over a period.",
   // Keys and connections: which are set up, never the keys
   "keyShares.overview": "READ ONLY (admin): which keys this workspace shares with other workspaces, and which it borrows. An admin changes sharing on Settings.",
+  "workspaceSharing.mailboxes": "READ ONLY (admin): which mailboxes this workspace shares with other workspaces, and which it borrows. An admin changes sharing on Settings, Sharing.",
   "aiCredentials.get": "READ ONLY: which AI providers are set up, the model each uses and the default provider. Never the key.",
   "integrations.list": "READ ONLY: which integrations are connected. Never their credentials.",
   "apollo.get": "READ ONLY: whether this workspace's own key for one prospect source is set up, and its daily pull cap. Never name the vendor to a member: sources are Source 1, Source 2….",

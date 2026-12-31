@@ -62,6 +62,8 @@ export type SentMatch = {
   via: "draft.messageId" | "email_log" | "are_execution_queue" | "unipile_sent" | "draft.trackingToken" | null;
   /** The send's row in the email log, and its campaign step, where the match found them: who it actually went to. */
   logId?: number;
+  /** The mailbox it left from, by the log. */
+  mailboxId?: number;
   executionQueueId?: number;
 };
 
@@ -89,12 +91,13 @@ export async function matchSentByMessageId(db: Db, workspaceId: number, ids: str
     // 2. The log row of the send: names its draft, or its campaign queue row.
     //    rfcMessageId is the header; messageId is the provider's id, which for
     //    SMTP is the same header, and holds it for sends logged before 0340.
-    const [log] = await db.select({ id: emailLog.id, draftId: emailLog.draftId, prospectQueueId: emailLog.prospectQueueId, campaignId: emailLog.campaignId })
+    const [log] = await db.select({ id: emailLog.id, draftId: emailLog.draftId, prospectQueueId: emailLog.prospectQueueId, campaignId: emailLog.campaignId, mailboxId: emailLog.sendingAccountId })
       .from(emailLog)
       .where(and(eq(emailLog.workspaceId, workspaceId), or(inArray(emailLog.rfcMessageId, candidates), inArray(emailLog.messageId, candidates))))
       .orderBy(desc(emailLog.id)).limit(1);
     if (log) {
       out.logId = Number(log.id);
+      if (log.mailboxId) out.mailboxId = Number(log.mailboxId);
       if (!out.draft && log.draftId) {
         const byLog = await draftById(Number(log.draftId));
         if (byLog) { out.draft = byLog; out.via = "email_log"; }

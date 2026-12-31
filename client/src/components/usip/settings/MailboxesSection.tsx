@@ -53,6 +53,7 @@ import {
   limeBtn,
   type MailboxAccount,
 } from "./GuidedMailboxSetup";
+import { SharedMark, removeMailboxQuestion } from "./SharedMailbox";
 
 const HEADER_TIPS: Record<string, string> = {
   Setup:
@@ -255,7 +256,7 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
   const del = trpc.sendingAccounts.delete.useMutation({
     onSuccess: () => {
       utils.sendingAccounts.list.invalidate();
-      toast.success(`${a.fromEmail} unlinked`);
+      toast.success(a.sharedBy ? `No longer using ${a.fromEmail}` : `${a.fromEmail} unlinked`);
     },
     onError: (e: any) => toast.error(e?.message ?? "Could not unlink"),
   });
@@ -295,6 +296,7 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
               {a.isDefault && (
                 <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-medium text-indigo-900 dark:bg-indigo-900/40 dark:text-indigo-200">Default</span>
               )}
+              <SharedMark by={a.sharedBy} with={a.sharedWith} />
             </div>
             <AliasesPopover a={a} aliases={aliases} refreshing={refreshAliases.isPending} onRefresh={() => refreshAliases.mutate({ id: a.id })} />
           </div>
@@ -334,7 +336,8 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
         <label className="flex cursor-pointer items-center gap-2">
           <Switch
             checked={warmupOn}
-            disabled={update.isPending}
+            disabled={update.isPending || !!a.sharedBy}
+            title={a.sharedBy ? `${a.sharedBy} shares this mailbox and warms it up` : undefined}
             onCheckedChange={(v) => update.mutate({ id: a.id, warmupStatus: v ? "in_progress" : "not_started" } as any)}
           />
           <span className="text-[13px] text-foreground">
@@ -348,7 +351,7 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
             ) : warmupOn ? (
               "Starting…"
             ) : (
-              "Start warm up"
+              a.sharedBy ? "Not warming up" : "Start warm up"
             )}
           </span>
         </label>
@@ -369,7 +372,7 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
       </td>
       {/* Hourly limit */}
       <td className={cn(cell, "tabular-nums")}>
-        {a.sendingLimitsCompleted ? hourlyLimitText(a) : (
+        {a.sendingLimitsCompleted || a.sharedBy ? hourlyLimitText(a) : (
           <button type="button" onClick={onConfigure} aria-label={`Set an hourly limit for ${a.fromEmail}`} className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
             {hourlyLimitText(a)}
           </button>
@@ -403,12 +406,12 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
               className="text-rose-600 focus:text-rose-600"
               disabled={del.isPending}
               onClick={() => {
-                confirmAction({ title: `Unlink ${a.fromEmail}?`, description: "Sequences using this mailbox will stop sending from it.", confirmLabel: "Unlink" }, () => {
+                confirmAction(removeMailboxQuestion({ ...a, fromEmail: a.fromEmail }, "Unlink"), () => {
                   del.mutate({ id: a.id });
                 });
               }}
             >
-              <Trash2 className="size-4 mr-2" /> Unlink mailbox
+              <Trash2 className="size-4 mr-2" /> {a.sharedBy ? "Stop using mailbox" : "Unlink mailbox"}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -75,16 +75,19 @@ import {
 
 export type MailboxAccount = Record<string, any>;
 
+/** Another workspace shares this mailbox, so its limits are set there and there is nothing to do here. */
+const limitsDone = (a: MailboxAccount) => !!(a.sendingLimitsCompleted || a.sharedBy);
+
 /** Setup progress: 40% for linking + 20% per completed configuration module. */
 export function setupProgress(a: MailboxAccount): number {
   let p = 40;
   if (a.signatureCompleted) p += 20;
-  if (a.sendingLimitsCompleted) p += 20;
+  if (limitsDone(a)) p += 20;
   if (a.optOutCompleted) p += 20;
   return p;
 }
 export function setupComplete(a: MailboxAccount): boolean {
-  return !!(a.signatureCompleted && a.sendingLimitsCompleted && a.optOutCompleted);
+  return !!(a.signatureCompleted && limitsDone(a) && a.optOutCompleted);
 }
 
 export const PROVIDER_META: Record<string, { label: string; tile: string; letter: string }> = {
@@ -316,7 +319,7 @@ export function GuidedMailboxSetup({
 
   if (!open) return null;
 
-  const modulesDone = acct ? [acct.signatureCompleted, acct.sendingLimitsCompleted, acct.optOutCompleted].filter(Boolean).length : 0;
+  const modulesDone = acct ? [acct.signatureCompleted, limitsDone(acct), acct.optOutCompleted].filter(Boolean).length : 0;
   const configuring = ["signature", "limits", "optout", "overview"].includes(step);
 
   // On the window itself: a page sits in a wrapper that moves it in, and a
@@ -348,7 +351,7 @@ export function GuidedMailboxSetup({
             {(configuring || step === "complete") && (
               <div className="ml-[17px] space-y-0.5 border-l border-slate-700 pl-3">
                 <SidebarSubstep label="Signature" done={!!acct?.signatureCompleted} active={step === "signature"} onClick={acct ? () => setStep("signature") : undefined} />
-                <SidebarSubstep label="Sending limits" done={!!acct?.sendingLimitsCompleted} active={step === "limits"} onClick={acct ? () => setStep("limits") : undefined} />
+                <SidebarSubstep label="Sending limits" done={!!acct && limitsDone(acct)} active={step === "limits"} onClick={acct ? () => setStep("limits") : undefined} />
                 <SidebarSubstep label="Opt out link" done={!!acct?.optOutCompleted} active={step === "optout"} onClick={acct ? () => setStep("optout") : undefined} />
               </div>
             )}
@@ -412,7 +415,7 @@ export function GuidedMailboxSetup({
             {step === "signature" && acct && (
               <SignatureStep acct={acct} save={saveAcct} />
             )}
-            {step === "limits" && acct && <LimitsStep acct={acct} save={saveAcct} />}
+            {step === "limits" && acct && (acct.sharedBy ? <SharedLimitsStep acct={acct} /> : <LimitsStep acct={acct} save={saveAcct} />)}
             {step === "optout" && acct && <OptOutStep acct={acct} save={saveAcct} />}
             {step === "overview" && acct && (
               <OverviewStep acct={acct} goTo={(s) => setStep(s)} />
@@ -452,9 +455,9 @@ export function GuidedMailboxSetup({
             )}
             {step === "limits" && (
               <StepBar
-                onSkip={async () => { await saveAcct({ sendingLimitsCompleted: true }); setStep("optout"); }}
+                onSkip={async () => { if (!acct?.sharedBy) await saveAcct({ sendingLimitsCompleted: true }); setStep("optout"); }}
                 onPrev={() => setStep("signature")}
-                onComplete={async () => { await saveAcct({ sendingLimitsCompleted: true }); setStep("optout"); }}
+                onComplete={async () => { if (!acct?.sharedBy) await saveAcct({ sendingLimitsCompleted: true }); setStep("optout"); }}
                 completing={update.isPending}
                 completeViaEvent
               />
@@ -479,7 +482,7 @@ export function GuidedMailboxSetup({
                   <button
                     type="button"
                     className={limeBtn}
-                    onClick={() => setStep(!acct.signatureCompleted ? "signature" : !acct.sendingLimitsCompleted ? "limits" : "optout")}
+                    onClick={() => setStep(!acct.signatureCompleted ? "signature" : !limitsDone(acct) ? "limits" : "optout")}
                   >
                     Fix Configuration Issues
                   </button>
@@ -1422,6 +1425,19 @@ function LimitsSummary({
   );
 }
 
+/** A mailbox another workspace shares: its limits, to read. */
+function SharedLimitsStep({ acct }: { acct: MailboxAccount }) {
+  return (
+    <div className="mx-auto w-full max-w-3xl px-6 py-10">
+      <h1 className="text-2xl font-bold tracking-tight">Sending limits</h1>
+      <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+        {acct.sharedBy} shares this mailbox and sets its limits. They count what every workspace sends from it together.
+      </p>
+      <LimitsSummary daily={acct.dailySendLimit ?? 50} hourly={hourlyLimitText(acct)} className="mt-6" />
+    </div>
+  );
+}
+
 function LimitsStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<string, unknown>) => Promise<void> }) {
   const [daily, setDaily] = useState(String(acct.dailySendLimit ?? 50));
   // Empty is "no hourly limit": the box says it is optional.
@@ -1575,7 +1591,7 @@ function OverviewModule({
   title: string;
   eta: string;
   desc: string;
-  action: () => void;
+  action?: () => void;
   children?: ReactNode;
 }) {
   return (
@@ -1588,10 +1604,12 @@ function OverviewModule({
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{desc}</p>
           {children}
         </div>
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={action}>
-          {done ? <Settings2 className="size-3.5" /> : <Wrench className="size-3.5" />}
-          {done ? "Configure" : "Fix"}
-        </Button>
+        {action && (
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={action}>
+            {done ? <Settings2 className="size-3.5" /> : <Wrench className="size-3.5" />}
+            {done ? "Configure" : "Fix"}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -1614,11 +1632,13 @@ function OverviewStep({ acct, goTo }: { acct: MailboxAccount; goTo: (s: WizardSt
           action={() => goTo("signature")}
         />
         <OverviewModule
-          done={!!acct.sendingLimitsCompleted}
+          done={limitsDone(acct)}
           title="Sending limits"
           eta="About 1 min"
-          desc="Sending limits are essential to maintaining a healthy deliverability rate and domain safety. Maintain the Velocity default to minimize risk."
-          action={() => goTo("limits")}
+          desc={acct.sharedBy
+            ? `${acct.sharedBy} shares this mailbox and sets its limits. They count what every workspace sends from it together.`
+            : "Sending limits are essential to maintaining a healthy deliverability rate and domain safety. Maintain the Velocity default to minimize risk."}
+          action={acct.sharedBy ? undefined : () => goTo("limits")}
         >
           <LimitsSummary
             daily={acct.dailySendLimit ?? 50}
