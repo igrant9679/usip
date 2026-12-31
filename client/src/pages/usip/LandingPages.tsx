@@ -4,6 +4,7 @@
  * it, and share the public /l/:slug URL. Management is Admin-only (the router
  * enforces it too); non-admins see a gate.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
@@ -177,7 +178,7 @@ export default function LandingPages() {
             <LayoutTemplate className="size-4" style={{ color: accent }} />
             <span className="text-sm font-semibold">Landing Pages</span>
             <div className="flex-1" />
-            <Button size="sm" className="h-7 gap-1" style={{ backgroundColor: accent }}
+            <Button size="sm" className="h-7 gap-1" style={accentFill(accent)}
               disabled={create.isPending} onClick={() => leaveEditor(() => create.mutate({ name: "Untitled landing page", headline: "Your headline here" } as any))}>
               <Plus className="size-3.5" /> New
             </Button>
@@ -222,7 +223,7 @@ export default function LandingPages() {
                 {form.status === "published" ? (
                   <Button variant="outline" size="sm" className="h-8" onClick={() => setStatus.mutate({ id: form.id, status: "draft" })}>Unpublish</Button>
                 ) : (
-                  <Button size="sm" className="h-8 gap-1" style={{ backgroundColor: accent }} disabled={update.isPending || setStatus.isPending} onClick={() => void publish()}><Globe className="size-3.5" /> {dirty ? "Save & publish" : "Publish"}</Button>
+                  <Button size="sm" className="h-8 gap-1" style={accentFill(accent)} disabled={update.isPending || setStatus.isPending} onClick={() => void publish()}><Globe className="size-3.5" /> {dirty ? "Save & publish" : "Publish"}</Button>
                 )}
                 <Button size="sm" className="h-8" disabled={update.isPending} onClick={() => void save()}>{dirty ? "Save" : "Saved"}</Button>
               </div>
@@ -275,8 +276,8 @@ export default function LandingPages() {
                       const on = (form.formFields ?? []).some((x: FormField) => x.key === f.key);
                       return (
                         <button key={f.key} type="button" onClick={() => toggleField(f.key, f.label)}
-                          className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${on ? "text-white dark:text-primary-foreground border-transparent" : "text-muted-foreground hover:bg-muted"}`}
-                          style={on ? { backgroundColor: accent } : undefined}>{f.label}</button>
+                          className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${on ? "border-transparent" : "text-muted-foreground hover:bg-muted"}`}
+                          style={on ? accentFill(accent) : undefined}>{f.label}</button>
                       );
                     })}
                   </div>
@@ -364,7 +365,7 @@ export default function LandingPages() {
 
               <div className="flex items-center justify-between pt-2 border-t">
                 <Button variant="ghost" size="sm" className="text-rose-600 gap-1" onClick={() => { confirmAction({ title: "Delete this landing page?", description: "The page and its captured-lead link will be permanently deleted. This cannot be undone.", confirmLabel: "Delete" }, () => { remove.mutate({ id: form.id }); }); }}><Trash2 className="size-4" /> Delete page</Button>
-                <Button size="sm" disabled={update.isPending} onClick={save} style={{ backgroundColor: accent }} className="text-white dark:text-primary-foreground">Save changes</Button>
+                <Button size="sm" disabled={update.isPending} onClick={save} style={accentFill(accent)}>Save changes</Button>
               </div>
             </div>
           )}

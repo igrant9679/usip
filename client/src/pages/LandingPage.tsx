@@ -5,6 +5,7 @@
  * form that posts to the public landingPages.submit mutation, which autonomously
  * creates + routes + enrolls a lead. No Shell, no auth — standalone page.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useMemo, useState } from "react";
 import { HONEYPOT_FIELD } from "@shared/publicForm";
 import { HoneypotField } from "@/components/usip/HoneypotField";
@@ -125,7 +126,7 @@ export default function LandingPage() {
           {page.data.subheadline && <p className="text-lg text-slate-600 mt-4">{page.data.subheadline}</p>}
           {page.data.bookingUrl && (
             <div className="mt-6">
-              <a href={page.data.bookingUrl} className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-white text-sm font-semibold shadow-sm" style={{ backgroundColor: accent }}>
+              <a href={page.data.bookingUrl} className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-white text-sm font-semibold shadow-sm" style={accentFill(accent)}>
                 <CalendarCheck className="size-4" /> Book a meeting
               </a>
             </div>
@@ -178,7 +179,7 @@ export default function LandingPage() {
                 <HoneypotField value={values[HONEYPOT_FIELD] ?? ""} onChange={(v) => setValues((s) => ({ ...s, [HONEYPOT_FIELD]: v }))} />
                 {guard.widget}
                 {submit.error && <p className="text-xs text-rose-600">{submit.error.message}</p>}
-                <Button type="submit" className="w-full text-white" style={{ backgroundColor: accent }} disabled={submit.isPending || guard.waiting}>
+                <Button type="submit" className="w-full text-white" style={accentFill(accent)} disabled={submit.isPending || guard.waiting}>
                   {submit.isPending ? <><Loader2 className="size-4 animate-spin mr-1.5" /> Submitting…</> : page.data.ctaButtonLabel}
                 </Button>
               </form>

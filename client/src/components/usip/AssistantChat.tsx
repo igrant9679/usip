@@ -19,6 +19,7 @@
  * address itself (path and query): it names the record on screen, so "this
  * person" needs no explaining (shared/assistantScreen).
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { ChatMarkdown } from "@/components/usip/ChatMarkdown";
@@ -173,7 +174,7 @@ export function AssistantChat({ pageKey, pagePath, compact = false }: { pageKey?
         <div className={`${compact ? "px-3 py-4" : "max-w-2xl mx-auto px-4 py-6"}`}>
           {messages.length === 0 ? (
             <div className={`text-center ${compact ? "py-4" : "py-10"}`}>
-              <div className="mx-auto size-11 rounded-xl text-white dark:text-primary-foreground flex items-center justify-center mb-3 shadow-sm" style={{ backgroundColor: accent }}>
+              <div className="mx-auto size-11 rounded-xl flex items-center justify-center mb-3 shadow-sm" style={accentFill(accent)}>
                 <Compass className="size-5" />
               </div>
               <h2 className="text-base font-semibold">{compact ? "I'm Elsie. What do you need?" : "I'm Elsie, your guide and assistant"}</h2>
@@ -226,7 +227,7 @@ export function AssistantChat({ pageKey, pagePath, compact = false }: { pageKey?
             className="flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 max-h-32"
             style={{ ["--tw-ring-color" as any]: `${accent}66` }}
           />
-          <Button onClick={() => send()} disabled={loading || !input.trim()} className="gap-1.5" style={{ backgroundColor: accent }}>
+          <Button onClick={() => send()} disabled={loading || !input.trim()} className="gap-1.5" style={accentFill(accent)}>
             {loading ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}{compact ? null : " Send"}
           </Button>
           {messages.length > 0 && (
@@ -245,7 +246,7 @@ function MessageRow({ m, index, accent, loading, onConfirm, onDecline, onPick }:
 }) {
   return (
     <div className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-      <div className="max-w-[92%] rounded-2xl px-3.5 py-2 text-sm" style={m.role === "user" ? { backgroundColor: accent, color: "white" } : { backgroundColor: "var(--muted)" }}>
+      <div className="max-w-[92%] rounded-2xl px-3.5 py-2 text-sm" style={m.role === "user" ? accentFill(accent) : { backgroundColor: "var(--muted)" }}>
         {m.role === "assistant" && (m.toolEvents?.length ?? 0) > 0 && (
           <div className="mb-1.5 flex flex-wrap gap-1">
             {m.toolEvents!.map((t, j) => (
@@ -280,7 +281,7 @@ function MessageRow({ m, index, accent, loading, onConfirm, onDecline, onPick }:
                 <p className="mt-1.5 text-[11px] text-muted-foreground">{state === "done" ? "Confirmed and run." : "Declined."}</p>
               ) : (
                 <div className="mt-2 flex gap-2">
-                  <Button size="sm" className="h-7 text-xs" style={{ backgroundColor: accent }} disabled={loading} onClick={() => onConfirm(index, a)}>
+                  <Button size="sm" className="h-7 text-xs" style={accentFill(accent)} disabled={loading} onClick={() => onConfirm(index, a)}>
                     {loading ? <Loader2 className="size-3.5 animate-spin" /> : null} Confirm
                   </Button>
                   <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={loading} onClick={() => onDecline(index, a)}><X className="size-3.5" /> Not now</Button>

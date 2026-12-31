@@ -20,6 +20,7 @@
  * server (users.home_view) instead of in one browser (hooks/useHomeView).
  * /dashboard redirects to the Pipeline view (lib/retiredRoutes.ts).
  */
+import { accentFill } from "@/lib/accentFill";
 import { useMemo, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { DashboardOverview } from "./Dashboard";
@@ -296,7 +297,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
           {editing ? (
             <>
               <Button variant="ghost" size="sm" className="h-8" onClick={cancelEdit}>Cancel</Button>
-              <Button size="sm" className="h-8" style={{ backgroundColor: accent }} onClick={saveEdit}>Save changes</Button>
+              <Button size="sm" className="h-8" style={accentFill(accent)} onClick={saveEdit}>Save changes</Button>
             </>
           ) : (
             <>
@@ -356,7 +357,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
               {current.length === 0 && (
                 <div className="text-center py-16 border border-dashed rounded-xl">
                   <p className="text-sm text-muted-foreground">No widgets on your home.</p>
-                  {editing && <Button size="sm" className="mt-3" style={{ backgroundColor: accent }} onClick={() => setLibOpen(true)}><Plus className="size-4 mr-1" /> Add a widget</Button>}
+                  {editing && <Button size="sm" className="mt-3" style={accentFill(accent)} onClick={() => setLibOpen(true)}><Plus className="size-4 mr-1" /> Add a widget</Button>}
                 </div>
               )}
               {current.map((key, i) => {

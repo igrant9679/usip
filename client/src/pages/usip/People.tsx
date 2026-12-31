@@ -29,6 +29,7 @@
  *   - CLIENT refinement filters narrow the *loaded page* without another round
  *     trip: seniority, confidence tier, has-phone, has-linkedin, and the sort.
  */
+import { accentFill, accentVarFill, accentVars } from "@/lib/accentFill";
 import { useSourceNames } from "@/lib/sourceNames";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
@@ -192,8 +193,8 @@ function FilterGroup({
           <span className="truncate text-left">{label}</span>
           {count ? (
             <span
-              className="ml-0.5 inline-flex items-center justify-center rounded-full text-white dark:text-primary-foreground text-[10px] font-semibold size-4 shrink-0"
-              style={{ backgroundColor: "var(--people-accent, var(--foreground))" }}
+              className="ml-0.5 inline-flex items-center justify-center rounded-full text-[10px] font-semibold size-4 shrink-0"
+              style={accentVarFill}
             >
               {count}
             </span>
@@ -949,7 +950,7 @@ export default function People() {
 
   return (
     <Shell title="People">
-      <div data-tour-id="people-table" className="flex flex-col h-full min-h-0" style={{ ["--people-accent" as any]: accent }}>
+      <div data-tour-id="people-table" className="flex flex-col h-full min-h-0" style={accentVars("people", accent)}>
         {/* Compact title row */}
         {/* People and Leads stay two lists by design (audit X6.3, 2026-11-08):
             this is the person database; a lead is an inbound enquiry still to
@@ -1002,7 +1003,7 @@ export default function People() {
                 {t.l}
                 {t.v === "saved" && total > 0 && <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{fmtNum(total)}</span>}
                 {t.v === "net-new" && needsReview > 0 && (
-                  <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full text-white dark:text-primary-foreground tabular-nums" style={{ backgroundColor: accent }}
+                  <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full tabular-nums" style={accentFill(accent)}
                     title={`${needsReview} discovered ${needsReview === 1 ? "person is" : "people are"} waiting for review`}>{needsReview}</span>
                 )}
               </span>
@@ -1661,8 +1662,8 @@ function AiEmptyState({
   return (
     <div className="max-w-2xl mx-auto px-4 py-14 text-center">
       <div
-        className="mx-auto size-12 rounded-xl text-white flex items-center justify-center mb-4 shadow-sm"
-        style={{ backgroundColor: "var(--people-accent, var(--foreground))" }}
+        className="mx-auto size-12 rounded-xl flex items-center justify-center mb-4 shadow-sm"
+        style={accentVarFill}
       >
         <Sparkles className="size-6" />
       </div>

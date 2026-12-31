@@ -9,6 +9,7 @@
  *  · Send in each person's time zone (F18): off by default. When on, each
  *    step comes due inside the send window in the person's zone. Timing only.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useId, useState } from "react";
 import { Send } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -97,7 +98,7 @@ export function SequenceSendingSettings({ sequenceId, settings, accent }: { sequ
       <div className="flex justify-end">
         <Button
           size="sm"
-          style={accent ? { backgroundColor: accent } : undefined}
+          style={accent ? accentFill(accent) : undefined}
           disabled={save.isPending || scoreBad}
           onClick={() => save.mutate({
             id: sequenceId,

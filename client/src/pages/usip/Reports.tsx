@@ -13,6 +13,7 @@
  * follows the report on screen; and a scheduled report shows when it last went
  * and how its last send went.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
@@ -555,8 +556,8 @@ export default function Reports() {
                           key={v.id}
                           type="button"
                           onClick={() => setSpec((s) => ({ ...s, viz: v.id }))}
-                          className={cn("h-6 rounded px-2 text-[11px] font-medium", (spec.viz ?? "bar") === v.id ? "text-white" : "text-muted-foreground hover:text-foreground")}
-                          style={(spec.viz ?? "bar") === v.id ? { backgroundColor: accent } : undefined}
+                          className={cn("h-6 rounded px-2 text-[11px] font-medium", (spec.viz ?? "bar") === v.id ? "" : "text-muted-foreground hover:text-foreground")}
+                          style={(spec.viz ?? "bar") === v.id ? accentFill(accent) : undefined}
                         >
                           {v.label}
                         </button>

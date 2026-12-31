@@ -10,6 +10,7 @@
  * it. If we still don't have an email by then, the confirm step asks for it
  * rather than failing at the booking call.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRoute } from "wouter";
 import { trpc } from "@/lib/trpc";
@@ -177,7 +178,7 @@ export default function ChatPage() {
     <div className="h-screen flex flex-col bg-background">
       {!embedded && (
         <header className="shrink-0 flex items-center gap-2.5 px-4 h-14 border-b border-border">
-          <div className="size-8 rounded-full flex items-center justify-center text-white shrink-0" style={{ backgroundColor: accent }}>
+          <div className="size-8 rounded-full flex items-center justify-center text-white shrink-0" style={accentFill(accent)}>
             <MessageSquare className="size-4" />
           </div>
           <div className="min-w-0">
@@ -195,7 +196,7 @@ export default function ChatPage() {
               className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
                 m.role === "visitor" ? "text-white rounded-br-sm whitespace-pre-wrap" : "bg-muted rounded-bl-sm"
               }`}
-              style={m.role === "visitor" ? { backgroundColor: accent } : undefined}
+              style={m.role === "visitor" ? accentFill(accent) : undefined}
             >
               {m.role === "visitor" ? m.text : <ChatMarkdown text={m.text} />}
             </div>
@@ -226,7 +227,7 @@ export default function ChatPage() {
                   className={`text-xs rounded-lg border px-2.5 py-2 text-left transition-colors ${
                     picked === s ? "text-white border-transparent" : "hover:bg-muted"
                   }`}
-                  style={picked === s ? { backgroundColor: accent } : undefined}
+                  style={picked === s ? accentFill(accent) : undefined}
                 >
                   {slotLabel(s)}
                 </button>
@@ -238,7 +239,7 @@ export default function ChatPage() {
                 <Input aria-label="Work email" placeholder="Work email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-9" />
                 <Button
                   className="w-full h-9 text-white"
-                  style={{ backgroundColor: accent }}
+                  style={accentFill(accent)}
                   disabled={book.isPending}
                   onClick={confirmBooking}
                 >
@@ -278,7 +279,7 @@ export default function ChatPage() {
           className="h-10"
           autoFocus={!embedded}
         />
-        <Button aria-label="Send message" type="submit" size="icon" className="size-10 shrink-0 text-white" style={{ backgroundColor: accent }} disabled={send.isPending || !draft.trim()}>
+        <Button aria-label="Send message" type="submit" size="icon" className="size-10 shrink-0 text-white" style={accentFill(accent)} disabled={send.isPending || !draft.trim()}>
           <Send className="size-4" />
         </Button>
       </form>

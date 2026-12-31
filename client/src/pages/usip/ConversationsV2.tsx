@@ -14,6 +14,7 @@
  * VoiceCallsChannel from this file. The default export stays for a one-line
  * undo of the redirect.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { Link } from "wouter";
@@ -169,8 +170,8 @@ export default function ConversationsV2() {
           <div className="ml-2 inline-flex rounded-md border bg-card p-0.5">
             {(["email", "social", "calls"] as const).map((c) => (
               <button key={c} onClick={() => setChannel(c)}
-                className={cn("h-6 px-2.5 rounded text-xs font-medium capitalize flex items-center gap-1", channel === c ? "text-white" : "text-muted-foreground hover:text-foreground")}
-                style={channel === c ? { backgroundColor: accent } : undefined}>
+                className={cn("h-6 px-2.5 rounded text-xs font-medium capitalize flex items-center gap-1", channel === c ? "" : "text-muted-foreground hover:text-foreground")}
+                style={channel === c ? accentFill(accent) : undefined}>
                 {c === "email" ? <Mail className="size-3" /> : c === "social" ? <Share2 className="size-3" /> : <Phone className="size-3" />} {c}
               </button>
             ))}
@@ -264,7 +265,7 @@ export function ConversationsPanel({ channel, openReplyId }: { channel: "email" 
       </div>
     );
   };
-  const toggle = (on: boolean) => cn("h-7 rounded-md border px-2.5 text-xs font-medium", on ? "text-white" : "bg-card text-muted-foreground hover:text-foreground");
+  const toggle = (on: boolean) => cn("h-7 rounded-md border px-2.5 text-xs font-medium", on ? "" : "bg-card text-muted-foreground hover:text-foreground");
 
   return (
     <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-5">
@@ -308,10 +309,10 @@ export function ConversationsPanel({ channel, openReplyId }: { channel: "email" 
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <h2 className="text-sm font-semibold flex items-center gap-2"><Inbox className="size-4" style={{ color: accent }} /> {isEmail ? "Email replies" : "Social replies"}</h2>
           <div className="flex flex-wrap items-center gap-1.5">
-            <button type="button" aria-pressed={unreadOnly} className={toggle(unreadOnly)} style={unreadOnly ? { backgroundColor: accent, borderColor: accent } : undefined} onClick={() => setUnreadOnly((v) => !v)}>
+            <button type="button" aria-pressed={unreadOnly} className={toggle(unreadOnly)} style={unreadOnly ? accentFill(accent, true) : undefined} onClick={() => setUnreadOnly((v) => !v)}>
               <CircleDot className="size-3 inline mr-1" />Unread
             </button>
-            <button type="button" aria-pressed={mine} className={toggle(mine)} style={mine ? { backgroundColor: accent, borderColor: accent } : undefined} onClick={() => setMine((v) => !v)}
+            <button type="button" aria-pressed={mine} className={toggle(mine)} style={mine ? accentFill(accent, true) : undefined} onClick={() => setMine((v) => !v)}
               title={isEmail ? "Replies that came into your own mailbox" : "Messages to your own connected accounts"}>
               Mine
             </button>

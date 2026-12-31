@@ -7,6 +7,7 @@
  * `dataHealth.getMetrics` query (contact email/phone completeness + freshness);
  * the other tabs are connect/upsell landings (no backend yet).
  */
+import { accentFill } from "@/lib/accentFill";
 import { Suspense, useEffect, useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { useLocation, useSearch } from "wouter";
@@ -234,7 +235,7 @@ export default function DataEnrichment() {
                 nothing (audit 2026-10-20, P89). Both now go to the sweep. */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" className="h-7 gap-1.5" style={{ backgroundColor: accent }}><Zap className="size-3.5" /> Automate Enrichment <ChevronDown className="size-3 opacity-70" /></Button>
+                <Button size="sm" className="h-7 gap-1.5" style={accentFill(accent)}><Zap className="size-3.5" /> Automate Enrichment <ChevronDown className="size-3 opacity-70" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => setLocation("/are")}><Sparkles className="size-4 mr-2" /> Auto-enrich with the Revenue Engine</DropdownMenuItem>
@@ -254,7 +255,7 @@ export default function DataEnrichment() {
               className={cn("relative px-3 py-2 text-[13px] whitespace-nowrap transition-colors", tab === t ? "font-semibold" : "text-muted-foreground hover:text-foreground")}
               style={tab === t ? { color: accent } : undefined}
             >
-              <span className="inline-flex items-center gap-1.5">{t}{t === "Job change alerts" && pendingMoves > 0 && <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full text-white dark:text-primary-foreground tabular-nums" style={{ backgroundColor: accent }}>{pendingMoves}</span>}</span>
+              <span className="inline-flex items-center gap-1.5">{t}{t === "Job change alerts" && pendingMoves > 0 && <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full tabular-nums" style={accentFill(accent)}>{pendingMoves}</span>}</span>
               {tab === t && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full" style={{ backgroundColor: accent }} />}
             </button>
           ))}
@@ -329,7 +330,7 @@ export default function DataEnrichment() {
                       The same person in People twice, or in People and the CRM with no link between them.
                       Merging combines them and keeps every field.
                     </p>
-                    <Button size="sm" className="mt-3" style={{ backgroundColor: accent }} onClick={() => setLocation("/data-health")}>Review duplicates</Button>
+                    <Button size="sm" className="mt-3" style={accentFill(accent)} onClick={() => setLocation("/data-health")}>Review duplicates</Button>
                   </div>
                 </Card>
 
@@ -388,7 +389,7 @@ export default function DataEnrichment() {
                           size="sm"
                           variant={jcMode === o.v ? "default" : "outline"}
                           className="h-7"
-                          style={jcMode === o.v ? { backgroundColor: accent } : undefined}
+                          style={jcMode === o.v ? accentFill(accent) : undefined}
                           aria-pressed={jcMode === o.v}
                           disabled={setJc.isPending || jcSettings.isLoading || !canSetJc}
                           onClick={() => setJc.mutate({ mode: o.v } as any)}

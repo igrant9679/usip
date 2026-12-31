@@ -16,6 +16,7 @@
  * hours. What a sequence saved from either old screen loads and saves here
  * unchanged (server/conaSequenceEditor.test.ts).
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useLocation, Link } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
@@ -552,7 +553,7 @@ export default function SequenceEditor() {
                 </div>
                 <div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Status:</span> {statusBadge}</div>
                 <div className="flex justify-end">
-                  <Button size="sm" style={{ backgroundColor: accent }} disabled={updateMeta.isPending || !name.trim() || (dailyCap.trim() !== "" && !(Number(dailyCap) >= 1 && Number(dailyCap) <= 10000))} onClick={() => updateMeta.mutate({ id, patch: { name: name.trim(), description: description.trim() || null, dailyCap: dailyCap.trim() === "" ? null : Math.round(Number(dailyCap)) } })}>
+                  <Button size="sm" style={accentFill(accent)} disabled={updateMeta.isPending || !name.trim() || (dailyCap.trim() !== "" && !(Number(dailyCap) >= 1 && Number(dailyCap) <= 10000))} onClick={() => updateMeta.mutate({ id, patch: { name: name.trim(), description: description.trim() || null, dailyCap: dailyCap.trim() === "" ? null : Math.round(Number(dailyCap)) } })}>
                     {updateMeta.isPending ? "Saving…" : "Update settings"}
                   </Button>
                 </div>
@@ -755,7 +756,7 @@ function ContactsTab({
           <Users className="size-8 text-muted-foreground opacity-40 mx-auto mb-2" />
           <div className="text-sm font-medium">No contacts enrolled yet</div>
           <p className="text-xs text-muted-foreground mt-1">Pick contacts, leads or prospects to enrol, or select people on the People page.</p>
-          <Button size="sm" className="mt-3" style={{ backgroundColor: accent }} onClick={onAddContacts}>Add contacts</Button>
+          <Button size="sm" className="mt-3" style={accentFill(accent)} onClick={onAddContacts}>Add contacts</Button>
         </div>
       ) : (
         <ul className="rounded-xl border bg-card shadow-sm divide-y divide-border/60">
@@ -818,7 +819,7 @@ function AddStepButton({ accent, open, setOpen, onAdd }: { accent: string; open:
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" className="gap-1.5" style={{ backgroundColor: accent }}><Plus className="size-4" /> Add a step</Button>
+        <Button size="sm" className="gap-1.5" style={accentFill(accent)}><Plus className="size-4" /> Add a step</Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-60">
         {STEP_OPTIONS.map((o) => {
@@ -917,16 +918,16 @@ function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachT
      * asks first.
      */
     const ai = step.emailMode === "dynamic";
-    const modeBtn = (on: boolean) => cn("h-7 rounded-md px-2.5 text-xs font-medium border", on ? "text-white" : "bg-card text-muted-foreground hover:text-foreground");
+    const modeBtn = (on: boolean) => cn("h-7 rounded-md px-2.5 text-xs font-medium border", on ? "" : "bg-card text-muted-foreground hover:text-foreground");
     return (
       <>
         <div role="radiogroup" aria-label="Who writes this email" className="flex flex-wrap items-center gap-1.5">
-          <button type="button" role="radio" aria-checked={!ai} disabled={!!blocked} className={modeBtn(!ai)} style={!ai ? { backgroundColor: accent, borderColor: accent } : undefined}
+          <button type="button" role="radio" aria-checked={!ai} disabled={!!blocked} className={modeBtn(!ai)} style={!ai ? accentFill(accent, true) : undefined}
             onClick={() => { if (ai) onCommit({ emailMode: "typed" } as Partial<Step>); }}>
             Written here
           </button>
           {ai ? (
-            <button type="button" role="radio" aria-checked className={modeBtn(true)} style={{ backgroundColor: accent, borderColor: accent }}>
+            <button type="button" role="radio" aria-checked className={modeBtn(true)} style={accentFill(accent, true)}>
               <Sparkles className="size-3 inline mr-1" />AI writes it
             </button>
           ) : (

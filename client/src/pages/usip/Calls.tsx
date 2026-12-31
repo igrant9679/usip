@@ -8,6 +8,7 @@
  * tied to the existing `tasks.list` / `tasks.setStatus` endpoints. Calls are
  * scheduled/logged from a contact, lead or account record.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
@@ -294,8 +295,8 @@ export default function Calls() {
           onClick={() => setStatus.mutate({ id: c.id, status: c.status === "done" ? "open" : "done" })}
           title={c.status === "done" ? "Mark as open" : "Mark as done"}
           aria-label={c.status === "done" ? `Mark ${c.title} as open` : `Mark ${c.title} as done`}
-          className={cn("tap shrink-0 size-5 rounded-full border flex items-center justify-center transition-colors", c.status === "done" ? "text-white" : "hover:bg-muted")}
-          style={c.status === "done" ? { backgroundColor: accent, borderColor: accent } : undefined}
+          className={cn("tap shrink-0 size-5 rounded-full border flex items-center justify-center transition-colors", c.status === "done" ? "" : "hover:bg-muted")}
+          style={c.status === "done" ? accentFill(accent, true) : undefined}
         >
           {c.status === "done" && <Check className="size-3" />}
         </button>

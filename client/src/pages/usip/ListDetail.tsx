@@ -9,6 +9,7 @@
  * Backed by recordLists.get / members / addMembers / removeMember. People lists
  * hold prospects; Companies lists hold accounts.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useLocation, Link } from "wouter";
 import { AddToMenu } from "@/components/usip/AddToMenu";
@@ -298,7 +299,7 @@ export default function ListDetail() {
                 People, so neither said what it did (audit 2026-10-20, P55). Import
                 says where records go; adding is the one thing this button does. */}
             <Button variant="outline" size="sm" className="h-7 gap-1.5" title={importHint(!!isCompanies)} onClick={() => setLocation("/v2/data-enrichment?tab=import-contacts")}><Upload className="size-3.5" /> Import a CSV</Button>
-            <Button size="sm" className="h-7 gap-1.5" style={{ backgroundColor: accent }} onClick={() => { setPicked(new Set()); setAddOpen(true); }}>
+            <Button size="sm" className="h-7 gap-1.5" style={accentFill(accent)} onClick={() => { setPicked(new Set()); setAddOpen(true); }}>
               <Plus className="size-3.5" /> Add {isCompanies ? "companies" : "people"} to list
             </Button>
             {list && (
@@ -654,7 +655,7 @@ export function AddRecordsDialog({
             </span>
           )}
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button disabled={picked.size === 0 || adding} style={{ backgroundColor: accent }} onClick={() => onAdd([...picked])}>
+          <Button disabled={picked.size === 0 || adding} style={accentFill(accent)} onClick={() => onAdd([...picked])}>
             {adding ? <Loader2 className="size-4 animate-spin mr-1.5" /> : null} Add to list
           </Button>
         </DialogFooter>

@@ -7,6 +7,7 @@
  * (record_lists / record_list_members) — People lists hold prospects, Companies
  * lists hold accounts. Clicking a list opens its detail at /v2/lists/:id.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { QueryError, Shell, useAccentColor } from "@/components/usip/Shell";
@@ -285,7 +286,7 @@ export default function Lists() {
     <Shell title="Lists">
       <div data-tour-id="lists-panel" className="flex flex-col h-full min-h-0">
         <ListPageHeader icon={ListChecks} title="Lists" accent={accent}>
-          <Button size="sm" className="h-7 gap-1.5" style={{ backgroundColor: accent }} onClick={() => openCreate("People")}>
+          <Button size="sm" className="h-7 gap-1.5" style={accentFill(accent)} onClick={() => openCreate("People")}>
             <Plus className="size-3.5" /> Create a list
           </Button>
         </ListPageHeader>
@@ -396,7 +397,7 @@ export default function Lists() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button onClick={create} disabled={!newName.trim() || createMut.isPending} style={{ backgroundColor: accent }}>
+            <Button onClick={create} disabled={!newName.trim() || createMut.isPending} style={accentFill(accent)}>
               {createMut.isPending ? "Creating…" : "Create"}
             </Button>
           </DialogFooter>
@@ -418,7 +419,7 @@ export default function Lists() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRenaming(null)}>Cancel</Button>
-            <Button onClick={rename} disabled={!renameTo.trim() || renameMut.isPending} style={{ backgroundColor: accent }}>
+            <Button onClick={rename} disabled={!renameTo.trim() || renameMut.isPending} style={accentFill(accent)}>
               {renameMut.isPending ? "Saving…" : "Save"}
             </Button>
           </DialogFooter>

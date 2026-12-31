@@ -12,6 +12,7 @@
  * were placeholders all looked like features and did nothing; they went.
  * Each sequence's own Report tab has its numbers.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useMemo, useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { useLocation } from "wouter";
@@ -212,7 +213,7 @@ export default function SequencesV2() {
         {/* What is holding sends right now, if anything (audit 2026-10-20, U1). */}
         <SendingStatusBar surface="sequences" className="shrink-0" />
         <ListPageHeader icon={Send} title="Sequences" accent={accent}>
-          {can("manage_sequences") && <Button size="sm" className="h-7 gap-1.5" style={{ backgroundColor: accent }} data-tour-id="sequences-new-button" onClick={() => setChoiceOpen(true)}><Plus className="size-3.5" /> Create sequence</Button>}
+          {can("manage_sequences") && <Button size="sm" className="h-7 gap-1.5" style={accentFill(accent)} data-tour-id="sequences-new-button" onClick={() => setChoiceOpen(true)}><Plus className="size-3.5" /> Create sequence</Button>}
         </ListPageHeader>
 
         {/* Which is which: this page vs Revenue Engine campaigns vs a campaign's sequences (owner ask 2026-09-04). */}
@@ -266,7 +267,7 @@ export default function SequencesV2() {
                   body="Create a new sequence to start engaging."
                 >
                   <div className="mt-4 flex items-center justify-center gap-2">
-                    {can("manage_sequences") && <Button size="sm" style={{ backgroundColor: accent }} onClick={() => setChoiceOpen(true)}>Create a sequence</Button>}
+                    {can("manage_sequences") && <Button size="sm" style={accentFill(accent)} onClick={() => setChoiceOpen(true)}>Create a sequence</Button>}
                     {activeCount > 0 && <Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button>}
                   </div>
                 </ListEmpty>
@@ -368,7 +369,7 @@ export default function SequencesV2() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setCreateOpen(false); setChoiceOpen(true); }}>Back</Button>
-            <Button disabled={!newName.trim() || createMut.isPending} style={{ backgroundColor: accent }} onClick={() => createMut.mutate({ name: newName.trim(), description: newDesc.trim() || undefined, steps: [] })}>{createMut.isPending ? "Creating…" : "Create"}</Button>
+            <Button disabled={!newName.trim() || createMut.isPending} style={accentFill(accent)} onClick={() => createMut.mutate({ name: newName.trim(), description: newDesc.trim() || undefined, steps: [] })}>{createMut.isPending ? "Creating…" : "Create"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -389,7 +390,7 @@ export default function SequencesV2() {
                     <div className="text-[13px] font-semibold truncate" title={t.name}>{t.name}</div>
                     <p className="text-[11px] text-muted-foreground mt-1 flex-1 line-clamp-2">{t.description || "Shared team template"}</p>
                     <div className="text-[10px] text-muted-foreground mt-2">{t.steps?.length ?? 0} steps · shared</div>
-                    <Button size="sm" className="mt-2 h-7" style={{ backgroundColor: accent }} disabled={forkMut.isPending} onClick={() => forkMut.mutate({ templateId: t.id })}>Use template</Button>
+                    <Button size="sm" className="mt-2 h-7" style={accentFill(accent)} disabled={forkMut.isPending} onClick={() => forkMut.mutate({ templateId: t.id })}>Use template</Button>
                     {isAdmin && <button className="text-[10px] text-muted-foreground hover:text-foreground mt-1.5" onClick={() => unpublishMut.mutate({ id: t.id })}>Remove from templates</button>}
                   </div>
                 ))}
@@ -404,7 +405,7 @@ export default function SequencesV2() {
                 <div className="text-[13px] font-semibold">{t.name}</div>
                 <p className="text-[11px] text-muted-foreground mt-1 flex-1">{t.desc}</p>
                 <div className="text-[10px] text-muted-foreground mt-2">{t.steps.length} steps</div>
-                <Button size="sm" className="mt-2 h-7" style={{ backgroundColor: accent }} disabled={createMut.isPending} onClick={() => createWith(t.name, t.steps)}>Use template</Button>
+                <Button size="sm" className="mt-2 h-7" style={accentFill(accent)} disabled={createMut.isPending} onClick={() => createWith(t.name, t.steps)}>Use template</Button>
               </div>
             ))}
           </div>

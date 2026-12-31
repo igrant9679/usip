@@ -13,6 +13,7 @@
  * Renders nothing without a slug: the server only sends one when a published,
  * non-`off` agent is installed, so "no agent" is silent rather than broken.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useState } from "react";
 import { MessageSquare, X } from "lucide-react";
 
@@ -79,7 +80,7 @@ export default function ChatLauncher({ slug, color = "#14B89A", label = "Chat wi
         aria-label={label}
         aria-expanded={open}
         className="fixed bottom-5 right-5 size-14 rounded-full flex items-center justify-center text-white shadow-xl transition-transform hover:scale-105 z-[2147483000]"
-        style={{ backgroundColor: color }}
+        style={accentFill(color)}
       >
         {open ? <X className="size-5" /> : <MessageSquare className="size-6" />}
       </button>
