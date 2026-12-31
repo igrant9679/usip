@@ -13,7 +13,8 @@
  *  - Back and Forward ask first;
  *  - closing or reloading the tab brings up the browser's own question;
  *  - a tab or a list on the page that swaps the editor for another asks
- *    through `askBeforeLeaving`.
+ *    through `askBeforeLeaving`, and so does switching workspace;
+ *  - signing out asks, about text kept for later too (lib/keptDrafts).
  *
  * A move that stays on the same page (a filter or a tab written to the
  * address) and one that only tidies the address (`replace`) never ask.
@@ -21,6 +22,7 @@
 import { useEffect } from "react";
 import { navigate, useBrowserLocation } from "wouter/use-browser-location";
 import { confirmAction } from "@/components/usip/Common";
+import { anythingKept } from "@/lib/keptDrafts";
 
 export const UNSAVED_MESSAGE = "What you changed here isn't saved yet. Leave without saving it?";
 
@@ -47,6 +49,15 @@ export function askBeforeLeaving(go: () => void) {
   const message = unsavedMessage();
   if (!message) { go(); return; }
   confirmAction({ title: "Leave without saving?", description: message, confirmLabel: "Leave", cancelLabel: "Stay" }, go);
+}
+
+/** Signing out takes the unsaved edits, and whatever was started and is kept in this tab. */
+export function askBeforeSigningOut(go: () => void) {
+  const description = unsavedMessage() ? "What you changed here isn't saved yet. Signing out throws it away."
+    : anythingKept() ? "A note, message or email you started isn't finished. Signing out throws it away."
+    : null;
+  if (!description) { go(); return; }
+  confirmAction({ title: "Sign out anyway?", description, confirmLabel: "Sign out", cancelLabel: "Stay" }, () => { dropUnsaved(); go(); });
 }
 
 const guardedNavigate = (to: string | URL, options?: { replace?: boolean; state?: unknown }) => {

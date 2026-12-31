@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { askBeforeSigningOut } from "@/lib/leaveGuard";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { WorkspaceSwitchList } from "@/components/usip/WorkspaceSwitchList";
 import { PendingInvitations, usePendingInvitations } from "@/components/usip/PendingInvitations";
@@ -814,7 +815,7 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
         {/* Pinned bottom: Help Center and Settings, then the person's own menu */}
         <div className="border-t border-border px-2 py-2 space-y-0.5">
           {BOTTOM_LINKS.map((l) => renderNavLink(l))}
-          <ProfileMenu name={user?.name ?? "Anonymous"} role={current?.role ?? ""} onSignOut={() => logout()} />
+          <ProfileMenu name={user?.name ?? "Anonymous"} role={current?.role ?? ""} onSignOut={() => askBeforeSigningOut(() => void logout())} />
         </div>
       </aside>
 

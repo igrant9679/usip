@@ -22,6 +22,7 @@ import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { ConfirmButton, Section, StatusPill, confirmAction, fmtDate } from "@/components/usip/Common";
 import { trpc } from "@/lib/trpc";
 import { draftSent, useKeptDraft } from "@/lib/keptDrafts";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { ExternalLink, Send, Share2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -39,7 +40,9 @@ export default function Social() {
 
   // Post engagement — warm a prospect before inviting them.
   // Up to 3,000 characters, gone after a look at another page (2026-12-31).
-  const [postBody, setPostBody] = useKeptDraft("linkedin-post");
+  // Each workspace its own: a post begun in one was in the box, ready to publish, in the next.
+  const postKey = `linkedin-post:${useWorkspace().current?.id ?? ""}`;
+  const [postBody, setPostBody] = useKeptDraft(postKey);
   const [engageId, setEngageId] = useState("");
   const [engagePosts, setEngagePosts] = useState<any[]>([]);
   const [engaging, setEngaging] = useState(false);
@@ -47,7 +50,7 @@ export default function Social() {
   // Each post has its own, so posting one never clears what is being typed under another.
   const [commentText, setCommentText] = useKeptDraft(`linkedin-comment:${commentFor ?? ""}`);
   const createLinkedInPost = trpc.unipile.createPost.useMutation({
-    onSuccess: (_r, sent) => { draftSent("linkedin-post", sent.text); toast.success("Posted to LinkedIn"); },
+    onSuccess: (_r, sent) => { draftSent(postKey, sent.text); toast.success("Posted to LinkedIn"); },
     onError: (e) => toast.error(e.message.includes("PRECONDITION") ? "Connect a LinkedIn account first." : e.message),
   });
   const reactPost = trpc.unipile.reactToPost.useMutation({ onSuccess: () => toast.success("Liked"), onError: (e) => toast.error(e.message) });
