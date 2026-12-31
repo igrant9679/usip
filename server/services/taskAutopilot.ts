@@ -20,7 +20,7 @@
  */
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
-import { activeTaskStatuses } from "@shared/taskStatus";
+import { activeTaskStatuses, DISMISSED_SUGGESTION_DAYS } from "@shared/taskStatus";
 import { prospects, tasks, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { invokeLLM, contentText } from "../_core/llm";
@@ -32,7 +32,7 @@ export interface AutopilotResult {
   created: number;      // total tasks created
   drafts: number;       // created as draft (approval mode)
   live: number;         // created as open (auto mode)
-  skipped: number;      // candidates skipped (already had an active task)
+  skipped: number;      // candidates skipped (an active task, or a suggestion dismissed lately)
   considered: number;   // candidates evaluated by the LLM
 }
 
@@ -79,7 +79,9 @@ export async function generateTasksForWorkspace(
 
   if (candidates.length === 0) return { ...EMPTY };
 
-  // Which candidate prospects already have an active task? Skip those.
+  // Which candidate prospects already have an active task, or had a suggestion
+  // dismissed lately? Skip those: a dismissal is an answer.
+  const dismissedSince = new Date(Date.now() - DISMISSED_SUGGESTION_DAYS * 86400000);
   const ids = candidates.map((p) => p.id);
   const existing = await db
     .select({ relatedId: tasks.relatedId })
@@ -88,7 +90,10 @@ export async function generateTasksForWorkspace(
       eq(tasks.workspaceId, workspaceId),
       eq(tasks.relatedType, "prospect"),
       inArray(tasks.relatedId, ids),
-      inArray(tasks.status, activeTaskStatuses()),
+      or(
+        inArray(tasks.status, activeTaskStatuses()),
+        and(eq(tasks.source, "ai"), eq(tasks.status, "cancelled"), gte(tasks.updatedAt, dismissedSince)),
+      ),
     ));
   const busy = new Set(existing.map((t) => t.relatedId));
 

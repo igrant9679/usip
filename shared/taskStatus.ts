@@ -54,6 +54,14 @@ export const ACTIVE_TASK_STATUSES: readonly TaskStatus[] = [
   "snoozed",
 ];
 
+/**
+ * How long an autopilot leaves a person or a deal alone after somebody
+ * dismissed what it suggested (2026-12-31). Both only skipped the ones with a
+ * LIVE task, so a dismissed suggestion was made again on the next run, one AI
+ * call each time. A deal is looked at again sooner if something happens on it.
+ */
+export const DISMISSED_SUGGESTION_DAYS = 90;
+
 /** Statuses meaning the task is finished with, one way or the other. */
 export const CLOSED_TASK_STATUSES: readonly TaskStatus[] = ["done", "cancelled"];
 

@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "clear-old-task-drafts", at: "2026-12-31T14:00:00Z",
+    title: "Clear old AI-drafted tasks in one press",
+    body: "On Tasks, a button now dismisses every AI draft older than 30 days, with an Undo. Nothing is sent, and dismissed drafts are kept in the All view. When you dismiss a suggestion, the autopilot leaves that person alone for 90 days, or that deal until something new happens on it. It used to suggest them again on its next run.",
+    href: "/v2/tasks",
+  },
+  {
     id: "home-new-and-older", at: "2026-12-31T13:00:00Z",
     title: "Home counts what's new, not everything ever left waiting",
     body: "The number under Needs your attention, and the cards below it, are now what came in during the last 30 days. Anything that has waited longer is named on one line underneath, with a link to each list, so nothing is hidden. Paused campaigns are listed there too and no longer add to the number.",

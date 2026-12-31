@@ -53,6 +53,8 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
 import { RelatedRecordPicker, type RelatedRecord } from "@/components/usip/RelatedRecordPicker";
 import { bucketTasks, recentlyClosed, seesAllTasks, taskDueState } from "@shared/taskRules";
+import { ATTENTION_DAYS } from "@shared/attentionQueues";
+import { DISMISSED_SUGGESTION_DAYS } from "@shared/taskStatus";
 import { invalidateTaskReads } from "@/lib/entityCache";
 
 type Task = {
@@ -73,8 +75,11 @@ type Task = {
    *  always on the wire — this page simply never read it (2026-10-29). */
   ownerUserId?: number | null;
   completedAt?: string | Date | null;
+  createdAt?: string | Date | null;
   updatedAt?: string | Date | null;
 };
+
+const nDrafts = (n: number) => `${n} draft${n === 1 ? "" : "s"}`;
 
 const TYPE_ICON: Record<string, typeof Phone> = {
   call: Phone,
@@ -226,6 +231,19 @@ export default function TasksV2() {
   }, () => generate.mutate({ limit: 10 }));
   const approveDraft = trpc.tasks.approveDraft.useMutation({ onSuccess: invalidateAll, onError: (e) => toast.error(e.message) });
   const dismissDraft = trpc.tasks.dismissDraft.useMutation({ onSuccess: invalidateAll, onError: (e) => toast.error(e.message) });
+  // Dismissed drafts are kept, and the autopilot leaves those people alone for a while (2026-12-31).
+  const restoreDrafts = trpc.tasks.restoreDrafts.useMutation({
+    onSuccess: (r) => { invalidateAll(); toast.success(`${nDrafts(r.restored)} back for review`); },
+    onError: (e) => toast.error(e.message),
+  });
+  const dismissOld = trpc.tasks.dismissOldDrafts.useMutation({
+    onSuccess: (r) => {
+      invalidateAll();
+      if (r.ids.length) toast.success(`${nDrafts(r.ids.length)} dismissed`, { duration: 10_000, action: { label: "Undo", onClick: () => restoreDrafts.mutate({ ids: r.ids }) } });
+      else toast.info("Nothing to dismiss: no draft is that old any more");
+    },
+    onError: (e) => toast.error(e.message),
+  });
   const approveAll = trpc.tasks.approveAllDrafts.useMutation({
     onSuccess: (r) => { invalidateAll(); toast.success(`Approved ${r.approved} task${r.approved === 1 ? "" : "s"}`); },
     onError: (e) => toast.error(e.message),
@@ -288,6 +306,7 @@ export default function TasksV2() {
   const mode = autopilot.data?.mode ?? "off";
   const activeTasks = (active.data ?? []) as Task[];
   const draftTasks = (drafts.data ?? []) as Task[];
+  const oldDrafts = draftTasks.filter((t) => t.createdAt && Date.now() - new Date(t.createdAt).getTime() > ATTENTION_DAYS * 86_400_000).length;
   // Approval queues that used to be plain tasks (2026-09-09): chat follow-ups
   // and Social Autopilot invites. Each row sends through the autopilot's own
   // path when approved, so they render as approve-and-send cards, not to-dos.
@@ -504,7 +523,7 @@ export default function TasksV2() {
               ? "Approves the task only — it does NOT send a LinkedIn request. Real invites send from the LinkedIn invites queue above or the person's record."
               : undefined}
             onClick={() => approveDraft.mutate({ id: t.id })}><Check className="size-3.5" /> Approve</Button>
-          <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" title="Dismiss" onClick={() => dismissDraft.mutate({ id: t.id })}><X className="size-4" /></Button>
+          <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" aria-label="Dismiss" title={`Dismiss. The autopilot then leaves this ${t.relatedType === "opportunity" ? "deal" : "person"} alone for up to ${DISMISSED_SUGGESTION_DAYS} days.`} onClick={() => dismissDraft.mutate({ id: t.id })}><X className="size-4" /></Button>
         </div>
       </div>
     );
@@ -638,17 +657,30 @@ export default function TasksV2() {
           {/* AI drafts to review */}
           {draftTasks.length > 0 && (
             <section>
-              <div className="flex items-center justify-between mb-2">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold flex items-center gap-2"><Sparkles className="size-4" style={{ color: "#7c3aed" }} /> AI drafts to review ({draftTasks.length})</h2>
-                <Button size="sm" variant="outline" className="h-7 gap-1.5" disabled={approveAll.isPending}
-                  onClick={() => confirmAction({
-                    title: `Approve all ${draftTasks.length} AI draft task${draftTasks.length === 1 ? "" : "s"}?`,
-                    count: { n: draftTasks.length, one: "draft task" },
-                    description: "Every draft becomes an open task in your queue. Nothing is sent to anyone.",
-                    confirmLabel: "Approve all", destructive: false,
-                  }, () => approveAll.mutate())}>
-                  <CheckCheck className="size-3.5" /> Approve all ({draftTasks.length})
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {oldDrafts > 0 && (
+                    <Button size="sm" variant="outline" className="h-7 gap-1.5" disabled={dismissOld.isPending}
+                      onClick={() => confirmAction({
+                        title: `Dismiss ${nDrafts(oldDrafts)} older than ${ATTENTION_DAYS} days?`,
+                        count: { n: oldDrafts, one: "draft task" },
+                        description: `Nothing is sent. They are kept as dismissed in the All view, and the autopilot leaves these people and deals alone for up to ${DISMISSED_SUGGESTION_DAYS} days.`,
+                        confirmLabel: "Dismiss", destructive: false,
+                      }, () => dismissOld.mutate())}>
+                      <X className="size-3.5" /> Dismiss {oldDrafts} older than {ATTENTION_DAYS} days
+                    </Button>
+                  )}
+                  <Button size="sm" variant="outline" className="h-7 gap-1.5" disabled={approveAll.isPending}
+                    onClick={() => confirmAction({
+                      title: `Approve all ${draftTasks.length} AI draft task${draftTasks.length === 1 ? "" : "s"}?`,
+                      count: { n: draftTasks.length, one: "draft task" },
+                      description: "Every draft becomes an open task in your queue. Nothing is sent to anyone.",
+                      confirmLabel: "Approve all", destructive: false,
+                    }, () => approveAll.mutate())}>
+                    <CheckCheck className="size-3.5" /> Approve all ({draftTasks.length})
+                  </Button>
+                </div>
               </div>
               <div className="rounded-xl border bg-card overflow-hidden shadow-sm" style={{ borderColor: "#7c3aed40" }}>
                 {draftRows.shown.map((t) => <DraftRow key={t.id} t={t} />)}
