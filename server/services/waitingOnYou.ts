@@ -19,7 +19,7 @@ import { stageIndexFor } from "../_core/stageSemantics";
 import { isAutomatedAddress, openDealsForAccount, slotLabel, type ReplyDraft } from "./introductions";
 import { openSlotsForOwner } from "./meetingScheduler";
 import { replyText } from "./emailText";
-import { isMailing } from "./mailings";
+import { bareSubject, isAcceptance, isMailing } from "./mailings";
 import { notACopy } from "./replyScope";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -33,9 +33,9 @@ export type WaitingRow = {
   deal: { id: number; name: string; stage: string } | null; mine: boolean;
 };
 
-/** Which conversation an email belongs to: its subject without the "Re:" and "Fwd:" in front. */
+/** Which conversation an email belongs to: its subject without the "Re:", "Fwd:" and "[EXTERNAL]" in front. */
 export function conversationOf(subject: string | null | undefined): string {
-  return String(subject ?? "").replace(/^(?:\s*(?:re|fwd?|aw|wg|sv|tr|rv)(?:\[\d+\])?:)+/i, "").replace(/\s+/g, " ").trim().toLowerCase();
+  return bareSubject(subject).toLowerCase();
 }
 
 /** Emails from known people waiting on a reply, newest first. `userId` narrows to that person's mailbox. */
@@ -63,7 +63,7 @@ export async function waitingOnYou(db: Db, workspaceId: number, opts: { userId?:
   const done = new Set<string>();
   for (const r of rows) {
     const k = String(r.fromEmail ?? "").toLowerCase();
-    if (!k || isAutomatedAddress(k)) continue;
+    if (!k || isAutomatedAddress(k) || isAcceptance(r.subject)) continue;
     const talk = conversationOf(r.subject);
     if (r.handledAt) { if (talk) done.add(`${k}|${talk}`); continue; }
     if (talk && done.has(`${k}|${talk}`)) continue;

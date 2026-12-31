@@ -44,7 +44,9 @@ import { BOUNCE_REPLY_CLASS } from "./services/replyScope";
 import { replyText, storableBodies } from "./services/emailText";
 import { isDuplicateKeyError } from "./services/dbWriteError";
 import { isMailing, isNoReplyAddress } from "./services/mailings";
-import { notifyIfEnabled } from "./services/policyNotify";
+import { notifyOrThrow } from "./services/policyNotify";
+import { handledOrRetried } from "./services/handledOrRetried";
+import { markAreProspectReplied } from "./services/are/stepHold";
 import { businessDomainFromEmail, isConsumerDomain } from "./services/company/normalize";
 
 let pollerInterval: ReturnType<typeof setInterval> | null = null;
@@ -279,6 +281,17 @@ export function inboundEmailKey(d: { messageId?: string | null; unipileEmailId?:
 }
 
 /**
+ * When it arrived, from the date its sender wrote. That date can be nonsense:
+ * unreadable, or before a timestamp column begins, and the database then
+ * refused the whole email. One dated next year stood on top of every list
+ * until then. Nothing has arrived in the future.
+ */
+export function arrivedAt(written: Date | null | undefined, now = Date.now()): Date {
+  const t = written ? new Date(written).getTime() : NaN;
+  return new Date(Number.isFinite(t) && t > Date.UTC(1990, 0, 1) && t <= now ? t : now);
+}
+
+/**
  * Save it, once. The look-up at the top of processInboundReply can't tell two
  * announcements that arrive in the same instant: both find nothing, and both
  * were saved, with two notifications, two timeline entries and two counted
@@ -311,12 +324,91 @@ async function atKnownCompany(db: NonNullable<Awaited<ReturnType<typeof getDb>>>
   return !!row;
 }
 
+/**
+ * Pause the sequences of whoever wrote, unless a sequence says to go on.
+ *
+ * EVERY enrolment of the person who replied (audit 2026-10-20, O5). This
+ * paused only one kind — the contact's, else the lead's, else the
+ * prospect's — and ignored the enrolment of the draft they were actually
+ * replying to, so the same person enrolled as a lead and a prospect, or
+ * replying from a contact whose draft came from a prospect enrolment, kept
+ * receiving follow-ups. Now: the matched draft's enrolment, plus every
+ * contact, lead and prospect enrolment carrying this address. Paused
+ * enrolments also hold their drafts already written (draftSend).
+ *
+ * `pausedIds` is the caller's, so that a second try after half a failure still
+ * links the ones the first try paused.
+ */
+async function pauseSequencesOf(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  data: InboundReplyData,
+  enrollmentId: number | null | undefined,
+  emailReplyId: number,
+  pausedIds: number[],
+): Promise<void> {
+  const theirs = await enrollmentsOfSender(db, data.workspaceId, { email: data.fromEmail, enrollmentId });
+  if (theirs) {
+    const activeEnrollments = await db.select().from(enrollments).where(and(
+      eq(enrollments.workspaceId, data.workspaceId),
+      eq(enrollments.status, "active"),
+      theirs,
+    ));
+    if (activeEnrollments.length > 0) {
+      // Honor each sequence's "Pause enrollment on reply" toggle — it was a
+      // no-op here (every active enrollment got paused unconditionally).
+      // Default stays pause-on-reply; only sequences that explicitly set
+      // settings.replyDetection === false keep running.
+      const seqIds = [...new Set(activeEnrollments.map((e) => e.sequenceId))];
+      const seqRows = await db
+        .select({ id: sequences.id, settings: sequences.settings })
+        .from(sequences)
+        .where(and(eq(sequences.workspaceId, data.workspaceId), inArray(sequences.id, seqIds)));
+      const pauseBySeq = new Map(
+        seqRows.map((s) => [s.id, (s.settings as { replyDetection?: boolean } | null)?.replyDetection !== false]),
+      );
+      for (const enrollment of activeEnrollments) {
+        if (pauseBySeq.get(enrollment.sequenceId) === false) continue;
+        await db.update(enrollments).set({ status: "paused" })
+          .where(and(eq(enrollments.id, enrollment.id), eq(enrollments.status, "active")));
+        pausedIds.push(enrollment.id);
+      }
+    }
+  }
+  // Durable link from THIS reply to the enrollments it stopped (0181).
+  // When the classifier later decides the reply was an auto-responder it
+  // schedules exactly these rows to resume — never a row a rep paused by
+  // hand, and never one an older, genuine reply stopped. An id list also
+  // survives a contact merge (routers/dataHealth.ts rewrites contactId),
+  // which re-deriving the person from the reply would not.
+  if (pausedIds.length > 0 && emailReplyId) {
+    await db.update(emailReplies)
+      .set({ pausedEnrollmentIds: pausedIds } as never)
+      .where(eq(emailReplies.id, emailReplyId));
+  }
+}
+
+/**
+ * One of the things that follow from a saved email. If it fails, the ones after
+ * it still happen: the email is on file, so nothing reads it a second time.
+ */
+async function thenAlso(what: string, emailReplyId: number, run: () => Promise<unknown>): Promise<void> {
+  try { await run(); } catch (e) {
+    console.error(`[InboundReplyPoller] ${what} failed for reply ${emailReplyId}: ${(e as Error)?.message ?? e}`);
+  }
+}
+
 export async function processInboundReply(received: InboundReplyData) {
   const db = await getDb();
   if (!db) return;
   // Its words, even when it came as HTML only, and bodies the columns can hold
   // (services/emailText.ts): everything below reads and stores these.
-  const data: InboundReplyData = { ...received, ...storableBodies(received) };
+  // The key is made of the whole Message-ID; what is stored is what fits.
+  const emailKey = inboundEmailKey(received);
+  const data: InboundReplyData = {
+    ...received, ...storableBodies(received),
+    messageId: String(received.messageId ?? "").slice(0, 500), inReplyTo: String(received.inReplyTo ?? "").slice(0, 500),
+    receivedAt: arrivedAt(received.receivedAt),
+  };
 
   /**
    * Idempotency belongs to the OPERATION, not to one of its callers.
@@ -359,7 +451,7 @@ export async function processInboundReply(received: InboundReplyData) {
   let matchedProspectId: number | undefined;
   let matchedAccountId: number | undefined;
 
-  const sentMatch = await matchSentByMessageId(db, data.workspaceId, referencedMessageIds(data.inReplyTo, data.references));
+  const sentMatch = await matchSentByMessageId(db, data.workspaceId, referencedMessageIds(received.inReplyTo, received.references));
   matchedDraft = sentMatch.draft;
 
   /**
@@ -377,7 +469,7 @@ export async function processInboundReply(received: InboundReplyData) {
   if (notice) {
     const filed = await recordBounceNotice(db, { workspaceId: data.workspaceId, notice, match: sentMatch, receivedAt: data.receivedAt });
     await saveOnce(db, {
-      emailKey: inboundEmailKey(data),
+      emailKey,
       workspaceId: data.workspaceId,
       draftId: filed.draftId,
       sendingAccountId: data.sendingAccountId,
@@ -496,7 +588,7 @@ export async function processInboundReply(received: InboundReplyData) {
   // 3. Insert email_reply row (capture the id so the notification can
   //    deep-link "Open in Mailbox" straight to this conversation)
   const saved = await saveOnce(db, {
-    emailKey: inboundEmailKey(data),
+    emailKey,
     workspaceId: data.workspaceId,
     draftId: matchedDraft?.id ?? null,
     sendingAccountId: data.sendingAccountId,
@@ -523,6 +615,20 @@ export async function processInboundReply(received: InboundReplyData) {
   });
   if (!saved) return;
   const emailReplyId = saved.id;
+
+  // 3b. Before anything else, their follow-ups stop: in every sequence they are
+  //     in, and in the campaign. Each is tried again by itself. The email is on
+  //     file now, so whoever sends or polls it again finds it done, and one
+  //     failed write here used to leave the follow-ups going to someone who had
+  //     answered (2026-12-31).
+  const pausedIds: number[] = [];
+  await handledOrRetried(`[InboundReplyPoller] pausing sequences for reply ${emailReplyId}`,
+    () => pauseSequencesOf(db, data, matchedDraft?.enrollmentId, emailReplyId, pausedIds));
+  const answeredFrom = matchedQueueRow?.id;
+  if (answeredFrom) {
+    await handledOrRetried(`[InboundReplyPoller] stopping the campaign for reply ${emailReplyId}`,
+      async () => { await markAreProspectReplied(db, data.workspaceId, answeredFrom); });
+  }
   // The lead's score is re-read on the next hourly re-score (audit P12). The
   // scorer counts only genuine replies, so a private message changes nothing.
   noteLeadEngagement(data.workspaceId, matchedLeadId);
@@ -531,36 +637,42 @@ export async function processInboundReply(received: InboundReplyData) {
   //    can name someone who left — then the workspace's standing recipient
   //    gets it, because a reply nobody is told about is an unhandled reply
   //    (audit 2026-09-20; same rule as _core/activeMembers everywhere else).
-  const notifyUserId =
-    (await activeOwnerOrNull(data.workspaceId, data.userId)) ??
-    (await workspaceNotifyUserId(data.workspaceId));
-  // Said as what it is, and only when a person wrote it (2026-12-31): every
-  // newsletter used to ring as "Reply from …". Each kind has its own switch in
-  // Settings → Notifications. A reply to us always counts as one, whatever its
-  // address or footer.
-  const who = data.fromName || data.fromEmail;
-  const ring = matchedDraft || matchedQueueRow
-    ? { event: "emailReply", title: `Reply from ${who}` }
-    : isNoReplyAddress(data.fromEmail) || isMailing(data)
-      ? null
-      : matchedContactId || matchedLeadId || matchedProspectId || await atKnownCompany(db, data.workspaceId, data.fromEmail, matchedByCompanyOnly)
-        ? { event: "emailFromKnown", title: `Email from ${who}` }
-        : { event: "emailFromOthers", title: `Email from ${who}` };
-  if (notifyUserId && ring) {
-    await notifyIfEnabled({
-      workspaceId: data.workspaceId,
-      userId: notifyUserId,
-      ...ring,
-      kind: "email_reply",
-      body: data.subject || replyText(data).slice(0, 200),
-      // Point at the email_reply row itself so the Inbox "Open in Mailbox"
-      // link can deep-link straight to this conversation. (The contact/
-      // lead linkage lives on the emailReplies + activities rows; nothing
-      // consumed it off the notification.)
-      relatedType: emailReplyId ? "email_reply" : null,
-      relatedId: emailReplyId || null,
-    });
-  }
+  //    Tried again when it fails, for the same reason.
+  const isReply = !!matchedDraft || !!matchedQueueRow;
+  const fromAList = !isReply && (isNoReplyAddress(data.fromEmail) || isMailing(data));
+  let notifyUserId: number | null = null;
+  await handledOrRetried(`[InboundReplyPoller] telling someone about reply ${emailReplyId}`, async () => {
+    notifyUserId =
+      (await activeOwnerOrNull(data.workspaceId, data.userId)) ??
+      (await workspaceNotifyUserId(data.workspaceId));
+    // Said as what it is, and only when a person wrote it (2026-12-31): every
+    // newsletter used to ring as "Reply from …". Each kind has its own switch in
+    // Settings → Notifications. A reply to us always counts as one, whatever its
+    // address or footer.
+    const who = data.fromName || data.fromEmail;
+    const ring = isReply
+      ? { event: "emailReply", title: `Reply from ${who}` }
+      : fromAList
+        ? null
+        : matchedContactId || matchedLeadId || matchedProspectId || await atKnownCompany(db, data.workspaceId, data.fromEmail, matchedByCompanyOnly)
+          ? { event: "emailFromKnown", title: `Email from ${who}` }
+          : { event: "emailFromOthers", title: `Email from ${who}` };
+    if (notifyUserId && ring) {
+      await notifyOrThrow({
+        workspaceId: data.workspaceId,
+        userId: notifyUserId,
+        ...ring,
+        kind: "email_reply",
+        body: data.subject || replyText(data).slice(0, 200),
+        // Point at the email_reply row itself so the Inbox "Open in Mailbox"
+        // link can deep-link straight to this conversation. (The contact/
+        // lead linkage lives on the emailReplies + activities rows; nothing
+        // consumed it off the notification.)
+        relatedType: emailReplyId ? "email_reply" : null,
+        relatedId: emailReplyId || null,
+      });
+    }
+  });
 
   // 4b. Feed ARE's signal loop. Fire-and-forget: the engine's sentiment
   //     analysis makes an LLM call, and the poller must not block (or fail)
@@ -579,71 +691,16 @@ export async function processInboundReply(received: InboundReplyData) {
     ).catch((e) => {
       console.error(
         `[InboundReplyPoller] ARE processSignal failed for queue row ${matchedQueueRow?.id}:`,
-        e,
+        (e as Error)?.message ?? e,
       );
     });
-  }
-
-  // 5. Pause sequence enrollment if pauseOnReply is set.
-  //
-  // EVERY enrolment of the person who replied (audit 2026-10-20, O5). This
-  // paused only one kind — the contact's, else the lead's, else the
-  // prospect's — and ignored the enrolment of the draft they were actually
-  // replying to, so the same person enrolled as a lead and a prospect, or
-  // replying from a contact whose draft came from a prospect enrolment, kept
-  // receiving follow-ups. Now: the matched draft's enrolment, plus every
-  // contact, lead and prospect enrolment carrying this address. Paused
-  // enrolments also hold their drafts already written (draftSend).
-  const theirs = await enrollmentsOfSender(db, data.workspaceId, { email: data.fromEmail, enrollmentId: matchedDraft?.enrollmentId });
-  if (theirs) {
-    const activeEnrollments = await db.select().from(enrollments).where(and(
-      eq(enrollments.workspaceId, data.workspaceId),
-      eq(enrollments.status, "active"),
-      theirs,
-    ));
-    if (activeEnrollments.length > 0) {
-      // Honor each sequence's "Pause enrollment on reply" toggle — it was a
-      // no-op here (every active enrollment got paused unconditionally).
-      // Default stays pause-on-reply; only sequences that explicitly set
-      // settings.replyDetection === false keep running.
-      const seqIds = [...new Set(activeEnrollments.map((e) => e.sequenceId))];
-      const seqRows = await db
-        .select({ id: sequences.id, settings: sequences.settings })
-        .from(sequences)
-        .where(and(eq(sequences.workspaceId, data.workspaceId), inArray(sequences.id, seqIds)));
-      const pauseBySeq = new Map(
-        seqRows.map((s) => [s.id, (s.settings as { replyDetection?: boolean } | null)?.replyDetection !== false]),
-      );
-      const pausedIds: number[] = [];
-      for (const enrollment of activeEnrollments) {
-        if (pauseBySeq.get(enrollment.sequenceId) === false) continue;
-        await db.update(enrollments).set({ status: "paused" })
-          .where(and(eq(enrollments.id, enrollment.id), eq(enrollments.status, "active")));
-        pausedIds.push(enrollment.id);
-      }
-      // Durable link from THIS reply to the enrollments it stopped (0181).
-      // When the classifier later decides the reply was an auto-responder it
-      // schedules exactly these rows to resume — never a row a rep paused by
-      // hand, and never one an older, genuine reply stopped. An id list also
-      // survives a contact merge (routers/dataHealth.ts rewrites contactId),
-      // which re-deriving the person from the reply would not.
-      if (pausedIds.length > 0 && emailReplyId) {
-        await db.update(emailReplies)
-          .set({ pausedEnrollmentIds: pausedIds } as never)
-          .where(eq(emailReplies.id, emailReplyId));
-      }
-    }
   }
 
   // 6. Increment campaigns.totalReplied if the matched draft belongs to
   //    a campaign-driven sequence. Goes through bumpCampaignCounter which
   //    handles the sequenceId → campaign lookup + safe raw SQL increment.
   if (matchedDraft?.sequenceId) {
-    await bumpCampaignCounter(
-      data.workspaceId,
-      matchedDraft.sequenceId,
-      "totalReplied",
-    );
+    await thenAlso("counting it", emailReplyId, () => bumpCampaignCounter(data.workspaceId, matchedDraft.sequenceId, "totalReplied"));
   }
 
   /**
@@ -681,9 +738,9 @@ export async function processInboundReply(received: InboundReplyData) {
   //    feed the pipelineAlerts stale-deal scanner.
   // A reply to something we sent says so; any other email from someone known
   // is "Email received" (step 3, E1): it is logged, never counted as a reply.
-  const isReply = !!matchedDraft || !!matchedQueueRow;
   const activityLabel = `${isReply ? "Email reply received" : "Email received"}: ${data.subject || "(no subject)"}`.slice(0, 240);
-  if (matchedByCompanyOnly && matchedAccountId) {
+  const companyId = matchedAccountId;
+  if (matchedByCompanyOnly && companyId) await thenAlso("the company's timeline", emailReplyId, async () => {
     const accountRow = {
       workspaceId: data.workspaceId,
       type: "email" as const,
@@ -692,10 +749,12 @@ export async function processInboundReply(received: InboundReplyData) {
       actorUserId: data.userId,
       occurredAt: data.receivedAt,
     };
-    await db.insert(activities).values({ ...accountRow, relatedType: "account", relatedId: matchedAccountId });
+    await db.insert(activities).values({ ...accountRow, relatedType: "account", relatedId: companyId });
+    // A newsletter from them is not somebody touching the deal.
+    if (fromAList) return;
     const { opportunities } = await import("../drizzle/schema");
     const deals = await db.select({ id: opportunities.id, stage: opportunities.stage }).from(opportunities)
-      .where(and(eq(opportunities.workspaceId, data.workspaceId), eq(opportunities.accountId, matchedAccountId)));
+      .where(and(eq(opportunities.workspaceId, data.workspaceId), eq(opportunities.accountId, companyId)));
     const stagesForCompany = await stageIndexFor(db, data.workspaceId);
     for (const o of deals) {
       if (stagesForCompany.isClosed(o.stage)) continue;
@@ -703,7 +762,7 @@ export async function processInboundReply(received: InboundReplyData) {
       await db.update(opportunities).set({ lastActivityAt: data.receivedAt })
         .where(and(eq(opportunities.id, o.id), eq(opportunities.workspaceId, data.workspaceId)));
     }
-  }
+  });
 
   // 7b. An introduction (step 3, I2): the subject or body says so and another
   //     outside person is on it. Stored as "suggested" for a person to
@@ -730,7 +789,7 @@ export async function processInboundReply(received: InboundReplyData) {
   // 7c. A stage move (step 5, E4): an email from someone on an open deal that
   //     agrees to a meeting, asks for a proposal or accepts terms. Nothing is
   //     read while the Deals dial is Off; Approve suggests, Auto moves.
-  if (emailReplyId && (matchedContactId || matchedAccountId)) {
+  if (emailReplyId && !fromAList && (matchedContactId || matchedAccountId)) {
     try {
       await suggestStageFromEmail(db, data.workspaceId, emailReplyId);
     } catch (e) {
@@ -738,7 +797,7 @@ export async function processInboundReply(received: InboundReplyData) {
     }
   }
 
-  if (matchedContactId || matchedLeadId || matchedProspectId) {
+  if (matchedContactId || matchedLeadId || matchedProspectId) await thenAlso("the timeline", emailReplyId, async () => {
     const relatedType = matchedContactId ? "contact" : matchedLeadId ? "lead" : "prospect";
     const relatedId = (matchedContactId ?? matchedLeadId ?? matchedProspectId)!;
     const activityRow = {
@@ -751,7 +810,7 @@ export async function processInboundReply(received: InboundReplyData) {
     };
     await db.insert(activities).values({ ...activityRow, relatedType, relatedId });
 
-    if (matchedContactId) {
+    if (matchedContactId && !fromAList) {
       const { opportunityContactRoles, opportunities } = await import("../drizzle/schema");
       const roles = await db.select({ opportunityId: opportunityContactRoles.opportunityId })
         .from(opportunityContactRoles)
@@ -776,7 +835,7 @@ export async function processInboundReply(received: InboundReplyData) {
         }
       }
     }
-  }
+  });
 
   console.log(`[InboundPoller] Processed reply from ${data.fromEmail} (draft: ${matchedDraft?.id ?? "unmatched"})`);
 }

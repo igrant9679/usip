@@ -69,81 +69,86 @@ export interface PolicyNotice {
  */
 export async function notifyIfEnabled(notice: PolicyNotice): Promise<boolean> {
   try {
-    if (notice.alsoRequire === false) return false;
-
-    const db = await getDb();
-    if (!db) return false;
-
-    /**
-     * The recipient is re-resolved here rather than trusted from the caller.
-     * Every call site should already have done it, but this function inserts a
-     * row keyed on a user id, and a notification addressed to somebody who has
-     * left is exactly the class be56c02 closed. One place that cannot get it
-     * wrong beats five that must remember.
-     */
-    const userId = await activeOwnerOrNull(notice.workspaceId, notice.userId ?? null);
-    if (!userId) return false;
-
-    const [settings] = await db
-      .select({ policy: workspaceSettings.notifyPolicy })
-      .from(workspaceSettings)
-      .where(eq(workspaceSettings.workspaceId, notice.workspaceId))
-      .limit(1);
-
-    /**
-     * The member's own switches, which can only NARROW the workspace policy —
-     * ANDed under it, so muting is possible and un-muting is not. Absent
-     * defers to the policy, which is what makes the old stored vocabulary
-     * (`sequence_reply` and friends) harmless rather than an accidental mute.
-     *
-     * PER CHANNEL since 2026-08-12 (owner-approved): the page grew the second
-     * column, so "in-app but no email" — and its mirror — are now real
-     * states. A legacy boolean false still mutes both.
-     */
-    const [member] = await db
-      .select({ prefs: workspaceMembers.notifPrefs })
-      .from(workspaceMembers)
-      .where(and(
-        eq(workspaceMembers.workspaceId, notice.workspaceId),
-        eq(workspaceMembers.userId, userId),
-      ))
-      .limit(1);
-
-    const wantInApp = isInAppEnabled(settings?.policy, notice.event)
-      && memberWantsInApp(member?.prefs, notice.event);
-    const wantEmail = isEmailEnabled(settings?.policy, notice.event)
-      && memberWantsEmail(member?.prefs, notice.event);
-    if (!wantInApp && !wantEmail) return false;
-
-    if (wantInApp) {
-      await db.insert(notifications).values({
-        workspaceId: notice.workspaceId,
-        userId,
-        kind: notice.kind,
-        title: notice.title.slice(0, 240),
-        body: notice.body ?? null,
-        relatedType: notice.relatedType ?? null,
-        relatedId: notice.relatedId ?? null,
-      } as never);
-    }
-
-    /**
-     * The email column — still fire-and-forget so SMTP latency and failures
-     * never touch the caller. Historically it only ever sent after an in-app
-     * row existed; with per-channel prefs a member may choose email-only, so
-     * the ordering guarantee is now "in-app write, when wanted, happens
-     * first", not "always precedes".
-     */
-    if (wantEmail) {
-      void sendPolicyEmail(notice, userId).catch((e) =>
-        console.error(`[policyNotify] ${notice.event} email failed:`, (e as Error).message),
-      );
-    }
-    return true;
+    return await notifyOrThrow(notice);
   } catch (e) {
     console.error(`[policyNotify] ${notice.event} failed:`, (e as Error).message);
     return false;
   }
+}
+
+/** The same, for a caller that tries again when it fails (services/handledOrRetried.ts): nothing is written before it throws. */
+export async function notifyOrThrow(notice: PolicyNotice): Promise<boolean> {
+  if (notice.alsoRequire === false) return false;
+
+  const db = await getDb();
+  if (!db) return false;
+
+  /**
+   * The recipient is re-resolved here rather than trusted from the caller.
+   * Every call site should already have done it, but this function inserts a
+   * row keyed on a user id, and a notification addressed to somebody who has
+   * left is exactly the class be56c02 closed. One place that cannot get it
+   * wrong beats five that must remember.
+   */
+  const userId = await activeOwnerOrNull(notice.workspaceId, notice.userId ?? null);
+  if (!userId) return false;
+
+  const [settings] = await db
+    .select({ policy: workspaceSettings.notifyPolicy })
+    .from(workspaceSettings)
+    .where(eq(workspaceSettings.workspaceId, notice.workspaceId))
+    .limit(1);
+
+  /**
+   * The member's own switches, which can only NARROW the workspace policy —
+   * ANDed under it, so muting is possible and un-muting is not. Absent
+   * defers to the policy, which is what makes the old stored vocabulary
+   * (`sequence_reply` and friends) harmless rather than an accidental mute.
+   *
+   * PER CHANNEL since 2026-08-12 (owner-approved): the page grew the second
+   * column, so "in-app but no email" — and its mirror — are now real
+   * states. A legacy boolean false still mutes both.
+   */
+  const [member] = await db
+    .select({ prefs: workspaceMembers.notifPrefs })
+    .from(workspaceMembers)
+    .where(and(
+      eq(workspaceMembers.workspaceId, notice.workspaceId),
+      eq(workspaceMembers.userId, userId),
+    ))
+    .limit(1);
+
+  const wantInApp = isInAppEnabled(settings?.policy, notice.event)
+    && memberWantsInApp(member?.prefs, notice.event);
+  const wantEmail = isEmailEnabled(settings?.policy, notice.event)
+    && memberWantsEmail(member?.prefs, notice.event);
+  if (!wantInApp && !wantEmail) return false;
+
+  if (wantInApp) {
+    await db.insert(notifications).values({
+      workspaceId: notice.workspaceId,
+      userId,
+      kind: notice.kind,
+      title: notice.title.slice(0, 240),
+      body: notice.body ?? null,
+      relatedType: notice.relatedType ?? null,
+      relatedId: notice.relatedId ?? null,
+    } as never);
+  }
+
+  /**
+   * The email column — still fire-and-forget so SMTP latency and failures
+   * never touch the caller. Historically it only ever sent after an in-app
+   * row existed; with per-channel prefs a member may choose email-only, so
+   * the ordering guarantee is now "in-app write, when wanted, happens
+   * first", not "always precedes".
+   */
+  if (wantEmail) {
+    void sendPolicyEmail(notice, userId).catch((e) =>
+      console.error(`[policyNotify] ${notice.event} email failed:`, (e as Error).message),
+    );
+  }
+  return true;
 }
 
 /**

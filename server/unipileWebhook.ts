@@ -38,6 +38,8 @@ import { escapeHtml } from "@shared/escapeHtml";
 import { ensureMicrosoftBridge } from "./services/microsoftBridge";
 import { handleBounceNotice } from "./services/bounceNotice";
 import { handledOrRetried } from "./services/handledOrRetried";
+import { storableBodies } from "./services/emailText";
+import { isDuplicateKeyError } from "./services/dbWriteError";
 import { bumpCampaignCounter } from "./campaignCounters";
 import { recordDraftClick, recordDraftOpen } from "./emailTracking";
 
@@ -79,6 +81,12 @@ function unipileWebhookAuthorized(req: Request): boolean {
     return true;
   }
   return req.headers["unipile-auth"] === secret;
+}
+
+/** A date as the service sent it, or none when it can't be read: an unreadable one failed the whole email. */
+function readableDate(v: string | null | undefined): Date | null {
+  const d = v ? new Date(v) : null;
+  return d && Number.isFinite(d.getTime()) ? d : null;
 }
 
 export function registerUnipileWebhookRoutes(app: Express) {
@@ -445,7 +453,9 @@ export function registerUnipileWebhookRoutes(app: Express) {
         console.warn("[UnipileMsgWebhook] bad/missing Unipile-Auth header — dropped");
         return;
       }
-      try {
+      // Tried again as a whole until the message is on file; after that each
+      // part looks after itself, because a second try stops at the saved row.
+      const handle = async () => {
         const payload: any = req.body ?? {};
         const m: any = payload.message ?? payload;
         const accountId: string | undefined = payload.account_id ?? m.account_id;
@@ -465,7 +475,7 @@ export function registerUnipileWebhookRoutes(app: Express) {
         if (isSender === 1 || isSender === true) return;
 
         const db = await getDb();
-        if (!db) return;
+        if (!db) throw new Error("Database unavailable");
         const [acct] = await db
           .select({ id: unipileAccounts.id, workspaceId: unipileAccounts.workspaceId, userId: unipileAccounts.userId })
           .from(unipileAccounts)
@@ -493,66 +503,70 @@ export function registerUnipileWebhookRoutes(app: Express) {
           senderProviderId,
         });
 
+        // An archived workspace stops ACTING, not recording. The gate sits
+        // after the insert for that reason, and it was missing entirely here:
+        // only the autopilot CRON consulted the freeze, so a webhook could
+        // still classify and DM out of a frozen tenant (2026-09-20). Asked
+        // before the insert, so that a failed answer is asked for again.
+        const { archivedWorkspaceIds } = await import("./_core/workspaceArchive");
+        const archivedWs = await archivedWorkspaceIds();
+
         // Stored either way. Out of scope means "never acted on", never
         // "never recorded" — the rep still sees it under Not our outreach.
         const ins = await db.insert(unipileMessages).values({
           workspaceId: acct.workspaceId, unipileAccountId: accountId, provider,
           chatId: chatId || messageId, messageId, direction: "inbound",
-          senderName: senderName ?? null, senderProviderId: senderProviderId ?? null,
+          senderName: senderName ? String(senderName).slice(0, 200) : null, senderProviderId: senderProviderId ?? null,
           linkedContactId: sc.linkedContactId, linkedLeadId: sc.linkedLeadId,
           text: text || subject || null,
         } as never);
         const rowId = Number((ins as any)[0]?.insertId ?? 0) || null;
         console.log(`[UnipileMsgWebhook] inbound ${provider} msg stored (account ${accountId}, msg ${messageId}, outreach ${sc.tier ?? "none"})`);
 
-        // An archived workspace stops ACTING, not recording. The gate sits
-        // after the insert for that reason, and it was missing entirely here:
-        // only the autopilot CRON consulted the freeze, so a webhook could
-        // still classify and DM out of a frozen tenant (2026-09-20).
-        const { archivedWorkspaceIds } = await import("./_core/workspaceArchive");
-        const archivedWs = await archivedWorkspaceIds();
         if (archivedWs.has(acct.workspaceId)) return;
 
         // A reply to our outreach stops the person's sequences — before any
         // classifier, in every autopilot mode, Off included (audit 2026-10-20,
-        // O6). Best effort: a failure here must not lose the message above.
+        // O6). Tried again by itself when it fails (2026-12-31).
+        const chat = { workspaceId: acct.workspaceId, chatId: chatId || messageId, senderProviderId };
+        let queued: Array<{ id: number; campaignId: number }> | null = null;
         if (sc.tier) {
-          try {
+          await handledOrRetried(`[UnipileMsgWebhook] pausing the sequences of whoever sent ${messageId}`, async () => {
             const { pauseEnrollmentsForSocialReply, socialReplyProfileUrls } = await import("./sequenceEngine");
             await pauseEnrollmentsForSocialReply({
-              workspaceId: acct.workspaceId,
-              chatId: chatId || messageId,
-              senderProviderId,
+              ...chat,
               linkedContactId: sc.linkedContactId,
               linkedLeadId: sc.linkedLeadId,
             });
             // …and the Revenue Engine's: a campaign prospect who answers its
             // LinkedIn step is a reply like any other (A1). Nothing produced
             // a linkedin_reply signal, so these prospects kept being followed
-            // up. processSignal stops the sequence before its model runs.
-            const urls = await socialReplyProfileUrls({ workspaceId: acct.workspaceId, chatId: chatId || messageId, senderProviderId });
+            // up. Every one is stopped first, then the engine reads the message.
+            // The list is kept for a second try, which would no longer find them.
+            const urls = await socialReplyProfileUrls({ ...chat });
             if (urls.length > 0) {
               const { prospectQueue } = await import("../drizzle/schema");
               const { inArray } = await import("drizzle-orm");
-              const queued = await db.select({ id: prospectQueue.id, campaignId: prospectQueue.campaignId })
+              queued ??= await db.select({ id: prospectQueue.id, campaignId: prospectQueue.campaignId })
                 .from(prospectQueue)
                 .where(and(
                   eq(prospectQueue.workspaceId, acct.workspaceId),
                   inArray(prospectQueue.linkedinUrl, urls),
                   inArray(prospectQueue.sequenceStatus, ["enrolled", "paused", "approved"]),
                 ));
+              const { markAreProspectReplied } = await import("./services/are/stepHold");
+              for (const q of queued) await markAreProspectReplied(db, acct.workspaceId, q.id);
               const { processSignal } = await import("./routers/are/execution");
               for (const q of queued) {
                 void processSignal(acct.workspaceId, q.id, q.campaignId, "linkedin_reply", { text: text || subject || "" })
-                  .catch((e) => console.error(`[UnipileMsgWebhook] ARE processSignal failed for queue row ${q.id}:`, e));
+                  .catch((e) => console.error(`[UnipileMsgWebhook] ARE processSignal failed for queue row ${q.id}:`, (e as Error)?.message ?? e));
               }
             }
-          } catch (e) {
-            console.error("[UnipileMsgWebhook] pausing the replier's sequences failed:", e);
-          }
+          });
         }
 
-        if (rowId) {
+        // Once only: this part can write to them.
+        if (rowId) try {
           const [ws] = await db.select({ mode: workspaceSettings.conversationAutopilotMode })
             .from(workspaceSettings).where(eq(workspaceSettings.workspaceId, acct.workspaceId)).limit(1);
           if (sc.tier && ws?.mode && ws.mode !== "off") {
@@ -562,10 +576,11 @@ export function registerUnipileWebhookRoutes(app: Express) {
               await classifyAndHandleSocialMessage(acct.workspaceId, row, acct.userId ?? null, ws.mode as "approval" | "auto", sc.tier);
             }
           }
+        } catch (err) {
+          console.error("[UnipileMsgWebhook] reading the message failed:", (err as Error)?.message ?? err);
         }
-      } catch (err) {
-        console.error("[UnipileMsgWebhook] error:", err);
-      }
+      };
+      await handledOrRetried("[UnipileMsgWebhook] storing a message", handle);
     },
   );
 
@@ -645,60 +660,66 @@ export function registerUnipileWebhookRoutes(app: Express) {
           return;
         }
 
-        const emailDate = payload.date ? new Date(payload.date) : null;
-        const readDate = payload.read_date ? new Date(payload.read_date) : null;
+        const emailDate = readableDate(payload.date);
+        const readDate = readableDate(payload.read_date);
         const fromName = payload.from_attendee?.display_name ?? null;
         const fromEmail = payload.from_attendee?.identifier ?? null;
 
         // Upsert by email_id. We can't use INSERT ... ON DUPLICATE here via
         // Drizzle's typed builder cleanly, so check-then-update is fine — the
-        // unique constraint on emailId guards against races (the second
-        // insert would fail and we'd just log it).
-        const [existing] = await db
-          .select({ id: unipileEmailsCache.id })
-          .from(unipileEmailsCache)
-          .where(eq(unipileEmailsCache.emailId, email_id))
-          .limit(1);
+        // unique constraint on emailId guards against races.
+        //
+        // This copy only helps the Mailbox list. Whatever goes wrong with it,
+        // the reply below is still handled: a very long email didn't fit its
+        // columns, and a second event for the same email then stopped here on
+        // every try (2026-12-31). The reason is logged without the error
+        // itself, which holds the whole email.
+        const kept = storableBodies({ bodyText: payload.body_plain ?? "", bodyHtml: payload.body ?? "" });
+        try {
+          const [existing] = await db
+            .select({ id: unipileEmailsCache.id })
+            .from(unipileEmailsCache)
+            .where(eq(unipileEmailsCache.emailId, email_id))
+            .limit(1);
 
-        const baseFields = {
-          workspaceId: acct.workspaceId,
-          unipileAccountId: account_id,
-          providerMessageId: payload.message_id ?? null,
-          subject: payload.subject ?? null,
-          fromName,
-          fromEmail,
-          toJson: payload.to_attendees ?? null,
-          ccJson: payload.cc_attendees ?? null,
-          bccJson: payload.bcc_attendees ?? null,
-          replyToJson: payload.reply_to_attendees ?? null,
-          bodyHtml: payload.body ?? null,
-          bodyPlain: payload.body_plain ?? null,
-          attachmentsJson: payload.attachments ?? null,
-          foldersJson: payload.folders ?? null,
-          role: payload.role ?? null,
-          hasAttachments: Boolean(payload.has_attachments),
-          readDate,
-          inReplyToId: payload.in_reply_to?.id ?? null,
-          emailDate,
-          origin: payload.origin ?? null,
-          trackingId: payload.tracking_id ?? null,
-          lastEvent: event,
-          rawJson: payload,
-        };
+          const baseFields = {
+            workspaceId: acct.workspaceId,
+            unipileAccountId: account_id,
+            providerMessageId: payload.message_id ?? null,
+            subject: payload.subject ?? null,
+            fromName,
+            fromEmail,
+            toJson: payload.to_attendees ?? null,
+            ccJson: payload.cc_attendees ?? null,
+            bccJson: payload.bcc_attendees ?? null,
+            replyToJson: payload.reply_to_attendees ?? null,
+            bodyHtml: payload.body ? kept.bodyHtml : null,
+            bodyPlain: payload.body_plain ? kept.bodyText : null,
+            attachmentsJson: payload.attachments ?? null,
+            foldersJson: payload.folders ?? null,
+            role: payload.role ?? null,
+            hasAttachments: Boolean(payload.has_attachments),
+            readDate,
+            inReplyToId: payload.in_reply_to?.id ?? null,
+            emailDate,
+            origin: payload.origin ?? null,
+            trackingId: payload.tracking_id ?? null,
+            lastEvent: event,
+            rawJson: payload,
+          };
 
-        if (existing) {
-          // On mail_moved we mostly care about folders/role; on mail_received
-          // and mail_sent we still want body/subject etc. (in case the first
-          // event was incomplete and a later one fills it in).
-          await db
-            .update(unipileEmailsCache)
-            .set(baseFields)
-            .where(eq(unipileEmailsCache.id, existing.id));
-          console.log(
-            `[UnipileMailWebhook] ${event} updated cache id=${existing.id} email_id=${email_id}`,
-          );
-        } else {
-          try {
+          if (existing) {
+            // On mail_moved we mostly care about folders/role; on mail_received
+            // and mail_sent we still want body/subject etc. (in case the first
+            // event was incomplete and a later one fills it in).
+            await db
+              .update(unipileEmailsCache)
+              .set(baseFields)
+              .where(eq(unipileEmailsCache.id, existing.id));
+            console.log(
+              `[UnipileMailWebhook] ${event} updated cache id=${existing.id} email_id=${email_id}`,
+            );
+          } else {
             await db.insert(unipileEmailsCache).values({
               emailId: email_id,
               ...baseFields,
@@ -706,15 +727,10 @@ export function registerUnipileWebhookRoutes(app: Express) {
             console.log(
               `[UnipileMailWebhook] ${event} inserted cache email_id=${email_id} from=${fromEmail ?? "(none)"} subject="${(payload.subject ?? "").slice(0, 60)}"`,
             );
-          } catch (insertErr) {
-            // Likely a race on the unique key — second event for the same
-            // email_id arriving while we were inserting. Safe to ignore;
-            // the next event will update the row.
-            console.warn(
-              `[UnipileMailWebhook] Insert race for email_id=${email_id}:`,
-              insertErr,
-            );
           }
+        } catch (cacheErr) {
+          if (isDuplicateKeyError(cacheErr)) console.log(`[UnipileMailWebhook] email_id=${email_id} was cached by another event at the same time`);
+          else console.error(`[UnipileMailWebhook] could not cache email_id=${email_id}:`, (cacheErr as Error)?.message ?? cacheErr);
         }
 
         // New, sent or moved mail changes this mailbox's lists: drop what My
@@ -753,7 +769,7 @@ export function registerUnipileWebhookRoutes(app: Express) {
               return; // Handled — never also a reply.
             }
           } catch (bounceErr) {
-            console.error("[UnipileMailWebhook] could not file a delivery notice:", bounceErr);
+            console.error("[UnipileMailWebhook] could not file a delivery notice:", (bounceErr as Error)?.message ?? bounceErr);
           }
         }
 
