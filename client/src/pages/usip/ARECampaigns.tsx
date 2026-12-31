@@ -37,7 +37,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ARE_SOURCES, ARE_SOURCE_IDS, ARE_DEFAULT_SOURCES, DISCOVERY_OFF_NOTE, toggledSources } from "@shared/areSources";
+import { ARE_SOURCE_IDS, ARE_DEFAULT_SOURCES, DISCOVERY_OFF_NOTE, toggledSources } from "@shared/areSources";
+import { sourceChoices, useSourceNames } from "@/lib/sourceNames";
 import { isSendableChannel } from "@shared/areSequenceSteps";
 
 import { Link, useLocation } from "wouter";
@@ -80,10 +81,6 @@ const STATUS_COLOR: Record<string, string> = {
   paused: "#F59E0B",
   completed: "#60A5FA",
 };
-
-// Single source of truth — shared with the server and the engine so a ticked
-// box always corresponds to a source that actually runs. See shared/areSources.ts.
-const SOURCE_OPTIONS = ARE_SOURCES;
 
 // EMPLOYEE_BANDS: areCampaignsModel.ts, beside the persona mapping that reads them (A62).
 
@@ -232,6 +229,8 @@ export default function ARECampaigns() {
   // says so (audit 2026-10-20, A17).
   const defaultsMissing = !wsSettings;
   const defaultsFailed = !wsSettings && !!wsSettingsQ.error;
+  // What this person calls each prospect source ("Source N"); the boxes and the review use it.
+  const sourceNames = useSourceNames();
   const defaultSources = useMemo(() => {
     const saved = ((wsSettings as any)?.areScraperSources ?? null) as Record<string, boolean> | null;
     if (!saved) return [...ARE_DEFAULT_SOURCES];
@@ -790,7 +789,7 @@ export default function ARECampaigns() {
               <div>
                 <Label className="text-xs text-muted-foreground mb-2 block">Where to find prospects</Label>
                 <div className="grid grid-cols-2 gap-2">
-                  {SOURCE_OPTIONS.map((s) => (
+                  {sourceChoices(sourceNames).map((s) => (
                     <label key={s.id} className="flex items-center gap-2 cursor-pointer">
                       <Checkbox
                         checked={form.prospectSources.includes(s.id)}
@@ -922,7 +921,7 @@ export default function ARECampaigns() {
                   <div><dt>Places</dt><dd>{form.targetGeographies.join(", ") || <span className="text-muted-foreground italic">—</span>}</dd></div>
                   <div><dt>Company size</dt><dd>{form.employeeBand === "persona" ? `${form.personaEmployeeMin ?? "any"}–${form.personaEmployeeMax ?? "any"} (from the persona)` : EMPLOYEE_BANDS.find((b) => b.value === form.employeeBand)?.label}</dd></div>
                   <div><dt>Keywords</dt><dd>{form.keywords.join(", ") || <span className="text-muted-foreground italic">—</span>}</dd></div>
-                  <div><dt>Sources</dt><dd>{form.prospectSources.join(", ") || <span className="text-muted-foreground italic">none, so discovery is off</span>}</dd></div>
+                  <div><dt>Sources</dt><dd>{sourceChoices(sourceNames).filter((s) => form.prospectSources.includes(s.id)).map((s) => s.label).join(", ") || <span className="text-muted-foreground italic">none, so discovery is off</span>}</dd></div>
                   <div><dt>Target / Daily cap</dt><dd>{form.targetProspectCount} prospects · {form.dailySendCap}/day for this campaign, within the workspace's Revenue Engine cap</dd></div>
                   <div><dt>Auto-approve</dt><dd>{form.autonomyMode === "full" ? approveThresholdSummary(form.autoApproveThreshold) : "None: you approve every prospect"}</dd></div>
                 </dl>

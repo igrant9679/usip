@@ -15,23 +15,29 @@
  * Everything else is a warning the person reads and may go ahead past: a
  * missing Reoon key leaves found addresses unchecked, a second channel with
  * nothing behind it holds those steps, the UTC zone is asked about by the
- * first launch itself, and the pause holds every send until it is lifted.
+ * first launch itself, and the pause holds every send until it is lifted. A
+ * campaign that has been stopped a while also says who has not heard from it
+ * for over QUIET_DAYS days (2026-12-31).
  *
  * Read-only. Each read that fails reads as "not ready" for its own check
  * only, so one bad read never hides the others.
  */
-import { and, eq, ne, sql } from "drizzle-orm";
-import { prospectQueue, sendingAccounts, smtpConfigs, workspaceSettings } from "../../../drizzle/schema";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { areExecutionQueue, prospectQueue, sendingAccounts, smtpConfigs, workspaceSettings } from "../../../drizzle/schema";
 import type { getDb } from "../../db";
 import { campaignChannelOn } from "@shared/areSequenceSteps";
 import { campaignSources } from "@shared/areSources";
 import { pickLinkedInAccount } from "./linkedinStep";
 import { getReoonKey } from "../reoon";
 import { isOutboundPaused } from "../outboundPause";
+import { sourceListFor } from "../prospectPool";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
-export type PreflightKey = "sender" | "linkedin" | "reoon" | "sources" | "timezone" | "pause";
+export type PreflightKey = "sender" | "linkedin" | "reoon" | "sources" | "quiet" | "timezone" | "pause";
+
+/** A person whose last step went out longer ago than this is named before the campaign starts again. */
+export const QUIET_DAYS = 30;
 
 export interface PreflightCheck {
   key: PreflightKey;
@@ -51,7 +57,8 @@ export interface PreflightCampaign {
   prospectSources: unknown;
 }
 
-export async function campaignPreflight(db: Db, workspaceId: number, c: PreflightCampaign): Promise<{ checks: PreflightCheck[]; blockers: PreflightCheck[] }> {
+/** `viewer`: whether the person reading this sees the prospect sources' true names (prospectPool seesVendorNames). */
+export async function campaignPreflight(db: Db, workspaceId: number, c: PreflightCampaign, viewer: { seesNames: boolean } = { seesNames: false }): Promise<{ checks: PreflightCheck[]; blockers: PreflightCheck[] }> {
   const email = campaignChannelOn(c.channelsEnabled, "email");
   const linkedin = campaignChannelOn(c.channelsEnabled, "linkedin");
   const checks: PreflightCheck[] = [];
@@ -123,15 +130,32 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
       people = Number(r?.n ?? 0);
     } catch { people = 0; }
     const ok = sources.length > 0 || people > 0;
+    let listed: string[] = [];
+    try { listed = await sourceListFor(sources, viewer); } catch { listed = [`${sources.length} ${sources.length === 1 ? "source" : "sources"}`]; }
     checks.push({
       key: "sources", label: "Sources", ok,
       blocking: !ok,
       detail: sources.length > 0
-        ? `Discovery searches ${sources.join(", ")}${people > 0 ? `; ${people.toLocaleString("en-US")} ${people === 1 ? "person is" : "people are"} already in it` : ""}.`
+        ? `Discovery searches ${listed.join(", ")}${people > 0 ? `; ${people.toLocaleString("en-US")} ${people === 1 ? "person is" : "people are"} already in it` : ""}.`
         : people > 0
           ? `Discovery is off; the ${people.toLocaleString("en-US")} ${people === 1 ? "person" : "people"} already in it go through it.`
           : "Discovery is off and nobody is in this campaign, so there is no one to send to. Tick a source, or add people.",
     });
+  }
+
+  /* A campaign back from a long pause goes on where it stopped: each person's
+     next step is due the day it starts (respaceOverdueSteps), as if no time had
+     passed. Nothing said so, and by 2026-12-31 about 230 people in paused
+     campaigns had heard nothing for 41 to 48 days. Said, never blocking. */
+  {
+    const quiet = await quietPeople(db, workspaceId, c.id).catch(() => null);
+    if (quiet && quiet.people > 0) {
+      const one = quiet.people === 1;
+      checks.push({
+        key: "quiet", label: "Long silence", ok: false, blocking: false,
+        detail: `${quiet.people.toLocaleString("en-US")} ${one ? "person" : "people"} last heard from this campaign more than ${QUIET_DAYS} days ago${one ? ` (${quiet.longest} days)` : ` (up to ${quiet.longest} days)`} and still ${one ? "has" : "have"} steps waiting. They carry on from the next step, within the daily cap. To leave ${one ? "them" : "anyone"} out, pause or cancel ${one ? "their sequence" : "their sequences"} on the campaign's Sequences tab first.`,
+      });
+    }
   }
 
   /* The cap and the window count the workspace's own day (A31). */
@@ -164,6 +188,21 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
   }
 
   return { checks, blockers: checks.filter((x) => x.blocking) };
+}
+
+/** People with a step still to come whose last one went out over QUIET_DAYS ago, and the longest silence among them. */
+async function quietPeople(db: Db, workspaceId: number, campaignId: number, now: number = Date.now()): Promise<{ people: number; longest: number }> {
+  const rows = await db.select({ who: areExecutionQueue.prospectQueueId, status: areExecutionQueue.status, sentAt: areExecutionQueue.executedAt })
+    .from(areExecutionQueue)
+    .where(and(eq(areExecutionQueue.workspaceId, workspaceId), eq(areExecutionQueue.campaignId, campaignId), inArray(areExecutionQueue.status, ["scheduled", "sent"])));
+  const waiting = new Set(rows.filter((r) => r.status === "scheduled").map((r) => r.who));
+  const last = new Map<number, number>();
+  for (const r of rows) {
+    if (r.status !== "sent" || !r.sentAt || !waiting.has(r.who)) continue;
+    last.set(r.who, Math.max(last.get(r.who) ?? 0, new Date(r.sentAt).getTime()));
+  }
+  const silent = Array.from(last.values()).map((t) => Math.floor((now - t) / 86_400_000)).filter((d) => d > QUIET_DAYS);
+  return { people: silent.length, longest: Math.max(0, ...silent) };
 }
 
 /** The refusal activation gives, naming what is missing. */

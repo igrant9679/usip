@@ -18,6 +18,18 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "campaign-long-silence", at: "2027-01-01T00:30:00Z",
+    title: "Restarting an old campaign says who it left waiting",
+    body: "When you activate a campaign that has been paused for a while, Velocity now says how many people last heard from it more than 30 days ago and still have steps waiting. Their next step goes out once it runs. To leave someone out, pause or cancel their sequence first.",
+    href: "/are/campaigns",
+  },
+  {
+    id: "sources-told-apart", at: "2027-01-01T00:00:00Z",
+    title: "Prospect sources you can tell apart",
+    body: "Where you tick the sources for a campaign, each prospect database now has its own name, such as Source 1 or Source 2. All of them used to be called \"Prospect source\". The review before you create a campaign uses the same names.",
+    href: "/are/campaigns",
+  },
+  {
     id: "task-queue-in-reach", at: "2026-12-31T23:00:00Z",
     title: "Your task queue is back in reach",
     body: "On Tasks, five AI drafts now show first and the rest are one press away, so your own tasks no longer start below all of them. Also, a link from an email that has run out, or was cut short, now has a button for what to do next.",

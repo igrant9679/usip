@@ -30,6 +30,11 @@ let base = "";
 let server: ReturnType<ReturnType<typeof express>["listen"]>;
 beforeAll(async () => {
   const app = express();
+  // The image is answered first and the visit noted after, so the test waits for
+  // the handler itself: a fixed 40 ms was too short on a busy machine (2026-12-31).
+  const get = app.get.bind(app) as (path: string, ...fns: unknown[]) => unknown;
+  (app as { get: unknown }).get = (path: string, ...fns: Array<(...a: unknown[]) => unknown>) =>
+    get(path, ...fns.map((fn) => (...a: unknown[]) => { const p = Promise.resolve(fn(...a)); running.push(p); return p; }));
   registerEmailTrackingRoutes(app);
   server = app.listen(0);
   await new Promise((r) => server.once("listening", r));
@@ -37,11 +42,14 @@ beforeAll(async () => {
 });
 afterAll(() => { server?.close(); });
 
-/** One fetch, and long enough for what follows the answer to finish. */
+/** Handlers still at work after their answer went out. */
+const running: Array<Promise<unknown>> = [];
+/** One fetch, and everything that follows its answer. */
 const hit = async (kind: "open" | "click", userAgent = PERSON, method = "GET") => {
   const res = await fetch(`${base}/api/track/proposal-${kind}/tok-1`, { method, redirect: "manual", headers: { "user-agent": userAgent } });
   await res.arrayBuffer();
-  await new Promise((r) => setTimeout(r, 40));
+  expect(running.length).toBeGreaterThan(0);
+  await Promise.all(running.splice(0));
   return res;
 };
 

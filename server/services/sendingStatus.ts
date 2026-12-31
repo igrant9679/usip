@@ -23,6 +23,7 @@ import { checkLinkedInAction } from "./linkedin/activityGate";
 import { getWorkspaceSentToday } from "../sendLimits";
 import { apolloPulledToday, getApolloDailyCap } from "./apollo";
 import { linkedKey } from "./keyShares";
+import { sourceListFor } from "./prospectPool";
 import { isWithinSendWindow, nextSendWindowOpening } from "@shared/sendWindow";
 import type { BlockReason } from "@shared/linkedinLimits";
 
@@ -61,7 +62,8 @@ const LINKEDIN_LABEL: Record<BlockReason, string> = {
   daily_action_cap: "LinkedIn daily limit reached",
 };
 
-export async function sendingStatus(workspaceId: number, now: Date = new Date()): Promise<{ blocks: SendBlock[]; checkedAt: string; timezone: string }> {
+/** `viewer`: whether the person reading this sees the prospect sources' true names (prospectPool seesVendorNames). */
+export async function sendingStatus(workspaceId: number, now: Date = new Date(), viewer: { seesNames: boolean } = { seesNames: false }): Promise<{ blocks: SendBlock[]; checkedAt: string; timezone: string }> {
   const nowMs = now.getTime();
   const blocks: SendBlock[] = [];
   const sw = await getWorkspaceSendWindow(workspaceId, nowMs);
@@ -143,9 +145,10 @@ export async function sendingStatus(workspaceId: number, now: Date = new Date())
     if (Number(configured?.n ?? 0) > 0 || (await linkedKey(workspaceId, "apollo"))) {
       const [cap, used] = await Promise.all([getApolloDailyCap(workspaceId), apolloPulledToday(workspaceId, now)]);
       if (used >= cap) {
+        const [name] = await sourceListFor(["apollo"], viewer);
         blocks.push({
-          key: "apollo_cap", label: "Apollo cap reached", tone: "wait", surfaces: ["are"],
-          detail: `Apollo's daily record cap is used (${used}/${cap}); People → Net new and campaign discovery take no more Apollo records until midnight UTC.`,
+          key: "apollo_cap", label: `${name} cap reached`, tone: "wait", surfaces: ["are"],
+          detail: `${name}'s daily record cap is used (${used}/${cap}); People → Net new and campaign discovery take no more ${name} records until midnight UTC.`,
           href: "/are/settings",
         });
       }
@@ -167,7 +170,7 @@ export async function sendingStatus(workspaceId: number, now: Date = new Date())
       if ((credits.get(`${r.sourceSlug}|${r.bucket}`) ?? 0) > 0) continue;
       if (seen.has(r.sourceSlug)) continue;
       seen.add(r.sourceSlug);
-      const name = SOURCE_NAMES[r.sourceSlug] ?? r.sourceSlug;
+      const name = SERVICE_NAMES[r.sourceSlug] ?? (await sourceListFor([r.sourceSlug], viewer))[0];
       blocks.push({
         key: `source_cap:${r.sourceSlug}`, label: `${name} cap reached`, tone: "wait", surfaces: ["are"],
         detail: `${name}'s ${r.granularity} allowance is used (${r.unitsConsumed + r.unitsReserved}/${r.unitsLimit}); it resets ${opensAt(new Date(r.resetsAt).getTime(), sw.timezone, nowMs)}.`,
@@ -181,10 +184,6 @@ export async function sendingStatus(workspaceId: number, now: Date = new Date())
   return { blocks, checkedAt: now.toISOString(), timezone: sw.timezone };
 }
 
-/** Display names for the ledger's sources (the registry's, without loading every adapter). */
-const SOURCE_NAMES: Record<string, string> = {
-  apollo: "Apollo", warmysender: "WarmySender", leadocean: "LeadOcean", quickenrich: "QuickEnrich",
-  aleads: "A-Leads", clugtm: "CluGTM",
-  reoon: "Reoon", hunter: "Hunter", lemlist: "lemlist",
-};
+/** The ledger's services that are not prospect sources: members may read these names (services/prospectPool names the rest). */
+const SERVICE_NAMES: Record<string, string> = { reoon: "Reoon", hunter: "Hunter", lemlist: "lemlist" };
 

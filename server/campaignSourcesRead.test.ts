@@ -24,6 +24,9 @@ const h = vi.hoisted(() => {
 });
 vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: async () => h.db, checkPermission: async () => {} }));
 
+// The card asks what this person calls each source; sourceNamesInWords.test.ts reads the names.
+vi.mock("@/lib/trpc", () => ({ trpc: { prospectSources: { names: { useQuery: () => ({ data: undefined }) } } } }));
+
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { runDiscovery, __resetEngineLogRepeatsForTests } from "./areEngine";
