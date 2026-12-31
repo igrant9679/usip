@@ -1304,6 +1304,8 @@ export const emailLog = mysqlTable(
      */
     byAcctSent: index("ix_elog_acct_sent").on(t.sendingAccountId, t.sentAt, t.status, t.workspaceId),
     byRfcMessageId: index("ix_elog_rfc").on(t.workspaceId, t.rfcMessageId),
+    // The email a reply answers, by the id it quotes; so in the two tables below that have one (migration 0483).
+    byMessageId: index("ix_elog_msgid").on(t.workspaceId, t.messageId),
   }),
 );
 export type EmailLog = typeof emailLog.$inferSelect;
@@ -4316,6 +4318,7 @@ export const unipileEmailsCache = mysqlTable(
     byThread: index("ix_uec_thread").on(t.threadId),
     // When a mailbox last sent something, asked every few minutes (migration 0480).
     byAccountRole: index("ix_uec_account_role_date").on(t.workspaceId, t.unipileAccountId, t.role, t.emailDate),
+    byMessageId: index("ix_uec_msgid").on(t.workspaceId, t.providerMessageId),
   }),
 );
 export type UnipileEmailCache = typeof unipileEmailsCache.$inferSelect;
@@ -5116,6 +5119,7 @@ export const areExecutionQueue = mysqlTable(
     // Every tracking-pixel hit looks a row up by this token — unindexed it would
     // be a full scan of the execution queue on each open.
     byToken: index("ix_aeq_token").on(t.trackingToken),
+    byExternalId: index("ix_aeq_external").on(t.workspaceId, t.externalId),
   }),
 );
 export type AreExecutionQueue = typeof areExecutionQueue.$inferSelect;
