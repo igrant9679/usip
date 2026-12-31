@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { trpc } from "@/lib/trpc";
-import { dropLetter, useKeptLetter } from "@/lib/keptDrafts";
+import { dropLetter, logKey, useKeptFields, useKeptLetter } from "@/lib/keptDrafts";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { ConfirmButton, confirmAction, fmtDate, StatusPill } from "./Common";
 import { Brain, ChevronDown, CheckCircle2, Clock, Loader2, Paperclip, Phone, Calendar, MessageSquare, RefreshCw, Sparkles, Trash2, Users, XCircle, ShieldCheck, Send, Wand2, Sparkle, Linkedin, UserPlus } from "lucide-react";
@@ -630,8 +630,11 @@ function RecordDrawerForRecord({
     if (relatedType === "opportunity") invalidateDealReads(utils);
   };
 
-  const logCall = trpc.activities.logCall.useMutation({ onSuccess: () => { refresh(); toast.success("Call logged"); setTab("timeline"); }, onError: (e) => toast.error(e.message) });
-  const logMeeting = trpc.activities.logMeeting.useMutation({ onSuccess: () => { refresh(); toast.success("Meeting logged"); setTab("timeline"); }, onError: (e) => toast.error(e.message) });
+  // Typed while talking, and a look at the timeline took it all away (2026-12-31).
+  const callForm = useKeptFields(logKey("call", relatedType, relatedId));
+  const meetingForm = useKeptFields(logKey("meeting", relatedType, relatedId));
+  const logCall = trpc.activities.logCall.useMutation({ onSuccess: () => { callForm.drop(); refresh(); toast.success("Call logged"); setTab("timeline"); }, onError: (e) => toast.error(e.message) });
+  const logMeeting = trpc.activities.logMeeting.useMutation({ onSuccess: () => { meetingForm.drop(); refresh(); toast.success("Meeting logged"); setTab("timeline"); }, onError: (e) => toast.error(e.message) });
   const delActivity = trpc.activities.delete.useMutation({
     onSuccess: () => { refresh(); toast.success("Activity deleted"); },
     onError: (e) => toast.error(e.message),
@@ -703,8 +706,8 @@ function RecordDrawerForRecord({
           {[
             ...(HAS_OVERVIEW.includes(relatedType) ? [{ k: "overview", label: "Overview" }] : []),
             { k: "timeline", label: "Timeline" },
-            { k: "call", label: "Log call" },
-            { k: "meeting", label: "Log meeting" },
+            { k: "call", label: callForm.filled ? "Log call (draft)" : "Log call" },
+            { k: "meeting", label: meetingForm.filled ? "Log meeting (draft)" : "Log meeting" },
             { k: "note", label: "Notes" },
             { k: "files", label: `Files (${files.data?.length ?? 0})` },
             ...(relatedType === "lead" ? [{ k: "score", label: "Score" }] : []),
@@ -762,7 +765,7 @@ function RecordDrawerForRecord({
           )}
 
           {tab === "call" && (
-            <form onSubmit={(e) => {
+            <form data-kept onSubmit={(e) => {
               e.preventDefault();
               if (!relatedId) return;
               const fd = new FormData(e.currentTarget);
@@ -776,30 +779,30 @@ function RecordDrawerForRecord({
             }} className="space-y-3">
               <div>
                 <div className="text-xs font-semibold mb-1">Disposition</div>
-                <select aria-label="Disposition" name="disposition" className="w-full border rounded-md px-3 py-2 text-sm h-10" defaultValue="connected">
+                <select aria-label="Disposition" {...callForm.field("disposition", "connected")} className="w-full border rounded-md px-3 py-2 text-sm h-10">
                   {DISPOSITIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <div className="text-xs font-semibold mb-1">Duration (seconds)</div>
-                  <input aria-label="Duration (seconds)" name="durationSec" type="number" min={0} defaultValue={120} className="w-full border rounded-md px-3 py-2 text-sm h-10" />
+                  <input aria-label="Duration (seconds)" {...callForm.field("durationSec", "120")} type="number" min={0} className="w-full border rounded-md px-3 py-2 text-sm h-10" />
                 </div>
                 <div>
                   <div className="text-xs font-semibold mb-1">Outcome (one line)</div>
-                  <input aria-label="Outcome" name="outcome" placeholder="Booked next meeting" className="w-full border rounded-md px-3 py-2 text-sm h-10" />
+                  <input aria-label="Outcome" {...callForm.field("outcome")} placeholder="Booked next meeting" className="w-full border rounded-md px-3 py-2 text-sm h-10" />
                 </div>
               </div>
               <div>
                 <div className="text-xs font-semibold mb-1">Notes</div>
-                <textarea aria-label="Notes" name="notes" rows={5} className="w-full border rounded-md px-3 py-2 text-sm" />
+                <textarea aria-label="Notes" {...callForm.field("notes")} rows={5} className="w-full border rounded-md px-3 py-2 text-sm" />
               </div>
               <Button type="submit" disabled={logCall.isPending}>{logCall.isPending ? "Saving…" : "Log call"}</Button>
             </form>
           )}
 
           {tab === "meeting" && (
-            <form onSubmit={(e) => {
+            <form data-kept onSubmit={(e) => {
               e.preventDefault();
               if (!relatedId) return;
               const fd = new FormData(e.currentTarget);
@@ -812,19 +815,19 @@ function RecordDrawerForRecord({
             }} className="space-y-3">
               <div>
                 <div className="text-xs font-semibold mb-1">Subject</div>
-                <input aria-label="Subject" name="subject" required defaultValue="Discovery" className="w-full border rounded-md px-3 py-2 text-sm h-10" />
+                <input aria-label="Subject" {...meetingForm.field("subject", "Discovery")} required className="w-full border rounded-md px-3 py-2 text-sm h-10" />
               </div>
               <div>
                 <div className="text-xs font-semibold mb-1">Attendees (comma separated)</div>
-                <input aria-label="Attendees (comma separated)" name="attendees" placeholder="Alice, Bob, …" className="w-full border rounded-md px-3 py-2 text-sm h-10" />
+                <input aria-label="Attendees (comma separated)" {...meetingForm.field("attendees")} placeholder="Alice, Bob, …" className="w-full border rounded-md px-3 py-2 text-sm h-10" />
               </div>
               <div>
                 <div className="text-xs font-semibold mb-1">Agenda</div>
-                <textarea aria-label="Agenda" name="agenda" rows={3} className="w-full border rounded-md px-3 py-2 text-sm" />
+                <textarea aria-label="Agenda" {...meetingForm.field("agenda")} rows={3} className="w-full border rounded-md px-3 py-2 text-sm" />
               </div>
               <div>
                 <div className="text-xs font-semibold mb-1">Meeting notes</div>
-                <textarea aria-label="Meeting notes" name="notes" rows={6} className="w-full border rounded-md px-3 py-2 text-sm" />
+                <textarea aria-label="Meeting notes" {...meetingForm.field("notes")} rows={6} className="w-full border rounded-md px-3 py-2 text-sm" />
               </div>
               <Button type="submit" disabled={logMeeting.isPending}>{logMeeting.isPending ? "Saving…" : "Log meeting"}</Button>
             </form>
@@ -1047,9 +1050,9 @@ function LeadEmailTab({
       )}
       <div className="space-y-1.5">
         <label className="text-xs font-medium text-muted-foreground">Subject</label>
-        <Input aria-label="Subject" placeholder="Email subject…" value={subject} onChange={(e) => onSubjectChange(e.target.value)} />
+        <Input data-kept aria-label="Subject" placeholder="Email subject…" value={subject} onChange={(e) => onSubjectChange(e.target.value)} />
       </div>
-      <div className="space-y-1.5">
+      <div data-kept className="space-y-1.5">
         <label className="text-xs font-medium text-muted-foreground">Body</label>
         <RichTextEditor placeholder="Email body…" value={body} onChange={onBodyChange} minHeight="200px" compact aiContext={{ subject, leadId }} />
       </div>
@@ -1147,9 +1150,9 @@ function ContactEmailTab({
       )}
       <div className="space-y-1.5">
         <label className="text-xs font-medium text-muted-foreground">Subject</label>
-        <Input aria-label="Subject" placeholder="Email subject…" value={subject} onChange={(e) => onSubjectChange(e.target.value)} />
+        <Input data-kept aria-label="Subject" placeholder="Email subject…" value={subject} onChange={(e) => onSubjectChange(e.target.value)} />
       </div>
-      <div className="space-y-1.5">
+      <div data-kept className="space-y-1.5">
         <label className="text-xs font-medium text-muted-foreground">Body</label>
         <RichTextEditor placeholder="Email body…" value={body} onChange={onBodyChange} minHeight="200px" compact aiContext={{ subject, contactId }} />
       </div>

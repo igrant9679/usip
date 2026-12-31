@@ -20,6 +20,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "call-notes-wait", at: "2026-12-31T11:00:00Z",
+    title: "Call notes wait while you look something up",
+    body: "Notes typed under Log call or Log meeting were gone after a look at the timeline, or once the panel was closed. They now stay with that person, company or deal until you log them, and the tab says (draft). You can start them in the side panel and finish them on the full page.",
+  },
+  {
     id: "drafts-survive-an-update", at: "2026-12-31T10:45:00Z",
     title: "Your drafts survive an update",
     body: "When Velocity was updated while you worked, the next page could reload and take an unfinished reply, note or email with it. Now they come along, also when you press Reload yourself, and an email box that was open waits under Continue email. Signing out or closing the tab still clears them.",

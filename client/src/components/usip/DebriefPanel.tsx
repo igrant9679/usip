@@ -187,7 +187,7 @@ export function DebriefPanel({ opportunityId, meetingId, onSaved }: { opportunit
 
   return (
     <div className="space-y-2" data-debrief="">
-      <Textarea aria-label={meetingId ? "Transcript or notes" : "What happened on the call"} rows={6} value={text} onChange={(e) => setText(e.target.value)}
+      <Textarea data-kept aria-label={meetingId ? "Transcript or notes" : "What happened on the call"} rows={6} value={text} onChange={(e) => setText(e.target.value)}
         placeholder={meetingId ? "Paste the transcript or your notes, or upload a transcript file." : "Say or type what happened: who said what, what was agreed, what happens next."} className="text-sm" />
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" disabled={extract.isPending || text.trim().length < 20} onClick={() => extract.mutate({ text, ...ref })}>

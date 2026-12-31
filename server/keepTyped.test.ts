@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { NOTICE_MS, answerPress, isTypedField, pressedOn, somethingTyped } from "../client/src/components/ui/keepTyped";
+import { NOTICE_MS, answerPress, closingWords, isTypedField, pressedOn, somethingTyped } from "../client/src/components/ui/keepTyped";
 
 const read = (rel: string) => readFileSync(join(__dirname, "..", rel), "utf8").replace(/\r\n/g, "\n");
 const field = (tagName: string, attrs: Record<string, string> = {}, isContentEditable = false) =>
@@ -94,5 +94,29 @@ describe("every dialog and side panel uses it", () => {
     const args = src.slice(src.lastIndexOf("function ", at), at);
     expect(args).toMatch(/onEscapeKeyDown,\n\s+onPointerDownOutside,\n\s+\.\.\.props/);
     expect(src.match(/\bhold\(e\)/g)).toHaveLength(2);
+  });
+});
+
+describe("what closing the box does to the text", () => {
+  const field = (value: string, kept: boolean) => ({ value, textContent: null, isConnected: true, closest: (s: string) => (kept && s === "[data-kept]" ? {} : null) });
+
+  it("is said as it is: gone, or waiting", () => {
+    expect(closingWords(new Map([[field("typed", false), ""]]))).toContain("without that text");
+    expect(closingWords(new Map([[field("typed", true), ""]]))).toContain("will wait for you");
+    // One that goes is enough to say so; one that wasn't touched is not.
+    expect(closingWords(new Map([[field("typed", true), ""], [field("a prompt", false), ""]]))).toContain("without that text");
+    expect(closingWords(new Map([[field("typed", true), ""], [field("as it was", false), "as it was"]]))).toContain("will wait for you");
+  });
+
+  it("each box whose text waits is marked", () => {
+    const src = (p: string) => readFileSync(new URL(`../client/src/${p}`, import.meta.url), "utf8");
+    expect(src("pages/usip/Mailbox.tsx")).toContain("<DialogContent data-kept ");
+    expect(src("pages/usip/Leads.tsx")).toMatch(/<div data-kept [^>]*>\s*<Input aria-label="Subject"/);
+    expect(src("components/usip/EntityDetail.tsx")).toContain('<Textarea data-kept aria-label="New note"');
+    expect(src("components/usip/DebriefPanel.tsx")).toContain("<Textarea data-kept aria-label={meetingId");
+    expect(src("components/usip/detail/LinkedInActionsPanel.tsx").match(/<Textarea data-kept /g)).toHaveLength(2);
+    const drawer = src("components/usip/RecordDrawer.tsx");
+    expect(drawer.match(/<Input data-kept aria-label="Subject"/g)).toHaveLength(2);
+    expect(drawer.match(/<div data-kept className="space-y-1.5">\s*<label[^>]*>Body</g)).toHaveLength(2);
   });
 });

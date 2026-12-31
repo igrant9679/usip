@@ -172,6 +172,27 @@ export function dropLetter(key: string) {
 /** The leads ticked, whatever order they were ticked in. */
 export const lettersToLeads = (ids: readonly number[]) => `leads:${[...ids].sort((a, b) => a - b).join(",")}`;
 
+/**
+ * The fields of a form somebody fills in while talking, such as a call's notes,
+ * kept under `key`: `{...field("notes")}` on each, `drop()` once it is saved.
+ * The form can go off the screen (another tab, a closed drawer) at any moment.
+ */
+export function useKeptFields(key: string) {
+  const prefix = `${key}:`;
+  const filled = useSyncExternalStore(watch, () => [...kept.keys()].some((k) => k.startsWith(prefix)), () => false);
+  useWarnBeforeReload(filled);
+  const field = (name: string, start = "") => ({
+    name,
+    defaultValue: keptDraft(prefix + name) || start,
+    onChange: (e: { currentTarget: { value: string } }) => keepDraft(prefix + name, e.currentTarget.value === start ? "" : e.currentTarget.value),
+  });
+  const drop = () => { for (const k of [...kept.keys()]) if (k.startsWith(prefix)) keepDraft(k, ""); };
+  return { filled, field, drop };
+}
+
+/** A call or meeting being logged on a record, the same in its drawer and on its page. */
+export const logKey = (what: "call" | "meeting", type: string, id: number | null | undefined) => `log-${what}:${type}:${id ?? ""}`;
+
 /** The browser asks before a reload or a closed tab takes away what is on the screen. */
 export function useWarnBeforeReload(on: boolean) {
   useEffect(() => {

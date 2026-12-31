@@ -18,7 +18,7 @@
  */
 import { ReactNode, useState } from "react";
 import { trpc } from "@/lib/trpc";
-import { draftSent, useKeptDraft } from "@/lib/keptDrafts";
+import { draftSent, logKey, useKeptDraft, useKeptFields } from "@/lib/keptDrafts";
 import { insertMention, mentionCandidates, mentionQueryAt, mentionsAsText } from "@/lib/mentions";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -81,12 +81,14 @@ function ActivitiesTab({ entityType, entityId, also }: { entityType: CrmEntityTy
   const data = also && linked?.length ? [...(own ?? []), ...linked].sort(byNewest((a) => a.occurredAt ?? a.createdAt)) : own;
   const [callOpen, setCallOpen] = useState(false);
   const invalidate = () => utils.activities.list.invalidate({ relatedType: entityType, relatedId: entityId });
-  const logCall = trpc.activities.logCall.useMutation({ onSuccess: () => { invalidate(); setCallOpen(false); toast.success("Call logged"); }, onError: (e) => toast.error(e.message) });
+  // Shared with the record's drawer: the same call, wherever its notes were begun.
+  const callForm = useKeptFields(logKey("call", entityType, entityId));
+  const logCall = trpc.activities.logCall.useMutation({ onSuccess: () => { callForm.drop(); invalidate(); setCallOpen(false); toast.success("Call logged"); }, onError: (e) => toast.error(e.message) });
 
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <Button size="sm" variant="outline" onClick={() => setCallOpen(true)}><Phone className="size-3.5 mr-1" /> Log call</Button>
+        <Button size="sm" variant="outline" onClick={() => setCallOpen(true)}><Phone className="size-3.5 mr-1" /> {callForm.filled ? "Log call (draft)" : "Log call"}</Button>
       </div>
       {isLoading ? <div className="text-sm text-muted-foreground p-6">Loading…</div> :
         !data || data.length === 0 ? <EmptyState icon={Activity} title="No activity yet" description="Calls, meetings, emails, and notes will appear here." /> :
@@ -112,42 +114,43 @@ function ActivitiesTab({ entityType, entityId, also }: { entityType: CrmEntityTy
       <Dialog open={callOpen} onOpenChange={setCallOpen}>
         <DialogContent className="sm:max-w-[420px]">
           <DialogHeader><DialogTitle>Log call</DialogTitle></DialogHeader>
-          <CallLogForm onSubmit={(payload) => logCall.mutate({ relatedType: entityType, relatedId: entityId, ...payload })} isPending={logCall.isPending} onCancel={() => setCallOpen(false)} />
+          <CallLogForm field={callForm.field} onSubmit={(payload) => logCall.mutate({ relatedType: entityType, relatedId: entityId, ...payload })} isPending={logCall.isPending} onCancel={() => setCallOpen(false)} />
         </DialogContent>
       </Dialog>
     </div>
   );
 }
 
-function CallLogForm({ onSubmit, isPending, onCancel }: {
+function CallLogForm({ field, onSubmit, isPending, onCancel }: {
+  field: ReturnType<typeof useKeptFields>["field"];
   onSubmit: (p: { disposition: any; durationSec: number; outcome?: string; notes?: string }) => void;
   isPending: boolean; onCancel: () => void;
 }) {
-  const [disposition, setDisposition] = useState<string>("connected");
-  const [duration, setDuration] = useState<string>("5");
-  const [outcome, setOutcome] = useState<string>("");
-  const [notes, setNotes] = useState<string>("");
   return (
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSubmit({ disposition: disposition as any, durationSec: Math.round(Number(duration) * 60), outcome: outcome || undefined, notes: notes || undefined }); }}>
+    <form data-kept className="space-y-3" onSubmit={(e) => {
+      e.preventDefault();
+      const typed = new FormData(e.currentTarget), text = (name: string) => String(typed.get(name) ?? "");
+      onSubmit({ disposition: text("disposition"), durationSec: Math.round(Number(text("minutes")) * 60), outcome: text("outcome") || undefined, notes: text("notes") || undefined });
+    }}>
       <div>
         <label className="text-xs text-muted-foreground">Disposition</label>
-        <select aria-label="Disposition" className="w-full bg-secondary rounded-md px-2 py-1.5 text-sm mt-1" value={disposition} onChange={(e) => setDisposition(e.target.value)}>
+        <select aria-label="Disposition" className="w-full bg-secondary rounded-md px-2 py-1.5 text-sm mt-1" {...field("disposition", "connected")}>
           {["connected", "voicemail", "no_answer", "bad_number", "gatekeeper", "callback_requested", "not_interested"].map((d) => <option key={d} value={d}>{d.replace(/_/g, " ")}</option>)}
         </select>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="text-xs text-muted-foreground">Duration (minutes)</label>
-          <input aria-label="Duration (minutes)" type="number" min={0} className="w-full bg-secondary rounded-md px-2 py-1.5 text-sm mt-1" value={duration} onChange={(e) => setDuration(e.target.value)} />
+          <input aria-label="Duration (minutes)" type="number" min={0} className="w-full bg-secondary rounded-md px-2 py-1.5 text-sm mt-1" {...field("minutes", "5")} />
         </div>
         <div>
           <label className="text-xs text-muted-foreground">Outcome (optional)</label>
-          <input aria-label="Outcome (optional)" type="text" className="w-full bg-secondary rounded-md px-2 py-1.5 text-sm mt-1" value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="next steps…" />
+          <input aria-label="Outcome (optional)" type="text" className="w-full bg-secondary rounded-md px-2 py-1.5 text-sm mt-1" {...field("outcome")} placeholder="next steps…" />
         </div>
       </div>
       <div>
         <label className="text-xs text-muted-foreground">Notes</label>
-        <Textarea aria-label="Notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <Textarea aria-label="Notes" rows={3} {...field("notes")} />
       </div>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
@@ -201,7 +204,7 @@ function NotesTab({ entityType, entityId, also }: { entityType: CrmEntityType; e
     <div className="space-y-3">
       <Card>
         <CardContent className="pt-4 space-y-2">
-          <Textarea aria-label="New note" value={draft}
+          <Textarea data-kept aria-label="New note" value={draft}
             onChange={(e) => { setDraft(e.target.value); track(e); }}
             onKeyUp={track} onClick={track}
             placeholder="Add a note… type @ to mention a teammate" rows={3} />
