@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "past-meetings", at: "2026-12-31T13:00:00Z",
+    title: "Past meetings ask how it went",
+    body: "Once a booked meeting's time has gone by, Meetings, Past asks whether it took place. Say they didn't come and a task to book them again is made for you. Invites nobody answered in time used to vanish from the page: they are listed there now, and Offer new times writes a fresh proposal for you to review.",
+    href: "/v2/meetings?view=past",
+  },
+  {
     id: "invite-answers", at: "2026-12-31T12:45:00Z",
     title: "A declined invite is read as one",
     body: "When someone declines your meeting invite by email, the upcoming meeting is now marked declined and they get no reminder. Inbox shows which meeting they answered and any note they wrote. An answer with no note no longer waits under Need an answer, and someone who accepted isn't offered a second meeting.",

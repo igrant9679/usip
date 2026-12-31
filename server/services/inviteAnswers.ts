@@ -90,6 +90,34 @@ export async function inviteAnswersFor(
   return out;
 }
 
+/**
+ * What the invitees of these meetings answered by email. For the ones whose
+ * time went by without the owner's calendar ever showing an answer: Past says
+ * "Declined" rather than "No answer" where their calendar told us so. The
+ * newest answer counts, for the meeting it is about.
+ */
+export async function emailedAnswersFor(
+  db: Db, workspaceId: number, about: Array<{ id: number; contactEmail: string | null; createdAt: Date }>,
+): Promise<Map<number, InviteAnswer["kind"]>> {
+  const out = new Map<number, InviteAnswer["kind"]>();
+  const emails = Array.from(new Set(about.map((m) => normalizeSuppressionEmail(m.contactEmail)).filter(Boolean)));
+  if (!emails.length) return out;
+  const mail = await db.select({ id: emailReplies.id, fromEmail: emailReplies.fromEmail, subject: emailReplies.subject, receivedAt: emailReplies.receivedAt })
+    .from(emailReplies).where(and(
+      eq(emailReplies.workspaceId, workspaceId),
+      inArray(emailReplies.fromEmail, emails),
+      gte(emailReplies.receivedAt, new Date(Math.min(...about.map((m) => +new Date(m.createdAt))))),
+      or(like(emailReplies.subject, "Declined:%"), like(emailReplies.subject, "Accepted:%"), like(emailReplies.subject, "Tentative%")),
+    ));
+  const answers = await inviteAnswersFor(db, workspaceId, mail.map((r) => ({ ...r, bodyText: null, bodyHtml: null })));
+  const wanted = new Set(about.map((m) => m.id));
+  for (const r of [...mail].sort((a, b) => +new Date(a.receivedAt) - +new Date(b.receivedAt))) {
+    const a = answers.get(r.id);
+    if (a?.meeting && wanted.has(a.meeting.id)) out.set(a.meeting.id, a.kind);
+  }
+  return out;
+}
+
 /** An answer sent by a machine can be here before our own record of the invite is finished. */
 const GRACE_MS = 2 * 60_000;
 

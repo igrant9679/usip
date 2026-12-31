@@ -24,12 +24,13 @@ import { assertOutboundNotPaused, assertOutboundNotPausedFor, isOutboundPaused }
 import { deleteMeetingEvent, hasCalendarEvent, moveMeetingEvent, type CalendarOutcome } from "../services/meetingCalendarEvent";
 import { cancelSentInvites } from "../services/cancelInvites";
 import { firstBookable } from "../services/bookableCalendar";
-import { DISMISSED_PROPOSAL, MEETING_STATUSES, remindableMeetingStatuses } from "@shared/meetingStatus";
+import { DISMISSED_PROPOSAL, liveMeetingStatuses, MEETING_STATUSES, remindableMeetingStatuses } from "@shared/meetingStatus";
 import { INVITE_OVERRIDES } from "@shared/meetingInviteRefusal";
 import { publicHolidayAt } from "@shared/publicHolidays";
 import { usableEmailOrNull } from "@shared/fieldHygiene";
 import { approvalHold, type ApprovalHold } from "@shared/approvalQueue";
 import { proposalsWaiting } from "../services/approvalQueue";
+import { emailedAnswersFor } from "../services/inviteAnswers";
 import { addressHeld, notDismissed, proposalStanding } from "../services/meetingStanding";
 import { normalizeSuppressionEmail } from "../unsubscribe";
 import { newestEmailVerdicts, isBadPeopleEmail } from "../services/personStanding";
@@ -197,8 +198,12 @@ export const meetingsRouter = router({
       const tz = open.length ? await getWorkspaceTimezone(ctx.workspace.id) : null;
       const holidays = new Map(open.map((m) => [m.id, (Array.isArray(m.proposedTimes) ? (m.proposedTimes as string[]) : [])
         .flatMap((time) => { const name = publicHolidayAt(time, tz); return name ? [{ time, name }] : []; })]));
+      // Invites whose time went by unanswered on the calendar: their email may have the answer (2026-12-31).
+      const answered = await emailedAnswersFor(db, ctx.workspace.id,
+        rows.filter((m) => m.status === "invited" && m.scheduledAt && +new Date(m.scheduledAt) < Date.now()));
       return rows.map(({ minutes, ...m }) => ({
         ...m, hasMinutes: minutes != null, sourceReplyId: sourceByMeeting.get(m.id) ?? null,
+        answeredByEmail: answered.get(m.id) ?? null,
         // Where the invite would go: their valid address in People, when the
         // proposal's own can't be used (sending puts it on the proposal).
         contactEmail: standing.get(m.id)?.email ?? m.contactEmail,
@@ -250,6 +255,15 @@ export const meetingsRouter = router({
       // Valid addresses only (owner, 2026-12-27): drafting one that can't be sent helps nobody.
       if (verdict !== "valid") {
         throw new TRPCError({ code: "BAD_REQUEST", message: `${addr} is not marked valid, and meeting invites go only to valid addresses. Check it with Verify on their page first, or add another one.` });
+      }
+      // One open offer per person: a second would be refused on sending anyway (2026-12-31).
+      const now = new Date();
+      const [open] = await db.select({ id: meetings.id, status: meetings.status }).from(meetings).where(and(
+        eq(meetings.workspaceId, ctx.workspace.id), eq(meetings.relatedType, "prospect"), eq(meetings.relatedId, p.id),
+        inArray(meetings.status, liveMeetingStatuses()), or(isNull(meetings.scheduledAt), gte(meetings.scheduledAt, now)),
+      )).limit(1);
+      if (open) {
+        throw new TRPCError({ code: "CONFLICT", message: open.status === "proposed" ? "A proposal for this person is already waiting under Proposals." : "This person already has a meeting or an open invite. It is under Upcoming." });
       }
       const id = await proposeMeetingForProspect(ctx.workspace.id, p as any, ctx.user.id, "manual");
       if (!id) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not draft meeting" });
