@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "proposals-keep-wording", at: "2026-12-31T19:00:00Z",
+    title: "A waiting meeting proposal keeps its wording",
+    body: "When every time a proposal offers has passed, Velocity moves it to new times and leaves the rest of the invite alone, including anything you changed. Before, the whole invite was written again. To get new wording, press Regenerate.",
+    href: "/v2/meetings",
+  },
+  {
     id: "approval-lists-stop", at: "2026-12-31T18:00:00Z",
     title: "Lists waiting for approval stop growing",
     body: "On Approve, the Task and Meeting Autopilots stop adding once two days' worth is waiting for an answer, and carry on when you approve or dismiss some. The page says so while they wait. Autonomous, and the buttons you press yourself, work as before.",
