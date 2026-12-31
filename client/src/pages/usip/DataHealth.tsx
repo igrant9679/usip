@@ -388,7 +388,7 @@ function SplitPeopleSection({ canLinkAll }: { canLinkAll: boolean }) {
             ) : (
               <div className="divide-y">
                 {pairs.map((p) => (
-                  <div key={p.contactId} className="py-3 flex items-start gap-3">
+                  <div key={p.contactId} className="py-3 flex flex-wrap items-start gap-3 sm:flex-nowrap">
                     <Badge
                       variant="secondary"
                       className={`shrink-0 mt-0.5 ${
@@ -401,7 +401,7 @@ function SplitPeopleSection({ canLinkAll }: { canLinkAll: boolean }) {
                     >
                       {p.kind === "unlinked" ? "Not linked" : p.kind === "relinkable" ? "Wrong person" : "Needs a merge"}
                     </Badge>
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-48 sm:min-w-0">
                       <div className="text-sm font-medium truncate">{p.contactName || p.email}</div>
                       <div className="text-xs text-muted-foreground mt-0.5 truncate">
                         {p.email} ·{" "}
@@ -411,7 +411,7 @@ function SplitPeopleSection({ canLinkAll }: { canLinkAll: boolean }) {
                       </div>
                       <div className="text-xs text-muted-foreground mt-0.5">{p.reason}</div>
                       {p.kind === "relinkable" && (
-                        <div className="text-xs text-amber-700 mt-0.5">
+                        <div className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
                           Re-linking changes who a campaign “Add existing” would enrol for this contact.
                         </div>
                       )}
@@ -627,11 +627,11 @@ function PeopleMergeSection({ by = "email" }: { by?: "email" | "linkedin" }) {
             ) : (
               <div className="divide-y">
                 {clusters.map((c) => (
-                  <div key={c.key} className="py-3 flex items-start gap-3">
+                  <div key={c.key} className="py-3 flex flex-wrap items-start gap-3 sm:flex-nowrap">
                     <Badge variant="secondary" className="shrink-0 mt-0.5 bg-rose-100 text-rose-700">
                       {c.rows.length} rows
                     </Badge>
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-48 sm:min-w-0">
                       <div className="text-sm font-medium truncate">{c.rows[0]?.name || c.key}</div>
                       <div className="text-xs text-muted-foreground mt-0.5 truncate">{c.key}</div>
                       <div className="text-xs text-muted-foreground mt-0.5">
@@ -645,7 +645,7 @@ function PeopleMergeSection({ by = "email" }: { by?: "email" | "linkedin" }) {
                         {c.repointTotal ? ` · repoints ${c.repointTotal} reference${c.repointTotal === 1 ? "" : "s"}` : " · no references to move"}
                       </div>
                       {c.discardedEmails.length ? (
-                        <div className="text-xs text-amber-700 mt-0.5">
+                        <div className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
                           Also holds {c.discardedEmails.join(", ")}, which the merge will drop.
                         </div>
                       ) : null}
@@ -1110,7 +1110,7 @@ export default function DataHealth() {
               <CardContent className="pt-0">
                 <div className="divide-y">
                   {dupes.map((group, i) => (
-                    <div key={i} className="py-3 flex items-start gap-3">
+                    <div key={i} className="py-3 flex flex-wrap items-start gap-3 sm:flex-nowrap">
                       <Badge
                         variant="secondary"
                         className={`shrink-0 mt-0.5 ${
@@ -1121,7 +1121,7 @@ export default function DataHealth() {
                       >
                         {group.type === "email" ? "Email" : "Name"}
                       </Badge>
-                      <div className="flex-1 min-w-0">
+                      <div className="flex-1 min-w-48 sm:min-w-0">
                         <div className="text-sm font-medium truncate">{group.key}</div>
                         <div className="text-xs text-muted-foreground mt-0.5">
                           {group.count} records: {group.names.slice(0, 3).join(", ")}

@@ -271,7 +271,8 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
               component falls back to initials when there is no permitted URL. */}
           <ProspectAvatar image={p.profile_image} name={fullName} size="sm" className="!size-7 !text-[10px]" />
           <div className="min-w-0 leading-tight">
-            <div className="flex min-w-0 items-center gap-1.5">
+            {/* On a phone the marks go under the name: beside them it had 11 px. */}
+            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:flex-nowrap">
               <span className="truncate text-[13px] font-semibold text-foreground">{fullName}</span>
               {ctx.changeSummary ? <LinkedInUpdateIndicator summary={ctx.changeSummary} /> : null}
               <EnrollmentChip prospectId={p.id} map={ctx.enrollments} />

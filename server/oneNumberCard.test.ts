@@ -38,9 +38,10 @@ describe("the one number card", () => {
   it("the figure is the app's type, not monospace, and nothing in the card wraps by accident", () => {
     expect(card).not.toContain("font-mono");
     expect(card).toContain("font-semibold tabular-nums tracking-tight mt-1 truncate");
-    // The label truncates with the full text on hover; the hint too, unless asked to wrap.
-    expect(card).toContain('truncate" title={label}>{label}</div>');
-    expect(card).toContain('hintWrap ? "leading-snug" : "truncate"');
+    // From 640 px the label truncates with the full text on hover; the hint too, unless
+    // asked to wrap. A phone has no hover, so there both wrap.
+    expect(card).toContain('sm:truncate sm:leading-normal sm:tracking-wider" title={label}>{label}</div>');
+    expect(card).toContain('hintWrap ? "leading-snug" : "break-words leading-snug sm:truncate sm:leading-normal"');
     // The card is its own container, so the figure grows with the card, not the window.
     expect(card).toContain('"@container rounded-xl border bg-card min-w-0 overflow-hidden"');
   });

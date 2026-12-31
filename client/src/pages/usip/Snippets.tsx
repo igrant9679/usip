@@ -177,9 +177,10 @@ export default function SnippetsPage() {
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
 
+      <div className="shrink-0 p-4 md:p-6" data-page-body="">
       {/* Filters */}
-      <div className="flex items-center gap-3 mb-5">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-wrap items-center gap-3 mb-5">
+        <div className="relative min-w-48 flex-1 max-w-sm">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input aria-label="Search snippets"
             placeholder="Search snippets…"
@@ -268,6 +269,7 @@ export default function SnippetsPage() {
           ))}
         </div>
       )}
+      </div>
 
       {/* Create / Edit dialog */}
       <Dialog open={showDialog} onOpenChange={(o) => { setShowDialog(o); if (!o) { setEditId(null); setForm(DEFAULT_FORM); } }}>

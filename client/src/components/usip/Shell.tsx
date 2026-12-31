@@ -1089,7 +1089,8 @@ export function PageHeader({ title, description, pageKey, icon, children, classN
  * (success, warning, danger) tints the whole card instead. "sm" is for rows
  * of four or more and for strips; "md" is the default. The label and the
  * line truncate, with the full text on hover, unless `hintWrap` is set for
- * a line that has to be read whole.
+ * a line that has to be read whole. Below 640 px both wrap: a phone has no
+ * hover, and three to a row left a label 78 px.
  */
 export function StatCard({ label, value, hint, tone, color, icon: Icon, size = "md", hintWrap, footer, loading, className }: {
   label: string;
@@ -1127,7 +1128,7 @@ export function StatCard({ label, value, hint, tone, color, icon: Icon, size = "
       } : undefined}
     >
       <div className="flex items-start gap-2">
-        <div className="flex-1 min-w-0 text-[11px] uppercase tracking-wider text-muted-foreground font-medium truncate" title={label}>{label}</div>
+        <div className="flex-1 min-w-0 text-[11px] uppercase text-muted-foreground font-medium break-words hyphens-auto leading-tight sm:truncate sm:leading-normal sm:tracking-wider" title={label}>{label}</div>
         {Icon && (
           <span className="shrink-0 -mt-0.5 rounded-md p-1" style={!tinted ? { backgroundColor: `${c}1f`, color: c } : undefined}>
             <Icon className="size-3.5" />
@@ -1146,7 +1147,7 @@ export function StatCard({ label, value, hint, tone, color, icon: Icon, size = "
         </div>
       )}
       {hint && (
-        <div className={cn("text-[11px] text-muted-foreground mt-1", hintWrap ? "leading-snug" : "truncate")} title={hintWrap ? undefined : hintStr}>{hint}</div>
+        <div className={cn("text-[11px] text-muted-foreground mt-1", hintWrap ? "leading-snug" : "break-words leading-snug sm:truncate sm:leading-normal")} title={hintWrap ? undefined : hintStr}>{hint}</div>
       )}
       {footer && <div className="mt-2">{footer}</div>}
     </div>

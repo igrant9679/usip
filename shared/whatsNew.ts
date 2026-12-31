@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "names-on-a-phone", at: "2026-12-31T08:22:00Z",
+    title: "Names keep their room on a phone",
+    body: "On a phone, buttons and dates no longer squeeze the text beside them on Approvals, People, Personas, Forecast, Data health and the audit log. Each person waiting for approval shows which campaign they are for. Figures' labels show in full, and Personas and Snippets have a margin on every screen.",
+    href: "/are/approvals",
+  },
+  {
     id: "calls-on-a-phone", at: "2026-12-31T08:21:00Z",
     title: "Your calls fit a phone, and small green words are clearer",
     body: "On a phone, the title of each call has the whole line, with its priority and due date underneath, as on Tasks. Small green, amber, orange and light blue words across the app are a shade deeper on a light page, and coloured words that had no shade for the dark theme have one.",
