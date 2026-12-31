@@ -4081,6 +4081,8 @@ export const emailReplies = mysqlTable(
     byFrom: index("ix_er_ws_from").on(t.workspaceId, t.fromEmail),
     // A workspace's recent mail, newest first (migration 0477): the Inbox's "Waiting on you".
     byReceived: index("ix_er_ws_received").on(t.workspaceId, t.receivedAt),
+    // How many replies were sorted today, asked by the conversation autopilot (migration 0480).
+    byClassified: index("ix_er_ws_classified").on(t.workspaceId, t.classifiedAt),
   }),
 );
 export type EmailReply = typeof emailReplies.$inferSelect;
@@ -4305,6 +4307,8 @@ export const unipileEmailsCache = mysqlTable(
       t.emailDate,
     ),
     byThread: index("ix_uec_thread").on(t.threadId),
+    // When a mailbox last sent something, asked every few minutes (migration 0480).
+    byAccountRole: index("ix_uec_account_role_date").on(t.workspaceId, t.unipileAccountId, t.role, t.emailDate),
   }),
 );
 export type UnipileEmailCache = typeof unipileEmailsCache.$inferSelect;
