@@ -29,7 +29,7 @@ import {
   meetings, notifications, opportunities, prospectQueue, prospects, recordLists,
   sequences, tasks,
 } from "../../drizzle/schema";
-import { genuineReplyScope } from "./replyScope";
+import { genuineReplyScope, notACopy } from "./replyScope";
 import { DEAL_LAST_ACTIVITY, dealTouches, onDeal } from "./dealLastActivity";
 
 /* ─── The registry: what the assistant may query ─────────────────────────── */
@@ -255,13 +255,16 @@ const VIEWER_GATES: Record<string, {
   minRole?: Role; label: string; ownerCol?: AnyMySqlColumn; managerSeesAll?: boolean;
   /** Below a manager, the rows a member may read; a manager reads them all. */
   belowManager?: (viewer: ExplorerViewer) => SQL;
+  /** For every viewer: rows that are not a thing to count. */
+  leaveOut?: () => SQL;
 }> = {
   audit_log: { minRole: "admin", label: "The audit log" },
   notifications: { ownerCol: notifications.userId, label: "Notifications" },
   calendar_events: { ownerCol: calendarEvents.userId, managerSeesAll: true, label: "Calendar events" },
   email_replies: {
     label: "Synced mail",
-    belowManager: (viewer) => or(genuineReplyScope(), eq(emailReplies.userId, viewer.userId))!,
+    belowManager: (viewer) => and(or(genuineReplyScope(), eq(emailReplies.userId, viewer.userId)), notACopy())!,
+    leaveOut: notACopy,
   },
 };
 
@@ -279,7 +282,7 @@ export function viewerScope(entity: string, viewer: ExplorerViewer): SQL | undef
     return eq(gate.ownerCol, viewer.userId);
   }
   if (gate.belowManager && rankOf(viewer.role) < ROLE_RANK.manager) return gate.belowManager(viewer);
-  return undefined;
+  return gate.leaveOut?.();
 }
 
 /* ─── Spec ───────────────────────────────────────────────────────────────── */
