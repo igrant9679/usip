@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 import { CLOSED_MEETING_STATUSES, liveMeetingStatuses } from "@shared/meetingStatus";
 import { bookingHolidayNote } from "@shared/publicHolidays";
+import { approvalHoldLine } from "@shared/approvalQueue";
 import { meetingRefusalShort, meetingRefusalText, type InviteOverride } from "@shared/meetingInviteRefusal";
 import { invalidateMeetingReads } from "@/lib/entityCache";
 import { DebriefPanel } from "@/components/usip/DebriefPanel";
@@ -447,6 +448,7 @@ export default function MeetingsV2() {
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium">{MODE_META[mode]?.label}</div>
               <div className="text-xs text-muted-foreground">{MODE_META[mode]?.blurb}</div>
+              {autopilot.data?.hold && <div className="mt-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">{approvalHoldLine("proposals", autopilot.data.hold)}</div>}
             </div>
             {owners.length > 0 && (
               <div className="shrink-0 flex items-center gap-1.5 text-[11px] text-muted-foreground"

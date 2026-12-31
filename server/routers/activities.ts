@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { TASK_STATUSES } from "@shared/taskStatus";
 import { ATTENTION_DAYS } from "@shared/attentionQueues";
+import { approvalHold, type ApprovalHold } from "@shared/approvalQueue";
+import { taskDraftsWaiting } from "../services/approvalQueue";
 import { and, asc, desc, eq, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { seesAllTasks, taskDueState } from "@shared/taskRules";
 import { z } from "zod";
@@ -441,7 +443,7 @@ export const tasksRouter = router({
   /** Read the workspace's Task Autopilot config. */
   getAutopilotSettings: workspaceProcedure.query(async ({ ctx }) => {
     const db = await getDb();
-    if (!db) return { mode: "off" as const, dailyCap: 25, autoTaskDailyCap: 25, lastRunAt: null as Date | null };
+    if (!db) return { mode: "off" as const, dailyCap: 25, autoTaskDailyCap: 25, lastRunAt: null as Date | null, hold: null as ApprovalHold | null };
     const [row] = await db.select({
       mode: workspaceSettings.taskAutopilotMode,
       dailyCap: workspaceSettings.taskAutopilotDailyCap,
@@ -449,7 +451,10 @@ export const tasksRouter = router({
       autoTaskDailyCap: workspaceSettings.autoTaskDailyCap,
       lastRunAt: workspaceSettings.taskAutopilotLastRunAt,
     }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
-    return row ?? { mode: "off" as const, dailyCap: 25, autoTaskDailyCap: 25, lastRunAt: null };
+    if (!row) return { mode: "off" as const, dailyCap: 25, autoTaskDailyCap: 25, lastRunAt: null, hold: null };
+    // Why nothing new arrives while the list is full (@shared/approvalQueue).
+    const hold = row.mode === "approval" ? approvalHold(row.mode, row.dailyCap, await taskDraftsWaiting(db, ctx.workspace.id)) : null;
+    return { ...row, hold };
   }),
 
   /** Set the workspace's Task Autopilot mode / daily cap (admin only). */

@@ -56,6 +56,8 @@ import { newestEmailVerdicts } from "./personStanding";
 import { affectedRowsOf } from "../_core/claim";
 import { stopSequencesForBooking } from "../sequenceConditions";
 import { findSuppression } from "./suppression";
+import { proposalsWaiting } from "./approvalQueue";
+import { approvalRoom } from "@shared/approvalQueue";
 import { startOfWorkspaceDay } from "./workspaceTimezone";
 
 // Every offerable time derives from the workspace's configured zone rather than
@@ -1462,10 +1464,17 @@ export async function runMeetingAutopilotAllWorkspaces(): Promise<{ workspaces: 
 
       const [row] = await db.select({ n: sql<number>`count(*)` }).from(meetings)
         .where(and(eq(meetings.workspaceId, ws.workspaceId), eq(meetings.source, "ai"), gte(meetings.createdAt, dayStart)));
-      const remaining = cap - Number(row?.n ?? 0);
+      const send = ws.meetingAutopilotMode === "auto";
+      // On Approve it stops once two days' worth is waiting for an answer
+      // (@shared/approvalQueue). That is a run that decided, so it is stamped.
+      const room = send ? Infinity : approvalRoom(cap, await proposalsWaiting(db, ws.workspaceId));
+      const remaining = Math.min(cap - Number(row?.n ?? 0), room);
+      if (room === 0) {
+        await db.update(workspaceSettings).set({ meetingAutopilotLastRunAt: new Date() } as never)
+          .where(eq(workspaceSettings.workspaceId, ws.workspaceId));
+      }
       if (remaining <= 0) continue;
 
-      const send = ws.meetingAutopilotMode === "auto";
       const r = await runMeetingAutopilotForWorkspace(ws.workspaceId, Math.min(remaining, 10), undefined, { send });
       proposed += r.proposed;
       workspaces++;

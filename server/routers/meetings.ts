@@ -28,6 +28,8 @@ import { DISMISSED_PROPOSAL, MEETING_STATUSES, remindableMeetingStatuses } from 
 import { INVITE_OVERRIDES } from "@shared/meetingInviteRefusal";
 import { publicHolidayAt } from "@shared/publicHolidays";
 import { usableEmailOrNull } from "@shared/fieldHygiene";
+import { approvalHold, type ApprovalHold } from "@shared/approvalQueue";
+import { proposalsWaiting } from "../services/approvalQueue";
 import { addressHeld, notDismissed, proposalStanding } from "../services/meetingStanding";
 import { normalizeSuppressionEmail } from "../unsubscribe";
 import { newestEmailVerdicts, isBadPeopleEmail } from "../services/personStanding";
@@ -809,15 +811,17 @@ export const meetingsRouter = router({
 
   getAutopilotSettings: workspaceProcedure.query(async ({ ctx }) => {
     const db = await getDb();
-    if (!db) return { mode: "off" as const, dailyCap: 10, lastRunAt: null as Date | null, proposalOwnerUserId: null as number | null };
+    if (!db) return { mode: "off" as const, dailyCap: 10, lastRunAt: null as Date | null, proposalOwnerUserId: null as number | null, hold: null as ApprovalHold | null };
     const [row] = await db.select({
       mode: workspaceSettings.meetingAutopilotMode,
       dailyCap: workspaceSettings.meetingAutopilotDailyCap,
       lastRunAt: workspaceSettings.meetingAutopilotLastRunAt,
       proposalOwnerUserId: workspaceSettings.meetingProposalOwnerUserId,
     }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
-    if (!row) return { mode: "off" as const, dailyCap: 10, lastRunAt: null, proposalOwnerUserId: null };
-    return { ...row, mode: row.mode as "off" | "approval" | "auto" };
+    if (!row) return { mode: "off" as const, dailyCap: 10, lastRunAt: null, proposalOwnerUserId: null, hold: null };
+    // Why nothing new arrives while the list is full (@shared/approvalQueue).
+    const hold = row.mode === "approval" ? approvalHold(row.mode, row.dailyCap, await proposalsWaiting(db, ctx.workspace.id)) : null;
+    return { ...row, mode: row.mode as "off" | "approval" | "auto", hold };
   }),
 
   /**

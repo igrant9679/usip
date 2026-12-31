@@ -23,6 +23,7 @@ import { trpc } from "@/lib/trpc";
 import { useConfirmAutoEnrol } from "@/hooks/useConfirmAutoEnrol";
 import { ruleState, runSummary } from "@/lib/segmentAutoEnrol";
 import { isDeadTrigger } from "@shared/workflowTriggers";
+import { approvalHoldLine } from "@shared/approvalQueue";
 import { cn } from "@/lib/utils";
 import { groupByEffect } from "@/lib/autopilotEffects";
 import { CommunicationsCard } from "@/components/usip/CommunicationsSwitch";
@@ -157,8 +158,8 @@ export default function WorkflowsV2() {
   };
 
   const autopilots = [
-    { key: "tasks", label: "Task Autopilot", icon: ListTodo, blurb: "Next-best-action per prospect", href: "/v2/tasks", mode: taskAp.data?.mode ?? "off", lastRunAt: taskAp.data?.lastRunAt, set: (m: string) => setTaskAp.mutate({ mode: m as any }), setAsync: (m: string) => setTaskAp.mutateAsync({ mode: m as any }) },
-    { key: "meetings", label: "Meeting Autopilot", icon: CalendarClock, blurb: "Propose times + a drafted invite; Approve waits for you, Autonomous sends each new invite", href: "/v2/meetings", mode: meetAp.data?.mode ?? "off", lastRunAt: meetAp.data?.lastRunAt, set: (m: string) => setMeetAp.mutate({ mode: m as any }), setAsync: (m: string) => setMeetAp.mutateAsync({ mode: m as any }) },
+    { key: "tasks", label: "Task Autopilot", icon: ListTodo, blurb: "Next-best-action per prospect", href: "/v2/tasks", hold: taskAp.data?.hold ? approvalHoldLine("drafts", taskAp.data.hold) : null, mode: taskAp.data?.mode ?? "off", lastRunAt: taskAp.data?.lastRunAt, set: (m: string) => setTaskAp.mutate({ mode: m as any }), setAsync: (m: string) => setTaskAp.mutateAsync({ mode: m as any }) },
+    { key: "meetings", label: "Meeting Autopilot", icon: CalendarClock, blurb: "Propose times + a drafted invite; Approve waits for you, Autonomous sends each new invite", href: "/v2/meetings", hold: meetAp.data?.hold ? approvalHoldLine("proposals", meetAp.data.hold) : null, mode: meetAp.data?.mode ?? "off", lastRunAt: meetAp.data?.lastRunAt, set: (m: string) => setMeetAp.mutate({ mode: m as any }), setAsync: (m: string) => setMeetAp.mutateAsync({ mode: m as any }) },
     { key: "conversations", label: "Conversation Autopilot", icon: MessageSquare, blurb: "Classify replies + act", href: "/v2/inbox", mode: convAp.data?.mode ?? "off", lastRunAt: convAp.data?.lastRunAt, set: (m: string) => setConvAp.mutate({ mode: m as any }), setAsync: (m: string) => setConvAp.mutateAsync({ mode: m as any }) },
     { key: "deals", label: "Deal Autopilot", icon: KanbanSquare, blurb: "Advance deals toward close", href: "/pipeline", mode: dealAp.data?.mode ?? "off", lastRunAt: dealAp.data?.lastRunAt, set: (m: string) => setDealAp.mutate({ mode: m as any }), setAsync: (m: string) => setDealAp.mutateAsync({ mode: m as any }) },
     // MissionForge review E4: a client email that agrees to a meeting, asks for
@@ -376,6 +377,7 @@ export default function WorkflowsV2() {
                         <div className="min-w-44 flex-1">
                           <Link href={a.href} className="text-sm font-medium hover:underline">{a.label}</Link>
                           <div className="text-[11px] text-muted-foreground">{a.blurb} · last run {fmtWhen(a.lastRunAt)}</div>
+                          {"hold" in a && a.hold && <div className="text-[11px] font-medium text-amber-800 dark:text-amber-300">{a.hold}</div>}
                         </div>
                         <Select value={a.mode} onValueChange={a.set}>
                           <SelectTrigger className="h-7 w-[128px] text-xs shrink-0"><SelectValue /></SelectTrigger>
