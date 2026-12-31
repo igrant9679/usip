@@ -22,6 +22,7 @@ import { getDb } from "../db";
 import { SESSION_CHECK_ERR_MSG } from "@shared/const";
 import { sdk } from "./sdk";
 import { memberMessage, noteFailure, tellMember } from "./memberError";
+import { keepFailure } from "../failedCalls";
 import { couldNotCheckSession } from "./sessionCheck";
 import { workspaceDoorRefusal } from "./workspace";
 import { clientIpOf } from "./clientIp";
@@ -213,6 +214,7 @@ export async function runSSEStream(
         await opts.onComplete(ctx, accumulated);
       } catch (completeErr) {
         console.error("[SSEStream] onComplete failed:", completeErr);
+        void keepFailure({ userId, workspaceId }, req.path, completeErr);
         send({
           type: "error",
           error: memberMessage(completeErr, "Post-stream save failed"),
@@ -223,6 +225,7 @@ export async function runSSEStream(
     if (!res.writableEnded) send({ type: "done" });
   } catch (err) {
     noteFailure(`[stream] ${req.path}`, err);
+    void keepFailure({ userId, workspaceId }, req.path, err);
     if (!res.writableEnded) send({ type: "error", error: memberMessage(err, "Stream failed") });
   } finally {
     clearInterval(heartbeat);

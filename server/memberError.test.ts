@@ -204,7 +204,7 @@ describe("the wiring", () => {
   it("the server logs a failed call", () => {
     const at = read("server/_core/index.ts").split("createExpressMiddleware({");
     expect(at).toHaveLength(2);
-    expect(at[1].split("})")[0]).toContain("onError: noteFailedCall,");
+    expect(at[1].split("})")[0]).toContain("onError: failedCall,");
   });
 
   it("the in-app assistant tells a member through it, in all three places", () => {

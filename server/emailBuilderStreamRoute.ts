@@ -14,6 +14,7 @@
 import type { Express, Request, Response } from "express";
 import { HUMAN_COPY_RULES } from "./services/humanCopy";
 import { memberMessage, noteFailure } from "./_core/memberError";
+import { keepFailure } from "./failedCalls";
 import { resolveStreamAuth } from "./_core/streamHelpers";
 import { streamLLM } from "./_core/llmStream";
 
@@ -101,6 +102,7 @@ ${HUMAN_COPY_RULES}`;
         if (!res.writableEnded) send({ type: "done" });
       } catch (err) {
         noteFailure(`[stream] ${req.path}`, err);
+        void keepFailure({ userId, workspaceId }, req.path, err);
         if (!res.writableEnded) send({ type: "error", error: memberMessage(err, "Stream failed") });
       } finally {
         clearInterval(heartbeat);

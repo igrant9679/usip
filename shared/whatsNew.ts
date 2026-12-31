@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "server-failures-listed", at: "2026-12-31T11:45:00Z",
+    title: "Engine status shows what failed on Velocity's side too",
+    body: "For admins: when somebody was told that something went wrong, nothing here said what. Engine status now lists those failures of the last 7 days beside the errors from people's browsers, with how often each happened, how many people met it and what they were doing.",
+    href: "/engine-status",
+  },
+  {
     id: "linkedin-post-waits", at: "2026-12-31T11:30:00Z",
     title: "A LinkedIn post you started waits for you",
     body: "On the LinkedIn page, a post you were writing was gone after a look at another page. It now waits there until you publish it, and so does a comment under somebody's post, each with its own post.",

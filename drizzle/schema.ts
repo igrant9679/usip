@@ -7609,11 +7609,11 @@ export const clientErrors = mysqlTable(
     id: int("id").autoincrement().primaryKey(),
     workspaceId: int("workspaceId").notNull(),
     userId: int("userId").notNull(),
-    /** error | rejection | boundary */
+    /** error | rejection | boundary from a browser; server from failedCalls.ts */
     kind: varchar("kind", { length: 16 }).notNull(),
     message: varchar("message", { length: 500 }).notNull(),
     stack: text("stack"),
-    /** The page's path, never its query string. */
+    /** The page's path, never its query string; for "server", the call's name. */
     path: varchar("path", { length: 255 }),
     release: varchar("release", { length: 40 }),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
