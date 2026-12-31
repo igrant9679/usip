@@ -71,6 +71,11 @@ describe("the Sent folder of a connected mailbox", () => {
     expect((await syncSentMail(NOW)).added).toBe(1_000);
     expect(h.asked).toHaveLength(10);
   });
+  it("keeps only what is sent, whatever else the mail service hands over", async () => {
+    h.box.acc1 = [mail("sent", 3), { ...mail("theirs", 2), role: "inbox" }];
+    await syncSentMail(NOW);
+    expect(kept()).toEqual(["sent"]);
+  });
   it("a draft that was already here becomes the email it was sent as", async () => {
     rows("unipile_emails_cache").push({ id: 5, workspaceId: 2, unipileAccountId: "acc1", emailId: "a", role: "drafts", toJson: null, emailDate: new Date(NOW - 4 * HOUR) });
     await syncSentMail(NOW);

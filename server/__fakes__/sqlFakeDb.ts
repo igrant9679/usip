@@ -211,7 +211,8 @@ export function makeSqlFakeDb(opts: {
     if ((m = clause.match(new RegExp(`^${REF} is not null$`, "i")))) return lookup(ctx, m[1]) != null;
     if ((m = clause.match(new RegExp(`^${REF} (not )?like \\?$`, "i")))) {
       const v = lookup(ctx, m[1]);
-      const pat = String(params[pi.i++]).split("%").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*");
+      // % is any text, _ any one character, and a backslash makes the next one plain.
+      const pat = String(params[pi.i++]).replace(/\\(.)|[\s\S]/g, (x, plain) => (x === "%" ? ".*" : x === "_" ? "." : (plain ?? x).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
       // Case-insensitive, as LIKE is under MySQL's default (_ci) collation;
       // NULL is neither like nor not like anything.
       if (v == null) return false;

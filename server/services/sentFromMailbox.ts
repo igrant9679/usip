@@ -80,6 +80,8 @@ async function readSentFolder(db: Db, workspaceId: number, accountId: string, no
   let added = 0;
   for (const m of mails.reverse()) {
     const at = new Date(m.date);
+    // Asked for sent mail only; anything else would count as an answer.
+    if (m.role && m.role !== "sent") continue;
     if (!m.id || !Number.isFinite(at.getTime()) || at.getTime() > now || AUTO_REPLY_SUBJECT.test(m.subject ?? "")) continue;
     const sent = { role: "sent", toJson: m.to_attendees ?? null, ccJson: m.cc_attendees ?? null, emailDate: at };
     const [kept] = await db.select({ id: unipileEmailsCache.id, role: unipileEmailsCache.role }).from(unipileEmailsCache).where(and(ours, eq(unipileEmailsCache.emailId, m.id))).limit(1);

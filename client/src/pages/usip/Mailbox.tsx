@@ -934,7 +934,7 @@ function SingleAccountThreadList({ accountId, folder, selectedId, onSelect, init
     onSuccess: () => { refetch(); },
     onError: (e) => toast.error("Refresh failed: " + e.message),
   });
-  const { data: searchData, isLoading: searchLoading } = trpc.mailbox.searchThreads.useQuery(
+  const { data: searchData, isLoading: searchLoading, error: searchError } = trpc.mailbox.searchThreads.useQuery(
     { accountId, query: debouncedQuery, folder, maxResults: 30 },
     { enabled: !!accountId && !!debouncedQuery }
   );
@@ -972,7 +972,7 @@ function SingleAccountThreadList({ accountId, folder, selectedId, onSelect, init
           ) : (
             <>
               <MailOpen className="size-8 opacity-30" />
-              <p className="text-xs text-center">{debouncedQuery ? `No results for "${debouncedQuery}"` : "This folder is empty."}</p>
+              <p className="text-xs text-center">{debouncedQuery ? (searchError ? "This mailbox couldn't be searched just now. Try again in a minute." : `No results for "${debouncedQuery}"`) : "This folder is empty."}</p>
             </>
           )}
         </div>
@@ -1050,7 +1050,7 @@ function CentralInboxThreadList({ accounts, selectedId, onSelect }: {
       ) : !allThreads.length ? (
         <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground gap-2 p-4">
           <MailOpen className="size-8 opacity-30" />
-          <p className="text-xs text-center">No messages across any account.</p>
+          <p className="text-xs text-center">{!debouncedQuery ? "No messages across any account." : ss.some((q) => q.error) ? "Some mailboxes couldn't be searched just now. Try again in a minute." : `No results for "${debouncedQuery}"`}</p>
         </div>
       ) : (
         <ScrollArea className="flex-1">

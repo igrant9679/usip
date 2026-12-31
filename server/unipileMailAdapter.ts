@@ -19,7 +19,7 @@
  * The bridged sending_accounts row's `unipileAccountId` column points at the
  * underlying Unipile account UUID. All API calls scope to that account.
  */
-import { and, desc, eq, isNull, like, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, like, ne, notInArray, or } from "drizzle-orm";
 import { getDb } from "./db";
 import { unipileEmailsCache, type SendingAccount } from "../drizzle/schema";
 import type {
@@ -42,6 +42,7 @@ import {
   type UnipileFolder,
 } from "./lib/unipile";
 import { replyText, textOrWords } from "./services/emailText";
+import { contains } from "./services/peopleFilter";
 import { SENT_FOLDER_ROW } from "./services/sentFromMailbox";
 
 /** The start of what an email says, for its line in the list. */
@@ -237,6 +238,33 @@ const FOLDER_ALIAS_ROLES: Record<string, string> = {
   spam: "spam",
   archive: "archive",
 };
+/** Emails as a list of conversations, newest first: each once, named after its newest email, with how many there are. */
+function threadsOf(emails: UnipileEmail[]): EmailThread[] {
+  const byThread = new Map<string, { newest: UnipileEmail; ids: Set<string> }>();
+  for (const e of emails) {
+    const tid = e.thread_id ?? e.id;
+    const cur = byThread.get(tid);
+    if (!cur) byThread.set(tid, { newest: e, ids: new Set([e.message_id || e.id]) });
+    else {
+      cur.ids.add(e.message_id || e.id);
+      if (new Date(e.date) > new Date(cur.newest.date)) cur.newest = e;
+    }
+  }
+  return Array.from(byThread.values())
+    .map(({ newest, ids }) => ({
+      threadId: newest.thread_id ?? newest.id,
+      subject: newest.subject ?? "",
+      snippet: snippetOf(newest.body_plain, newest.body),
+      fromEmail: newest.from_attendee?.identifier ?? "",
+      fromName: newest.from_attendee?.display_name ?? "",
+      date: new Date(newest.date),
+      unread: newest.read_date === null,
+      messageCount: ids.size,
+      labels: newest.folders ?? [],
+    }))
+    .sort((a, b) => b.date.getTime() - a.date.getTime());
+}
+
 /** Folders whose mail is no part of a conversation read from another one. */
 const SET_ASIDE = new Set<string>(["drafts", "trash", "spam"]);
 
@@ -265,6 +293,12 @@ export class UnipileMailAdapter implements EmailAdapter {
       );
     }
     this.unipileAccountId = account.unipileAccountId;
+  }
+
+  /** This mailbox's kept copies. The workspace comes first in the table's
+   *  index; without it every mailbox's rows were read. */
+  private keptCopies() {
+    return and(eq(unipileEmailsCache.workspaceId, this.account.workspaceId), eq(unipileEmailsCache.unipileAccountId, this.unipileAccountId), canBeShown);
   }
 
   /** Turn whatever folder identifier the caller has (alias, Unipile id,
@@ -336,34 +370,7 @@ export class UnipileMailAdapter implements EmailAdapter {
       `[UnipileMailAdapter] listThreads received ${res.items.length} emails, cursor=${res.cursor ?? "(none)"}`,
     );
 
-    // Group by thread_id; keep the newest email per thread.
-    const byThread = new Map<string, { newest: UnipileEmail; count: number }>();
-    for (const email of res.items) {
-      const tid = email.thread_id ?? email.id;
-      const cur = byThread.get(tid);
-      if (!cur) {
-        byThread.set(tid, { newest: email, count: 1 });
-      } else {
-        cur.count += 1;
-        if (new Date(email.date) > new Date(cur.newest.date)) {
-          cur.newest = email;
-        }
-      }
-    }
-
-    const threads: EmailThread[] = Array.from(byThread.values())
-      .map(({ newest, count }) => ({
-        threadId: newest.thread_id ?? newest.id,
-        subject: newest.subject ?? "",
-        snippet: snippetOf(newest.body_plain, newest.body),
-        fromEmail: newest.from_attendee?.identifier ?? "",
-        fromName: newest.from_attendee?.display_name ?? "",
-        date: new Date(newest.date),
-        unread: newest.read_date === null,
-        messageCount: count,
-        labels: newest.folders ?? [],
-      }))
-      .sort((a, b) => b.date.getTime() - a.date.getTime());
+    const threads = threadsOf(res.items);
 
     // ── Fallback: serve from the webhook-fed cache when Unipile gave us
     // nothing. Only triggers on a clean empty page with no cursor (i.e.
@@ -398,7 +405,7 @@ export class UnipileMailAdapter implements EmailAdapter {
     const rows = await db
       .select()
       .from(unipileEmailsCache)
-      .where(and(eq(unipileEmailsCache.unipileAccountId, this.unipileAccountId), canBeShown))
+      .where(this.keptCopies())
       .orderBy(desc(unipileEmailsCache.emailDate))
       .limit(maxResults * 4);
 
@@ -428,75 +435,69 @@ export class UnipileMailAdapter implements EmailAdapter {
   }
 
   /**
-   * Search via Unipile's `any_email` / `to` / `from` filters.
-   * Free-text body search isn't an API filter, so we match the query
-   * against from/to/subject server-side then return what Unipile gives us.
+   * Search the whole mailbox: an address by who wrote or got the email, words
+   * by the mail service's own search of subjects and texts. The open folder is
+   * asked by itself too, for deleted mail and junk, which show only from
+   * there, and because a mailbox on plain IMAP can only be searched one folder
+   * at a time. The newest hundred are also matched on the sender's name.
+   *
+   * Until 2026-12-31 words were looked for in the newest 30 emails only, and
+   * further back just when none of those had them: older ones went missing.
    */
   async searchThreads(
     query: string,
     folder?: string,
     maxResults = 50,
   ): Promise<{ threads: EmailThread[] }> {
-    const lower = query.toLowerCase();
-    const looksLikeEmail = /@/.test(query);
-    const res = await listEmails({
-      accountId: this.unipileAccountId,
-      ...(folder ? await this.resolveFolderQuery(folder) : {}),
-      limit: maxResults,
-      metaOnly: true,
-      ...(looksLikeEmail ? { any_email: query } : {}),
-    });
-    const threads: EmailThread[] = res.items
-      .filter((e) =>
-        looksLikeEmail
-          ? true
-          : (e.subject ?? "").toLowerCase().includes(lower) ||
-            (e.from_attendee?.display_name ?? "").toLowerCase().includes(lower) ||
-            (e.from_attendee?.identifier ?? "").toLowerCase().includes(lower),
-      )
-      .map((e) => ({
-        threadId: e.thread_id ?? e.id,
-        subject: e.subject ?? "",
-        snippet: snippetOf(e.body_plain, e.body),
-        fromEmail: e.from_attendee?.identifier ?? "",
-        fromName: e.from_attendee?.display_name ?? "",
-        date: new Date(e.date),
-        unread: e.read_date === null,
-        messageCount: 1,
-        labels: e.folders ?? [],
-      }));
+    const q = query.trim();
+    const lower = q.toLowerCase();
+    const isAddress = /^[^\s@]+@[^\s@]+$/.test(q);
+    const here = folder ? await this.resolveFolderQuery(folder) : {};
+    const ask = async (more: Partial<Parameters<typeof listEmails>[0]>) =>
+      (await listEmails({ accountId: this.unipileAccountId, limit: maxResults, metaOnly: true, ...more })).items;
+    const what = isAddress ? { any_email: q } : { search: q };
+    const [inFolder, everywhere, newest] = await Promise.allSettled([
+      ask({ ...here, ...what }),
+      folder ? ask(what) : [],
+      isAddress ? [] : ask({ ...here, limit: 100 }),
+    ]);
+    const got = (r: PromiseSettledResult<UnipileEmail[]>) => (r.status === "fulfilled" ? r.value : []);
+    const found = [
+      ...got(inFolder),
+      ...got(everywhere).filter((e) => !SET_ASIDE.has(e.role)),
+      ...got(newest).filter((e) => [e.subject, e.from_attendee?.display_name, e.from_attendee?.identifier].some((v) => (v ?? "").toLowerCase().includes(lower))),
+    ];
+    if (found.length > 0) return { threads: threadsOf(found).slice(0, maxResults) };
 
-    // Cache fallback — same logic as listThreads, but with text matching
-    // against subject / from across cached rows for this account.
-    if (threads.length === 0) {
-      const db = await getDb();
-      if (!db) throw new Error("Database unavailable");
-      const likeQ = `%${query}%`;
-      const cacheRows = await db
-        .select()
-        .from(unipileEmailsCache)
-        .where(
-          and(
-            eq(unipileEmailsCache.unipileAccountId, this.unipileAccountId),
-            canBeShown,
-            or(
-              like(unipileEmailsCache.subject, likeQ),
-              like(unipileEmailsCache.fromEmail, likeQ),
-              like(unipileEmailsCache.fromName, likeQ),
-            ),
+    // Nothing there: the copies kept here, which go back to when the mailbox
+    // was connected and are matched on the sender too.
+    const db = await getDb();
+    if (!db) throw new Error("Database unavailable");
+    const like1 = contains(q);
+    // Which ones first, then those alone: reading every email's text to look
+    // at its subject took seconds.
+    const hits = await db
+      .select({ id: unipileEmailsCache.id })
+      .from(unipileEmailsCache)
+      .where(
+        and(
+          this.keptCopies(),
+          or(isNull(unipileEmailsCache.role), notInArray(unipileEmailsCache.role, [...SET_ASIDE])),
+          or(
+            like(unipileEmailsCache.subject, like1),
+            like(unipileEmailsCache.fromEmail, like1),
+            like(unipileEmailsCache.fromName, like1),
           ),
-        )
-        .orderBy(desc(unipileEmailsCache.emailDate))
-        .limit(maxResults);
-      if (cacheRows.length > 0) {
-        console.log(
-          `[UnipileMailAdapter] searchThreads serving ${cacheRows.length} matches from webhook cache`,
-        );
-        return { threads: cacheRows.map(cacheRowToThread) };
-      }
-    }
-
-    return { threads };
+        ),
+      )
+      .orderBy(desc(unipileEmailsCache.emailDate))
+      .limit(maxResults);
+    const cacheRows = hits.length
+      ? await db.select().from(unipileEmailsCache).where(inArray(unipileEmailsCache.id, hits.map((h) => h.id))).orderBy(desc(unipileEmailsCache.emailDate))
+      : [];
+    // The mailbox could not be searched, and "no results" would be untrue.
+    if (cacheRows.length === 0 && inFolder.status === "rejected") throw inFolder.reason;
+    return { threads: cacheRows.map(cacheRowToThread) };
   }
 
   /**
@@ -525,6 +526,12 @@ export class UnipileMailAdapter implements EmailAdapter {
         folder ? listEmails(inThread).catch(() => null) : null,
       ]);
       unipileItems = res.items;
+      if (!unipileItems.length && whole?.items.length) {
+        // A search result from another folder: what is there, wherever that is.
+        const kept = whole.items.filter((m) => !SET_ASIDE.has(m.role));
+        const theirs = kept.filter((m) => m.role !== "sent");
+        unipileItems = theirs.length ? theirs : kept;
+      }
       if (!unipileItems.some((m) => SET_ASIDE.has(m.role))) elsewhere = restOfConversation(unipileItems, whole?.items ?? []);
     } catch (err) {
       console.log(
@@ -546,6 +553,9 @@ export class UnipileMailAdapter implements EmailAdapter {
     // Wrapped in .catch — 404 here is expected for cache-only emails.
     const single = await getEmail(threadId, this.unipileAccountId).catch(() => null);
     if (single) {
+      // Its conversation, now that it says which one that is.
+      const rest = single.thread_id && single.thread_id !== threadId ? await this.getThread(single.thread_id, folder) : [];
+      if (rest.length > 0) return rest;
       console.log(`[UnipileMailAdapter] getThread serving 1 message via Unipile getEmail`);
       return [unipileEmailToMessage(single)];
     }
@@ -560,8 +570,7 @@ export class UnipileMailAdapter implements EmailAdapter {
       .from(unipileEmailsCache)
       .where(
         and(
-          eq(unipileEmailsCache.unipileAccountId, this.unipileAccountId),
-          canBeShown,
+          this.keptCopies(),
           or(
             eq(unipileEmailsCache.threadId, threadId),
             eq(unipileEmailsCache.emailId, threadId),
