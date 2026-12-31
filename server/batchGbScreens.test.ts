@@ -91,10 +91,11 @@ describe("the app shell's loose ends (G66)", () => {
     expect(shell).not.toMatch(/>(Ctrl K|⌘K)<\/kbd>/);
   });
 
-  it("the drawer's close button is called that, and only shows on a phone", () => {
+  // Below 1024 px since 2026-12-31, when the rail became a drawer on a tablet too.
+  it("the drawer's close button is called that, and only shows where there is a drawer", () => {
     expect(shell).not.toContain('aria-label="Collapse sidebar"');
     const btn = shell.slice(shell.indexOf("onClick={() => setMobileOpen(false)}"), shell.indexOf('aria-label="Close menu"'));
-    expect(btn).toContain("md:hidden");
+    expect(btn).toContain("lg:hidden");
   });
 
   // G66 was a non-admin offered Users and Teams, Audit Log, Security and

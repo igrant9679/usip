@@ -25,6 +25,35 @@ const engine = read("client/src/pages/usip/ARESettings.tsx");
 const status = read("client/src/pages/usip/EngineStatus.tsx");
 const banner = read("client/src/components/usip/WhatsNew.tsx");
 
+describe("the menu leaves the page its room below 1024 px", () => {
+  const shell = read("client/src/components/usip/Shell.tsx");
+
+  it("is a drawer below 1024 px, and always open from there", () => {
+    const aside = shell.slice(shell.indexOf('<aside data-tour-id="sidebar-nav"'), shell.indexOf("mobileOpen ? \"translate-x-0\""));
+    expect(aside).toContain("fixed inset-y-0 left-0");
+    expect(aside).toContain("lg:translate-x-0 lg:static lg:transform-none");
+    expect(aside).not.toMatch(/\b(?:sm|md):/);
+  });
+
+  it("while closed its links are out of the Tab order, and Esc closes it", () => {
+    expect(shell).toContain('mobileOpen ? "translate-x-0" : "-translate-x-full invisible lg:visible"');
+    expect(shell).toContain('if (e.key === "Escape") setMobileOpen(false);');
+  });
+
+  it("the button that opens it, the one that closes it and the backdrop go at the same width", () => {
+    // Any one of them at another width leaves a menu nobody can open, or a dimmed page.
+    const near = (marker: string, before: number, after = 0) => { const at = shell.indexOf(marker); expect(at, marker).toBeGreaterThan(-1); return shell.slice(at - before, at + after); };
+    for (const part of [near('aria-label={mobileOpen ? "Close menu" : "Open menu"}', 160), near('title="Close menu"', 160), near('aria-hidden="true"', 140)]) {
+      expect(part).toContain("lg:hidden");
+      expect(part).not.toContain("md:hidden");
+    }
+  });
+
+  it("the Emails figures take as many to a row as fit", () => {
+    expect(read("client/src/pages/usip/EmailsV2.tsx")).toContain("grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))]");
+  });
+});
+
 describe("text keeps its width on a phone", () => {
   it.each([
     ["the Replies autopilot card", replies, "{MODE_META[mode]?.label}</div>", 4, 2],

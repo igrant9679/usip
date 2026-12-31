@@ -476,6 +476,12 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
   const pendingInvites = (usePendingInvitations().data ?? []).length;
   const [newWsOpen, setNewWsOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMobileOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
   const [helpOpen, setHelpOpen] = useState(false);
   // Elsie from anywhere (owner ask 2026-09-08): Ctrl/Cmd+J toggles her
   // drawer on every page. Ctrl+K is the Library; J sits next to it.
@@ -693,10 +699,14 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
       <CommandPalette isAdmin={isAdminRole(current?.role)} />
       {/* The enforce2fa gate is mounted in App.tsx's AuthGate, not here: the
           settings hub renders without Shell, so it sat outside the gate (G66). */}
-      {/* Mobile backdrop */}
+      {/* The rail is always open from 1024 px (lg). Below that it is a drawer
+          behind the menu button: from 768 to 1023 px it took 240 px of the
+          screen while the pages laid themselves out for all of it, and text
+          beside a button got 3 to 90 px (2026-12-31). */}
+      {/* Drawer backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 bg-black/50 z-40 md:hidden"
+          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
@@ -704,8 +714,9 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
       {/* Sidebar */}
       <aside data-tour-id="sidebar-nav" className={cn(
         "w-60 shrink-0 bg-background text-foreground flex flex-col border-r border-border",
-        "fixed inset-y-0 left-0 z-50 transform transition-transform duration-200 md:translate-x-0 md:static md:transform-none",
-        mobileOpen ? "translate-x-0" : "-translate-x-full",
+        "fixed inset-y-0 left-0 z-50 transform transition-[transform,visibility] duration-200 lg:translate-x-0 lg:static lg:transform-none",
+        // Invisible while closed: off the screen alone left every link in the Tab order.
+        mobileOpen ? "translate-x-0" : "-translate-x-full invisible lg:visible",
       )}
         // Palette-aware rail wash — the chosen theme visibly re-hues the nav.
         style={{ backgroundImage: "linear-gradient(180deg, color-mix(in oklch, var(--primary) 9%, transparent), color-mix(in oklch, var(--primary) 3%, transparent) 40%, transparent 75%)" }}
@@ -731,7 +742,7 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="ml-auto shrink-0 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted md:hidden"
+            className="ml-auto shrink-0 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted lg:hidden"
             title="Close menu"
             aria-label="Close menu"
           >
@@ -819,9 +830,9 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
             className="absolute inset-x-0 bottom-0 h-0.5"
             style={{ background: "linear-gradient(90deg, var(--primary), color-mix(in oklch, var(--primary) 25%, transparent) 60%, transparent)" }}
           />
-          {/* Mobile hamburger */}
+          {/* Opens the drawer */}
           <button
-            className="md:hidden p-2 rounded-md hover:bg-secondary"
+            className="lg:hidden p-2 rounded-md hover:bg-secondary"
             onClick={() => setMobileOpen((v) => !v)}
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
           >

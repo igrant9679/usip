@@ -18,9 +18,9 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "replies-and-autopilots-on-a-phone", at: "2026-12-31T11:00:00Z",
-    title: "Replies, Autopilots and Settings are easier to read on a phone",
-    body: "On a phone, Inbox, Replies, the Autopilots page and some Settings pages squeezed their text into a narrow strip beside the buttons. The text now has the full width, with the buttons, labels and dates below it. The What's new banner is shorter too. Nothing changes on a computer.",
+    id: "easier-on-a-phone-or-tablet", at: "2026-12-31T11:00:00Z",
+    title: "Velocity is easier to read on a phone or a tablet",
+    body: "On a small screen, Replies, Autopilots, Meetings and some Settings pages squeezed their text into a narrow strip beside the buttons. The text now has its room, with buttons and dates below it. On a tablet held upright, or in a narrow window, the menu now opens from the button at the top left, as on a phone. On a full-size screen it stays where it was.",
     href: "/v2/inbox",
   },
   {
