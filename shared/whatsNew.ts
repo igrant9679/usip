@@ -26,8 +26,8 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   },
   {
     id: "smaller-downloads", at: "2026-12-31T19:10:00Z",
-    title: "Long lists are a tenth of the download",
-    body: "What Velocity sends to your browser is compressed now, so long lists such as Tasks, People and the Revenue Engine download about ten times less. You will notice it most on a phone or a slow connection.",
+    title: "Pages download a fraction of what they did",
+    body: "What Velocity sends to your browser is compressed now, so a page downloads three to ten times less: Tasks went from 576 KB to 54, the Revenue Engine from 359 to 65. You will notice it most on a phone or a slow connection.",
   },
   {
     id: "faster-pages", at: "2026-12-31T19:00:00Z",
