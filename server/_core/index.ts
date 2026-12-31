@@ -104,6 +104,7 @@ import { configureTrustProxy } from "./clientIp";
 import { crossSiteCookieWriteGuard, trpcCsrfGuard } from "./csrf";
 import { securityHeaders } from "./securityHeaders";
 import { publicBodyLimit } from "./publicBodyLimit";
+import { compressAnswers } from "./compressAnswers";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -191,6 +192,7 @@ async function startServer() {
   app.use("/api/trpc", trpcCsrfGuard);
   app.use(
     "/api/trpc",
+    compressAnswers,
     createExpressMiddleware({
       router: appRouter,
       createContext,
