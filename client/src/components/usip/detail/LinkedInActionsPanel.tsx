@@ -19,6 +19,7 @@ import { Linkedin, Loader2, MessageSquare, Send, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
+import { draftSent, useKeptDraft } from "@/lib/keptDrafts";
 
 export function LinkedInActionsPanel({
   relatedType,
@@ -40,22 +41,23 @@ export function LinkedInActionsPanel({
   const [typedProfile, setTypedProfile] = useState<string | null>(null);
   const selectedAccountId = pickedAccountId ?? linkedInAccounts[0]?.unipileAccountId ?? "";
   const profileId = typedProfile ?? linkedinUrl ?? "";
-  const [inviteMessage, setInviteMessage] = useState("");
-  const [dmText, setDmText] = useState("");
+  const who = `${relatedType}:${relatedId}`;
+  const [inviteMessage, setInviteMessage] = useKeptDraft(`linkedin-note:${who}`);
+  const [dmText, setDmText] = useKeptDraft(`linkedin-message:${who}`);
 
   const sendInvite = trpc.unipile.sendLinkedInInvite.useMutation({
-    onSuccess: () => {
+    onSuccess: (_r, sent) => {
       toast.success("Connection request sent!");
-      setInviteMessage("");
+      draftSent(`linkedin-note:${who}`, sent.message ?? "");
       utils.activities.list.invalidate({ relatedType: relatedType as any, relatedId });
     },
     onError: (err) => toast.error("Failed to send invite", { description: err.message }),
   });
 
   const sendDm = trpc.unipile.sendMessage.useMutation({
-    onSuccess: () => {
+    onSuccess: (_r, sent) => {
       toast.success("Direct message sent!");
-      setDmText("");
+      draftSent(`linkedin-message:${who}`, sent.text);
       utils.activities.list.invalidate({ relatedType: relatedType as any, relatedId });
     },
     onError: (err) => toast.error("Failed to send DM", { description: err.message }),

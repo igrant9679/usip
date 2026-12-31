@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { trpc } from "@/lib/trpc";
+import { dropLetter, useKeptLetter } from "@/lib/keptDrafts";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { ConfirmButton, confirmAction, fmtDate, StatusPill } from "./Common";
 import { Brain, ChevronDown, CheckCircle2, Clock, Loader2, Paperclip, Phone, Calendar, MessageSquare, RefreshCw, Sparkles, Trash2, Users, XCircle, ShieldCheck, Send, Wand2, Sparkle, Linkedin, UserPlus } from "lucide-react";
@@ -570,8 +571,9 @@ function RecordDrawerForRecord({
   headerExtras,
 }: RecordDrawerProps) {
   const [tab, setTab] = useState<DrawerTab>(() => (HAS_OVERVIEW.includes(relatedType) ? "overview" : "timeline"));
-  const [emailSubject, setEmailSubject] = useState("");
-  const [emailBody, setEmailBody] = useState("");
+  // It waits on its record when the drawer is closed (2026-12-31).
+  const letter = `letter:${relatedType}:${relatedId ?? ""}`;
+  const { subject: emailSubject, setSubject: setEmailSubject, body: emailBody, setBody: setEmailBody, byAi, setByAi } = useKeptLetter(letter);
   const [emailAiPrompt, setEmailAiPrompt] = useState("");
   const [emailAiMode, setEmailAiMode] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
@@ -708,7 +710,7 @@ function RecordDrawerForRecord({
             ...(relatedType === "lead" ? [{ k: "score", label: "Score" }] : []),
             ...(relatedType === "opportunity" ? [{ k: "opp-timeline", label: "Deal Timeline" }] : []),
             ...(relatedType === "opportunity" ? [{ k: "intelligence", label: "AI Intel" }] : []),
-            ...((relatedType === "contact" || relatedType === "lead") ? [{ k: "email", label: "Send Email" }] : []),
+            ...((relatedType === "contact" || relatedType === "lead") ? [{ k: "email", label: emailSubject.trim() || emailBody ? "Send Email (draft)" : "Send Email" }] : []),
             ...((relatedType === "contact" || relatedType === "lead") ? [{ k: "linkedin", label: "LinkedIn" }] : []),
             ...(relatedType === "contact" ? [{ k: "verify", label: "Email Verify" }] : []),
             ...(relatedType === "contact" ? [{ k: "enrich", label: "AI Enrich" }] : []),
@@ -891,10 +893,12 @@ function RecordDrawerForRecord({
               sent={emailSent}
               onSubjectChange={setEmailSubject}
               onBodyChange={setEmailBody}
+              byAi={byAi}
+              onByAi={setByAi}
               onAiPromptChange={setEmailAiPrompt}
               onAiModeChange={setEmailAiMode}
-              onSent={() => { setEmailSent(true); refresh(); }}
-              onReset={() => { setEmailSubject(""); setEmailBody(""); setEmailAiPrompt(""); setEmailAiMode(false); setEmailSent(false); }}
+              onSent={() => { dropLetter(letter); setEmailSent(true); refresh(); }}
+              onReset={() => { dropLetter(letter); setEmailAiPrompt(""); setEmailAiMode(false); setEmailSent(false); }}
             />
           )}
 
@@ -908,10 +912,12 @@ function RecordDrawerForRecord({
               sent={emailSent}
               onSubjectChange={setEmailSubject}
               onBodyChange={setEmailBody}
+              byAi={byAi}
+              onByAi={setByAi}
               onAiPromptChange={setEmailAiPrompt}
               onAiModeChange={setEmailAiMode}
-              onSent={() => { setEmailSent(true); refresh(); }}
-              onReset={() => { setEmailSubject(""); setEmailBody(""); setEmailAiPrompt(""); setEmailAiMode(false); setEmailSent(false); }}
+              onSent={() => { dropLetter(letter); setEmailSent(true); refresh(); }}
+              onReset={() => { dropLetter(letter); setEmailAiPrompt(""); setEmailAiMode(false); setEmailSent(false); }}
             />
           )}
 
@@ -969,6 +975,8 @@ function LeadEmailTab({
   sent,
   onSubjectChange,
   onBodyChange,
+  byAi,
+  onByAi,
   onAiPromptChange,
   onAiModeChange,
   onSent,
@@ -982,6 +990,8 @@ function LeadEmailTab({
   sent: boolean;
   onSubjectChange: (v: string) => void;
   onBodyChange: (v: string) => void;
+  byAi: boolean;
+  onByAi: () => void;
   onAiPromptChange: (v: string) => void;
   onAiModeChange: (v: boolean) => void;
   onSent: () => void;
@@ -991,6 +1001,7 @@ function LeadEmailTab({
     onSuccess: (data) => {
       onSubjectChange(data.subject ?? "");
       onBodyChange(data.body ?? "");
+      onByAi();
       onAiModeChange(false);
       toast.success("AI email generated — review and send");
     },
@@ -1044,7 +1055,7 @@ function LeadEmailTab({
       </div>
       <Button
         className="w-full"
-        onClick={() => send.mutate({ leadId, subject, body, aiGenerated: generate.isSuccess })}
+        onClick={() => send.mutate({ leadId, subject, body, aiGenerated: byAi })}
         disabled={!subject.trim() || isEmptyEmailBody(body) || send.isPending}
       >
         {send.isPending ? <Loader2 className="size-4 animate-spin mr-1" /> : <Send className="size-4 mr-1" />}
@@ -1064,6 +1075,8 @@ function ContactEmailTab({
   sent,
   onSubjectChange,
   onBodyChange,
+  byAi,
+  onByAi,
   onAiPromptChange,
   onAiModeChange,
   onSent,
@@ -1077,6 +1090,8 @@ function ContactEmailTab({
   sent: boolean;
   onSubjectChange: (v: string) => void;
   onBodyChange: (v: string) => void;
+  byAi: boolean;
+  onByAi: () => void;
   onAiPromptChange: (v: string) => void;
   onAiModeChange: (v: boolean) => void;
   onSent: () => void;
@@ -1086,6 +1101,7 @@ function ContactEmailTab({
     onSuccess: (data) => {
       onSubjectChange(data.subject ?? "");
       onBodyChange(data.body ?? "");
+      onByAi();
       onAiModeChange(false);
       toast.success("AI email generated — review and send");
     },
@@ -1139,7 +1155,7 @@ function ContactEmailTab({
       </div>
       <Button
         className="w-full"
-        onClick={() => send.mutate({ contactIds: [contactId], subject, body, aiGenerated: false })}
+        onClick={() => send.mutate({ contactIds: [contactId], subject, body, aiGenerated: byAi })}
         disabled={!subject.trim() || isEmptyEmailBody(body) || send.isPending}
       >
         {send.isPending ? <Loader2 className="size-4 animate-spin mr-1" /> : <Send className="size-4 mr-1" />}

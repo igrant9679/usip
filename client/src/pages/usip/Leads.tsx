@@ -11,6 +11,7 @@ import { RichTextEditor } from "@/components/usip/RichTextEditor";
 import { isEmptyEmailBody } from "@shared/emailBody";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { trpc } from "@/lib/trpc";
+import { dropLetter, lettersToLeads, useKeptLetter } from "@/lib/keptDrafts";
 import { usePermissions } from "@/hooks/usePermissions";
 import {
   Loader2, Plus, Sparkles, Target, UserCheck,
@@ -76,24 +77,25 @@ function tierBadge(grade: string | null | undefined): { label: string; cls: stri
 /* ─── Send Email Modal ──────────────────────────────────────────────────── */
 function SendEmailModal({ open, onOpenChange, leadIds, onComplete }: { open: boolean; onOpenChange: (v: boolean) => void; leadIds: number[]; onComplete: () => void }) {
   const utils = trpc.useUtils();
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
+  // Kept under the leads ticked: one letter for the list was still there, ready to go, for the next ones.
+  const { subject, setSubject, body, setBody, byAi, setByAi } = useKeptLetter(lettersToLeads(leadIds));
   const [aiPrompt, setAiPrompt] = useState("");
   const [useAi, setUseAi] = useState(false);
   const [sent, setSent] = useState(false);
   // Copy only: "Use AI" fills this form and saves no draft (R50).
   const compose = trpc.emailDrafts.compose.useMutation({
-    onSuccess: (d) => { setSubject(d.subject ?? ""); setBody(d.body ?? ""); setUseAi(false); },
+    onSuccess: (d) => { setSubject(d.subject ?? ""); setBody(d.body ?? ""); setByAi(); setUseAi(false); },
     onError: (e: any) => toast.error(e.message),
   });
   // One request for every selected lead, capped on the server, one result
   // per lead (R5). It looped the single send from here, one call a lead.
   const tooMany = leadIds.length > LEAD_BULK_SEND_MAX;
   const send = trpc.leads.sendAdHocEmailBulk.useMutation({
-    onSuccess: (r) => {
+    onSuccess: (r, sent) => {
       const failed = r.results.filter((x) => !x.ok);
       if (r.sent === 0) { toast.error(failed[0]?.error ?? "Nothing was sent"); return; }
       if (failed.length) toast.warning(`Sent to ${r.sent} of ${r.results.length}. ${failed.length} not sent: ${failed[0]?.error ?? "failed"}`);
+      dropLetter(lettersToLeads(sent.leadIds));
       setSent(true);
       invalidateLeadReads(utils);
       onComplete();
@@ -102,7 +104,7 @@ function SendEmailModal({ open, onOpenChange, leadIds, onComplete }: { open: boo
   });
   const sending = send.isPending;
   function sendAll() {
-    const go = () => send.mutate({ leadIds, subject, body, aiGenerated: compose.isSuccess });
+    const go = () => send.mutate({ leadIds, subject, body, aiGenerated: byAi });
     // One lead is the composer's own Send; several are a bulk send, said
     // first with the number (audit U5, X1.8).
     if (leadIds.length <= 1) { go(); return; }
@@ -115,7 +117,7 @@ function SendEmailModal({ open, onOpenChange, leadIds, onComplete }: { open: boo
       destructive: false,
     }, go);
   }
-  function reset() { setSubject(""); setBody(""); setAiPrompt(""); setUseAi(false); setSent(false); }
+  function reset() { setAiPrompt(""); setUseAi(false); setSent(false); }
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) { reset(); } onOpenChange(v); }}>
       <DialogContent className="sm:max-w-lg">

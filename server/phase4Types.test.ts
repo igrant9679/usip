@@ -153,7 +153,7 @@ describe("the bugs behind the other errors are fixed", () => {
     // takes leadIds and sends one per lead on the server, instead of a loop
     // here. Still the input the server takes: leadIds only reach the bulk one.
     expect(s).toContain("const send = trpc.leads.sendAdHocEmailBulk.useMutation({");
-    expect(s).toContain("send.mutate({ leadIds, subject, body, aiGenerated: compose.isSuccess });");
+    expect(s).toContain("send.mutate({ leadIds, subject, body, aiGenerated: byAi });");
     expect(read("server/routers/crm.ts")).toMatch(/sendAdHocEmailBulk: repProcedure\n    \.input\(z\.object\(\{\n      leadIds: z\.array/);
     expect(s).not.toContain("trpc.leads.sendAdHocEmail.useMutation");
     // 2026-11-06 (R50): the AI copy is a preview; it saves no draft.
