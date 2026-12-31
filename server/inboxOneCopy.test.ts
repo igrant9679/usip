@@ -185,6 +185,8 @@ describe("Done in Waiting on you", () => {
   it("two emails with no subject are not taken for one conversation", async () => {
     const first = stored({ subject: "", messageId: "<a@p>", receivedAt: new Date(Date.now() - 5 * HOUR) });
     const last = stored({ subject: null, messageId: "<b@p>" });
+    // Its second copy, saved before 2026-12-31: nothing but the mark says so.
+    stored({ subject: null, messageId: "<b@p>", copyOf: last.id });
     await caller().conversations.markHandled({ id: last.id });
     expect(await waiting()).toEqual([first.id]);
   });
