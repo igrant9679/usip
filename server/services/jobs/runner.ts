@@ -301,6 +301,15 @@ export async function findActiveJob<P>(workspaceId: number, kind: string, matche
   return active.find((j) => matches((j.payload ?? {}) as P)) ?? null;
 }
 
+/** What the queued and running jobs of this kind are working on. */
+export async function activeJobPayloads<P>(workspaceId: number, kind: string): Promise<P[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const active = await db.select({ payload: bulkJobs.payload }).from(bulkJobs)
+    .where(and(eq(bulkJobs.workspaceId, workspaceId), eq(bulkJobs.kind, kind), inArray(bulkJobs.status, ACTIVE)));
+  return active.map((j) => (j.payload ?? {}) as P);
+}
+
 /**
  * A tRPC caller context for the person who started a job, for job kinds that
  * run each item through the same procedure a button runs. Membership, role

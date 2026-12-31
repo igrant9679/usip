@@ -1261,6 +1261,8 @@ export default function People() {
                     return next;
                   }))}
                   checkLabel="Select person"
+                  allChecked={allOnPageChecked}
+                  onCheckAll={toggleAll}
                 />
               ) : (
                 <table className={cn("w-full border-separate border-spacing-0 text-[13px] transition-opacity", isPlaceholderData && "opacity-60")} aria-busy={isPlaceholderData}>

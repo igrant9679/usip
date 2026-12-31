@@ -34,7 +34,7 @@ import { lookupContactInfo, type LookupResult } from "../services/scraper";
 // services/prospectFromSource.ts.
 import { isSyntheticNameProspect } from "../services/prospectFromSource";
 import { reoonCheckBalance, getReoonKey } from "../services/reoon";
-import { PEOPLE_VERIFY_JOB, PEOPLE_VERIFY_MAX, peopleWithEmail, queuePeopleVerify } from "../services/peopleVerify";
+import { PEOPLE_VERIFY_JOB, PEOPLE_VERIFY_MAX, nextToVerify, peopleWithEmail, queuePeopleVerify } from "../services/peopleVerify";
 import { getJob as getBulkJob } from "../services/jobs/runner";
 import { resolveProspectProfileImage } from "../services/profileImage";
 import { SWEEP_DAILY_CAP_MAX, SWEEP_DAILY_CAP_MIN } from "@shared/enrichmentLimits";
@@ -190,26 +190,31 @@ async function exportRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, ws
  * F39): managers only, people with no address left out, the shared Reoon
  * key's daily allowance checked first. Shared by the selection's Verify and
  * by Verify on "all matching" (F30), so both keep the same checks and caps.
+ * Of more than one run takes, it verifies the next 200 (nextToVerify), or as
+ * many as today's allowance has room for.
  */
 async function startPeopleVerify(ctx: { workspace: { id: number }; user: { id: number }; member: { role: string } }, idsIn: number[]) {
   requireMinRole(ctx.member.role, "manager", "Only managers and admins can verify people's emails.");
   const ids = Array.from(new Set(idsIn));
-  const withEmail = await peopleWithEmail(ctx.workspace.id, ids);
-  if (withEmail.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "None of these people has an email address to verify." });
+  const all = await peopleWithEmail(ctx.workspace.id, ids);
+  if (all.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "None of these people has an email address to verify." });
   const apiKey = await getReoonKey(ctx.workspace.id);
   if (!apiKey) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Reoon verification is not configured or is turned off for this workspace (Settings → Data sources)." });
   const { sharedHeadroom } = await import("./emailVerification");
   const headroom = await sharedHeadroom(ctx.workspace.id, apiKey);
-  if (withEmail.length > headroom) {
+  const inTurn = all.length > PEOPLE_VERIFY_MAX;
+  if (inTurn ? headroom === 0 : all.length > headroom) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: headroom === 0
         ? "This workspace has used today's allowance on the shared Reoon key."
-        : `Today's allowance on the shared Reoon key has room for ${headroom.toLocaleString()} more addresses; this selection has ${withEmail.length.toLocaleString()}. Select fewer, or try again tomorrow.`,
+        : `Today's allowance on the shared Reoon key has room for ${headroom.toLocaleString()} more addresses; this selection has ${all.length.toLocaleString()}. Select fewer, or try again tomorrow.`,
     });
   }
-  const q = await queuePeopleVerify(ctx.workspace.id, ctx.user.id, withEmail);
-  return { ...q, queued: withEmail.length, noEmail: ids.length - withEmail.length };
+  const turn = inTurn ? await nextToVerify(ctx.workspace.id, all, Math.min(PEOPLE_VERIFY_MAX, headroom)) : { ids: all, left: 0 };
+  if (turn.ids.length === 0) throw new TRPCError({ code: "CONFLICT", message: "All of these people are being verified already." });
+  const q = await queuePeopleVerify(ctx.workspace.id, ctx.user.id, turn.ids);
+  return { ...q, queued: turn.ids.length, left: turn.left, noEmail: ids.length - all.length };
 }
 
 export const prospectsRouter = router({
@@ -837,7 +842,7 @@ export const prospectsRouter = router({
    * contact bulk verify checks it. The page confirms the count first (F8).
    */
   verifyEmailBulk: workspaceProcedure
-    .input(z.object({ ids: z.array(z.number().int().positive()).min(1).max(PEOPLE_VERIFY_MAX) }))
+    .input(z.object({ ids: z.array(z.number().int().positive()).min(1).max(PEOPLE_MATCH_MAX) }))
     .mutation(async ({ ctx, input }) => startPeopleVerify(ctx, input.ids)),
 
   /** A bulk verify's progress, for the People toolbar (F39). */
@@ -865,7 +870,8 @@ export const prospectsRouter = router({
    * A bulk action on everyone matching the list's filter (F30), as a job.
    * `expectedTotal` is the count the confirmation stated: if the list no
    * longer matches that many, nothing runs and the person confirms again.
-   * Verify keeps its 200-a-time limit and its credit checks (F39, F8).
+   * Verify keeps its credit checks (F39, F8) and spends on 200 at a time at
+   * most: of more, on the next 200 (startPeopleVerify).
    */
   bulkByFilter: workspaceProcedure
     .input(z.object({
@@ -881,8 +887,8 @@ export const prospectsRouter = router({
       }).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      const cap = input.action === "verify" ? PEOPLE_VERIFY_MAX : PEOPLE_MATCH_MAX;
-      const { ids, total } = await matchingPeopleIds(ctx.workspace.id, input.filter, cap);
+      const cap = PEOPLE_MATCH_MAX;
+      const { ids, total } = await matchingPeopleIds(ctx.workspace.id, input.filter);
       if (total !== input.expectedTotal) {
         throw new TRPCError({ code: "CONFLICT", message: `${total.toLocaleString()} ${total === 1 ? "person matches" : "people match"} these filters now, not ${input.expectedTotal.toLocaleString()}. Check the count and confirm again.` });
       }

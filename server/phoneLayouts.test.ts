@@ -106,6 +106,25 @@ describe("a list's rows become stacked cards (U8)", () => {
     ...extra,
   } as any));
 
+  // 2026-12-31: the cards had no header, so a page was fifty taps and "Select
+  // all N matching", which waits for a whole page, was out of reach.
+  it("a page is ticked in one tap, as from the table's header", () => {
+    const out = cards({ onCheck: () => {}, onCheckAll: () => {}, allChecked: true, checked: () => false });
+    const [first, ...rest] = out.split("<li").slice(1);
+    expect(first).toContain("Select all on this page</label>");
+    expect(first).toContain('aria-checked="true"');
+    expect(rest).toHaveLength(2);
+    expect(rest.join("")).not.toContain('aria-checked="true"');
+    expect(cards({ onCheck: () => {} })).not.toContain("Select all");
+    expect(cards({ onCheckAll: () => {}, rows: [] })).not.toContain("Select all");
+    for (const [page, all] of [["People", "allOnPageChecked"], ["Companies", "allChecked"], ["Leads", "allSelected"]]) {
+      const src = read(`client/src/pages/usip/${page}.tsx`);
+      const list = src.slice(src.indexOf("<RecordCards"), src.indexOf("/>\n", src.indexOf("checkLabel=")));
+      expect(list, page).toContain(`allChecked={${all}}`);
+      expect(list, page).toContain("onCheckAll={toggleAll}");
+    }
+  });
+
   it("one card per row: the primary line, then label and value", () => {
     const out = cards();
     expect(out).toContain('<ul aria-label="People" data-record-cards=""');
