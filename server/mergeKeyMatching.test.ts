@@ -147,7 +147,7 @@ describe("no file re-declares a merge renderer", () => {
   });
 
   it("every implementation matches keys via @shared/mergeKeys", () => {
-    for (const rel of ["server/mergeVars.ts", "server/areEngine.ts"]) {
+    for (const rel of ["server/mergeVars.ts", "server/services/are/stepText.ts"]) {
       expect(stripped(rel), rel).toContain("@shared/mergeKeys");
       // The old hand-rolled rule must not come back alongside it.
       expect(stripped(rel), rel).not.toMatch(/toLowerCase\(\)\.replace\(\/\[_\\s\]/);

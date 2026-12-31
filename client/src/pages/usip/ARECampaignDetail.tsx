@@ -2047,7 +2047,7 @@ type SignalFeedRow = {
   executionQueueId: number | null;
   stepIndex: number | null;
   channel: string | null;
-  messageContent: unknown;
+  messageContent: { subject: string | null } | null;
   messageSentAt: string | Date | null;
   messageStatus: string | null;
 };
@@ -2136,7 +2136,7 @@ function SignalRow({ s, onOpen, selected, onToggleSelect }: { s: SignalFeedRow; 
       ? `/prospects/${s.personProspectId}`
       : null;
 
-  const mc = (s.messageContent ?? null) as { subject?: string } | null;
+  const mc = s.messageContent;
   const step = s.stepIndex != null ? `Step ${s.stepIndex + 1}` : stepLabelFromPayload(s.rawPayload);
   const messageRef = [step, mc?.subject ? `“${mc.subject}”` : null].filter(Boolean).join(" · ");
 

@@ -91,6 +91,19 @@ describe("a step that hasn't gone yet, as its person will read it", () => {
     expect(got.body).toContain("Best,\nPat Hill");
   });
 
+  it("in the campaign's list of signals: the subject alone, filled; a signal without an email has none", async () => {
+    rows("are_signal_log").push(
+      { id: 1, workspaceId: WS, campaignId: 3, prospectQueueId: 5, executionQueueId: 1, signalType: "email_open", processedAt: new Date(Date.UTC(2027, 0, 9)) },
+      { id: 2, workspaceId: WS, campaignId: 3, prospectQueueId: 6, executionQueueId: null, signalType: "email_reply", processedAt: new Date(Date.UTC(2027, 0, 8)) },
+    );
+    const got = await caller().are.execution.getSignalLog({ campaignId: 3 });
+    expect(got.map((s) => [s.id, s.firstName, s.messageContent])).toEqual([
+      [1, "KIMM", { subject: "Best of luck with Hill Foundation's next chapter" }],
+      [2, "Sam", null],
+    ]);
+    expect(Object.keys(got[0]).filter((k) => /^(reader|now)/.test(k))).toEqual([]);
+  });
+
   it("showing one makes no booking link", async () => {
     await caller().emailActivity.get({ kind: "queued", id: 1 });
     expect(rows("booking_links")).toHaveLength(0);

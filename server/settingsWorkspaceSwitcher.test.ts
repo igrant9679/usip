@@ -18,7 +18,7 @@ const legacy = read("client/src/pages/usip/Settings.tsx");
 
 describe("Settings switches workspace through the Shell's top bar", () => {
   it("the hub renders inside the Shell and draws no switcher of its own", () => {
-    expect(hub).toContain('import { Shell, ShellEmbedContext } from "@/components/usip/Shell";');
+    expect(hub).toContain('import { Shell, ShellEmbedContext, ShellTitleOwnedContext } from "@/components/usip/Shell";');
     expect(hub).toContain('<Shell title="Settings">');
     expect(hub).not.toContain("SettingsWorkspaceSwitcher");
     expect(hub).not.toContain("<WorkspaceSwitchList");

@@ -841,7 +841,7 @@ export const executionRouter = router({
           OR ${prospectQueue.companyName} LIKE ${like}
         )`);
       }
-      return db
+      const rows = await db
         .select({
           id: areSignalLog.id,
           signalType: areSignalLog.signalType,
@@ -870,13 +870,22 @@ export const executionRouter = router({
           messageContent: areExecutionQueue.messageContent,
           messageSentAt: areExecutionQueue.executedAt,
           messageStatus: areExecutionQueue.status,
+          ...readerColumns,
         })
         .from(areSignalLog)
-        .leftJoin(prospectQueue, eq(prospectQueue.id, areSignalLog.prospectQueueId))
-        .leftJoin(areExecutionQueue, eq(areExecutionQueue.id, areSignalLog.executionQueueId))
+        .leftJoin(prospectQueue, and(eq(prospectQueue.id, areSignalLog.prospectQueueId), eq(prospectQueue.workspaceId, areSignalLog.workspaceId)))
+        .leftJoin(prospects, and(eq(prospects.id, prospectQueue.personProspectId), eq(prospects.workspaceId, areSignalLog.workspaceId)))
+        .leftJoin(areExecutionQueue, and(eq(areExecutionQueue.id, areSignalLog.executionQueueId), eq(areExecutionQueue.workspaceId, areSignalLog.workspaceId)))
         .where(and(...conditions))
         .orderBy(desc(areSignalLog.processedAt))
         .limit(input.limit);
+      // The row names the email by its subject, as the person read it; the
+      // whole email is getMessage's to give (2026-12-31).
+      return rows.map(({ messageContent, readerFirstName, readerLastName, readerCompany, readerTitle, nowFirstName, nowLastName, ...row }) => {
+        const mc = (messageContent ?? null) as { subject?: string } | null;
+        const reader = readerOf({ readerFirstName, readerLastName, readerCompany, readerTitle, nowFirstName, nowLastName });
+        return { ...row, messageContent: mc ? { subject: stepAsRead(mc.subject, reader) } : null };
+      });
     }),
 
   /**
