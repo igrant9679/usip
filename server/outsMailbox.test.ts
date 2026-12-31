@@ -19,7 +19,7 @@ const h = vi.hoisted(() => {
     fetched: [] as Array<[string, string]>,
     attachments: new Map<string, { data: Buffer; contentType: string; filename: string }>(),
     attachmentFails: false,
-    listCalls: 0,
+    listCalls: 0, listArgs: [] as unknown[],
     folderCalls: 0,
     listFails: false,
   };
@@ -37,8 +37,8 @@ vi.mock("./emailAdapter", async (a) => ({
       if (!a) throw new Error("not found");
       return a;
     },
-    listThreads: async () => {
-      h.listCalls++;
+    listThreads: async (...a: unknown[]) => {
+      h.listCalls++; h.listArgs.push(a);
       if (h.listFails) throw new Error("provider timeout");
       return { threads: [{ threadId: `t${h.listCalls}`, subject: "Hi" }] };
     },
@@ -81,7 +81,7 @@ beforeEach(() => {
   h.fetched = [];
   h.attachments = new Map([["att-1", pdf]]);
   h.attachmentFails = false;
-  h.listCalls = 0;
+  h.listCalls = 0; h.listArgs = [];
   h.folderCalls = 0;
   h.listFails = false;
   invalidateMailboxCache();
@@ -227,6 +227,11 @@ describe("Mailbox keeps the provider's thread list briefly (L8)", () => {
       expected++;
       expect(h.listCalls).toBe(expected);
     }
+  });
+
+  it("the next page is asked for by cursor, or by pageToken from a page opened earlier", async () => {
+    for (const at of [{ cursor: "50" }, { pageToken: "50" }, { cursor: null }]) await caller().mailbox.listThreads({ accountId: 7, folder: "INBOX", maxResults: 50, ...at });
+    expect(h.listArgs).toEqual([["INBOX", "50", 50], ["INBOX", undefined, 50]]); // the second one was kept
   });
 
   it("a failed read is not kept", async () => {

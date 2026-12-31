@@ -191,3 +191,14 @@ export function forwardedBlock(o: ForwardedOriginal): { html: string; text: stri
     `\n\n${o.bodyText ?? ""}`;
   return { html, text };
 }
+
+/** Where the next page of a folder starts: after this one, or at this one again when it couldn't be read. Null: that was all. */
+export function olderPage(last: { nextPageToken?: string | null; error?: string | null }, at: string | null | undefined): string | null {
+  return (last.error ? at : last.nextPageToken) || null;
+}
+
+/** Pages of a folder as one list: a conversation with emails on two pages is listed once, where its newest one is. */
+export function eachThreadOnce<T extends { threadId: string }>(threads: T[]): T[] {
+  const seen = new Set<string>();
+  return threads.filter((t) => !seen.has(t.threadId) && !!seen.add(t.threadId));
+}

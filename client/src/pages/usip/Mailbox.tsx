@@ -56,6 +56,7 @@ import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
 import {
   MAILBOX_ATTACHMENT_LIMIT_BYTES, attachmentLimitProblem, composeBodyHtml, forwardedAttachmentRefs, forwardedBlock,
   firstSeenUnread, newestHere, replyAddressing, replyAllAddressing,
+  eachThreadOnce, olderPage,
 } from "@shared/mailCompose";
 
 /** Compact "Agent call-backs" rail link — only renders when Grok voice agents
@@ -175,7 +176,7 @@ function SnoozePopover({ accountId, thread, onSnoozed }: {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="gap-1.5 text-xs">
+        <Button variant="ghost" size="sm" className="gap-1.5 text-xs" aria-label="Snooze">
           <Clock className="size-3.5" />
           <span className="hidden sm:inline">Snooze</span>
         </Button>
@@ -666,23 +667,29 @@ function ThreadView({
     { enabled: !!accountId && !!threadId }
   );
   const readOnly = useReadOnlyWorkspace();
+  // What a change here shows in: the conversation, the folder counts and the
+  // lists. Delete and Move left the email standing in the list.
+  const refreshLists = () => {
+    utils.mailbox.getThread.invalidate({ accountId, threadId });
+    utils.mailbox.listFolders.invalidate();
+    utils.mailbox.listThreads.invalidate();
+    utils.mailbox.searchThreads.invalidate();
+  };
   const markRead = trpc.mailbox.markRead.useMutation({
     onSuccess: () => {
       // Also invalidate folder counts so sidebar unread badges refresh
       // — previously only the thread refreshed, leaving stale counts.
-      utils.mailbox.getThread.invalidate({ accountId, threadId, folder });
-      utils.mailbox.listFolders.invalidate();
-      utils.mailbox.listThreads.invalidate();
+      refreshLists();
     },
     // Opening mail marks it read by itself; a read-only workspace refuses that, and the banner already says why.
     onError: (e) => { if (!readOnly) toast.error("Failed to update read state", { description: e.message }); },
   });
   const moveToTrash = trpc.mailbox.moveToTrash.useMutation({
-    onSuccess: () => { toast.success("Moved to trash"); onDeleted(); },
+    onSuccess: () => { toast.success("Moved to trash"); refreshLists(); onDeleted(); },
     onError: (e) => toast.error(e.message),
   });
   const moveToFolder = trpc.mailbox.moveToFolder.useMutation({
-    onSuccess: () => { toast.success("Message moved"); onMoved(); },
+    onSuccess: () => { toast.success("Message moved"); refreshLists(); onMoved(); },
     onError: (e) => toast.error(e.message),
   });
   const utils = trpc.useUtils();
@@ -732,7 +739,7 @@ function ThreadView({
     <div className="flex flex-col h-full overflow-hidden">
       {/* The buttons take a line of their own when the pane is narrow: Delete ran off the edge. */}
       <div className="px-4 py-2.5 border-b flex flex-wrap items-center gap-2 shrink-0 bg-background">
-        <Button aria-label="Back" variant="ghost" size="icon" onClick={onBack} className="md:hidden shrink-0">
+        <Button aria-label="Back" variant="ghost" size="icon" onClick={onBack} className="@5xl:hidden shrink-0">
           <ChevronLeft className="size-4" />
         </Button>
         <div className="flex-1 min-w-40">
@@ -740,7 +747,7 @@ function ThreadView({
           <p className="text-xs text-muted-foreground">{messages.length} message{messages.length !== 1 ? "s" : ""}</p>
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          <Button variant="ghost" size="sm" className="gap-1.5 text-xs"
+          <Button variant="ghost" size="sm" className="gap-1.5 text-xs" aria-label="Reply"
             onClick={() => onCompose({
               mode: "reply", accountId, to: reply?.to ?? lastMsg.fromEmail,
               subject: "Re: " + lastMsg.subject.replace(/^Re:\s*/i, ""),
@@ -764,7 +771,7 @@ function ThreadView({
               <span className="hidden sm:inline">Reply all</span>
             </Button>
           ) : null}
-          <Button variant="ghost" size="sm" className="gap-1.5 text-xs"
+          <Button variant="ghost" size="sm" className="gap-1.5 text-xs" aria-label="Forward"
             onClick={() => onCompose({
               mode: "forward", accountId, to: "",
               subject: "Fwd: " + lastMsg.subject.replace(/^Fwd:\s*/i, ""),
@@ -776,7 +783,7 @@ function ThreadView({
           {moveFolders.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="gap-1.5 text-xs">
+                <Button variant="ghost" size="sm" className="gap-1.5 text-xs" aria-label="Move">
                   <FolderInput className="size-3.5" />
                   <span className="hidden sm:inline">Move</span>
                   <ChevronDown className="size-3" />
@@ -797,14 +804,14 @@ function ThreadView({
             </DropdownMenu>
           )}
           <Button variant="ghost" size="sm" className="gap-1.5 text-xs"
-            title={lastMsg.unread ? "Mark as read" : "Mark as unread"}
+            aria-label={lastMsg.unread ? "Mark read" : "Mark unread"} title={lastMsg.unread ? "Mark as read" : "Mark as unread"}
             onClick={() => markRead.mutate({ accountId, messageId: lastMsg.messageId, read: !!lastMsg.unread })}>
             {lastMsg.unread ? <MailOpen className="size-3.5" /> : <Mail className="size-3.5" />}
             <span className="hidden sm:inline">{lastMsg.unread ? "Mark read" : "Mark unread"}</span>
           </Button>
           <SnoozePopover accountId={accountId} thread={{ threadId, subject: firstMsg.subject }} onSnoozed={() => {}} />
           <Button variant="ghost" size="sm"
-            className="gap-1.5 text-xs text-destructive hover:text-destructive"
+            className="gap-1.5 text-xs text-destructive hover:text-destructive" aria-label="Delete"
             onClick={() => moveToTrash.mutate({ accountId, messageId: lastMsg.messageId })}
             disabled={moveToTrash.isPending}>
             {moveToTrash.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
@@ -897,13 +904,44 @@ function ThreadRow({ thread, selected, showAccountBadge, onSelect }: {
   );
 }
 
+/**
+ * A folder's conversations, a page at a time. Load more adds the next page
+ * below; until 2026-12-31 it took the first one's place, and the place in one
+ * folder was used in the next one opened.
+ */
+function useFolderThreads(accountId: number | undefined, folder: string, maxResults: number, enabled: boolean) {
+  const q = trpc.mailbox.listThreads.useInfiniteQuery(
+    { accountId: accountId ?? 0, folder, maxResults },
+    { enabled: !!accountId && enabled, getNextPageParam: (last, _all, at) => olderPage(last, at) },
+  );
+  const pages = q.data?.pages ?? [];
+  return {
+    threads: eachThreadOnce(pages.flatMap((p) => p.threads as EmailThread[])),
+    error: pages[0]?.error ?? null,
+    olderFailed: pages.length > 1 && !!pages[pages.length - 1].error,
+    isLoading: q.isLoading, refetch: q.refetch,
+    hasOlder: q.hasNextPage, loadingOlder: q.isFetchingNextPage, loadOlder: () => { q.fetchNextPage(); },
+  };
+}
+
+/** The button under a list that has older emails. */
+function LoadOlder({ failed, loading, onClick }: { failed: boolean; loading: boolean; onClick: () => void }) {
+  return (
+    <div className="p-2 space-y-1">
+      {failed && !loading && <p role="alert" className="text-[11px] text-center text-muted-foreground">Older emails couldn't be loaded just now.</p>}
+      <Button variant="outline" size="sm" className="w-full" disabled={loading} onClick={onClick}>
+        {loading ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : null}{loading ? "Loading…" : failed ? "Try again" : "Load more"}
+      </Button>
+    </div>
+  );
+}
+
 // ─── Single-account thread list ────────────────────────────────────────────────
 
 function SingleAccountThreadList({ accountId, folder, selectedId, onSelect, initialSearch }: {
   accountId: number; folder: string; selectedId?: string; onSelect: (id: string) => void;
   initialSearch?: string;
 }) {
-  const [pageToken, setPageToken] = useState<string | undefined>();
   const [searchQuery, setSearchQuery] = useState(initialSearch ?? "");
   const [debouncedQuery, setDebouncedQuery] = useState(initialSearch ?? "");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -926,12 +964,10 @@ function SingleAccountThreadList({ accountId, folder, selectedId, onSelect, init
     debounceRef.current = setTimeout(() => setDebouncedQuery(q), 400);
   }
 
-  const { data, isLoading, refetch } = trpc.mailbox.listThreads.useQuery(
-    { accountId, folder, pageToken, maxResults: 50 }, { enabled: !!accountId && !debouncedQuery }
-  );
+  const list = useFolderThreads(accountId, folder, 50, !debouncedQuery);
   // The server keeps the list briefly (L8); Refresh asks it to read the mailbox again.
   const refresh = trpc.mailbox.refresh.useMutation({
-    onSuccess: () => { refetch(); },
+    onSuccess: () => { list.refetch(); },
     onError: (e) => toast.error("Refresh failed: " + e.message),
   });
   const { data: searchData, isLoading: searchLoading, error: searchError } = trpc.mailbox.searchThreads.useQuery(
@@ -941,8 +977,8 @@ function SingleAccountThreadList({ accountId, folder, selectedId, onSelect, init
 
   const threads: EmailThread[] = debouncedQuery
     ? ((searchData?.threads ?? []) as EmailThread[])
-    : ((data?.threads ?? []) as EmailThread[]);
-  const loading = debouncedQuery ? searchLoading : isLoading;
+    : list.threads;
+  const loading = debouncedQuery ? searchLoading : list.isLoading;
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
@@ -961,13 +997,13 @@ function SingleAccountThreadList({ accountId, folder, selectedId, onSelect, init
         <div className="flex-1 flex items-center justify-center"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>
       ) : !threads.length ? (
         <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground gap-2 p-4">
-          {(data as any)?.error ? (
+          {!debouncedQuery && list.error ? (
             <>
               <AlertCircle className="size-8 opacity-40 text-amber-500" />
               <p className="text-xs text-center font-medium text-foreground">Couldn't load this folder</p>
               {/* The provider's own error text — an empty folder and a broken
                   fetch are different facts and must not share an empty-state. */}
-              <p className="text-[11px] text-center break-words max-w-[240px]">{(data as any).error}</p>
+              <p className="text-[11px] text-center break-words max-w-[240px]">{list.error}</p>
             </>
           ) : (
             <>
@@ -982,11 +1018,7 @@ function SingleAccountThreadList({ accountId, folder, selectedId, onSelect, init
             <ThreadRow key={t.threadId} thread={t} selected={selectedId === t.threadId}
               showAccountBadge={false} onSelect={() => onSelect(t.threadId)} />
           ))}
-          {!debouncedQuery && data?.nextPageToken && (
-            <div className="p-2">
-              <Button variant="outline" size="sm" className="w-full" onClick={() => setPageToken(data.nextPageToken)}>Load more</Button>
-            </div>
-          )}
+          {!debouncedQuery && list.hasOlder && <LoadOlder failed={list.olderFailed} loading={list.loadingOlder} onClick={list.loadOlder} />}
         </ScrollArea>
       )}
     </div>
@@ -1008,11 +1040,11 @@ function CentralInboxThreadList({ accounts, selectedId, onSelect }: {
     debounceRef.current = setTimeout(() => setDebouncedQuery(q), 400);
   }
 
-  const q0 = trpc.mailbox.listThreads.useQuery({ accountId: accounts[0]?.id ?? 0, folder: "INBOX", maxResults: 30 }, { enabled: !!accounts[0] && !debouncedQuery });
-  const q1 = trpc.mailbox.listThreads.useQuery({ accountId: accounts[1]?.id ?? 0, folder: "INBOX", maxResults: 30 }, { enabled: !!accounts[1] && !debouncedQuery });
-  const q2 = trpc.mailbox.listThreads.useQuery({ accountId: accounts[2]?.id ?? 0, folder: "INBOX", maxResults: 30 }, { enabled: !!accounts[2] && !debouncedQuery });
-  const q3 = trpc.mailbox.listThreads.useQuery({ accountId: accounts[3]?.id ?? 0, folder: "INBOX", maxResults: 30 }, { enabled: !!accounts[3] && !debouncedQuery });
-  const q4 = trpc.mailbox.listThreads.useQuery({ accountId: accounts[4]?.id ?? 0, folder: "INBOX", maxResults: 30 }, { enabled: !!accounts[4] && !debouncedQuery });
+  const q0 = useFolderThreads(accounts[0]?.id, "INBOX", 30, !debouncedQuery);
+  const q1 = useFolderThreads(accounts[1]?.id, "INBOX", 30, !debouncedQuery);
+  const q2 = useFolderThreads(accounts[2]?.id, "INBOX", 30, !debouncedQuery);
+  const q3 = useFolderThreads(accounts[3]?.id, "INBOX", 30, !debouncedQuery);
+  const q4 = useFolderThreads(accounts[4]?.id, "INBOX", 30, !debouncedQuery);
   const s0 = trpc.mailbox.searchThreads.useQuery({ accountId: accounts[0]?.id ?? 0, query: debouncedQuery, folder: "INBOX" }, { enabled: !!accounts[0] && !!debouncedQuery });
   const s1 = trpc.mailbox.searchThreads.useQuery({ accountId: accounts[1]?.id ?? 0, query: debouncedQuery, folder: "INBOX" }, { enabled: !!accounts[1] && !!debouncedQuery });
   const s2 = trpc.mailbox.searchThreads.useQuery({ accountId: accounts[2]?.id ?? 0, query: debouncedQuery, folder: "INBOX" }, { enabled: !!accounts[2] && !!debouncedQuery });
@@ -1025,11 +1057,14 @@ function CentralInboxThreadList({ accounts, selectedId, onSelect }: {
     onError: (e) => toast.error("Refresh failed: " + e.message),
   });
   const ss = [s0, s1, s2, s3, s4].slice(0, accounts.length);
+  const older = qs.filter((q) => q.hasOlder);
+  // A mailbox that couldn't be read is not an empty one.
+  const notLoaded = debouncedQuery ? [] : accounts.slice(0, qs.length).filter((_, i) => qs[i].error).map((a) => a.email);
   const isLoading = debouncedQuery ? ss.some((q) => q.isLoading) : qs.some((q) => q.isLoading);
   const allThreads: EmailThread[] = debouncedQuery
     ? ss.flatMap((q, i) => ((q.data?.threads ?? []) as EmailThread[]).map((t) => ({ ...t, accountId: accounts[i].id, accountEmail: accounts[i].email })))
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    : qs.flatMap((q, i) => ((q.data?.threads ?? []) as EmailThread[]).map((t) => ({ ...t, accountId: accounts[i].id, accountEmail: accounts[i].email })))
+    : qs.flatMap((q, i) => q.threads.map((t) => ({ ...t, accountId: accounts[i].id, accountEmail: accounts[i].email })))
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   return (
@@ -1045,12 +1080,17 @@ function CentralInboxThreadList({ accounts, selectedId, onSelect }: {
             placeholder="Search all inboxes..." className="pl-7 h-7 text-xs" />
         </div>
       </div>
+      {notLoaded.length > 0 && !isLoading && (
+        <p role="alert" className="px-3 py-1.5 border-b text-[11px] text-muted-foreground flex items-start gap-1.5 shrink-0">
+          <AlertCircle className="size-3.5 mt-px shrink-0 text-amber-500" /> <span className="min-w-0 break-words">Couldn't load {notLoaded.join(", ")}. Press Refresh to try again.</span>
+        </p>
+      )}
       {isLoading ? (
         <div className="flex-1 flex items-center justify-center"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>
       ) : !allThreads.length ? (
         <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground gap-2 p-4">
           <MailOpen className="size-8 opacity-30" />
-          <p className="text-xs text-center">{!debouncedQuery ? "No messages across any account." : ss.some((q) => q.error) ? "Some mailboxes couldn't be searched just now. Try again in a minute." : `No results for "${debouncedQuery}"`}</p>
+          <p className="text-xs text-center">{!debouncedQuery ? (notLoaded.length ? "Nothing to show yet." : "No messages across any account.") : ss.some((q) => q.error) ? "Some mailboxes couldn't be searched just now. Try again in a minute." : `No results for "${debouncedQuery}"`}</p>
         </div>
       ) : (
         <ScrollArea className="flex-1">
@@ -1058,6 +1098,7 @@ function CentralInboxThreadList({ accounts, selectedId, onSelect }: {
             <ThreadRow key={t.accountId + "-" + t.threadId} thread={t} selected={selectedId === t.threadId}
               showAccountBadge={true} onSelect={() => onSelect(t.threadId, t.accountId!)} />
           ))}
+          {!debouncedQuery && older.length > 0 && <LoadOlder failed={older.some((q) => q.olderFailed)} loading={older.some((q) => q.loadingOlder)} onClick={() => older.forEach((q) => q.loadOlder())} />}
         </ScrollArea>
       )}
     </div>
@@ -1096,6 +1137,8 @@ export function MailboxPanel({ className }: { className?: string }) {
   const [selectedThreadAccountId, setSelectedThreadAccountId] = useState<number | undefined>();
   const [composeState, setComposeState] = useState<ComposeState | null>(null);
   const [repUserId, setRepUserId] = useState<number | undefined>();
+  // Where only one column fits: the mailboxes and folders instead of the list.
+  const [showFolders, setShowFolders] = useState(false);
 
   // Deep-link from the Inbox "Open in Mailbox" link: /mailbox?reply=<id>.
   // Resolve the reply → its sending account + sender email, switch to that
@@ -1188,14 +1231,25 @@ export function MailboxPanel({ className }: { className?: string }) {
   };
 
   const readingPaneAccountId = selectedThreadAccountId ?? currentAccountId;
+  const viewName = selectedView.type === "central" ? "Central Inbox"
+    : `${folderList.find((f) => f.path === selectedFolder)?.name ?? selectedFolder} · ${(accounts as Account[]).find((a) => a.id === currentAccountId)?.email ?? ""}`;
 
   return (
     <>
-      <div className={cn("flex overflow-hidden", className)}>
+      {/* Three columns where they fit. With less room the folders step aside
+          while an email is open; on a phone there is one column at a time.
+          The panel's own width decides, as the app's menu takes some of the
+          window: on a phone an email was left a strip off the screen. */}
+      <div className={cn("@container flex flex-col", className)}>
+      <div className="flex flex-1 min-h-0 overflow-hidden">
 
         {/* Left panel */}
-        <div className="w-52 shrink-0 border-r bg-muted/20 flex flex-col overflow-hidden">
+        <div className={cn("shrink-0 border-r bg-muted/20 flex-col overflow-hidden w-full @2xl:w-52 @2xl:flex",
+          showFolders ? "flex" : "hidden", selectedThreadId && "@2xl:hidden @5xl:flex")}>
           <div className="p-2.5 border-b space-y-2">
+            <Button variant="ghost" size="sm" className="w-full justify-start @2xl:hidden" onClick={() => setShowFolders(false)}>
+              <ChevronLeft className="size-4 mr-1" /> Back to the list
+            </Button>
             <Button size="sm" className="w-full" onClick={() => openCompose()} disabled={!(accounts as Account[]).length}
               title={(accounts as Account[]).length ? "Write a new email" : "Connect a mailbox on Connected Accounts to compose"}>
               <Pencil className="size-3.5 mr-2" /> Compose
@@ -1224,7 +1278,7 @@ export function MailboxPanel({ className }: { className?: string }) {
           <ScrollArea className="flex-1 min-h-0">
             <div className="p-2 space-y-0.5">
               <button
-                onClick={() => { setSelectedView({ type: "central" }); setSelectedFolder("INBOX"); clearThread(); }}
+                onClick={() => { setSelectedView({ type: "central" }); setSelectedFolder("INBOX"); clearThread(); setShowFolders(false); }}
                 className={cn(
                   "w-full text-left px-2 py-1.5 rounded-md text-xs flex items-center gap-2 transition-colors font-medium",
                   selectedView.type === "central" ? "bg-primary/10 text-primary" : "hover:bg-muted text-foreground"
@@ -1243,7 +1297,7 @@ export function MailboxPanel({ className }: { className?: string }) {
                   <div className="text-[10px] uppercase tracking-wider text-muted-foreground px-2 pt-3 pb-1">Accounts</div>
                   {(accounts as Account[]).map((acc) => (
                     <button key={acc.id}
-                      onClick={() => { setSelectedView({ type: "account", accountId: acc.id }); setSelectedFolder("INBOX"); clearThread(); }}
+                      onClick={() => { setSelectedView({ type: "account", accountId: acc.id }); setSelectedFolder("INBOX"); clearThread(); setShowFolders(false); }}
                       className={cn(
                         "w-full text-left px-2 py-1.5 rounded-md text-xs flex items-center gap-2 transition-colors",
                         selectedView.type === "account" && (selectedView as any).accountId === acc.id
@@ -1265,7 +1319,7 @@ export function MailboxPanel({ className }: { className?: string }) {
                     const Icon = folderIcon(f.path);
                     return (
                       <button key={f.path}
-                        onClick={() => { setSelectedFolder(f.path); clearThread(); }}
+                        onClick={() => { setSelectedFolder(f.path); clearThread(); setShowFolders(false); }}
                         className={cn(
                           "w-full text-left px-2 py-1.5 rounded-md text-xs flex items-center gap-2 transition-colors",
                           selectedFolder === f.path ? "bg-primary/10 text-primary" : "hover:bg-muted text-muted-foreground"
@@ -1282,7 +1336,13 @@ export function MailboxPanel({ className }: { className?: string }) {
         </div>
 
         {/* Center panel: thread list */}
-        <div className={cn("w-80 shrink-0 border-r flex flex-col overflow-hidden", selectedThreadId && "hidden md:flex")}>
+        <div className={cn("shrink-0 border-r flex-col overflow-hidden w-full @2xl:w-80 @2xl:flex", showFolders || selectedThreadId ? "hidden" : "flex")}>
+          <div className="flex items-center gap-2 p-2 border-b shrink-0 @2xl:hidden">
+            <Button variant="outline" size="sm" className="flex-1 min-w-0 justify-start" aria-label={`Mailboxes and folders, now ${viewName}`} onClick={() => setShowFolders(true)}>
+              <Inbox className="size-3.5 mr-1 shrink-0" /> <span className="truncate">{viewName}</span> <ChevronDown className="size-3 ml-auto shrink-0" />
+            </Button>
+            <Button size="sm" onClick={() => openCompose()} disabled={!(accounts as Account[]).length}><Pencil className="size-3.5 mr-1" /> Compose</Button>
+          </div>
           {selectedView.type === "central" ? (
             (accounts as Account[]).length ? (
               <CentralInboxThreadList accounts={accounts as Account[]} selectedId={selectedThreadId}
@@ -1304,7 +1364,7 @@ export function MailboxPanel({ className }: { className?: string }) {
         </div>
 
         {/* Right panel: reading pane */}
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className={cn("flex-1 min-w-0 flex-col overflow-hidden @2xl:flex", selectedThreadId && !showFolders ? "flex" : "hidden")}>
           {selectedThreadId && readingPaneAccountId ? (
             <ThreadView
               accountId={readingPaneAccountId} threadId={selectedThreadId}
@@ -1327,6 +1387,7 @@ export function MailboxPanel({ className }: { className?: string }) {
             </div>
           )}
         </div>
+      </div>
       </div>
 
       {composeState && (

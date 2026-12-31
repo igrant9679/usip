@@ -360,6 +360,8 @@ export const mailboxRouter = router({
     .input(z.object({
       accountId: z.number(),
       folder: z.string().default("INBOX"),
+      /** Where the next page starts: `cursor` from the page's Load more, `pageToken` from pages opened before 2026-12-31. */
+      cursor: z.string().nullish(),
       pageToken: z.string().optional(),
       maxResults: z.number().min(1).max(100).default(50),
       repUserId: z.number().optional(),
@@ -369,6 +371,7 @@ export const mailboxRouter = router({
       const acc = await getAccount(input.accountId, ctx.workspace.id);
       await assertMailboxReadOwnership(ctx, acc);
       const adapter = createEmailAdapter(acc);
+      const pageToken = input.cursor ?? input.pageToken;
       // An adapter failure must NOT render as "This folder is empty" — an
       // empty folder and a broken fetch are different facts, and collapsing
       // them cost a whole debugging round-trip on the owner's mailbox
@@ -380,8 +383,8 @@ export const mailboxRouter = router({
       // (audit 2026-10-20, L8): the provider read took 8.9 s live, on every
       // open and every refetch. A failed read is never kept.
       try {
-        const res = await cachedMailboxRead(acc, "threads", [input.folder, input.pageToken ?? null, input.maxResults],
-          () => adapter.listThreads(input.folder, input.pageToken, input.maxResults));
+        const res = await cachedMailboxRead(acc, "threads", [input.folder, pageToken ?? null, input.maxResults],
+          () => adapter.listThreads(input.folder, pageToken, input.maxResults));
         return { ...res, error: null as string | null };
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
