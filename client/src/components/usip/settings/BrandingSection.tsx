@@ -17,10 +17,11 @@
  * to whichever of the three backends changed. All writes are admin-gated
  * server-side; inputs disable + a hint shows for non-admins.
  */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
+import { typedIn, useFormFrom } from "@/hooks/useFormFrom";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,35 @@ import { isAdminRole } from "@shared/roleRank";
 const TONES = ["professional", "conversational", "direct", "empathetic", "authoritative"] as const;
 type Tone = (typeof TONES)[number];
 const HEX = /^#([0-9A-Fa-f]{6})$/;
+
+type BrandingForm = {
+  logoUrl: string; brandPrimary: string; description: string; valueProp: string; industry: string; website: string;
+  keywords: string[]; topics: string[]; tone: Tone; vocabulary: string[]; avoidWords: string[]; applyToAI: boolean;
+};
+/** Which boxes each of the three backends keeps: only the ones with a change are saved. */
+const IN_SETTINGS = ["brandPrimary", "description", "valueProp", "industry", "website", "keywords", "topics"] as const;
+const IN_VOICE = ["tone", "vocabulary", "avoidWords", "applyToAI"] as const;
+const IN_LOGO = ["logoUrl"] as const;
+const list = (v: unknown): string[] => (Array.isArray(v) ? v : []);
+
+/** The three answers as one form. A workspace with no brand voice yet has none (null). */
+export function brandingForm(s: any, v: any, b: any): BrandingForm {
+  return {
+    logoUrl: b?.logoUrl ?? "",
+    brandPrimary: s?.brandPrimary ?? "#14B89A",
+    description: s?.companyDescription ?? "",
+    valueProp: s?.valueProposition ?? "",
+    industry: s?.companyIndustry ?? "",
+    website: s?.companyWebsite ?? "",
+    keywords: list(s?.companyKeywords),
+    topics: list(s?.companyTopics),
+    tone: TONES.includes(v?.tone) ? v.tone : "professional",
+    vocabulary: list(v?.vocabulary),
+    avoidWords: list(v?.avoidWords),
+    applyToAI: v?.applyToAI !== false,
+  };
+}
+const BLANK = brandingForm(null, null, null);
 
 function Card({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
@@ -132,68 +162,22 @@ export function BrandingSection() {
   const voice = trpc.brandVoice.get.useQuery();
   const branding = trpc.workspace.getBranding.useQuery();
 
-  // form state, seeded once all three loads resolve
-  const [logoUrl, setLogoUrl] = useState("");
-  const [brandPrimary, setBrandPrimary] = useState("#14B89A");
-  const [description, setDescription] = useState("");
-  const [valueProp, setValueProp] = useState("");
-  const [industry, setIndustry] = useState("");
-  const [website, setWebsite] = useState("");
-  const [keywords, setKeywords] = useState<string[]>([]);
-  const [topics, setTopics] = useState<string[]>([]);
-  const [tone, setTone] = useState<Tone>("professional");
-  const [vocabulary, setVocabulary] = useState<string[]>([]);
-  const [avoidWords, setAvoidWords] = useState<string[]>([]);
-  const [applyToAI, setApplyToAI] = useState(true);
-  const [seeded, setSeeded] = useState(false);
+  // Filled once all three loads resolve; what is typed while a save is on its way stays (hooks/useFormFrom).
+  const { form, known, set, dirty: changed, fill, saved } = useFormFrom<BrandingForm>(BLANK);
+  const { logoUrl, brandPrimary, description, valueProp, industry, website, keywords, topics, tone, vocabulary, avoidWords, applyToAI } = form;
 
   useEffect(() => {
-    if (seeded || !settings.data || !branding.data || voice.isLoading) return;
-    const s: any = settings.data;
-    setLogoUrl(branding.data.logoUrl ?? "");
-    setBrandPrimary(s.brandPrimary ?? "#14B89A");
-    setDescription(s.companyDescription ?? "");
-    setValueProp(s.valueProposition ?? "");
-    setIndustry(s.companyIndustry ?? "");
-    setWebsite(s.companyWebsite ?? "");
-    setKeywords(Array.isArray(s.companyKeywords) ? s.companyKeywords : []);
-    setTopics(Array.isArray(s.companyTopics) ? s.companyTopics : []);
-    const v: any = voice.data;
-    if (v) {
-      setTone((TONES.includes(v.tone) ? v.tone : "professional") as Tone);
-      setVocabulary(Array.isArray(v.vocabulary) ? v.vocabulary : []);
-      setAvoidWords(Array.isArray(v.avoidWords) ? v.avoidWords : []);
-      setApplyToAI(v.applyToAI !== false);
-    }
-    setSeeded(true);
-  }, [settings.data, branding.data, voice.data, voice.isLoading, seeded]);
+    if (!settings.data || !branding.data || voice.data === undefined) return;
+    fill(brandingForm(settings.data, voice.data, branding.data));
+  }, [settings.data, branding.data, voice.data, fill]);
 
   const saveSettings = trpc.settings.save.useMutation();
   const saveVoice = trpc.brandVoice.save.useMutation();
   const saveLogo = trpc.workspace.updateBranding.useMutation();
   const [saving, setSaving] = useState(false);
 
-  // dirty tracking per backend
-  const s: any = settings.data;
-  const v: any = voice.data;
-  const eqArr = (a: string[], b: any) => JSON.stringify(a) === JSON.stringify(Array.isArray(b) ? b : []);
-  const settingsDirty = seeded && !!s && (
-    brandPrimary !== (s.brandPrimary ?? "#14B89A") ||
-    description !== (s.companyDescription ?? "") ||
-    valueProp !== (s.valueProposition ?? "") ||
-    industry !== (s.companyIndustry ?? "") ||
-    website !== (s.companyWebsite ?? "") ||
-    !eqArr(keywords, s.companyKeywords) ||
-    !eqArr(topics, s.companyTopics)
-  );
-  const voiceDirty = seeded && (
-    tone !== (v?.tone ?? "professional") ||
-    !eqArr(vocabulary, v?.vocabulary) ||
-    !eqArr(avoidWords, v?.avoidWords) ||
-    applyToAI !== (v?.applyToAI !== false)
-  );
-  const logoDirty = seeded && logoUrl.trim() !== (branding.data?.logoUrl ?? "");
-  const dirty = isAdmin && (settingsDirty || voiceDirty || logoDirty);
+  const touches = (keys: ReadonlyArray<keyof BrandingForm>) => typedIn(form, known).some((k) => keys.includes(k));
+  const dirty = isAdmin && changed;
   useUnsavedChangesGuard(dirty);
 
   const save = async () => {
@@ -202,7 +186,7 @@ export function BrandingSection() {
     if (logo && !/^https?:\/\/.+/i.test(logo)) { toast.error("Logo must be a full https:// image URL"); return; }
     setSaving(true);
     try {
-      if (settingsDirty) {
+      if (touches(IN_SETTINGS)) {
         await saveSettings.mutateAsync({
           brandPrimary,
           companyDescription: description.trim() || null,
@@ -213,19 +197,18 @@ export function BrandingSection() {
           companyTopics: topics,
         } as any);
       }
-      if (voiceDirty) {
+      if (touches(IN_VOICE)) {
         await saveVoice.mutateAsync({ tone, vocabulary, avoidWords, applyToAI });
       }
-      if (logoDirty) {
+      if (touches(IN_LOGO)) {
         await saveLogo.mutateAsync({ logoUrl: logo || null });
       }
+      saved(form);
       await Promise.all([
         utils.settings.get.invalidate(),
         utils.brandVoice.get.invalidate(),
         utils.workspace.getBranding.invalidate(),
       ]);
-      // re-seed from fresh server state
-      setSeeded(false);
       toast.success("Branding saved");
     } catch (e: any) {
       toast.error(e?.message ?? "Could not save branding");
@@ -272,7 +255,7 @@ export function BrandingSection() {
                   </div>
                   <div className="flex-1 space-y-1.5">
                     <Label>Logo URL</Label>
-                    <Input aria-label="Logo URL" value={logoUrl} disabled={!isAdmin} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://…/logo.png" />
+                    <Input aria-label="Logo URL" value={logoUrl} disabled={!isAdmin} onChange={(e) => set("logoUrl", e.target.value)} placeholder="https://…/logo.png" />
                   </div>
                 </div>
               </Card>
@@ -280,7 +263,7 @@ export function BrandingSection() {
               {/* Brand colour */}
               <Card title="Brand colour" description="This becomes your workspace's default app accent. Each teammate can still pick a personal palette that overrides it for them.">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <ColorField label="Primary" value={brandPrimary} onChange={setBrandPrimary} disabled={!isAdmin} hint="Buttons, links, active nav." />
+                  <ColorField label="Primary" value={brandPrimary} onChange={(v) => set("brandPrimary", v)} disabled={!isAdmin} hint="Buttons, links, active nav." />
                 </div>
               </Card>
 
@@ -292,7 +275,7 @@ export function BrandingSection() {
                     rows={3}
                     value={description}
                     disabled={!isAdmin}
-                    onChange={(e) => setDescription(e.target.value)}
+                    onChange={(e) => set("description", e.target.value)}
                     placeholder="e.g. LSI Media builds AI marketing systems for nonprofits — automated donor outreach, grant discovery, and campaign analytics."
                     className={cn("w-full rounded-md border px-3 py-2 text-[13px] outline-none", isAdmin ? "border-border bg-background focus:ring-2 focus:ring-ring" : "border-border/60 bg-muted/50 text-muted-foreground/80")}
                   />
@@ -303,7 +286,7 @@ export function BrandingSection() {
                     rows={2}
                     value={valueProp}
                     disabled={!isAdmin}
-                    onChange={(e) => setValueProp(e.target.value)}
+                    onChange={(e) => set("valueProp", e.target.value)}
                     placeholder="The core promise you lead with — e.g. 'Book 3× more donor meetings without adding headcount.'"
                     className={cn("w-full rounded-md border px-3 py-2 text-[13px] outline-none", isAdmin ? "border-border bg-background focus:ring-2 focus:ring-ring" : "border-border/60 bg-muted/50 text-muted-foreground/80")}
                   />
@@ -311,20 +294,20 @@ export function BrandingSection() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <Label>Industry</Label>
-                    <Input aria-label="Industry" value={industry} disabled={!isAdmin} onChange={(e) => setIndustry(e.target.value)} placeholder="e.g. Marketing technology" />
+                    <Input aria-label="Industry" value={industry} disabled={!isAdmin} onChange={(e) => set("industry", e.target.value)} placeholder="e.g. Marketing technology" />
                   </div>
                   <div className="space-y-1.5">
                     <Label>Website</Label>
-                    <Input aria-label="Website" value={website} disabled={!isAdmin} onChange={(e) => setWebsite(e.target.value)} placeholder="lsi-media.com" />
+                    <Input aria-label="Website" value={website} disabled={!isAdmin} onChange={(e) => set("website", e.target.value)} placeholder="lsi-media.com" />
                   </div>
                 </div>
                 <div className="space-y-1.5">
                   <Label>Keywords <span className="text-muted-foreground font-normal">— words that describe your company</span></Label>
-                  <TagInput label="Keywords" value={keywords} onChange={setKeywords} disabled={!isAdmin} placeholder="Type a keyword and press Enter" />
+                  <TagInput label="Keywords" value={keywords} onChange={(v) => set("keywords", v)} disabled={!isAdmin} placeholder="Type a keyword and press Enter" />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Topics <span className="text-muted-foreground font-normal">— themes to emphasise in outreach</span></Label>
-                  <TagInput label="Topics" value={topics} onChange={setTopics} disabled={!isAdmin} placeholder="Type a topic and press Enter" />
+                  <TagInput label="Topics" value={topics} onChange={(v) => set("topics", v)} disabled={!isAdmin} placeholder="Type a topic and press Enter" />
                 </div>
               </Card>
 
@@ -335,14 +318,14 @@ export function BrandingSection() {
                     <div className="text-[13px] font-medium">Apply brand voice to AI</div>
                     <div className="text-xs text-muted-foreground">When off, AI writers ignore the voice + company profile above.</div>
                   </div>
-                  <Switch aria-label="Apply brand voice to AI" checked={applyToAI} disabled={!isAdmin} onCheckedChange={setApplyToAI} />
+                  <Switch aria-label="Apply brand voice to AI" checked={applyToAI} disabled={!isAdmin} onCheckedChange={(v) => set("applyToAI", v)} />
                 </div>
                 <div className="space-y-1.5 max-w-xs">
                   <Label>Tone</Label>
                   <select aria-label="Tone"
                     value={tone}
                     disabled={!isAdmin}
-                    onChange={(e) => setTone(e.target.value as Tone)}
+                    onChange={(e) => set("tone", e.target.value as Tone)}
                     className={cn("w-full rounded-md border px-3 py-2 text-[13px] outline-none capitalize", isAdmin ? "border-border bg-background focus:ring-2 focus:ring-ring" : "border-border/60 bg-muted/50 text-muted-foreground/80")}
                   >
                     {TONES.map((t) => <option key={t} value={t} className="capitalize">{t}</option>)}
@@ -350,11 +333,11 @@ export function BrandingSection() {
                 </div>
                 <div className="space-y-1.5">
                   <Label>Preferred words / phrases</Label>
-                  <TagInput label="Preferred words or phrases" value={vocabulary} onChange={setVocabulary} disabled={!isAdmin} placeholder="Words the AI should favour" />
+                  <TagInput label="Preferred words or phrases" value={vocabulary} onChange={(v) => set("vocabulary", v)} disabled={!isAdmin} placeholder="Words the AI should favour" />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Words to avoid</Label>
-                  <TagInput label="Words to avoid" value={avoidWords} onChange={setAvoidWords} disabled={!isAdmin} placeholder="Words the AI should never use" />
+                  <TagInput label="Words to avoid" value={avoidWords} onChange={(v) => set("avoidWords", v)} disabled={!isAdmin} placeholder="Words the AI should never use" />
                 </div>
               </Card>
 

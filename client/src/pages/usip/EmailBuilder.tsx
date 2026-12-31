@@ -43,6 +43,10 @@ import { pressable } from "@/lib/pressable";
 import { useIsMobile } from "@/hooks/useMobile";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
+import { SaveTracker } from "@/lib/saveTracker";
+import { templateLeftovers } from "@/lib/templateLeftovers";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 type BlockType = "header" | "text" | "image" | "button" | "divider" | "spacer" | "two_column" | "footer";
@@ -54,7 +58,14 @@ interface Block {
   sortOrder: number;
 }
 
-const BLOCK_DEFS: { type: BlockType; label: string; icon: any; defaultProps: Record<string, any> }[] = [
+/**
+ * Without a year or a street address (2026-12-31). A template is kept and used
+ * for years: this one still said 2025. The address was a made-up one, waiting
+ * to be sent to somebody.
+ */
+const FOOTER = "© {{senderCompany}}. All rights reserved.";
+
+export const BLOCK_DEFS: { type: BlockType; label: string; icon: any; defaultProps: Record<string, any> }[] = [
   {
     type: "header",
     label: "Header",
@@ -101,7 +112,7 @@ const BLOCK_DEFS: { type: BlockType; label: string; icon: any; defaultProps: Rec
     type: "footer",
     label: "Footer",
     icon: Footprints,
-    defaultProps: { content: "© 2025 Your Company. All rights reserved.<br>123 Main St, City, State 12345", bgColor: "#f9fafb", textColor: "#6b7280", unsubscribeUrl: "" },
+    defaultProps: { content: FOOTER, bgColor: "#f9fafb", textColor: "#6b7280", unsubscribeUrl: "" },
   },
 ];
 
@@ -926,7 +937,7 @@ function SaveSectionDialog({
 }
 
 /* ─── Starter templates ─────────────────────────────────────────────────── */
-const STARTER_TEMPLATES: { id: string; label: string; description: string; blocks: Omit<Block, "id">[] }[] = [
+export const STARTER_TEMPLATES: { id: string; label: string; description: string; blocks: Omit<Block, "id">[] }[] = [
   {
     id: "blank",
     label: "Blank",
@@ -941,7 +952,7 @@ const STARTER_TEMPLATES: { id: string; label: string; description: string; block
       { type: "header", props: { headline: "Hi {{firstName}},", subheadline: "A quick note from {{senderName}}", bgColor: "#14B89A", textColor: "#ffffff", logoUrl: "" }, sortOrder: 0 },
       { type: "text", props: { content: "<p>I wanted to reach out because I think {{company}} could benefit from what we do. Would you be open to a 15-minute call this week?</p>", fontSize: 14, color: "#1a1a1a" }, sortOrder: 1 },
       { type: "button", props: { label: "Schedule a Call", url: "https://", bgColor: "#14B89A", textColor: "#ffffff", align: "center", borderRadius: 4 }, sortOrder: 2 },
-      { type: "footer", props: { content: "© 2025 {{senderCompany}}. All rights reserved.", bgColor: "#f9fafb", textColor: "#6b7280", unsubscribeUrl: "" }, sortOrder: 3 },
+      { type: "footer", props: { content: FOOTER, bgColor: "#f9fafb", textColor: "#6b7280", unsubscribeUrl: "" }, sortOrder: 3 },
     ],
   },
   {
@@ -953,7 +964,7 @@ const STARTER_TEMPLATES: { id: string; label: string; description: string; block
       { type: "image", props: { src: "", alt: "Product screenshot", caption: "", align: "center", borderRadius: 8 }, sortOrder: 1 },
       { type: "two_column", props: { leftContent: "<p><strong>Feature One</strong><br>Describe your first key benefit here.</p>", rightContent: "<p><strong>Feature Two</strong><br>Describe your second key benefit here.</p>", split: 50 }, sortOrder: 2 },
       { type: "button", props: { label: "See It in Action", url: "https://", bgColor: "#14B89A", textColor: "#ffffff", align: "center", borderRadius: 4 }, sortOrder: 3 },
-      { type: "footer", props: { content: "© 2025 {{senderCompany}}. All rights reserved.", bgColor: "#f9fafb", textColor: "#6b7280", unsubscribeUrl: "" }, sortOrder: 4 },
+      { type: "footer", props: { content: FOOTER, bgColor: "#f9fafb", textColor: "#6b7280", unsubscribeUrl: "" }, sortOrder: 4 },
     ],
   },
   {
@@ -976,7 +987,7 @@ const STARTER_TEMPLATES: { id: string; label: string; description: string; block
       // (unsubscribeFooterHtml), and the footer block has a first-class
       // `unsubscribeUrl` prop the compiler turns into a link when set — two
       // working mechanisms this token was duplicating badly.
-      { type: "footer", props: { content: "© 2025 {{senderCompany}}. You're receiving this because you opted in.", bgColor: "#f9fafb", textColor: "#6b7280", unsubscribeUrl: "" }, sortOrder: 6 },
+      { type: "footer", props: { content: FOOTER, bgColor: "#f9fafb", textColor: "#6b7280", unsubscribeUrl: "" }, sortOrder: 6 },
     ],
   },
   {
@@ -1003,7 +1014,12 @@ const BLOCK_TOOLTIPS: Record<string, string> = {
 };
 
 /* ─── Main Builder ───────────────────────────────────────────────────────── */
-function Builder({ templateId }: { templateId: number }) {
+/** What a save sends. A name that was emptied is left out: with it the server refused the whole save, and every other edit went with it. */
+export const storedAs = (d: { templateName: string; subject: string; blocks: Block[] }) => ({ name: d.templateName.trim() || undefined, subject: d.subject, designData: d.blocks });
+
+export function Builder({ templateId }: { templateId: number }) {
+  const { user } = useAuth();
+  const { isManager } = useWorkspaceRole();
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
   const { data: template, isLoading, error: loadError, refetch } = trpc.emailTemplates.get.useQuery({ id: templateId });
@@ -1138,6 +1154,9 @@ function Builder({ templateId }: { templateId: number }) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showSaveSectionDialog, setShowSaveSectionDialog] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "unsaved" | "saving">("saved");
+  /** Which edits a save covered: one made while it was on its way is still unsaved (2026-12-31). */
+  const edits = useRef(new SaveTracker()).current;
+  const loadedId = useRef<number | null>(null);
   // Transient flash after a successful save: drives the Save button's
   // label briefly to "Saved" before reverting to "Save", instead of the
   // old standalone status pill.
@@ -1157,7 +1176,12 @@ function Builder({ templateId }: { templateId: number }) {
 
   // Load template data — show starter picker for new empty templates
   useEffect(() => {
-    if (template) {
+    // The stored version never replaces edits of the template on screen. It
+    // did: after Publish, and when a lost connection came back.
+    if (template && !(loadedId.current === template.id && edits.dirty)) {
+      const opened = loadedId.current !== template.id;
+      loadedId.current = template.id;
+      edits.reset();
       // designData may be stored either as a bare Block[] (saved by this editor)
       // or wrapped as { blocks: Block[] } (seeded / AI-generated templates).
       const raw = template.designData as unknown;
@@ -1170,7 +1194,7 @@ function Builder({ templateId }: { templateId: number }) {
       setTemplateName(template.name);
       setSaveState("saved");
       // Show starter picker if this is a freshly-created template with no blocks
-      if (loadedBlocks.length === 0 && template.name === "Untitled Template") {
+      if (opened && loadedBlocks.length === 0 && template.name === "Untitled Template") {
         setShowStarterPicker(true);
       }
     }
@@ -1205,15 +1229,23 @@ function Builder({ templateId }: { templateId: number }) {
   latestDraft.current = { saveState, templateName, subject, blocks };
   useEffect(() => () => {
     const d = latestDraft.current;
+    // Opened again within half a minute, the template came from the page's
+    // memory as it was before these edits, and saving that put it back.
+    const kept = storedAs(d);
+    if (loadedId.current === templateId && edits.begin() > 0) {
+      utils.emailTemplates.get.setData({ id: templateId }, (was) => (was ? { ...was, ...kept, name: kept.name ?? was.name } : was));
+    }
     if (d.saveState !== "unsaved") return;
     // The vanilla client: the component is gone, so no hook may run this.
     utils.client.emailTemplates.save
-      .mutate({ id: templateId, name: d.templateName, subject: d.subject, designData: d.blocks })
-      .catch(() => toast.error("Your last edits to the template could not be saved"));
+      .mutate({ id: templateId, ...kept })
+      .catch(() => toast.error("Your last edits to the template could not be saved"))
+      // Asked again whichever way it went: an answer from before the save may be on screen by now.
+      .finally(() => utils.emailTemplates.get.invalidate({ id: templateId }));
   }, [templateId]);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (latestDraft.current.saveState !== "unsaved") return;
+      if (!edits.dirty) return;
       e.preventDefault();
       e.returnValue = "";
     };
@@ -1227,6 +1259,7 @@ function Builder({ templateId }: { templateId: number }) {
   }, []);
 
   const markDirty = useCallback(() => {
+    edits.edit();
     setSaveState("unsaved");
     // If the user edited during the 500ms "Saved" flash, cut it short
     // so the button reads "Save" again immediately.
@@ -1241,20 +1274,22 @@ function Builder({ templateId }: { templateId: number }) {
       const appended = newBlocks.map((b, i) => ({ ...b, sortOrder: offset + i }));
       return [...prev, ...appended];
     });
-    setSaveState("unsaved");
+    markDirty();
     toast.success(`${newBlocks.length} block${newBlocks.length !== 1 ? "s" : ""} inserted`);
   }, []);
 
-  const handleSave = useCallback(async () => {
+  /** What a save sends: the editor as it is now, not as it was when a timer was set. */
+  const stored = () => ({ id: templateId, ...storedAs(latestDraft.current) });
+  const covered = (upTo: number) => { edits.saved(upTo); setSaveState(edits.dirty ? "unsaved" : "saved"); };
+
+  /** False when it could not be saved (already said). */
+  const handleSave = useCallback(async (): Promise<boolean> => {
+    const upTo = edits.begin();
     setSaveState("saving");
     try {
-      await saveMutation.mutateAsync({
-        id: templateId,
-        name: templateName,
-        subject,
-        designData: blocks,
-      });
-      setSaveState("saved");
+      await saveMutation.mutateAsync(stored());
+      covered(upTo);
+      if (edits.dirty) return true;
       // Flash "Saved" on the button for 500ms, then revert to "Save".
       if (justSavedTimer.current) clearTimeout(justSavedTimer.current);
       setJustSaved(true);
@@ -1262,11 +1297,36 @@ function Builder({ templateId }: { templateId: number }) {
         setJustSaved(false);
         justSavedTimer.current = null;
       }, 500);
+      return true;
     } catch (e) {
       setSaveState("unsaved");
       toast.error("Save failed", { description: e instanceof Error ? e.message : undefined });
+      return false;
     }
-  }, [templateId, templateName, subject, blocks, saveMutation]);
+  }, [templateId, saveMutation]);
+
+  /**
+   * Publish sends what is on screen with it (2026-12-31). It sent only the
+   * status, so edits of the last half minute were not in the published
+   * template, and the page then showed the stored version over them. Parts
+   * left as they came, such as a button without a link, are named first.
+   */
+  const publish = () => {
+    const go = () => {
+      const upTo = edits.begin();
+      // A published template is read-only: what was typed meanwhile has no Save button any more.
+      publishMutation.mutate({ ...stored(), status: "active" }, { onSuccess: () => { covered(upTo); if (edits.dirty) void handleSave(); } });
+    };
+    const left = templateLeftovers(blocks, subject);
+    if (!left.length) { go(); return; }
+    confirmAction({ title: "Publish it like this?", description: `${left.join(" ")} Everyone who uses this template sends it as it is.`, confirmLabel: "Publish anyway", destructive: false }, go);
+  };
+
+  /** A copy of what is on screen: the server copies the stored version, so that is brought up to date first. */
+  const duplicate = async () => {
+    if (edits.dirty && !(await handleSave())) return;
+    duplicateMutation.mutate({ id: templateId });
+  };
 
   const addBlock = (type: BlockType) => {
     const def = BLOCK_DEFS.find((d) => d.type === type)!;
@@ -1359,7 +1419,9 @@ function Builder({ templateId }: { templateId: number }) {
     markDirty();
   };
 
+  /** The server renders the stored version, so what was just typed goes there first. */
   const handlePreview = async () => {
+    if (edits.dirty && !(await handleSave())) return;
     const result = await previewQuery.refetch();
     if (result.data) {
       setPreviewHtml(result.data.html);
@@ -1367,7 +1429,10 @@ function Builder({ templateId }: { templateId: number }) {
     }
   };
 
-  const isReadOnly = template?.status === "active" || template?.status === "archived";
+  // The server refuses a rep's changes to a colleague's template. It looked
+  // editable all the same, and every save of it failed (2026-12-31).
+  const othersTemplate = !!template && !!user && template.createdByUserId !== user.id && !isManager;
+  const isReadOnly = template?.status === "active" || template?.status === "archived" || othersTemplate;
   const selectedBlock = blocks.find((b) => b.id === selectedId) ?? null;
 
   if (isLoading) {
@@ -1395,6 +1460,7 @@ function Builder({ templateId }: { templateId: number }) {
           <Input aria-label="Template name"
             autoFocus
             value={templateName}
+            maxLength={200}
             onChange={(e) => { setTemplateName(e.target.value); markDirty(); }}
             onBlur={() => setEditingName(false)}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") setEditingName(false); }}
@@ -1560,7 +1626,7 @@ function Builder({ templateId }: { templateId: number }) {
             size="sm"
             variant="outline"
             className="h-7 w-7 p-0"
-            onClick={() => duplicateMutation.mutate({ id: templateId })}
+            onClick={() => void duplicate()}
             title="Duplicate"
             aria-label="Duplicate"
           >
@@ -1570,19 +1636,19 @@ function Builder({ templateId }: { templateId: number }) {
               Draft → Publish (promotes to active so the sequence canvas
               picker shows it without a "draft" badge). Active → Unpublish
               (reverts to draft so the builder unlocks for edits). */}
-          {template?.status === "draft" && (
+          {template?.status === "draft" && !othersTemplate && (
             <Button
               size="sm"
               variant="outline"
               className="h-7 px-2 text-xs"
-              disabled={publishMutation.isPending}
-              onClick={() => publishMutation.mutate({ id: templateId, status: "active" })}
+              disabled={publishMutation.isPending || saveMutation.isPending}
+              onClick={publish}
               title="Publish — makes this template selectable from sequences without a draft badge"
             >
               {publishMutation.isPending ? "Publishing…" : "Publish"}
             </Button>
           )}
-          {template?.status === "active" && (
+          {template?.status === "active" && !othersTemplate && (
             <Button
               size="sm"
               variant="outline"
@@ -1596,19 +1662,19 @@ function Builder({ templateId }: { templateId: number }) {
           )}
           {!isReadOnly && (
             <>
-              {/* Asked first (O46): one click archived it. */}
-              <ConfirmButton size="sm" variant="outline" className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+              {/* Asked first (O46): one click archived it. The server lets managers archive. */}
+              {isManager && <ConfirmButton size="sm" variant="outline" className="h-7 px-2 text-xs text-destructive hover:text-destructive"
                 title={`Archive "${templateName}"?`}
                 description="An archived template is read-only and is no longer offered in the sequence editor's template picker. It stays under the archived filter."
                 confirmLabel="Archive" disabled={archiveMutation.isPending}
                 onConfirm={() => archiveMutation.mutate({ id: templateId })}>
                 Archive
-              </ConfirmButton>
+              </ConfirmButton>}
               <Button
                 size="sm"
                 className="h-7 px-3 text-xs min-w-[72px]"
-                onClick={handleSave}
-                disabled={saveState === "saving"}
+                onClick={() => void handleSave()}
+                disabled={saveMutation.isPending || publishMutation.isPending}
               >
                 <Save size={12} className="mr-1" />
                 {saveState === "saving" ? "Saving…" : justSaved ? "Saved" : "Save"}
@@ -1645,11 +1711,11 @@ function Builder({ templateId }: { templateId: number }) {
         <ResizablePanel id="builder-palette" order={1} defaultSize={phone ? 100 : 14} minSize={phone ? 100 : 10} maxSize={phone ? 100 : 30} className="border-r bg-muted/30 flex flex-col min-h-0">
           <Tabs value={palettTab} onValueChange={(v) => setPaletteTab(v as "blocks" | "sections")} className="flex flex-col h-full">
             <TabsList className="w-full rounded-none border-b h-8 shrink-0 bg-transparent px-1 gap-1">
-              <TabsTrigger value="blocks" className="flex-1 text-[11px] h-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <TabsTrigger value="blocks" className="flex-1 min-w-0 px-1 text-[11px] h-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">
                 Blocks
               </TabsTrigger>
-              <TabsTrigger value="sections" className="flex-1 text-[11px] h-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">
-                <Bookmark size={10} className="mr-1" /> Saved
+              <TabsTrigger value="sections" className="flex-1 min-w-0 px-1 text-[11px] h-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+                Saved
               </TabsTrigger>
             </TabsList>
             <TabsContent value="blocks" className="flex-1 overflow-hidden mt-0">
@@ -1707,7 +1773,7 @@ function Builder({ templateId }: { templateId: number }) {
           )}
           {isReadOnly && (
             <div className="mb-3 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-700 flex items-center gap-2">
-              <Zap size={12} /> This template is <strong>{template?.status}</strong>. Duplicate it to make edits.
+              <Zap size={12} className="shrink-0" /> <span>{othersTemplate ? "This template belongs to a colleague." : <>This template is <strong>{template?.status}</strong>.</>} Duplicate it to make edits.</span>
             </div>
           )}
           <div className="max-w-[600px] mx-auto space-y-1.5">
@@ -1910,11 +1976,7 @@ function Builder({ templateId }: { templateId: number }) {
                 </div>
               </ScrollArea>
             </>
-          ) : (
-            <div className="flex-1 flex items-center justify-center p-4">
-              <p className="text-xs text-muted-foreground text-center">Click a block to edit its properties</p>
-            </div>
-          )}
+          ) : null}
         </ResizablePanel>
         )}
       </ResizablePanelGroup>

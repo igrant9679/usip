@@ -856,7 +856,7 @@ Every preview counts the people it leaves out and gives the reason. Nobody goes 
     readingTimeMinutes: 3,
     tags: ["sequences", "email-builder", "templates"],
     pageKey: "email-builder",
-    bodyMarkdown: `**Email Builder** is a 3-panel drag-and-drop designer for HTML email templates — content blocks on the left, canvas in the middle, properties on the right (all panels resize and persist). Build reusable layouts for sequences and campaigns, preview on mobile, and **Publish** when ready (drafts show a badge). Published and draft templates both appear in the sequence step picker. Use the **Snippet Library** (header sub-nav) for reusable text fragments you drop into templates.`,
+    bodyMarkdown: `**Email Builder** is a 3-panel drag-and-drop designer for HTML email templates — content blocks on the left, canvas in the middle, properties on the right (all panels resize and persist). Build reusable layouts for sequences and campaigns, preview on mobile, and **Publish** when ready (drafts show a badge). Publish and Preview use what is on screen, saved or not, and Publish first names anything unfinished: a button without a link, an image block without an image, ready-made words nobody replaced. A colleague's template is theirs to change: **Duplicate** it for a copy of your own (managers can edit any). Published and draft templates both appear in the sequence step picker. Use the **Snippet Library** (header sub-nav) for reusable text fragments you drop into templates.`,
   },
   {
     slug: "unified-inbox",

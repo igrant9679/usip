@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { Shell, PageHeader } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
+import { useFormFrom } from "@/hooks/useFormFrom";
 import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,8 +102,7 @@ function WordChips({
 
 export default function BrandVoicePage() {
   const { data: profile, isLoading } = trpc.brandVoice.get.useQuery();
-  const [form, setForm] = useState<BrandVoiceForm>(DEFAULT_FORM);
-  const [isDirty, setIsDirty] = useState(false);
+  const { form, set: setField, dirty: isDirty, fill, saved } = useFormFrom<BrandVoiceForm>(DEFAULT_FORM);
   useUnsavedChangesGuard(isDirty);
 
   const utils = trpc.useUtils();
@@ -110,16 +110,16 @@ export default function BrandVoicePage() {
   const saveMutation = trpc.brandVoice.save.useMutation({
     onSuccess: () => {
       utils.brandVoice.get.invalidate();
-      setIsDirty(false);
       toast.success("Brand voice saved");
     },
     onError: (e: any) => toast.error(e.message),
   });
 
-  // Load profile on mount
+  // Filled when the page opens and after each save.
   useEffect(() => {
+    if (profile === null) fill(DEFAULT_FORM);
     if (profile) {
-      setForm({
+      fill({
         tone: (profile.tone as BrandTone) ?? "professional",
         vocabulary: (profile.vocabulary as string[]) ?? [],
         avoidWords: (profile.avoidWords as string[]) ?? [],
@@ -131,12 +131,7 @@ export default function BrandVoicePage() {
         applyToAI: profile.applyToAI ?? true,
       });
     }
-  }, [profile]);
-
-  const setField = <K extends keyof BrandVoiceForm>(key: K, val: BrandVoiceForm[K]) => {
-    setForm((f) => ({ ...f, [key]: val }));
-    setIsDirty(true);
-  };
+  }, [profile, fill]);
 
   const handleSave = () => {
     saveMutation.mutate({
@@ -149,7 +144,7 @@ export default function BrandVoicePage() {
       primaryColor: form.primaryColor,
       secondaryColor: form.secondaryColor,
       applyToAI: form.applyToAI,
-    });
+    }, { onSuccess: () => saved(form) });
   };
 
   if (isLoading) {

@@ -37,6 +37,22 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "publish-what-you-see", at: "2026-12-31T20:15:00Z", main: true,
+    title: "The Email builder publishes what you see",
+    body: "Publish, Preview and Duplicate left out whatever you typed in the last half minute, and Publish then put the older version back on screen. All three now use what is on screen. Publish also names what is still unfinished, such as a button without a link.",
+    href: "/email-builder",
+  },
+  {
+    id: "typing-stays-while-saving", at: "2026-12-31T20:10:00Z",
+    title: "What you type while something saves stays",
+    body: "In settings, brand voice, signatures, custom fields, company plans and deal scorecards, words typed right after pressing Save could vanish when the save finished. They stay now, and the page still tells you they aren't saved.",
+  },
+  {
+    id: "fresh-page-per-workspace", at: "2026-12-31T20:05:00Z",
+    title: "Switching workspace clears what you had ticked",
+    body: "Rows ticked in one workspace stayed ticked after you switched to another, with the buttons for them still on screen. Each workspace now starts with nothing ticked and its boxes closed.",
+  },
+  {
     id: "what-matters-first", at: "2026-12-31T20:00:00Z",
     title: "What's new starts with what matters",
     body: "The list had grown too long to read. It now opens with the changes worth knowing about, and keeps the smaller improvements together below them.",

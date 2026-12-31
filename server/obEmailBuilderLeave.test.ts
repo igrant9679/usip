@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 const src = readFileSync("client/src/pages/usip/EmailBuilder.tsx", "utf8").replace(/\r\n/g, "\n");
-const builder = src.slice(src.indexOf("function Builder({ templateId }"), src.indexOf("export default function EmailBuilderPage"));
+const builder = src.slice(src.indexOf("export function Builder({ templateId }"), src.indexOf("export default function EmailBuilderPage"));
 function block(start: string, end: string): string {
   const a = builder.indexOf(start);
   expect(a, `missing: ${start}`).toBeGreaterThan(-1);
@@ -31,13 +31,14 @@ describe("leaving the builder does not lose the last edits", () => {
     const leave = block("useEffect(() => () => {", "}, [templateId]);");
     expect(leave).toContain('if (d.saveState !== "unsaved") return;');
     expect(leave).toContain("utils.client.emailTemplates.save");
-    expect(leave).toContain(".mutate({ id: templateId, name: d.templateName, subject: d.subject, designData: d.blocks })");
+    expect(leave).toContain("const kept = storedAs(d);");
+    expect(leave).toContain(".mutate({ id: templateId, ...kept })");
     expect(leave).toContain(".catch(");
   });
 
   it("closing or reloading the tab with unsaved edits asks first, and only then", () => {
     const warn = block("const warn = (e: BeforeUnloadEvent) => {", 'return () => window.removeEventListener("beforeunload", warn);');
-    expect(warn).toContain('if (latestDraft.current.saveState !== "unsaved") return;');
+    expect(warn).toContain("if (!edits.dirty) return;");
     expect(warn).toContain("e.preventDefault();");
     expect(warn).toContain('window.addEventListener("beforeunload", warn);');
   });

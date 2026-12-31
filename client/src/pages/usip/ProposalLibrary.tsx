@@ -6,6 +6,7 @@
  * proposal, so tags help it choose.
  */
 import { useEffect, useState } from "react";
+import { useFormFrom } from "@/hooks/useFormFrom";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmButton, Field, FormDialog, Section, TextareaField } from "@/components/usip/Common";
@@ -53,13 +54,16 @@ function fieldsOf(f: FormData, kind: ProposalLibraryKind) {
   return { kind, title: String(f.get("title") ?? "").trim(), subtitle: s("subtitle"), body: s("body"), outcome: s("outcome"), tags: s("tags") };
 }
 
+const NO_TEXT = { text: "" };
+
 export default function ProposalLibrary() {
   const utils = trpc.useUtils();
   const { data, isLoading, error, refetch } = trpc.proposalLibrary.list.useQuery();
   const [adding, setAdding] = useState<ProposalLibraryKind | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
-  const [instructions, setInstructions] = useState("");
-  useEffect(() => { if (data) setInstructions(data.instructions); }, [data?.instructions]);
+  const standing = useFormFrom(NO_TEXT);
+  const instructions = standing.form.text;
+  useEffect(() => { if (data) standing.fill({ text: data.instructions }); }, [data, standing.fill]);
   useUnsavedChangesGuard(!!data && instructions !== data.instructions);
 
   const done = (msg: string) => () => { utils.proposalLibrary.list.invalidate(); toast.success(msg); };
@@ -90,13 +94,13 @@ export default function ProposalLibrary() {
               <Textarea
                 aria-label="Standing instructions for the proposal drafter"
                 value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
+                onChange={(e) => standing.set("text", e.target.value)}
                 rows={4}
                 maxLength={4000}
                 placeholder="Instructions the AI follows on every proposal"
               />
               <div className="mt-2 flex justify-end">
-                <Button size="sm" disabled={saveInstructions.isPending || instructions === (data?.instructions ?? "")} onClick={() => saveInstructions.mutate({ text: instructions })}>
+                <Button size="sm" disabled={saveInstructions.isPending || instructions === (data?.instructions ?? "")} onClick={() => saveInstructions.mutate({ text: instructions }, { onSuccess: () => standing.saved({ text: instructions }) })}>
                   {saveInstructions.isPending ? "Saving..." : "Save instructions"}
                 </Button>
               </div>

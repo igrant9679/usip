@@ -49,12 +49,13 @@ describe("ARE Settings (A60)", () => {
     expect(changedAreSettings(loaded, { ...loaded, areDefaultDailySendCap: 60 })).toEqual({ areDefaultDailySendCap: 60 });
     expect(changedAreSettings(loaded, { ...loaded, areDefaultChannels: { email: true, linkedin: false } })).toEqual({ areDefaultChannels: { email: true, linkedin: false } });
     expect(areSettingsDraft({ areDefaultAutonomyMode: "review_release" }).areDefaultAutonomyMode).toBe("batch_approval");
-    expect(settingsPage).toContain("const patch = changedAreSettings(loaded, {");
-    expect(settingsPage).toContain("save.mutate(patch);");
+    expect(settingsPage).toContain("const patch = changedAreSettings(known, form);");
+    expect(settingsPage).toContain("save.mutate(patch, { onSuccess: () => saved(form) });");
   });
 
   it("Discard puts the form back from what was loaded", () => {
-    expect(settingsPage).toContain("onClick={() => { if (loaded) hydrate(loaded); }}");
+    expect(settingsPage).toContain("onClick={discard}");
+    expect(settingsPage).toContain("useFormFrom<AreSettingsDraft>(UNTOUCHED);");
     expect(settingsPage).not.toContain("onClick={() => { utils.settings.getAreSettings.invalidate(); setDirty(false); }}");
   });
 

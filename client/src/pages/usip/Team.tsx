@@ -62,6 +62,11 @@ function fmtCountdown(ms: number): string {
   return `${sec}s`;
 }
 
+/** The switches a save didn't carry: flipped since it began, or flipped back. `fixed` ones are never sent. */
+export function stillToSave(touched: Record<string, boolean>, now: Record<string, boolean>, sent: Record<string, unknown>, fixed: (key: string) => boolean): Record<string, boolean> {
+  return Object.fromEntries(Object.keys(touched).filter((k) => touched[k] && !fixed(k) && now[k] !== sent[k]).map((k) => [k, true]));
+}
+
 export default function Team() {
   const { current } = useWorkspace();
   const myRole = (current?.role as Role) ?? "rep";
@@ -286,16 +291,18 @@ export default function Team() {
   });
 
   const setPermissions = trpc.team.setPermissions.useMutation({
-    onSuccess: () => {
-      utils.team.getPermissions.invalidate({ memberId: editTarget?.memberId });
+    onSuccess: (_r, sent) => {
+      utils.team.getPermissions.invalidate({ memberId: sent.memberId });
       // usePermissions caches myPermissions for five minutes and does not
       // refetch on focus, so an admin who edits their OWN row keeps a stale
       // answer and the app keeps rendering controls it will now refuse — the
       // mystery-FORBIDDEN toast that hook exists to prevent. A no-op when the
       // edited member is somebody else.
       utils.team.myPermissions.invalidate();
-      setPermsDirty(false);
-      setPermsTouched({});
+      // What was flipped while this was on its way, or for another member, is still to be saved (2026-12-31).
+      const now = sent.memberId === editTarget?.memberId ? stillToSave(permsTouched, localPerms, sent.permissions, adminOnlyHere) : permsTouched;
+      setPermsTouched(now);
+      setPermsDirty(Object.keys(now).length > 0);
       toast.success("Permissions saved");
     },
     onError: (e) => toast.error(e.message),

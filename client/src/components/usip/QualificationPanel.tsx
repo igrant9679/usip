@@ -4,10 +4,11 @@
  * Review at 55. "Suggest from the records" (AI, on a click) fills in what the
  * deal's records support, with a reason each; nothing is kept until Save.
  */
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
+import { useFormFrom } from "@/hooks/useFormFrom";
 import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { cn } from "@/lib/utils";
 import { BAND_LABEL, GO_AT, QUALIFICATION_CRITERIA, REVIEW_AT, qualificationBand, qualificationScore, type QualificationScores } from "@shared/qualification";
@@ -20,29 +21,28 @@ const BAND_STYLE = {
   no_go: "bg-rose-500/15 text-rose-600 dark:text-rose-400",
 } as const;
 
+const NOT_SCORED: { scores: QualificationScores; notes: Record<string, string> } = { scores: {}, notes: {} };
+
 export function QualificationPanel({ opportunityId }: { opportunityId: number }) {
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.qualification.get.useQuery({ opportunityId });
-  const [scores, setScores] = useState<QualificationScores>({});
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [dirty, setDirty] = useState(false);
+  const { form, setForm, dirty, fill, saved, discard } = useFormFrom<{ scores: QualificationScores; notes: Record<string, string> }>(NOT_SCORED, opportunityId);
+  const { scores, notes } = form;
   useUnsavedChangesGuard(dirty, "This deal's scorecard has changes that aren't saved yet. Leave without saving them?");
   useEffect(() => {
-    if (!dirty) { setScores(data?.scores ?? {}); setNotes(data?.notes ?? {}); }
-  }, [data, dirty]);
+    if (data !== undefined) fill({ scores: data?.scores ?? {}, notes: data?.notes ?? {} });
+  }, [data, fill]);
   const suggest = trpc.qualification.suggest.useMutation({
     onSuccess: (d) => {
       const n = Object.keys(d.scores).length;
       if (!n) { toast.info("The records don't say enough to suggest scores yet"); return; }
-      setScores((s) => ({ ...s, ...d.scores }));
-      setNotes((x) => ({ ...x, ...d.notes }));
-      setDirty(true);
+      setForm((f) => ({ scores: { ...f.scores, ...d.scores }, notes: { ...f.notes, ...d.notes } }));
       toast.success(`${n} ${n === 1 ? "answer" : "answers"} suggested. Check them, then save.`);
     },
     onError: (e) => toast.error(e.message),
   });
   const save = trpc.qualification.save.useMutation({
-    onSuccess: () => { toast.success("Scorecard saved"); setDirty(false); utils.qualification.get.invalidate({ opportunityId }); },
+    onSuccess: () => { toast.success("Scorecard saved"); utils.qualification.get.invalidate({ opportunityId }); },
     onError: (e) => toast.error(e.message),
   });
   if (isLoading) return <p className="text-xs text-muted-foreground">Loading…</p>;
@@ -70,7 +70,7 @@ export function QualificationPanel({ opportunityId }: { opportunityId: number })
               <div role="radiogroup" aria-label={c.label} className="inline-flex rounded-md border bg-card p-0.5">
                 {[0, 1, 2, 3, 4, 5].map((n) => (
                   <button key={n} type="button" role="radio" aria-checked={scores[c.key] === n}
-                    onClick={() => { setScores((s) => ({ ...s, [c.key]: n })); setDirty(true); }}
+                    onClick={() => setForm((f) => ({ ...f, scores: { ...f.scores, [c.key]: n } }))}
                     className={cn("h-6 w-6 rounded text-xs font-medium", scores[c.key] === n ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
                     {n}
                   </button>
@@ -78,14 +78,14 @@ export function QualificationPanel({ opportunityId }: { opportunityId: number })
               </div>
             </div>
             <Input aria-label={`${c.label} note`} value={notes[c.key] ?? ""} maxLength={300} placeholder="Why (optional)" className="mt-1 h-7 text-xs"
-              onChange={(e) => { setNotes((x) => ({ ...x, [c.key]: e.target.value })); setDirty(true); }} />
+              onChange={(e) => { const why = e.target.value; setForm((f) => ({ ...f, notes: { ...f.notes, [c.key]: why } })); }} />
           </li>
         ))}
       </ul>
       {dirty && (
         <div className="flex justify-end gap-2">
-          <Button size="sm" variant="ghost" onClick={() => { setDirty(false); setScores(data?.scores ?? {}); setNotes(data?.notes ?? {}); }}>Discard</Button>
-          <Button size="sm" disabled={save.isPending} onClick={() => save.mutate({ opportunityId, scores: scores as Record<string, number>, notes })}>
+          <Button size="sm" variant="ghost" onClick={discard}>Discard</Button>
+          <Button size="sm" disabled={save.isPending} onClick={() => save.mutate({ opportunityId, scores: scores as Record<string, number>, notes }, { onSuccess: () => saved(form) })}>
             {save.isPending ? "Saving…" : "Save scorecard"}
           </Button>
         </div>
