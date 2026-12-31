@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "held-not-due", at: "2026-12-31T18:25:00Z",
+    title: "Engine status no longer calls paused work due",
+    body: "Steps of a paused campaign or sequence counted as due, some for months, as if an engine had stopped. Now only what an engine will really take counts as due. The rest is listed as on hold, with the reason: the campaign or sequence isn't running, or outbound is paused for the workspace.",
+    href: "/engine-status",
+  },
+  {
     id: "switch-asks-first", at: "2026-12-31T18:10:00Z",
     title: "Switching workspace asks about unsaved changes",
     body: "Velocity asks before you leave a page with changes you haven't saved. Switching to another workspace didn't ask and threw them away; now it does. Signing out asks too, also when a note, message or email you started isn't finished. And a LinkedIn post you began stays in the workspace you wrote it in.",

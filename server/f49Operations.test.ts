@@ -282,6 +282,11 @@ describe("the engine status page", () => {
       { id: 3, workspaceId: WS, status: "failed", sendClaimedAt: new Date(now - 60_000), createdAt: old },
       { id: 4, workspaceId: OTHER, status: "approved", createdAt: old },
     );
+    rows("sequences").push(
+      { id: 1, workspaceId: WS, status: "active" }, { id: 2, workspaceId: WS, status: "paused" }, { id: 3, workspaceId: WS, status: "archived" },
+      { id: 1, workspaceId: OTHER, status: "active" },
+    );
+    rows("are_campaigns").push({ id: 1, workspaceId: WS, status: "active" }, { id: 2, workspaceId: WS, status: "paused" }, { id: 2, workspaceId: OTHER, status: "active" });
     rows("enrollments").push(
       { id: 1, workspaceId: WS, sequenceId: 1, status: "active", nextActionAt: old },
       { id: 2, workspaceId: WS, sequenceId: 1, status: "active", nextActionAt: new Date(now + 3_600_000) },
@@ -311,6 +316,46 @@ describe("the engine status page", () => {
     expect(q.are_execution_queue).toMatchObject({ waiting: 1, dueNow: 1, failed24h: 1 });
     expect(q.bulk_jobs).toMatchObject({ waiting: 0, stuck: 1, failed24h: 0 });
     expect(q.email_drafts.oldestDueAt).toBeInstanceOf(Date);
+  });
+
+  /** What the table shows for the two queues a pause holds. */
+  const heldQueues = async () => {
+    const s = await caller(2).system.engineStatus();
+    const pick = (key: string) => { const { waiting, dueNow, onHold, oldestDueAt } = s.queues.find((x: any) => x.key === key)!; return { waiting, dueNow, onHold, oldest: oldestDueAt && new Date(oldestDueAt).getTime() }; };
+    return { steps: pick("are_execution_queue"), people: pick("enrollments") };
+  };
+  const long = new Date("2026-05-29T02:04:17Z");
+
+  it("a paused campaign's steps wait, they aren't due: that read as an engine that had stopped (2026-12-31)", async () => {
+    const running = (await heldQueues()).steps;
+    expect(running).toMatchObject({ waiting: 1, dueNow: 1, onHold: null });
+    rows("are_execution_queue").push(
+      { id: 3, workspaceId: WS, campaignId: 2, prospectQueueId: 2, stepIndex: 0, channel: "email", status: "scheduled", scheduledAt: long },
+      { id: 4, workspaceId: WS, campaignId: 2, prospectQueueId: 2, stepIndex: 1, channel: "email", status: "scheduled", scheduledAt: new Date(Date.now() + 3_600_000) },
+    );
+    // Campaign 2 runs in the other workspace, which doesn't free this one's.
+    expect((await heldQueues()).steps).toEqual({ waiting: 3, dueNow: 1, onHold: { count: 2, why: "because the campaign isn't running" }, oldest: running.oldest });
+  });
+
+  it("while outbound is paused for the workspace, no campaign step is due", async () => {
+    rows("workspace_settings").push({ id: 90, workspaceId: OTHER, outboundPausedAt: new Date() });
+    expect((await heldQueues()).steps.dueNow).toBe(1);
+    rows("workspace_settings").push({ id: 91, workspaceId: WS, outboundPausedAt: new Date() });
+    expect((await heldQueues()).steps).toEqual({ waiting: 1, dueNow: 0, onHold: { count: 1, why: "while outbound is paused for the workspace" }, oldest: null });
+  });
+
+  it("a paused sequence holds its people too, an archived one still ends them, and no time set means now", async () => {
+    const oldest = (await heldQueues()).people.oldest;
+    rows("enrollments").push(
+      { id: 4, workspaceId: WS, sequenceId: 2, status: "active", nextActionAt: long },
+      { id: 5, workspaceId: WS, sequenceId: 3, status: "active", nextActionAt: null },
+      { id: 6, workspaceId: WS, sequenceId: 1, status: "finished", nextActionAt: long },
+    );
+    expect((await heldQueues()).people).toEqual({ waiting: 4, dueNow: 2, onHold: { count: 1, why: "because the sequence isn't running" }, oldest });
+  });
+
+  it("the page says how many are on hold, and why", () => {
+    expect(read("client/src/pages/usip/EngineStatus.tsx")).toContain('{row.onHold && <div className="text-xs text-muted-foreground">On hold {row.onHold.why}: {num(row.onHold.count)}</div>}');
   });
 
   it("groups this workspace's browser errors of the last week, and says how many were today's", async () => {
