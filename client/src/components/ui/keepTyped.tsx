@@ -8,6 +8,9 @@
  * Every dialog and side panel uses this through ui/dialog and ui/sheet. The first press
  * outside, or Esc, says that the text is still there; a second one closes the box. The X,
  * Cancel and Save are never asked about. Nothing typed, nothing asked.
+ *
+ * Fields inside `data-kept` wait for their person or record when the box closes
+ * (lib/keptDrafts), so the notice doesn't say their text goes with it.
  */
 import * as React from "react";
 import { toast } from "sonner";
@@ -65,6 +68,14 @@ export function KeepTypedNotice() {
   return null;
 }
 
+/** What closing the box does to the text in it. */
+export function closingWords(first: ReadonlyMap<TextLike & { closest(selector: string): unknown }, string>): string {
+  const goes = [...first].filter(([el]) => !el.closest("[data-kept]"));
+  return somethingTyped(goes)
+    ? "Press outside the box again, or Esc, to close it without that text."
+    : "Press outside the box again, or Esc, to close it. The text will wait for you.";
+}
+
 type Closing = { defaultPrevented: boolean; preventDefault(): void; detail?: unknown };
 
 type Box = { left: number; right: number; top: number; bottom: number };
@@ -116,7 +127,7 @@ export function useKeepTyped() {
     toast("What you typed is still here", {
       id: TOAST_ID,
       duration: NOTICE_MS,
-      description: "Press outside the box again, or Esc, to close it without that text.",
+      description: closingWords(first.current),
     });
   };
 

@@ -143,8 +143,10 @@ function SendEmailModal({ open, onOpenChange, leadIds, onComplete }: { open: boo
                 </>
               )}
             </div>
+            <div data-kept className="space-y-3">
             <Input aria-label="Subject" placeholder="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
             <RichTextEditor placeholder="Body…" value={body} onChange={setBody} minHeight="160px" compact aiContext={{ subject, leadId: leadIds.length === 1 ? leadIds[0] : undefined }} />
+            </div>
             {tooMany && (
               <p className="text-xs text-amber-700">Send to at most {LEAD_BULK_SEND_MAX} leads at a time — {leadIds.length} are selected. For more, add them to a sequence.</p>
             )}

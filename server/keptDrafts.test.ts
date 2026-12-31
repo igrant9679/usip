@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { draftSent, dropLetter, forgetDrafts, keepDraft, keptDraft, lettersToLeads } from "../client/src/lib/keptDrafts";
+import { draftSent, dropLetter, forgetDrafts, keepDraft, keptDraft, lettersToLeads, logKey } from "../client/src/lib/keptDrafts";
 
 const read = (p: string) => readFileSync(join(__dirname, "..", p), "utf8").replace(/\r\n/g, "\n");
 /** The words of a source file that run: its comments mention what it no longer does. */
@@ -147,5 +147,46 @@ describe("an email to leads or a contact, and a LinkedIn message", () => {
       expect(linkedin).toContain(`useKeptDraft(\`${k}:\${who}\`)`);
       expect(linkedin).toContain(`draftSent(\`${k}:\${who}\`, sent.`);
     }
+  });
+});
+
+describe("a call or meeting being logged", () => {
+  const drawer = code("client/src/components/usip/RecordDrawer.tsx"), page = code("client/src/components/usip/EntityDetail.tsx");
+
+  it("is the record's own, and a call's notes never land in a meeting", () => {
+    expect(new Set([logKey("call", "lead", 7), logKey("call", "lead", 77), logKey("call", "contact", 7), logKey("meeting", "lead", 7), logKey("call", "lead", null)]).size).toBe(5);
+    // Fields are found by "key:", so lead 7's can't take lead 77's along.
+    expect(`${logKey("call", "lead", 77)}:notes`.startsWith(`${logKey("call", "lead", 7)}:`)).toBe(false);
+  });
+
+  it("keeps every field of both forms, in the drawer and on the page alike", () => {
+    const form = (tab: string) => drawer.slice(drawer.indexOf(`{tab === "${tab}" && (`), drawer.indexOf("</form>", drawer.indexOf(`{tab === "${tab}" && (`)));
+    const pageForm = page.slice(page.indexOf("function CallLogForm("), page.indexOf("</form>", page.indexOf("function CallLogForm(")));
+    const fields = (s: string) => [...s.matchAll(/<(?:input|select|textarea|Textarea|Input)\b/g)].length;
+    const names = (s: string) => [...s.matchAll(/field\("(\w+)"/g)].map((m) => m[1]);
+    expect(names(form("call"))).toEqual(["disposition", "durationSec", "outcome", "notes"]);
+    expect(names(form("meeting"))).toEqual(["subject", "attendees", "agenda", "notes"]);
+    expect(names(pageForm)).toEqual(["disposition", "minutes", "outcome", "notes"]);
+    for (const f of [form("call"), form("meeting"), pageForm]) {
+      expect(fields(f)).toBe(names(f).length);
+      expect(f).toContain("<form data-kept ");
+      // What is sent is read back under the names it was kept by.
+      for (const n of names(f)) expect(f, n).toMatch(new RegExp(`(?:fd\\.get|text)\\("${n}"\\)`));
+    }
+    expect(page).toContain('useKeptFields(logKey("call", entityType, entityId))');
+    expect(drawer).toContain('useKeptFields(logKey("call", relatedType, relatedId))');
+    expect(drawer).toContain('useKeptFields(logKey("meeting", relatedType, relatedId))');
+  });
+
+  it("is gone once it was logged, and only then", () => {
+    expect(drawer).toContain("logCall.useMutation({ onSuccess: () => { callForm.drop();");
+    expect(drawer).toContain("logMeeting.useMutation({ onSuccess: () => { meetingForm.drop();");
+    expect(page).toContain("logCall.useMutation({ onSuccess: () => { callForm.drop();");
+    expect((drawer.match(/Form\.drop\(\)/g) ?? []).length + (page.match(/Form\.drop\(\)/g) ?? []).length).toBe(3);
+  });
+
+  it("says so where it waits", () => {
+    for (const s of ['callForm.filled ? "Log call (draft)" : "Log call"', 'meetingForm.filled ? "Log meeting (draft)" : "Log meeting"']) expect(drawer).toContain(s);
+    expect(page).toContain('callForm.filled ? "Log call (draft)" : "Log call"');
   });
 });

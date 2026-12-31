@@ -109,7 +109,7 @@ export function LinkedInActionsPanel({
           <UserPlus className="size-4 text-[#0A66C2]" />
           Send Connection Request
         </div>
-        <Textarea aria-label="Personal note"
+        <Textarea data-kept aria-label="Personal note"
           placeholder="Add a personal note (optional, max 300 chars)…"
           value={inviteMessage}
           onChange={(e) => setInviteMessage(e.target.value.slice(0, 300))}
@@ -142,7 +142,7 @@ export function LinkedInActionsPanel({
           <MessageSquare className="size-4 text-[#0A66C2]" />
           Send Direct Message
         </div>
-        <Textarea aria-label={`Message to ${name}`}
+        <Textarea data-kept aria-label={`Message to ${name}`}
           placeholder={`Write a message to ${name}…`}
           value={dmText}
           onChange={(e) => setDmText(e.target.value)}
