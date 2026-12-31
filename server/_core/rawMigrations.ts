@@ -6002,6 +6002,18 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
     name: "0481_reply_scan_index.sql",
     statements: ["CREATE INDEX `ix_er_account_uid` ON `email_replies` (`sendingAccountId`, `imapUid`)"],
   },
+  {
+    // Pages that waited for the replies table to be read row by row, emails
+    // and all (Engine status and a walk through the pages, 2026-12-31): a
+    // company's page 2.3 s, for when it last wrote; Campaign results 2.0 s,
+    // for two counts. Additive.
+    name: "0482_reply_page_indexes.sql",
+    statements: [
+      "CREATE INDEX `ix_er_ws_company` ON `email_replies` (`workspaceId`, `accountId`, `receivedAt`)",
+      "CREATE INDEX `ix_er_ws_contact` ON `email_replies` (`workspaceId`, `contactId`, `receivedAt`)",
+      "CREATE INDEX `ix_er_ws_answered` ON `email_replies` (`workspaceId`, `draftId`, `campaignId`, `receivedAt`, `replyClass`, `copyOf`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

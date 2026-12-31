@@ -61,7 +61,7 @@ const heldDraft = () => or(inArray(enrollments.status, ["paused", "exited"]), in
 const AUTO_SEND_HELD = "Not sent automatically:%";
 import { alias } from "drizzle-orm/mysql-core";
 import { getDb } from "../db";
-import { readerColumns, readerOf, stepAsRead } from "../services/are/stepText";
+import { readerColumns, readerOf, stepAsListed } from "../services/are/stepText";
 import { genuineReplyScope } from "../services/replyScope";
 import { replyText, textsOf } from "../services/emailText";
 import { createSlots } from "../_core/slots";
@@ -404,8 +404,8 @@ export const emailActivityRouter = {
           direction: "outbound",
           source: "campaign",
           sourceLabel: r.campaignName ?? null,
-          subject: stepAsRead(mc?.subject, reader),
-          preview: stepAsRead(mc?.body, reader),
+          subject: stepAsListed(mc?.subject, reader),
+          preview: stepAsListed(mc?.body, reader),
           fromEmail: null,
           fromName: null,
           toEmail: r.toEmail,
@@ -833,8 +833,8 @@ export const emailActivityRouter = {
         const mc = (row.q.messageContent ?? null) as { subject?: string; body?: string } | null;
         return {
           ...row.q,
-          subject: stepAsRead(mc?.subject, readerOf(row)),
-          body: stepAsRead(mc?.body, readerOf(row)),
+          subject: stepAsListed(mc?.subject, readerOf(row)),
+          body: stepAsListed(mc?.body, readerOf(row)),
           toEmail: row.toEmail ?? null,
           campaignName: row.campaignName ?? null,
           sequenceName: null,

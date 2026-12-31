@@ -25,7 +25,7 @@ import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { expiryNotice } from "../client/src/lib/proposalExpiry";
 import { appRouter } from "./routers";
 import { applyMerge } from "./areEngine";
-import { stepAsRead, underCurrentName } from "./services/are/stepText";
+import { stepAsListed, stepAsRead, underCurrentName } from "./services/are/stepText";
 
 const WS = 2, OTHER = 4;
 const caller = () => appRouter.createCaller({
@@ -81,6 +81,7 @@ describe("a step that hasn't gone yet, as its person will read it", () => {
     expect(got.subject).toBe("Best of luck with Hill Foundation's next chapter");
     expect(got.body).toContain("Hi Kim,");
     expect(got.body).toContain("Book a time here: [booking link]");
+    expect(got.body).toContain("Best,\n[sender's name]");
   });
 
   it("in the campaign's preview, signed by the mailbox that is next", async () => {
@@ -115,6 +116,9 @@ describe("a step that hasn't gone yet, as its person will read it", () => {
     expect(stepAsRead(text, p)).toBe(applyMerge(text, p, "x"));
     expect(stepAsRead("Best,\n{{senderName}}", p)).toBe("Best,\n{{senderName}}");
     expect(stepAsRead(null, p)).toBeNull();
+    // A list says whose words are still to come.
+    expect(stepAsListed("Best,\n{{sender_name}} ({{senderEmail}}) {{nothing}}", p)).toBe("Best,\n[sender's name] ([sender's address]) ");
+    expect(stepAsListed(null, p)).toBeNull();
     expect(underCurrentName(p, { firstName: "", lastName: "Other" })).toBe(p);
     expect(readFileSync("server/areEngine.ts", "utf8")).toContain("return underCurrentName(p, person);");
   });
