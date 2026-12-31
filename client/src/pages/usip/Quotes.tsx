@@ -31,7 +31,7 @@ function AiPricingPanel({ quote }: { quote: any }) {
       {hasRec ? (
         <div>
           <button
-            className="flex items-center gap-1 text-[11px] text-violet-600 hover:text-violet-700 transition-colors"
+            className="flex items-center gap-1 text-[11px] text-violet-600 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 transition-colors"
             onClick={() => setOpen((v) => !v)}
           >
             <Sparkles className="size-3" />
@@ -53,7 +53,7 @@ function AiPricingPanel({ quote }: { quote: any }) {
         </div>
       ) : (
         <button
-          className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-violet-600 transition-colors"
+          className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
           onClick={() => score.mutate({ quoteId: quote.id })}
           disabled={score.isPending}
         >

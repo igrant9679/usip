@@ -405,7 +405,7 @@ export default function LinkedInLimits() {
                         {a.warmupFactor < 1 && (
                           <Badge
                             variant="outline"
-                            className="text-[10px] px-1.5 py-0 h-4 border-amber-500/40 text-amber-600"
+                            className="text-[10px] px-1.5 py-0 h-4 border-amber-500/40 text-amber-700 dark:text-amber-400"
                             title={`Connected ${a.ageDays ?? "?"} days ago — limits are scaled to ${Math.round(a.warmupFactor * 100)}% while it warms up.`}
                           >
                             Warming up · {Math.round(a.warmupFactor * 100)}%

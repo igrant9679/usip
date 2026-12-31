@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "calls-on-a-phone", at: "2026-12-31T08:21:00Z",
+    title: "Your calls fit a phone, and small green words are clearer",
+    body: "On a phone, the title of each call has the whole line, with its priority and due date underneath, as on Tasks. Small green, amber, orange and light blue words across the app are a shade deeper on a light page, and coloured words that had no shade for the dark theme have one.",
+    href: "/v2/calls",
+  },
+  {
     id: "coloured-words-readable", at: "2026-12-31T08:20:00Z",
     title: "Coloured labels you can read",
     body: "Scores, statuses and confidence labels were pale green, amber or red words on a light page, hardest to read on Proposals, the Engine page and the audience profile. The words are now a deeper shade of the same colour. In the dark theme, a few notices that turned grey with dark words on them have a dark background.",

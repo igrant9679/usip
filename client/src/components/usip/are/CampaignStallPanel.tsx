@@ -31,7 +31,7 @@ import type { ReactNode } from "react";
  *  client/ — a class it cannot see is never generated. */
 const TONE_CLASS: Record<EnrichmentErrorTone, string> = {
   info: "text-[#8B5A2B] dark:text-[#C08457]",
-  warn: "text-amber-600 dark:text-amber-500",
+  warn: "text-amber-700 dark:text-amber-500",
   error: "text-destructive/90",
 };
 
@@ -145,7 +145,7 @@ export function CampaignStallPanel({ campaignId, onJump }: {
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <div className="text-sm font-semibold">Why isn't this campaign sending?</div>
-            <div className={`text-xs mt-0.5 ${headline ? "text-foreground" : "text-emerald-600 dark:text-emerald-500"}`}>
+            <div className={`text-xs mt-0.5 ${headline ? "text-foreground" : "text-emerald-700 dark:text-emerald-500"}`}>
               {headline ?? "Nothing is blocking it right now — every gate below is clear."}
             </div>
           </div>

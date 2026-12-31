@@ -84,7 +84,7 @@ export function IntelligenceDossier({ prospect }: { prospect: any }) {
           <div className="text-[10px] text-muted-foreground">
             Recommended channel
             {!isSendableChannel(recommendedChannel) && (
-              <span className="ml-1 text-amber-600" title={UNSENDABLE_CHANNEL_REASON[recommendedChannel]}>
+              <span className="ml-1 text-amber-700 dark:text-amber-400" title={UNSENDABLE_CHANNEL_REASON[recommendedChannel]}>
                 · not available
               </span>
             )}
@@ -223,7 +223,7 @@ export function IntelligenceDossier({ prospect }: { prospect: any }) {
               <div className="w-20">
                 <Progress value={(qualityScore / 40) * 100} className="h-1.5" />
               </div>
-              <div className="text-[11px] font-mono tabular-nums text-emerald-600">{qualityScore}/40</div>
+              <div className="text-[11px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400">{qualityScore}/40</div>
             </div>
           </div>
           <div className="space-y-3">
@@ -231,7 +231,7 @@ export function IntelligenceDossier({ prospect }: { prospect: any }) {
               <div key={step.stepIndex} className="rounded-xl border bg-card p-3">
                 <div className="flex items-center gap-2 mb-2">
                   <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5">Day {step.day}</Badge>
-                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 border-blue-500/30 text-blue-600 bg-blue-500/10 capitalize">
+                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 border-blue-500/30 text-blue-700 dark:text-blue-400 bg-blue-500/10 capitalize">
                     {step.channel}
                   </Badge>
                   {/* Sequences written before 2026-09-20 carry sms/voice steps
@@ -240,7 +240,7 @@ export function IntelligenceDossier({ prospect }: { prospect: any }) {
                   {!isSendableChannel(step.channel) && (
                     <Badge
                       variant="outline"
-                      className="text-[10px] px-1.5 py-0 h-5 border-amber-500/30 text-amber-600 bg-amber-500/10"
+                      className="text-[10px] px-1.5 py-0 h-5 border-amber-500/30 text-amber-700 dark:text-amber-400 bg-amber-500/10"
                       title={UNSENDABLE_CHANNEL_REASON[String(step.channel ?? "").toLowerCase()]}
                     >
                       will not send

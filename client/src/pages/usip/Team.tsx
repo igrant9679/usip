@@ -565,7 +565,7 @@ export default function Team() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-rose-600 hover:text-rose-700"
+                  className="text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300"
                   onClick={() => {
                     /**
                      * Bulk has one more exclusion than the single dialogs: its
@@ -988,8 +988,8 @@ export default function Team() {
                           <div className="flex items-center gap-1.5">
                             {outcomeIcon(row.outcome)}
                             <span className={`text-xs font-medium ${
-                              row.outcome === "success" ? "text-emerald-600" :
-                              row.outcome === "failed" ? "text-rose-600 dark:text-rose-400" : "text-amber-600"
+                              row.outcome === "success" ? "text-emerald-700 dark:text-emerald-400" :
+                              row.outcome === "failed" ? "text-rose-600 dark:text-rose-400" : "text-amber-700 dark:text-amber-400"
                             }`}>
                               {row.outcome}
                             </span>
@@ -1052,8 +1052,8 @@ export default function Team() {
                     const tone =
                       remaining === null ? "text-muted-foreground"
                       : remaining < 3_600_000 ? "text-rose-600 dark:text-rose-400"
-                      : remaining < 86_400_000 ? "text-amber-600"
-                      : "text-emerald-600";
+                      : remaining < 86_400_000 ? "text-amber-700 dark:text-amber-400"
+                      : "text-emerald-700 dark:text-emerald-400";
                     return (
                       <tr key={lnk.id} className="border-b last:border-0">
                         <td className="px-3 py-2"><StatusPill tone={roleTone(lnk.role)}>{lnk.role}</StatusPill></td>
@@ -1309,7 +1309,7 @@ export default function Team() {
             {editTarget && !editTarget.deactivatedAt && canChange(editTarget.role, editTarget.userId) && (
               <Button
                 variant="ghost"
-                className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 mr-auto"
+                className="text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 mr-auto"
                 onClick={() => {
                   setEditTarget(null);
                   setDeactivateTarget(editTarget);
@@ -1433,7 +1433,7 @@ export default function Team() {
 
               {activationUrl && (
                 <div className="space-y-2 rounded-md border bg-muted/30 p-3">
-                  <div className="text-xs font-medium text-emerald-600 flex items-center gap-1">
+                  <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                     <CheckCircle2 className="size-3.5" /> Link generated &amp; copied
                   </div>
                   <div className="flex items-center gap-2">
@@ -1489,7 +1489,7 @@ export default function Team() {
                 onChange={(e) => setPwValue(e.target.value)}
                 autoComplete="new-password"
               />
-              {pwTooShort && <p className="text-xs text-rose-500">Password must be at least 8 characters.</p>}
+              {pwTooShort && <p className="text-xs text-rose-600 dark:text-rose-400">Password must be at least 8 characters.</p>}
             </div>
             <div className="space-y-1">
               <Label htmlFor="pw-confirm">Confirm password</Label>
@@ -1501,7 +1501,7 @@ export default function Team() {
                 onChange={(e) => setPwConfirm(e.target.value)}
                 autoComplete="new-password"
               />
-              {pwMismatch && <p className="text-xs text-rose-500">Passwords do not match.</p>}
+              {pwMismatch && <p className="text-xs text-rose-600 dark:text-rose-400">Passwords do not match.</p>}
             </div>
           </div>
           <DialogFooter>

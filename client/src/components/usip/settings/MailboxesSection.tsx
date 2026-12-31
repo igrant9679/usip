@@ -275,7 +275,7 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
         ? { label: "Connection error", cls: "text-rose-600 dark:text-rose-400" }
         : tier == null
           ? { label: "Not enough data", cls: "text-muted-foreground" }
-          : { label: `${tier[0].toUpperCase()}${tier.slice(1)}`, cls: tier === "poor" ? "text-rose-600 dark:text-rose-400" : tier === "fair" ? "text-amber-600" : "text-emerald-600" };
+          : { label: `${tier[0].toUpperCase()}${tier.slice(1)}`, cls: tier === "poor" ? "text-rose-600 dark:text-rose-400" : tier === "fair" ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400" };
 
   const cell = "border-b border-border/60 px-3 py-2.5 align-middle whitespace-nowrap";
   // Solid row bg (incl. hover) so the sticky-right actions cell's bg-inherit
@@ -336,7 +336,7 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
           />
           <span className="text-[13px] text-foreground">
             {a.warmupStatus === "complete" ? (
-              <span className="font-medium text-emerald-600 dark:text-emerald-400">Warmed up</span>
+              <span className="font-medium text-emerald-700 dark:text-emerald-400">Warmed up</span>
             ) : warmupOn && a.warmupStartedAt ? (
               <>
                 Day {Math.max(1, Math.floor((Date.now() - new Date(a.warmupStartedAt).getTime()) / 86400000) + 1)}

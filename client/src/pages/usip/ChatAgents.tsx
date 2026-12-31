@@ -289,7 +289,7 @@ export default function ChatAgents() {
                   </p>
                 </Field>
                 {form.mode === "auto" && form.status === "published" && !form.bookingUserId && (
-                  <p className="text-[11px] text-amber-600">
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400">
                     This agent is autonomous and published but has nobody's calendar to book. Qualified visitors will be handed to a person instead.
                   </p>
                 )}

@@ -465,7 +465,7 @@ function AdminTab() {
       <div>
         <button
           onClick={handleCancel}
-          className="text-xs text-violet-500 hover:text-violet-700 mb-4 flex items-center gap-1"
+          className="text-xs text-violet-600 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 mb-4 flex items-center gap-1"
         >
           ← Back to articles
         </button>
@@ -536,7 +536,7 @@ function AdminTab() {
                 <Button aria-label="Edit article"
                   size="sm"
                   variant="ghost"
-                  className="h-7 w-7 p-0 text-muted-foreground hover:text-violet-600"
+                  className="h-7 w-7 p-0 text-muted-foreground hover:text-violet-600 dark:hover:text-violet-400"
                   onClick={() => { setEditArticle(article); setIsNew(false); }}
                 >
                   <Edit className="h-3.5 w-3.5" />
@@ -544,7 +544,7 @@ function AdminTab() {
                 <Button aria-label="Delete article"
                   size="sm"
                   variant="ghost"
-                  className="h-7 w-7 p-0 text-muted-foreground hover:text-red-600"
+                  className="h-7 w-7 p-0 text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
                   onClick={() => {
                     confirmAction({ title: "Delete this article?", description: "This help article will be permanently deleted. This cannot be undone.", confirmLabel: "Delete" }, () => { deleteMut.mutate({ id: article.id }); });
                   }}
@@ -616,7 +616,7 @@ function AdminTab() {
               {insights.mostHelpful?.map((a: any, i: number) => (
                 <div key={i} className="flex items-center justify-between text-xs">
                   <span className="text-foreground line-clamp-1">{a.title}</span>
-                  <span className="text-green-600">👍 {a.helpfulPct}%</span>
+                  <span className="text-green-700 dark:text-green-400">👍 {a.helpfulPct}%</span>
                 </div>
               ))}
             </div>
@@ -627,7 +627,7 @@ function AdminTab() {
               {insights.needsImprovement?.map((a: any, i: number) => (
                 <div key={i} className="flex items-center justify-between text-xs">
                   <span className="text-foreground line-clamp-1">{a.title}</span>
-                  <span className="text-red-500">👎 {a.unhelpfulPct}%</span>
+                  <span className="text-red-600 dark:text-red-400">👎 {a.unhelpfulPct}%</span>
                 </div>
               ))}
             </div>

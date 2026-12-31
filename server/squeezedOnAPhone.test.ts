@@ -100,6 +100,18 @@ describe("text keeps its width on a phone", () => {
     expect(row).toContain('<span className="flex w-full shrink-0 items-center gap-3 pl-11 sm:w-auto sm:pl-0">');
   });
 
+  it("a call to make gives its title the whole line, with the priority and due date under it, as on Tasks", () => {
+    const calls = read("client/src/pages/usip/Calls.tsx");
+    const row = calls.slice(calls.indexOf("<div data-call-row={c.id}"), calls.indexOf("{fmtDue(c.dueAt)}"));
+    expect(row).toContain("flex flex-wrap items-center");
+    expect(row).toContain("sm:flex-nowrap");
+    expect(row).toContain('<div className="min-w-48 flex-1 sm:min-w-0">');
+    expect(row, "a long title wraps on a phone and is cut from 640 px").toContain("break-words sm:truncate");
+    const line = row.indexOf('<div className="flex w-full shrink-0 items-center gap-3 pl-[4.5rem] sm:w-auto sm:pl-0">');
+    expect(line).toBeGreaterThan(-1);
+    expect(row.indexOf("{c.priority &&"), "the priority is in that line").toBeGreaterThan(line);
+  });
+
   it("the engine's choices stand one per line, and two side by side from 640 px", () => {
     expect(engine.match(/grid grid-cols-1 gap-2 sm:grid-cols-2/g)).toHaveLength(3);
     expect(engine).not.toMatch(/"grid grid-cols-2/);

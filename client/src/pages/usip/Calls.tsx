@@ -81,11 +81,11 @@ const PRIORITY_TONE: Record<string, string> = {
 };
 
 const VOICE_STATUS_TONE: Record<string, string> = {
-  completed: "text-emerald-600 dark:text-emerald-400",
-  in_progress: "text-sky-600 dark:text-sky-400",
-  ringing: "text-sky-600 dark:text-sky-400",
+  completed: "text-emerald-700 dark:text-emerald-400",
+  in_progress: "text-sky-700 dark:text-sky-400",
+  ringing: "text-sky-700 dark:text-sky-400",
   failed: "text-rose-600 dark:text-rose-400",
-  no_answer: "text-amber-600 dark:text-amber-400",
+  no_answer: "text-amber-700 dark:text-amber-400",
   queued: "text-muted-foreground",
 };
 
@@ -290,7 +290,7 @@ export default function Calls() {
     const href = recordHref(c);
     const isOverdue = c.status === "open" && c.dueAt && new Date(c.dueAt).getTime() < now;
     return (
-      <div className="flex items-center gap-3 px-3 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40">
+      <div data-call-row={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40 sm:flex-nowrap">
         <button
           onClick={() => setStatus.mutate({ id: c.id, status: c.status === "done" ? "open" : "done" })}
           title={c.status === "done" ? "Mark as open" : "Mark as done"}
@@ -303,15 +303,18 @@ export default function Calls() {
         <span className="shrink-0 size-7 rounded-full flex items-center justify-center" style={{ backgroundColor: `${accent}1f`, color: accent }}>
           <Phone className="size-3.5" />
         </span>
-        <div className="min-w-0 flex-1">
-          <div className={cn("text-sm truncate", c.status === "done" ? "line-through text-muted-foreground" : "font-medium")}>{c.title}</div>
+        <div className="min-w-48 flex-1 sm:min-w-0">
+          <div className={cn("text-sm break-words sm:truncate", c.status === "done" ? "line-through text-muted-foreground" : "font-medium")}>{c.title}</div>
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
             {href ? <Link href={href} className="inline-flex items-center gap-1 hover:underline"><LinkIcon className="size-3" /> {c.relatedType}</Link> : <span>No linked record</span>}
           </div>
         </div>
-        {c.priority && <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium capitalize", PRIORITY_TONE[c.priority] ?? PRIORITY_TONE.low)}>{c.priority}</span>}
-        <div className={cn("shrink-0 text-[11px] w-28 text-right tabular-nums", isOverdue ? "text-rose-600 dark:text-rose-400 font-medium" : "text-muted-foreground")}>
-          {isOverdue && <AlertTriangle className="size-3 inline mr-0.5" />}{fmtDue(c.dueAt)}
+        {/* On a phone these take a line under the title, as on Tasks: beside it they left it 98 px. */}
+        <div className="flex w-full shrink-0 items-center gap-3 pl-[4.5rem] sm:w-auto sm:pl-0">
+          {c.priority && <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium capitalize", PRIORITY_TONE[c.priority] ?? PRIORITY_TONE.low)}>{c.priority}</span>}
+          <div className={cn("shrink-0 whitespace-nowrap text-[11px] tabular-nums sm:w-28 sm:text-right", isOverdue ? "text-rose-600 dark:text-rose-400 font-medium" : "text-muted-foreground")}>
+            {isOverdue && <AlertTriangle className="size-3 inline mr-0.5" />}{fmtDue(c.dueAt)}
+          </div>
         </div>
       </div>
     );

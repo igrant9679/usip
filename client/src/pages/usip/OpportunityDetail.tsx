@@ -438,7 +438,7 @@ export default function OpportunityDetail() {
           <Badge className="text-[11px]">{o.winProb}%</Badge>
         </>}
         meta={<>
-          {account && <Link href={`/accounts/${account.id}`} className="inline-flex items-center gap-1 text-blue-600 hover:underline"><Building2 className="size-3.5" />{account.name}</Link>}
+          {account && <Link href={`/accounts/${account.id}`} className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Building2 className="size-3.5" />{account.name}</Link>}
           {o.closeDate && <span>Close {formatCalendarDate(o.closeDate)}</span>}
           {o.daysInStage > 0 && <span>{o.daysInStage}d in stage</span>}
         </>}

@@ -289,7 +289,7 @@ function OppIntelligencePanel({ opportunityId }: { opportunityId: number }) {
           {(coOwners as any[]).map((m: any) => (
             <div key={m.userId} className="flex items-center justify-between rounded border bg-card px-3 py-2">
               <span className="text-sm">{m.name ?? m.email}</span>
-              <Button size="sm" variant="ghost" className="h-6 text-xs text-red-500" onClick={() => confirmAction({ title: `Remove ${m.name ?? m.email} as a co-owner?`, consequence: { kind: "reversible", undo: "add them again under Co-Owners" }, confirmLabel: "Remove" }, () => removeCoOwner.mutate({ opportunityId, userId: m.userId }))}>Remove</Button>
+              <Button size="sm" variant="ghost" className="h-6 text-xs text-red-600 dark:text-red-400" onClick={() => confirmAction({ title: `Remove ${m.name ?? m.email} as a co-owner?`, consequence: { kind: "reversible", undo: "add them again under Co-Owners" }, confirmLabel: "Remove" }, () => removeCoOwner.mutate({ opportunityId, userId: m.userId }))}>Remove</Button>
             </div>
           ))}
           {(members as any[]).filter((m: any) => !(coOwners as any[]).some((c: any) => c.userId === m.userId)).length > 0 && (
@@ -399,7 +399,7 @@ function ContactVerifyPanel({
                 <div key={key} className="flex items-center justify-between col-span-1">
                   <span className="text-muted-foreground">{label}</span>
                   {isBool ? (
-                    <span className={val ? "text-amber-600 font-medium" : "text-green-600 font-medium"}>
+                    <span className={val ? "text-amber-700 dark:text-amber-400 font-medium" : "text-green-700 dark:text-green-400 font-medium"}>
                       {val ? "Yes" : "No"}
                     </span>
                   ) : (
@@ -496,7 +496,7 @@ function ContactEnrichPanel({ contactId, onEnriched }: { contactId: number; onEn
             </div>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 text-xs text-emerald-600">
+          <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
             <CheckCircle2 className="size-3" /> All enrichable fields are already filled.
           </div>
         )}

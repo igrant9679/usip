@@ -774,8 +774,8 @@ export default function Proposals() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 px-4 sm:px-6 py-4 border-b border-border shrink-0">
         {[
           { label: "Total", value: counts.total, color: "text-foreground" },
-          { label: "Accepted", value: counts.accepted, color: "text-emerald-600" },
-          { label: "Pending Review", value: counts.pending, color: "text-amber-600" },
+          { label: "Accepted", value: counts.accepted, color: "text-emerald-700 dark:text-emerald-400" },
+          { label: "Pending Review", value: counts.pending, color: "text-amber-700 dark:text-amber-400" },
           { label: "Drafts", value: counts.drafts, color: "text-slate-600 dark:text-slate-300" },
         ].map((s) => (
           <div key={s.label} className="bg-card rounded-xl border border-border p-3 text-center">
@@ -991,7 +991,7 @@ export default function Proposals() {
                         </span>
                       )}
                       {(p as any).expiresAt && (
-                        <span className={cn("flex items-center gap-1", (p as any).isExpired ? "text-red-500" : (p as any).isExpiringSoon ? "text-orange-500" : "")}>
+                        <span className={cn("flex items-center gap-1", (p as any).isExpired ? "text-red-700 dark:text-red-400" : (p as any).isExpiringSoon ? "text-orange-700 dark:text-orange-400" : "")}>
                           <Timer className="size-3" />
                           Expires {new Date((p as any).expiresAt).toLocaleDateString(undefined, { timeZone: timezone })}
                         </span>
@@ -1133,7 +1133,7 @@ export default function Proposals() {
                     {(() => {
                       const { label, isOverdue } = formatPendingSince(req.requestedAt);
                       return isOverdue ? (
-                        <span className="inline-flex items-center gap-1 text-amber-500 font-medium">
+                        <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-medium">
                           <AlertCircle className="size-3" />
                           Overdue — pending {label}
                         </span>

@@ -188,9 +188,9 @@ export function EmailSuppressions() {
 
   const summaryCards = [
     { key: "total", label: "Total Suppressed", icon: Ban, value: summary?.total ?? 0, color: "text-slate-600" },
-    { key: "unsubscribe", label: "Unsubscribed", icon: UserX, value: summary?.unsubscribe ?? 0, color: "text-yellow-600" },
+    { key: "unsubscribe", label: "Unsubscribed", icon: UserX, value: summary?.unsubscribe ?? 0, color: "text-yellow-700 dark:text-yellow-400" },
     { key: "bounce", label: "Bounced", icon: MailX, value: summary?.bounce ?? 0, color: "text-red-600 dark:text-red-400" },
-    { key: "spam_complaint", label: "Spam Complaints", icon: AlertTriangle, value: summary?.spam_complaint ?? 0, color: "text-orange-600" },
+    { key: "spam_complaint", label: "Spam Complaints", icon: AlertTriangle, value: summary?.spam_complaint ?? 0, color: "text-orange-700 dark:text-orange-400" },
   ];
 
   return (

@@ -172,7 +172,7 @@ export default function CustomFields() {
                   </div>
                   <div className="flex gap-1 shrink-0">
                     <Button aria-label="Edit field" variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(def)}><Pencil className="h-3.5 w-3.5" /></Button>
-                    <ConfirmButton variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-600" ariaLabel="Delete field"
+                    <ConfirmButton variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-800 dark:hover:text-red-300" ariaLabel="Delete field"
                       title={`Delete field "${def.label}"?`}
                       description="Deleting a custom field definition removes its stored values from every record of this type. This cannot be undone."
                       confirmLabel="Delete" onConfirm={() => deleteDef.mutate({ id: def.id })}>

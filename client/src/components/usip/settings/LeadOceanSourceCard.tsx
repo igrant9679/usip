@@ -242,7 +242,7 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
             {validate.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null} Test connection
           </Button>
           {configured && (
-            <Button variant="outline" size="sm" className="text-rose-600 hover:text-rose-600" disabled={remove.isPending}
+            <Button variant="outline" size="sm" className="text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300" disabled={remove.isPending}
               onClick={() => confirmAction({ title: "Remove this workspace's LeadOcean key?", description: "Campaigns and searches stop using LeadOcean until a key is saved again.", confirmLabel: "Remove" }, () => remove.mutate({ slug: "leadocean" }))}>
               Remove key
             </Button>

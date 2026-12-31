@@ -361,7 +361,7 @@ export function LinkedInEnrichmentSummaryCard({ prospectId }: { prospectId: numb
       <div className="flex items-center justify-between pt-1">
         <LinkedInUpdateIndicator summary={(changesQ.data as LinkedInChangeSummary) ?? null} showChecked />
         {e.linkedinProfileUrl && (
-          <a href={e.linkedinProfileUrl} target="_blank" rel="noopener noreferrer" className="text-[11px] text-sky-600 hover:underline inline-flex items-center gap-1">
+          <a href={e.linkedinProfileUrl} target="_blank" rel="noopener noreferrer" className="text-[11px] text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1">
             <ExternalLink className="size-3" /> Profile
           </a>
         )}
@@ -493,7 +493,7 @@ export function LinkedInEnrichmentFullPanel({ prospectId, canRefresh = true }: {
         <span>Last retrieved: <span className="text-foreground">{fmtDate(e.linkedinLastRetrievedAt)}</span></span>
         <span>Last checked: <span className="text-foreground">{fmtDate(e.linkedinLastCheckedAt)}</span></span>
         {e.linkedinProfileUrl && (
-          <a href={e.linkedinProfileUrl} target="_blank" rel="noopener noreferrer" className="col-span-2 text-sky-600 hover:underline inline-flex items-center gap-1">
+          <a href={e.linkedinProfileUrl} target="_blank" rel="noopener noreferrer" className="col-span-2 text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1">
             <ExternalLink className="size-3" /> {e.linkedinProfileUrl}
           </a>
         )}

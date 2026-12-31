@@ -77,7 +77,7 @@ function RateCell({ value, sample }: { value: number; sample: number }) {
   const thin = sample < MIN_ROW_SAMPLE;
   return (
     <span
-      className={thin ? "text-muted-foreground" : value > 0 ? "font-semibold text-emerald-600 dark:text-emerald-400" : ""}
+      className={thin ? "text-muted-foreground" : value > 0 ? "font-semibold text-emerald-700 dark:text-emerald-400" : ""}
       title={thin ? `Only ${sample} in the denominator — treat as indicative, not conclusive` : undefined}
     >
       {value.toFixed(1)}%{thin && <span className="ml-0.5 text-[10px] align-super">*</span>}
@@ -424,7 +424,7 @@ export default function AREPerformance() {
                   <ul className="divide-y divide-border/60">
                     {appliedRows.map((r) => {
                       const ev = r.resultDelta?.evaluation;
-                      const tone = ev?.verdict === "improved" ? "text-emerald-600 dark:text-emerald-400"
+                      const tone = ev?.verdict === "improved" ? "text-emerald-700 dark:text-emerald-400"
                         : ev?.verdict === "degraded" ? "text-rose-600 dark:text-rose-400"
                           : "text-muted-foreground";
                       return (

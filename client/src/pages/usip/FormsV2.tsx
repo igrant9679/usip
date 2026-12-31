@@ -157,7 +157,7 @@ export default function FormsV2() {
                     <Button size="sm" variant="ghost" className="h-7 gap-1 text-[11px]" onClick={() => setSubsFor(f)}><Inbox className="size-3" /> Submissions</Button>
                     <Button size="sm" variant="ghost" className="h-7 gap-1 text-[11px]" onClick={() => setEditing(f)}><Pencil className="size-3" /> Edit</Button>
                     <div className="flex-1" />
-                    <Button size="icon" variant="ghost" className="size-7 text-muted-foreground hover:text-rose-600" title="Delete" onClick={() => { confirmAction({ title: `Delete "${f.title}"?`, description: "This form and its capture link will be permanently deleted. This cannot be undone.", confirmLabel: "Delete" }, () => { del.mutate({ id: f.id }); }); }}><Trash2 className="size-3.5" /></Button>
+                    <Button size="icon" variant="ghost" className="size-7 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400" title="Delete" onClick={() => { confirmAction({ title: `Delete "${f.title}"?`, description: "This form and its capture link will be permanently deleted. This cannot be undone.", confirmLabel: "Delete" }, () => { del.mutate({ id: f.id }); }); }}><Trash2 className="size-3.5" /></Button>
                   </div>
                 </div>
               ))}

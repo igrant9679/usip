@@ -215,8 +215,8 @@ export default function ProspectDetail() {
         meta={<>
           {p.title && <span className="inline-flex items-center gap-1"><Building2 className="size-3.5" />{p.title}</span>}
           {p.company && <span className="inline-flex items-center gap-1"><Building2 className="size-3.5" />{p.company}</span>}
-          {p.email && <a href={`mailto:${p.email}`} className="inline-flex items-center gap-1 text-blue-600 hover:underline"><Mail className="size-3.5" />{p.email}</a>}
-          {p.linkedinUrl && <a href={p.linkedinUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline"><Linkedin className="size-3.5" />LinkedIn</a>}
+          {p.email && <a href={`mailto:${p.email}`} className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Mail className="size-3.5" />{p.email}</a>}
+          {p.linkedinUrl && <a href={p.linkedinUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Linkedin className="size-3.5" />LinkedIn</a>}
           {p.lastEnrichedAt && <span className="inline-flex items-center gap-1"><Calendar className="size-3.5" />Enriched {new Date(p.lastEnrichedAt).toLocaleDateString()}</span>}
         </>}
         actions={<>

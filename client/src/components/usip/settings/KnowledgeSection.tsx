@@ -175,7 +175,7 @@ export function KnowledgeSection() {
                           {d.enabled ? "In use" : "Off"}
                         </label>
                         <button type="button" aria-label={`Delete ${d.title}`}
-                          className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-rose-600"
+                          className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-rose-600 dark:hover:text-rose-400"
                           onClick={() => confirmAction({ title: `Delete ${d.title}?`, description: "The AI stops using it. The original file is not kept, so upload it again to restore it.", confirmLabel: "Delete" }, () => remove.mutate({ id: d.id }))}>
                           <Trash2 className="size-4" />
                         </button>

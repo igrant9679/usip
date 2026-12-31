@@ -248,7 +248,7 @@ export default function AREApprovals() {
                     </div>
                     {r.sequenceStatus === "canceled" && <Badge variant="outline" className="text-[10px] shrink-0">Back for review</Badge>}
                     <div className="flex items-center gap-1 shrink-0">
-                      <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] gap-1 text-emerald-600" disabled={approveOne.isPending}
+                      <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] gap-1 text-emerald-700 dark:text-emerald-400" disabled={approveOne.isPending}
                         onClick={() => approveOne.mutate({ prospectId: r.id })}>
                         <CheckCircle2 className="size-3" /> Approve
                       </Button>

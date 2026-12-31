@@ -144,9 +144,9 @@ function CampaignRow({ c }: { c: any }) {
   const progress = total > 0 ? Math.round((contacted / total) * 100) : 0;
 
   const autonomyColor =
-    c.autonomyMode === "full" ? "bg-emerald-500/15 text-emerald-600 border-emerald-500/30"
-    : c.autonomyMode === "batch_approval" ? "bg-blue-500/15 text-blue-600 border-blue-500/30"
-    : "bg-amber-500/15 text-amber-600 border-amber-500/30";
+    c.autonomyMode === "full" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+    : c.autonomyMode === "batch_approval" ? "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30"
+    : "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30";
 
   return (
     <Link href={`/are/campaigns/${c.id}`}>
@@ -179,7 +179,7 @@ function CampaignRow({ c }: { c: any }) {
             <div className="text-[10px] text-muted-foreground">sent</div>
           </div>
           <div>
-            <div className="text-sm font-semibold tabular-nums text-emerald-600">{replied}</div>
+            <div className="text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{replied}</div>
             <div className="text-[10px] text-muted-foreground">replied</div>
           </div>
           <div>
@@ -216,7 +216,7 @@ function SignalRow({ s }: { s: any }) {
           <div className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">{s.sentimentReason}</div>
         )}
         {actionLabel && (
-          <Badge variant="outline" className="mt-1 text-[10px] px-1.5 py-0 h-4 border-emerald-500/30 text-emerald-600 bg-emerald-500/10">
+          <Badge variant="outline" className="mt-1 text-[10px] px-1.5 py-0 h-4 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10">
             {actionLabel}
           </Badge>
         )}
@@ -507,7 +507,7 @@ export default function AREHub() {
               <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Active Campaigns
                 {activeCampaigns.length > 0 && (
-                  <span className="ml-2 inline-flex items-center justify-center size-4 rounded-full bg-emerald-500/20 text-emerald-600 text-[10px] font-bold">
+                  <span className="ml-2 inline-flex items-center justify-center size-4 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold">
                     {activeCampaigns.length}
                   </span>
                 )}
@@ -557,7 +557,7 @@ export default function AREHub() {
                 <div className="text-xs text-muted-foreground uppercase tracking-wider">Paused ({pausedCampaigns.length})</div>
                 {pausedCampaigns.slice(0, 3).map((c) => (
                   <Link key={c.id} href={`/are/campaigns/${c.id}`}>
-                    <div className="flex items-center gap-3 rounded-xl border bg-card/50 px-4 py-3 hover:border-primary/30 transition-all cursor-pointer opacity-70 hover:opacity-100">
+                    <div className="flex items-center gap-3 rounded-xl border bg-card/50 px-4 py-3 hover:border-primary/30 transition-all cursor-pointer">
                       <div className="size-2 rounded-full bg-amber-400 shrink-0" />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium truncate">{c.name}</div>
@@ -576,7 +576,7 @@ export default function AREHub() {
                 <div className="text-xs text-muted-foreground uppercase tracking-wider">Draft ({draftCampaigns.length})</div>
                 {draftCampaigns.slice(0, 3).map((c) => (
                   <Link key={c.id} href={`/are/campaigns/${c.id}`}>
-                    <div className="flex items-center gap-3 rounded-xl border border-dashed bg-card/50 px-4 py-3 hover:border-primary/30 transition-all cursor-pointer opacity-70 hover:opacity-100">
+                    <div className="flex items-center gap-3 rounded-xl border border-dashed bg-card/50 px-4 py-3 hover:border-primary/30 transition-all cursor-pointer">
                       <div className="size-2 rounded-full bg-muted-foreground/40 shrink-0" />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium truncate">{c.name}</div>
@@ -595,7 +595,7 @@ export default function AREHub() {
                 <div className="text-xs text-muted-foreground uppercase tracking-wider">Completed ({completedCampaigns.length})</div>
                 {completedCampaigns.slice(0, 3).map((c) => (
                   <Link key={c.id} href={`/are/campaigns/${c.id}`}>
-                    <div className="flex items-center gap-3 rounded-xl border bg-card/50 px-4 py-3 hover:border-primary/30 transition-all cursor-pointer opacity-70 hover:opacity-100">
+                    <div className="flex items-center gap-3 rounded-xl border bg-card/50 px-4 py-3 hover:border-primary/30 transition-all cursor-pointer">
                       <CheckCircle2 className="size-3.5 text-muted-foreground shrink-0" />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium truncate">{c.name}</div>
@@ -637,7 +637,7 @@ export default function AREHub() {
                 <div className="px-3 py-2 border-t bg-muted/30">
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>{(signalSummary?.total ?? signals.length).toLocaleString()} signals logged</span>
-                    <span className="text-emerald-600 font-medium">{meetingSignals.toLocaleString()} meetings booked</span>
+                    <span className="text-emerald-700 dark:text-emerald-400 font-medium">{meetingSignals.toLocaleString()} meetings booked</span>
                   </div>
                 </div>
               )}

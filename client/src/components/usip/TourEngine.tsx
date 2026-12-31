@@ -261,7 +261,7 @@ function TooltipCard({
 
       <div className="p-4">
         {/* Step counter */}
-        <p className="text-xs text-violet-500 font-medium mb-1">
+        <p className="text-xs text-violet-600 font-medium mb-1">
           Step {stepIndex + 1} of {totalSteps}
         </p>
 

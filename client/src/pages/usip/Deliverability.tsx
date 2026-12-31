@@ -206,7 +206,7 @@ export default function Deliverability() {
                         </td>
                         <td className="px-3 py-2">{warmupBadge(a.warmupStatus)}</td>
                         <td className="px-3 py-2" title={r?.tier ? undefined : unrated}>{repBadge(r?.tier)}</td>
-                        <td className={cn("px-3 py-2 text-right tabular-nums", bouncePct != null && bouncePct >= 5 && "text-rose-600 dark:text-rose-400", bouncePct != null && bouncePct >= 2 && bouncePct < 5 && "text-amber-600")}>
+                        <td className={cn("px-3 py-2 text-right tabular-nums", bouncePct != null && bouncePct >= 5 && "text-rose-600 dark:text-rose-400", bouncePct != null && bouncePct >= 2 && bouncePct < 5 && "text-amber-700 dark:text-amber-400")}>
                           {bouncePct == null ? <span className="text-muted-foreground" title={unrated}>—</span> : pct(r!.bounceRate)}
                         </td>
                         <td className={cn("px-3 py-2 text-right tabular-nums", spamPct != null && spamPct >= 0.3 && "text-rose-600 dark:text-rose-400")}>
@@ -219,7 +219,7 @@ export default function Deliverability() {
                           ) : (a.connectionStatus ?? "").toLowerCase().includes("error") || (a.connectionStatus ?? "").toLowerCase().includes("disconnect") ? (
                             <span className="inline-flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400"><AlertTriangle className="size-3" /> {a.connectionStatus}</span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600"><CheckCircle2 className="size-3" /> {a.connectionStatus || "Connected"}</span>
+                            <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="size-3" /> {a.connectionStatus || "Connected"}</span>
                           )}
                         </td>
                       </tr>

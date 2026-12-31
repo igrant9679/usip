@@ -525,7 +525,7 @@ export default function ARECampaigns() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-amber-600 hover:text-amber-700 gap-1 text-xs"
+                      className="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 gap-1 text-xs"
                       onClick={() => campaignSwitch.pause(c.id)}
                     >
                       <Pause className="size-3" /> Pause
@@ -534,7 +534,7 @@ export default function ARECampaigns() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-emerald-600 hover:text-emerald-700 gap-1 text-xs"
+                      className="text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 gap-1 text-xs"
                       disabled={campaignSwitch.isPending}
                       onClick={() => campaignSwitch.start(c)}
                     >

@@ -263,7 +263,7 @@ export function AreMessageDialog({
                           <div className="mt-1 text-[11px] text-muted-foreground">{s.sentimentReason}</div>
                         ) : null}
                         {action ? (
-                          <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+                          <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400">
                             <Bot className="size-3" /> Velocity {action.charAt(0).toLowerCase() + action.slice(1)}
                           </div>
                         ) : null}

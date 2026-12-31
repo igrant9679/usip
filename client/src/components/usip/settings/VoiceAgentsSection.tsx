@@ -61,11 +61,11 @@ type Agent = Record<string, any>;
 const MODELS = ["grok-voice-think-fast-2.0", "grok-voice-latest"];
 
 const CALL_STATUS_TONE: Record<string, string> = {
-  completed: "text-emerald-600 dark:text-emerald-400",
-  in_progress: "text-sky-600 dark:text-sky-400",
-  ringing: "text-sky-600 dark:text-sky-400",
+  completed: "text-emerald-700 dark:text-emerald-400",
+  in_progress: "text-sky-700 dark:text-sky-400",
+  ringing: "text-sky-700 dark:text-sky-400",
   failed: "text-rose-600 dark:text-rose-400",
-  no_answer: "text-amber-600 dark:text-amber-400",
+  no_answer: "text-amber-700 dark:text-amber-400",
   queued: "text-muted-foreground",
 };
 
@@ -302,7 +302,7 @@ function ConnectionCard({
               size="sm"
               disabled={save.isPending}
               onClick={() => { confirmAction({ title: "Remove the saved xAI API key?", description: "Agents stop answering until a new key is added.", confirmLabel: "Remove" }, () => { save.mutate({ apiKey: "" }); }); }}
-              className="text-rose-600 hover:text-rose-600"
+              className="text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300"
             >
               Remove key
             </Button>
@@ -380,7 +380,7 @@ function AgentRow({ a, canManage, onEdit }: { a: Agent; canManage: boolean; onEd
         disabled={!canManage || remove.isPending}
         onClick={() => { confirmAction({ title: `Delete ${a.name}?`, description: "Its call history is kept.", confirmLabel: "Delete" }, () => { remove.mutate({ id: a.id }); }); }}
         aria-label={`Delete ${a.name}`}
-        className="shrink-0 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-rose-600 disabled:opacity-40"
+        className="shrink-0 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-rose-600 dark:hover:text-rose-400 disabled:opacity-40"
       >
         <Trash2 className="size-4" />
       </button>
@@ -862,7 +862,7 @@ function AgentDialog({
                           ) : (
                             <button type="button" onClick={() => makeMain(n)} className="text-xs text-muted-foreground hover:text-foreground">Make main</button>
                           )}
-                          <button type="button" onClick={() => removeNumber(n)} aria-label={`Remove ${formatPhone(n)}`} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-rose-600">
+                          <button type="button" onClick={() => removeNumber(n)} aria-label={`Remove ${formatPhone(n)}`} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-rose-600 dark:hover:text-rose-400">
                             <X className="size-3.5" />
                           </button>
                         </div>

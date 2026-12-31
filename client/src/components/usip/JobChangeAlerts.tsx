@@ -29,7 +29,7 @@ export function JobChangeAction({ jc, accent, pending, onReengage }: {
 }) {
   if (jc.changeType !== "company_changed") return null;
   if (jc.hasReengagementTask) {
-    return <span className="shrink-0 inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400"><CheckCircle2 className="size-3.5" /> Queued</span>;
+    return <span className="shrink-0 inline-flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="size-3.5" /> Queued</span>;
   }
   if (jc.reengageBlocked === "incomplete_company_change") {
     return (

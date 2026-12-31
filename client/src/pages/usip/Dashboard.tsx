@@ -172,11 +172,11 @@ function GoalBar({
     <div className="mt-2 space-y-1">
       <div className="flex items-center justify-between text-[10px] text-muted-foreground">
         {lowerIsBetter ? (
-          <span className={met ? "" : "text-red-500 font-semibold"}>
+          <span className={met ? "" : "text-red-600 dark:text-red-400 font-semibold"}>
             {met ? `${goal - current} under the limit` : `${current - goal} over the limit`}
           </span>
         ) : (
-          <span className={met ? "text-emerald-500 font-semibold" : ""}>
+          <span className={met ? "text-emerald-700 dark:text-emerald-400 font-semibold" : ""}>
             {pct}% of goal
           </span>
         )}
@@ -192,7 +192,7 @@ function GoalBar({
             />
             <button aria-label="Save"
               onClick={(e) => { e.preventDefault(); e.stopPropagation(); commitEdit(); }}
-              className="text-emerald-500 hover:text-emerald-600"
+              className="text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300"
             >
               <Check className="size-3" />
             </button>
@@ -260,7 +260,7 @@ function MBStatCard({
             {trend === "up"   && <ArrowUp   className="size-3 shrink-0 text-emerald-500" />}
             {trend === "down" && <ArrowDown className="size-3 shrink-0 text-red-500" />}
             {trend === "flat" && <Minus     className="size-3 shrink-0 text-muted-foreground" />}
-            <span className={"truncate " + (trend === "up" ? "text-emerald-600 font-semibold" : trend === "down" ? "text-red-500 font-semibold" : "text-muted-foreground")}>
+            <span className={"truncate " + (trend === "up" ? "text-emerald-700 dark:text-emerald-400 font-semibold" : trend === "down" ? "text-red-600 dark:text-red-400 font-semibold" : "text-muted-foreground")}>
               {delta === null ? `up from none ${deltaLabel}` : `${delta > 0 ? "+" : ""}${delta}% ${deltaLabel}`}
             </span>
           </div>
@@ -619,14 +619,14 @@ export function DashboardOverview() {
                     >
                       <div className="text-xl font-bold text-emerald-700 dark:text-emerald-400">{winLoss?.won ?? 0}</div>
                       <div className="text-xs text-muted-foreground">Won</div>
-                      <div className="text-xs font-mono text-emerald-600">{fmt$(winLoss?.wonValue ?? 0)}</div>
+                      <div className="text-xs font-mono text-emerald-700 dark:text-emerald-400">{fmt$(winLoss?.wonValue ?? 0)}</div>
                     </Link>
                     <Link
                       href="/pipeline"
                       className="rounded-lg bg-red-500/10 border border-red-500/20 py-2 hover:bg-red-500/20 transition-colors cursor-pointer"
                       title="View the Lost column on the pipeline board"
                     >
-                      <div className="text-xl font-bold text-red-500">{winLoss?.lost ?? 0}</div>
+                      <div className="text-xl font-bold text-red-600 dark:text-red-400">{winLoss?.lost ?? 0}</div>
                       <div className="text-xs text-muted-foreground">Lost</div>
                       <div className="text-xs font-mono text-red-600 dark:text-red-400">{fmt$(winLoss?.lostValue ?? 0)}</div>
                     </Link>
@@ -765,7 +765,7 @@ export function DashboardOverview() {
                   <Target className="size-3.5 text-amber-500" />
                   <span className="text-[11px] text-muted-foreground uppercase tracking-wide">Acceptance · all time</span>
                 </div>
-                <div className="text-2xl font-bold font-mono tabular-nums text-amber-600">
+                <div className="text-2xl font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
                   {unipileMetrics?.acceptanceRate ?? 0}%
                 </div>
               </Link>

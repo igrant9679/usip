@@ -98,9 +98,9 @@ function EnrollmentStatsPanel({ sequenceId, steps }: { sequenceId: number; steps
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {[
-          { label: "Active", value: stats?.active ?? 0, icon: Play, color: "text-emerald-600" },
-          { label: "Paused", value: stats?.paused ?? 0, icon: Pause, color: "text-amber-600" },
-          { label: "Finished", value: stats?.finished ?? 0, icon: CheckCircle2, color: "text-blue-600" },
+          { label: "Active", value: stats?.active ?? 0, icon: Play, color: "text-emerald-700 dark:text-emerald-400" },
+          { label: "Paused", value: stats?.paused ?? 0, icon: Pause, color: "text-amber-700 dark:text-amber-400" },
+          { label: "Finished", value: stats?.finished ?? 0, icon: CheckCircle2, color: "text-blue-600 dark:text-blue-400" },
           { label: "Exited", value: stats?.exited ?? 0, icon: XCircle, color: "text-muted-foreground" },
         ].map(({ label, value, icon: Icon, color }) => (
           <Card key={label} className="border">
@@ -192,7 +192,7 @@ function EnrollmentStatsPanel({ sequenceId, steps }: { sequenceId: number; steps
                     <Button size="sm" variant="ghost" className="h-6 text-xs px-2" onClick={() => pause.mutate({ id: e.id })} disabled={pause.isPending}>Pause</Button>
                   )}
                   {e.status === "active" && (
-                    <Button size="sm" variant="ghost" className="h-6 text-xs px-2 text-amber-600" title="They replied: pause them and file a task to follow up" onClick={() => pauseOnReply.mutate({ enrollmentId: e.id })} disabled={pauseOnReply.isPending}>Mark replied</Button>
+                    <Button size="sm" variant="ghost" className="h-6 text-xs px-2 text-amber-700 dark:text-amber-400" title="They replied: pause them and file a task to follow up" onClick={() => pauseOnReply.mutate({ enrollmentId: e.id })} disabled={pauseOnReply.isPending}>Mark replied</Button>
                   )}
                   {(e.status === "active" || e.status === "paused") && (
                     <Button size="sm" variant="ghost" className="h-6 text-xs px-2 text-muted-foreground" onClick={() => confirmAction({ title: "Take them out of this sequence?", consequence: { kind: "stops", what: "Their remaining steps", kept: "Steps already sent stay in their history" }, confirmLabel: "Exit" }, () => exit.mutate({ id: e.id }))} disabled={exit.isPending}>Exit</Button>
@@ -825,13 +825,13 @@ function SequenceAbPanel({ sequenceId, steps }: { sequenceId: number; steps: any
                       <td className="py-1.5 px-2">
                         <span className="font-mono font-semibold">{v.variantLabel}</span>
                         {v.isWinner && (
-                          <span className="inline-flex items-center gap-0.5 ml-1.5 text-amber-600 dark:text-amber-400">
+                          <span className="inline-flex items-center gap-0.5 ml-1.5 text-amber-700 dark:text-amber-400">
                             <Trophy className="size-3" />
                             <span className="text-[10px] font-medium">Winner</span>
                           </span>
                         )}
                         {!v.isWinner && topVariant?.id === v.id && v.sentCount > 0 && !promotedVariant && (
-                          <span className="inline-flex items-center gap-0.5 ml-1.5 text-blue-500">
+                          <span className="inline-flex items-center gap-0.5 ml-1.5 text-blue-600 dark:text-blue-400">
                             <TrendingUp className="size-3" />
                             <span className="text-[10px]">Leading</span>
                           </span>
@@ -840,8 +840,8 @@ function SequenceAbPanel({ sequenceId, steps }: { sequenceId: number; steps: any
                       <td className="py-1.5 px-2 max-w-[160px] truncate">{v.subject}</td>
                       <td className="py-1.5 px-2 text-right">{v.splitPct}%</td>
                       <td className="py-1.5 px-2 text-right">{v.sentCount}</td>
-                      <td className={`py-1.5 px-2 text-right font-medium ${v.openRate >= 30 ? "text-emerald-600" : v.openRate >= 15 ? "text-amber-600" : "text-muted-foreground"}`}>{v.openRate}%</td>
-                      <td className={`py-1.5 px-2 text-right font-medium ${v.replyRate >= 10 ? "text-emerald-600" : v.replyRate >= 5 ? "text-amber-600" : "text-muted-foreground"}`}>{v.replyRate}%</td>
+                      <td className={`py-1.5 px-2 text-right font-medium ${v.openRate >= 30 ? "text-emerald-700 dark:text-emerald-400" : v.openRate >= 15 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>{v.openRate}%</td>
+                      <td className={`py-1.5 px-2 text-right font-medium ${v.replyRate >= 10 ? "text-emerald-700 dark:text-emerald-400" : v.replyRate >= 5 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>{v.replyRate}%</td>
                       <td className="py-1.5 px-2 text-right">
                         {minSendsEditing === v.id ? (
                           <div className="flex items-center gap-1 justify-end">
@@ -959,9 +959,9 @@ function SequencePerformancePanel({ sequenceId }: { sequenceId: number }) {
 
   const metrics = [
     { label: "Emails Sent", value: row.sent, sub: "total sent", color: "text-foreground" },
-    { label: "Open Rate", value: `${row.openRate}%`, sub: `${row.uniqueOpens} unique opens`, color: row.openRate >= 30 ? "text-emerald-600" : row.openRate >= 15 ? "text-amber-600" : "text-muted-foreground" },
-    { label: "Click Rate", value: `${row.clickRate}%`, sub: `${row.uniqueClicks} unique clicks`, color: row.clickRate >= 5 ? "text-emerald-600" : row.clickRate >= 2 ? "text-amber-600" : "text-muted-foreground" },
-    { label: "Bounce Rate", value: `${row.bounceRate}%`, sub: `${row.bounced} bounced`, color: row.bounceRate > 5 ? "text-rose-600 dark:text-rose-400" : row.bounceRate > 2 ? "text-amber-600" : "text-emerald-600" },
+    { label: "Open Rate", value: `${row.openRate}%`, sub: `${row.uniqueOpens} unique opens`, color: row.openRate >= 30 ? "text-emerald-700 dark:text-emerald-400" : row.openRate >= 15 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground" },
+    { label: "Click Rate", value: `${row.clickRate}%`, sub: `${row.uniqueClicks} unique clicks`, color: row.clickRate >= 5 ? "text-emerald-700 dark:text-emerald-400" : row.clickRate >= 2 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground" },
+    { label: "Bounce Rate", value: `${row.bounceRate}%`, sub: `${row.bounced} bounced`, color: row.bounceRate > 5 ? "text-rose-600 dark:text-rose-400" : row.bounceRate > 2 ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400" },
     // Booking stops are the goal, not exits (@shared/sequenceBookingStop).
     { label: "Exit Rate", value: `${row.exitRate}%`, sub: `${row.exited - (row.stoppedOnBooking ?? 0)} exited${row.stoppedOnBooking ? `, ${row.stoppedOnBooking} booked` : ""}`, color: row.exitRate > 20 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground" },
   ];
@@ -1093,9 +1093,9 @@ function SequenceStepBreakdown({ sequenceId }: { sequenceId: number }) {
   }
   // Color thresholds: green if good, amber if mid, muted otherwise.
   const tone = (rate: number, good: number, mid: number) =>
-    rate >= good ? "text-emerald-600" : rate >= mid ? "text-amber-600" : "text-muted-foreground";
+    rate >= good ? "text-emerald-700 dark:text-emerald-400" : rate >= mid ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground";
   const bounceTone = (rate: number) =>
-    rate > 5 ? "text-rose-600 dark:text-rose-400" : rate > 2 ? "text-amber-600" : rate > 0 ? "text-emerald-600" : "text-muted-foreground";
+    rate > 5 ? "text-rose-600 dark:text-rose-400" : rate > 2 ? "text-amber-700 dark:text-amber-400" : rate > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground";
 
   return (
     <Section title="Per-step performance">

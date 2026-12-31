@@ -331,7 +331,7 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
                 <Timer className="size-3" />
                 Proposal Expiry
               </div>
-              <div className={`text-sm font-medium ${isExpired ? "text-red-600 dark:text-red-400" : daysLeft <= 7 ? "text-orange-600" : "text-foreground"}`}>
+              <div className={`text-sm font-medium ${isExpired ? "text-red-600 dark:text-red-400" : daysLeft <= 7 ? "text-orange-700 dark:text-orange-400" : "text-foreground"}`}>
                 {expDate.toLocaleDateString(undefined, { timeZone: timezone })}
                 <span className="ml-2 text-xs font-normal opacity-80">({label})</span>
               </div>
@@ -342,7 +342,7 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
       {proposal.skipAutoExtend && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/40 border border-border rounded-lg px-3 py-2">
           <AlertTriangle className="size-3.5 text-amber-400 shrink-0" />
-          Auto-extend is <span className="font-medium text-amber-600">disabled</span> for this proposal (workspace rule overridden).
+          Auto-extend is <span className="font-medium text-amber-700 dark:text-amber-400">disabled</span> for this proposal (workspace rule overridden).
         </div>
       )}
       <PortalRecord proposal={proposal} />
@@ -878,7 +878,7 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
           className="flex-1"
         />
         {dirty && (
-          <p className="text-xs text-amber-600">Unsaved changes</p>
+          <p className="text-xs text-amber-700 dark:text-amber-400">Unsaved changes</p>
         )}
         {openConfirms.length > 0 && (
           <div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3" data-open-confirms="">
@@ -1537,7 +1537,7 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
             </ConfirmButton>
           </div>
           {!hasClientEmail && (
-            <p className="text-xs text-amber-600">
+            <p className="text-xs text-amber-700 dark:text-amber-400">
               Add a client email address in the Overview tab to enable "Send to Client".
             </p>
           )}
@@ -1957,7 +1957,7 @@ export default function ProposalDetail() {
             )}
             {(proposal as any).extensionCount > 0 && (
               <span
-                className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-600 bg-amber-500/10 border border-amber-500/30 rounded-full px-2 py-0.5"
+                className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-full px-2 py-0.5"
                 title={`${(proposal as any).extensionCount} approved extension${(proposal as any).extensionCount === 1 ? "" : "s"}`}
               >
                 <CalendarCheck className="size-3" />

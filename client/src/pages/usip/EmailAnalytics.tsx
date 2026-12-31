@@ -193,7 +193,7 @@ export default function EmailAnalytics() {
           {/* Header */}
           <div className="flex items-center gap-2 mb-4">
             <ShieldAlert
-              className={`size-4 ${bounceRateWarn ? "text-red-500" : "text-muted-foreground"}`}
+              className={`size-4 ${bounceRateWarn ? "text-red-600 dark:text-red-400" : "text-muted-foreground"}`}
             />
             <span className="text-sm font-medium">Bounce Health</span>
             {bounceRateWarn && (
@@ -212,7 +212,7 @@ export default function EmailAnalytics() {
             {/* Bounce Rate KPI */}
             <div className="col-span-2 sm:col-span-1 flex flex-col gap-1">
               <div
-                className={`text-3xl font-bold tabular-nums ${bounceRateWarn ? "text-red-500" : "text-foreground"}`}
+                className={`text-3xl font-bold tabular-nums ${bounceRateWarn ? "text-red-600 dark:text-red-400" : "text-foreground"}`}
               >
                 {bounceStats ? `${bounceStats.bounceRate}%` : "—"}
               </div>
@@ -518,7 +518,7 @@ export default function EmailAnalytics() {
                       {(d.openCount ?? 0) > 0 ? (
                         <Badge
                           variant="secondary"
-                          className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                          className="bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20"
                         >
                           <Mail className="size-3 mr-1" />
                           {d.openCount}

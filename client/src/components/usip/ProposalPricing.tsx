@@ -185,7 +185,7 @@ export function ProposalPricing({ proposalId }: { proposalId: number }) {
               {current.aiPriceRationale && <p className="text-muted-foreground mt-1">{current.aiPriceRationale}</p>}
             </div>
           ) : (
-            <button type="button" className="text-[11px] text-muted-foreground hover:text-violet-600 inline-flex items-center gap-1" disabled={aiPricing.isPending}
+            <button type="button" className="text-[11px] text-muted-foreground hover:text-violet-600 dark:hover:text-violet-400 inline-flex items-center gap-1" disabled={aiPricing.isPending}
               onClick={() => confirmAction({
                 title: "Get AI pricing advice?",
                 description: aiCallText(1, budgets.data?.ai, "over this pricing and up to 20 of your won deals"),

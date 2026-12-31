@@ -105,8 +105,8 @@ export default function Renewals() {
                       {(c as any).churnRiskScore != null ? (
                         <div className={`mt-1.5 flex items-center gap-1 text-[11px] font-medium ${
                           (c as any).churnRiskScore >= 70 ? "text-rose-600 dark:text-rose-400" :
-                          (c as any).churnRiskScore >= 40 ? "text-amber-600" :
-                          "text-emerald-600"
+                          (c as any).churnRiskScore >= 40 ? "text-amber-700 dark:text-amber-400" :
+                          "text-emerald-700 dark:text-emerald-400"
                         }`}>
                           <AlertTriangle className="size-3" />
                           {/* An estimate from the health score when the AI

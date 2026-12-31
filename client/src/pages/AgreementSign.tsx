@@ -43,7 +43,7 @@ export default function AgreementSign() {
             )}
             {data.body && <div className="mt-4 max-h-[50vh] overflow-y-auto whitespace-pre-wrap rounded-md border bg-background p-4 text-sm text-foreground">{data.body}</div>}
             {data.signed ? (
-              <p className="mt-5 flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400" data-agreement-signed="">
+              <p className="mt-5 flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400" data-agreement-signed="">
                 <CheckCircle2 className="size-4" /> Signed by {data.signed.name}{data.signed.at ? ` on ${new Date(data.signed.at).toLocaleDateString()}` : ""}.
               </p>
             ) : (

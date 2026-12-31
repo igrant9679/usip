@@ -749,11 +749,11 @@ export function ImportContactsPanel() {
                 <div className="grid grid-cols-3 gap-3">
                   <div className="rounded-lg border bg-green-50 dark:bg-green-950/40 p-3 text-center">
                     <p className="text-2xl font-bold text-green-700 dark:text-green-300">{newCount}</p>
-                    <p className="text-xs text-green-600 dark:text-green-300 mt-0.5">New, ready to import</p>
+                    <p className="text-xs text-green-700 dark:text-green-300 mt-0.5">New, ready to import</p>
                   </div>
                   <div className="rounded-lg border bg-yellow-50 dark:bg-yellow-950/40 p-3 text-center">
                     <p className="text-2xl font-bold text-yellow-700 dark:text-yellow-300">{duplicateCount}</p>
-                    <p className="text-xs text-yellow-600 dark:text-yellow-300 mt-0.5">Duplicates found</p>
+                    <p className="text-xs text-yellow-700 dark:text-yellow-300 mt-0.5">Duplicates found</p>
                   </div>
                   <div className="rounded-lg border bg-red-50 dark:bg-red-950/40 p-3 text-center">
                     <p className="text-2xl font-bold text-red-700 dark:text-red-300">{errorCount}</p>
@@ -1027,11 +1027,11 @@ export function ImportContactsPanel() {
               <div className="grid grid-cols-3 gap-3 max-w-xs mx-auto">
                 <div className="rounded-lg border bg-green-50 dark:bg-green-950/40 p-3 text-center">
                   <p className="text-2xl font-bold text-green-700 dark:text-green-300">{importResult.importedRows}</p>
-                  <p className="text-xs text-green-600 dark:text-green-300">Imported</p>
+                  <p className="text-xs text-green-700 dark:text-green-300">Imported</p>
                 </div>
                 <div className="rounded-lg border bg-yellow-50 dark:bg-yellow-950/40 p-3 text-center">
                   <p className="text-2xl font-bold text-yellow-700 dark:text-yellow-300">{importResult.skippedRows}</p>
-                  <p className="text-xs text-yellow-600 dark:text-yellow-300">Skipped</p>
+                  <p className="text-xs text-yellow-700 dark:text-yellow-300">Skipped</p>
                 </div>
                 <div className="rounded-lg border bg-red-50 dark:bg-red-950/40 p-3 text-center">
                   <p className="text-2xl font-bold text-red-700 dark:text-red-300">{importResult.errorRows}</p>

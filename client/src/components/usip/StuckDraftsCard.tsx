@@ -70,7 +70,7 @@ export function StuckDraftsCard() {
           {lines.map((l) => (
             <li key={l.key}>
               <Link href={l.href} className="flex items-start gap-3 px-4 py-3 hover:bg-muted/50 transition-colors">
-                <l.icon className={`size-4 mt-0.5 shrink-0 ${l.count ? "text-amber-600" : "text-muted-foreground"}`} />
+                <l.icon className={`size-4 mt-0.5 shrink-0 ${l.count ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`} />
                 <span className="flex-1 min-w-0">
                   <span className="text-sm font-medium">{l.label}</span>
                   <span className="block text-xs text-muted-foreground">{l.detail}</span>

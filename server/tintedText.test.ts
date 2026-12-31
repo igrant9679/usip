@@ -97,4 +97,21 @@ describe("the whole app", () => {
     }
     expect(hits).toEqual([]);
   });
+
+  it("no words in a mid-tone (500, or 600 of the light hues), which measure 1.8 to 4.3 to 1 on a light page", () => {
+    // A string that sets a text size or weight, or sits on a text element, is on words.
+    // The help tours' cards and the mailbox wizard's rail keep one ground in both themes.
+    const OWN_GROUND = /\/(App|LinkPage|GuidedMailboxSetup|TourEngine)\.tsx$/;
+    const MID = /(?<![\w:-])text-(?:(?:orange|amber|yellow|lime|green|emerald|teal|cyan|sky)-(?:500|600)|(?:red|rose|violet|purple|fuchsia|pink|indigo|blue)-500)(?![\w-])/;
+    const hits: string[] = [];
+    for (const f of sources) {
+      if (OWN_GROUND.test(f)) continue;
+      for (const { at, c } of classStrings(f)) {
+        if (!MID.test(c) || /\bsize-|\bh-\d(?:\.\d)? w-\d/.test(c)) continue;
+        if (/(?<![\w:-])(?:text-(?:xs|sm|base|lg|\d?xl|\[\d)|font-(?:medium|semibold|bold|mono)|hover:underline)/.test(c)) hits.push(`${at} ${c.slice(0, 90)}`);
+      }
+      read(f).split("\n").forEach((l, i) => { for (const m of l.matchAll(/<(?:span|p|b|strong|td|a|Link|Badge) (?:[^<>]*? )?className="([^"]*)"[^>]*>\s*[\w{"“(]/g)) if (MID.test(m[1])) hits.push(`${f}:${i + 1} ${m[1].slice(0, 90)}`); });
+    }
+    expect([...new Set(hits)]).toEqual([]);
+  });
 });

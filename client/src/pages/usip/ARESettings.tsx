@@ -286,7 +286,7 @@ export default function ARESettings() {
       
         icon={<Settings2 className="size-5" />}
       >
-        <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-emerald-500/30 text-emerald-600 bg-emerald-500/10 gap-1">
+        <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 gap-1">
           <Bot className="size-3" /> Autonomous Revenue Engine
         </Badge>
       </PageHeader>

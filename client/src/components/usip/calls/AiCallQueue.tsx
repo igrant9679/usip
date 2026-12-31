@@ -186,7 +186,7 @@ export function AiCallQueue({ accent }: { accent: string }) {
                       ) : (
                         <div className="whitespace-pre-wrap text-muted-foreground">
                           {r.callNotes || <span className="italic">None: the agent works from the person's record.</span>}
-                          {r.status === "dialing" && <div className="mt-1 flex items-center gap-1 text-sky-600"><PhoneCall className="size-3" /> Calling now</div>}
+                          {r.status === "dialing" && <div className="mt-1 flex items-center gap-1 text-sky-700 dark:text-sky-400"><PhoneCall className="size-3" /> Calling now</div>}
                           {r.statusReason && r.status !== "dialing" && <div className="mt-1 text-[11px]">{r.statusReason}</div>}
                         </div>
                       )}

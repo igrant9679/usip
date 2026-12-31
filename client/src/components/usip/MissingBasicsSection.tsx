@@ -18,7 +18,7 @@ function Block({ title, hint, group, href, onAssign }: { title: string; hint: st
     <div className="rounded-xl border bg-card p-3" data-missing={title}>
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-sm font-medium text-foreground">{title}</p>
-        <span className={group.count ? "text-sm font-semibold text-amber-600 dark:text-amber-400" : "text-sm text-emerald-600 dark:text-emerald-400"}>{group.count}</span>
+        <span className={group.count ? "text-sm font-semibold text-amber-700 dark:text-amber-400" : "text-sm text-emerald-700 dark:text-emerald-400"}>{group.count}</span>
       </div>
       <p className="text-[11px] text-muted-foreground">{hint}</p>
       {group.items.length > 0 && (
