@@ -1,6 +1,9 @@
 /** What Home's cards say about a task or a reply, and in which order. */
 import { taskDueState } from "@shared/taskRules";
 
+/** People under the filter the server counts (services/suggestedPeople.ts, UNCONFIRMED_FITS), best fit first. */
+export const UNCONFIRMED_FITS_HREF = "/v2/people?fit=excellent,good&emailStatus=unknown&hasEmail=1&sort=fit";
+
 type Dated = { dueAt?: Date | string | null };
 const ms = (d: Date | string | null | undefined) => (d ? new Date(d).getTime() : NaN);
 

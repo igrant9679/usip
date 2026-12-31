@@ -94,20 +94,22 @@ function Editor({ object }: { object: FitObject }) {
   if (q.isLoading) return <div className="p-4 md:p-5 flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading…</div>;
   if (!q.data) return <div className="p-4 md:p-5"><QueryError what="the fit rules" message={q.error?.message} onRetry={() => q.refetch()} /></div>;
 
-  if (!shown) {
-    const begin = (rules: Rules) => setDraft({ name: object === "person" ? "Who we sell to" : "Companies we sell to", rules, version: null });
+  // A set that holds no rules, as the sample data's, is no rules yet either.
+  if (!shown || (!draft && !shown.rules.sections.some((s) => s.rules.length))) {
+    const version = saved?.version ?? null;
+    const begin = (rules: Rules) => setDraft({ name: object === "person" ? "Who we sell to" : "Companies we sell to", rules, version });
     return (
       <div className="p-4 md:p-5">
         <div className="rounded-xl border bg-card p-6 max-w-2xl space-y-3">
           <div className="font-semibold">No fit rules yet</div>
-          <p className="text-sm text-muted-foreground">Until there are some, every one of your {NOUN[object]} says “Not scored” and nobody can be sorted by fit. Say what a good one looks like, and Velocity scores everyone by it.</p>
+          <p className="text-sm text-muted-foreground">{saved ? "Any score you see now isn't by a rule of yours." : `Until there are some, every one of your ${NOUN[object]} says “Not scored” and nobody can be sorted by fit.`} Say what a good one looks like, and Velocity scores everyone by it.</p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => begin(FIT_STARTER[object])}>Start with a suggestion</Button>
             <Button variant="outline" onClick={() => begin({ ...FIT_STARTER[object], sections: [{ name: "What they do", best: true, rules: [emptyRule(FIT_FIELDS[object][0])] }] })}>Start empty</Button>
           </div>
           {!isAdmin && <p className="text-xs text-muted-foreground">You can try rules here. An admin saves them.</p>}
         </div>
-        <Earlier sets={q.data.earlier} onUse={(name, rules) => setDraft({ name, rules, version: null })} />
+        <Earlier sets={q.data.earlier} onUse={(name, rules) => setDraft({ name, rules, version })} />
       </div>
     );
   }

@@ -32,7 +32,7 @@ import Home from "../client/src/pages/usip/Home";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { SEED_FINGERPRINT } from "./seed";
 import { orphanSeedTasks } from "./services/sampleData";
-import { cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome } from "../client/src/lib/homeCards";
+import { UNCONFIRMED_FITS_HREF, cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome } from "../client/src/lib/homeCards";
 import { taskRecordHref } from "../client/src/lib/taskRecord";
 import { inboxStateFrom, replyFilterFrom } from "../client/src/lib/inboxTabs";
 
@@ -132,6 +132,19 @@ describe("a card's name and words match what it lists", () => {
     expect(withPeople("both", null)).toContain("Your best fits, then your newest people, with a checked address that nobody is working on yet");
     h.queries["prospects.suggested"] = got({ basis: "fit", people: [] });
     expect(card(page(), "People to reach out to")).toContain("Nobody new to suggest.");
+  });
+  it("good fits with an unconfirmed address are counted, and opened, whether or not there is somebody to suggest", () => {
+    const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
+    for (const people of [[], [{ id: 5, name: "Cal Orr", title: null, company: null, fit: "good" }]]) {
+      h.queries["prospects.suggested"] = got({ basis: "fit", people, unconfirmed: 1114 });
+      const html = card(page(), "People to reach out to");
+      expect(text(html)).toContain("1,114 good fits have an email address that isn't confirmed, so campaigns leave them out. Show them to verify the addresses.");
+      expect(links(html)).toContain(UNCONFIRMED_FITS_HREF.replace(/&/g, "&amp;"));
+    }
+    h.queries["prospects.suggested"] = got({ basis: "fit", people: [], unconfirmed: 1 });
+    expect(text(card(page(), "People to reach out to"))).toContain("1 good fit has an email address that isn't confirmed, so campaigns leave them out. Show them to verify it.");
+    h.queries["prospects.suggested"] = got({ basis: "fit", people: [], unconfirmed: 0 });
+    expect(text(card(page(), "People to reach out to"))).not.toContain("confirmed");
   });
   it("nothing is called top, suggested or yours that isn't", () => {
     const home = read("client/src/pages/usip/Home.tsx");

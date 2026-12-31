@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "unconfirmed-fits", at: "2026-12-31T16:20:00Z",
+    title: "Good fits a campaign can't write to",
+    body: "Campaigns only write to email addresses that are confirmed, so good fits with an address nobody has verified were left out without a word. People to reach out to on Home now says how many there are and opens exactly those people, so you can select them and choose Verify emails.",
+    href: "/v2/home?view=today",
+  },
+  {
     id: "company-industry", at: "2026-12-31T15:50:00Z",
     title: "Find people by their company's industry",
     body: "The Industry filter on People found almost nobody, because it read a field that is blank for nearly everyone. It now uses the industry of the company a person works at, and offers the most common ones to pick from. The Industries column, its sort, the export and a person's own page show it too, and an industry rule on Fit rules counts it, as scores are refreshed.",

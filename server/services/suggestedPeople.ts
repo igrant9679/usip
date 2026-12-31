@@ -13,12 +13,13 @@
  * or sequence (someone a campaign screened out stays out), have no open task,
  * and have had no email from Velocity or a connected mailbox, nor sent one.
  */
-import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { contacts, emailLog, emailReplies, enrollments, leads, prospectQueue, prospects, scoreResults, tasks } from "../../drizzle/schema";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import type { getDb } from "../db";
 import { normalizeSuppressionEmail } from "../unsubscribe";
 import { repairNamePair } from "./enrichment/personName";
+import { peopleFilterConditions, type PeopleFilter } from "./peopleFilter";
 import { screenForSequence, type SequenceCandidate } from "./playbooks";
 import { getPrimaryModel } from "./scoring/modelService";
 import { SENT_LOOKBACK_DAYS, sentFromMailboxes } from "./sentFromMailbox";
@@ -27,7 +28,19 @@ type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 export type Fit = "excellent" | "good" | "fair";
 export type SuggestedPerson = { id: number; name: string; title: string | null; company: string | null; fit: Fit | null };
 /** "fit": best fits, best first. "newest": nobody scored is free, so the newest people without a score. "both": fits, then those. */
-export type Suggestions = { basis: "fit" | "newest" | "both"; people: SuggestedPerson[] };
+export type Suggestions = {
+  basis: "fit" | "newest" | "both"; people: SuggestedPerson[];
+  /** Good fits nothing is suggested about, and no campaign writes to, only because their address isn't confirmed. */
+  unconfirmed: number;
+};
+
+/** Those, as People's own filter, so the number is the list it opens (lib/homeCards.ts, UNCONFIRMED_FITS_HREF). */
+export const UNCONFIRMED_FITS = { fits: ["excellent", "good"], emailStatus: "unknown", hasEmail: true } satisfies PeopleFilter;
+async function unconfirmedFits(db: Db, workspaceId: number): Promise<number> {
+  const { conditions } = peopleFilterConditions(db, workspaceId, UNCONFIRMED_FITS);
+  const [r] = await db.select({ n: count() }).from(prospects).where(and(...conditions));
+  return Number(r?.n ?? 0);
+}
 
 const FITS: Fit[] = ["excellent", "good", "fair"];
 /** How far down the ranking is read, and how many of those left are screened at once. */
@@ -95,7 +108,7 @@ function nameOf(r: Row): string {
 
 export async function suggestedPeople(db: Db, workspaceId: number, limit = 5, now = Date.now()): Promise<Suggestions> {
   const model = await getPrimaryModel(workspaceId, "person");
-  const engaged = await everEngaged(db, workspaceId);
+  const [engaged, unconfirmed] = await Promise.all([everEngaged(db, workspaceId), model ? unconfirmedFits(db, workspaceId) : 0]);
   const people: SuggestedPerson[] = [];
   const addresses = new Set<string>();
   const take = async (rows: Row[]) => {
@@ -120,5 +133,5 @@ export async function suggestedPeople(db: Db, workspaceId: number, limit = 5, no
   if (model) await take(await bestFits(db, workspaceId, model.id));
   const fits = people.length;
   if (fits < limit) await take(await newestUnscored(db, workspaceId, model?.id ?? null));
-  return { basis: fits === 0 ? "newest" : fits === people.length ? "fit" : "both", people };
+  return { basis: fits === 0 ? "newest" : fits === people.length ? "fit" : "both", people, unconfirmed };
 }

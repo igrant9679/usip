@@ -7,7 +7,7 @@
  * action on "all matching" touches, and the confirmation's count is the
  * list's total.
  */
-import { and, asc, eq, exists, inArray, isNull, like, ne, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, isNotNull, isNull, like, ne, notExists, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { prospects, scoreModels, scoreResults } from "../../drizzle/schema";
 import { getDb } from "../db";
@@ -105,8 +105,8 @@ export function peopleFilterConditions(db: Db, ws: number, input: PeopleFilter):
   // '' counts as missing on BOTH sides: imports write empty strings, and
   // a "has email" filter that returns unmailable rows (or a "missing
   // email" view that hides them) sends the user chasing ghosts.
-  if (input.hasEmail === true) conditions.push(sql`${prospects.email} IS NOT NULL AND ${prospects.email} != ''`);
-  if (input.hasEmail === false) conditions.push(sql`(${prospects.email} IS NULL OR ${prospects.email} = '')`);
+  if (input.hasEmail === true) conditions.push(and(isNotNull(prospects.email), ne(prospects.email, ""))!);
+  if (input.hasEmail === false) conditions.push(or(isNull(prospects.email), eq(prospects.email, ""))!);
   if (input.hasPhone) conditions.push(sql`${prospects.phone} IS NOT NULL AND ${prospects.phone} <> ''`);
   if (input.hasLinkedin) conditions.push(sql`${prospects.linkedinUrl} IS NOT NULL AND ${prospects.linkedinUrl} <> ''`);
   // "Saved" means promoted to a lead OR a contact — the People page has
