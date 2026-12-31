@@ -10,7 +10,8 @@
  *   declined  → `cancelled`, so no reminder goes to someone who said no
  *   tentative → recorded; still `invited`
  * Only Unipile-bridged (Microsoft 365) calendars report attendee answers; a
- * CalDAV one has none to read and is skipped.
+ * CalDAV one has none to read and is skipped. The email the attendee's calendar
+ * sends says the same, and services/inviteAnswers reads that.
  */
 import { and, eq, gt, isNotNull } from "drizzle-orm";
 import { calendarAccounts, calendarEvents, meetings } from "../../drizzle/schema";
@@ -33,6 +34,12 @@ export function normalizeResponse(raw: string | null | undefined): AttendeeRespo
   if (s.includes("declin")) return "declined";
   if (s.includes("accept")) return "accepted";
   return "none";
+}
+
+/** What a yes sets off, whichever way it reached us: the campaign's booking, and no more sequence emails. */
+export async function inviteAccepted(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, m: { id: number; contactEmail: string | null }): Promise<void> {
+  await attributeMeetingBookingToAre(workspaceId, { id: m.id, contactEmail: m.contactEmail });
+  await stopSequencesForBooking(db, workspaceId, m.id);
 }
 
 export async function syncInviteResponses(limit = 200): Promise<{
@@ -90,8 +97,7 @@ export async function syncInviteResponses(limit = 200): Promise<{
       ));
       if (answer === "accepted") {
         out.accepted++;
-        await attributeMeetingBookingToAre(m.workspaceId, { id: m.id, contactEmail: m.contactEmail });
-        await stopSequencesForBooking(db, m.workspaceId, m.id);
+        await inviteAccepted(db, m.workspaceId, m);
       } else if (answer === "declined") out.declined++;
       else if (answer === "tentative") out.tentative++;
     } catch (e) {

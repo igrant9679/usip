@@ -698,7 +698,7 @@ export default function MeetingsV2() {
                         )}
                         {m.status === "invited" && !!m.scheduledAt && (
                           <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
-                            title="Not a booking yet: it counts once the prospect accepts the invite. Checked on the owner's calendar every 15 minutes.">
+                            title="Not a booking yet: it counts once the prospect accepts the invite. Checked every 15 minutes, on the owner's calendar and in the emails that come in.">
                             {m.attendeeResponse === "tentative" ? "Tentative" : "Awaiting response"}
                           </span>
                         )}

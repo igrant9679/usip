@@ -90,7 +90,7 @@ const SURFACES: Array<{
     // 2026-12-31: somebody declined a booked meeting by email.
     what: "a declined meeting is told to an active owner, not a departed one",
     file: "server/services/inviteAnswers.ts",
-    start: "export async function settleEmailedDeclines(",
+    start: "export async function settleEmailedAnswers(",
     end: "insert(notifications)",
     gate: /await activeOwnerOrNull\(workspaceId, m\.ownerUserId\)/,
   },

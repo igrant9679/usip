@@ -8,8 +8,8 @@
  * keeps the autopilot from asking the same person again. So the meeting held
  * its time, and somebody who had accepted and then declined was still reminded.
  *
- * A yes that arrives this way is shown, and settles nothing: it would start the
- * reminder, and only the calendar's own word has done that so far.
+ * A yes settles it too (owner, 2026-12-31): the meeting is booked, as it is
+ * when the calendar reports it, so its reminder goes out the day before.
  */
 import { and, eq, gt, gte, inArray, isNotNull, like, or } from "drizzle-orm";
 import { formatInZone } from "@shared/availability";
@@ -22,6 +22,7 @@ import { getDb } from "../db";
 import { affectedRowsOf } from "../_core/claim";
 import { normalizeSuppressionEmail } from "../unsubscribe";
 import { replyText } from "./emailText";
+import { inviteAccepted } from "./meetingResponses";
 import { calendarAnswer } from "./meetingStanding";
 import { ownWords } from "./namedInReply";
 import { getWorkspaceTimezone } from "./workspaceTimezone";
@@ -122,14 +123,15 @@ export async function emailedAnswersFor(
 const GRACE_MS = 2 * 60_000;
 
 /**
- * Meetings still ahead whose invitee declined by email are marked declined, as
- * they are when the calendar says so. Only by an answer newer than the last
- * thing that happened to the meeting: a no to a time that has since been moved,
- * or that somebody settled by phone afterwards, is not a no to this one. Every
- * 15 minutes, and before reminders go out. Sends nothing, and leaves the event
- * on the owner's calendar. Returns how many it settled.
+ * Meetings still ahead whose invitee answered by email: a no marks them
+ * declined, a yes to an open invite books them, as when the calendar says so.
+ * Only by an answer newer than the last thing that happened to the meeting: an
+ * answer to a time that has since been moved, or that somebody settled by phone
+ * afterwards, is not one to this meeting. Every 15 minutes, and before
+ * reminders go out. Sends nothing, and leaves the event on the owner's
+ * calendar. Returns how many it settled.
  */
-export async function settleEmailedDeclines(nowMs = Date.now()): Promise<number> {
+export async function settleEmailedAnswers(nowMs = Date.now()): Promise<number> {
   const db = await getDb();
   if (!db) return 0;
   const open = await db.select({
@@ -159,13 +161,16 @@ export async function settleEmailedDeclines(nowMs = Date.now()): Promise<number>
       for (const m of mine) {
         const last = about(m).filter((r) => +new Date(r.receivedAt) >= +new Date(m.updatedAt) - GRACE_MS)
           .sort((a, b) => +new Date(b.receivedAt) - +new Date(a.receivedAt))[0];
-        if (!last || calendarAnswer(last.subject) !== "declined") continue;
+        const answer = last ? calendarAnswer(last.subject) : null;
+        // A yes to one that is booked already changes nothing; a maybe never does.
+        if (!last || !(answer === "declined" || (answer === "accepted" && m.status === "invited"))) continue;
         // Two meetings ahead under one title: nothing says which one it is.
         if (mine.some((o) => o.id !== m.id && about(o).includes(last))) continue;
-        const done = await db.update(meetings).set({ status: "cancelled", attendeeResponse: "declined", attendeeRespondedAt: new Date(last.receivedAt) } as never)
+        const done = await db.update(meetings).set({ status: answer === "accepted" ? "scheduled" : "cancelled", attendeeResponse: answer, attendeeRespondedAt: new Date(last.receivedAt) } as never)
           .where(and(eq(meetings.id, m.id), eq(meetings.workspaceId, workspaceId), eq(meetings.status, m.status)));
         if (affectedRowsOf(done) !== 1) continue;
         settled++;
+        if (answer === "accepted") { await inviteAccepted(db, workspaceId, m); continue; }
         // The email itself rings as every email does. A meeting that was booked is more than an email.
         const owner = (confirmedMeetingStatuses() as string[]).includes(m.status) ? await activeOwnerOrNull(workspaceId, m.ownerUserId) : null;
         if (owner) {

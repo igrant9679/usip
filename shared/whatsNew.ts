@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "accepted-by-email-is-booked", at: "2026-12-31T23:35:00Z", main: true,
+    title: "An invite accepted by email counts as booked",
+    body: "Some calendars never report an answer, and then a yes that came by email left the meeting waiting. It is now booked within 15 minutes: it counts in your numbers, sequences to that person stop, and they get the usual reminder the day before. A maybe still waits.",
+    href: "/v2/meetings",
+  },
+  {
     id: "shared-mailbox-answers-said-right", at: "2026-12-31T23:10:00Z",
     title: "Sharing a mailbox says rightly where answers go",
     body: "For a SendGrid mailbox with its own address as Reply-to, the box said answers come to the other workspace's Inbox. They go to that address. The box now says so, and that clearing the Reply-to on the Sending accounts page brings them to the Inbox.",

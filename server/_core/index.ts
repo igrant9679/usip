@@ -54,7 +54,7 @@ import { runCampaignProposalsAllWorkspaces } from "../services/campaignProposals
 import { expireUnpickedProposals, runMeetingAutopilotAllWorkspaces } from "../services/meetingScheduler";
 import { sendDueMeetingReminders } from "../services/meetingReminders";
 import { syncInviteResponses } from "../services/meetingResponses";
-import { settleEmailedDeclines } from "../services/inviteAnswers";
+import { settleEmailedAnswers } from "../services/inviteAnswers";
 import { runConversationAutopilotAllWorkspaces } from "../services/replyClassifier";
 import { runDealAutopilotAllWorkspaces } from "../services/dealAutopilot";
 import { runFollowUpAutopilotAllWorkspaces } from "../services/followUpAutopilot";
@@ -602,7 +602,7 @@ async function startServer() {
       console.error("[MeetingResponses] cron run failed:", e)
     );
     // And the answers a calendar never reports, from the emails they came in.
-    settleEmailedDeclines().catch((e) =>
+    settleEmailedAnswers().catch((e) =>
       console.error("[InviteAnswers] cron run failed:", e)
     );
     // Emailed proposals whose times all passed without a pick (2026-10-06).

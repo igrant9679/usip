@@ -365,9 +365,10 @@ describe("no file books a meeting without it", () => {
       // Made-up rows for the demo workspace, whose sequences send nothing.
       if (name === "demoSeedExtras.ts") continue;
       found.push(name);
-      expect(src, name).toContain("await stopSequencesForBooking(db, ");
+      // An invite accepted by email goes through the same step as one the calendar reports, which stops them.
+      expect(src, name).toContain(name === "services/inviteAnswers.ts" ? "await inviteAccepted(db, " : "await stopSequencesForBooking(db, ");
     }
     // The scan sees the writers there are; a new one shows up here too.
-    expect(found.sort()).toEqual(["routers/bookingLinks.ts", "routers/meetings.ts", "services/meetingResponses.ts", "services/meetingScheduler.ts"]);
+    expect(found.sort()).toEqual(["routers/bookingLinks.ts", "routers/meetings.ts", "services/inviteAnswers.ts", "services/meetingResponses.ts", "services/meetingScheduler.ts"]);
   });
 });
