@@ -32,6 +32,7 @@ import { PageTitleRow } from "@/components/usip/PageTitleRow";
 import { AttentionPanel } from "@/components/usip/AttentionPanel";
 import { SetupChecklist } from "@/components/usip/SetupChecklist";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,7 @@ const LS_HEIGHTS = "velocity_home_heights_v1";
 
 type Ctx = {
   accent: string;
+  isManager: boolean;
   suggested: { basis: keyof typeof SUGGESTED_BECAUSE; people: Array<{ id: number; name: string; title: string | null; company: string | null; fit: keyof typeof FIT_WORDS | null }>; unconfirmed?: number } | undefined;
   companies: any[];
   tasks: any[];
@@ -139,7 +141,9 @@ const WIDGETS: Record<string, WidgetDef> = {
       const more = unconfirmed > 0 && (
         <p className="pt-2 text-xs text-muted-foreground">
           {unconfirmed.toLocaleString()} good {unconfirmed === 1 ? "fit has" : "fits have"} an email address that isn't confirmed, so campaigns leave them out.{" "}
-          <Link href={UNCONFIRMED_FITS_HREF} className="font-medium text-foreground underline underline-offset-2">Show them</Link> to verify {unconfirmed === 1 ? "it" : "the addresses"}.
+          <Link href={UNCONFIRMED_FITS_HREF} className="font-medium text-foreground underline underline-offset-2">Show them</Link>
+          {/* Only a manager's toolbar has it (SelectionToolbar.tsx). */}
+          {c.isManager ? ", select them, and choose Enrich, then Verify emails." : ". A manager can verify the addresses."}
         </p>
       );
       return people.length === 0
@@ -274,6 +278,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
   const [, setLocation] = useLocation();
   const accent = useAccentColor();
   const { user } = useAuth();
+  const { isManager } = useWorkspaceRole();
 
   const [editing, setEditing] = useState(false);
   const [layout, setLayout] = useState<string[]>(loadLayout);
@@ -319,7 +324,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
   const attention = attentionQ.data as any;
   const stageLabel = useStageLabel();
   const { timezone: timeZone } = useWorkspaceTimezone();
-  const ctx: Ctx = { accent, suggested: suggestedQ.data, companies, tasks, sequences, metrics, replies, deals, calls, convStats, attention, stageLabel, timeZone, now: Date.now() };
+  const ctx: Ctx = { accent, isManager, suggested: suggestedQ.data, companies, tasks, sequences, metrics, replies, deals, calls, convStats, attention, stageLabel, timeZone, now: Date.now() };
   // Until a card's figures are here it says so: "No open tasks. Nice." flashed
   // by on every load, and stayed when the load had failed.
   const cardStates: Record<string, CardState> = {
