@@ -2,14 +2,16 @@
  * An email whose save fails is tried again (2026-12-31). The mail service is
  * told "ok" first, so it never sends the email a second time. Runs the real
  * webhook and the real save on a fake database that refuses the first writes.
- * The email is made up.
+ * What follows from a saved email (follow-ups stopping, somebody being told)
+ * is tried again by itself, because a second try stops at the saved row.
+ * The emails and messages are made up.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => {
   if (!process.env.ENCRYPTION_KEY && !process.env.JWT_SECRET) process.env.ENCRYPTION_KEY = "c".repeat(64);
   delete process.env.UNIPILE_WEBHOOK_SECRET;
-  return { db: null as any, wsId: 2, refusals: 0, down: 0 };
+  return { db: null as any, wsId: 2, refusals: 0, down: 0, refuse: {} as Record<string, number>, read: 0, signals: 0 };
 });
 vi.mock("./db", async (a) => ({
   ...(await a<typeof import("./db")>()),
@@ -21,6 +23,13 @@ vi.mock("./_core/activeMembers", async (a) => ({
   workspaceNotifyUserId: async () => 1,
 }));
 vi.mock("./campaignCounters", async (a) => ({ ...(await a<typeof import("./campaignCounters")>()), bumpCampaignCounter: async () => {} }));
+vi.mock("./routers/are/execution", async (a) => ({ ...(await a<typeof import("./routers/are/execution")>()), processSignal: async () => { h.signals++; } }));
+vi.mock("./services/replyScope", async (a) => ({
+  ...(await a<typeof import("./services/replyScope")>()),
+  resolveSocialOutreachScope: async () => ({ tier: "chat", linkedContactId: 40, linkedLeadId: null }),
+}));
+vi.mock("./services/replyClassifier", async (a) => ({ ...(await a<typeof import("./services/replyClassifier")>()), classifyAndHandleSocialMessage: async () => { h.read++; throw new Error("the model is away"); } }));
+vi.mock("./_core/workspaceArchive", async (a) => ({ ...(await a<typeof import("./_core/workspaceArchive")>()), archivedWorkspaceIds: async () => new Set<number>() }));
 
 import { Readable } from "node:stream";
 import { getTableName } from "drizzle-orm";
@@ -28,6 +37,7 @@ import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { RETRY_AFTER_MS, handledOrRetried } from "./services/handledOrRetried";
 import { registerSendGridInboundRoute } from "./sendgridInbound";
 import { registerUnipileWebhookRoutes } from "./unipileWebhook";
+import { arrivedAt } from "./inboundReplyPoller";
 
 const rows = (t: string) => h.db.rowsOf(t) as any[];
 const routes = new Map<string, (req: any, res: any) => Promise<void>>();
@@ -35,15 +45,18 @@ const app = { post: (p: string, f: any) => { routes.set(p, f); }, get: () => {} 
 registerUnipileWebhookRoutes(app);
 registerSendGridInboundRoute(app);
 
-const arrives = async () => {
+const hook = async (path: string, body: unknown) => {
   const answered: number[] = [];
   const res: any = { status: (c: number) => { answered.push(c); return res; }, json: () => res };
-  await routes.get("/api/unipile/mail-webhook")!({ headers: {}, query: {}, body: {
-    event: "mail_received", email_id: "e1", account_id: "acc1", message_id: "<m1@pike.example>", subject: "Re: Hello", date: new Date().toISOString(),
-    from_attendee: { identifier: "pat@pike.example", display_name: "Pat Pike" }, to_attendees: [], body: "<p>Tuesday works.</p>", body_plain: "",
-  } }, res);
+  await routes.get(path)!({ headers: {}, query: {}, body }, res);
   return answered;
 };
+const arrives = (over: Record<string, unknown> = {}) => hook("/api/unipile/mail-webhook", {
+    event: "mail_received", email_id: "e1", account_id: "acc1", message_id: "<m1@pike.example>", subject: "Re: Hello", date: new Date().toISOString(),
+    from_attendee: { identifier: "pat@pike.example", display_name: "Pat Pike" }, to_attendees: [], body: "<p>Tuesday works.</p>", body_plain: "", ...over,
+});
+/** A LinkedIn message from the same person. */
+const writes = () => hook("/api/unipile/messaging-webhook", { account_id: "acc1", message: { id: "msg1", chat_id: "chat1", text: "Tuesday works.", sender_id: "pat-li" } });
 /** A reply posted by SendGrid to the address with this code; what it was answered. */
 const posted = async (token: string) => {
   const fields = { to: `r-${token}@in.example`, from: "Pat Pike <pat@pike.example>", subject: "Re: Hello", text: "Tuesday works.", headers: "Message-ID: <m2@pike.example>" };
@@ -60,11 +73,14 @@ const replies = () => rows("email_replies").map((r) => r.bodyText);
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   vi.spyOn(console, "error").mockImplementation(() => {});
-  h.refusals = 0; h.down = 0;
+  h.refusals = 0; h.down = 0; h.refuse = {}; h.read = 0; h.signals = 0;
+  const refused = (what: string) => { if ((h.refuse[what] ?? 0) > 0) { h.refuse[what]--; throw new Error(`refused ${what}`); } };
   const real = makeSqlFakeDb({ roles: { 2: "admin" }, wsId: () => h.wsId });
   h.db = new Proxy(real, { get(t: any, k) {
+    if (k === "update") return (table: any) => { refused(`update ${getTableName(table)}`); return t.update(table); };
     if (k !== "insert") return typeof t[k] === "function" ? t[k].bind(t) : t[k];
     return (table: any) => {
+      refused(`insert ${getTableName(table)}`);
       if (getTableName(table) === "email_replies" && h.refusals > 0) { h.refusals--; throw Object.assign(new Error("Lock wait timeout exceeded"), { errno: 1205 }); }
       return t.insert(table);
     };
@@ -118,5 +134,85 @@ describe("an arriving email whose save fails", () => {
     await vi.advanceTimersByTimeAsync(3_600_000);
     expect(replies()).toHaveLength(1);
     expect(rows("notifications")).toHaveLength(1);
+  });
+});
+
+describe("what follows from a saved email", () => {
+  const enrolled = () => {
+    rows("sequences").push({ id: 5, workspaceId: 2, name: "Hello", settings: null });
+    rows("enrollments").push({ id: 50, workspaceId: 2, sequenceId: 5, contactId: 40, status: "active" }, { id: 51, workspaceId: 2, sequenceId: 5, contactId: 40, status: "active" });
+    rows("prospect_queue").push({ id: 70, workspaceId: 2, campaignId: 9, email: "pat@pike.example", sequenceStatus: "enrolled", companyDomain: "pike.example" });
+  };
+  const statuses = () => rows("enrollments").map((e) => e.status);
+
+  it("their sequences and the campaign stop, even when the first try is refused", async () => {
+    enrolled();
+    h.refuse = { "update enrollments": 1, "update prospect_queue": 1 };
+    await arrives();
+    expect([replies().length, statuses(), rows("prospect_queue")[0].sequenceStatus]).toEqual([1, ["active", "active"], "enrolled"]);
+    await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS[0]);
+    expect([replies().length, statuses(), rows("prospect_queue")[0].sequenceStatus]).toEqual([1, ["paused", "paused"], "replied"]);
+    // The link an auto-reply uses to start them again.
+    expect(rows("email_replies")[0].pausedEnrollmentIds).toEqual([50, 51]);
+  });
+  it("a try that got half way still links every sequence it stopped", async () => {
+    enrolled();
+    h.refuse = { "update email_replies": 1 };
+    await arrives();
+    expect(statuses()).toEqual(["paused", "paused"]);
+    await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS[0]);
+    expect(rows("email_replies")[0].pausedEnrollmentIds).toEqual([50, 51]);
+  });
+  it("somebody is told, once, even when the first try is refused", async () => {
+    h.refuse = { "insert notifications": 1 };
+    await arrives();
+    expect(rows("notifications")).toEqual([]);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(rows("notifications").map((r) => r.title)).toEqual(["Email from Pat Pike"]);
+  });
+  it("one part failing stops none of the others", async () => {
+    enrolled();
+    h.refuse = { "insert notifications": 99, "insert activities": 99, "update email_drafts": 99 };
+    await arrives();
+    expect([replies().length, statuses(), rows("prospect_queue")[0].sequenceStatus, h.signals]).toEqual([1, ["paused", "paused"], "replied", 1]);
+  });
+  it("the mailbox's own copy failing never costs the reply, and a long email fits it", async () => {
+    h.refuse = { "insert unipile_emails_cache": 1 };
+    await arrives({ body: `<p>Tuesday works.</p>${"<i>x</i>".repeat(20_000)}` });
+    expect(replies()).toHaveLength(1);
+    await arrives({ event: "mail_moved", body: `<p>Tuesday works.</p>${"<i>x</i>".repeat(20_000)}` });
+    expect(Buffer.byteLength(rows("unipile_emails_cache")[0].bodyHtml)).toBeLessThanOrEqual(65_535);
+  });
+  it("an unreadable date or an endless Message-ID doesn't stop it", async () => {
+    await arrives({ date: "not a date", message_id: `<${"m".repeat(700)}@pike.example>` });
+    const [r] = rows("email_replies");
+    expect([Math.abs(Date.now() - new Date(r.receivedAt).getTime()) < 60_000, r.messageId.length]).toEqual([true, 500]);
+    const now = Date.UTC(2026, 11, 31);
+    const at = (d: Date | null) => arrivedAt(d, now).getTime();
+    expect([at(new Date("x")), at(null), at(new Date(now + 9e9)), at(new Date(0)), at(new Date(now - 5000))]).toEqual([now, now, now, now, now - 5000]);
+  });
+});
+
+describe("a LinkedIn message", () => {
+  const messages = () => rows("unipile_messages").map((r) => r.text);
+  it("whose save fails is saved a few seconds later, once", async () => {
+    h.refuse = { "insert unipile_messages": 1 };
+    expect(await writes()).toEqual([200]);
+    expect(messages()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(messages()).toEqual(["Tuesday works."]);
+    await writes();
+    expect(messages()).toHaveLength(1);
+  });
+  it("stops their sequences even when the first try is refused, and is read once only: reading it can send", async () => {
+    rows("workspace_settings").push({ id: 1, workspaceId: 2, conversationAutopilotMode: "auto" });
+    rows("sequences").push({ id: 5, workspaceId: 2, name: "Hello", settings: null });
+    rows("enrollments").push({ id: 50, workspaceId: 2, sequenceId: 5, contactId: 40, status: "active", resumeAt: null });
+    // The first is the wake-up being cancelled, which may fail by itself.
+    h.refuse = { "update enrollments": 2 };
+    await writes();
+    expect([rows("enrollments")[0].status, h.read]).toEqual(["active", 1]);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect([rows("enrollments")[0].status, h.read, messages().length]).toEqual(["paused", 1, 1]);
   });
 });

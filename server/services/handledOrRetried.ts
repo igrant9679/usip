@@ -6,8 +6,10 @@ export const RETRY_AFTER_MS = [5_000, 60_000, 300_000];
  * before anything was saved, so it never sends the email a second time: one
  * lost connection used to mean a customer's reply Velocity never saw, and a
  * sequence that went on writing to them (2026-12-31). Handling an email twice
- * is safe: it is saved under its own key once (inboundReplyPoller.ts), and
- * everything else here writes the same values again.
+ * is safe: it is saved under its own key once (inboundReplyPoller.ts). For the
+ * same reason a second try stops at an email that is already saved, so what
+ * has to follow from it (their sequences stopping, somebody being told) is
+ * given to this function on its own there.
  */
 export async function handledOrRetried(what: string, handle: () => Promise<void>, tries = 0): Promise<void> {
   try {

@@ -359,7 +359,7 @@ const SURFACES: Array<{
   {
     what: "an inbound reply's notification reaches someone who still works here (or the standing recipient)",
     file: "server/inboundReplyPoller.ts",
-    start: "const notifyUserId =",
+    start: "let notifyUserId",
     end: 'kind: "email_reply"',
     gate: /\(await activeOwnerOrNull\(data\.workspaceId, data\.userId\)\) \?\?\s*\(await workspaceNotifyUserId\(data\.workspaceId\)\)/,
   },

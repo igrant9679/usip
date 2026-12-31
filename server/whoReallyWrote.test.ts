@@ -132,6 +132,11 @@ describe("what is a mass mailing", () => {
       "This email was sent to members of Partner Questions.",
       "To change or turn off Partner Community emails, log in.",
       "If you no longer wish to receive these, tell us.",
+      "If you don't want to receive marketing emails, tell us.",
+      "You have received this email as a member of Oak.",
+      "Trouble reading this? View this email in your browser.",
+      "Update your email preferences or leave the list.",
+      "Oak Trust | Email preferences | Privacy",
     ]) expect([footer, isMailing({ subject: "News", bodyText: `Tips.\n\n${footer}` })]).toEqual([footer, true]);
   });
   it("not a person asking to be taken off, nor any answer or forward", () => {
@@ -141,12 +146,28 @@ describe("what is a mass mailing", () => {
       "This email was sent to the wrong person, I think.",
       "Can you turn off the lights? I will send two emails.",
       "If you don't want to meet, tell me.",
+      "The proposal won't load. Can I open it in a browser?",
+      "We need to change our subscription to the yearly plan.",
+      "How do I turn off the reminder emails?",
+      "Are you receiving this email? My last one bounced.",
+      "If you don't want to receive the invoice by post, say so.",
+      "What are your communication preferences, phone or email?",
     ]) expect([words, isMailing({ subject: "Your emails", bodyText: words })]).toEqual([words, false]);
     expect(html(`<p>Please unsubscribe me.</p><a href="https://pike.example">Pike Ltd</a>`)).toBe(false);
     expect(html(NEWSLETTER, { subject: "Re: News" })).toBe(false);
     expect(html(NEWSLETTER, { subject: "Fwd: News" })).toBe(false);
+    for (const subject of ["[EXTERNAL] Re: News", "[Ticket 12] RE: News", "EXT: RE : News"]) expect([subject, html(NEWSLETTER, { subject })]).toEqual([subject, false]);
+    expect(html(NEWSLETTER, { subject: "[Weekly] News: reply today" })).toBe(true);
+    expect(html(`<p>Is this right?</p><a href="https://pike.example/manage-subscription">our plan</a>`)).toBe(false);
     expect(html(NEWSLETTER, { inReplyTo: "<1@x>" })).toBe(false);
     expect(html(`<p>Our settings page has a <a href="https://pike.example/plan">plan</a>.</p>`)).toBe(false);
+  });
+  it("not a calendar's email: a person pressed the button, whatever its footer says", () => {
+    const footer = "You are receiving this email because you are the event organizer. Invitation from Google Calendar.";
+    for (const subject of ["Accepted: Intro call", "Declined: Intro call", "Tentatively accepted: Intro call", "New Time Proposed: Intro call", "Invitation: Intro call @ Tue", "Updated invitation: Intro call", "Canceled event: Intro call"]) {
+      expect([subject, isMailing({ subject, bodyText: footer })]).toEqual([subject, false]);
+    }
+    expect(isMailing({ subject: "Invitation: our spring gala", bodyText: "", bodyHtml: NEWSLETTER })).toBe(true);
   });
   it("stays quick on HTML made to be slow", () => {
     const t = performance.now();
@@ -154,11 +175,31 @@ describe("what is a mass mailing", () => {
     expect(performance.now() - t).toBeLessThan(4000);
   });
   it("an address nobody reads, wherever the words stand; a shared mailbox is not one", () => {
-    for (const a of ["noreply@x.example", "partners-noreply@x.example", "x.do-not-reply@x.example", "no-reply+7@x.example", "MicrosoftExchange329e71ec@x.example", "mailer-daemon@x.example"]) {
+    for (const a of ["noreply@x.example", "partners-noreply@x.example", "x.do-not-reply@x.example", "no-reply+7@x.example", "MicrosoftExchange329e71ec@x.example", "mailer-daemon@x.example", "no.reply@x.example", "no_reply@x.example", "do_not_reply@x.example"]) {
       expect([a, isNoReplyAddress(a), isAutomatedAddress(a)]).toEqual([a, true, true]);
     }
     for (const a of ["info@x.example", "team@x.example"]) expect([a, isNoReplyAddress(a), isAutomatedAddress(a)]).toEqual([a, false, true]);
     for (const a of ["norma.reply@x.example", "pat@noreply.example", "alertson@x.example"]) expect([a, isAutomatedAddress(a)]).toEqual([a, false]);
+  });
+});
+
+describe("a mass mailing is not contact with the deal", () => {
+  const deals = () => {
+    rows("opportunities").push({ id: 80, workspaceId: 2, name: "Pike deal", stage: "discovery", accountId: 60, lastActivityAt: null }, { id: 81, workspaceId: 2, name: "Pat deal", stage: "discovery", accountId: null, lastActivityAt: null });
+    rows("opportunity_contact_roles").push({ id: 1, workspaceId: 2, opportunityId: 81, contactId: 40 });
+  };
+  const touched = () => [rows("opportunities").map((o) => o.lastActivityAt != null), rows("activities").map((a) => a.relatedType)];
+  it("a newsletter goes on the person's or company's own timeline only", async () => {
+    deals();
+    await mail({ bodyText: "", bodyHtml: NEWSLETTER });
+    await mail({ fromEmail: "digest@oak.example", bodyText: "", bodyHtml: NEWSLETTER });
+    expect(touched()).toEqual([[false, false], ["contact", "account"]]);
+  });
+  it("a person's email goes on the deal too", async () => {
+    deals();
+    await mail();
+    await mail({ fromEmail: "lee@oak.example" });
+    expect(touched()).toEqual([[true, true], ["contact", "opportunity", "account", "opportunity"]]);
   });
 });
 
@@ -177,5 +218,17 @@ describe("Waiting on you lists people", () => {
     stored(4, { fromEmail: "lee@oak.example", contactId: null, accountId: 60, bodyText: "", bodyHtml: "<p>See you <b>Friday</b></p>" });
     stored(1, { fromEmail: "digest@oak.example", contactId: null, accountId: 60, bodyText: "", bodyHtml: NEWSLETTER });
     expect(await listed()).toEqual([["pat@pike.example", "Can you call me?"], ["lee@oak.example", "See you Friday"]]);
+  });
+  it("someone who declined is waiting; an acceptance is not, and hides no question asked before it", async () => {
+    stored(1, { subject: "Accepted: Intro call", bodyText: "Pat has accepted" });
+    stored(3, { fromEmail: "lee@oak.example", contactId: null, accountId: 60, subject: "Declined: Intro call", bodyText: "Lee has declined" });
+    expect(await listed()).toEqual([["lee@oak.example", "Lee has declined"]]);
+    stored(2, { subject: "A question about the contract" });
+    expect((await listed())[0]).toEqual(["pat@pike.example", "Can you call me?"]);
+  });
+  it("Done on an answer closes its conversation through an [EXTERNAL] tag too", async () => {
+    stored(1, { subject: "RE : [EXTERNAL] Re: Pricing", handledAt: new Date() });
+    stored(2, { subject: "Pricing" });
+    expect(await listed()).toEqual([]);
   });
 });

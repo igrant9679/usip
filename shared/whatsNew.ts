@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "invitation-answers-are-from-people", at: "2026-12-31T05:00:00Z",
+    title: "An answer to your invitation counts as a person writing",
+    body: "Someone who declined a calendar invitation could be mistaken for a newsletter, and so left out of your notifications and \"Waiting on you\". Now they show. An acceptance needs no answer, so it isn't listed as waiting. A newsletter from a company you work with no longer makes its deal look active.",
+    href: "/v2/inbox",
+  },
+  {
     id: "notifications-from-people", at: "2026-12-31T04:00:00Z",
     title: "Notifications for people, not newsletters",
     body: "Every email that arrived used to ring as \"Reply from\", newsletters and cold pitches included. Now you hear about replies to your emails, and about contacts, leads and companies you know. Each has a switch in Notification Preferences. \"Waiting on you\" leaves mass mailings out too. Every email is still in your Mailbox.",
