@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "mailbox-search-by-name", at: "2026-12-31T10:00:00Z",
+    title: "Search your Mailbox by someone's name",
+    body: "Type the name of someone who has written to you, and the Mailbox search brings their emails and the ones you sent them, old ones too. A search now brings up to 100 matches instead of 30, and says so when there are older ones: add a word to find those.",
+    href: "/v2/inbox?tab=mailbox",
+  },
+  {
     id: "mailbox-on-a-phone", at: "2026-12-31T09:00:00Z",
     title: "Your Mailbox fits a phone, and Load more adds to the list",
     body: "On a phone, Inbox, Mailbox shows your emails, then the one you open, with an arrow to go back. Mailboxes and folders are behind the button at the top. Load more now adds older emails below instead of taking the newer ones away, and it's in the Central Inbox too. An email you delete or move leaves the list right away.",

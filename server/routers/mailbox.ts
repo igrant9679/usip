@@ -713,7 +713,7 @@ ${HUMAN_COPY_RULES}`,
       accountId: z.number(),
       query: z.string().min(1),
       folder: z.string().default("INBOX"),
-      maxResults: z.number().int().min(1).max(50).default(20),
+      maxResults: z.number().int().min(1).max(100).default(20),
     }))
     .query(async ({ ctx, input }) => {
       const acc = await getAccount(input.accountId, ctx.workspace.id);
