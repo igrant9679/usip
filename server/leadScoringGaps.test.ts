@@ -506,10 +506,10 @@ describe("the Lead Scoring page (P35, P44, P116, P121, P123)", () => {
   });
 
   it("a refused value toasts a sentence, not zod's issue list (P121)", () => {
-    const zodMessage = JSON.stringify([{ origin: "number", code: "too_big", maximum: 40, inclusive: true, path: ["firmoTitleWeight"], message: "Too big: expected number to be <=40" }], null, 2);
-    expect(readableErrorMessage({ message: zodMessage }, { firmoTitleWeight: "Title seniority weight" }))
-      .toBe("Title seniority weight: Too big: expected number to be <=40");
-    expect(readableErrorMessage({ message: "Not allowed" })).toBe("Not allowed");
+    const inputIssues = [{ origin: "number", code: "too_big", maximum: 40, inclusive: true, path: ["firmoTitleWeight"], message: "Too big: expected number to be <=40" }];
+    expect(readableErrorMessage({ message: "The firmo title weight must be 40 or less.", data: { inputIssues } }, { firmoTitleWeight: "Title seniority weight" }))
+      .toBe("Title seniority weight must be 40 or less.");
+    expect(readableErrorMessage({ message: "Not allowed" }, {})).toBe("Not allowed");
     expect(read("client/src/pages/usip/LeadScoring.tsx")).toContain("onError: (e) => toast.error(readableErrorMessage(e, FIELD_LABELS)),");
   });
 

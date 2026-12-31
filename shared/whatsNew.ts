@@ -18,6 +18,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "forms-say-what-to-fix", at: "2026-12-31T22:00:00Z",
+    title: "A form that can't be saved says what to fix",
+    body: "When something in a form isn't right, Velocity now tells you in a sentence, such as \"Fill in the job title\" or \"The daily limit must be 40 or less\". Most pages used to show a block of program text instead.",
+  },
+  {
     id: "tasks-in-bulk", at: "2026-12-31T21:00:00Z",
     title: "Give or cancel many tasks at once",
     body: "On Tasks, press Select, tick the ones you mean or select them all, then give them to a colleague or cancel them. Filters count, so you can hand on every task no one has yet in one go. Your colleague gets one notification, and a cancel can be undone.",

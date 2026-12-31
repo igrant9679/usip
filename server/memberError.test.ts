@@ -46,6 +46,7 @@ const throwing: Record<string, () => unknown> = {
   worded: () => { throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Couldn't save this person. Try again.", cause: failedQuery() }); },
   missing: () => { throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found" }); },
   url: () => new URL("not an address"),
+  ownCheck: () => z.object({ subject: z.string() }).parse({}),
 };
 const testRouter = router({
   run: publicProcedure.input(z.string()).query(({ input }) => { throwing[input](); return "ok"; }),
@@ -103,10 +104,14 @@ describe("over HTTP", () => {
     expect(await call("run", what)).toMatchObject({ message, code, httpStatus });
   });
 
-  it("a field that was filled in wrongly still says which (readableErrorMessage reads this list)", async () => {
+  it("a field that was filled in wrongly: a sentence that says which, and the list beside it for a page with better names", async () => {
     const r = await call("number", { weight: 90 });
-    expect(r).toMatchObject({ code: "BAD_REQUEST", httpStatus: 400 });
-    expect(JSON.parse(r.message)[0]).toMatchObject({ path: ["weight"] });
+    expect(r).toMatchObject({ code: "BAD_REQUEST", httpStatus: 400, message: "The weight must be 40 or less." });
+    expect(JSON.parse(r.raw).error.json.data.inputIssues).toMatchObject([{ path: ["weight"], code: "too_big" }]);
+    expect(JSON.parse((await call("run", "missing")).raw).error.json.data.inputIssues).toBeNull();
+  });
+  it("a check that failed inside our own code is our side, not the form", async () => {
+    expect(await call("run", "ownCheck")).toMatchObject({ message: UNEXPECTED_ERR_MSG, code: "INTERNAL_SERVER_ERROR", httpStatus: 500 });
   });
 });
 
