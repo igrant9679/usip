@@ -18,6 +18,7 @@ import { activeOwnerOrNull } from "../_core/activeMembers";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { cancelWakeForReply } from "./replierEnrollments";
 import { AUTO_REPLY_CLASS, genuineReplyScope, notAnAutoReply } from "./replyScope";
+import { saysTheyLeft } from "./namedInReply";
 import { replyText } from "./emailText";
 import { areSuppressionList, emailReplies, emailSuppressions, enrollments, prospects, tasks, unipileAccounts, unipileMessages, workspaceSettings } from "../../drizzle/schema";
 import { inSendWindow } from "./sendWindow";
@@ -160,6 +161,15 @@ Return: {
   // rep who never presses Apply must not have the sequence wake either.
   if (cls.replyClass !== AUTO_REPLY_CLASS) await cancelWakeForReply(db, workspaceId, reply);
 
+  // "I am no longer with …": their address is set aside now, in every mode,
+  // for the same reason. It only ever holds mail back.
+  try {
+    const { noteLeaver } = await import("./referralHandler");
+    await noteLeaver(workspaceId, { ...reply, replyClass: cls.replyClass });
+  } catch (e) {
+    console.error(`[ReplyClassifier] noting a leaver failed for reply ${reply.id}:`, e);
+  }
+
   return cls;
 }
 
@@ -207,6 +217,7 @@ async function createReplyTask(db: any, workspaceId: number, reply: any, title: 
   } as never);
 }
 
+const LEFT_CLASS = "already_left_company_or_not_right_person";
 export const OOO_DEFAULT_DAYS = 7;
 export const OOO_MAX_DAYS = 90;
 /** Max consecutive OOO snoozes for one sender before we stop probing them. */
@@ -263,7 +274,8 @@ export function pausedIdsOf(reply: any): number[] {
 export async function applyReplyAction(workspaceId: number, reply: any, byUser: boolean): Promise<string> {
   const db = await getDb();
   if (!db) return "none";
-  const cls = reply.replyClass as string;
+  // An automatic "I am no longer with …" is no away note: nobody comes back.
+  const cls = reply.replyClass === AUTO_REPLY_CLASS && saysTheyLeft(replyText(reply), reply.fromName) ? LEFT_CLASS : (reply.replyClass as string);
   const name = reply.fromName || reply.fromEmail;
   const rel = replyRelated(reply);
   let action = "none";
@@ -339,9 +351,10 @@ export async function applyReplyAction(workspaceId: number, reply: any, byUser: 
       // happens. Best-effort: any failure degrades to the task alone.
       let outcome = "";
       try {
-        const { handleReferralReply } = await import("./referralHandler");
+        const { handleReferralReply, noteLeaver } = await import("./referralHandler");
+        const left = await noteLeaver(workspaceId, reply);
         const r = await handleReferralReply(workspaceId, reply);
-        outcome = r.detail;
+        outcome = `${r.detail}${left ? `. ${name} has left, and is no longer written to` : ""}`;
         action = r.handled ? (r.draftId ? "referral_drafted" : "referral_person_created") : "task_created";
       } catch (e) {
         console.error(`[ReplyClassifier] referral handling failed for reply ${reply.id}:`, e);
@@ -362,10 +375,14 @@ export async function applyReplyAction(workspaceId: number, reply: any, byUser: 
       // Job Change re-engagement (2026-09-20).
       let wpOutcome = "";
       try {
-        const { handleWrongPersonReply } = await import("./referralHandler");
+        const { addSuccessors, handleWrongPersonReply, noteLeaver } = await import("./referralHandler");
         const w = await handleWrongPersonReply(workspaceId, reply);
-        wpOutcome = w.detail;
-        if (w.handled) action = "contact_flagged_departed";
+        const left = await noteLeaver(workspaceId, reply);
+        wpOutcome = w.handled || !left ? w.detail : "their address is set aside, so no campaign or sequence writes to it";
+        if (w.handled || left) action = "contact_flagged_departed";
+        const next = await addSuccessors(workspaceId, reply);
+        if (next.added.length) wpOutcome += `. They named ${next.added.join(" and ")}, now in People`;
+        if (next.unnamed.length) wpOutcome += `. They gave another address: ${next.unnamed.map((n) => n.email).join(", ")}`;
       } catch (e) {
         console.error(`[ReplyClassifier] wrong-person handling failed for reply ${reply.id}:`, e);
       }

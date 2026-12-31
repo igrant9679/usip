@@ -569,9 +569,10 @@ Newest first. Read the class, the sentiment and the suggested reply, then act:
 |---|---|
 | Willing to meet | propose times or send the booking link (the Meeting Autopilot does this in Auto) |
 | Follow-up question | answer in your voice, log it |
-| Referral | automatic: the referred person is created in People, an intro email is drafted for your review (when the reply carried their address — otherwise enrichment hunts one first), and the task quotes their exact words |
+| Referral | automatic: the referred person is created in People at the referrer's company, an intro email is drafted for your review (when the reply carried their address — otherwise enrichment hunts one first), and the task quotes their exact words |
 | Out of office | automatic (Approve or Auto only — Off never classifies, so those pause until you resume them by hand): the enrollment is scheduled to restart on the stated return date, 7 days as the fallback, 90 days as the cap; a real reply cancels it, and we stop after three consecutive out-of-offices |
-| Left company or wrong person | automatic: the contact is flagged departed (filterable, never deleted); the daily LinkedIn check surfaces their new role and feeds Job Change re-engagement |
+| Left company or wrong person | automatic: the contact is flagged departed (filterable, never deleted); the daily LinkedIn check surfaces their new role and feeds Job Change re-engagement. Whoever writes that they no longer work there has that address set aside as soon as the reply is classified, and somebody they name instead goes into People |
+| Names a colleague (any class) | the row says **Names …**: open the reply, check the name, press **Add to People** |
 | Not interested | mark it, respect it |
 | Unsubscribe | goes on suppression (automatic in Auto) |
 

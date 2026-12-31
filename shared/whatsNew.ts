@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "reply-names-somebody", at: "2026-12-31T12:15:00Z",
+    title: "When a reply names someone else, add them in one press",
+    body: "\"I've left, please contact Dana Reyes\" now shows on the reply as \"Names Dana Reyes\", in away notes too. Open it, check the name and press Add to People: their company is filled in and the sentence is on their timeline. Whoever writes that they no longer work there isn't emailed again. And the button on a reply says what it will do.",
+    href: "/v2/inbox",
+  },
+  {
     id: "visitor-failures-told", at: "2026-12-31T12:00:00Z",
     title: "You hear about it when a visitor couldn't get through",
     body: "If a booking, a form, a landing page, the website chat, an invitation, an agreement or a proposal fails for a visitor on Velocity's side, the workspace's owner now gets a notice, at most once a day for each. And a form that could not be saved asks the visitor to send it again instead of thanking them.",

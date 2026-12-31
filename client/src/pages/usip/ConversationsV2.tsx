@@ -25,7 +25,7 @@ import { ColorAvatar } from "@/components/usip/ColorAvatar";
 import { trpc } from "@/lib/trpc";
 import { CallDetail } from "@/components/usip/calls/CallDetail";
 import { formatPhone } from "@shared/phoneFormat";
-import { nextActionFor } from "@/lib/replyNextAction";
+import { applyLabelFor, nextActionFor } from "@/lib/replyNextAction";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,10 +34,11 @@ import {
 import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   MessageSquare, Inbox, Sparkles, Bot, Zap, Check, CheckCheck, CalendarClock, Mail,
-  Link2, CircleDot, Send, Copy, Share2, Phone, PhoneIncoming, PhoneOutgoing, ChevronDown, Settings2,
+  Link2, CircleDot, Copy, Share2, Phone, PhoneIncoming, PhoneOutgoing, ChevronDown, Settings2, UserPlus,
 } from "lucide-react";
 
 type Reply = {
@@ -67,7 +68,10 @@ type Reply = {
   handledBy?: string | null;
   /** The sequence the reply answers, when its draft came from one (F25). */
   sequenceId?: number | null;
+  /** Who the reply says to write to instead (server/services/namedInReply). */
+  named?: NamedInReply[];
 };
+type NamedInReply = { email: string; firstName: string; lastName: string; personId: number | null };
 
 const CLASS_META: Record<string, { label: string; tone: string }> = {
   willing_to_meet: { label: "Willing to meet", tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" },
@@ -360,6 +364,11 @@ export function ConversationsPanel({ channel, openReplyId }: { channel: "email" 
                       {r.campaignId ? <span className="rounded bg-violet-100 px-1 text-violet-800 dark:bg-violet-950/50 dark:text-violet-300">Revenue Engine</span>
                         : r.sequenceId ? <span className="rounded bg-sky-100 px-1 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300">Sequence{seqName ? `: ${seqName}` : ""}</span> : null}
                       <span>Next: {nextActionFor(r)}</span>
+                      {(r.named ?? []).filter((n) => !n.personId).slice(0, 1).map((n) => (
+                        <span key={n.email} className="inline-flex min-w-0 items-center gap-1 rounded bg-emerald-100 px-1 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                          <UserPlus className="size-3 shrink-0" aria-hidden /> <span className="truncate">Names {[n.firstName, n.lastName].filter(Boolean).join(" ") || n.email}</span>
+                        </span>
+                      ))}
                     </div>
                   </div>
                   {/* On a phone these take a line of their own: beside the text they left it 55 px. */}
@@ -492,7 +501,7 @@ function SocialDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Repl
     <Dialog open={!!reply} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="truncate flex items-center gap-2"><Share2 className="size-4" style={{ color: "#0A66C2" }} /> {reply.fromName || "Social message"}</DialogTitle>
+          <DialogTitle className="truncate leading-snug flex items-center gap-2"><Share2 className="size-4" style={{ color: "#0A66C2" }} /> {reply.fromName || "Social message"}</DialogTitle>
           <DialogDescription>{reply.subject} · {fmtDate(reply.receivedAt)}</DialogDescription>
         </DialogHeader>
 
@@ -535,6 +544,37 @@ function SocialDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Repl
   );
 }
 
+/** Somebody the reply names: put them into People, name checked first, or open them when they are there. */
+function NamedPerson({ replyId, named, onAdded }: { replyId: number; named: NamedInReply; onAdded: () => void }) {
+  const [first, setFirst] = useState(named.firstName);
+  const [last, setLast] = useState(named.lastName);
+  const [personId, setPersonId] = useState(named.personId);
+  const add = trpc.conversations.addNamed.useMutation({
+    onSuccess: (r) => { setPersonId(r.personId); onAdded(); toast.success(r.created ? `${r.name} added to People` : `${r.name} was in People already`); },
+    onError: (e) => toast.error(e.message),
+  });
+  const name = [first, last].map((s) => s.trim()).filter(Boolean).join(" ");
+  return (
+    <div className="rounded-md border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+        <UserPlus className="size-3.5 shrink-0" aria-hidden /> {personId ? "They named someone who is in People" : "They named someone to write to"}
+      </div>
+      <div className="mt-0.5 break-all text-xs text-muted-foreground">{named.email}</div>
+      {personId ? (
+        <Link href={`/prospects/${personId}`} className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium hover:underline">
+          <Link2 className="size-3.5 shrink-0" aria-hidden /> Open {name || "their profile"}
+        </Link>
+      ) : (
+        <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); add.mutate({ id: replyId, email: named.email, firstName: first, lastName: last }); }}>
+          <Input aria-label="First name" placeholder="First name" value={first} onChange={(e) => setFirst(e.target.value)} className="h-8 min-w-28 flex-1" />
+          <Input aria-label="Last name" placeholder="Last name" value={last} onChange={(e) => setLast(e.target.value)} className="h-8 min-w-28 flex-1" />
+          <Button type="submit" size="sm" disabled={!first.trim() || add.isPending}>{add.isPending ? "Adding…" : "Add to People"}</Button>
+        </form>
+      )}
+    </div>
+  );
+}
+
 function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply | null; onClose: () => void; onChanged: () => void; onMarkUnread?: (r: Reply) => void }) {
   const utils = trpc.useUtils();
   const classify = trpc.conversations.classify.useMutation({
@@ -549,7 +589,7 @@ function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply
         booking_link_sent: "Booking link sent — see the Meetings tab",
         referral_drafted: "Referred person created — intro draft is in the review queue",
         referral_person_created: "Referred person created in People",
-        contact_flagged_departed: "Contact flagged as departed",
+        contact_flagged_departed: "Marked as left. No campaign or sequence writes to that address",
         task_created: "Task created",
         suppressed: "Contact suppressed",
         marked: "Marked",
@@ -581,13 +621,13 @@ function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply
     <Dialog open={!!reply} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="truncate">{reply.subject || "(no subject)"}</DialogTitle>
-          <DialogDescription>
+          <DialogTitle className="truncate leading-snug">{reply.subject || "(no subject)"}</DialogTitle>
+          <DialogDescription className="[overflow-wrap:anywhere]">
             From {reply.fromName ? `${reply.fromName} <${reply.fromEmail}>` : reply.fromEmail} · {fmtDate(reply.receivedAt)}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 max-h-[52vh] overflow-auto">
+        <div className="space-y-3 max-h-[52dvh] overflow-auto">
           {/* Classification */}
           <div className="flex items-center gap-2 flex-wrap">
             <ClassChip cls={reply.replyClass} />
@@ -601,9 +641,11 @@ function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply
           {reply.classReasoning && <p className="text-xs text-muted-foreground italic">{reply.classReasoning}</p>}
 
           {/* Body */}
-          <div className="rounded-md border bg-muted/30 p-3 text-[13px] whitespace-pre-wrap max-h-52 overflow-auto">
+          <div className="rounded-md border bg-muted/30 p-3 text-[13px] whitespace-pre-wrap [overflow-wrap:anywhere] max-h-52 overflow-auto">
             {reply.bodyText || "(no plain-text body)"}
           </div>
+
+          {(reply.named ?? []).map((n) => <NamedPerson key={n.email} replyId={reply.id} named={n} onAdded={onChanged} />)}
 
           {/* AI reply composer */}
           <div className="space-y-1">
@@ -643,10 +685,12 @@ function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply
           <Button variant="ghost" disabled={markHandled.isPending} onClick={() => markHandled.mutate({ id: reply.id })}>
             <CheckCheck className="size-3.5 mr-1.5" /> Mark handled
           </Button>
-          <Button disabled={applyAction.isPending} onClick={() => applyAction.mutate({ id: reply.id })}>
-            {reply.replyClass === "willing_to_meet" ? <CalendarClock className="size-3.5 mr-1.5" /> : <Send className="size-3.5 mr-1.5" />}
-            {applyAction.isPending ? "Applying…" : reply.replyClass === "willing_to_meet" ? "Propose meeting" : "Apply action"}
-          </Button>
+          {applyLabelFor(reply) && (
+            <Button disabled={applyAction.isPending} onClick={() => applyAction.mutate({ id: reply.id })}>
+              {reply.replyClass === "willing_to_meet" ? <CalendarClock className="size-3.5 mr-1.5" /> : <Check className="size-3.5 mr-1.5" />}
+              {applyAction.isPending ? "Applying…" : applyLabelFor(reply)}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
