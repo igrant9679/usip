@@ -65,6 +65,7 @@ import { VoiceAgentsSection } from "@/components/usip/settings/VoiceAgentsSectio
 import { KnowledgeSection } from "@/components/usip/settings/KnowledgeSection";
 import { ApolloSourceCard } from "@/components/usip/settings/ApolloSourceCard";
 import { KeySharingCard, SOURCE_KEY_KINDS } from "@/components/usip/settings/KeySharingCard";
+import { SharingSection } from "@/components/usip/settings/SharingSection";
 import { ReoonVerifierCard } from "@/components/usip/settings/ReoonVerifierCard";
 import { QuickEnrichSourceCard } from "@/components/usip/settings/QuickEnrichSourceCard";
 import { WarmySenderSourceCard } from "@/components/usip/settings/WarmySenderSourceCard";
@@ -90,6 +91,7 @@ import {
   Building2,
   Users,
   ShieldCheck,
+  Share2,
   Plug,
   Palette,
   CreditCard,
@@ -191,6 +193,7 @@ const GROUPS: HubGroup[] = [
     items: [
       { id: "workspace", label: "Workspace overview", icon: Building2, internal: true, description: "Name, time zone, fiscal year and currency.", keywords: ["workspace name", "slug", "plan", "time zone", "timezone", "fiscal year", "currency", "general"] },
       { id: "users-teams", label: "Users and teams", icon: Users, internal: true, description: "Members, roles, invitations and activation links.", keywords: ["team", "workspace team", "users", "members", "invite", "invitations", "roles", "permissions", "seats", "deactivate"] },
+      { id: "sharing", label: "Sharing", icon: Share2, internal: true, adminOnly: true, description: "Let another workspace use this one's mailboxes and keys.", keywords: ["share", "shared", "other workspaces", "lend", "borrow", "mailboxes", "email senders", "keys", "api keys", "spaces"] },
       { id: "scim", label: "SCIM provisioning", icon: ShieldCheck, internal: true, adminOnly: true, description: "Sync users and groups from your identity provider.", keywords: ["scim", "okta", "azure", "sso", "provisioning", "identity provider"] },
       { id: "security", label: "Security", icon: ShieldCheck, internal: true, description: "Require two-factor, sign-in rules and session timeout.", keywords: ["mfa", "2fa", "two-factor", "require 2fa", "sso", "ip allowlist", "session timeout", "password"] },
       { id: "notification-policy", label: "Notification policy", icon: Bell, internal: true, description: "Which alerts the workspace sends, and to whom.", keywords: ["notifications", "notify", "policy"] },
@@ -485,6 +488,7 @@ export default function SettingsHub() {
         {!unknownSection && Page && <Embedded><Page /></Embedded>}
         {section === "signature" && <SignatureSectionForMe />}
         {section === "mailboxes" && <MailboxesSection />}
+        {section === "sharing" && <SharingSection />}
         {section === "voice-agents" && <VoiceAgentsSection />}
         {section === "knowledge" && <KnowledgeSection />}
         {section === "branding" && <BrandingSection />}

@@ -37,6 +37,18 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "mailboxes-between-workspaces", at: "2026-12-31T21:50:00Z", main: true,
+    title: "Let another workspace send from your mailboxes",
+    body: "Admins of two workspaces can tick, under Settings, Sharing, which mailboxes the other one may send from. The password or key stays where it is, the daily and hourly limits count what both send, and somebody who unsubscribes from one is left alone by the other. Untick to stop. An emptied From name or Reply-to on a sending account is now really taken off.",
+    href: "/v2/settings/sharing",
+  },
+  {
+    id: "answers-while-mailboxes-are-off", at: "2026-12-31T21:49:00Z",
+    title: "Answers still arrive while your mailboxes are off",
+    body: "Where answers come straight into Velocity, switching off the last mailbox also threw away what people wrote back to email already sent. They now reach your Inbox either way, under the mailbox they answer.",
+    href: "/v2/inbox",
+  },
+  {
     id: "room-beside-elsie", at: "2026-12-31T21:30:00Z",
     title: "Pages keep their shape with Elsie's suggestions open",
     body: "With her suggestions open beside a page, Home squeezed its five number cards until their names were cut off. Cards now wrap onto the next row until there is room. The bar at the top shows your workspace's whole name, and the search box gives way instead.",

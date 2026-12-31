@@ -12,7 +12,7 @@
  *   draftIntroductionReply   a reply that thanks the introducer and offers
  *                        three open times. Nothing is sent from here.
  */
-import { and, desc, eq, gte, inArray, isNotNull, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
 import { accounts, contacts, emailReplies, introductions, notifications, opportunities, sendingAccounts } from "../../drizzle/schema";
 import type { getDb } from "../db";
 import { contentText, invokeLLM } from "../_core/llm";
@@ -214,15 +214,16 @@ export function slotLabel(iso: string, timezone: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: timezone, weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(iso));
 }
 
-/** The sending account a reply from this person should go out on: the mailbox the email came into, else their latest one. */
+/** The sending account a reply from this person should go out on: the mailbox the email came into, else their latest one. Never one that is gone or off: that refused the reply. */
 export async function replyAccountFor(db: Db, workspaceId: number, userId: number, emailReplyId: number | null): Promise<number | null> {
+  const canSend = and(eq(sendingAccounts.id, emailReplies.sendingAccountId), eq(sendingAccounts.workspaceId, emailReplies.workspaceId), eq(sendingAccounts.enabled, true));
   if (emailReplyId) {
-    const [r] = await db.select({ a: emailReplies.sendingAccountId }).from(emailReplies)
+    const [r] = await db.select({ a: sendingAccounts.id }).from(emailReplies).innerJoin(sendingAccounts, canSend)
       .where(and(eq(emailReplies.id, emailReplyId), eq(emailReplies.workspaceId, workspaceId))).limit(1);
     if (r?.a) return r.a;
   }
-  const [r] = await db.select({ a: emailReplies.sendingAccountId }).from(emailReplies)
-    .where(and(eq(emailReplies.workspaceId, workspaceId), eq(emailReplies.userId, userId), isNotNull(emailReplies.sendingAccountId)))
+  const [r] = await db.select({ a: sendingAccounts.id }).from(emailReplies).innerJoin(sendingAccounts, canSend)
+    .where(and(eq(emailReplies.workspaceId, workspaceId), eq(emailReplies.userId, userId)))
     .orderBy(desc(emailReplies.receivedAt)).limit(1);
   return r?.a ?? null;
 }

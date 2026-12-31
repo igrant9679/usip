@@ -36,7 +36,7 @@ async function requireDb() {
 }
 
 /** The other live workspaces this user is an active admin-or-above of. */
-async function adminWorkspacesOf(userId: number, exceptWorkspaceId: number): Promise<Array<{ id: number; name: string }>> {
+export async function adminWorkspacesOf(userId: number, exceptWorkspaceId: number): Promise<Array<{ id: number; name: string }>> {
   const db = await requireDb();
   const memberships = await db
     .select({ workspaceId: workspaceMembers.workspaceId, role: workspaceMembers.role })

@@ -457,20 +457,20 @@ She never deletes records. She never changes team members, passwords, keys, key 
     slug: "multiple-workspaces",
     categorySlug: "settings-account",
     title: "Running multiple workspaces",
-    summary: "One workspace per client, what does not carry across, and how an admin shares a key between workspaces.",
-    readingTimeMinutes: 3,
-    tags: ["settings", "workspaces", "admin", "api keys", "share keys", "key sharing"],
+    summary: "One workspace per client, what does not carry across, and how an admin shares a key or a mailbox between workspaces.",
+    readingTimeMinutes: 4,
+    tags: ["settings", "workspaces", "admin", "api keys", "share keys", "key sharing", "share mailboxes", "mailbox sharing"],
     // 2026-11-15: was "settings", a key only LinkedIn Limits and Pipeline
     // settings resolve to. The Settings hub's pages resolve to "admin-setup".
     pageKey: "admin-setup",
     tourName: "Working With Multiple Workspaces",
-    bodyMarkdown: `A workspace is a separate world: its own members, prospects, mailboxes, API keys, autopilot settings and branding. Records, mailboxes and settings never cross between workspaces. One thing can be shared: a vendor key, and only when an admin chooses to share it (see below).
+    bodyMarkdown: `A workspace is a separate world: its own members, prospects, mailboxes, API keys, autopilot settings and branding. Records and settings never cross between workspaces. Two things can be shared, and only when an admin chooses to: a vendor key and a mailbox (see below).
 
 **Switching.** Click the workspace name at the left of the top bar. The menu lists every workspace you belong to and any invitation waiting for you.
 
 **Creating one** is a super-admin action: **New workspace** in the same menu. You become its super admin, and it starts empty. Sample data is opt-in and off by default. A client workspace filled with invented accounts is worse than an empty one, and some engines read those rows as real.
 
-**What a new workspace does not inherit:** no prospect-source key of its own, no verification key, no connected mailbox, no brand voice. Set each one up in the new workspace, or share a key from a workspace that already has one. Enrichment and sending will not work in a new workspace until a key and a mailbox are in place. On a membership plan, prospect data from our prospect databases is included up to the plan's monthly number (see *Prospect data included with your plan*), so a data key of its own is optional there; a mailbox is still needed to send.
+**What a new workspace does not inherit:** no prospect-source key of its own, no verification key, no connected mailbox, no brand voice. Set each one up in the new workspace, or share a key or a mailbox from a workspace that already has one. Enrichment and sending will not work in a new workspace until a key and a mailbox are in place. On a membership plan, prospect data from our prospect databases is included up to the plan's monthly number (see *Prospect data included with your plan*), so a data key of its own is optional there; a mailbox is still needed to send.
 
 **What it shares: your plan's prospect data.** A workspace you make uses the same monthly number as the one you made it from. On a plan with 3,000 a month, five client workspaces have 3,000 between them, not 3,000 each. Change the plan and it changes for all of them. If the membership ends, they are archived together, nothing is deleted, and renewing opens them again.
 
@@ -478,13 +478,26 @@ She never deletes records. She never changes team members, passwords, keys, key 
 
 An admin can let another workspace use this workspace's key. It is a live link, not a copy.
 
-- **Where.** Open **Settings** in the workspace that owns the key. The panel **Share keys with other workspaces** is in three sections: **Integrations** (Anthropic, OpenAI, Google Gemini, DeepSeek and OpenRouter keys), **Voice agents and numbers** (the xAI key) and **Data sources** (the prospect-source keys and Reoon).
+- **Where.** Open **Settings** in the workspace that owns the key. The panel **Share keys with other workspaces** is under **Sharing**, and also in three sections: **Integrations** (Anthropic, OpenAI, Google Gemini, DeepSeek and OpenRouter keys), **Voice agents and numbers** (the xAI key) and **Data sources** (the prospect-source keys and Reoon).
 - **Who.** You must be an admin or super admin of both workspaces, and have the **Manage API keys** permission. The panel lists only the other workspaces you are an admin of. Other members do not see the panel.
 - **How.** Tick the box under the other workspace's name and confirm **Share key**. The workspace must have a key of its own to share.
 - **What the other workspace gets.** It uses the key while the box is ticked, and the vendor's card in its Settings reads "Connected · using [workspace]'s key". Nobody there can see the key. If you change or remove the key here, that applies there too. What it uses is charged to the key's own vendor account.
 - **Its own key comes first.** A shared key is used only where the workspace has no key of its own. A workspace can use one shared key of each kind, and it cannot pass a borrowed key on to a third workspace.
 - **Stopping.** Either side can stop it, and it stops at once. In the workspace that owns the key, untick the box and confirm **Stop sharing**. In the workspace that uses it, press **Stop using** beside the key.
-- **What cannot be shared.** Plivo, SendGrid and mailboxes are not in the panel. Set those up in each workspace.
+- **What cannot be shared.** Plivo is not in the panel. Set it up in each workspace. A SendGrid key is not shared by itself: share the mailbox that sends with it.
+
+## Sharing mailboxes between workspaces
+
+An admin of both workspaces can let the other one send from this one's mailboxes. Open **Settings → Sharing**, choose the workspace beside **Share with**, and tick each mailbox.
+
+- **What the other workspace gets.** The mailbox appears under its **Mailboxes**, marked "Shared by [workspace]", and its campaigns, sequences and sender pools can use it. Nobody there sees the password or key.
+- **What stays yours.** The address, the sign-in, the warmup and the daily and hourly limits. Change a limit or switch the mailbox off here and it applies there too. The limits count what both workspaces send together.
+- **What is theirs.** The From name, Reply-to, signature and opt-out line. They start as yours and can be changed there without changing yours. The other workspace can also switch the mailbox off for itself.
+- **Answers.** They go to the mailbox's Reply-to. When it has none, and answers here arrive in Velocity, each workspace gets the answers to its own email in its own Inbox.
+- **Unsubscribes.** To the person reading, it is one sender. Somebody who unsubscribed from one workspace, asked not to be contacted, or whose address bounced there gets no email from the other.
+- **Pausing.** Each workspace has its own **Pause all outbound**. Pausing here does not pause the other workspace. To stop both, switch the mailbox off.
+- **Which mailboxes.** Only ones that just send: SendGrid, Amazon SES and SMTP. A mailbox whose inbox Velocity reads cannot be shared, because answers to the other workspace's email would arrive here.
+- **Stopping.** Untick it here, or press **Stop using** in the other workspace. It stops at once, and campaigns there go on from their other mailboxes.
 
 Starting and stopping a share is written to the audit log of both workspaces. An archived workspace shares nothing.`,
   },

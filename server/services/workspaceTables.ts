@@ -7,7 +7,7 @@
  * Every table belongs to exactly one group:
  *   · it carries `workspaceId`: found by itself, a new table included;
  *   · it hangs off one that does (CHILD_TABLES);
- *   · it names two workspaces (`workspace_key_shares`);
+ *   · it names two workspaces (TWO_SIDED: what one lends another);
  *   · it is `workspaces`;
  *   · it is kept (KEPT_TABLES), with the reason.
  * workspaceTables.test.ts fails for a table in none of them. The database has
@@ -70,8 +70,8 @@ export const CHILD_TABLES: ChildTable[] = [
  */
 export const BY_CONNECTED_ACCOUNT = schema.linkedinDailyUsage;
 
-/** Names two workspaces: the lender and the borrower. */
-export const TWO_SIDED = schema.workspaceKeyShares;
+/** Name two workspaces, the lender and the borrower: keys, mailboxes and settings that are shared. */
+export const TWO_SIDED = [schema.workspaceKeyShares, schema.workspaceMailboxShares, schema.workspaceSettingShares] as const;
 
 /** Every table of the schema, by name (for the test that none is forgotten). */
 export const ALL_TABLE_NAMES: string[] = all.map((t) => getTableName(t));

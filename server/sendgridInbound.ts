@@ -26,7 +26,7 @@ import type { Express, Request, Response } from "express";
 import Busboy from "busboy";
 import { simpleParser } from "mailparser";
 import { and, eq } from "drizzle-orm";
-import { emailReplies, sendingAccounts, workspaceSettings } from "../drizzle/schema";
+import { emailReplies, workspaceSettings } from "../drizzle/schema";
 import { getDb } from "./db";
 import { handledOrRetried } from "./services/handledOrRetried";
 
@@ -131,25 +131,16 @@ async function takeIn(fields: Record<string, string>): Promise<void> {
     if (dup) return;
   }
 
-  // Attribute to the workspace's SendGrid sending account (the sender
-  // whose campaigns carry this Reply-To), falling back to any enabled
-  // account so a reply is never dropped for bookkeeping reasons. The
-  // notification recipient is the workspace's standing notify user —
-  // sending accounts carry no user of their own.
-  const accounts = await db
-    .select({ id: sendingAccounts.id, hasSg: sendingAccounts.sendgridApiKeyEnc })
-    .from(sendingAccounts)
-    .where(and(eq(sendingAccounts.workspaceId, ws.workspaceId), eq(sendingAccounts.enabled, true)))
-    .orderBy(sendingAccounts.id);
-  const account = accounts.find((a) => !!a.hasSg) ?? accounts[0];
-  if (!account) return;
+  // No mailbox received it: processInboundReply files it under the one the
+  // email it answers left from. The notification recipient is the workspace's
+  // standing notify user — sending accounts carry no user of their own.
   const { workspaceNotifyUserId } = await import("./_core/activeMembers");
   const notifyUserId = await workspaceNotifyUserId(ws.workspaceId);
 
   const { processInboundReply } = await import("./inboundReplyPoller");
   await processInboundReply({
     workspaceId: ws.workspaceId,
-    sendingAccountId: account.id,
+    sendingAccountId: null,
     userId: notifyUserId ?? undefined,
     fromEmail: fromEmail.toLowerCase(),
     fromName,

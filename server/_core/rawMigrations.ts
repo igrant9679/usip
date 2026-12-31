@@ -6026,6 +6026,19 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE INDEX `ix_uec_msgid` ON `unipile_emails_cache` (`workspaceId`, `providerMessageId`)",
     ],
   },
+
+  // ── 0484: Mailboxes and settings one workspace shares with another ───────
+  // Owner, 2026-12-31: CommunityForce shares its settings, "including email
+  // senders", with FundMyOrg. Two new tables, both a link and not a copy of a
+  // secret: which mailbox (services/lentMailboxes) and which group of settings
+  // (services/sharedSettings). Additive.
+  {
+    name: "0484_workspace_mailbox_and_setting_shares.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `workspace_mailbox_shares` (`id` int AUTO_INCREMENT PRIMARY KEY, `ownerWorkspaceId` int NOT NULL, `ownerAccountId` int NOT NULL, `targetWorkspaceId` int NOT NULL, `targetAccountId` int NOT NULL, `offInTarget` boolean NOT NULL DEFAULT false, `gaveReplyDomain` boolean NOT NULL DEFAULT false, `createdByUserId` int NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY `uq_wms_target_account` (`targetWorkspaceId`, `ownerAccountId`), KEY `ix_wms_owner` (`ownerWorkspaceId`))",
+      "CREATE TABLE IF NOT EXISTS `workspace_setting_shares` (`id` int AUTO_INCREMENT PRIMARY KEY, `ownerWorkspaceId` int NOT NULL, `targetWorkspaceId` int NOT NULL, `settingGroup` varchar(32) NOT NULL, `before` json NULL, `createdByUserId` int NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY `uq_wss_target_group` (`targetWorkspaceId`, `settingGroup`), KEY `ix_wss_owner` (`ownerWorkspaceId`))",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

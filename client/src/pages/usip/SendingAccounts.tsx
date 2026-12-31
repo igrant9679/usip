@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { confirmAction } from "@/components/usip/Common";
+import { SharedMark, removeMailboxQuestion } from "@/components/usip/settings/SharedMailbox";
 import {
   AlertCircle,
   CheckCircle2,
@@ -305,13 +306,21 @@ function AccountFormDialog({
     });
   }
 
+  // Another workspace's mailbox: only what is this one's to set is shown and sent.
+  const sharedBy = editId ? existingAccount.data?.sharedBy ?? null : null;
+
   function handleSubmit() {
+    if (editId && sharedBy) {
+      updateMutation.mutate({ id: editId, name: form.name, fromName: form.fromName.trim() || null, replyTo: form.replyTo.trim() || null });
+      return;
+    }
     const payload = {
       name: form.name,
       provider: form.provider,
       fromEmail: form.fromEmail,
-      fromName: form.fromName || undefined,
-      replyTo: form.replyTo || undefined,
+      // Emptied is emptied: blank used to keep the old one, so a Reply-to could never be taken off.
+      fromName: form.fromName.trim() || null,
+      replyTo: form.replyTo.trim() || null,
       oauthAccessToken: form.oauthAccessToken || undefined,
       oauthRefreshToken: form.oauthRefreshToken || undefined,
       smtpHost: form.smtpHost || undefined,
@@ -365,8 +374,15 @@ function AccountFormDialog({
               />
             </div>
 
+            {sharedBy && (
+              <p className="rounded-md border border-border bg-muted/40 p-2.5 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{sharedBy} shares {form.fromEmail} with this workspace.</span>{" "}
+                Its sign-in, limits and warmup are set there. What you change here is this workspace's own.
+              </p>
+            )}
+
             {/* Provider */}
-            <div className="space-y-1.5">
+            {!sharedBy && <div className="space-y-1.5">
               <Label>Provider</Label>
               <Select value={form.provider} onValueChange={(v) => set("provider", v as Provider)}>
                 <SelectTrigger>
@@ -389,11 +405,11 @@ function AccountFormDialog({
                   Outlook: connect it with Sign in with Microsoft under Connected accounts, and it appears here.
                 </p>
               )}
-            </div>
+            </div>}
 
             {/* From email / name */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
+            <div className={sharedBy ? "" : "grid grid-cols-2 gap-3"}>
+              {!sharedBy && <div className="space-y-1.5">
                 <Label>From email</Label>
                 <Input aria-label="From email"
                   type="email"
@@ -401,7 +417,7 @@ function AccountFormDialog({
                   value={form.fromEmail}
                   onChange={(e) => set("fromEmail", e.target.value)}
                 />
-              </div>
+              </div>}
               <div className="space-y-1.5">
                 <Label>From name</Label>
                 <Input aria-label="From name"
@@ -429,6 +445,7 @@ function AccountFormDialog({
               )}
             </div>
 
+            {!sharedBy && <>
             {/* OAuth fields */}
             {isOAuth && (
               <div className="space-y-3 border rounded-lg p-3 bg-muted/30">
@@ -663,6 +680,7 @@ function AccountFormDialog({
                 </Select>
               </div>
             </div>
+            </>}
           </div>
         )}
 
@@ -688,7 +706,7 @@ function AccountFormDialog({
 
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose} disabled={isBusy}>Cancel</Button>
-          <Button
+          {!sharedBy && <Button
             variant="outline"
             onClick={() => {
               setTestResult(null);
@@ -722,7 +740,7 @@ function AccountFormDialog({
               <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
             )}
             {testConfigMutation.isPending ? "Testing…" : "Test connection"}
-          </Button>
+          </Button>}
           <Button onClick={handleSubmit} disabled={isBusy || !form.name || !form.fromEmail}>
             {isBusy ? "Saving..." : editId ? "Save changes" : "Connect account"}
           </Button>
@@ -757,7 +775,7 @@ function AccountCard({ account, tier, onEdit }: { account: any; tier: Reputation
   const deleteMutation = trpc.sendingAccounts.delete.useMutation({
     onSuccess: () => {
       utils.sendingAccounts.list.invalidate();
-      toast.success("Account removed");
+      toast.success(account.sharedBy ? `No longer using ${account.fromEmail}` : "Account removed");
     },
     onError: (e) => toast.error("Failed to remove account", { description: e.message }),
   });
@@ -780,6 +798,7 @@ function AccountCard({ account, tier, onEdit }: { account: any; tier: Reputation
               <ConnectionBadge status={account.connectionStatus as ConnectionStatus} />
               <WarmupBadge status={account.warmupStatus as WarmupStatus} />
               <ReputationBadge tier={tier} />
+              <SharedMark by={account.sharedBy} with={account.sharedWith} />
               {account.imapHost && (
                 <Badge className="gap-1 bg-indigo-100 text-indigo-700 border-indigo-200 text-[10px] px-1.5 py-0">
                   IMAP
@@ -845,9 +864,9 @@ function AccountCard({ account, tier, onEdit }: { account: any; tier: Reputation
               size="icon"
               variant="ghost"
               className="h-6 w-6 text-destructive hover:text-destructive"
-              title="Remove account"
+              title={account.sharedBy ? "Stop using this mailbox" : "Remove account"}
               onClick={() => {
-                confirmAction({ title: `Remove "${account.name}"?`, description: "Sequences using this account will stop sending from it. This cannot be undone.", confirmLabel: "Remove" }, () => {
+                confirmAction(removeMailboxQuestion(account, "Remove"), () => {
                   deleteMutation.mutate({ id: account.id });
                 });
               }}

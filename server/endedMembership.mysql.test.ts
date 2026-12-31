@@ -365,7 +365,7 @@ describe.skipIf(!base)("an ended membership on a real MySQL", () => {
 
     await fill(ended, "wsA"); await fill(live, "wsB"); await fill(shared, "wsC");
     for (const [owner, target] of [[ended.ws, live.ws], [live.ws, ended.ws], [LSI, live.ws]]) {
-      await insert("workspace_key_shares", owner === ended.ws || target === ended.ws ? "wsA" : "wsB", { [T.TWO_SIDED.ownerWorkspaceId.name]: owner, [T.TWO_SIDED.targetWorkspaceId.name]: target });
+      await insert("workspace_key_shares", owner === ended.ws || target === ended.ws ? "wsA" : "wsB", { [T.TWO_SIDED[0].ownerWorkspaceId.name]: owner, [T.TWO_SIDED[0].targetWorkspaceId.name]: target });
     }
     // More than a batch of the download (200) and of the delete (1000).
     const cols = (await columnsOf("tasks")).map((c) => c.name).filter((c) => c !== "id").map((c) => `\`${c}\``).join(", ");

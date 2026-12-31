@@ -222,8 +222,9 @@ export const AccountCreateInput = z.object({
   name: z.string().min(1).max(120),
   provider: z.enum(["outlook_oauth", "amazon_ses", "generic_smtp", "google_oauth", "sendgrid"]),
   fromEmail: z.string().email(),
-  fromName: z.string().max(120).optional(),
-  replyTo: z.string().email().optional(),
+  /** Null takes it off. */
+  fromName: z.string().max(120).nullable().optional(),
+  replyTo: z.string().email().nullable().optional(),
   oauthAccessToken: z.string().optional(),
   oauthRefreshToken: z.string().optional(),
   oauthTokenExpiry: z.date().optional(),
@@ -413,6 +414,9 @@ export const sendingAccountsRouter = router({
       await db.update(workspaceSettings)
         .set({ sendgridInboundDomain: input.domain, sendgridInboundToken: token } as never)
         .where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
+      const { keepInStep, replyDomainIsItsOwn } = await import("../services/lentMailboxes");
+      await replyDomainIsItsOwn(ctx.workspace.id);
+      await keepInStep(ctx.workspace.id);
       return { ok: true as const, replyAddress: input.domain ? `r-${token}@${input.domain}` : null };
     }),
 
@@ -464,6 +468,8 @@ export const sendingAccountsRouter = router({
     // "no key" about mailboxes that send perfectly well.
     const { getWorkspaceSendgridKey } = await import("../services/sendgridKey");
     const workspaceHasKey = !!(await getWorkspaceSendgridKey(ctx.workspace.id));
+    const { sharingOf } = await import("../services/lentMailboxes");
+    const sharing = await sharingOf(wsId);
     // bounceRate / spamRate / reputationTier are DROPPED here, not nulled.
     // Nothing has ever written those columns, so serving them told every
     // mailbox it was at 0% and "excellent" (audit 2026-09-20). Dropping them
@@ -477,7 +483,11 @@ export const sendingAccountsRouter = router({
       // The key never leaves the server, not even as ciphertext. The UI only
       // needs to know whether one is USABLE, so it can say "leave blank to keep
       // the current key" instead of implying the field is empty.
-      hasSendgridKey: !!row.sendgridApiKeyEnc || workspaceHasKey,
+      hasSendgridKey: !!row.sendgridApiKeyEnc || workspaceHasKey || sharing.from.has(row.id),
+      /** The workspace that lends this mailbox, by name; null when it is this one's own. */
+      sharedBy: sharing.from.get(row.id) ?? null,
+      /** The workspaces it is lent to, by name. */
+      sharedWith: sharing.to.get(row.id) ?? [],
       sentToday: used.get(row.id) ?? 0,
       bouncedToday: statsMap.get(row.id)?.bounceCount ?? 0,
       remainingToday: row.dailySendLimit - (used.get(row.id) ?? 0),
@@ -519,10 +529,13 @@ export const sendingAccountsRouter = router({
       // bounce number from the stats row that is its only home.
       const { accountsSentToday } = await import("../sendLimits");
       const usedToday = (await accountsSentToday(ctx.workspace.id, [input.id])).get(input.id) ?? 0;
+      const { lenderOf } = await import("../services/lentMailboxes");
+      const sharedBy = await lenderOf(input.id);
       return {
         ...safe,
         // Own copy OR the workspace key — the same thing a send resolves.
-        hasSendgridKey: !!account.sendgridApiKeyEnc || !!(await getWorkspaceSendgridKey(ctx.workspace.id)),
+        hasSendgridKey: !!sharedBy || !!account.sendgridApiKeyEnc || !!(await getWorkspaceSendgridKey(ctx.workspace.id)),
+        sharedBy,
         sentToday: usedToday,
         bouncedToday: stat?.bounceCount ?? 0,
         remainingToday: account.dailySendLimit - usedToday,
@@ -711,8 +724,18 @@ export const sendingAccountsRouter = router({
       // Only fields the caller actually sent. `undefined` in a drizzle .set()
       // is not a no-op everywhere, and this is the last line of defence
       // against a schema-level default leaking back into a partial update.
-      const patch: Record<string, unknown> = {};
+      let patch: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(rest)) if (v !== undefined) patch[k] = v;
+      const { borrowersPart, keepInStep, lenderOf } = await import("../services/lentMailboxes");
+      const lender = await lenderOf(id);
+      if (lender) {
+        // Another workspace's mailbox: what is this one's to change, and nothing else.
+        const [row] = await db.select().from(sendingAccounts).where(and(eq(sendingAccounts.id, id), eq(sendingAccounts.workspaceId, ctx.workspace.id))).limit(1);
+        if (!row) throw new TRPCError({ code: "NOT_FOUND" });
+        patch = borrowersPart(row, { ...patch, sendgridApiKeyEnc: sendgridApiKey?.trim() || undefined }, lender);
+        if (Object.keys(patch).length > 0) await db.update(sendingAccounts).set(patch as never).where(and(eq(sendingAccounts.id, id), eq(sendingAccounts.workspaceId, ctx.workspace.id)));
+        return { ok: true };
+      }
       // An hourly number somebody sent is one they chose, so sending goes by it
       // (shared/mailboxLimits): it was stored and ignored.
       if (input.hourlySendLimit !== undefined && input.sendingLimitsCompleted === undefined) patch.sendingLimitsCompleted = true;
@@ -730,12 +753,8 @@ export const sendingAccountsRouter = router({
       await db
         .update(sendingAccounts)
         .set(patch as never)
-        .where(
-          and(
-            eq(sendingAccounts.id, id),
-            eq(sendingAccounts.workspaceId, ctx.workspace.id),
-          ),
-        );
+        .where(and(eq(sendingAccounts.id, id), eq(sendingAccounts.workspaceId, ctx.workspace.id)));
+      await keepInStep(ctx.workspace.id);
       return { ok: true };
     }),
 
@@ -744,6 +763,16 @@ export const sendingAccountsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const { endMailboxShare, endSharesOf, shareOf } = await import("../services/lentMailboxes");
+      const borrowed = await shareOf(input.id);
+      if (borrowed) {
+        // It is another workspace's mailbox: this one stops using it.
+        if (borrowed.targetWorkspaceId !== ctx.workspace.id) throw new TRPCError({ code: "NOT_FOUND" });
+        await endMailboxShare(borrowed);
+        return { ok: true };
+      }
+      // Whoever borrows it loses it with the mailbox.
+      await endSharesOf(ctx.workspace.id, input.id);
       await db
         .delete(senderPoolMembers)
         .where(
@@ -968,7 +997,7 @@ export const sendingAccountsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const [account] = await db
+      const [found] = await db
         .select()
         .from(sendingAccounts)
         .where(
@@ -977,7 +1006,12 @@ export const sendingAccountsRouter = router({
             eq(sendingAccounts.workspaceId, ctx.workspace.id),
           ),
         );
-      if (!account) throw new TRPCError({ code: "NOT_FOUND" });
+      if (!found) throw new TRPCError({ code: "NOT_FOUND" });
+      const { asLent } = await import("../services/lentMailboxes");
+      let lent: typeof found | null;
+      try { lent = await asLent(found); }
+      catch (e) { throw new TRPCError({ code: "PRECONDITION_FAILED", message: (e as Error).message.replace(/^Not sent: /, "") }); }
+      const account = lent ?? found;
 
       const result = await testSmtpConnection({
         provider: account.provider,
@@ -990,7 +1024,8 @@ export const sendingAccountsRouter = router({
         // Same resolution as a real send: own copy, else the workspace key.
         // "Check deliverability" reported "API key is required" for every
         // picker-linked mailbox while sending through them worked fine.
-        sendgridApiKey: await resolveSendgridKey(db, ctx.workspace.id, undefined, account.id),
+        // A borrowed mailbox is tested with the lender's key, as it sends.
+        sendgridApiKey: lent ? tryDecryptSecret(lent.sendgridApiKeyEnc) : await resolveSendgridKey(db, ctx.workspace.id, undefined, account.id),
         unipileAccountId: account.unipileAccountId,
         unipileStatus: await unipileStatusOf(ctx.workspace.id, account.unipileAccountId),
       });
@@ -1045,6 +1080,13 @@ export const sendingAccountsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const { keepInStep, shareOf, switchBorrowed } = await import("../services/lentMailboxes");
+      const borrowed = await shareOf(input.id);
+      if (borrowed) {
+        if (borrowed.targetWorkspaceId !== ctx.workspace.id) throw new TRPCError({ code: "NOT_FOUND" });
+        await switchBorrowed(borrowed, input.enabled);
+        return { ok: true };
+      }
       await db
         .update(sendingAccounts)
         .set({ enabled: input.enabled })
@@ -1054,6 +1096,7 @@ export const sendingAccountsRouter = router({
             eq(sendingAccounts.workspaceId, ctx.workspace.id),
           ),
         );
+      await keepInStep(ctx.workspace.id);
       return { ok: true };
     }),
 

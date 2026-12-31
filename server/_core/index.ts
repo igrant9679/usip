@@ -66,6 +66,7 @@ import { runProposalExpiryReminders } from "../services/proposalExpiryReminder";
 import { runPipelineAlertsCron } from "../routers/pipelineAlerts";
 import { runSegmentEnrollmentForAllWorkspaces } from "../routers/segmentRules"; // eslint-disable-line
 import { runWarmupEngine } from "../services/warmupEngine";
+import { keepAllInStep } from "../services/lentMailboxes";
 import { runReportScheduler } from "../services/reportScheduler";
 import { runDashboardReportSchedules } from "../services/dashboardReportScheduler";
 import { registerEmailTrackingRoutes } from "../emailTracking";
@@ -325,7 +326,11 @@ async function startServer() {
   // the 30-minute interval. Two overlapping ticks each read the same
   // warmupSentToday and each send up to the same remaining budget, which spends
   // a ramp designed to protect sender reputation twice.
-  const runWarmup = guardOverlap("Warmup", () => runWarmupEngine());
+  const runWarmup = guardOverlap("Warmup", async () => {
+    // First, so a mailbox another workspace lends is as its owner left it.
+    await keepAllInStep().catch((e) => console.error("[lentMailboxes] could not bring mailboxes in line:", (e as Error).message));
+    await runWarmupEngine();
+  });
   setTimeout(runWarmup, 120_000); // first tick 2 min after boot
   setInterval(runWarmup, 30 * 60 * 1000); // every 30 minutes
 

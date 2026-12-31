@@ -117,6 +117,22 @@ export async function accountsSentToday(
   if (accountIds.length === 0) return new Map<number, number>();
   const db = await getDb();
   if (!db) return new Map<number, number>();
+  // A mailbox two workspaces send from is one address to the outside, so what
+  // the others sent through it counts too (services/lentMailboxes).
+  const { otherRowsOf } = await import("./services/lentMailboxes");
+  const others = await otherRowsOf(accountIds);
+  if (others.size > 0) {
+    const asked = Array.from(others.values()).flat();
+    const elsewhere = await countToday(db, Array.from(new Set(asked.map((r) => r.workspaceId))), Array.from(new Set(asked.map((r) => r.accountId))));
+    const here = await countToday(db, [workspaceId], accountIds);
+    others.forEach((rows, id) => here.set(id, (here.get(id) ?? 0) + rows.reduce((n, r) => n + (elsewhere.get(r.accountId) ?? 0), 0)));
+    return here;
+  }
+  return countToday(db, [workspaceId], accountIds);
+}
+
+/** What these mailboxes sent today, from the log and the warmup counter. Workspace ids are always named. */
+async function countToday(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceIds: number[], accountIds: number[]): Promise<Map<number, number>> {
   const rows = await db
     .select({ accountId: emailLog.sendingAccountId, cnt: sql<number>`COUNT(*)` })
     .from(emailLog)
@@ -125,7 +141,7 @@ export async function accountsSentToday(
         // Mandatory even though the account ids already imply the workspace:
         // it is the house rule, and it makes a stray cross-workspace id count
         // as nothing rather than as somebody else's volume.
-        eq(emailLog.workspaceId, workspaceId),
+        inArray(emailLog.workspaceId, workspaceIds),
         inArray(emailLog.sendingAccountId, accountIds),
         eq(emailLog.status, "sent"),
         sql`${emailLog.sentAt} >= ${todayStart()}`,
@@ -141,7 +157,7 @@ export async function accountsSentToday(
     .from(sendingAccounts)
     .where(
       and(
-        eq(sendingAccounts.workspaceId, workspaceId),
+        inArray(sendingAccounts.workspaceId, workspaceIds),
         inArray(sendingAccounts.id, accountIds),
       ),
     );
@@ -178,13 +194,16 @@ export async function getAccountSentLastHour(
   const db = await getDb();
   if (!db) return 0;
   const since = new Date(Date.now() - 60 * 60 * 1000);
+  // The other workspaces that send from the same mailbox count too.
+  const { otherRowsOf } = await import("./services/lentMailboxes");
+  const same = [{ workspaceId, accountId }, ...((await otherRowsOf([accountId])).get(accountId) ?? [])];
   const [row] = await db
     .select({ cnt: sql<number>`COUNT(*)` })
     .from(emailLog)
     .where(
       and(
-        eq(emailLog.workspaceId, workspaceId),
-        eq(emailLog.sendingAccountId, accountId),
+        inArray(emailLog.workspaceId, same.map((r) => r.workspaceId)),
+        inArray(emailLog.sendingAccountId, same.map((r) => r.accountId)),
         eq(emailLog.status, "sent"),
         sql`${emailLog.sentAt} >= ${since}`,
       ),

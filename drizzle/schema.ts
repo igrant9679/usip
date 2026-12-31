@@ -168,6 +168,59 @@ export const workspaceKeyShares = mysqlTable(
 );
 export type WorkspaceKeyShare = typeof workspaceKeyShares.$inferSelect;
 
+/**
+ * A mailbox one workspace lends another (owner, 2026-12-31, migration 0484).
+ * The borrower has a `sending_accounts` row of its own (`targetAccountId`), so
+ * everything that lists, picks or pools mailboxes works as it does for any
+ * other; this row ties it to the lender's (`ownerAccountId`), whose key,
+ * address, limits and on/off it goes by (services/lentMailboxes).
+ */
+export const workspaceMailboxShares = mysqlTable(
+  "workspace_mailbox_shares",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    ownerWorkspaceId: int("ownerWorkspaceId").notNull(),
+    ownerAccountId: int("ownerAccountId").notNull(),
+    targetWorkspaceId: int("targetWorkspaceId").notNull(),
+    targetAccountId: int("targetAccountId").notNull(),
+    /** The borrower switched it off for itself; the lender's own switch is on its own row. */
+    offInTarget: boolean("offInTarget").default(false).notNull(),
+    /** This share gave the borrower the lender's domain for answers to Velocity, so ending it takes that back. */
+    gaveReplyDomain: boolean("gaveReplyDomain").default(false).notNull(),
+    createdByUserId: int("createdByUserId"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({
+    byTarget: uniqueIndex("uq_wms_target_account").on(t.targetWorkspaceId, t.ownerAccountId),
+    byOwner: index("ix_wms_owner").on(t.ownerWorkspaceId),
+  }),
+);
+export type WorkspaceMailboxShare = typeof workspaceMailboxShares.$inferSelect;
+
+/**
+ * A group of settings one workspace shares with another (owner, 2026-12-31,
+ * migration 0484): the borrower's own settings are kept equal to the lender's
+ * for that group (services/sharedSettings). `before` is what the borrower had,
+ * so ending the share can put it back. One lender per group per borrower.
+ */
+export const workspaceSettingShares = mysqlTable(
+  "workspace_setting_shares",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    ownerWorkspaceId: int("ownerWorkspaceId").notNull(),
+    targetWorkspaceId: int("targetWorkspaceId").notNull(),
+    settingGroup: varchar("settingGroup", { length: 32 }).notNull(),
+    before: json("before"),
+    createdByUserId: int("createdByUserId"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({
+    byTarget: uniqueIndex("uq_wss_target_group").on(t.targetWorkspaceId, t.settingGroup),
+    byOwner: index("ix_wss_owner").on(t.ownerWorkspaceId),
+  }),
+);
+export type WorkspaceSettingShare = typeof workspaceSettingShares.$inferSelect;
+
 /** Email-less, role-scoped activation links (migration 0091). A recipient who
  *  opens /join?token=… registers their OWN email + password and is added to
  *  this workspace at `role`. Single-use: `usedAt` is set on the first
