@@ -832,6 +832,7 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
           />
           {/* Opens the drawer */}
           <button
+            data-tour-id="open-menu"
             className="lg:hidden p-2 rounded-md hover:bg-secondary"
             onClick={() => setMobileOpen((v) => !v)}
             aria-label={mobileOpen ? "Close menu" : "Open menu"}

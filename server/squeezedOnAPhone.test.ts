@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { tourTarget } from "../client/src/components/usip/TourEngine";
 
 const read = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 /** The class list of the last element opened before `marker`, `back` elements up. */
@@ -38,6 +39,18 @@ describe("the menu leaves the page its room below 1024 px", () => {
   it("while closed its links are out of the Tab order, and Esc closes it", () => {
     expect(shell).toContain('mobileOpen ? "translate-x-0" : "-translate-x-full invisible lg:visible"');
     expect(shell).toContain('if (e.key === "Escape") setMobileOpen(false);');
+  });
+
+  it("a tour step about the menu points at the button while the menu is closed", () => {
+    const menu = { is: "menu" } as unknown as Element, button = { is: "button" } as unknown as Element, list = { is: "list" } as unknown as Element;
+    const find = (s: string) => ({ '[data-tour-id="sidebar-nav"]': menu, '[data-tour-id="open-menu"]': button, '[data-tour-id="tasks-list"]': list, ".x": list } as Record<string, Element>)[s] ?? null;
+    expect(tourTarget({ targetDataTourId: "sidebar-nav" }, find, () => true)).toBe(button);
+    expect(tourTarget({ targetDataTourId: "sidebar-nav" }, find, () => false)).toBe(menu);
+    expect(tourTarget({ targetDataTourId: "tasks-list" }, find, () => true), "only the menu has a stand-in").toBe(list);
+    expect(tourTarget({ targetSelector: ".x" }, find, () => false)).toBe(list);
+    expect(tourTarget({}, find, () => false)).toBeNull();
+    const at = shell.indexOf('data-tour-id="open-menu"');
+    expect(shell.slice(at, at + 260)).toContain("setMobileOpen((v) => !v)");
   });
 
   it("the button that opens it, the one that closes it and the backdrop go at the same width", () => {
