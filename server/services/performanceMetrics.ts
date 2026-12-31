@@ -722,8 +722,11 @@ export async function getRepPerformance(workspaceId: number): Promise<RepStats[]
       positive: sql<number>`sum(case when ${emailReplies.replyClass} = 'willing_to_meet' then 1 else 0 end)`,
     })
     .from(emailReplies)
-    .innerJoin(emailDrafts, eq(emailReplies.draftId, emailDrafts.id))
+    .innerJoin(emailDrafts, and(eq(emailDrafts.id, emailReplies.draftId), eq(emailDrafts.workspaceId, emailReplies.workspaceId)))
     .where(and(
+      // Named on the reply as well, so the answers come from ix_er_ws_answered.
+      eq(emailReplies.workspaceId, workspaceId),
+      isNotNull(emailReplies.draftId),
       eq(emailDrafts.workspaceId, workspaceId),
       isNotNull(emailDrafts.createdByUserId),
       notABounce(),

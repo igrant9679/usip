@@ -4085,6 +4085,11 @@ export const emailReplies = mysqlTable(
     byReceived: index("ix_er_ws_received").on(t.workspaceId, t.receivedAt),
     // How many replies were sorted today, asked by the conversation autopilot (migration 0480).
     byClassified: index("ix_er_ws_classified").on(t.workspaceId, t.classifiedAt),
+    // When a company, and one of its people, last wrote: on every company page (migration 0482).
+    byCompany: index("ix_er_ws_company").on(t.workspaceId, t.accountId, t.receivedAt),
+    byContact: index("ix_er_ws_contact").on(t.workspaceId, t.contactId, t.receivedAt),
+    // Counts of what answers an email and what answers nothing, from the index alone (migration 0482).
+    byAnswered: index("ix_er_ws_answered").on(t.workspaceId, t.draftId, t.campaignId, t.receivedAt, t.replyClass, t.copyOf),
   }),
 );
 export type EmailReply = typeof emailReplies.$inferSelect;

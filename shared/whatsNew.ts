@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "faster-pages", at: "2026-12-31T19:00:00Z",
+    title: "Company pages and Campaign results open faster",
+    body: "Both waited two seconds or more for one question about your replies. They no longer do. On the Emails page, an email that hasn't gone out now ends in [sender's name] until its mailbox is picked.",
+    href: "/v2/analytics/campaign-results",
+  },
+  {
     id: "emails-as-read", at: "2026-12-31T18:45:00Z",
     title: "Scheduled campaign emails read the way they will arrive",
     body: "The Emails page and the campaign's message preview showed {{company}} and {{first name}} where the person's company and name will be. Now you read what they will read. An email that hasn't gone out says its mailbox is picked when it goes, and its date is no longer called Sent. Renewals and QBRs also open faster.",

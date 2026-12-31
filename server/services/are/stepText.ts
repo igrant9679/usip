@@ -9,7 +9,7 @@
  */
 import { prospectQueue, prospects } from "../../../drizzle/schema";
 import { cleanScrapedField, printableName } from "@shared/fieldHygiene";
-import { buildMergeLookup, isEmptyLinkToken, parseMergeToken, resolveMergeName, stripEmptyLinkCarriers } from "@shared/mergeKeys";
+import { buildMergeLookup, isEmptyLinkToken, normalizeMergeKey, parseMergeToken, resolveMergeName, stripEmptyLinkCarriers } from "@shared/mergeKeys";
 import { isDeferredSenderToken } from "../../mergeVars";
 
 /** What a step's text can name about its person. */
@@ -98,4 +98,14 @@ export const BOOKING_LINK_SHOWN = "[booking link]";
 /** The text for somebody looking at it before it goes. Who signs it stays open: the mailbox is picked at sending. */
 export function stepAsRead(text: string | null | undefined, p: StepReader): string | null {
   return text ? applyMerge(text, p, BOOKING_LINK_SHOWN) : null;
+}
+
+/**
+ * The same in a list of emails, which doesn't ask the pool whose turn it is:
+ * the words of the mailbox say so (237 emails on the Emails page ended in
+ * "{{senderName}}", 2026-12-31). Only those are left by now.
+ */
+export function stepAsListed(text: string | null | undefined, p: StepReader): string | null {
+  return stepAsRead(text, p)?.replace(/\{\{([^}]+)\}\}/g, (_, inner: string) =>
+    normalizeMergeKey(parseMergeToken(inner).name ?? "") === normalizeMergeKey("senderEmail") ? "[sender's address]" : "[sender's name]") ?? null;
 }
