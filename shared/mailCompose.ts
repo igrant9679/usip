@@ -54,6 +54,22 @@ export type ThreadMessage = {
   references?: string;
 };
 
+/**
+ * The message that Delete, Move, Forward and Mark unread act on: the newest
+ * one in the open folder. The view also shows the rest of the conversation,
+ * and Delete must never take your own answer out of Sent instead.
+ */
+export function newestHere<T extends { elsewhere?: boolean }>(messages: T[]): T | undefined {
+  return [...messages].reverse().find((m) => !m.elsewhere) ?? messages[messages.length - 1];
+}
+
+/** The unread messages to mark read on opening a conversation. Each is looked at once (`seen` remembers), so one marked unread by hand stays so. */
+export function firstSeenUnread<T extends { messageId: string; unread: boolean }>(messages: T[], seen: Set<string>): T[] {
+  const fresh = messages.filter((m) => !seen.has(m.messageId));
+  for (const m of fresh) seen.add(m.messageId);
+  return fresh.filter((m) => m.unread);
+}
+
 const sameAddress = (a: string | null | undefined, b: string | null | undefined) =>
   !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 

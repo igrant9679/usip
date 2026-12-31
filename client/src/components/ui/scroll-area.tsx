@@ -3,6 +3,18 @@ import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area";
 
 import { cn } from "@/lib/utils";
 
+/**
+ * A box that scrolls, whichever way its height is set (2026-12-31).
+ *
+ * min-h-0: as a flex child it could not be smaller than its content, so with
+ * "flex-1" it grew to the whole length and the pane around it cut the rest
+ * off: long emails and message lists could not be scrolled.
+ * max-h-[inherit]: with "max-h-…" on the box, the part that scrolls had no
+ * limit of its own and ran out of the bottom.
+ * [&>div]:block!: Radix lays the content out as a table, as wide as its
+ * longest line. It scrolls up and down only, so the right side was cut off:
+ * the dates in a message list, and most of an email with a long link.
+ */
 function ScrollArea({
   className,
   children,
@@ -11,12 +23,12 @@ function ScrollArea({
   return (
     <ScrollAreaPrimitive.Root
       data-slot="scroll-area"
-      className={cn("relative", className)}
+      className={cn("relative min-h-0", className)}
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
-        className="focus-visible:ring-ring/50 size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:outline-1"
+        className="focus-visible:ring-ring/50 size-full max-h-[inherit] [&>div]:block! rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:outline-1"
       >
         {children}
       </ScrollAreaPrimitive.Viewport>

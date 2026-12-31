@@ -55,7 +55,7 @@ import { getActiveWorkspaceId } from "@/lib/activeWorkspace";
 import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
 import {
   MAILBOX_ATTACHMENT_LIMIT_BYTES, attachmentLimitProblem, composeBodyHtml, forwardedAttachmentRefs, forwardedBlock,
-  replyAddressing, replyAllAddressing,
+  firstSeenUnread, newestHere, replyAddressing, replyAllAddressing,
 } from "@shared/mailCompose";
 
 /** Compact "Agent call-backs" rail link — only renders when Grok voice agents
@@ -123,6 +123,8 @@ interface EmailMessage {
   inReplyTo?: string;
   references?: string;
   unread: boolean;
+  /** Not in the open folder: your own answer, say. */
+  elsewhere?: boolean;
 }
 
 type ComposeMode = "new" | "reply" | "forward";
@@ -333,12 +335,14 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const mailUtils = trpc.useUtils();
   const sendNew = trpc.mailbox.sendNew.useMutation({
     onSuccess: () => { toast.success("Email sent"); onClose(); },
     onError: (e) => toast.error(e.message),
   });
   const sendReply = trpc.mailbox.sendReply.useMutation({
-    onSuccess: () => { toast.success("Reply sent"); onClose(); },
+    // The open conversation shows the answer too.
+    onSuccess: () => { toast.success("Reply sent"); mailUtils.mailbox.getThread.invalidate(); onClose(); },
     onError: (e) => toast.error(e.message),
   });
 
@@ -683,13 +687,22 @@ function ThreadView({
   });
   const utils = trpc.useUtils();
 
+  // Opening a conversation marks it read, once: "Mark unread" reads it again
+  // from the mailbox, and used to be undone right there.
+  const markedOnOpen = useRef({ threadId, ids: new Set<string>() });
   useEffect(() => {
-    if ((data as EmailMessage[])?.length) {
-      (data as EmailMessage[]).filter((m) => m.unread).forEach((m) =>
-        markRead.mutate({ accountId, messageId: m.messageId, read: true })
-      );
-    }
-  }, [data]);
+    if (markedOnOpen.current.threadId !== threadId) markedOnOpen.current = { threadId, ids: new Set() };
+    for (const m of firstSeenUnread((data as EmailMessage[]) ?? [], markedOnOpen.current.ids)) markRead.mutate({ accountId, messageId: m.messageId, read: true });
+  }, [data, threadId]);
+
+  // A conversation opens at its newest email here, not at the oldest one.
+  const newestRef = useRef<HTMLDivElement>(null);
+  const loaded = !!data;
+  useEffect(() => {
+    const el = newestRef.current;
+    const box = el?.closest<HTMLElement>("[data-slot=scroll-area-viewport]");
+    if (el && box) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 16;
+  }, [threadId, loaded]);
 
   if (isLoading) return (
     <div className="flex-1 flex items-center justify-center">
@@ -707,7 +720,7 @@ function ThreadView({
     </div>
   );
 
-  const lastMsg = messages[messages.length - 1];
+  const lastMsg = newestHere(messages)!;
   const firstMsg = messages[0];
   const moveFolders = folders.filter((f) => f.path !== folder && f.name !== folder);
   // The last message someone else sent, and the full References chain (O35).
@@ -717,15 +730,16 @@ function ThreadView({
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      <div className="px-4 py-2.5 border-b flex items-center gap-2 shrink-0 bg-background">
+      {/* The buttons take a line of their own when the pane is narrow: Delete ran off the edge. */}
+      <div className="px-4 py-2.5 border-b flex flex-wrap items-center gap-2 shrink-0 bg-background">
         <Button aria-label="Back" variant="ghost" size="icon" onClick={onBack} className="md:hidden shrink-0">
           <ChevronLeft className="size-4" />
         </Button>
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-40">
           <h2 className="text-sm font-semibold truncate">{firstMsg.subject}</h2>
           <p className="text-xs text-muted-foreground">{messages.length} message{messages.length !== 1 ? "s" : ""}</p>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex flex-wrap items-center gap-1">
           <Button variant="ghost" size="sm" className="gap-1.5 text-xs"
             onClick={() => onCompose({
               mode: "reply", accountId, to: reply?.to ?? lastMsg.fromEmail,
@@ -801,7 +815,7 @@ function ThreadView({
       <ScrollArea className="flex-1">
         <div className="p-4 space-y-4">
           {messages.map((msg) => (
-            <div key={msg.messageId} className="border rounded-lg overflow-hidden">
+            <div key={msg.messageId} ref={msg === lastMsg ? newestRef : undefined} className="border rounded-lg overflow-hidden">
               <div className="px-4 py-2.5 bg-muted/40 flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -818,11 +832,12 @@ function ThreadView({
               <div className="p-4">
                 {msg.bodyHtml ? (
                   <div
-                    className="prose prose-sm max-w-none text-foreground [&_a]:text-primary [&_a]:underline"
+                    // A long link wraps; a newsletter wider than the pane scrolls sideways by itself.
+                    className="prose prose-sm max-w-none overflow-x-auto break-words text-foreground [&_a]:text-primary [&_a]:underline"
                     dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(msg.bodyHtml) }}
                   />
                 ) : msg.bodyText ? (
-                  <pre className="text-sm whitespace-pre-wrap font-sans leading-relaxed">{msg.bodyText}</pre>
+                  <pre className="text-sm whitespace-pre-wrap break-words font-sans leading-relaxed">{msg.bodyText}</pre>
                 ) : (
                   <p className="text-sm text-muted-foreground italic">(No message body)</p>
                 )}

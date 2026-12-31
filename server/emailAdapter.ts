@@ -86,6 +86,8 @@ export interface EmailMessage {
   inReplyTo?: string;
   references?: string;
   unread: boolean;
+  /** Part of the conversation, but not in the folder it was opened from: your own answer, say. */
+  elsewhere?: boolean;
 }
 
 export interface EmailFolder {
