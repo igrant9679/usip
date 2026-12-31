@@ -90,3 +90,13 @@ export function htmlBodyToText(html: string): string {
   s = s.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
   return s.trim();
 }
+
+/**
+ * A message for LinkedIn, WhatsApp and the like, which show text as it is
+ * given: what the editor's markup says, without the markup (2026-12-31). A step
+ * edited in the email editor reached the person as "<p>Hi</p>".
+ */
+export function chatText(body: string | null | undefined): string {
+  const s = String(body ?? "");
+  return isHtmlBody(s) ? htmlBodyToText(s) : s;
+}
