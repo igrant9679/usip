@@ -15,6 +15,7 @@ import { and, asc, count, desc, eq, inArray, isNull, lte } from "drizzle-orm";
 import { FIT_LIMITS, fitRulesProblem, isBlank, wordsInPattern, type FitKind, type FitObject, type FitRule, type FitRules, type FitSection } from "@shared/fitRules";
 import { accounts, emailSuppressions, prospects, scoreCriteria, scoreCriteriaGroups, scoreModels, scoreResults } from "../../../drizzle/schema";
 import type { getDb } from "../../db";
+import { companiesOfPeople } from "../personCompany";
 import { computeScore } from "./calculationService";
 import { recommendThresholds } from "./distributionService";
 import { suppressionFlagsFrom, resolveField, type ScoringContext } from "./fieldResolver";
@@ -149,22 +150,22 @@ export async function sampleContexts(db: Db, ws: number, object: FitObject, limi
       reasons.set(lower(s.email), [...(reasons.get(lower(s.email)) ?? []), s.reason]);
     }
   }
-  const domains = [...new Set(rows.map((r) => r.companyDomain).filter((d): d is string => !!d))];
-  const companyModel = domains.length ? await activeModel(db, ws, "company") : null;
-  const fits = new Map<string, Rating>();
+  const companyOf = await companiesOfPeople(db, ws, rows);
+  const companyIds = [...new Set(rows.map((r) => companyOf(r)?.id).filter((id): id is number => id != null))];
+  const companyModel = companyIds.length ? await activeModel(db, ws, "company") : null;
+  const fits = new Map<number, Rating>();
   if (companyModel) {
-    for (const a of await db.select({ domain: accounts.domain, rating: scoreResults.rating }).from(accounts)
-      .innerJoin(scoreResults, and(eq(scoreResults.objectId, accounts.id), eq(scoreResults.workspaceId, ws), eq(scoreResults.scoreModelId, companyModel.id), eq(scoreResults.objectType, "company")))
-      .where(and(eq(accounts.workspaceId, ws), inArray(accounts.domain, domains))).orderBy(asc(accounts.id))) {
-      if (!fits.has(lower(a.domain))) fits.set(lower(a.domain), a.rating as Rating);
-    }
+    for (const r of await db.select({ id: scoreResults.objectId, rating: scoreResults.rating }).from(scoreResults).where(and(
+      eq(scoreResults.workspaceId, ws), eq(scoreResults.scoreModelId, companyModel.id), eq(scoreResults.objectType, "company"), inArray(scoreResults.objectId, companyIds),
+    ))) fits.set(r.id, r.rating as Rating);
   }
   return {
     total: ids.length,
     contexts: rows.map((r) => ({
       objectType: object, objectId: r.id, workspaceId: ws, object: r as Record<string, unknown>, nowMs,
       ...suppressionFlagsFrom(reasons.get(lower(r.email)) ?? [], r.verificationStatus),
-      companyFitRating: fits.get(lower(r.companyDomain)) ?? null,
+      companyFitRating: fits.get(companyOf(r)?.id ?? 0) ?? null,
+      companyIndustry: companyOf(r)?.industry ?? null,
     })),
   };
 }

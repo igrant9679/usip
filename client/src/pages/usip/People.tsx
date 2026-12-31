@@ -158,6 +158,33 @@ const VIEW_FILTER_KEYS = PEOPLE_URL_KEYS.filter((k) => k !== "page" && k !== "pe
 
 /* ─────────────────────────── filter rail ──────────────────────────────── */
 
+/**
+ * The industries most people here are in. A guess at the wording ("healthcare"
+ * for "Hospitals and Health Care") finds nobody; one of these always does.
+ */
+function IndustryPicks({ value, onPick }: { value: string; onPick: (v: string) => void }) {
+  const { data = [] } = trpc.prospects.industries.useQuery(undefined, { staleTime: 5 * 60_000 });
+  if (!data.length) return null;
+  return (
+    <div role="group" aria-label="Most common industries here" className="flex flex-wrap gap-1">
+      {data.map((name) => {
+        const on = value.trim().toLowerCase() === name.toLowerCase();
+        return (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onPick(on ? "" : name)}
+            className={cn("min-h-6 max-w-full rounded-full border px-2 py-0.5 text-left text-xs leading-snug", on ? "border-primary bg-primary/10 font-medium text-foreground" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground")}
+          >
+            {name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** A single collapsible, pinnable filter group in the left rail. */
 function FilterGroup({
   id,
@@ -900,8 +927,9 @@ export default function People() {
         );
       case "industry":
         return (
-          <FilterGroup key={id} {...common} label="Industry & keywords" icon={Globe} count={industryQ ? 1 : 0}>
-            <Input aria-label="Industry and keywords" value={industryQ} onChange={(e) => setIndustryQ(e.target.value)} placeholder="e.g. SaaS, Fintech…" className="h-7 text-[13px]" />
+          <FilterGroup key={id} {...common} label="Industry" icon={Globe} count={industryQ ? 1 : 0}>
+            <Input aria-label="Industry" value={industryQ} onChange={(e) => setIndustryQ(e.target.value)} placeholder="Theirs or their company's…" className="h-7 text-[13px]" />
+            <IndustryPicks value={industryQ} onPick={setIndustryQ} />
           </FilterGroup>
         );
       case "education":
@@ -1535,7 +1563,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
             ) : null}
             <Field icon={Building2} label="Company" value={d.company} />
             <Field icon={Globe} label="Domain" value={d.companyDomain} />
-            <Field icon={Briefcase} label="Industry" value={d.industry} />
+            <Field icon={Briefcase} label="Industry" value={d.industry || d.companyIndustry} />
             <Field icon={GraduationCap} label="Education" value={d.education} />
           </Section>
 
@@ -1769,7 +1797,7 @@ function MoreFiltersDialog({ open, onClose, count, onPick }: { open: boolean; on
     {
       title: "Company info",
       items: [
-        { label: "Company", group: "company" }, { label: "Industry & keywords", group: "industry" },
+        { label: "Company", group: "company" }, { label: "Industry", group: "industry" },
       ],
     },
     {

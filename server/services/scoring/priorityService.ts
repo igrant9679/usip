@@ -25,6 +25,7 @@
  */
 import { and, desc, eq, inArray, or, type SQL } from "drizzle-orm";
 import { getDb } from "../../db";
+import { companiesOfPeople } from "../personCompany";
 import {
   scoreModels, scoreResults, priorityScoreResults,
   prospects, contacts, leads, accounts, activities, enrollments, emailSuppressions,
@@ -359,13 +360,8 @@ export async function calculatePriorityForObject(
     const flags = await personFlags(ws, o.email as string | null, o.verificationStatus);
     const personFit = await primaryFitScore(ws, "person", objectId);
 
-    // Company overlay by domain.
-    let companyFit: number | null = null;
-    if (o.companyDomain) {
-      const [acct] = await db.select({ id: accounts.id }).from(accounts)
-        .where(and(eq(accounts.workspaceId, ws), eq(accounts.domain, o.companyDomain as string))).limit(1);
-      if (acct) companyFit = await primaryFitScore(ws, "company", acct.id);
-    }
+    const company = (await companiesOfPeople(db, ws, [o]))(o);
+    const companyFit = company ? await primaryFitScore(ws, "company", company.id) : null;
     const who = await personRecords(ws, isContact ? "contact" : "prospect", objectId);
     const engagement = await engagementScore(ws, [["prospect", who.prospectIds], ["contact", who.contactIds], ["lead", who.leadIds]]);
     // Two possible sources, and null unless at least one actually measured

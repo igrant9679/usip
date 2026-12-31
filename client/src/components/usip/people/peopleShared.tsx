@@ -78,6 +78,8 @@ export type Prospect = {
   company?: string | null;
   companyDomain?: string | null;
   industry?: string | null;
+  /** Their linked company's industry: shown when they have none of their own. */
+  companyIndustry?: string | null;
   education?: string | null;
   confidenceScore?: number | null;
   confidenceTier?: string | null;
@@ -474,7 +476,8 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
     key: "industries",
     label: "Company · Industries",
     icon: Factory,
-    cell: (p) => (p.industry ? <span className="text-xs truncate max-w-[150px] inline-block">{p.industry}</span> : muted),
+    // Their company's when they have none of their own, as the Industry filter reads it.
+    cell: (p) => { const industry = p.industry || p.companyIndustry; return industry ? <span className="text-xs truncate max-w-[150px] inline-block" title={industry}>{industry}</span> : muted; },
   },
   keywords: {
     key: "keywords",
@@ -621,7 +624,7 @@ export function sortRows(rows: Prospect[], field: SortField, dir: SortDir): Pros
       case "phone":
         return (Number(!!b.phone) - Number(!!a.phone)) * (dir === "asc" ? -1 : 1);
       case "industries":
-        return str(a.industry).localeCompare(str(b.industry)) * sign;
+        return str(a.industry || a.companyIndustry).localeCompare(str(b.industry || b.companyIndustry)) * sign;
       default:
         return 0;
     }

@@ -43,6 +43,7 @@ import { describeWriteError } from "../services/dbWriteError";
 import { carryCorrectedAddress, returnOldWorkAddress } from "../services/addressFollow";
 import { validZone } from "@shared/recipientTime";
 import { FIT_RATINGS } from "@shared/fitRules";
+import { commonIndustries, industryOf, industrySql, linkedCompanies } from "../services/personCompany";
 import { PEOPLE_FILTER, PEOPLE_FILTER_SHAPE, PEOPLE_MATCH_MAX, fitCondition, matchingPeopleIds, peopleFilterConditions } from "../services/peopleFilter";
 // Static, so the bulk job kind is registered when the server boots and a job
 // queued before a restart is picked up again (services/jobs/runner).
@@ -163,11 +164,25 @@ export function peopleOrder(sortField?: string | null, sortDir?: string | null):
   if (sortField === "employees") {
     return [sdir(sql`(SELECT ${accounts.employeeCount} FROM ${accounts} WHERE ${accounts.id} = ${prospects.accountId})`), sdir(prospects.id)];
   }
+  // The industry is the company's for most people, and unknown for many: those
+  // come last whichever way it runs, or A to Z would open on pages of blanks.
+  if (sortField === "industry") return [asc(isNull(industrySql)), sdir(industrySql), sdir(prospects.id)];
   const col = ({
     fit: [prospects.confidenceScore], name: [prospects.firstName, prospects.lastName], title: [prospects.title],
-    company: [prospects.company], email: [prospects.email], phone: [prospects.phone], industry: [prospects.industry],
+    company: [prospects.company], email: [prospects.email], phone: [prospects.phone],
   } as Record<string, MySqlColumn[]>)[sortField ?? ""];
   return col ? [...col.map((c) => sdir(c)), sdir(prospects.id)] : [desc(prospects.createdAt), desc(prospects.id)];
+}
+
+/** People as the export's flat rows, the industry as the People list shows it. */
+async function exportRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, ws: number, ids: number[]) {
+  const people = await db.select({
+    firstName: prospects.firstName, lastName: prospects.lastName, title: prospects.title, company: prospects.company,
+    email: prospects.email, phone: prospects.phone, linkedinUrl: prospects.linkedinUrl, city: prospects.city,
+    state: prospects.state, country: prospects.country, industry: prospects.industry, seniority: prospects.seniority, accountId: prospects.accountId,
+  }).from(prospects).where(and(eq(prospects.workspaceId, ws), inArray(prospects.id, ids)));
+  const companyOf = await linkedCompanies(db, ws, people);
+  return people.map(({ accountId, ...p }) => ({ ...p, industry: industryOf(p.industry, companyOf({ accountId })?.industry) }));
 }
 
 /**
@@ -263,8 +278,15 @@ export const prospectsRouter = router({
       // no single place that says where a person IS. This derives the stage
       // from the linkages so the profile can show the spine.
       const lifecycle = await deriveLifecycle(db, ctx.workspace.id, row);
-      return { ...row, profile_image: resolveProspectProfileImage(row), lifecycle };
+      const company = (await linkedCompanies(db, ctx.workspace.id, [row]))(row);
+      return { ...row, companyIndustry: company?.industry ?? null, profile_image: resolveProspectProfileImage(row), lifecycle };
     }),
+
+  /** What the Industry filter offers to pick from. */
+  industries: workspaceProcedure.query(async ({ ctx }) => {
+    const db = await getDb();
+    return db ? commonIndustries(db, ctx.workspace.id) : [];
+  }),
 
   /**
    * Field-change timeline for one prospect — first reader of the 0156 audit
@@ -935,11 +957,7 @@ export const prospectsRouter = router({
       if (!ids.length) return [];
       const out: Array<Record<string, unknown>> = [];
       for (let i = 0; i < ids.length; i += 1000) {
-        out.push(...(await db.select({
-          firstName: prospects.firstName, lastName: prospects.lastName, title: prospects.title, company: prospects.company,
-          email: prospects.email, phone: prospects.phone, linkedinUrl: prospects.linkedinUrl, city: prospects.city,
-          state: prospects.state, country: prospects.country, industry: prospects.industry, seniority: prospects.seniority,
-        }).from(prospects).where(and(eq(prospects.workspaceId, ctx.workspace.id), inArray(prospects.id, ids.slice(i, i + 1000))))));
+        out.push(...(await exportRows(db, ctx.workspace.id, ids.slice(i, i + 1000))));
       }
       return out;
     }),
@@ -1142,20 +1160,14 @@ export const prospectsRouter = router({
         return rowsIn;
       };
 
-      /** The company headcount the "Number of employees" column shows (R60/R96),
-       *  read from each row's linked account in one query. */
-      const companyEmployees = async (rowsIn: Array<{ id: number; accountId: number | null }>) => {
-        const out = new Map<number, number>();
-        const accountIds = Array.from(new Set(rowsIn.map((r) => r.accountId).filter((id): id is number => id != null)));
-        if (accountIds.length === 0) return out;
-        const accs = await db.select({ id: accounts.id, employeeCount: accounts.employeeCount }).from(accounts)
-          .where(and(eq(accounts.workspaceId, ctx.workspace.id), inArray(accounts.id, accountIds)));
-        const byAccount = new Map(accs.map((a) => [a.id, a.employeeCount]));
-        for (const r of rowsIn) {
-          const n = r.accountId != null ? byAccount.get(r.accountId) : null;
-          if (n != null) out.set(r.id, n);
-        }
-        return out;
+      /** The headcount (R60/R96) and industry the company columns show, read
+       *  from each row's linked account in one query. */
+      const withCompany = async (rowsIn: Array<typeof prospects.$inferSelect>) => {
+        const companyOf = await linkedCompanies(db, ctx.workspace.id, rowsIn);
+        return (r: typeof prospects.$inferSelect) => {
+          const c = companyOf(r);
+          return { ...withResolvedImg(r), companyEmployees: c?.employeeCount ?? null, companyIndustry: c?.industry ?? null };
+        };
       };
 
       // List rows never expose the raw image columns; they carry only the
@@ -1212,10 +1224,9 @@ export const prospectsRouter = router({
           .from(prospects).leftJoin(scoreResults, joinCond).where(and(...scoreConds));
 
         await repairCompanyBlanks(joined.map((row) => row.prospects));
-        const employeesOf = await companyEmployees(joined.map((row) => row.prospects));
+        const toRow = await withCompany(joined.map((row) => row.prospects));
         const data = joined.map((row) => ({
-          ...withResolvedImg(row.prospects),
-          companyEmployees: employeesOf.get(row.prospects.id) ?? null,
+          ...toRow(row.prospects),
           fitScore: row.score_results ? Number(row.score_results.normalizedScore) : null,
           fitRating: row.score_results?.rating ?? null,
         }));
@@ -1237,8 +1248,7 @@ export const prospectsRouter = router({
 
       await repairCompanyBlanks(rows);
       // Raw image columns stay server-side; rows carry the resolved image only.
-      const employeesOf = await companyEmployees(rows);
-      const data = rows.map((r) => ({ ...withResolvedImg(r), companyEmployees: employeesOf.get(r.id) ?? null }));
+      const data = rows.map(await withCompany(rows));
 
       return { data, total: Number(total), page: input.page, perPage: input.perPage, savedCount, netNewCount };
     }),
@@ -1292,23 +1302,7 @@ export const prospectsRouter = router({
       await checkPermission(ctx, "export_data");
       const db = await getDb();
       if (!db) return [];
-      return db
-        .select({
-          firstName: prospects.firstName,
-          lastName: prospects.lastName,
-          title: prospects.title,
-          company: prospects.company,
-          email: prospects.email,
-          phone: prospects.phone,
-          linkedinUrl: prospects.linkedinUrl,
-          city: prospects.city,
-          state: prospects.state,
-          country: prospects.country,
-          industry: prospects.industry,
-          seniority: prospects.seniority,
-        })
-        .from(prospects)
-        .where(and(eq(prospects.workspaceId, ctx.workspace.id), inArray(prospects.id, input.prospectIds)));
+      return exportRows(db, ctx.workspace.id, input.prospectIds);
     }),
 
   bulkDelete: workspaceProcedure
