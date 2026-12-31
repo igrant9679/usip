@@ -15,30 +15,36 @@ const n = (v: unknown): number => {
   return Number.isFinite(x) && x > 0 ? Math.floor(x) : 0;
 };
 
+/** A queue: `count` is all of it, `fresh` what came in lately, which is what Home counts. */
+type Queue = { count?: number; fresh?: number };
+
 /** The attention summary's fields this file reads (routers/attention.ts returns more). */
 export type AttentionFacts = {
-  unhandledReplies?: { count?: number };
-  socialReplies?: { count?: number };
-  awaitingDrafts?: { count?: number };
-  proposedMeetings?: { count?: number };
-  areApprovals?: { count?: number; byCampaign?: Array<{ campaignId: number; name: string; count: number }> };
-  routingSuggestions?: { count?: number };
-  campaignProposals?: { count?: number };
+  unhandledReplies?: Queue;
+  socialReplies?: Queue;
+  awaitingDrafts?: Queue;
+  proposedMeetings?: Queue;
+  areApprovals?: Queue & { byCampaign?: Array<{ campaignId: number; name: string; count: number; fresh?: number }> };
+  routingSuggestions?: Queue;
+  campaignProposals?: Queue;
   pausedCampaigns?: Array<{ id: number; name: string }>;
   digest24h?: { repliesReceived?: number };
 };
 
 /* ─── Home ──────────────────────────────────────────────────────────────── */
 
+/** What Home's own card says (2026-12-31): the new ones. She said "Approve 220 prospects" beside a card saying 1. */
+const fresh = (q: Queue | undefined): number => n(q?.fresh ?? q?.count);
+
 export function homeCandidates(s: AttentionFacts, extra: { activeCampaigns: number }): AssistCandidate[] {
   const out: AssistCandidate[] = [];
-  const replies = n(s.unhandledReplies?.count);
-  const social = n(s.socialReplies?.count);
-  const drafts = n(s.awaitingDrafts?.count);
-  const meetings = n(s.proposedMeetings?.count);
-  const approvals = n(s.areApprovals?.count);
-  const routing = n(s.routingSuggestions?.count);
-  const proposals = n(s.campaignProposals?.count);
+  const replies = fresh(s.unhandledReplies);
+  const social = fresh(s.socialReplies);
+  const drafts = fresh(s.awaitingDrafts);
+  const meetings = fresh(s.proposedMeetings);
+  const approvals = fresh(s.areApprovals);
+  const routing = fresh(s.routingSuggestions);
+  const proposals = fresh(s.campaignProposals);
   const paused = (s.pausedCampaigns ?? []).length;
 
   if (replies > 0) {
@@ -65,7 +71,7 @@ export function homeCandidates(s: AttentionFacts, extra: { activeCampaigns: numb
     });
   }
   if (approvals > 0) {
-    const top = [...(s.areApprovals?.byCampaign ?? [])].sort((a, b) => b.count - a.count)[0];
+    const top = (s.areApprovals?.byCampaign ?? []).map((c) => ({ name: c.name, count: fresh(c) })).sort((a, b) => b.count - a.count)[0];
     out.push({
       id: `prospects_to_approve:${approvals}`,
       kind: "prospects_to_approve",

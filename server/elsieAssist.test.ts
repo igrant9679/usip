@@ -122,6 +122,24 @@ describe("Home", () => {
     expect(out[3].action).toEqual({ type: "navigate", label: "Open drafts", href: "/v2/emails?status=awaiting" });
   });
 
+  it("counts what is new, as Home's own cards do, and names the campaign with the most new ones", () => {
+    const out = homeCandidates({
+      unhandledReplies: { count: 11, fresh: 0 }, // all of them old: Home shows no card, so she says nothing
+      areApprovals: { count: 220, fresh: 3, byCampaign: [{ campaignId: 1, name: "Old pile", count: 200, fresh: 1 }, { campaignId: 2, name: "This week", count: 20, fresh: 2 }] },
+      proposedMeetings: { count: 164, fresh: 10 }, awaitingDrafts: { count: 9, fresh: 1 }, socialReplies: { count: 8, fresh: 2 },
+      routingSuggestions: { count: 61, fresh: 4 }, campaignProposals: { count: 7, fresh: 5 },
+    }, { activeCampaigns: 1 });
+    expect(out.map((c) => c.id)).toEqual([
+      "meetings_to_confirm:10", "prospects_to_approve:3", "drafts_to_review:1", "social_replies:2", "routing_suggestions:4", "campaign_proposals:5",
+    ]);
+    expect(out[1].why).toContain("2 of them are in This week.");
+    expect(out[1].facts).toMatchObject({ prospectsAwaitingApproval: 3, largestQueueCampaign: "This week", largestQueueCount: 2 });
+  });
+
+  it("beside the Inbox, which lists them all, she still counts them all", () => {
+    expect(inboxCandidates({ unhandledReplies: { count: 11, fresh: 0 } }, {}).map((c) => c.title)).toEqual(["11 replies are waiting for an answer"]);
+  });
+
   it("says nothing when nothing is waiting", () => {
     expect(homeCandidates({}, { activeCampaigns: 3 })).toEqual([]);
     expect(homeCandidates({ unhandledReplies: { count: 0 }, areApprovals: { count: 0, byCampaign: [] } }, { activeCampaigns: 0 })).toEqual([]);

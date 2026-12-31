@@ -308,7 +308,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
 
         {/* hero strip — today at a glance + honest 7-day sparklines + autopilot ticker */}
         {!editing && (
-          <div className="shrink-0 flex flex-wrap items-center gap-2.5 px-4 md:px-6 py-2.5 border-b border-border/70"
+          <div className="shrink-0 grid grid-cols-3 gap-2 px-4 py-2.5 border-b border-border/70 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 md:px-6"
             style={{ background: `linear-gradient(90deg, ${accent}14, transparent 65%)` }}>
             <HeroChip label="Meetings today" value={trend?.meetings?.[6] ?? 0} series={trend?.meetings} color="#10B981" onClick={() => setLocation("/v2/meetings")} />
             {/* Server-computed, not recounted here. This filtered on
@@ -319,7 +319,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
                 using the workspace timezone. Two copies, one fixed. */}
             <HeroChip label="Tasks due today" value={taskStats?.dueToday ?? 0} series={trend?.activities} color="#F59E0B" onClick={() => setLocation("/v2/tasks?view=today")} />
             <HeroChip label="Unhandled replies" value={convStats?.unhandled ?? 0} series={trend?.replies} color="#8B5CF6" onClick={() => setLocation("/v2/inbox")} />
-            <div className="flex-1" />
+            <div className="hidden flex-1 sm:block" />
             <button type="button" onClick={() => setLocation("/v2/inbox?tab=notifications")} className="hidden lg:flex min-w-0 max-w-md items-center gap-2 text-left">
               <span className="shrink-0 size-1.5 rounded-full animate-pulse" style={{ backgroundColor: accent }} />
               <span className="truncate text-xs text-muted-foreground hover:text-foreground">
@@ -523,17 +523,18 @@ function Sparkline({ series, color }: { series?: number[]; color: string }) {
   );
 }
 
+/** On a phone the three share one row, number over label: stacked, with the sparklines, they took a fifth of the screen. */
 function HeroChip({ label, value, series, color, onClick }: { label: string; value: number; series?: number[]; color: string; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-2.5 rounded-lg border bg-card px-3 py-1.5 shadow-sm transition-colors hover:bg-muted/60"
+      className="flex min-w-0 flex-col items-start rounded-lg border bg-card px-2.5 py-1.5 shadow-sm transition-colors hover:bg-muted/60 sm:flex-row sm:items-center sm:gap-2.5 sm:px-3"
       style={{ borderColor: `${color}55` }}
     >
       <span className="text-lg font-semibold tabular-nums" style={{ color: `color-mix(in srgb, ${color} 60%, var(--foreground))` }}>{value}</span>
-      <span className="text-[11px] leading-tight text-muted-foreground text-left">{label}<br /><span>7-day trend</span></span>
-      <Sparkline series={series} color={color} />
+      <span className="text-[11px] leading-tight text-muted-foreground text-left">{label}<span className="hidden sm:inline"><br />7-day trend</span></span>
+      <span className="hidden sm:block"><Sparkline series={series} color={color} /></span>
     </button>
   );
 }
