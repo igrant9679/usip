@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Send, Star, Share2, Zap, UserPlus, ChevronDown, Plus, Mail, Phone,
-  CheckSquare, MessageSquare, Clock, Trash2, GripVertical, ArrowUp, ArrowDown,
+  CheckSquare, MessageSquare, Clock, Trash2, ArrowUp, ArrowDown,
   PauseCircle, PlayCircle, Archive, Eye, FlaskConical, Sparkles, AlertTriangle,
   Loader2, Users, Activity as ActivityIcon, Settings2, X, GitBranch,
 } from "lucide-react";
@@ -413,8 +413,7 @@ export default function SequenceEditor() {
                     const retired = (s as any).enabled === false;
                     return (
                       <div key={i} className={cn("rounded-xl border bg-card shadow-sm", retired && "border-dashed opacity-70")}>
-                        <div className="flex items-center gap-3 px-3 py-2.5 cursor-pointer" {...pressable(() => setExpanded(open ? null : i))}>
-                          <GripVertical className="size-4 text-muted-foreground/50 shrink-0" />
+                        <div data-step-row={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 cursor-pointer sm:flex-nowrap" {...pressable(() => setExpanded(open ? null : i))}>
                           <span
                             className="shrink-0 size-7 rounded-lg flex items-center justify-center text-[11px] font-bold"
                             style={retired
@@ -422,8 +421,9 @@ export default function SequenceEditor() {
                               : { backgroundColor: `${accent}1f`, color: accent }}
                           >{i + 1}</span>
                           <Icon className="size-4 shrink-0" style={{ color: retired ? "var(--muted-foreground)" : accent }} />
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
+                          {/* On a phone the step's buttons go under its words: beside them they had 57 px. */}
+                          <div className="min-w-48 flex-1 sm:min-w-0">
+                            <div className="text-[11px] uppercase tracking-wide text-muted-foreground flex flex-wrap items-center gap-1.5">
                               {meta.label}
                               {(variantsByStep.get(i) ?? 0) > 0 && (
                                 <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-800 dark:bg-violet-950/50 dark:text-violet-300" title="This step sends its A/B variants instead of its own copy">
@@ -439,9 +439,9 @@ export default function SequenceEditor() {
                                 </span>
                               )}
                             </div>
-                            <div className={cn("text-[13px] truncate", retired && "line-through text-muted-foreground")}>{meta.summary}</div>
+                            <div className={cn("text-[13px] break-words max-sm:line-clamp-2 sm:truncate", retired && "line-through text-muted-foreground")}>{meta.summary}</div>
                           </div>
-                          <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          <div className="ml-auto flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                             <Button
                               variant="ghost" size="icon-sm"
                               className={retired ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}

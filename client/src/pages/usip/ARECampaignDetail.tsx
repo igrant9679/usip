@@ -1361,15 +1361,16 @@ function SequencesTab({ campaignId, campaign, focus, onOpenSettings }: { campaig
             return (
               <div key={r.prospectId} className="group">
               <div
-                className="px-3 py-2 hover:bg-muted/40 transition-colors cursor-pointer flex items-center gap-2 text-xs"
+                data-sequence-row={r.prospectId}
+                className="px-3 py-2 hover:bg-muted/40 transition-colors cursor-pointer flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:flex-nowrap"
                 {...pressable(() => setDrawerProspectId(r.prospectId))}
               >
                 <span onClick={(e) => e.stopPropagation()} className="shrink-0">
                   <Checkbox checked={seqSel.isSelected(r.prospectId)} onCheckedChange={() => seqSel.toggle(r.prospectId)} aria-label="Select" />
                 </span>
-                {/* Identity */}
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium truncate">{nm} <span className="text-muted-foreground font-normal">· {r.title ?? "—"}</span></div>
+                {/* Identity. A least width, so on a phone the marks go under it: beside them it had 31 px. */}
+                <div className="min-w-60 flex-1 sm:min-w-0">
+                  <div className="font-medium break-words sm:truncate">{nm} <span className="text-muted-foreground font-normal">· {r.title ?? "—"}</span></div>
                   <div className="text-[10px] text-muted-foreground truncate">{r.companyName ?? "—"}{r.email ? ` · ${r.email}` : ""}</div>
                 </div>
                 {r.copyHoldReason && (
@@ -1401,7 +1402,7 @@ function SequencesTab({ campaignId, campaign, focus, onOpenSettings }: { campaig
                 {/* Status */}
                 <StatusBadgeMini status={r.sequenceStatus} />
                 {/* Quick actions */}
-                <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                <div className="ml-auto flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                   {!hasSeq && (
                     <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] gap-1"
                       onClick={() => generateFor(r.prospectId)}
@@ -4576,14 +4577,14 @@ function ARECampaignDetailPage() {
                   const nm = `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim() || "(no name)";
                   return (
                     <div key={r.id}
-                      className={`px-3 py-2 flex items-center gap-2 text-xs hover:bg-muted/40 cursor-pointer ${funnelSel.isSelected(r.id) ? "bg-primary/5" : ""}`}
+                      className={`px-3 py-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs hover:bg-muted/40 cursor-pointer sm:flex-nowrap ${funnelSel.isSelected(r.id) ? "bg-primary/5" : ""}`}
                       {...pressable(() => { openDossier(r.id); setDossierTab("intel"); })}
                     >
                       <span onClick={(e) => e.stopPropagation()} className="shrink-0">
                         <Checkbox checked={funnelSel.isSelected(r.id)} onCheckedChange={() => funnelSel.toggle(r.id)} aria-label="Select" />
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-medium truncate">{nm} <span className="text-muted-foreground font-normal">· {r.title ?? "—"}</span></div>
+                      <div className="min-w-60 flex-1 sm:min-w-0">
+                        <div className="font-medium break-words sm:truncate">{nm} <span className="text-muted-foreground font-normal">· {r.title ?? "—"}</span></div>
                         <div className="text-[10px] text-muted-foreground truncate">{r.companyName ?? "—"}{r.email ? ` · ${r.email}` : ""}</div>
                       </div>
                       {typeof r.icpMatchScore === "number" && <span className="text-[10px] tabular-nums text-muted-foreground shrink-0">{r.icpMatchScore}</span>}

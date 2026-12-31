@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "sequences-on-a-phone", at: "2026-12-31T08:40:00Z",
+    title: "Sequences can be read on a phone",
+    body: "On a phone, a campaign's Sequences tab shows each person's name, title, company and email in full, with the status and buttons underneath. In a sequence, each step's subject or message has its own line above the buttons.",
+    href: "/v2/sequences",
+  },
+  {
     id: "names-on-a-phone", at: "2026-12-31T08:22:00Z",
     title: "Names keep their room on a phone",
     body: "On a phone, buttons and dates no longer squeeze the text beside them on Approvals, People, Personas, Forecast, Data health and the audit log. Each person waiting for approval shows which campaign they are for. Figures' labels show in full, and Personas and Snippets have a margin on every screen.",
