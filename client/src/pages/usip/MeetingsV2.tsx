@@ -48,6 +48,7 @@ import { approvalHoldLine } from "@shared/approvalQueue";
 import { meetingRefusalShort, meetingRefusalText, type InviteOverride } from "@shared/meetingInviteRefusal";
 import { invalidateMeetingReads } from "@/lib/entityCache";
 import { DebriefPanel } from "@/components/usip/DebriefPanel";
+import { answerLabel, offeredAgain, toClose, unanswered, type PastMeeting } from "@/lib/pastMeetings";
 
 /** How many past meetings the page lists. */
 /** Past meetings fetched at first, and how many more each "Show more" adds. */
@@ -92,6 +93,8 @@ type Meeting = {
   inviteSent?: boolean | null;
   /** The attendee's answer, read back from the owner's calendar. */
   attendeeResponse?: string | null;
+  /** What their calendar's email said, for an invite whose time has gone by. */
+  answeredByEmail?: PastMeeting["answeredByEmail"];
   disposition?: string | null;
   /** When the proposal's times were emailed (2026-10-06); null scheduledAt until they pick one. */
   proposalSentAt?: string | Date | null;
@@ -276,7 +279,29 @@ export default function MeetingsV2() {
     },
     onError: (e) => toast.error(e.message),
   });
-  const complete = trpc.meetings.complete.useMutation({ onSuccess: invalidateAll, onError: (e) => toast.error(e.message) });
+  // Says what was recorded, and what follows from it (2026-12-31): it used to say nothing.
+  const complete = trpc.meetings.complete.useMutation({
+    onSuccess: (r, v) => {
+      invalidateAll();
+      const m = meetings.find((x) => x.id === v.id);
+      if (v.disposition === "no_show") {
+        toast.success(r.reboundTaskId ? "Marked as a no-show. A task to book them again is due tomorrow" : "Marked as a no-show");
+      } else if (m?.status === "no_show") {
+        toast.success("Marked as held. If a task to book them again was made, it is still in Tasks");
+      } else {
+        toast.success("Marked as held", m ? { action: { label: "Add minutes", onClick: () => setMinutesFor({ id: m.id, title: m.title }) } } : undefined);
+      }
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  /** Drafts a new proposal with fresh times. Sends nothing, whatever the autopilot is set to. */
+  const offerAgain = trpc.meetings.propose.useMutation({
+    onSuccess: () => {
+      invalidateAll();
+      toast.success("New times are waiting for you under Proposals", { action: { label: "Open", onClick: () => setView("proposals") } });
+    },
+    onError: (e) => toast.error(e.message),
+  });
   // Says what happened to the invite (audit O28): cancelling now deletes the
   // calendar event, which is what tells the attendee.
   const cancel = trpc.meetings.cancel.useMutation({
@@ -355,8 +380,12 @@ export default function MeetingsV2() {
     [meetings, now]);
   const pastAll = useMemo(() =>
     meetings
-      .filter((m) => m.status === "completed" || m.status === "no_show" || m.status === "cancelled" || ((m.status === "scheduled" || m.status === "rescheduled") && m.scheduledAt && new Date(m.scheduledAt).getTime() < now - 3600_000)),
-    [meetings, now]);
+      .filter((m) => m.status === "completed" || m.status === "no_show" || m.status === "cancelled"),
+    [meetings]);
+  // Whose time has gone by with something still to say about them (lib/pastMeetings).
+  const closeOut = useMemo(() => toClose(meetings, now), [meetings, now]);
+  const noAnswer = useMemo(() => unanswered(meetings, now), [meetings, now]);
+  const [allUnanswered, setAllUnanswered] = useState(false);
   const past = pastAll.slice(0, pastLimit);
   const morePast = pastAll.length > pastLimit && pastLimit < PAST_MAX;
   const [viewPick, setView] = useUrlState("view", urlParam.oneOf(MEETING_VIEWS, ""));
@@ -383,7 +412,7 @@ export default function MeetingsV2() {
   const ContactLine = ({ m }: { m: Meeting }) => {
     const href = recordHref(m);
     return (
-      <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
         {m.contactName && <span>{m.contactName}</span>}
         {m.company && <span className="inline-flex items-center gap-1"><Building2 className="size-3" /> {m.company}</span>}
         {href && <Link href={href} className="inline-flex items-center gap-1 hover:underline"><Link2 className="size-3" /> {m.relatedType}</Link>}
@@ -423,7 +452,7 @@ export default function MeetingsV2() {
           views={[
             { id: "upcoming", label: "Upcoming", count: upcoming.length, hint: "Booked, and invites waiting for an answer" },
             { id: "proposals", label: "Proposals", badge: proposals.length, hint: "Meetings the AI proposed, for you to review and send" },
-            { id: "past", label: "Past", hint: "Held, missed or cancelled, newest first" },
+            { id: "past", label: "Past", badge: closeOut.length, hint: closeOut.length ? `${plural(closeOut.length, "meeting")} to say how it went, then held, missed, cancelled and unanswered ones` : "Held, missed, cancelled or never answered, newest first" },
             { id: "dismissed", label: "Dismissed", hint: "Proposals you dismissed. The autopilot leaves these people out" },
           ]}
         />
@@ -652,13 +681,13 @@ export default function MeetingsV2() {
                 </div>
               ) : (
                 upcoming.map((m) => (
-                  <div key={m.id} className="flex items-center gap-3 px-3 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40">
+                  <div key={m.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 px-3 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40">
                     <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: `${accent}1f`, color: accent }}>
                       <CalendarCheck className="size-4" />
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-medium truncate flex items-center gap-1.5">
-                        {m.title}
+                    <div className="min-w-[12rem] flex-1">
+                      <div className="text-sm font-medium flex flex-wrap sm:flex-nowrap items-center gap-x-1.5">
+                        <span className="min-w-0 max-w-full truncate">{m.title}</span>
                         {m.inviteSent === false && <span title="No calendar connected — invite not sent" className="inline-flex items-center"><MailWarning className="size-3 text-amber-500" /></span>}
                         {m.status === "invited" && !m.scheduledAt && (
                           <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
@@ -679,7 +708,7 @@ export default function MeetingsV2() {
                       <ContactLine m={m} />
                     </div>
                     {m.meetingUrl && <a href={m.meetingUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm" className="h-7 gap-1"><Video className="size-3.5" /> Join</Button></a>}
-                    <div className="shrink-0 text-[11px] w-40 text-right tabular-nums text-muted-foreground"
+                    <div className="shrink-0 text-[11px] sm:w-40 sm:text-right tabular-nums text-muted-foreground"
                       title={!m.scheduledAt && m.proposedTimes?.length ? `Offered: ${(m.proposedTimes ?? []).map((t) => fmtDateTime(t)).join(", ")}` : undefined}>
                       {m.scheduledAt ? fmtDateTime(m.scheduledAt) : m.proposedTimes?.length ? `${m.proposedTimes.length} time${m.proposedTimes.length === 1 ? "" : "s"} offered` : fmtDateTime(m.scheduledAt)}
                     </div>
@@ -711,22 +740,52 @@ export default function MeetingsV2() {
           )}
 
           {/* Past */}
-          {view === "past" && past.length === 0 && (
-            <ListEmpty icon={CalendarX} title="No past meetings yet" body="Meetings that were held, missed or cancelled are listed here." />
+          {view === "past" && past.length === 0 && closeOut.length === 0 && noAnswer.length === 0 && (
+            <ListEmpty icon={CalendarX} title="No past meetings yet" body="Meetings that were held, missed or cancelled are listed here, and invites nobody answered in time." />
+          )}
+          {/* They had agreed: until somebody says how it went, it counts as booked and never as held. */}
+          {view === "past" && closeOut.length > 0 && (
+            <section data-past-group="to-close">
+              <h2 className="text-sm font-semibold mb-1 flex items-center gap-2"><CalendarCheck className="size-4" style={{ color: accent }} /> Did {closeOut.length === 1 ? "this meeting" : "these meetings"} take place? ({closeOut.length})</h2>
+              <p className="text-xs text-muted-foreground mb-2">The agreed time has gone by. For someone who didn't come, Velocity adds a task to book them again.</p>
+              <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
+                {closeOut.map((m) => (
+                  <div key={m.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 px-3 py-2 border-b border-border/60 last:border-0">
+                    <div className="min-w-[12rem] flex-1"><div className="text-sm font-medium truncate">{m.title}</div><ContactLine m={m} /></div>
+                    <div className="shrink-0 text-[11px] sm:w-32 sm:text-right tabular-nums text-muted-foreground">{fmtDateTime(m.scheduledAt)}</div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button size="sm" variant="outline" className="h-7 gap-1" disabled={complete.isPending} onClick={() => complete.mutate({ id: m.id })}><Check className="size-3.5" /> It took place</Button>
+                      <Button size="sm" variant="outline" className="h-7" disabled={complete.isPending} onClick={() => complete.mutate({ id: m.id, disposition: "no_show" })}>They didn't come</Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
           {view === "past" && past.length > 0 && (
             <section data-meeting-view="past">
-              <h2 className="text-sm font-semibold mb-2 flex items-center gap-2 text-muted-foreground"><CalendarX className="size-4" /> Past</h2>
+              <h2 className="text-sm font-semibold mb-2 flex items-center gap-2 text-muted-foreground"><CalendarX className="size-4" /> Held, missed or cancelled</h2>
               <div className="rounded-xl border bg-card overflow-hidden shadow-sm opacity-80">
                 {past.map((m) => (
-                  <div key={m.id} className="flex items-center gap-3 px-3 py-2 border-b border-border/60 last:border-0">
-                    <div className="min-w-0 flex-1"><div className="text-sm truncate">{m.title}</div><ContactLine m={m} /></div>
+                  <div key={m.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 px-3 py-2 border-b border-border/60 last:border-0">
+                    <div className="min-w-[12rem] flex-1"><div className="text-sm truncate">{m.title}</div><ContactLine m={m} /></div>
                     <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] capitalize", m.status === "completed" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" : m.status === "no_show" ? "bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300" : "bg-secondary text-muted-foreground")}>{(m.disposition || (m.attendeeResponse === "declined" ? "declined" : m.status)).replace(/_/g, " ")}</span>
-                    <div className="shrink-0 text-[11px] w-32 text-right tabular-nums text-muted-foreground">{fmtDateTime(m.scheduledAt)}</div>
+                    <div className="shrink-0 text-[11px] sm:w-32 sm:text-right tabular-nums text-muted-foreground">{fmtDateTime(m.scheduledAt)}</div>
                     {m.status !== "cancelled" && (
                       <Button variant="outline" size="sm" className="h-7 shrink-0" onClick={() => setMinutesFor({ id: m.id, title: m.title })}>
                         {m.hasMinutes ? "Minutes ✓" : "Minutes"}
                       </Button>
+                    )}
+                    {/* A wrong press can be put right. */}
+                    {m.status !== "cancelled" && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild><Button aria-label={`Change how ${m.title} went`} variant="ghost" size="icon" className="size-7 shrink-0"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {m.status === "no_show"
+                            ? <DropdownMenuItem onClick={() => complete.mutate({ id: m.id })}>It took place after all</DropdownMenuItem>
+                            : <DropdownMenuItem onClick={() => complete.mutate({ id: m.id, disposition: "no_show" })}>They didn't come</DropdownMenuItem>}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     )}
                   </div>
                 ))}
@@ -737,6 +796,41 @@ export default function MeetingsV2() {
                     {closed.isFetching ? "Loading…" : `Show ${PAST_STEP} more`}
                   </Button>
                 </div>
+              )}
+            </section>
+          )}
+
+          {/* Listed nowhere before 2026-12-31: neither upcoming, nor held, missed or cancelled. */}
+          {view === "past" && noAnswer.length > 0 && (
+            <section data-past-group="no-answer">
+              <h2 className="text-sm font-semibold mb-1 flex items-center gap-2 text-muted-foreground"><MailWarning className="size-4" /> Invites without a yes ({noAnswer.length})</h2>
+              <p className="text-xs text-muted-foreground mb-2">The time on the invite has gone by. Offering new times writes a proposal for you to review: nothing is sent until you approve it.</p>
+              <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
+                {(allUnanswered ? noAnswer : noAnswer.slice(0, PAST_STEP)).map((m) => {
+                  const answer = answerLabel(m);
+                  const again = offeredAgain(m, meetings, now);
+                  return (
+                    <div key={m.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 px-3 py-2 border-b border-border/60 last:border-0">
+                      <div className="min-w-[12rem] flex-1"><div className="text-sm truncate">{m.title}</div><ContactLine m={m} /></div>
+                      <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px]", answer === "Declined" ? "bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300" : answer === "Maybe" ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" : "bg-secondary text-muted-foreground")}
+                        title={m.answeredByEmail ? "What their calendar emailed back." : undefined}>{answer}</span>
+                      <div className="shrink-0 text-[11px] sm:w-32 sm:text-right tabular-nums text-muted-foreground">{fmtDateTime(m.scheduledAt)}</div>
+                      {again ? (
+                        <Button variant="link" size="sm" className="h-7 shrink-0 px-0" onClick={() => setView(again.status === "proposed" ? "proposals" : "upcoming")}>
+                          {again.status === "proposed" ? "New proposal waiting" : "New meeting under Upcoming"}
+                        </Button>
+                      ) : answer !== "Declined" && m.relatedType === "prospect" && m.relatedId ? (
+                        <Button variant="outline" size="sm" className="h-7 shrink-0 gap-1" disabled={offerAgain.isPending}
+                          onClick={() => offerAgain.mutate({ relatedId: m.relatedId!, relatedType: "prospect" })}>
+                          <CalendarClock className="size-3.5" /> {offerAgain.isPending && offerAgain.variables?.relatedId === m.relatedId ? "Writing…" : "Offer new times"}
+                        </Button>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+              {!allUnanswered && noAnswer.length > PAST_STEP && (
+                <div className="pt-2 text-center"><Button variant="outline" size="sm" className="h-7" onClick={() => setAllUnanswered(true)}>Show all {noAnswer.length}</Button></div>
               )}
             </section>
           )}
