@@ -10,7 +10,7 @@ import { NOTIFY_EVENTS } from "@shared/notifyPolicy";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 
 /**
- * The SAME five events the workspace policy uses (@shared/notifyPolicy).
+ * The SAME events the workspace policy uses (@shared/notifyPolicy).
  *
  * This page used to list eight events of its own invention — newLead, taskDue,
  * dealStageChange, emailReply, sequenceComplete, workflowFired, npsSubmitted,
