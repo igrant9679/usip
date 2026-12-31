@@ -199,6 +199,7 @@ export function makeSqlFakeDb(opts: {
     if ((m = clause.match(new RegExp(`^${REF} = ${REF}$`)))) return same(lookup(ctx, m[1]), lookup(ctx, m[2]));
     if ((m = clause.match(new RegExp(`^${REF} <> ${REF}$`)))) { const x = lookup(ctx, m[1]), y = lookup(ctx, m[2]); return x != null && y != null && !same(x, y); }
     // NULL is neither before nor after anything.
+    if ((m = clause.match(new RegExp(`^${REF} < ${REF}$`)))) { const x = lookup(ctx, m[1]), y = lookup(ctx, m[2]); return x != null && y != null && cmp(x, y) < 0; }
     if ((m = clause.match(new RegExp(`^${REF} < \\?$`)))) { const v = lookup(ctx, m[1]); const p = params[pi.i++]; return v != null && cmp(v, p) < 0; }
     if ((m = clause.match(new RegExp(`^${REF} > \\?$`)))) { const v = lookup(ctx, m[1]); const p = params[pi.i++]; return v != null && cmp(v, p) > 0; }
     if ((m = clause.match(new RegExp(`^${REF} <= \\?$`)))) { const v = lookup(ctx, m[1]); const p = params[pi.i++]; return v != null && cmp(v, p) <= 0; }
@@ -312,9 +313,18 @@ export function makeSqlFakeDb(opts: {
         const m = is(o, Column)
           ? ([, `\`${getTableName((o as any).table)}\`.\`${(o as Column).name}\``, "asc"] as const)
           : render(o).sql.match(new RegExp(`^${REF} (asc|desc)$`));
+        // `col is null`: 0 where there is a value, 1 where there is none.
+        const none = m ? null : render(o).sql.match(new RegExp(`^${REF} is null (asc|desc)$`, "i"));
+        if (none) {
+          const missing = (q: Row) => Number(lookup(q, none[1]) == null) * (none[2].toLowerCase() === "desc" ? -1 : 1);
+          ctxs.sort((a, b) => missing(a.q) - missing(b.q));
+          continue;
+        }
         if (!m) continue;
         ctxs.sort((a, b) => {
-          const d = cmp(lookup(a.q, m[1]), lookup(b.q, m[1]));
+          // NULL sorts below every value, as in MySQL.
+          const x = lookup(a.q, m[1]), y = lookup(b.q, m[1]);
+          const d = x == null || y == null ? Number(x != null) - Number(y != null) : cmp(x, y);
           return m[2] === "desc" ? -d : d;
         });
       }
@@ -406,6 +416,13 @@ export function makeSqlFakeDb(opts: {
           for (const [k, v] of Object.entries(projection)) r[k] = cell(c.q, v);
           return r;
         });
+      } else if (st.joins.length > 0) {
+        // Everything of every table, under the tables' names; a left join that
+        // found nothing gives NULL.
+        out = ctxs.map((c) => Object.fromEntries([[name, { ...c.row }], ...st.joins.map((j) => {
+          const joined = pick(c.q, j.table) as Row;
+          return [getTableName(j.table), Object.values(joined).every((v) => v == null) ? null : joined];
+        })]));
       } else {
         out = ctxs.map((c) => ({ ...c.row }));
       }

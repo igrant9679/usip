@@ -36,7 +36,7 @@ const COLUMN_KEYS = [
 ] as const;
 
 const SORT_FIELDS = [
-  "relevance", "name", "title", "emails", "company", "phone", "employees", "industries",
+  "relevance", "fit", "name", "title", "emails", "company", "phone", "employees", "industries",
 ] as const;
 
 /**

@@ -32,7 +32,7 @@ export const DEFAULT_COLUMNS: ColumnKey[] = [
 ];
 
 export const SORT_FIELD_VALUES = [
-  "relevance", "name", "title", "emails", "company", "phone", "employees", "industries",
+  "relevance", "fit", "name", "title", "emails", "company", "phone", "employees", "industries",
 ] as const;
 export type SortField = (typeof SORT_FIELD_VALUES)[number];
 export type SortDir = "asc" | "desc";

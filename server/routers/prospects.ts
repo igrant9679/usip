@@ -1198,8 +1198,10 @@ export const prospectsRouter = router({
         if (input.scoreMax != null) scoreConds.push(sql`${scoreResults.normalizedScore} <= ${input.scoreMax}`);
 
         // The id breaks ties here too (R61): many people share a score.
-        const orderBy = input.sortByScore === "asc" ? [asc(scoreResults.normalizedScore), asc(prospects.id)]
-          : input.sortByScore === "desc" ? [desc(scoreResults.normalizedScore), desc(prospects.id)]
+        // Whoever has no score comes last, whichever way it runs.
+        const unscoredLast = asc(isNull(scoreResults.id));
+        const orderBy = input.sortByScore === "asc" ? [unscoredLast, asc(scoreResults.normalizedScore), asc(prospects.id)]
+          : input.sortByScore === "desc" ? [unscoredLast, desc(scoreResults.normalizedScore), desc(prospects.id)]
             : sortExprs;
 
         const joined = await db.select().from(prospects).leftJoin(scoreResults, joinCond)
