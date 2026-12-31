@@ -371,6 +371,23 @@ export function tourTooltipBox(
   return { width, top, left };
 }
 
+/**
+ * What a step points at. Below 1024 px the menu is a drawer: while it is closed
+ * a step about it points at the button that opens it, not at an empty edge.
+ */
+export function tourTarget(
+  step: Pick<TourStep, "targetDataTourId" | "targetSelector">,
+  find: (selector: string) => Element | null,
+  isHidden: (el: Element) => boolean,
+): Element | null {
+  if (step.targetDataTourId) {
+    const el = find(`[data-tour-id="${step.targetDataTourId}"]`);
+    if (el && step.targetDataTourId === "sidebar-nav" && isHidden(el)) return find('[data-tour-id="open-menu"]');
+    return el;
+  }
+  return step.targetSelector ? find(step.targetSelector) : null;
+}
+
 export function TourEngineProvider({ children }: { children: React.ReactNode }) {
   const [activeTour, setActiveTour] = useState<Tour | null>(null);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -402,15 +419,8 @@ export function TourEngineProvider({ children }: { children: React.ReactNode }) 
   );
 
   // Find target element for current step
-  const findTarget = useCallback((step: TourStep): Element | null => {
-    if (step.targetDataTourId) {
-      return document.querySelector(`[data-tour-id="${step.targetDataTourId}"]`);
-    }
-    if (step.targetSelector) {
-      return document.querySelector(step.targetSelector);
-    }
-    return null;
-  }, []);
+  const findTarget = useCallback((step: TourStep): Element | null =>
+    tourTarget(step, (s) => document.querySelector(s), (el) => getComputedStyle(el).visibility === "hidden"), []);
 
   // Update spotlight rect on every animation frame while tour is active
   useEffect(() => {

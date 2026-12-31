@@ -540,7 +540,7 @@ export default function EmailAnalytics() {
                         <span className="text-muted-foreground/50 text-xs">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground text-xs">
+                    <td className="px-4 py-3 text-muted-foreground text-xs whitespace-nowrap">
                       {d.lastClickedAt
                         ? `Clicked ${new Date(d.lastClickedAt).toLocaleString()}`
                         : d.lastOpenedAt

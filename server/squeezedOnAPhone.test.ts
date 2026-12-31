@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { tourTarget } from "../client/src/components/usip/TourEngine";
 
 const read = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 /** The class list of the last element opened before `marker`, `back` elements up. */
@@ -24,6 +25,47 @@ const settings = read("client/src/pages/usip/Settings.tsx");
 const engine = read("client/src/pages/usip/ARESettings.tsx");
 const status = read("client/src/pages/usip/EngineStatus.tsx");
 const banner = read("client/src/components/usip/WhatsNew.tsx");
+
+describe("the menu leaves the page its room below 1024 px", () => {
+  const shell = read("client/src/components/usip/Shell.tsx");
+
+  it("is a drawer below 1024 px, and always open from there", () => {
+    const aside = shell.slice(shell.indexOf('<aside data-tour-id="sidebar-nav"'), shell.indexOf("mobileOpen ? \"translate-x-0\""));
+    expect(aside).toContain("fixed inset-y-0 left-0");
+    expect(aside).toContain("lg:translate-x-0 lg:static lg:transform-none");
+    expect(aside).not.toMatch(/\b(?:sm|md):/);
+  });
+
+  it("while closed its links are out of the Tab order, and Esc closes it", () => {
+    expect(shell).toContain('mobileOpen ? "translate-x-0" : "-translate-x-full invisible lg:visible"');
+    expect(shell).toContain('if (e.key === "Escape") setMobileOpen(false);');
+  });
+
+  it("a tour step about the menu points at the button while the menu is closed", () => {
+    const menu = { is: "menu" } as unknown as Element, button = { is: "button" } as unknown as Element, list = { is: "list" } as unknown as Element;
+    const find = (s: string) => ({ '[data-tour-id="sidebar-nav"]': menu, '[data-tour-id="open-menu"]': button, '[data-tour-id="tasks-list"]': list, ".x": list } as Record<string, Element>)[s] ?? null;
+    expect(tourTarget({ targetDataTourId: "sidebar-nav" }, find, () => true)).toBe(button);
+    expect(tourTarget({ targetDataTourId: "sidebar-nav" }, find, () => false)).toBe(menu);
+    expect(tourTarget({ targetDataTourId: "tasks-list" }, find, () => true), "only the menu has a stand-in").toBe(list);
+    expect(tourTarget({ targetSelector: ".x" }, find, () => false)).toBe(list);
+    expect(tourTarget({}, find, () => false)).toBeNull();
+    const at = shell.indexOf('data-tour-id="open-menu"');
+    expect(shell.slice(at, at + 260)).toContain("setMobileOpen((v) => !v)");
+  });
+
+  it("the button that opens it, the one that closes it and the backdrop go at the same width", () => {
+    // Any one of them at another width leaves a menu nobody can open, or a dimmed page.
+    const near = (marker: string, before: number, after = 0) => { const at = shell.indexOf(marker); expect(at, marker).toBeGreaterThan(-1); return shell.slice(at - before, at + after); };
+    for (const part of [near('aria-label={mobileOpen ? "Close menu" : "Open menu"}', 160), near('title="Close menu"', 160), near('aria-hidden="true"', 140)]) {
+      expect(part).toContain("lg:hidden");
+      expect(part).not.toContain("md:hidden");
+    }
+  });
+
+  it("the Emails figures take as many to a row as fit", () => {
+    expect(read("client/src/pages/usip/EmailsV2.tsx")).toContain("grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))]");
+  });
+});
 
 describe("text keeps its width on a phone", () => {
   it.each([

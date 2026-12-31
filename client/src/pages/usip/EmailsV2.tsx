@@ -497,7 +497,8 @@ export default function EmailsV2() {
               {/* Stats — every one of them clickable into the matching filter. */}
               {/* Sent, open, click and reply are the metrics module's numbers
                   (audit 2026-10-20, F44/O42): Email Analytics shows the same. */}
-              <div className="grid grid-cols-2 lg:grid-cols-7 gap-3">
+              {/* As many to a row as fit: seven in a row left 54 px each beside the filters. */}
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-3">
                 <StatCard label="Sent" value={(st?.sent ?? 0).toLocaleString()} tone="good" sub="Every send path" onClick={() => setFilter(() => { setStatus("sent"); setDirection("outbound"); })} />
                 <StatCard label="Open rate" value={`${st?.openRate ?? 0}%`} sub="Of tracked sends" onClick={() => setFilter(() => { setStatus("engaged"); setDirection("outbound"); })} />
                 <StatCard label="Click rate" value={`${st?.clickRate ?? 0}%`} sub="Sequence & CRM email" />
