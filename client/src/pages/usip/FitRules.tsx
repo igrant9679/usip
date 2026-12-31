@@ -21,7 +21,7 @@ import { LEAD_ASSIGNMENT_NAV } from "@/lib/leadAssignmentNav";
 import { askBeforeLeaving, useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { trpc } from "@/lib/trpc";
 import {
-  canEdit, emptyRule, FIT_FIELDS, FIT_LIMITS, FIT_OPS, FIT_RATINGS, FIT_STARTER, fitField, fitRulesProblem, ruleWords, splitWords, valueText, worthId, worthOptions,
+  canEdit, emptyRule, FIT_FIELDS, FIT_LIMITS, FIT_OPS, FIT_RATINGS, FIT_STARTER, fitField, fitRulesProblem, isBlank, keptAfterSave, ruleWords, splitWords, valueText, worthId, worthOptions,
   type FitObject, type FitRule, type FitRules as Rules, type FitSection,
 } from "@shared/fitRules";
 
@@ -71,10 +71,11 @@ function Editor({ object }: { object: FitObject }) {
   };
 
   const save = trpc.scoring.saveFitRules.useMutation({
-    onSuccess: async () => {
+    onSuccess: async (_r, sent) => {
       toast.success("Fit rules saved", { description: `Everyone gets a new score by them now. You can leave this page.` });
       await utils.scoring.fitRules.invalidate();
-      setDraft(null);
+      const version = utils.scoring.fitRules.getData({ object })?.active?.version ?? null;
+      setDraft((d) => keptAfterSave(d, sent, version));
       utils.scoring.fitProgress.invalidate();
       utils.scoring.listModels.invalidate();
     },
@@ -268,7 +269,7 @@ function RuleRow({ object, rule, matches, looked, onChange, onRemove }: { object
         <SelectContent>{worthOptions(rule).map((w) => <SelectItem key={w.id} value={w.id}>{w.label}</SelectItem>)}</SelectContent>
       </Select>
       <Button variant="ghost" size="sm" aria-label={`Remove the rule “${says}”`} title="Remove this rule" onClick={onRemove}><Trash2 className="size-4" /></Button>
-      {matches !== undefined && looked > 0 && (
+      {matches !== undefined && looked > 0 && !isBlank(rule) && (
         <span className="self-center text-xs text-muted-foreground">{matches === 0 ? `Matches none of the ${looked.toLocaleString()} it was tried on.` : `Matches ${matches.toLocaleString()} of ${looked.toLocaleString()}.`}</span>
       )}
     </li>

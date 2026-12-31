@@ -23,6 +23,7 @@ vi.mock("./services/scoring/recalculationService", async (a) => {
   } };
 });
 
+import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { dueForScore, FIT_SCORE_BUDGET_MS, FIT_SCORES_PER_PASS, REFRESH_AFTER_MS, runFitScoresAllWorkspaces } from "./services/scoring/keepScores";
 import { createCriteriaGroup, createCriterion, deleteCriteriaGroup, deleteCriterion, updateCriteriaGroup, updateCriterion } from "./services/scoring/modelService";
@@ -91,6 +92,48 @@ describe("who gets a score", () => {
     expect(await dueForScore(h.db, rows("score_models")[0], 2, NOW)).toEqual([4, 3]);
     rows("score_models")[0].updatedAt = ago(0.5 * HOUR);
     expect((await due()).sort()).toEqual([1, 2, 3, 4]);
+  });
+
+  describe("a person whose company changed", () => {
+    const long = ago(60 * 24 * HOUR);
+    const company = (id: number, updatedAt: Date, over: Record<string, unknown> = {}) => rows("accounts").push({ id, workspaceId: WS, name: `Company ${id}`, industry: "Education", domain: null, updatedAt, ...over });
+    const due = () => dueForScore(h.db, rows("score_models")[0], 50, NOW);
+    const at = (id: number, accountId: number | null) => { person(id, { updatedAt: long, accountId }); scored(id, ago(2 * HOUR)); };
+
+    it("is scored again, and by the new facts", async () => {
+      rules(11, WS, "person", { updatedAt: long });
+      Object.assign(rows("score_criteria")[0], { fieldName: "industry", valueJson: "Education" });
+      company(70, ago(HOUR)); company(71, long); company(72, ago(HOUR), { workspaceId: OTHER });
+      at(1, 70); at(2, 71); at(3, null); at(4, 72);
+      expect(await due()).toEqual([1]);
+      expect(await runFitScoresAllWorkspaces()).toEqual({ scored: 1, failed: 0 });
+      expect(Number(scores().find((r) => r.objectId === 1)!.normalizedScore)).toBe(100);
+      expect(await due()).toEqual([]);
+    });
+
+    it("also when its own fit was worked out anew, where a rule asks for that", async () => {
+      rules(11, WS, "person", { updatedAt: long });
+      company(70, long); company(71, long); company(72, long);
+      at(1, 70); at(2, 71); at(3, 72);
+      scored(70, ago(HOUR), { scoreModelId: 12, objectType: "company" });
+      scored(71, ago(3 * HOUR), { scoreModelId: 12, objectType: "company" });
+      scored(72, ago(HOUR), { scoreModelId: 12, objectType: "company", workspaceId: OTHER });
+      // Person 5 was scored just now, and is not company 5.
+      company(5, long); at(4, 5); person(5, { updatedAt: long }); scored(5, ago(0.5 * HOUR));
+      expect(await due()).toEqual([]);
+      rows("score_criteria").push({ id: 111, workspaceId: WS, scoreModelId: 11, groupId: 11, fieldName: "company_fit_rating", operator: "in", valueJson: ["good"], points: 5 });
+      expect(await due()).toEqual([1]);
+    });
+
+    it("a company's own score doesn't look for a company of its own", async () => {
+      // There is no person in that query: the real database would refuse it, and no company would be scored again.
+      const wheres: unknown[] = [];
+      const step: any = new Proxy({}, { get: (_t, k) => k === "then" ? (done: (r: unknown[]) => void) => done([]) : (x: unknown) => { if (k === "where") wheres.push(x); return step; } });
+      await dueForScore({ select: () => step } as never, { id: 12, workspaceId: WS, objectType: "company", updatedAt: long } as never, 50, NOW);
+      const sql = wheres.map((w) => new MySqlDialect().sqlToQuery(w as never).sql).join(" ");
+      expect(sql).toContain("`accounts`.`updatedAt`");
+      expect(sql).not.toContain("`prospects`");
+    });
   });
 
   it("a score by other rules, or a company's under the same number, doesn't count", async () => {

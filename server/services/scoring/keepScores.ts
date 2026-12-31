@@ -7,17 +7,19 @@
  *
  * Every pass scores, per workspace with active rules:
  *   1. who has never been scored by them, the newest first;
- *   2. then whose score is out of date, the oldest first: the record or the
- *      rules changed since, or it is a week old (opens, replies and
- *      unsubscribes count too and don't touch the record).
+ *   2. then whose score is out of date, the oldest first: the record, the
+ *      rules or the company they are linked to changed since, or it is a week
+ *      old (opens, replies and unsubscribes count too and don't touch the
+ *      record).
  *
  * Companies come before people: a person's score can read their company's.
  * It is arithmetic over our own tables: no model call, no vendor, and nothing
  * that sends reads the result.
  */
 import { setTimeout as sleep } from "node:timers/promises";
-import { and, asc, desc, eq, isNull, lt, lte, or } from "drizzle-orm";
-import { accounts, prospects, scoreModels, scoreResults } from "../../../drizzle/schema";
+import { and, asc, desc, eq, exists, isNull, lt, lte, or, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/mysql-core";
+import { accounts, prospects, scoreCriteria, scoreModels, scoreResults } from "../../../drizzle/schema";
 import { archivedWorkspaceIds } from "../../_core/workspaceArchive";
 import { getDb } from "../../db";
 import { loadModelBundle } from "./modelService";
@@ -39,6 +41,25 @@ export const REFRESH_AFTER_MS = 7 * 86_400_000;
 /** The database keeps whole seconds: a score from the second in which the rules changed may be by the old ones, so it counts as out of date, and a run waits that second out. */
 const SAME_SECOND_MS = 1500;
 
+/**
+ * A person's score reads their company: its industry where they have none of
+ * their own, and how well it fits where a rule asks for that. Neither touches
+ * the person, so a corrected industry took up to a week to count (2026-12-31).
+ */
+async function companyChangedSince(db: Db, rules: Rules): Promise<SQL[]> {
+  if (rules.objectType !== "person") return [];
+  const theirs = [exists(db.select({ id: accounts.id }).from(accounts)
+    .where(and(eq(accounts.id, prospects.accountId), eq(accounts.workspaceId, rules.workspaceId), lt(scoreResults.calculatedAt, accounts.updatedAt))))];
+  const [asks] = await db.select({ id: scoreCriteria.id }).from(scoreCriteria)
+    .where(and(eq(scoreCriteria.scoreModelId, rules.id), eq(scoreCriteria.workspaceId, rules.workspaceId), eq(scoreCriteria.fieldName, "company_fit_rating"))).limit(1);
+  if (asks) {
+    const fit = alias(scoreResults, "company_fit");
+    theirs.push(exists(db.select({ id: fit.id }).from(fit)
+      .where(and(eq(fit.workspaceId, rules.workspaceId), eq(fit.objectType, "company"), eq(fit.objectId, prospects.accountId), lt(scoreResults.calculatedAt, fit.calculatedAt)))));
+  }
+  return theirs;
+}
+
 /** The next records these rules owe a score, never scored first. `seen` had their turn this pass: nobody is scored twice in one, or picked again at once after a failure. */
 export async function dueForScore(db: Db, rules: Rules, limit: number, now: number, seen: ReadonlySet<number> = new Set()): Promise<number[]> {
   const subject = rules.objectType === "company" ? accounts : prospects;
@@ -56,6 +77,7 @@ export async function dueForScore(db: Db, rules: Rules, limit: number, now: numb
       lt(scoreResults.calculatedAt, subject.updatedAt),
       lte(scoreResults.calculatedAt, rules.updatedAt),
       lt(scoreResults.calculatedAt, new Date(now - REFRESH_AFTER_MS)),
+      ...(await companyChangedSince(db, rules)),
     )))
     .orderBy(asc(scoreResults.calculatedAt), asc(subject.id)).limit(limit + seen.size));
   return [...never, ...stale].slice(0, limit);
