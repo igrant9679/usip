@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "campaign-start-says-the-same", at: "2027-01-01T01:00:00Z",
+    title: "Starting a campaign says the same everywhere",
+    body: "Start on the Autopilots page, and Elsie's card when you ask her to start a campaign, now say what the campaign page says: who it writes to, when, how many a day, and anything to know first. If something would make it fail, you are told what to fix and it isn't offered.",
+    href: "/v2/workflows",
+  },
+  {
     id: "campaign-long-silence", at: "2027-01-01T00:30:00Z",
     title: "Restarting an old campaign says who it left waiting",
     body: "When you activate a campaign that has been paused for a while, Velocity now says how many people last heard from it more than 30 days ago and still have steps waiting. Their next step goes out once it runs. To leave someone out, pause or cancel their sequence first.",

@@ -202,7 +202,7 @@ describe("what Elsie says", () => {
 
   it("a card and its result are read the same way (the two other places she writes)", () => {
     const src = read("server/routers/assistant.ts");
-    expect(src).toContain("description = await asElsieMaySay(description, JSON.stringify(args), viewer);");
+    expect(src).toContain("description = await asElsieMaySay(description, change ? description : JSON.stringify(args), viewer);");
     expect(src.indexOf("description = await asElsieMaySay(")).toBeLessThan(src.indexOf("await db.insert(aiAssistantProposals).values({"));
     const confirm = src.slice(src.indexOf("  confirmAction: workspaceProcedure"), src.indexOf("  declineAction: workspaceProcedure"));
     expect(confirm).toContain("summary = await asElsieMaySay(summary, summary, { seesNames: seesVendorNames(ctx) });");

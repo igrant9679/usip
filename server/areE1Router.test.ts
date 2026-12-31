@@ -234,7 +234,9 @@ describe("a campaign's first launch on the UTC default (A31)", () => {
   it("every launch button hands its error to the question, and retries with confirmTimezone", () => {
     const list = read("client/src/pages/usip/ARECampaigns.tsx");
     const detail = read("client/src/pages/usip/ARECampaignDetail.tsx");
-    for (const [src, name] of [[list, "create"], [list, "setStatus"], [detail, "setStatus"]] as const) {
+    // Start, on every page, is useCampaignSwitch's (2026-12-31).
+    const start = read("client/src/components/usip/are/activateConfirm.ts");
+    for (const [src, name] of [[list, "create"], [start, "setStatus"]] as const) {
       const at = src.indexOf(`const ${name} = trpc.are.campaigns.${name}.useMutation({`);
       expect(at, name).toBeGreaterThan(-1);
       const block = src.slice(at, src.indexOf("\n  });", at));

@@ -24,7 +24,7 @@ vi.mock("./services/reoon", async (a) => ({ ...(await a<typeof import("./service
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { noticeCampaignFinished } from "./services/are/campaignFinished";
-import { activateDialog } from "../client/src/components/usip/are/activateConfirm";
+import { activateDialog } from "@shared/campaignStart";
 import { invalidateSendWindowCache } from "./services/sendWindow";
 
 const WS = 2, OTHER = 9, ME = 1;
