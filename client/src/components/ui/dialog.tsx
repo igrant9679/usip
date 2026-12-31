@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import * as React from "react";
+import { KeepTypedNotice, useKeepTyped } from "./keepTyped";
 
 // Context to track composition state across dialog children
 const DialogCompositionContext = React.createContext<{
@@ -95,6 +96,7 @@ function DialogContent({
   children,
   showCloseButton = true,
   onEscapeKeyDown,
+  onPointerDownOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
@@ -105,6 +107,7 @@ function DialogContent({
   overlayClassName?: string;
 }) {
   const { isComposing } = useDialogComposition();
+  const { hold, ...typed } = useKeepTyped();
 
   const handleEscapeKeyDown = React.useCallback(
     (e: KeyboardEvent) => {
@@ -120,8 +123,9 @@ function DialogContent({
 
       // Call user's onEscapeKeyDown if provided
       onEscapeKeyDown?.(e);
+      hold(e);
     },
-    [isComposing, onEscapeKeyDown]
+    [isComposing, onEscapeKeyDown, hold]
   );
 
   return (
@@ -133,9 +137,12 @@ function DialogContent({
           "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid grid-cols-[minmax(0,1fr)] w-full max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 sm:max-w-lg",
           className
         )}
+        {...typed}
         onEscapeKeyDown={handleEscapeKeyDown}
+        onPointerDownOutside={(e) => { onPointerDownOutside?.(e); hold(e); }}
         {...props}
       >
+        <KeepTypedNotice />
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
