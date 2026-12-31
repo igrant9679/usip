@@ -52,6 +52,7 @@ import {
   linkedinEnrichmentJobItems,
 } from "../../drizzle/schema";
 import { and, desc, eq, inArray, like } from "drizzle-orm";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 const TRIGGER_TYPES = [
   "people_bulk_action", "people_row_action", "open_profile_action", "full_profile_action",
@@ -749,6 +750,7 @@ export const linkedinEnrichmentRouter = router({
       if (input.mode !== undefined) set.jobChangeAutopilotMode = input.mode;
       if (input.dailyCap !== undefined) set.jobChangeAutopilotDailyCap = input.dailyCap;
       if (Object.keys(set).length === 0) return { ok: true as const };
+      await assertOwnSettings(ctx.workspace.id, set);
       // Upsert: workspace_settings row may not exist yet.
       await db
         .insert(workspaceSettings)

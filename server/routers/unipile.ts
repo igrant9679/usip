@@ -45,6 +45,7 @@ import { assertOutboundNotPaused } from "../services/outboundPause";
 import { extractLinkedInIdentifier } from "../services/linkedinLookup";
 import { describeSuppression, findSuppression, recordSuppressionTarget } from "../services/suppression";
 import { affectedRowsOf } from "../_core/claim";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 /**
  * Who a hand-sent LinkedIn action is for: the slug of a profile URL, or an id
@@ -938,6 +939,7 @@ export const unipileRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       const set: any = { socialAutopilotMode: input.mode };
       if (input.dailyCap !== undefined) set.socialAutopilotDailyCap = input.dailyCap;
+      await assertOwnSettings(ctx.workspace.id, set);
       await db
         .insert(workspaceSettings)
         .values({ workspaceId: ctx.workspace.id, ...set } as never)

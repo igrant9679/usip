@@ -21,6 +21,7 @@ import { workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { recordAudit } from "../audit";
 import { orderWithPrimary, primarySourceOf, type AreSourceId, type PrimarySourceId } from "@shared/areSources";
+import { assertOwnSettings } from "./sharedSettings";
 
 export type PrimarySourceResult = { ok: true; primary: PrimarySourceId; order: AreSourceId[]; changed: boolean };
 
@@ -38,6 +39,7 @@ export async function setPrimarySource(workspaceId: number, actorUserId: number 
   const order = orderWithPrimary(stored, source);
   // Already at the very front of what is stored: nothing to write.
   if (Array.isArray(stored) && stored[0] === source) return { ok: true, primary: source, order, changed: false };
+  await assertOwnSettings(workspaceId, { areSourceOrder: order });
   await db.update(workspaceSettings).set({ areSourceOrder: order } as never).where(eq(workspaceSettings.workspaceId, workspaceId));
   await recordAudit({
     workspaceId, actorUserId, action: "update", entityType: "primary_prospect_source", entityId: workspaceId,

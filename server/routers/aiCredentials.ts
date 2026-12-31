@@ -39,6 +39,7 @@ import {
 } from "@shared/openrouterModels";
 import { adminProcedure, router } from "../_core/trpc";
 import { adminWsProcedure, workspaceProcedure } from "../_core/workspace";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 const providerEnum = z.enum(AI_PROVIDER_IDS);
 
@@ -231,6 +232,7 @@ export const aiCredentialsRouter = router({
       }
 
       if (Object.keys(updates).length > 0) {
+        await assertOwnSettings(ctx.workspace.id, updates);
         await db
           .update(workspaceSettings)
           .set(updates)
@@ -285,6 +287,7 @@ export const aiCredentialsRouter = router({
       const r = reenc(fromOpenrouter.keyEnc); if (r) { updates.openrouterApiKeyEnc = r; updates.openrouterModel = fromOpenrouter.model ?? null; copied.push("openrouter"); }
       if (from.aiDefaultProvider) updates.aiDefaultProvider = from.aiDefaultProvider;
       if (copied.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "The source workspace has no AI keys to copy" });
+      await assertOwnSettings(ctx.workspace.id, updates);
       await db.update(workspaceSettings).set(updates).where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "ai_credentials", entityId: ctx.workspace.id, after: { copiedFromWorkspaceId: input.fromWorkspaceId, providers: copied, defaultProvider: from.aiDefaultProvider ?? null } });
       return { ok: true as const, providers: copied, defaultProvider: from.aiDefaultProvider ?? null };
@@ -297,9 +300,11 @@ export const aiCredentialsRouter = router({
       await ensureSettingsRow(ctx.workspace.id);
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
+      const set = { aiDefaultProvider: input.provider === "" ? null : input.provider };
+      await assertOwnSettings(ctx.workspace.id, set);
       await db
         .update(workspaceSettings)
-        .set({ aiDefaultProvider: input.provider === "" ? null : input.provider })
+        .set(set)
         .where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
       return { ok: true };
     }),
@@ -326,9 +331,11 @@ export const aiCredentialsRouter = router({
       const next = { ...tiers };
       if (input.model) next[input.tier] = { provider: input.provider, model: input.model };
       else delete next[input.tier];
+      const set = { aiTierModels: Object.keys(next).length > 0 ? next : null };
+      await assertOwnSettings(ctx.workspace.id, set);
       await db
         .update(workspaceSettings)
-        .set({ aiTierModels: Object.keys(next).length > 0 ? next : null })
+        .set(set)
         .where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
       forgetTierConfig(ctx.workspace.id);
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "ai_model_tier", entityId: ctx.workspace.id, before: { tier: input.tier, ...before }, after: { tier: input.tier, ...(next[input.tier] ?? { provider: null, model: null }) } });
@@ -346,9 +353,11 @@ export const aiCredentialsRouter = router({
       const next = { ...taskTiers };
       if (input.tier) next[input.task] = input.tier;
       else delete next[input.task];
+      const set = { aiTaskTiers: Object.keys(next).length > 0 ? next : null };
+      await assertOwnSettings(ctx.workspace.id, set);
       await db
         .update(workspaceSettings)
-        .set({ aiTaskTiers: Object.keys(next).length > 0 ? next : null })
+        .set(set)
         .where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
       forgetTierConfig(ctx.workspace.id);
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "ai_task_tier", entityId: ctx.workspace.id, before: { task: input.task, tier: before }, after: { task: input.task, tier: input.tier || null } });

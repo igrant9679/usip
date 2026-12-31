@@ -19,6 +19,7 @@
  *
  * Nothing about which signature a send uses changed; only where you edit it.
  */
+import { FollowsNote } from "./FollowsNote";
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
@@ -108,6 +109,7 @@ export function SignatureSection({ isAdmin }: { isAdmin: boolean }) {
           ) : null}
         >
           <div className="p-4 space-y-1">
+            <FollowsNote groups={["brand"]} className="mb-3" />
             <Label htmlFor="sig-workspace">Default signature</Label>
             <textarea id="sig-workspace"
               className="w-full min-h-28 rounded-md border bg-transparent px-3 py-2 text-sm"

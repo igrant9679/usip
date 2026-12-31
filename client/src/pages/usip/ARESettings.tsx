@@ -59,6 +59,7 @@ import { confirmAction } from "@/components/usip/Common";
 import { invalidateCampaignReads } from "@/lib/entityCache";
 import { useSourceNames } from "@/lib/sourceNames";
 import { OwnSourceKeysGate } from "@/components/usip/settings/OwnSourceKeysGate";
+import { FollowsNote } from "@/components/usip/settings/FollowsNote";
 
 /** Descriptions keyed by source id, so this page and the campaign wizard
  *  describe the same source the same way. */
@@ -250,6 +251,7 @@ export default function ARESettings() {
       <AreSubNav />
 
       <div className="p-4 md:p-6 max-w-3xl mx-auto space-y-6">
+        <FollowsNote groups={["campaigns"]} />
 
         {/* -- 1. Autonomy Defaults -- */}
         <Section

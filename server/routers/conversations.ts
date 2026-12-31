@@ -21,6 +21,7 @@ import { replyText } from "../services/emailText";
 import { addNamedPerson, namedInReply, namedPeople } from "../services/namedInReply";
 import { ownMailboxEmails } from "../services/introductions";
 import { inviteAnswersFor } from "../services/inviteAnswers";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 /** A reply as a person reads it: its words. The HTML stays here; the page never shows it, and 300 of them are megabytes. */
 function asRead(r: typeof emailReplies.$inferSelect) {
@@ -348,6 +349,7 @@ export const conversationsRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       const set: any = { conversationAutopilotMode: input.mode };
       if (input.dailyCap !== undefined) set.conversationAutopilotDailyCap = input.dailyCap;
+      await assertOwnSettings(ctx.workspace.id, set);
       await db.insert(workspaceSettings)
         .values({ workspaceId: ctx.workspace.id, ...set } as never)
         .onDuplicateKeyUpdate({ set });

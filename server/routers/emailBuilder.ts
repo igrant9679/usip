@@ -27,6 +27,7 @@ import type { ResearchUse } from "../services/research/context";
 import { HUMAN_COPY_RULES } from "../services/humanCopy";
 import { buildBrandContext } from "../services/brandContext";
 import { rankOf } from "../_core/workspace";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 /**
  * Templates and snippets go to many recipients, so no one prospect's research
@@ -825,6 +826,7 @@ export const brandVoiceRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      await assertOwnSettings(ctx.workspace.id, Object.fromEntries(Object.entries(input).map(([k, v]) => [`voice.${k}`, v])));
       const existing = await db
         .select({ workspaceId: brandVoiceProfiles.workspaceId })
         .from(brandVoiceProfiles)

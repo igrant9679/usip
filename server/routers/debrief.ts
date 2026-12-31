@@ -17,6 +17,7 @@ import { extractMinutes, followUpPrompt, MAX_DEBRIEF_CHARS, saveMinutes } from "
 import { changeOpportunityStage } from "../services/stageChange";
 import { replyAccountFor, type ReplyDraft } from "../services/introductions";
 import { researchUseForRecipient } from "../services/research/recipient";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 async function dbOrThrow() {
   const db = await getDb();
@@ -156,6 +157,7 @@ export const debriefRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await dbOrThrow();
       const set = { stageMoveAutopilotMode: input.mode };
+      await assertOwnSettings(ctx.workspace.id, set);
       await db.insert(workspaceSettings).values({ workspaceId: ctx.workspace.id, ...set } as never).onDuplicateKeyUpdate({ set });
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "stage_move_autopilot_settings", entityId: ctx.workspace.id, after: input });
       return { ok: true };

@@ -35,6 +35,7 @@ import { isAdminRole } from "@shared/roleRank";
 import { CURRENCY_OPTIONS, MONTH_NAMES } from "@shared/revenueSettings";
 import { DEFAULT_SEND_WINDOW, WEEKDAY_LABELS, describeSendWindow, isWithinSendWindow, normalizeSendWindow, parseSendDays } from "@shared/sendWindow";
 import { invalidateDealReads, invalidatePeopleReads } from "@/lib/entityCache";
+import { FollowsNote } from "@/components/usip/settings/FollowsNote";
 
 /**
  * The workspace send window (owner ask 2026-09-25: "give me the ability to
@@ -486,6 +487,7 @@ function GeneralTab({
 
   return (
     <>
+      <FollowsNote groups={["region", "sending", "autopilots"]} />
       <Section
         title="Workspace"
         description="Your company's name in Velocity — it brands proposal emails, AI-written content, and the workspace switcher."
@@ -1468,6 +1470,7 @@ function AIProvidersSection({ isAdmin }: { isAdmin: boolean }) {
         <div className="p-4 md:p-5 flex justify-center"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>
       ) : (
         <div className="divide-y">
+          <FollowsNote groups={["models"]} className="m-4 md:m-5" />
           {AI_PROVIDERS.map((p) => {
             const cur = data?.[p.id];
             const draft = drafts[p.id] ?? { apiKey: "", model: cur?.model ?? "" };
@@ -1846,6 +1849,7 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
       }
     >
       <div className="p-4 space-y-4">
+        <FollowsNote groups={["sending"]} />
         {/* API status card */}
         <div className="flex items-center gap-3 p-3 border rounded-lg bg-muted/30">
           <ShieldCheck className="size-5 text-primary shrink-0" />
@@ -1990,6 +1994,7 @@ function EnrichmentTab({ canEdit }: { canEdit: boolean }) {
       description="Finds and verifies an email address for prospects that don't have one, then promotes the verified ones into the CRM."
     >
       <div className="p-4 space-y-4">
+        <FollowsNote groups={["autopilots"]} />
         <div className="space-y-1">
           <label className="text-xs text-muted-foreground">Mode</label>
           {/* setSweepSettings is admin-gated on the server; disabled controls

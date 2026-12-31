@@ -40,7 +40,7 @@ export function DeleteWorkspacePanel({ workspaceId, name, onClose }: { workspace
             This deletes {name} for good: {n(d.holds.people, "person", "people")}, {n(d.holds.companies, "company", "companies")}, {n(d.holds.deals, "deal")}, {n(d.holds.files, "stored file")}, {n(d.holds.connections, "connected account")}, and
             everything else in it, including its keys. It cannot be undone or stopped part way.
           </p>
-          {d.usingItsKeys.length > 0 && <p className="font-medium">These workspaces use something it shares (a key, a mailbox or settings) and will lose it: {d.usingItsKeys.join(", ")}.</p>}
+          {d.usingItsKeys.length > 0 && <p className="font-medium">These workspaces use a key or a mailbox it shares and will lose it: {d.usingItsKeys.join(", ")}.</p>}
           <p>{d.emails.length ? `When it is finished, Velocity emails ${d.emails.join(", ")}.` : "It has no owner Velocity can email."}</p>
           <label className="block" htmlFor={`delete-${workspaceId}`}>Type <strong>{name}</strong> to confirm:</label>
           <div className="flex flex-wrap gap-2">

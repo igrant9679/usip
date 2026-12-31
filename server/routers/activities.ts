@@ -22,6 +22,7 @@ import { activeMemberIds } from "../_core/activeMembers";
 import { deadlineFrom } from "../services/calendarDeadline";
 import { readableMentions } from "@shared/mentions";
 import { affectedRowsOf } from "../_core/claim";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 const TASK_TYPES = ["call", "email", "meeting", "linkedin", "todo", "follow_up", "social_touch", "manual_email", "meeting_prep", "crm_update", "generic_action"] as const;
 
@@ -547,6 +548,7 @@ export const tasksRouter = router({
       if (input.dailyCap !== undefined) set.taskAutopilotDailyCap = input.dailyCap;
       if (input.autoTaskDailyCap !== undefined) set.autoTaskDailyCap = input.autoTaskDailyCap;
       if (Object.keys(set).length === 0) return { ok: true };
+      await assertOwnSettings(ctx.workspace.id, set);
       await db.insert(workspaceSettings)
         .values({ workspaceId: ctx.workspace.id, ...set } as never)
         .onDuplicateKeyUpdate({ set });

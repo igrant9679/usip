@@ -13,6 +13,7 @@ import { recordAudit } from "../audit";
 import { router } from "../_core/trpc";
 import { adminWsProcedure, repProcedure, workspaceProcedure } from "../_core/workspace";
 import { runDealAutopilotForWorkspace } from "../services/dealAutopilot";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 export const dealsRouter = router({
   /** On-demand: AI-analyze open deals (approval — writes next steps, no tasks). */
@@ -42,6 +43,7 @@ export const dealsRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       const set: any = { dealAutopilotMode: input.mode };
       if (input.dailyCap !== undefined) set.dealAutopilotDailyCap = input.dailyCap;
+      await assertOwnSettings(ctx.workspace.id, set);
       await db.insert(workspaceSettings)
         .values({ workspaceId: ctx.workspace.id, ...set } as never)
         .onDuplicateKeyUpdate({ set });

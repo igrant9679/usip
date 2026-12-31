@@ -35,6 +35,7 @@ import { addressHeld, notDismissed, proposalStanding } from "../services/meeting
 import { normalizeSuppressionEmail } from "../unsubscribe";
 import { newestEmailVerdicts, isBadPeopleEmail } from "../services/personStanding";
 import { stopSequencesForBooking } from "../sequenceConditions";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 // Was a fourth hand-written copy of the enum, for this router's z.enum(). The
 // anti-drift scanner found it on its first run — exactly as the task-status
@@ -857,6 +858,7 @@ export const meetingsRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       const set: any = { meetingAutopilotMode: input.mode };
       if (input.dailyCap !== undefined) set.meetingAutopilotDailyCap = input.dailyCap;
+      await assertOwnSettings(ctx.workspace.id, set);
       await db.insert(workspaceSettings)
         .values({ workspaceId: ctx.workspace.id, ...set } as never)
         .onDuplicateKeyUpdate({ set });

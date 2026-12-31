@@ -28,6 +28,7 @@ import {
   getReoonKey,
   type VerificationStatus,
 } from "../services/reoon";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 // Re-export for back-compat — existing callers import these from this module.
 export { reoonStatusToUsip, VERIFICATION_BADGE };
@@ -632,12 +633,11 @@ export const emailVerificationRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const set = { reverifyIntervalDays: input.reverifyIntervalDays, reverifyStatuses: input.reverifyStatuses };
+      await assertOwnSettings(ctx.workspace.id, set);
       await db
         .update(workspaceSettings)
-        .set({
-          reverifyIntervalDays: input.reverifyIntervalDays,
-          reverifyStatuses: input.reverifyStatuses,
-        })
+        .set(set)
         .where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
       return { ok: true };
     }),

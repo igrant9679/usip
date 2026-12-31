@@ -499,7 +499,25 @@ An admin of both workspaces can let the other one send from this one's mailboxes
 - **Which mailboxes.** Only ones that just send: SendGrid, Amazon SES and SMTP. A mailbox whose inbox Velocity reads cannot be shared, because answers to the other workspace's email would arrive here.
 - **Stopping.** Untick it here, or press **Stop using** in the other workspace. It stops at once, and campaigns there go on from their other mailboxes.
 
-Starting and stopping a share is written to the audit log of both workspaces. An archived workspace shares nothing.`,
+Starting and stopping a share is written to the audit log of both workspaces. An archived workspace shares nothing.
+
+## Following another workspace's settings
+
+On the same page, the **Settings** card lets the other workspace follow this one's settings, a group at a time. An admin of both workspaces ticks a group, sees what it would change there, and presses **Share settings**.
+
+- **Company profile.** What the company does, its value proposition, industry, website, keywords and topics.
+- **Brand.** The brand colours, the brand voice and the default email signature.
+- **Time zone and currency.** With the month the fiscal year starts.
+- **Sending rules.** The send window, open and click tracking, the opt-out line, and what happens to addresses that aren't valid.
+- **Campaign defaults.** What a new campaign starts with, and which prospect sources are searched in which order.
+- **Autopilots.** The Off, Approve and Auto dials with their daily limits, except a chat agent's. The box names each one that sharing would switch on.
+- **AI models.** Which provider and model each kind of work uses. Keys are shared separately, in the card below.
+
+Every later change is passed on by itself. While a workspace follows a group, those settings can't be changed there; the pages that show them say whose they are.
+
+To stop, untick the group here, or press **Stop following** in the other workspace. Choose **Keep them** and the settings become its own, to change from there, or **Go back to the old ones** and it gets back what it had before.
+
+Never shared: pausing, email auto-send, security, members, billing and spending limits, and connected accounts. Fit rules, pipelines, custom fields, templates and the knowledge base stay each workspace's own too.`,
   },
   {
     slug: "meetings-without-outbound",
