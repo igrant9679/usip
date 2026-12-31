@@ -47,7 +47,7 @@ vi.mock("wouter", async () => {
 });
 vi.mock("@/components/usip/Shell", async () => {
   const { createContext, createElement: el } = await import("react");
-  return { ShellEmbedContext: createContext(false), Shell: ({ children }: any) => el("div", null, children), QueryError: ({ what }: any) => el("div", null, `Couldn't load ${what}`) };
+  return { ShellEmbedContext: createContext(false), ShellTitleOwnedContext: createContext(false), Shell: ({ children }: any) => el("div", null, children), QueryError: ({ what }: any) => el("div", null, `Couldn't load ${what}`) };
 });
 vi.mock("@/contexts/WorkspaceContext", () => ({ useWorkspace: () => ({ workspaces: [], current: { id: 2, name: "LSI", role: h.role }, switchTo: () => {}, isLoading: false }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ can: () => true }) }));
