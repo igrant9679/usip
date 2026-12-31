@@ -82,7 +82,7 @@ describe("2. Analytics' Email tab is the Email section of Overview", () => {
 
   it("Overview renders the section, lazily, at its foot", () => {
     const ov = read("client/src/pages/usip/AnalyticsV2.tsx");
-    expect(ov).toContain('const EmailSection = lazy(() => import("@/pages/usip/EmailAnalytics"));');
+    expect(ov).toContain('const EmailSection = lazyChunk(() => import("@/pages/usip/EmailAnalytics"));');
     const foot = block(ov, "Outreach performance", "</Shell>");
     expect(foot).toContain("<EmailSection />");
     expect(foot).toContain("<Suspense");

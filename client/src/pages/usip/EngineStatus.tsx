@@ -4,7 +4,7 @@
  * For admins: each background engine's last tick, how long it took, and its
  * failures since the server last started; this workspace's queues (how much
  * is waiting, how much is due, how much failed today, the oldest thing still
- * due); the errors browsers reported here in the last day; and how many
+ * due); the errors browsers reported here in the last week; and how many
  * database queries ran slow. Read from what the engines already record
  * (server/services/engineStatus.ts). Refresh reads it again; it does not poll.
  */
@@ -26,6 +26,16 @@ export function ago(at: When, now: number = Date.now()): string {
   if (ms < 3_600_000) return `${Math.round(ms / 60_000)} min ago`;
   if (ms < 86_400_000) return `${Math.round(ms / 3_600_000)} h ago`;
   return `${Math.round(ms / 86_400_000)} d ago`;
+}
+
+/** What broke, said for a person: "error", "rejection" and "boundary" are the browser's words. */
+export const BROWSER_ERROR: Record<string, string> = { error: "Error on a page", rejection: "Action that failed", boundary: "Page that didn't open" };
+
+/** "3 times, 1 in the last day · 2 people", without what goes without saying. */
+export function howOften(g: { count: number; today: number; people: number }): string {
+  const times = g.count === 1 ? "once" : `${g.count.toLocaleString()} times`;
+  const today = g.count === 1 || g.today === 0 ? "" : g.today === g.count ? ", all in the last day" : `, ${g.today.toLocaleString()} in the last day`;
+  return `${times}${today}${g.people > 1 ? ` · ${g.people} people` : ""}`;
 }
 
 /** An engine needs a look when it failed last time or several times running. */
@@ -54,7 +64,7 @@ export default function EngineStatus() {
         title="Engine status"
         pageKey="engine-status"
         icon={<Activity className="size-5" />}
-        description="Each background engine's last run and failures, this workspace's queues, the errors browsers reported here today, and slow database queries."
+        description="Each background engine's last run and failures, this workspace's queues, the errors browsers reported here this week, and slow database queries."
       >
         <Button size="sm" variant="outline" onClick={() => { void q.refetch(); }} disabled={q.isFetching}>
           <RefreshCw className="size-3.5 mr-1.5" aria-hidden="true" /> Refresh
@@ -172,9 +182,9 @@ export default function EngineStatus() {
               </div>
             </Section>
 
-            <Section title={`Browser errors today (${data.clientErrors.total})`}>
+            <Section title={`Browser errors this week (${data.clientErrors.total.toLocaleString()}${data.clientErrors.capped ? "+" : ""})`}>
               {data.clientErrors.groups.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No errors reported from this workspace in the last day.</p>
+                <p className="text-sm text-muted-foreground">No errors reported from this workspace in the last 7 days.</p>
               ) : (
                 <ul className="space-y-2">
                   {data.clientErrors.groups.map((g) => (
@@ -184,8 +194,14 @@ export default function EngineStatus() {
                         <div className="min-w-0 flex-1">
                           <div className="font-medium break-words">{g.message}</div>
                           <div className="text-xs text-muted-foreground mt-0.5">
-                            {g.count} × {g.kind} · last {ago(g.lastAt)}{g.path ? ` · on ${g.path}` : ""}
+                            {BROWSER_ERROR[g.kind] ?? g.kind}, {howOften(g)} · last {ago(g.lastAt)}{g.paths.length ? ` · on ${g.paths.join(", ")}` : ""}
                           </div>
+                          {g.stack && (
+                            <details className="mt-1 text-xs">
+                              <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Details for support</summary>
+                              <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded border bg-muted/30 p-2 font-mono">{g.stack}</pre>
+                            </details>
+                          )}
                         </div>
                       </div>
                     </li>

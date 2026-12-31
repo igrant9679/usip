@@ -10,7 +10,7 @@
  * in the caller's workspace only; client errors from client_errors (this
  * workspace); slow queries from _core/slowQuery.ts.
  */
-import { and, count, desc, eq, gte, isNotNull, lt, lte } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, lt, lte } from "drizzle-orm";
 import { areExecutionQueue, bulkJobs, clientErrors, emailDrafts, enrollments, linkedinEnrichmentBatchRows } from "../../drizzle/schema";
 import { engineRunStatuses } from "../_core/cronGuard";
 import { slowQueryStats } from "../_core/slowQuery";
@@ -96,26 +96,58 @@ export async function workspaceQueues(db: Db, workspaceId: number, now: Date = n
 export interface ClientErrorGroup {
   message: string;
   kind: string;
-  path: string | null;
+  /** Where it happened, the latest first, at most three. */
+  paths: string[];
   count: number;
+  /** Of those, in the last day. */
+  today: number;
+  /** How many different people met it. */
+  people: number;
   lastAt: Date;
+  /** The latest report's stack, scrubbed when it was stored; super admins only. */
+  stack: string | null;
 }
 
-/** This workspace's browser errors in the last day, the same message grouped, newest first. */
-export async function recentClientErrors(db: Db, workspaceId: number, now: Date = new Date()): Promise<{ total: number; groups: ClientErrorGroup[] }> {
-  const rows = await db.select({ message: clientErrors.message, kind: clientErrors.kind, path: clientErrors.path, createdAt: clientErrors.createdAt })
+export const CLIENT_ERROR_DAYS = 7;
+const CLIENT_ERROR_READ = 1000;
+
+/**
+ * This workspace's browser errors of the last week, the same message grouped,
+ * newest first. It read one day until 2026-12-31: what broke for somebody on a
+ * Friday was gone from the page by the time anybody looked.
+ */
+export async function recentClientErrors(db: Db, workspaceId: number, now: Date = new Date(), showStacks = false): Promise<{ total: number; today: number; capped: boolean; groups: ClientErrorGroup[] }> {
+  const rows = await db.select({ id: clientErrors.id, userId: clientErrors.userId, message: clientErrors.message, kind: clientErrors.kind, path: clientErrors.path, createdAt: clientErrors.createdAt })
     .from(clientErrors)
-    .where(and(eq(clientErrors.workspaceId, workspaceId), gte(clientErrors.createdAt, new Date(now.getTime() - 24 * HOUR)), isNotNull(clientErrors.message)))
+    .where(and(eq(clientErrors.workspaceId, workspaceId), gte(clientErrors.createdAt, new Date(now.getTime() - CLIENT_ERROR_DAYS * 24 * HOUR)), isNotNull(clientErrors.message)))
     .orderBy(desc(clientErrors.createdAt))
-    .limit(500);
-  const groups = new Map<string, ClientErrorGroup>();
+    .limit(CLIENT_ERROR_READ);
+  const dayAgo = now.getTime() - 24 * HOUR;
+  const inLastDay = (r: { createdAt: Date }) => new Date(r.createdAt).getTime() >= dayAgo;
+  const groups = new Map<string, typeof rows>();
   for (const r of rows) {
     const key = `${r.kind}\u0000${r.message}`;
     const g = groups.get(key);
-    if (g) g.count++;
-    else groups.set(key, { message: r.message, kind: r.kind, path: r.path, count: 1, lastAt: r.createdAt });
+    if (g) g.push(r); else groups.set(key, [r]);
   }
-  return { total: rows.length, groups: Array.from(groups.values()).slice(0, 25) };
+  const shown = Array.from(groups.values()).slice(0, 25);
+  // A stack can be 4,000 characters: read for the latest of each group shown, not for every row.
+  const stacks = showStacks && shown.length
+    ? new Map((await db.select({ id: clientErrors.id, stack: clientErrors.stack }).from(clientErrors)
+      .where(and(eq(clientErrors.workspaceId, workspaceId), inArray(clientErrors.id, shown.map((g) => g[0].id))))).map((r) => [r.id, r.stack]))
+    : null;
+  return {
+    total: rows.length,
+    today: rows.filter(inLastDay).length,
+    capped: rows.length === CLIENT_ERROR_READ,
+    groups: shown.map((g) => ({
+      message: g[0].message, kind: g[0].kind, count: g.length, lastAt: g[0].createdAt,
+      today: g.filter(inLastDay).length,
+      people: new Set(g.map((r) => r.userId)).size,
+      paths: Array.from(new Set(g.flatMap((r) => (r.path ? [r.path] : [])))).slice(0, 3),
+      stack: stacks?.get(g[0].id) ?? null,
+    })),
+  };
 }
 
 export async function engineStatusFor(db: Db, workspaceId: number, opts: { showErrors: boolean; now?: Date }) {
@@ -123,7 +155,7 @@ export async function engineStatusFor(db: Db, workspaceId: number, opts: { showE
   const engines = engineRunStatuses()
     .map((e) => ({ ...e, lastError: opts.showErrors ? e.lastError : e.lastError ? "(shown to super admins)" : null }))
     .sort((a, b) => a.name.localeCompare(b.name));
-  const [queues, errors, autoTasks] = await Promise.all([workspaceQueues(db, workspaceId, now), recentClientErrors(db, workspaceId, now), autoTaskToday(db, workspaceId, now)]);
+  const [queues, errors, autoTasks] = await Promise.all([workspaceQueues(db, workspaceId, now), recentClientErrors(db, workspaceId, now, opts.showErrors), autoTaskToday(db, workspaceId, now)]);
   // Engines and slow queries are the whole install's, not this workspace's:
   // an admin sees the counts, a super admin also the error text and the
   // statements (literals already blanked).

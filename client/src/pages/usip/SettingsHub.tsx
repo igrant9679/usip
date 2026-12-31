@@ -32,7 +32,8 @@
  *   Email settings — sending prefs, sequence opt-out, mailbox links
  *   Conversations  — per-user notification routing (team.getNotifPrefs)
  */
-import { Suspense, lazy, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { lazyChunk } from "@/lib/lazyChunk";
 import { useLocation, useParams, useSearch } from "wouter";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { Shell, ShellEmbedContext } from "@/components/usip/Shell";
@@ -260,24 +261,24 @@ const GROUPS: HubGroup[] = [
 export const SETTINGS_GROUPS = GROUPS;
 
 /** The settings pages that render inside the hub (U9), loaded when opened. */
-const EmbeddedTeam = lazy(() => import("@/pages/usip/Team"));
-const EmbeddedAudit = lazy(() => import("@/pages/usip/Audit"));
-const EmbeddedCustomFields = lazy(() => import("@/pages/usip/CustomFields"));
-const EmbeddedNotificationPrefs = lazy(() => import("@/pages/usip/NotificationPrefs"));
+const EmbeddedTeam = lazyChunk(() => import("@/pages/usip/Team"));
+const EmbeddedAudit = lazyChunk(() => import("@/pages/usip/Audit"));
+const EmbeddedCustomFields = lazyChunk(() => import("@/pages/usip/CustomFields"));
+const EmbeddedNotificationPrefs = lazyChunk(() => import("@/pages/usip/NotificationPrefs"));
 // Layout step 3: the pages that lived outside the hub.
-const EmbeddedSendingAccounts = lazy(() => import("@/pages/usip/SendingAccounts"));
-const EmbeddedSenderPools = lazy(() => import("@/pages/usip/SenderPools"));
-const EmbeddedDeliverability = lazy(() => import("@/pages/usip/Deliverability"));
-const EmbeddedSuppressions = lazy(() => import("@/pages/usip/EmailSuppressions").then((m) => ({ default: m.EmailSuppressions })));
-const EmbeddedConnectedAccounts = lazy(() => import("@/pages/usip/ConnectedAccounts"));
-const EmbeddedLinkedInLimits = lazy(() => import("@/pages/usip/LinkedInLimits"));
-const EmbeddedPipelines = lazy(() => import("@/pages/usip/SettingsPipelines"));
-const EmbeddedLeadScoring = lazy(() => import("@/pages/usip/LeadScoring"));
-const EmbeddedLeadRouting = lazy(() => import("@/pages/usip/LeadRouting"));
-const EmbeddedTerritories = lazy(() => import("@/pages/usip/Territories"));
-const EmbeddedBrandVoice = lazy(() => import("@/pages/usip/BrandVoice"));
-const EmbeddedScim = lazy(() => import("@/pages/usip/SCIM"));
-const EmbeddedEngineStatus = lazy(() => import("@/pages/usip/EngineStatus"));
+const EmbeddedSendingAccounts = lazyChunk(() => import("@/pages/usip/SendingAccounts"));
+const EmbeddedSenderPools = lazyChunk(() => import("@/pages/usip/SenderPools"));
+const EmbeddedDeliverability = lazyChunk(() => import("@/pages/usip/Deliverability"));
+const EmbeddedSuppressions = lazyChunk(() => import("@/pages/usip/EmailSuppressions").then((m) => ({ default: m.EmailSuppressions })));
+const EmbeddedConnectedAccounts = lazyChunk(() => import("@/pages/usip/ConnectedAccounts"));
+const EmbeddedLinkedInLimits = lazyChunk(() => import("@/pages/usip/LinkedInLimits"));
+const EmbeddedPipelines = lazyChunk(() => import("@/pages/usip/SettingsPipelines"));
+const EmbeddedLeadScoring = lazyChunk(() => import("@/pages/usip/LeadScoring"));
+const EmbeddedLeadRouting = lazyChunk(() => import("@/pages/usip/LeadRouting"));
+const EmbeddedTerritories = lazyChunk(() => import("@/pages/usip/Territories"));
+const EmbeddedBrandVoice = lazyChunk(() => import("@/pages/usip/BrandVoice"));
+const EmbeddedScim = lazyChunk(() => import("@/pages/usip/SCIM"));
+const EmbeddedEngineStatus = lazyChunk(() => import("@/pages/usip/EngineStatus"));
 
 /** The page rendered for a section that embeds a whole page. */
 const EMBEDDED_PAGES: Record<string, ComponentType> = {

@@ -96,7 +96,7 @@ describe("pages load on demand", () => {
     expect((app.match(/= lazyChunk\(\(\) => import\("@\/pages\//g) ?? []).length).toBeGreaterThanOrEqual(85);
     const hub = read("client/src/pages/usip/SettingsHub.tsx");
     // 17 since Prompt templates was removed (2026-12-07).
-    expect((hub.match(/= lazy\(\(\) => import\("@\/pages\//g) ?? []).length).toBeGreaterThanOrEqual(17);
+    expect((hub.match(/= lazyChunk\(\(\) => import\("@\/pages\//g) ?? []).length).toBeGreaterThanOrEqual(17);
     const tabs = ["AnalyticsHub", "InboundHub", "MeetingsHub"].map((f) => read(`client/src/pages/usip/${f}.tsx`)).join("\n");
     // 12 since Analytics' Email tab became a section of Overview (2026-12-07);
     // 13 with Analytics' Monday brief (MissionForge review, step 6).
@@ -129,6 +129,21 @@ describe("pages load on demand", () => {
 
 describe("a chunk from an older deploy reloads the tab once", () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  // 17 Settings sections and the Analytics email tab used React's own lazy, so an
+  // older tab showed them as an error page after an update (2026-12-31).
+  it("every part loaded later goes through lazyChunk", () => {
+    const own: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+        const rel = `${dir}/${e.name}`;
+        if (e.isDirectory()) walk(rel);
+        else if (/\.tsx?$/.test(e.name) && rel !== "client/src/lib/lazyChunk.ts" && /(?<![A-Za-z])lazy\(/.test(read(rel))) own.push(rel);
+      }
+    };
+    walk("client/src");
+    expect(own).toEqual([]);
+  });
 
   function stubBrowser(storage: Record<string, string> | null) {
     const reload = vi.fn();
