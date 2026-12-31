@@ -5983,6 +5983,17 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
         "SET r.`copyOf` = d.keepId WHERE r.`id` <> d.keepId AND r.`copyOf` IS NULL",
     ],
   },
+  {
+    // Two questions the engines ask every few minutes, each answered by reading
+    // a whole mailbox, bodies and all (1.8 s and 1.4 s on Engine status,
+    // 2026-12-31): when a connected mailbox last sent something, and how many
+    // replies were sorted today. Additive.
+    name: "0480_mailbox_question_indexes.sql",
+    statements: [
+      "CREATE INDEX `ix_uec_account_role_date` ON `unipile_emails_cache` (`workspaceId`, `unipileAccountId`, `role`, `emailDate`)",
+      "CREATE INDEX `ix_er_ws_classified` ON `email_replies` (`workspaceId`, `classifiedAt`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

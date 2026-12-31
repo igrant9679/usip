@@ -75,6 +75,10 @@ describe("a dialog's contents stay inside it", () => {
       const cls = classesWith(read(f), "max-w-[calc(100%-2rem)]").split(/\s+/);
       expect(cls, f).toContain("max-h-[calc(100dvh-2rem)]");
       expect(cls, f).toContain("overflow-y-auto");
+      // sm:max-w-2xl replaces the max-w above, and is wider than a phone held sideways: the
+      // width itself leaves 16 px at each side.
+      expect(cls, f).toContain("w-[calc(100%-2rem)]");
+      expect(cls, f).not.toContain("w-full");
     }
     const pop = classesWith(read("client/src/components/ui/popover.tsx"), "origin-(--radix-popover-content-transform-origin)").split(/\s+/);
     expect(pop).toContain("max-h-(--radix-popover-content-available-height)");

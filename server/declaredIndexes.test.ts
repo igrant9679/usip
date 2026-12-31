@@ -67,4 +67,16 @@ describe("declared indexes", () => {
     const m = MIGRATIONS.find((x) => x.name === "0476_people_email_index.sql");
     expect(m?.statements).toEqual(["CREATE INDEX `ix_pro_email` ON `prospects` (`email`)"]);
   });
+
+  it("what the engines ask a mailbox every few minutes is answered from an index alone", () => {
+    // Every column the question names, the one it reads last: no email is opened to answer it.
+    const m = MIGRATIONS.find((x) => x.name === "0480_mailbox_question_indexes.sql");
+    expect(m?.statements).toEqual([
+      "CREATE INDEX `ix_uec_account_role_date` ON `unipile_emails_cache` (`workspaceId`, `unipileAccountId`, `role`, `emailDate`)",
+      "CREATE INDEX `ix_er_ws_classified` ON `email_replies` (`workspaceId`, `classifiedAt`)",
+    ]);
+    const cols = (t: MySqlTable, name: string) => getTableConfig(t).indexes.find((i) => i.config.name === name)?.config.columns.map((c) => (c as { name: string }).name);
+    expect(cols(schema.unipileEmailsCache, "ix_uec_account_role_date")).toEqual(["workspaceId", "unipileAccountId", "role", "emailDate"]);
+    expect(cols(schema.emailReplies, "ix_er_ws_classified")).toEqual(["workspaceId", "classifiedAt"]);
+  });
 });

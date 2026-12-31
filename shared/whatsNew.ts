@@ -27,7 +27,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "dialogs-fit-any-screen", at: "2026-12-31T09:20:00Z",
     title: "Every pop-up box fits your screen",
-    body: "On a phone held sideways, a small window or a zoomed-in page, a pop-up box could run past the top and bottom with its buttons out of reach. Now every box stays on the screen and scrolls, so Save and Cancel can always be reached.",
+    body: "On a phone held sideways, a small window or a zoomed-in page, a pop-up box could run past the top and bottom with its buttons out of reach. Now every box stays on the screen, with a margin at each side, and scrolls, so Save and Cancel can always be reached.",
   },
   {
     id: "sequences-on-a-phone", at: "2026-12-31T08:40:00Z",
