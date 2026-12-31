@@ -59,7 +59,7 @@ export default function Playbooks() {
           purpose="Pick one, see who it reaches, and get a draft to review." />
 
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-8">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-tour-id="playbook-cards">
+          <div className="grid gap-4 sm:grid-cols-2 @5xl/page:grid-cols-3" data-tour-id="playbook-cards">
             {PLAYBOOKS.map((p) => {
               const Icon = ICONS[p.key];
               const n = counts.data?.[p.key];

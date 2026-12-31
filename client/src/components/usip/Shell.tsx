@@ -823,7 +823,7 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
       <div className="flex-1 flex flex-col min-w-0">
         {/* Topbar */}
         <header
-          className="relative h-14 border-b bg-card/60 backdrop-blur px-3 md:px-4 flex items-center gap-2 md:gap-3 sticky top-0 z-30"
+          className="@container/bar relative h-14 border-b bg-card/60 backdrop-blur px-3 md:px-4 flex items-center gap-2 md:gap-3 sticky top-0 z-30"
         >
           {/* Palette-aware underline — instant feedback when switching themes */}
           <span
@@ -843,7 +843,11 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
           {/* Workspace switcher. A Popover (2026-10-06): the hand-rolled menu
               closed only on a route change, and switching workspace keeps the
               route, so it stayed open; it also ignored outside clicks and Esc. */}
-          <div className="relative min-w-0 max-w-[55vw] md:max-w-none">
+          {/* It says where you are working, so from a tablet's width on it does not
+              shrink at all: a fraction of a pixel less already cut "Demo" to
+              "De…". The search box gives way first (its huge shrink), then the
+              page's name (2026-12-31). */}
+          <div className="relative min-w-0 max-w-[55vw] md:shrink-0 md:max-w-48 2xl:max-w-80" title={current?.name}>
             <Popover open={wsOpen} onOpenChange={openSwitcher}>
             <PopoverTrigger asChild>
             <button
@@ -897,7 +901,7 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
             <NewWorkspaceDialog open={newWsOpen} onOpenChange={setNewWsOpen} onCreated={(id) => switchTo(id)} />
           </div>
 
-          {title && <div className="hidden sm:block text-sm text-muted-foreground truncate">/ {title}</div>}
+          {title && <div className="hidden md:block text-sm text-muted-foreground truncate" title={title}>/ {title}</div>}
           <div className="flex-1" />
 
           {/* Elsie: one helper (2026-11-15). This button opens her drawer (also
@@ -916,11 +920,11 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
           <button
             type="button"
             onClick={openCommandPalette}
-            className="hidden md:flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-secondary text-sm w-72 text-left text-muted-foreground hover:text-foreground"
+            className="hidden md:flex w-72 min-w-24 shrink-[1000000] items-center gap-2 px-2.5 py-1.5 rounded-md bg-secondary text-sm text-left text-muted-foreground hover:text-foreground"
           >
             <Search className="size-4" />
             <span className="flex-1">Search…</span>
-            <kbd className="text-[10px] border px-1 rounded">{PALETTE_SHORTCUT}</kbd>
+            <kbd className="hidden @3xl/bar:inline text-[10px] border px-1 rounded">{PALETTE_SHORTCUT}</kbd>
           </button>
 
           {actions}

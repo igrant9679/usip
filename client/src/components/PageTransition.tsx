@@ -47,6 +47,11 @@ export function useReduceMotion(): [boolean, (v: boolean) => void] {
  * PageTransition wraps the main content area and applies a brief
  * fade + slide-up animation whenever the route changes.
  * Respects the "Reduce motion" preference stored in localStorage.
+ *
+ * It is also the `page` container: a page lays out its wide columns with
+ * `@5xl/page:` and the like, by the room it has. By the window's width, five
+ * cards went side by side from 1280 px on, exactly where Elsie's pane starts
+ * to take 320 of it, and were 120 px each (2026-12-31).
  */
 export function PageTransition({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -73,6 +78,7 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
   return (
     <div
       data-page-body=""
+      className="@container/page"
       style={{
         opacity: visible ? 1 : 0,
         transform: visible ? "translateY(0)" : "translateY(6px)",

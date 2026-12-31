@@ -156,7 +156,7 @@ export default function Quota() {
           </Card>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 @5xl/page:grid-cols-3 gap-4">
           {targets.map((t: any) => {
             const member = activeMembers.find((m: any) => m.userId === t.userId);
             const name = member ? (member.name ?? member.email ?? `User #${t.userId}`) : `User #${t.userId}`;

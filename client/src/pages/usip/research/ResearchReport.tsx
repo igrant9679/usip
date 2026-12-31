@@ -151,7 +151,7 @@ function Overview({ r }: { r: Report }) {
       <MarketExtras extras={r.market.extras} />
       <Section title="Sectors" description="Each sector's own report has its money flow, programs, buyers, messaging and sources.">
         {r.sectors.length === 0 ? <Empty>No sectors yet. Add one on the market's page, or have AI research one.</Empty> : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-2 @5xl/page:grid-cols-3">
             {r.sectors.map((s) => {
               const fig = headlineFigure(s.content);
               const score = weightedScore(s.content.scores, DEFAULT_WEIGHTS);

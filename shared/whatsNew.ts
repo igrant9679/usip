@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "room-beside-elsie", at: "2026-12-31T21:30:00Z",
+    title: "Pages keep their shape with Elsie's suggestions open",
+    body: "With her suggestions open beside a page, Home squeezed its five number cards until their names were cut off. Cards now wrap onto the next row until there is room. The bar at the top shows your workspace's whole name, and the search box gives way instead.",
+    href: "/v2/home",
+  },
+  {
     id: "hourly-limit-that-holds", at: "2026-12-31T21:10:00Z",
     title: "A mailbox's hourly limit shows what really applies",
     body: "Mailboxes said 6 an hour even where no hourly limit was on. It now says Not set, and one click opens the setup to choose one. A number you type there, or bring in with a file, applies right away. A mailbox added under Sending accounts now starts at 50 emails a day, not 500. Switching on the opt-out line fills in its text, and the setup uses the whole screen.",

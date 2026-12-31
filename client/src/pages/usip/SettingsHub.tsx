@@ -543,7 +543,7 @@ function SettingsOverview({ groups, onOpen }: { groups: HubGroup[]; onOpen: (it:
           <h1 className="text-lg font-semibold tracking-tight">Settings</h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">Everything this workspace is set up with, in seven groups. Search on the left finds a setting by name.</p>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 @5xl/page:grid-cols-3">
           {groups.map((g) => (
             <section key={g.label} aria-labelledby={`settings-group-${g.label}`} className="rounded-xl border border-border/70 bg-card p-4 space-y-2" data-settings-group={g.label}>
               <div>
