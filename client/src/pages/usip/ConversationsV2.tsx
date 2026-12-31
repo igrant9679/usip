@@ -26,6 +26,7 @@ import { trpc } from "@/lib/trpc";
 import { CallDetail } from "@/components/usip/calls/CallDetail";
 import { formatPhone } from "@shared/phoneFormat";
 import { applyLabelFor, nextActionFor } from "@/lib/replyNextAction";
+import { inviteStep, type InviteAnswer } from "@shared/inviteAnswer";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -71,6 +72,8 @@ type Reply = {
   sequenceId?: number | null;
   /** Who the reply says to write to instead (server/services/namedInReply). */
   named?: NamedInReply[];
+  /** Their calendar's answer to an invite of ours (server/services/inviteAnswers). */
+  invite?: (InviteAnswer & { meeting: { title: string; scheduledAt: string | Date | null; status: string } | null }) | null;
 };
 type NamedInReply = { email: string; firstName: string; lastName: string; personId: number | null };
 
@@ -126,6 +129,39 @@ function ClassChip({ cls }: { cls?: string | null }) {
   if (!cls) return <span className="rounded px-1.5 py-0.5 text-[10px] bg-secondary text-muted-foreground">Unclassified</span>;
   const meta = CLASS_META[cls] ?? CLASS_META.none_of_the_above;
   return <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", meta.tone)}>{meta.label}</span>;
+}
+
+const INVITE_META: Record<InviteAnswer["kind"], { chip: string; title: string; tone: string }> = {
+  accepted: { chip: "Accepted the invite", title: "They accepted the invite", tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" },
+  declined: { chip: "Declined the invite", title: "They declined the invite", tone: "bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300" },
+  tentative: { chip: "Maybe to the invite", title: "They answered maybe to the invite", tone: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" },
+};
+
+/** What the reply is: the calendar answer it carries, and the label unless that only repeats the answer. */
+function ReplyChips({ r }: { r: Reply }) {
+  const meta = r.invite ? INVITE_META[r.invite.kind] : null;
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-1">
+      {meta && <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", meta.tone)}>{meta.chip}</span>}
+      {!inviteStep(r.invite, r.replyClass) && <ClassChip cls={r.replyClass} />}
+    </span>
+  );
+}
+
+/** Which meeting they answered, what they wrote with it, and what becomes of it. */
+function InviteCard({ invite }: { invite: NonNullable<Reply["invite"]> }) {
+  const m = invite.meeting;
+  const next = invite.kind === "declined"
+    ? `${m?.status === "cancelled" ? "The meeting is cancelled in Velocity. " : ""}Meeting Autopilot won't propose another one to them. You still can.`
+    : m?.status === "invited" ? "It counts as booked once the calendar it was sent from shows their yes." : null;
+  return (
+    <div className="rounded-md border bg-muted/30 p-3 text-sm">
+      <div className="flex items-center gap-1.5 font-medium"><CalendarClock className="size-3.5 shrink-0" aria-hidden /> {INVITE_META[invite.kind].title}</div>
+      {m && <div className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">{m.title}{m.scheduledAt ? `, ${fmtDate(m.scheduledAt)}` : ""}</div>}
+      {invite.note && <p className="mt-2 text-[13px] [overflow-wrap:anywhere]">They wrote: “{invite.note}”</p>}
+      {next && <p className="mt-2 text-xs text-muted-foreground">{next}</p>}
+    </div>
+  );
 }
 
 function normSocial(m: any): Reply {
@@ -414,7 +450,7 @@ export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }
                   {/* On a phone these take a line of their own: beside the text they left it 55 px. */}
                   <span className="flex w-full shrink-0 items-center gap-3 pl-11 sm:w-auto sm:pl-0">
                   {href && <Link href={href} onClick={(e) => e.stopPropagation()} className="shrink-0 text-muted-foreground hover:text-foreground" title="Open record"><Link2 className="size-3.5" /></Link>}
-                  <ClassChip cls={r.replyClass} />
+                  <ReplyChips r={r} />
                   {r.meetingId && <span title="Meeting proposed"><CalendarClock className="size-3.5 text-emerald-500 shrink-0" /></span>}
                   <span className="ml-auto shrink-0 text-[11px] sm:w-24 text-right tabular-nums text-muted-foreground">{fmtDate(r.receivedAt)}</span>
                   </span>
@@ -633,6 +669,9 @@ function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply
         task_created: "Task created",
         suppressed: "Contact suppressed",
         marked: "Marked",
+        invite_accepted: "Marked handled",
+        invite_declined: "Marked handled",
+        invite_tentative: "Marked handled",
         // Static, not interpolated: applyAction returns { action } only. The
         // actual date lives on the enrollment row in Sequences.
         ooo_snoozed: "Out of office — the sequence will resume automatically",
@@ -670,15 +709,16 @@ function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply
         <div className="space-y-3 max-h-[52dvh] overflow-auto">
           {/* Classification */}
           <div className="flex items-center gap-2 flex-wrap">
-            <ClassChip cls={reply.replyClass} />
-            {typeof reply.classConfidence === "number" && reply.classifiedAt && (
+            <ReplyChips r={reply} />
+            {typeof reply.classConfidence === "number" && reply.classifiedAt && !inviteStep(reply.invite, reply.replyClass) && (
               <span className="text-[11px] text-muted-foreground">{reply.classConfidence}% confidence</span>
             )}
-            {reply.autoActionTaken && reply.autoActionTaken !== "none" && (
+            {reply.autoActionTaken && !/^(none$|invite_)/.test(reply.autoActionTaken) && (
               <span className="text-[11px] rounded px-1.5 py-0.5 bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">✓ {reply.autoActionTaken.replace(/_/g, " ")}</span>
             )}
           </div>
-          {reply.classReasoning && <p className="text-xs text-muted-foreground italic">{reply.classReasoning}</p>}
+          {reply.invite ? <InviteCard invite={reply.invite} />
+            : reply.classReasoning && <p className="text-xs text-muted-foreground italic">{reply.classReasoning}</p>}
 
           {/* Body */}
           <div className="rounded-md border bg-muted/30 p-3 text-[13px] whitespace-pre-wrap [overflow-wrap:anywhere] max-h-52 overflow-auto">

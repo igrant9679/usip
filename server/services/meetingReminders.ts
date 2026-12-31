@@ -26,6 +26,7 @@ import { getWorkspaceTimezone } from "./workspaceTimezone";
 import { findSuppression } from "./suppression";
 import { makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
 import { appBaseUrl } from "../appUrl";
+import { settleEmailedDeclines } from "./inviteAnswers";
 
 /**
  * ⚠️ BEHAVIOUR CHANGE: `rescheduled` was missing, so a meeting the attendee
@@ -60,6 +61,9 @@ const esc = escapeHtml; // one escaper — @shared/escapeHtml
 export async function sendDueMeetingReminders(): Promise<{ sent: number; considered: number }> {
   const db = await getDb();
   if (!db) return { sent: 0, considered: 0 };
+
+  // Somebody who declined by email ten minutes ago gets no reminder.
+  await settleEmailedDeclines().catch((e) => console.error("[MeetingReminders] reading declines failed:", (e as Error).message));
 
   const now = new Date();
   const minLead = new Date(now.getTime() + 60 * 60 * 1000);       // ≥1h away

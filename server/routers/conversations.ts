@@ -20,6 +20,7 @@ import { draftWaitingReply, waitingOnYou } from "../services/waitingOnYou";
 import { replyText } from "../services/emailText";
 import { addNamedPerson, namedInReply, namedPeople } from "../services/namedInReply";
 import { ownMailboxEmails } from "../services/introductions";
+import { inviteAnswersFor } from "../services/inviteAnswers";
 
 /** A reply as a person reads it: its words. The HTML stays here; the page never shows it, and 300 of them are megabytes. */
 function asRead(r: typeof emailReplies.$inferSelect) {
@@ -74,8 +75,8 @@ export const conversationsRouter = router({
           .where(and(eq(emailDrafts.workspaceId, ctx.workspace.id), inArray(emailDrafts.id, draftIds)));
         for (const d of drafts) seqByDraft.set(d.id, d.sequenceId ?? null);
       }
-      const named = await namedPeople(db, ctx.workspace.id, rows);
-      return rows.map((r) => ({ ...asRead(r), sequenceId: r.draftId != null ? seqByDraft.get(r.draftId) ?? null : null, named: named.get(r.id) ?? [] }));
+      const [named, invites] = await Promise.all([namedPeople(db, ctx.workspace.id, rows), inviteAnswersFor(db, ctx.workspace.id, rows)]);
+      return rows.map((r) => ({ ...asRead(r), sequenceId: r.draftId != null ? seqByDraft.get(r.draftId) ?? null : null, named: named.get(r.id) ?? [], invite: invites.get(r.id) ?? null }));
     }),
 
   /**
@@ -92,7 +93,7 @@ export const conversationsRouter = router({
       .where(and(eq(emailReplies.id, input.id), eq(emailReplies.workspaceId, ctx.workspace.id)));
     const [row] = await db.select().from(emailReplies)
       .where(and(eq(emailReplies.id, named?.copyOf ?? input.id), eq(emailReplies.workspaceId, ctx.workspace.id), genuineReplyScope()));
-    return row ? { ...asRead(row), named: (await namedPeople(db, ctx.workspace.id, [row])).get(row.id) ?? [] } : null;
+    return row ? { ...asRead(row), named: (await namedPeople(db, ctx.workspace.id, [row])).get(row.id) ?? [], invite: (await inviteAnswersFor(db, ctx.workspace.id, [row])).get(row.id) ?? null } : null;
   }),
 
   /**

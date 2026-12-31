@@ -540,7 +540,7 @@ Definition of done: sender display names set, reply mailbox connected, sources i
 2. **Enrich fully**; verify emails; clear Needs Review for the list.
 3. **Score**: recalculate fit; keep good and excellent with a valid email.
 4. **Enroll**: People → Add to ▾ → Sequence, or a campaign through the Add existing wizard. Drafts appear in Email Drafts if the sequence requires review.
-5. **Replies** land in Inbox → Replies; handle them. Willing to meet gets the booking link or proposed times (the reply Autopilot in Auto sends the link inside the send window; the Meeting Autopilot in Autonomous sends invites). A meeting counts as booked only when the prospect accepts the invite.
+5. **Replies** land in Inbox → Replies; handle them. Willing to meet gets the booking link or proposed times (the reply Autopilot in Auto sends the link inside the send window; the Meeting Autopilot in Autonomous sends invites). A meeting counts as booked only when the prospect accepts the invite. A "Declined: …" email marks an upcoming meeting declined by itself; read the note if they wrote one.
 6. **Meeting held**: set the disposition, log the activity, convert the lead, work the opportunity.
 
 Every step is visible on the person's drawer: memberships, timeline, and where each fact came from.`,

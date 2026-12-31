@@ -87,6 +87,14 @@ const SURFACES: Array<{
   gate: RegExp;
 }> = [
   {
+    // 2026-12-31: somebody declined a booked meeting by email.
+    what: "a declined meeting is told to an active owner, not a departed one",
+    file: "server/services/inviteAnswers.ts",
+    start: "export async function settleEmailedDeclines(",
+    end: "insert(notifications)",
+    gate: /await activeOwnerOrNull\(workspaceId, m\.ownerUserId\)/,
+  },
+  {
     // 2026-12-29: the emails about an ended membership go to whoever really
     // owns the workspace now, and to the member who paid for it.
     what: "an ended membership's emails reach an active owner, not a departed one",
@@ -595,7 +603,7 @@ describe("every session-less path that names a member gates on active membership
     // a caller leaves with the agent; 55 with the emails about an ended membership.
     // 2026-12-31: 58, with the Task and Deal Autopilots' tasks and a sequence's
     // task step, which had no owner at all.
-    expect(SURFACES.length).toBe(59);
+    expect(SURFACES.length).toBe(60);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

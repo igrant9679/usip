@@ -39,9 +39,9 @@ export function notDismissed(): SQL {
 }
 
 /** A calendar app's answer to an invite, from the subject it writes: "Declined: Intro call @ Fri ...". Null for any other mail. */
-export function calendarAnswer(subject: string | null | undefined): "accepted" | "declined" | null {
-  const m = /^\s*(accepted|declined):\s/i.exec(String(subject ?? ""));
-  return m ? (m[1].toLowerCase() as "accepted" | "declined") : null;
+export function calendarAnswer(subject: string | null | undefined): "accepted" | "declined" | "tentative" | null {
+  const m = /^\s*(accepted|declined|tentative)(?: accepted|ly accepted)?:\s/i.exec(String(subject ?? ""));
+  return m ? (m[1].toLowerCase() as "accepted" | "declined" | "tentative") : null;
 }
 
 const saidNo = (m: { status: string; disposition: string | null; attendeeResponse: string | null }): boolean =>
