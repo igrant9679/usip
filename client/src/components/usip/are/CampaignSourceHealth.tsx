@@ -279,7 +279,7 @@ export function CampaignSourceHealth({ campaignId }: { campaignId: number }) {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left">
+          <table className="w-full min-w-[640px] text-left">
             <thead>
               <tr className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 <th className="pb-1 pr-3 font-medium">Order</th>

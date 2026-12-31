@@ -150,7 +150,7 @@ export default function FormsV2() {
                     {f.autoRoute && <span className="inline-flex items-center gap-0.5 rounded bg-secondary px-1.5 py-0.5"><RouteIcon className="size-3" /> routed</span>}
                     {f.autoEnrollSequenceId && <span className="inline-flex items-center gap-0.5 rounded bg-secondary px-1.5 py-0.5"><Send className="size-3" /> enrolled</span>}
                   </div>
-                  <div className="flex items-center gap-1.5 mt-2.5 pt-2.5 border-t">
+                  <div className="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2.5 border-t">
                     <Button size="sm" variant="outline" className="h-7 gap-1 text-[11px]" onClick={() => copyUrl(f.publicId)}><Copy className="size-3" /> Copy link</Button>
                     <Button size="sm" variant="outline" className="h-7 gap-1 text-[11px]" onClick={() => copyEmbed(f)}><Copy className="size-3" /> Embed</Button>
                     <a href={publicUrl(f.publicId)} target="_blank" rel="noreferrer"><Button size="sm" variant="ghost" className="h-7 gap-1 text-[11px]"><ExternalLink className="size-3" /> Preview</Button></a>

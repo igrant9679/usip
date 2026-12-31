@@ -515,7 +515,7 @@ function ProspectRow({
 
   return (
     <div
-      className={`group flex items-center gap-3 rounded-xl border px-3 py-2.5 cursor-pointer transition-all ${
+      className={`group flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1 rounded-xl border px-3 py-2.5 cursor-pointer transition-all ${
         selected
           ? "border-primary/50 bg-primary/5 shadow-sm"
           : "border-border bg-card hover:border-primary/20 hover:shadow-sm"
@@ -533,7 +533,7 @@ function ProspectRow({
 
       {/* Identity — People's avatar + name + title · company hierarchy */}
       <ProspectAvatar image={person?.profile_image ?? null} name={fullName} size="sm" className="!size-7 !text-[10px] shrink-0" />
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-44">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="text-sm font-medium truncate">{fullName}</span>
           {displayLinkedin ? (
@@ -631,8 +631,8 @@ function ProspectRow({
         </Badge>
       </div>
 
-      {/* Actions */}
-      <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+      {/* Actions: under the person on a phone, beside them from 640 px. */}
+      <div className="flex w-full items-center justify-end gap-1 shrink-0 sm:w-auto" onClick={(e) => e.stopPropagation()}>
         {p.enrichmentStatus === "pending" && (
           <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300"
             title="Enrich"
@@ -682,7 +682,7 @@ function ProspectRow({
         )}
       </div>
 
-      <ChevronRight className="size-4 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0" />
+      <ChevronRight className="hidden sm:block size-4 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0" />
     </div>
   );
 }
@@ -4196,7 +4196,7 @@ function ARECampaignDetailPage() {
                     />
                   </div>
                 )}
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <p className="text-xs text-muted-foreground">
                     {rejectionStats?.total} prospect{(rejectionStats?.total ?? 0) !== 1 ? "s" : ""} rejected.
                     Use this log to refine your ICP or adjust scraper sources.
@@ -4332,10 +4332,10 @@ function ARECampaignDetailPage() {
                 </div>
                 <AreBulkActionBar campaignId={campaignId} selection={rejSel} actions={REJECTION_TAB_ACTIONS} />
                 {(rejectionStats?.items ?? []).map((item: any) => (
-                  <div key={item.id} className={`flex items-start gap-3 rounded-xl border px-3 py-2.5 bg-card ${rejSel.isSelected(item.id) ? "border-primary/50 bg-primary/5" : ""}`}>
+                  <div key={item.id} className={`flex flex-wrap sm:flex-nowrap items-start gap-x-3 gap-y-1 rounded-xl border px-3 py-2.5 bg-card ${rejSel.isSelected(item.id) ? "border-primary/50 bg-primary/5" : ""}`}>
                     <span className="mt-0.5 shrink-0"><Checkbox checked={rejSel.isSelected(item.id)} onCheckedChange={() => rejSel.toggle(item.id)} aria-label="Select" /></span>
                     <XCircle className="size-4 text-destructive/60 mt-0.5 shrink-0" />
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-44">
                       <div className="text-sm font-medium truncate">
                         {item.contactName || [item.firstName, item.lastName].filter(Boolean).join(" ") || "Unknown"}
                       </div>
@@ -4345,10 +4345,10 @@ function ARECampaignDetailPage() {
                         <div className="text-[10px] text-muted-foreground">{item.title}</div>
                       )}
                     </div>
-                    <div className="shrink-0 text-right space-y-0.5">
+                    <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 pl-14 sm:block sm:w-auto sm:shrink-0 sm:space-y-0.5 sm:pl-0 sm:text-right">
                       <div className="text-[10px] text-muted-foreground">{rejectionKindLabel(item.rejectionKind)}</div>
                       {item.rejectionReason ? (
-                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 border-destructive/20 text-destructive/80 max-w-[160px] truncate block">
+                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 border-destructive/20 text-destructive/80 max-w-full sm:max-w-[160px] truncate block">
                           {item.rejectionReason}
                         </Badge>
                       ) : (

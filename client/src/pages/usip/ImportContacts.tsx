@@ -1129,7 +1129,7 @@ function ImportHistoryCard() {
           {(history as any[]).map((h) => (
             <div key={h.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-2 text-xs cursor-pointer hover:bg-muted/40" {...pressable(() => setOpenId(h.id))}>
               <FileText className="size-3.5 shrink-0 self-center text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate font-medium">{h.filename}</span>
+              <span className="min-w-44 flex-1 truncate font-medium">{h.filename}</span>
               <span className="shrink-0 tabular-nums text-emerald-700 dark:text-emerald-400">{h.importedRows} imported</span>
               {h.skippedRows > 0 && <span className="shrink-0 tabular-nums text-amber-700 dark:text-amber-400">{h.skippedRows} skipped</span>}
               {h.errorRows > 0 && <span className="shrink-0 tabular-nums text-red-700 dark:text-red-400">{h.errorRows} errors</span>}

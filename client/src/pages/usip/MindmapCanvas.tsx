@@ -492,8 +492,8 @@ export default function MindmapCanvas() {
   return (
     <div className="flex flex-col h-full">
       {/* Top bar */}
-      <div className="flex items-center justify-between px-4 py-2 border-b bg-background shrink-0 gap-3">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex flex-wrap items-center justify-between px-4 py-2 border-b bg-background shrink-0 gap-x-3 gap-y-2">
+        <div className="flex flex-1 md:flex-none items-center gap-2 min-w-44">
           <Link href="/v2/companies/mindmaps">
             <Button aria-label="Back" variant="ghost" size="icon" className="size-8">
               <ArrowLeft className="size-4" />
@@ -504,8 +504,8 @@ export default function MindmapCanvas() {
           {dirty && <span className="text-xs text-muted-foreground">(unsaved)</span>}
         </div>
 
-        {/* Add node toolbar */}
-        <div className="flex items-center gap-1 flex-wrap">
+        {/* Add node toolbar: a line of its own on a phone, where it left the map's name no room. */}
+        <div className="order-last md:order-none w-full md:w-auto flex items-center gap-1 flex-wrap">
           {(["topic", "subtopic", "idea", "task", "note"] as NodeType[]).map((t) => (
             <Button
               key={t}

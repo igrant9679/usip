@@ -6,7 +6,7 @@
  * its text asks for a least width (with min-w-0 it shrinks instead of wrapping).
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { tourTarget } from "../client/src/components/usip/TourEngine";
 
 const read = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
@@ -199,6 +199,78 @@ describe("text keeps its width on a phone", () => {
   it("a queue's name keeps its width, and the table scrolls sideways", () => {
     expect(classesBefore(status, "{row.label}</div>", 1)).toContain("min-w-44");
     expect(classesBefore(status, '<th className="text-left px-3 py-2">Queue</th>', 1)).toContain("overflow-x-auto");
+  });
+
+  // A scan of every page at 375 px (2026-12-31) found names with no width at
+  // all: on a campaign the buttons took 199 of the row's 321 px.
+  describe("a name is never squeezed to nothing", () => {
+    const campaign = read("client/src/pages/usip/ARECampaignDetail.tsx");
+    const between = (src: string, from: string, to: string) => {
+      const a = src.indexOf(from); expect(a, from).toBeGreaterThan(-1);
+      const b = src.indexOf(to, a); expect(b, to).toBeGreaterThan(a);
+      return src.slice(a, b);
+    };
+    it("someone in a campaign, with the buttons under them", () => {
+      const row = between(campaign, "className={`group flex", "/* ─── Intelligence dossier");
+      expect(row.startsWith("className={`group flex flex-wrap sm:flex-nowrap items-center")).toBe(true);
+      expect(classesBefore(row, '<div className="flex min-w-0 items-center gap-1.5">\n          <span className="text-sm font-medium truncate">{fullName}</span>', 1)).toBe("flex-1 min-w-44");
+      expect(row).toContain('<div className="flex w-full items-center justify-end gap-1 shrink-0 sm:w-auto" onClick={(e) => e.stopPropagation()}>');
+      expect(row, "the arrow would take a line of its own").toContain('<ChevronRight className="hidden sm:block');
+    });
+    it("someone a campaign rejected, with the reason under them", () => {
+      const row = between(campaign, "className={`flex flex-wrap sm:flex-nowrap items-start gap-x-3 gap-y-1 rounded-xl border", "{rejectionKindLabel(item.rejectionKind)}</div>");
+      expect(row).toContain('<div className="flex-1 min-w-44">');
+      expect(row).toContain('<div className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 pl-14 sm:block sm:w-auto');
+      expect(classesBefore(campaign, "Use this log to refine", 1)).toContain("flex-wrap");
+    });
+    it("a list, with its count, date and menu under it", () => {
+      const row = between(read("client/src/pages/usip/Lists.tsx"), '"group/row flex', "Delete list</DropdownMenuItem>");
+      expect(row.startsWith('"group/row flex flex-wrap sm:flex-nowrap items-center')).toBe(true);
+      expect(classesBefore(row, "{l.name}</div>", 2)).toBe("min-w-44 flex-1");
+      const line = row.indexOf('<div className="flex w-full shrink-0 items-center gap-3 pl-[4.5rem] sm:w-auto sm:pl-0">');
+      expect(line).toBeGreaterThan(-1);
+      expect(row.indexOf("{(l.memberCount ?? 0).toLocaleString()}")).toBeGreaterThan(line);
+      expect(row).toContain('sm:w-20 sm:text-right');
+    });
+    it("a task on a record", () => {
+      const row = between(read("client/src/pages/usip/Tasks.tsx"), '<li className="p-3 flex', "{fmtDate(t.dueAt as any)}</div>");
+      expect(row.startsWith('<li className="p-3 flex flex-wrap sm:flex-nowrap items-center')).toBe(true);
+      expect(row).toContain('<div className="flex-1 min-w-44">');
+      expect(row).toContain('sm:w-24 sm:text-right">');
+    });
+    it("a mind map, with the add buttons on a line of their own", () => {
+      const bar = between(read("client/src/pages/usip/MindmapCanvas.tsx"), '<div className="flex flex-wrap items-center justify-between px-4 py-2 border-b', "{NODE_TYPE_LABELS[t]}");
+      expect(bar).toContain('<div className="flex flex-1 md:flex-none items-center gap-2 min-w-44">');
+      expect(bar).toContain('<div className="order-last md:order-none w-full md:w-auto flex items-center gap-1 flex-wrap">');
+    });
+    it("an imported file", () => {
+      expect(read("client/src/pages/usip/ImportContacts.tsx")).toContain('<span className="min-w-44 flex-1 truncate font-medium">{h.filename}</span>');
+    });
+    it("a campaign's sources scroll sideways instead of sharing 300 px", () => {
+      expect(read("client/src/components/usip/are/CampaignSourceHealth.tsx")).toMatch(/<div className="overflow-x-auto">\n\s*<table className="w-full min-w-\[640px\] text-left">/);
+    });
+  });
+
+  it("no button runs off the edge: a form's, and the recommendations' heading", () => {
+    expect(classesBefore(read("client/src/pages/usip/FormsV2.tsx"), "onClick={() => copyUrl(f.publicId)}", 1)).toContain("flex-wrap");
+    const results = read("client/src/pages/usip/AREPerformance.tsx");
+    const head = results.slice(results.indexOf('<CardTitle className="text-sm flex flex-wrap items-center gap-2">'), results.indexOf("Analyse now"));
+    expect(head).toContain('<div className="ml-auto flex flex-wrap items-center gap-2">');
+    expect(read("client/src/components/usip/MissingBasicsSection.tsx"), "a long company name made its card wider than the phone").toContain('<div className="min-w-0 rounded-xl border bg-card p-3" data-missing={title}>');
+  });
+
+  it("a search box keeps room for what is typed in it", () => {
+    const boxes: string[] = [];
+    for (const dir of ["client/src/pages/usip", "client/src/components/usip"]) {
+      for (const f of readdirSync(dir).filter((n) => n.endsWith(".tsx"))) {
+        for (const m of read(`${dir}/${f}`).matchAll(/className="([^"]*\bborder\b[^"]*\bflex-1\b[^"]*)">\n\s*<Search\b/g)) boxes.push(`${f}: ${m[1]}`);
+      }
+    }
+    expect(boxes.length, boxes.join("\n")).toBeGreaterThanOrEqual(4);
+    // 36 is People's, which shares its line with the view, the filters and the menu.
+    expect(boxes.filter((b) => !/(?:^|\s)min-w-(?:36|44|48)(?:\s|$)/.test(b))).toEqual([]);
+    const people = read("client/src/pages/usip/People.tsx");
+    expect(people).toMatch(/@container\/tb[^"]*\bflex-wrap sm:flex-nowrap\b/);
   });
 
   it("the banner's heading stays on one line, with the list below it", () => {

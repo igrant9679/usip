@@ -302,12 +302,12 @@ export default function AREPerformance() {
                   tables below are the evidence behind it. */}
             <Card style={{ borderColor: recRows.length > 0 ? `${accent}55` : undefined }}>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm flex items-center gap-2">
+                <CardTitle className="text-sm flex flex-wrap items-center gap-2">
                   <Lightbulb className="size-4" style={{ color: accent }} /> Recommendations
                   {recRows.length > 0 && (
                     <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">{recRows.length}</Badge>
                   )}
-                  <div className="ml-auto flex items-center gap-2">
+                  <div className="ml-auto flex flex-wrap items-center gap-2">
                     {/* Off / Approve / Auto — the same autonomy convention the
                         other autopilots use. Auto only applies proposals that
                         clear the confidence gate, within a daily change budget,

@@ -15,7 +15,7 @@ type Group = { count: number; items: Array<{ id: number; name: string }> };
 
 function Block({ title, hint, group, href, onAssign }: { title: string; hint: string; group: Group; href: (id: number) => string; onAssign?: () => void }) {
   return (
-    <div className="rounded-xl border bg-card p-3" data-missing={title}>
+    <div className="min-w-0 rounded-xl border bg-card p-3" data-missing={title}>
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-sm font-medium text-foreground">{title}</p>
         <span className={group.count ? "text-sm font-semibold text-amber-700 dark:text-amber-400" : "text-sm text-emerald-700 dark:text-emerald-400"}>{group.count}</span>

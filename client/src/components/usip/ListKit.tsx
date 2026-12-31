@@ -295,7 +295,7 @@ export function ListToolbar({ phone, filtersHidden, onFilters, activeCount, sear
         <Filter className="size-4" /> {phone ? "Filters" : `${filtersHidden ? "Show" : "Hide"} filters`}{activeCount ? ` (${activeCount})` : ""}
       </Button>
       {onSearch && (
-        <div className="flex items-center gap-2 px-2.5 h-7 rounded-md border bg-background text-sm min-w-0 flex-1 max-w-xs">
+        <div className="flex items-center gap-2 px-2.5 h-7 rounded-md border bg-background text-sm min-w-44 flex-1 max-w-xs">
           <Search className="size-4 text-muted-foreground shrink-0" />
           <input aria-label={searchLabel} value={search ?? ""} onChange={(e) => onSearch(e.target.value)} className="bg-transparent outline-none flex-1 min-w-0 text-[13px]" placeholder={searchLabel} />
           {search && <button type="button" aria-label="Clear search" onClick={() => onSearch("")}><X className="size-3.5 text-muted-foreground" /></button>}

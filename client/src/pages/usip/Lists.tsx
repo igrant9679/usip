@@ -120,7 +120,7 @@ export function SelectionBar({ selected, shown, deleting, onSelectAll, onClear, 
 function ListRow({ l, accent, selected, onSelect, onOpen, onRename, onDelete }: { l: RecordList; accent: string; selected: boolean; onSelect: () => void; onOpen: () => void; onRename: () => void; onDelete: () => void }) {
   const Icon = l.entityType === "companies" ? Building2 : ListChecks;
   return (
-    <div className={cn("group/row flex items-center gap-3 px-3 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40 cursor-pointer", selected && "bg-muted/40")} {...pressable(onOpen)}>
+    <div className={cn("group/row flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1 px-3 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40 cursor-pointer", selected && "bg-muted/40")} {...pressable(onOpen)}>
       {/* Pick lists to delete together (owner ask 2026-11-13). */}
       <div className="shrink-0 flex" onClick={(e) => e.stopPropagation()}>
         <Checkbox aria-label={`Select ${l.name}`} checked={selected} onCheckedChange={onSelect} />
@@ -128,13 +128,15 @@ function ListRow({ l, accent, selected, onSelect, onOpen, onRename, onDelete }: 
       <span className="shrink-0 size-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${accent}1f`, color: accent }}>
         <Icon className="size-4" />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-44 flex-1">
         <div className="text-[13px] font-medium truncate">{l.name}</div>
         {l.description ? <div className="text-[11px] text-muted-foreground truncate">{l.description}</div> : null}
       </div>
-      <div className="shrink-0 text-xs text-muted-foreground tabular-nums w-20 text-right">{(l.memberCount ?? 0).toLocaleString()} {(l.memberCount ?? 0) === 1 ? "record" : "records"}</div>
-      <div className="shrink-0 text-xs text-muted-foreground w-24 text-right">{fmtWhen(l.updatedAt ?? l.createdAt)}</div>
-      <div onClick={(e) => e.stopPropagation()}>
+      {/* On a phone these go under the name; beside it they left the name 1 px. */}
+      <div className="flex w-full shrink-0 items-center gap-3 pl-[4.5rem] sm:w-auto sm:pl-0">
+      <div className="shrink-0 text-xs text-muted-foreground tabular-nums sm:w-20 sm:text-right">{(l.memberCount ?? 0).toLocaleString()} {(l.memberCount ?? 0) === 1 ? "record" : "records"}</div>
+      <div className="shrink-0 text-xs text-muted-foreground sm:w-24 sm:text-right">{fmtWhen(l.updatedAt ?? l.createdAt)}</div>
+      <div className="ml-auto sm:ml-0" onClick={(e) => e.stopPropagation()}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             {/* Always shown (owner ask 2026-11-13): hidden until hovered, the
@@ -148,6 +150,7 @@ function ListRow({ l, accent, selected, onSelect, onOpen, onRename, onDelete }: 
             <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive"><Trash2 className="size-4 mr-2" /> Delete list</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+      </div>
       </div>
     </div>
   );
@@ -295,7 +298,7 @@ export default function Lists() {
           {/* "Show filters" and "View settings" sat here with no onClick and
               no panel behind either — removed rather than left as decoration.
               Search and Sort below both work. */}
-          <div className="flex items-center gap-2 px-2.5 h-7 rounded-md border bg-background text-sm min-w-0 flex-1 max-w-xs">
+          <div className="flex items-center gap-2 px-2.5 h-7 rounded-md border bg-background text-sm min-w-44 flex-1 max-w-xs">
             <Search className="size-4 text-muted-foreground shrink-0" />
             <input aria-label="Search lists" value={search} onChange={(e) => setSearch(e.target.value)} className="bg-transparent outline-none flex-1 min-w-0 text-[13px]" placeholder="Search lists" />
             {search && <button type="button" aria-label="Clear search" onClick={() => setSearch("")}><X className="size-3.5 text-muted-foreground" /></button>}
