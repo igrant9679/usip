@@ -1415,7 +1415,7 @@ The page reads the numbers once when it opens. Press **Refresh** to read them ag
 
 **Automatic tasks today.** Each source of automatic tasks files at most its daily cap, which is set on the Tasks page. The table shows how many each source filed, its cap, and how many were held back for tomorrow.
 
-**Errors people met this week.** What went wrong for people in this workspace in the last 7 days, the same errors grouped: how often, how many people met it, when it last happened and where. **Failed on the server** means Velocity could not do what was asked; the others happened in somebody's browser. The same failure for the same person counts once in five minutes on the server. Super admins can open the details to pass on to support.
+**Errors people met this week.** What went wrong for people in this workspace in the last 7 days, the same errors grouped: how often, how many people met it, when it last happened and where. **Failed on the server** means Velocity could not do what was asked. **Failed for a visitor** means the same for somebody on your booking page, a form, a landing page, your website chat, an invitation, an agreement or a proposal; the workspace's owner is also told in the bell, at most once a day for each place. The others happened in somebody's browser. The same failure for the same person counts once in five minutes on the server. Super admins can open the details to pass on to support.
 
 **Slow database queries.** How many queries ran slower than the threshold since the server started, and how long the slowest took. A super admin also sees the ten slowest, worst first, with how often each one was slow.
 

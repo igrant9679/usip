@@ -26,6 +26,7 @@
  * an unanswered invite as a booking. Autonomous never sends proposals that
  * were already waiting in the queue: those still need Approve & send.
  */
+import { visiting } from "../_core/requestContext";
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { inSendWindow } from "./sendWindow";
 import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
@@ -1049,6 +1050,7 @@ async function meetingByToken(token: string) {
   const db = await getDb();
   if (!db || !token || token.length > 64) return null;
   const [m] = await db.select().from(meetings).where(eq(meetings.proposalToken, token)).limit(1);
+  if (m) visiting(m.workspaceId);
   return m ?? null;
 }
 

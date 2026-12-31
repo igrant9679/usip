@@ -6,6 +6,8 @@
  *   3. auto-enroll the lead into a sequence,
  * feeding the top of the autonomous pipeline with zero manual steps.
  */
+import { visiting } from "../_core/requestContext";
+import { keepVisitorFailure } from "../failedCalls";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -23,7 +25,7 @@ import { assertRowInWorkspace, sequenceInWorkspace } from "../services/foreignId
 import { cleanSubmission, submissionData } from "../services/publicSubmission";
 import { isAllowedRedirect, REDIRECT_URL_ERROR, safeRedirectUrl } from "@shared/safeRedirect";
 import { clientIpOf } from "../_core/clientIp";
-import { assertHumanSubmission, formScope, issueSubmitToken, turnstileSiteKey } from "../services/publicCaptureGuard";
+import { NOT_RECORDED, assertHumanSubmission, formScope, issueSubmitToken, turnstileSiteKey } from "../services/publicCaptureGuard";
 import { firstViewToday } from "./landingPages";
 
 const FIELD = z.object({ key: z.string(), label: z.string(), required: z.boolean().optional() });
@@ -47,6 +49,7 @@ export const formsRouter = router({
     const [row] = await db.select().from(forms).where(eq(forms.publicId, input.publicId));
     if (!row || row.status !== "active") return null;
     if (!(await isWorkspaceLive(row.workspaceId))) return null;
+    visiting(row.workspaceId);
     return {
       id: row.id, publicId: row.publicId, title: row.title, description: row.description, fields: row.fields, redirectUrl: safeRedirectUrl(row.redirectUrl),
       // F47: when the page was served (signed), and the Turnstile site key
@@ -192,6 +195,7 @@ export const formsRouter = router({
       const [form] = await db.select().from(forms).where(eq(forms.publicId, input.publicId));
       if (!form || form.status !== "active") throw new TRPCError({ code: "NOT_FOUND", message: "Form not available" });
       if (!(await isWorkspaceLive(form.workspaceId))) throw new TRPCError({ code: "NOT_FOUND", message: "Form not available" });
+      visiting(form.workspaceId);
 
       // Only the form's own fields, as text, required ones filled (G41).
       const cleaned = cleanSubmission(form.fields, input.data ?? {});
@@ -246,7 +250,10 @@ export const formsRouter = router({
             ownerUserId,
           } as never);
           leadId = Number((r as any)[0]?.insertId ?? 0) || null;
-        } catch (e) { console.error("[FormSubmit] lead insert failed:", e); }
+        } catch (e) {
+          console.error("[FormSubmit] lead insert failed:", e);
+          void keepVisitorFailure(form.workspaceId, "forms.submit", e);
+        }
         // Scored on creation (audit P12), without a model call; never throws.
         if (leadId) await (await import("./leadScoring")).rescoreLead(form.workspaceId, leadId);
 
@@ -314,14 +321,22 @@ export const formsRouter = router({
         }
       }
 
+      let kept = false;
       try {
         await db.insert(formSubmissions).values({
           workspaceId: form.workspaceId, formId: form.id, data, name, email, company, leadId, routedToUserId,
         } as never);
+        kept = true;
         // Atomic — the sibling of the landing-page counter, and the same lost
         // update: two concurrent submitters both read N and both write N+1.
         await db.update(forms).set({ submitCount: sql`${forms.submitCount} + 1` } as never).where(eq(forms.id, form.id));
-      } catch (e) { console.error("[FormSubmit] submission insert failed:", e); }
+      } catch (e) {
+        console.error("[FormSubmit] submission insert failed:", e);
+        if (!kept) void keepVisitorFailure(form.workspaceId, "forms.submit", e);
+      }
+      // Neither the lead nor the submission was saved: "thank you" would be the
+      // last anybody heard of it (2026-12-31).
+      if (!kept && !leadId) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: NOT_RECORDED });
 
       // Sanitised on the way out too: a row saved before the write check
       // existed must not be followed (shared/safeRedirect.ts).

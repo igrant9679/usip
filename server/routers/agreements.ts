@@ -4,6 +4,7 @@
  * services/agreements.ts runs the reminders. Nothing here emails anyone:
  * Mark as sent makes the link, and the owner sends it how they choose.
  */
+import { visiting } from "../_core/requestContext";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray } from "drizzle-orm";
@@ -164,6 +165,7 @@ export const agreementSignRouter = router({
     const db = await dbOrThrow();
     const [a] = await db.select().from(agreements).where(eq(agreements.shareToken, input.token)).limit(1);
     if (!a || !["sent", "signed"].includes(a.status)) throw new TRPCError({ code: "NOT_FOUND", message: UNAVAILABLE });
+    visiting(a.workspaceId);
     const [ws] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, a.workspaceId)).limit(1);
     return {
       title: a.title, kind: a.kind, body: a.body, documentUrl: a.documentUrl, from: ws?.name ?? "", status: a.status,
@@ -178,6 +180,7 @@ export const agreementSignRouter = router({
       const db = await dbOrThrow();
       const [a] = await db.select().from(agreements).where(eq(agreements.shareToken, input.token)).limit(1);
       if (!a) throw new TRPCError({ code: "NOT_FOUND", message: UNAVAILABLE });
+      visiting(a.workspaceId);
       if (a.status === "signed") return { ok: true, alreadySigned: true };
       const ip = (ctx.req ? clientIpOf(ctx.req as never) : null)?.slice(0, 64) || null;
       // The update names the status it signs from, so of two clicks one lands.

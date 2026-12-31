@@ -206,6 +206,13 @@ const SURFACES: Array<{
     gate: /const userId = await workspaceNotifyUserId\(account\.workspaceId\);\s*if \(!userId\) return;/,
   },
   {
+    what: "a visitor's failure on a public page is told to an active member",
+    file: "server/failedCalls.ts",
+    start: "export async function keepVisitorFailure(",
+    end: "db.insert(notifications)",
+    gate: /const userId = await workspaceNotifyUserId\(workspaceId\);\s*if \(!db \|\| !userId\) return;/,
+  },
+  {
     what: "a client accepting a proposal from a share link raises a task somebody owns",
     file: "server/routers/proposals.ts",
     start: `if (proposal.status === "accepted") return { ok: true, alreadyAccepted: true };`,
@@ -588,7 +595,7 @@ describe("every session-less path that names a member gates on active membership
     // a caller leaves with the agent; 55 with the emails about an ended membership.
     // 2026-12-31: 58, with the Task and Deal Autopilots' tasks and a sequence's
     // task step, which had no owner at all.
-    expect(SURFACES.length).toBe(58);
+    expect(SURFACES.length).toBe(59);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

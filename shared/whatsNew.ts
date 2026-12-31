@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "visitor-failures-told", at: "2026-12-31T12:00:00Z",
+    title: "You hear about it when a visitor couldn't get through",
+    body: "If a booking, a form, a landing page, the website chat, an invitation, an agreement or a proposal fails for a visitor on Velocity's side, the workspace's owner now gets a notice, at most once a day for each. And a form that could not be saved asks the visitor to send it again instead of thanking them.",
+    href: "/engine-status",
+  },
+  {
     id: "server-failures-listed", at: "2026-12-31T11:45:00Z",
     title: "Engine status shows what failed on Velocity's side too",
     body: "For admins: when somebody was told that something went wrong, nothing here said what. Engine status now lists those failures of the last 7 days beside the errors from people's browsers, with how often each happened, how many people met it and what they were doing.",

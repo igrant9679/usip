@@ -17,6 +17,8 @@
  *              produces a task + notification for a human instead of a booking.
  *   auto     — the agent shows real availability and books it itself.
  */
+import { visiting } from "../_core/requestContext";
+import { keepVisitorFailure } from "../failedCalls";
 import { z } from "zod";
 import { randomUUID } from "crypto";
 import { TRPCError } from "@trpc/server";
@@ -466,6 +468,7 @@ export const chatAgentsRouter = router({
     if (!a || a.status !== "published" || a.mode === "off" || !(await isWorkspaceLive(a.workspaceId))) {
       throw new TRPCError({ code: "NOT_FOUND", message: "This chat is not available." });
     }
+    visiting(a.workspaceId);
     return {
       displayName: a.displayName,
       greeting: a.greeting,
@@ -491,6 +494,7 @@ export const chatAgentsRouter = router({
       const [agent] = await db.select({ id: chatAgents.id, status: chatAgents.status, mode: chatAgents.mode, workspaceId: chatAgents.workspaceId })
         .from(chatAgents).where(eq(chatAgents.slug, input.slug));
       if (!agent || agent.status !== "published" || agent.mode === "off" || !(await isWorkspaceLive(agent.workspaceId))) return null;
+      visiting(agent.workspaceId);
       const [s] = await db.select({ agentId: chatSessions.agentId, messages: chatSessions.messages, status: chatSessions.status, updatedAt: chatSessions.updatedAt })
         .from(chatSessions).where(eq(chatSessions.token, input.token));
       if (!s || s.agentId !== agent.id) return null;
@@ -526,6 +530,7 @@ export const chatAgentsRouter = router({
       if (!agent || agent.status !== "published" || agent.mode === "off" || !(await isWorkspaceLive(agent.workspaceId))) {
         throw new TRPCError({ code: "NOT_FOUND", message: "This chat is not available." });
       }
+      visiting(agent.workspaceId);
 
       // Resolve or mint the session. A token for a DIFFERENT agent is treated
       // as absent rather than honoured — tokens are not portable between widgets.
@@ -801,6 +806,7 @@ export const chatAgentsRouter = router({
       if (!agent || agent.status !== "published" || agent.mode !== "auto") {
         throw new TRPCError({ code: "FORBIDDEN", message: "Booking is not available on this chat." });
       }
+      visiting(agent.workspaceId);
       /**
        * Only a chat that has earned the slots may book them (audit 2026-10-20,
        * G17). `send` offers times on one of decideOffer's two routes, a score
@@ -922,6 +928,7 @@ async function createLeadForSession(
     leadId = Number((r as any)[0]?.insertId ?? 0) || null;
   } catch (e) {
     console.error("[chatAgents] lead insert failed:", (e as Error).message);
+    void keepVisitorFailure(agent.workspaceId, "chatAgents.send", e);
     return null;
   }
   // Scored on creation (audit P12), without a model call; never throws.

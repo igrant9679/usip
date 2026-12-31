@@ -17,7 +17,7 @@ import { trpc } from "@/lib/trpc";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import {
-  CheckCheck, Inbox as InboxIcon, Mail, Bell, AlertTriangle,
+  Activity, CheckCheck, Inbox as InboxIcon, Mail, Bell, AlertTriangle,
   CheckCircle2, XCircle, CalendarClock, Zap, AtSign, ClipboardList, MailOpen, Bot, Sparkles, Phone
 } from "lucide-react";
 
@@ -187,6 +187,11 @@ export function NotificationsPanel() {
                       {isAreEvent && areDeepLink && (
                         <Link href={areDeepLink} className="text-[11px] text-violet-600 hover:underline flex items-center gap-1">
                           <Sparkles className="size-3" /> {n.relatedType === "prospect_queue" ? "View prospect" : "View Campaign"}
+                        </Link>
+                      )}
+                      {n.relatedType === "engine_status" && (
+                        <Link href="/engine-status" className="text-[11px] text-primary hover:underline flex items-center gap-1">
+                          <Activity className="size-3" /> See what failed
                         </Link>
                       )}
                       {isVoiceCall && (

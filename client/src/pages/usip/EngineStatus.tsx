@@ -8,6 +8,7 @@
  * database queries ran slow. Read from what the engines already record
  * (server/services/engineStatus.ts). Refresh reads it again; it does not poll.
  */
+import { VISITOR_PLACES, visitorPlaceOf } from "@shared/visitorPlaces";
 import { Activity, AlertTriangle, RefreshCw } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -28,8 +29,15 @@ export function ago(at: When, now: number = Date.now()): string {
   return `${Math.round(ms / 86_400_000)} d ago`;
 }
 
-/** What broke, said for a person: the first three come from a browser, "server" from our own side. */
-export const ERROR_KIND: Record<string, string> = { error: "Error on a page", rejection: "Action that failed", boundary: "Page that didn't open", server: "Failed on the server" };
+/** What broke, said for a person: the first three come from a browser, the last two from our own side. */
+export const ERROR_KIND: Record<string, string> = { error: "Error on a page", rejection: "Action that failed", boundary: "Page that didn't open", server: "Failed on the server", visitor: "Failed for a visitor" };
+
+/** Where it happened: pages for a browser's error, the calls for the server's, the public page for a visitor's. */
+export function whereIt(g: { kind: string; paths: string[] }): string {
+  if (!g.paths.length) return "";
+  if (g.kind === "visitor") return ` · on ${Array.from(new Set(g.paths.map((p) => VISITOR_PLACES[visitorPlaceOf(p)]))).join(", ")}`;
+  return ` · ${g.kind === "server" ? "in" : "on"} ${g.paths.join(", ")}`;
+}
 
 /** "3 times, 1 in the last day · 2 people", without what goes without saying. */
 export function howOften(g: { count: number; today: number; people: number }): string {
@@ -194,7 +202,7 @@ export default function EngineStatus() {
                         <div className="min-w-0 flex-1">
                           <div className="font-medium break-words">{g.message}</div>
                           <div className="text-xs text-muted-foreground mt-0.5">
-                            {ERROR_KIND[g.kind] ?? g.kind}, {howOften(g)} · last {ago(g.lastAt)}{g.paths.length ? ` · ${g.kind === "server" ? "in" : "on"} ${g.paths.join(", ")}` : ""}
+                            {ERROR_KIND[g.kind] ?? g.kind}, {howOften(g)} · last {ago(g.lastAt)}{whereIt(g)}
                           </div>
                           {g.stack && (
                             <details className="mt-1 text-xs">
