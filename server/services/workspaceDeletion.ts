@@ -22,7 +22,7 @@
  */
 import { and, asc, count, eq, inArray, isNotNull, isNull, lt, ne, or, type SQL } from "drizzle-orm";
 import type { MySqlTable } from "drizzle-orm/mysql-core";
-import { accountBriefs, accounts, attachments, contacts, linkedinDailyUsage, membershipLinks, opportunities, prospects, quotes, unipileAccounts, users, workspaceDeletions, workspaceMembers, workspaceSettingShares, workspaceSharedAllowance, workspaces } from "../../drizzle/schema";
+import { accountBriefs, accounts, attachments, contacts, linkedinDailyUsage, membershipLinks, opportunities, prospects, quotes, unipileAccounts, users, workspaceDeletions, workspaceMembers, workspaceMailboxPastShares, workspaceSettingShares, workspaceSharedAllowance, workspaces } from "../../drizzle/schema";
 import { DELETE_WARNING_DAYS, dueForDeletion, membershipDay, readOnlyWindow } from "@shared/membership";
 import { escapeHtml } from "@shared/escapeHtml";
 import { getDb } from "../db";
@@ -106,9 +106,9 @@ export async function deletionPreview(workspaceId: number, now: Date = new Date(
     blocked = e.message;
   }
   const db = (await getDb())!;
-  // Workspaces that use a key or a mailbox of this one's lose it with the deletion, so they are named. Settings they follow stay with them.
+  // Workspaces that use a key or a mailbox of this one's lose it with the deletion, so they are named. Settings they follow stay with them, and a share that ended is gone already.
   const lent: Array<{ id: number }> = [];
-  for (const t of TWO_SIDED) if (t !== workspaceSettingShares) lent.push(...await db.select({ id: t.targetWorkspaceId }).from(t).where(eq(t.ownerWorkspaceId, workspaceId)));
+  for (const t of TWO_SIDED) if (t !== workspaceSettingShares && t !== workspaceMailboxPastShares) lent.push(...await db.select({ id: t.targetWorkspaceId }).from(t).where(eq(t.ownerWorkspaceId, workspaceId)));
   const borrowers = lent.length
     ? await db.select({ name: workspaces.name }).from(workspaces).where(inArray(workspaces.id, [...new Set(lent.map((l) => l.id))])).orderBy(asc(workspaces.id))
     : [];

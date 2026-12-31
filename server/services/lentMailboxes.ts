@@ -20,16 +20,17 @@
  *     findSuppression), for the same reason.
  *   Each workspace's own pause decides for its own email.
  *
- * Only a mailbox Velocity sends from and does not read (`whyNotLendable`): an
- * inbox is read for one workspace, so answers to the borrower's email would
- * land with the lender.
+ * A mailbox whose inbox Velocity reads is read once, with the lender's sign-in,
+ * and each answer is filed with the workspace that sent what it answers
+ * (services/sharedInbox). Somebody's own connected mailbox is never lent
+ * (`whyNotLendable`).
  *
  * A borrowed mailbox cannot be lent on.
  */
 import { and, eq, inArray } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
-import { senderPoolMembers, sendingAccounts, workspaceMailboxShares, workspaceSettings, workspaces, type SendingAccount, type WorkspaceMailboxShare } from "../../drizzle/schema";
+import { senderPoolMembers, sendingAccounts, workspaceMailboxPastShares, workspaceMailboxShares, workspaceSettings, workspaces, type SendingAccount, type WorkspaceMailboxShare } from "../../drizzle/schema";
 import { encryptSecret, tryDecryptSecret } from "../_core/crypto";
 import { getDb } from "../db";
 
@@ -45,7 +46,7 @@ let kept: { at: number; rows: WorkspaceMailboxShare[] } | null = null;
 export function forgetMailboxShares(): void { kept = null; }
 
 /** The table arrives a few seconds after a release starts serving; until then nothing is shared. */
-const isMissingTable = (e: unknown): boolean => {
+export const isMissingTable = (e: unknown): boolean => {
   const x = e as { code?: unknown; errno?: unknown; cause?: unknown } | null;
   return !!x && (x.code === "ER_NO_SUCH_TABLE" || x.errno === 1146 || (!!x.cause && isMissingTable(x.cause)));
 };
@@ -162,10 +163,8 @@ export async function asLent<T extends Pick<SendingAccount, "id" | "workspaceId"
 /* ─── lending ────────────────────────────────────────────────────────────── */
 
 /** Why a mailbox can't be lent, in words for its row; null when it can. */
-export function whyNotLendable(a: Pick<SendingAccount, "provider" | "unipileAccountId" | "imapHost">): string | null {
-  if (a.unipileAccountId || a.provider === "outlook_oauth" || a.provider === "google_oauth") return "Somebody's own mailbox: only they send from it.";
-  if (a.imapHost) return "Velocity reads this mailbox's inbox, so answers to the other workspace's email would arrive here.";
-  return null;
+export function whyNotLendable(a: Pick<SendingAccount, "provider" | "unipileAccountId">): string | null {
+  return a.unipileAccountId || a.provider === "outlook_oauth" || a.provider === "google_oauth" ? "Somebody's own mailbox: only they send from it." : null;
 }
 
 /** What the borrower's row always takes from the lender's. */
@@ -268,7 +267,8 @@ export async function lendMailbox(input: { ownerWorkspaceId: number; accountId: 
   } as never);
   const targetAccountId = Number((res as { insertId?: number })?.insertId ?? 0);
   try {
-    const gaveReplyDomain = own.provider === "sendgrid" && velocityReplies ? await giveReplyDomain(db, ownerWorkspaceId, targetWorkspaceId) : false;
+    // Also when it names an address: once the borrower empties that, answers come to its own Inbox.
+    const gaveReplyDomain = own.provider === "sendgrid" ? await giveReplyDomain(db, ownerWorkspaceId, targetWorkspaceId) : false;
     await db.insert(workspaceMailboxShares).values({ ownerWorkspaceId, ownerAccountId: own.id, targetWorkspaceId, targetAccountId, gaveReplyDomain, createdByUserId: input.userId });
   } catch (e) {
     // Two clicks at once: the first one's share stands, and this row goes again.
@@ -280,6 +280,15 @@ export async function lendMailbox(input: { ownerWorkspaceId: number; accountId: 
   return { accountId: targetAccountId, already: false, fromEmail: own.fromEmail };
 }
 
+/** Answers to what the borrower sent still come into this inbox, and are still its own (services/sharedInbox). */
+async function rememberPastShare(db: Db, share: WorkspaceMailboxShare): Promise<void> {
+  const [own] = await db.select({ imapHost: sendingAccounts.imapHost }).from(sendingAccounts)
+    .where(and(eq(sendingAccounts.id, share.ownerAccountId), eq(sendingAccounts.workspaceId, share.ownerWorkspaceId))).limit(1);
+  if (!own?.imapHost) return;
+  const { ownerWorkspaceId, ownerAccountId, targetWorkspaceId, targetAccountId } = share;
+  await db.insert(workspaceMailboxPastShares).values({ ownerWorkspaceId, ownerAccountId, targetWorkspaceId, targetAccountId });
+}
+
 /** End one share: the borrower's row goes, out of its pools too. What it sent stays in its Emails. */
 export async function endMailboxShare(share: WorkspaceMailboxShare): Promise<void> {
   const db = await getDb();
@@ -287,6 +296,8 @@ export async function endMailboxShare(share: WorkspaceMailboxShare): Promise<voi
   // The row first: without its share it would look like a mailbox of the borrower's own.
   await db.delete(senderPoolMembers).where(and(eq(senderPoolMembers.accountId, share.targetAccountId), eq(senderPoolMembers.workspaceId, share.targetWorkspaceId)));
   await db.delete(sendingAccounts).where(and(eq(sendingAccounts.id, share.targetAccountId), eq(sendingAccounts.workspaceId, share.targetWorkspaceId)));
+  // Before the share goes: between the two, an answer to the borrower's email would be read as the lender's.
+  await rememberPastShare(db, share);
   await db.delete(workspaceMailboxShares).where(and(eq(workspaceMailboxShares.id, share.id), eq(workspaceMailboxShares.targetWorkspaceId, share.targetWorkspaceId)));
   forgetMailboxShares();
   if (!share.gaveReplyDomain) return;

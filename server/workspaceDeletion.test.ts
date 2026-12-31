@@ -223,6 +223,16 @@ describe("1. who, what and when", () => {
     const p = await caller(OWNER, LSI).spend.deletionPreview({ workspaceId: ws });
     expect(p).toEqual({ blocked: null, emails: ["user5@example.com"], usingItsKeys: [workspace(LSI).name], holds: { people: 2, companies: 0, deals: 0, files: 1, connections: 1 } });
   });
+
+  it("names nobody who loses nothing: a mailbox share that ended, settings that stay with whoever follows them", async () => {
+    const ws = await due();
+    const between = { ownerWorkspaceId: ws, targetWorkspaceId: LSI };
+    rows("workspace_mailbox_past_shares").push({ id: 1, ...between, ownerAccountId: 1, targetAccountId: 2 });
+    rows("workspace_setting_shares").push({ id: 1, ...between, settingGroup: "brand", before: null });
+    expect((await deletionPreview(ws)).usingItsKeys).toEqual([]);
+    rows("workspace_mailbox_shares").push({ id: 1, ...between, ownerAccountId: 1, targetAccountId: 2 });
+    expect((await deletionPreview(ws)).usingItsKeys).toEqual([workspace(LSI).name]);
+  });
 });
 
 it("2. nothing deletes by itself: the hourly sweep only writes", async () => {

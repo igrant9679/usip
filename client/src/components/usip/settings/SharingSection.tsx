@@ -6,8 +6,8 @@
  * trpc.workspaceSharing. Settings: SharedSettings. Keys: KeySharingCard, which
  * also stands on Integrations and Data sources.
  *
- * One workspace is chosen at the top and the card is about that one, so the
- * page reads the same on a phone and with ten workspaces.
+ * All three are laid out alike: a row for what there is, a column for each
+ * workspace, a tick where they meet (ShareGrid).
  */
 import { Loader2, Mail } from "lucide-react";
 import { toast } from "sonner";
@@ -15,14 +15,11 @@ import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { confirmAction } from "@/components/usip/Common";
-import { urlParam, useUrlState } from "@/lib/urlState";
+import { confirmAction, type ConfirmOptions } from "@/components/usip/Common";
 import { KeySharingCard } from "./KeySharingCard";
 import { removeMailboxQuestion } from "./SharedMailbox";
 import { FollowedSettingsCard, SettingsSharingCard } from "./SharedSettings";
+import { ShareGrid } from "./ShareGrid";
 
 type Overview = RouterOutputs["workspaceSharing"]["mailboxes"];
 type Lendable = Overview["own"][number];
@@ -34,11 +31,13 @@ const count = (n: number) => `${n} mailbox${n === 1 ? "" : "es"}`;
 export function shareMailboxesQuestion(here: string, pausedHere: boolean, target: Target, boxes: Lendable[]) {
   const one = boxes.length === 1 ? boxes[0]! : null;
   const it = one ? "it" : "them";
+  const inbox = boxes.some((b) => b.answers.to === "address" && b.answers.orInbox) ? ` If it leaves the Reply-to blank, they come to its own Inbox in Velocity.` : "";
   const answers = one
-    ? one.answers.to === "address" ? `Answers go to ${one.answers.address}, as now, until ${target.name} sets its own Reply-to.`
+    ? one.answers.to === "address" ? `Answers go to ${one.answers.address}, as now, until ${target.name} sets its own Reply-to.${inbox}`
       : one.answers.to === "inbox" ? `Answers come to ${target.name}'s own Inbox in Velocity.`
         : `Answers go to ${one.fromEmail}, until ${target.name} sets its own Reply-to.`
-    : `Answers go where each mailbox sends them now, until ${target.name} sets its own Reply-to.`;
+    : boxes.every((b) => b.answers.to === "inbox") ? `Answers come to ${target.name}'s own Inbox in Velocity.`
+      : `Answers go where each mailbox sends them now, until ${target.name} sets its own Reply-to.${inbox}`;
   return {
     title: one ? `Share ${one.fromEmail} with ${target.name}?` : `Share ${count(boxes.length)} with ${target.name}?`,
     description: (
@@ -55,18 +54,23 @@ export function shareMailboxesQuestion(here: string, pausedHere: boolean, target
   };
 }
 
+/** What is asked before a workspace loses mailboxes it was lent. */
+export function stopMailboxesQuestion(target: Target, boxes: Lendable[]): ConfirmOptions {
+  const one = boxes.length === 1 ? boxes[0]! : null;
+  return {
+    title: `Stop sharing ${one ? one.fromEmail : count(boxes.length)} with ${target.name}?`,
+    description: `Campaigns and sequences in ${target.name} stop sending from ${one ? "it" : "them"} at once.${boxes.some((b) => b.answers.to === "inbox") ? " Answers to what it already sent still come to its Inbox." : ""}`,
+    consequence: { kind: "access", who: target.name },
+    confirmLabel: "Stop sharing",
+  };
+}
+
 export function SharingSection() {
   const { isAdmin } = useWorkspaceRole();
   const { current } = useWorkspace();
   const here = current?.name ?? "This workspace";
   const overview = trpc.workspaceSharing.mailboxes.useQuery(undefined, { enabled: isAdmin });
-  const [withId, setWithId] = useUrlState("with", urlParam.id());
-
   const others = overview.data?.workspaces ?? [];
-  // The one asked for, else one that already gets something, else the first.
-  const target = others.find((w) => w.id === withId)
-    ?? others.find((w) => overview.data?.own.some((m) => m.sharedWith.some((s) => s.workspaceId === w.id)))
-    ?? others[0];
 
   if (!isAdmin) {
     return <p className="p-4 text-sm text-muted-foreground md:p-6">Only an admin can share what this workspace has with another one.</p>;
@@ -85,19 +89,14 @@ export function SharingSection() {
         <p role="alert" className="text-xs text-destructive">Could not load what is shared: {overview.error?.message ?? "no answer"}</p>
       ) : (
         <>
-          {target ? (
-            <div className="flex max-w-3xl flex-wrap items-center gap-2">
-              <Label htmlFor="share-with" className="text-[13px]">Share with</Label>
-              <Select value={String(target.id)} onValueChange={(v) => setWithId(Number(v))}>
-                <SelectTrigger id="share-with" className="w-64 max-w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>{others.map((w) => <SelectItem key={w.id} value={String(w.id)}>{w.name}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
+          {others.length > 0 ? (
+            <>
+              <MailboxSharingCard here={here} data={overview.data} />
+              <SettingsSharingCard here={here} workspaces={others} />
+            </>
           ) : (
             <p className="max-w-3xl text-[13px] text-muted-foreground">You are not an admin of any other workspace, so there is nobody to share with yet.</p>
           )}
-          {target && <MailboxSharingCard here={here} data={overview.data} target={target} />}
-          {target && <SettingsSharingCard key={target.id} here={here} target={target} />}
           <BorrowedMailboxesCard here={here} data={overview.data} />
           <FollowedSettingsCard here={here} />
           <div className="max-w-3xl"><KeySharingCard /></div>
@@ -112,25 +111,28 @@ function useSharingRefresh() {
   return () => Promise.all([utils.workspaceSharing.invalidate(), utils.sendingAccounts.invalidate(), utils.senderPools.invalidate()]);
 }
 
-function MailboxSharingCard({ here, data, target }: { here: string; data: Overview; target: Target }) {
+function MailboxSharingCard({ here, data }: { here: string; data: Overview }) {
   const refresh = useSharingRefresh();
+  const nameOf = (id: number) => data.workspaces.find((w) => w.id === id)?.name ?? "The other workspace";
   const share = trpc.workspaceSharing.shareMailboxes.useMutation({
-    onSuccess: (r) => {
+    onSuccess: (r, asked) => {
       void refresh();
-      if (r.shared.length > 0) toast.success(`${target.name} can now send from ${r.shared.length === 1 ? r.shared[0] : count(r.shared.length)}`);
-      for (const why of r.refused) toast.error(why);
+      if (r.shared.length > 0) toast.success(`${nameOf(asked.targetWorkspaceId)} can now send from ${r.shared.length === 1 ? r.shared[0] : count(r.shared.length)}`);
+      for (const why of Array.from(new Set(r.refused))) toast.error(why);
     },
     onError: (e) => toast.error(e.message || "Could not share"),
   });
-  const unshare = trpc.workspaceSharing.unshareMailbox.useMutation({
+  const unshare = trpc.workspaceSharing.unshareMailboxes.useMutation({
     onSuccess: () => { void refresh(); toast.success("Sharing stopped"); },
     onError: (e) => toast.error(e.message || "Could not stop sharing"),
   });
-  const busy = share.isPending || unshare.isPending;
-  const isShared = (m: Lendable) => m.sharedWith.some((s) => s.workspaceId === target.id);
-  const left = data.own.filter((m) => !m.cannot && !isShared(m));
-  const ask = (boxes: Lendable[]) =>
-    confirmAction(shareMailboxesQuestion(here, data.pausedHere, target, boxes), () => share.mutate({ accountIds: boxes.map((b) => b.id), targetWorkspaceId: target.id }));
+  const tick = (w: { id: number }, ids: string[], on: boolean) => {
+    const target = data.workspaces.find((x) => x.id === w.id)!;
+    const boxes = data.own.filter((m) => ids.includes(String(m.id)));
+    const change = { accountIds: boxes.map((b) => b.id), targetWorkspaceId: target.id };
+    if (on) confirmAction(shareMailboxesQuestion(here, data.pausedHere, target, boxes), () => share.mutate(change));
+    else confirmAction(stopMailboxesQuestion(target, boxes), () => unshare.mutate(change));
+  };
 
   return (
     <section className="max-w-3xl rounded-xl border border-border/70 bg-card p-5 shadow-sm space-y-4" aria-labelledby="share-mailboxes">
@@ -139,54 +141,25 @@ function MailboxSharingCard({ here, data, target }: { here: string; data: Overvi
         <div className="min-w-0 flex-1">
           <h2 id="share-mailboxes" className="text-sm font-semibold">Mailboxes</h2>
           <p className="text-xs text-muted-foreground">
-            Tick a mailbox to let {target.name} send from it. It stays {here}'s: nobody in {target.name} sees its key or password, and
-            its limits and its on/off switch here apply there too. The limits count what both send together, and somebody
-            who unsubscribes from one is left alone by the other.
+            Tick a workspace to let it send from a mailbox. The mailbox stays {here}'s: nobody else sees its key or password, and
+            its limits and its on/off switch here apply everywhere. The limits count what all of them send together, and
+            somebody who unsubscribes from one is left alone by the others.
           </p>
         </div>
       </div>
       {data.own.length === 0 ? (
         <p className="text-xs text-muted-foreground">{here} has no mailbox of its own to share yet. Add one under Settings → Mailboxes.</p>
       ) : (
-        <ul className="divide-y divide-border/60">
-          {data.own.map((m) => {
-            const on = isShared(m);
-            const elsewhere = m.sharedWith.filter((s) => s.workspaceId !== target.id).map((s) => s.name);
-            const id = `share-mailbox-${m.id}`;
-            return (
-              <li key={m.id} className="flex items-start gap-3 py-2.5">
-                <Checkbox
-                  id={id}
-                  className="mt-0.5"
-                  checked={on}
-                  disabled={busy || (!!m.cannot && !on)}
-                  onCheckedChange={(v) => v === true
-                    ? ask([m])
-                    : confirmAction(
-                      { title: `Stop sharing ${m.fromEmail} with ${target.name}?`, description: `Campaigns and sequences in ${target.name} stop sending from it at once.`, consequence: { kind: "access", who: target.name }, confirmLabel: "Stop sharing" },
-                      () => unshare.mutate({ accountId: m.id, targetWorkspaceId: target.id }),
-                    )}
-                />
-                <div className="min-w-0 flex-1">
-                  <Label htmlFor={id} className="block truncate text-[13px] font-medium" title={m.fromEmail}>{m.fromEmail}</Label>
-                  <p className="text-xs text-muted-foreground">
-                    {m.cannot ?? (
-                      <>
-                        {m.enabled ? "On" : "Switched off here, so nobody can send from it"} · up to {m.dailySendLimit} a day
-                        {elsewhere.length > 0 && ` · also shared with ${elsewhere.join(", ")}`}
-                      </>
-                    )}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {left.length > 1 && (
-        <Button variant="outline" size="sm" disabled={busy} onClick={() => ask(left)}>
-          {share.isPending && <Loader2 className="size-3.5 animate-spin" />} Share {left.length === data.own.length ? `all ${left.length}` : `the other ${left.length}`} with {target.name}
-        </Button>
+        <ShareGrid
+          id="mailbox" heading="Mailbox" all={`All ${count(data.own.length)}`} workspaces={data.workspaces} busy={share.isPending || unshare.isPending}
+          rows={data.own.map((m) => ({
+            id: String(m.id), title: m.fromEmail,
+            note: m.cannot ?? `${m.enabled ? "On" : "Switched off here, so nobody can send from it"} · up to ${m.dailySendLimit} a day`,
+            on: (w) => m.sharedWith.some((s) => s.workspaceId === w.id),
+            whyNot: () => m.cannot,
+          }))}
+          onTick={tick}
+        />
       )}
     </section>
   );

@@ -71,7 +71,7 @@ export const CHILD_TABLES: ChildTable[] = [
 export const BY_CONNECTED_ACCOUNT = schema.linkedinDailyUsage;
 
 /** Name two workspaces, the lender and the borrower: keys, mailboxes and settings that are shared. */
-export const TWO_SIDED = [schema.workspaceKeyShares, schema.workspaceMailboxShares, schema.workspaceSettingShares] as const;
+export const TWO_SIDED = [schema.workspaceKeyShares, schema.workspaceMailboxShares, schema.workspaceMailboxPastShares, schema.workspaceSettingShares] as const;
 
 /** Every table of the schema, by name (for the test that none is forgotten). */
 export const ALL_TABLE_NAMES: string[] = all.map((t) => getTableName(t));

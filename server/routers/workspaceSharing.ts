@@ -31,6 +31,7 @@ async function requireDb() {
 }
 
 const groupId = z.enum(SETTING_GROUP_IDS);
+const sameAddress = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** The other workspace, if this person is an admin there too. */
 async function targetOf(userId: number, here: number, targetWorkspaceId: number) {
@@ -69,9 +70,9 @@ export const workspaceSharingRouter = router({
         fromEmail: r.fromEmail,
         enabled: r.enabled,
         dailySendLimit: r.dailySendLimit,
-        /** Where answers to the borrower's email go: an address the mailbox names, the borrower's own Inbox, or the mailbox itself. */
-        answers: r.replyTo && !tokenFromRecipient(r.replyTo) ? { to: "address" as const, address: r.replyTo }
-          : r.provider === "sendgrid" && takesAnswers ? { to: "inbox" as const } : { to: "itself" as const },
+        /** Where answers to the borrower's email go: an address the mailbox names (or the borrower's Inbox, once it empties that), the borrower's own Inbox, or the mailbox itself. */
+        answers: r.replyTo && !tokenFromRecipient(r.replyTo) && !sameAddress(r.replyTo, r.fromEmail) ? { to: "address" as const, address: r.replyTo, orInbox: r.provider === "sendgrid" && takesAnswers }
+          : r.imapHost || (r.provider === "sendgrid" && takesAnswers) ? { to: "inbox" as const } : { to: "itself" as const },
         cannot: whyNotLendable(r),
         sharedWith: lent.filter((s) => s.ownerAccountId === r.id).map((s) => ({ workspaceId: s.targetWorkspaceId, name: names.get(s.targetWorkspaceId) ?? "A workspace" })),
       })),
@@ -84,7 +85,7 @@ export const workspaceSharingRouter = router({
 
   /** Lend mailboxes of this workspace to another one. Says which could not be, and why. */
   shareMailboxes: adminWsProcedure
-    .input(z.object({ accountIds: z.array(z.number().int().positive()).min(1).max(100), targetWorkspaceId: z.number().int().positive() }))
+    .input(z.object({ accountIds: z.array(z.number().int().positive()).min(1).max(500), targetWorkspaceId: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
       if (input.targetWorkspaceId === ctx.workspace.id) throw new TRPCError({ code: "BAD_REQUEST", message: "A workspace cannot share a mailbox with itself." });
       const target = (await adminWorkspacesOf(ctx.user.id, ctx.workspace.id)).find((w) => w.id === input.targetWorkspaceId);
@@ -107,16 +108,18 @@ export const workspaceSharingRouter = router({
       return { shared, refused };
     }),
 
-  /** Take back a mailbox this workspace lends. */
-  unshareMailbox: adminWsProcedure
-    .input(z.object({ accountId: z.number().int().positive(), targetWorkspaceId: z.number().int().positive() }))
+  /** Take back mailboxes this workspace lends to another one. Those it doesn't lend it are left out. */
+  unshareMailboxes: adminWsProcedure
+    .input(z.object({ accountIds: z.array(z.number().int().positive()).min(1).max(500), targetWorkspaceId: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
-      const share = (await mailboxShares()).find((s) => s.ownerWorkspaceId === ctx.workspace.id && s.ownerAccountId === input.accountId && s.targetWorkspaceId === input.targetWorkspaceId);
-      if (!share) return { ok: true as const, removed: false };
-      await endMailboxShare(share);
-      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "mailbox_share", entityId: share.targetWorkspaceId, after: { mailboxId: share.ownerAccountId, sharedWithWorkspaceId: share.targetWorkspaceId, stopped: true } });
-      await recordAudit({ workspaceId: share.targetWorkspaceId, actorUserId: ctx.user.id, action: "update", entityType: "mailbox_share", entityId: ctx.workspace.id, after: { sharedFromWorkspaceId: ctx.workspace.id, stopped: true } });
-      return { ok: true as const, removed: true };
+      const here = ctx.workspace.id;
+      const mine = (await mailboxShares()).filter((s) => s.ownerWorkspaceId === here && s.targetWorkspaceId === input.targetWorkspaceId && input.accountIds.includes(s.ownerAccountId));
+      for (const share of mine) await endMailboxShare(share);
+      if (mine.length > 0) {
+        await recordAudit({ workspaceId: here, actorUserId: ctx.user.id, action: "update", entityType: "mailbox_share", entityId: input.targetWorkspaceId, after: { mailboxIds: mine.map((s) => s.ownerAccountId), sharedWithWorkspaceId: input.targetWorkspaceId, stopped: true } });
+        await recordAudit({ workspaceId: input.targetWorkspaceId, actorUserId: ctx.user.id, action: "update", entityType: "mailbox_share", entityId: here, after: { sharedFromWorkspaceId: here, mailboxes: mine.length, stopped: true } });
+      }
+      return { removed: mine.length };
     }),
 
   /** What this workspace follows of another's settings, for the pages that edit them. Every member may know. */
@@ -173,17 +176,19 @@ export const workspaceSharingRouter = router({
       return { shared, refused };
     }),
 
-  /** Stop lending a group: the other workspace keeps the settings as its own, or gets back what it had. */
+  /** Stop lending groups: the other workspace keeps the settings as its own, or gets back what it had. */
   unshareSettings: adminWsProcedure
-    .input(z.object({ group: groupId, targetWorkspaceId: z.number().int().positive(), keep: z.boolean() }))
+    .input(z.object({ groups: z.array(groupId).min(1), targetWorkspaceId: z.number().int().positive(), keep: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
-      const share = (await settingShares()).find((s) => s.ownerWorkspaceId === ctx.workspace.id && s.targetWorkspaceId === input.targetWorkspaceId && s.settingGroup === input.group);
-      if (!share) return { ok: true as const, removed: false };
-      await endSettingShare(share, { keep: input.keep });
-      const what = { settings: settingGroup(input.group)!.label, stopped: true, kept: input.keep };
-      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "settings_share", entityId: share.targetWorkspaceId, after: { sharedWithWorkspaceId: share.targetWorkspaceId, ...what } });
-      await recordAudit({ workspaceId: share.targetWorkspaceId, actorUserId: ctx.user.id, action: "update", entityType: "settings_share", entityId: ctx.workspace.id, after: { followsWorkspaceId: ctx.workspace.id, ...what } });
-      return { ok: true as const, removed: true };
+      const here = ctx.workspace.id;
+      const mine = (await settingShares()).filter((s) => s.ownerWorkspaceId === here && s.targetWorkspaceId === input.targetWorkspaceId && (input.groups as string[]).includes(s.settingGroup));
+      for (const share of mine) await endSettingShare(share, { keep: input.keep });
+      if (mine.length > 0) {
+        const what = { settings: mine.map((s) => settingGroup(s.settingGroup)?.label ?? s.settingGroup), stopped: true, kept: input.keep };
+        await recordAudit({ workspaceId: here, actorUserId: ctx.user.id, action: "update", entityType: "settings_share", entityId: input.targetWorkspaceId, after: { sharedWithWorkspaceId: input.targetWorkspaceId, ...what } });
+        await recordAudit({ workspaceId: input.targetWorkspaceId, actorUserId: ctx.user.id, action: "update", entityType: "settings_share", entityId: here, after: { followsWorkspaceId: here, ...what } });
+      }
+      return { removed: mine.length };
     }),
 
   /** The follower's way out, with the same choice. */

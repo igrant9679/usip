@@ -8,9 +8,8 @@ import { Loader2, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+import { ShareGrid } from "./ShareGrid";
 
 type Group = RouterOutputs["workspaceSharing"]["settings"][number];
 type Target = { id: number; name: string };
@@ -25,17 +24,20 @@ function useSettingsRefresh() {
   return () => utils.invalidate();
 }
 
-export function SettingsSharingCard({ here, target }: { here: string; target: Target }) {
+/** Groups to share with, or take back from, one workspace. */
+type Asked = { target: Target; groups: Group[] };
+
+export function SettingsSharingCard({ here, workspaces }: { here: string; workspaces: Target[] }) {
   const refresh = useSettingsRefresh();
   const q = trpc.workspaceSharing.settings.useQuery();
-  const [asking, setAsking] = useState<Group[] | null>(null);
-  const [stopping, setStopping] = useState<Group | null>(null);
+  const [asking, setAsking] = useState<Asked | null>(null);
+  const [stopping, setStopping] = useState<Asked | null>(null);
   const share = trpc.workspaceSharing.shareSettings.useMutation({
     onSuccess: (r) => {
+      if (r.shared.length > 0) toast.success(`${asking?.target.name ?? "The other workspace"} now follows ${r.shared.length === 1 ? `“${r.shared[0]}”` : count(r.shared.length)}`);
+      for (const why of r.refused) toast.error(why);
       setAsking(null);
       void refresh();
-      if (r.shared.length > 0) toast.success(`${target.name} now follows ${r.shared.length === 1 ? `“${r.shared[0]}”` : count(r.shared.length)}`);
-      for (const why of r.refused) toast.error(why);
     },
     onError: (e) => toast.error(e.message || "Could not share"),
   });
@@ -43,11 +45,7 @@ export function SettingsSharingCard({ here, target }: { here: string; target: Ta
     onSuccess: () => { setStopping(null); void refresh(); toast.success("Sharing stopped"); },
     onError: (e) => toast.error(e.message || "Could not stop sharing"),
   });
-  const busy = share.isPending || stop.isPending;
   const groups = Array.isArray(q.data) ? q.data : [];
-  const isShared = (g: Group) => g.sharedWith.some((s) => s.workspaceId === target.id);
-  const whyNot = (g: Group) => g.from ? `Follows ${g.from} here, so it can't be passed on.` : g.cannot.find((c) => c.workspaceId === target.id)?.why ?? null;
-  const left = groups.filter((g) => !isShared(g) && !whyNot(g));
 
   return (
     <section className="max-w-3xl rounded-xl border border-border/70 bg-card p-5 shadow-sm space-y-4" aria-labelledby="share-settings">
@@ -56,7 +54,7 @@ export function SettingsSharingCard({ here, target }: { here: string; target: Ta
         <div className="min-w-0 flex-1">
           <h2 id="share-settings" className="text-sm font-semibold">Settings</h2>
           <p className="text-xs text-muted-foreground">
-            Tick a group to let {target.name} follow it: it gets {here}'s settings now, and every later change by itself.
+            Tick a workspace to let it follow a group of settings: it gets {here}'s now, and every later change by itself.
             Pausing, security, billing and members always stay each workspace's own.
           </p>
         </div>
@@ -66,35 +64,21 @@ export function SettingsSharingCard({ here, target }: { here: string; target: Ta
       ) : q.error ? (
         <p role="alert" className="text-xs text-destructive">Could not load the settings: {q.error.message}</p>
       ) : (
-        <ul className="divide-y divide-border/60">
-          {groups.map((g) => {
-            const on = isShared(g);
-            const why = on ? null : whyNot(g);
-            const elsewhere = g.sharedWith.filter((s) => s.workspaceId !== target.id).map((s) => s.name);
-            const id = `share-setting-${g.id}`;
-            return (
-              <li key={g.id} className="flex items-start gap-3 py-2.5">
-                <Checkbox id={id} className="mt-0.5" checked={on} disabled={busy || !!why} onCheckedChange={(v) => (v === true ? setAsking([g]) : setStopping(g))} />
-                <div className="min-w-0 flex-1">
-                  <Label htmlFor={id} className="block text-[13px] font-medium">{g.label}</Label>
-                  <p className="text-xs text-muted-foreground">
-                    {why ?? g.what}{elsewhere.length > 0 && ` Also followed by ${elsewhere.join(", ")}.`}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <ShareGrid
+          id="setting" heading="Settings" all={`All ${groups.length} groups`} workspaces={workspaces} busy={share.isPending || stop.isPending}
+          rows={groups.map((g) => ({
+            id: g.id, title: g.label,
+            note: g.from ? `Follows ${g.from} here, so it can't be passed on.` : [g.what, ...g.cannot.map((c) => c.why)].join(" "),
+            on: (w) => g.sharedWith.some((s) => s.workspaceId === w.id),
+            whyNot: (w) => g.from ? `Follows ${g.from} here, so it can't be passed on.` : g.cannot.find((c) => c.workspaceId === w.id)?.why ?? null,
+          }))}
+          onTick={(target, ids, on) => (on ? setAsking : setStopping)({ target, groups: groups.filter((g) => ids.includes(g.id)) })}
+        />
       )}
-      {left.length > 1 && (
-        <Button variant="outline" size="sm" disabled={busy} onClick={() => setAsking(left)}>
-          Share {left.length === groups.length ? `all ${left.length}` : `the other ${left.length}`} with {target.name}
-        </Button>
-      )}
-      {asking && <ShareDialog here={here} target={target} groups={asking} busy={share.isPending} onClose={() => setAsking(null)} onShare={() => share.mutate({ groups: asking.map((g) => g.id), targetWorkspaceId: target.id })} />}
+      {asking && <ShareDialog here={here} target={asking.target} groups={asking.groups} busy={share.isPending} onClose={() => setAsking(null)} onShare={() => share.mutate({ groups: asking.groups.map((g) => g.id), targetWorkspaceId: asking.target.id })} />}
       {stopping && (
-        <StopDialog title={`Stop sharing ${stopping.inText} with ${target.name}?`} who={target.name} busy={stop.isPending} onClose={() => setStopping(null)}
-          onStop={(keep) => stop.mutate({ group: stopping.id, targetWorkspaceId: target.id, keep })} />
+        <StopDialog title={`Stop sharing ${stopping.groups.length === 1 ? stopping.groups[0]!.inText : count(stopping.groups.length)} with ${stopping.target.name}?`} who={stopping.target.name} busy={stop.isPending} onClose={() => setStopping(null)}
+          onStop={(keep) => stop.mutate({ groups: stopping.groups.map((g) => g.id), targetWorkspaceId: stopping.target.id, keep })} />
       )}
     </section>
   );

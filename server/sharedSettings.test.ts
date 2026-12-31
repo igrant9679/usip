@@ -164,11 +164,18 @@ describe("stopping", () => {
   it("gives back what it had, from the lender's side", async () => {
     await lend("company", "brand");
     await caller(OWNER, CF).settings.save({ companyDescription: "Newer words." });
-    await caller(ADMIN_CF, CF).workspaceSharing.unshareSettings({ group: "company", targetWorkspaceId: FMO, keep: false });
+    await caller(ADMIN_CF, CF).workspaceSharing.unshareSettings({ groups: ["company"], targetWorkspaceId: FMO, keep: false });
     expect(settings(FMO)).toMatchObject({ companyDescription: "What it said before.", companyKeywords: null });
     expect(shares().map((s) => s.settingGroup)).toEqual(["brand"]);
     await caller(OWNER, CF).settings.save({ companyDescription: "Newest words." });
     expect(settings(FMO).companyDescription).toBe("What it said before.");
+  });
+
+  it("for one workspace leaves the others following", async () => {
+    await lend("company", "brand");
+    await caller(OWNER, CF).workspaceSharing.shareSettings({ groups: ["company", "brand"], targetWorkspaceId: LSI });
+    expect(await caller(OWNER, CF).workspaceSharing.unshareSettings({ groups: ["company", "brand", "models"], targetWorkspaceId: FMO, keep: true })).toEqual({ removed: 2 });
+    expect(shares().map((s) => [s.targetWorkspaceId, s.settingGroup])).toEqual([[LSI, "company"], [LSI, "brand"]]);
   });
 
   it("or keeps them as its own, from the borrower's side, free to change", async () => {
