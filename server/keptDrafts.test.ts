@@ -195,8 +195,10 @@ describe("the LinkedIn page", () => {
   const page = code("client/src/pages/usip/Social.tsx");
 
   it("a post waits until it is published", () => {
-    expect(page).toContain('useKeptDraft("linkedin-post")');
-    expect(page).toContain('onSuccess: (_r, sent) => { draftSent("linkedin-post", sent.text);');
+    expect(page).toContain("useKeptDraft(postKey)");
+    expect(page).toContain("onSuccess: (_r, sent) => { draftSent(postKey, sent.text);");
+    // In its own workspace: another one has other LinkedIn accounts.
+    expect(page).toContain('const postKey = `linkedin-post:${useWorkspace().current?.id ?? ""}`;');
   });
 
   it("a comment belongs to its own post, also when another one is being written as it goes out", () => {

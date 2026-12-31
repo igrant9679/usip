@@ -359,7 +359,7 @@ describe("assistant product knowledge digest", () => {
     });
     expect(rows).toEqual([...rows].sort((a, b) => a - b));
     expect(frame).toContain("the user's name, which opens their menu: Colour theme, Dark mode, Your profile, Notification preferences, Sign out");
-    expect(shell).toContain('<ProfileMenu name={user?.name ?? "Anonymous"} role={current?.role ?? ""} onSignOut={() => logout()} />');
+    expect(shell).toContain('<ProfileMenu name={user?.name ?? "Anonymous"} role={current?.role ?? ""} onSignOut={() => askBeforeSigningOut(() => void logout())} />');
     // The top bar's controls, in the order the digest lists them; colour theme
     // and dark mode are no longer among them.
     const header = shell.slice(shell.indexOf("{/* Topbar */}"), shell.indexOf("</header>"));

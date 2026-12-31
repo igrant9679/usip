@@ -32,6 +32,9 @@ export function draftSent(key: string, sent: string) {
   if (keptDraft(key).trim() === sent.trim()) keepDraft(key, "");
 }
 
+/** Whether anything started and unfinished is kept, on whatever record. */
+export const anythingKept = (): boolean => emails.size > 0 || [...kept.values()].some((text) => text.trim() !== "");
+
 /** Signing out leaves nothing behind for whoever signs in next. */
 export function forgetDrafts() {
   readCarried();

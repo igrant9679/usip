@@ -20,6 +20,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "switch-asks-first", at: "2026-12-31T18:10:00Z",
+    title: "Switching workspace asks about unsaved changes",
+    body: "Velocity asks before you leave a page with changes you haven't saved. Switching to another workspace didn't ask and threw them away; now it does. Signing out asks too, also when a note, message or email you started isn't finished. And a LinkedIn post you began stays in the workspace you wrote it in.",
+  },
+  {
     id: "scores-follow-company", at: "2026-12-31T17:55:00Z",
     title: "Fit scores follow the company too",
     body: "When you correct a company, for example its industry, the people who work there get a new fit score within minutes. It could take a week. On the Fit rules page, what you type while a save is under way now stays in the form, and a rule you haven't filled in yet no longer says that it matches nobody.",

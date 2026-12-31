@@ -8,6 +8,7 @@ import {
   setActiveWorkspaceId,
 } from "@/lib/activeWorkspace";
 import { assistantStore } from "@/lib/assistantStore";
+import { askBeforeLeaving, dropUnsaved } from "@/lib/leaveGuard";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
@@ -77,10 +78,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const switchTo = useCallback(
     (id: number) => {
-      setCurrentId(id);
-      setActiveWorkspaceId(id);
-      // Everything reloads for the new workspace, from empty (P114).
-      clearWorkspaceData();
+      // Every other way off a page asked about edits that weren't saved; this one took them without a word (2026-12-31).
+      askBeforeLeaving(() => {
+        dropUnsaved();
+        setCurrentId(id);
+        setActiveWorkspaceId(id);
+        // Everything reloads for the new workspace, from empty (P114).
+        clearWorkspaceData();
+      });
     },
     [clearWorkspaceData],
   );

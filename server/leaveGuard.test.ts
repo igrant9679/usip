@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const h = vi.hoisted(() => ({ asked: [] as Array<{ title: string; description: string; go: () => void }>, went: [] as Array<[string, unknown]> }));
+const h = vi.hoisted(() => ({ asked: [] as Array<{ title: string; description: string; go: () => void }>, went: [] as Array<[string, unknown]>, active: "2", reset: vi.fn() }));
 vi.mock("@/components/usip/Common", () => ({
   confirmAction: (o: { title: string; description: string }, go: () => void) => { h.asked.push({ ...o, go }); },
 }));
@@ -18,7 +18,20 @@ vi.mock("wouter/use-browser-location", () => ({
   useBrowserLocation: () => ["/here", () => {}],
 }));
 
-import { askBeforeLeaving, dropUnsaved, holdPage, installLeaveGuard, samePage, UNSAVED_MESSAGE, unsavedMessage, useGuardedLocation } from "../client/src/lib/leaveGuard";
+vi.mock("@/lib/activeWorkspace", async (a) => ({
+  ...(await a<typeof import("../client/src/lib/activeWorkspace")>()), getActiveWorkspaceId: () => h.active, setActiveWorkspaceId: (id: number) => { h.active = String(id); },
+}));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ resetQueries: h.reset }) }));
+vi.mock("@/lib/trpc", () => ({ trpc: {
+  useUtils: () => ({ workspace: { list: { invalidate: () => {} } } }),
+  workspace: { list: { useQuery: () => ({ data: [{ id: 2, name: "Hill" }, { id: 4, name: "Lake" }], isLoading: false, errorUpdateCount: 0, refetch: () => {} }) } },
+} }));
+
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { useWorkspace, WorkspaceProvider } from "../client/src/contexts/WorkspaceContext";
+import { forgetDrafts, keepDraft, keepEmail } from "../client/src/lib/keptDrafts";
+import { askBeforeLeaving, askBeforeSigningOut, dropUnsaved, holdPage, installLeaveGuard, samePage, UNSAVED_MESSAGE, unsavedMessage, useGuardedLocation } from "../client/src/lib/leaveGuard";
 
 const ROOT = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8").replace(/\r\n/g, "\n");
@@ -202,6 +215,75 @@ describe("Back, Forward and closing the tab", () => {
     expect(b.fire("beforeunload").defaultPrevented).toBe(false);
     holdPage();
     expect(b.fire("beforeunload").defaultPrevented).toBe(true);
+  });
+});
+
+describe("signing out", () => {
+  afterEach(() => forgetDrafts());
+
+  it("just signs out with nothing unsaved and nothing started", () => {
+    const go = vi.fn();
+    askBeforeSigningOut(go);
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(h.asked).toEqual([]);
+  });
+
+  it("asks about unsaved edits, and lets go of them on a yes", () => {
+    const go = vi.fn();
+    holdPage("The brief isn't saved.");
+    askBeforeSigningOut(go);
+    expect(go).not.toHaveBeenCalled();
+    expect(h.asked[0]).toMatchObject({ title: "Sign out anyway?", description: "What you changed here isn't saved yet. Signing out throws it away.", confirmLabel: "Sign out" });
+    h.asked[0].go();
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(unsavedMessage()).toBeNull();
+  });
+
+  it("asks about a note or an email kept for later, wherever it is", () => {
+    const go = vi.fn();
+    keepDraft("note:lead:7", "   ");
+    askBeforeSigningOut(go);
+    expect(go).toHaveBeenCalledTimes(1);
+    keepDraft("note:lead:7", "Call back in May");
+    askBeforeSigningOut(go);
+    keepDraft("note:lead:7", "");
+    keepEmail("new:4", { to: "", cc: "", subject: "Hello", body: "", attachments: [], forwarded: [], ai: null } as never);
+    askBeforeSigningOut(go);
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(h.asked.map((a) => a.description)).toEqual(Array(2).fill("A note, message or email you started isn't finished. Signing out throws it away."));
+  });
+
+  it("the menu's Sign out goes through it", () => {
+    expect(read("client/src/components/usip/Shell.tsx")).toContain("onSignOut={() => askBeforeSigningOut(() => void logout())}");
+  });
+});
+
+describe("switching workspace", () => {
+  /** The provider, with what its page gets to use. */
+  const open = () => {
+    let ctx!: ReturnType<typeof useWorkspace>;
+    const Page = () => { ctx = useWorkspace(); return null; };
+    renderToStaticMarkup(createElement(WorkspaceProvider, null, createElement(Page)));
+    return ctx;
+  };
+  beforeEach(() => { h.reset.mockClear(); h.active = "2"; });
+
+  it("goes at once with nothing unsaved", () => {
+    open().switchTo(4);
+    expect(h.active).toBe("4");
+    expect(h.reset).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks first with something unsaved: Stay changes nothing, a yes switches and lets go of it", () => {
+    holdPage();
+    open().switchTo(4);
+    expect(h.active).toBe("2");
+    expect(h.reset).not.toHaveBeenCalled();
+    expect(h.asked[0]).toMatchObject({ title: "Leave without saving?" });
+    h.asked[0].go();
+    expect(h.active).toBe("4");
+    expect(h.reset).toHaveBeenCalledTimes(1);
+    expect(unsavedMessage()).toBeNull();
   });
 });
 
