@@ -266,8 +266,8 @@ export default function Personas() {
     const research = personaResearchCompleteness(p);
     const used = p.campaignCount ?? 0;
     return (
-    <div key={p.id} className="flex items-start justify-between border rounded p-3">
-      <div className="min-w-0 flex-1">
+    <div key={p.id} className="flex flex-wrap items-start justify-between gap-2 border rounded p-3 sm:flex-nowrap">
+      <div className="min-w-48 flex-1 sm:min-w-0">
         <div className="font-medium text-sm">{p.name}</div>
         {p.description && <div className="text-xs text-muted-foreground">{p.description}</div>}
         <div className="flex flex-wrap gap-1 mt-1.5">
@@ -302,7 +302,7 @@ export default function Personas() {
           </Badge>
         </div>
       </div>
-      <div className="flex gap-1 shrink-0 items-start">
+      <div className="ml-auto flex gap-1 shrink-0 items-start">
         <StartCampaignFromPersona persona={p} sectorName={p.sectorId != null ? sectorName.get(p.sectorId) ?? null : null} />
         {canEdit && (
           <Button aria-label="Edit persona" size="sm" variant="ghost" onClick={() => startEdit(p)}>
@@ -348,6 +348,7 @@ export default function Personas() {
       </PageHeader>
       <ResearchSubNav />
 
+      <div className="shrink-0 p-4 md:p-6" data-page-body="">
       {/* Preset library */}
       <Card className="mb-4 shrink-0">
         <CardHeader>
@@ -503,6 +504,7 @@ export default function Personas() {
           )}
         </div>
       )}
+      </div>
 
       {/* Persona editor dialog */}
       <Dialog open={open} onOpenChange={setOpen}>

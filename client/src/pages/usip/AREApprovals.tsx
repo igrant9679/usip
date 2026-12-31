@@ -236,9 +236,12 @@ export default function AREApprovals() {
                   <div key={r.id} className={`flex flex-wrap sm:flex-nowrap items-center gap-3 px-3 py-2.5 ${selected.has(r.id) ? "bg-primary/5" : ""}`}>
                     <Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label={`Select ${name}`} />
                     <span className="w-9 text-center text-sm font-semibold tabular-nums" title="ICP score">{r.icpMatchScore}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-medium truncate">{name}</div>
-                      <div className="text-xs text-muted-foreground truncate">{[r.title, r.companyName].filter(Boolean).join(" · ") || "—"}</div>
+                    {/* A least width, or on a phone the buttons squeeze the name to 66 px instead of wrapping under it. */}
+                    <div className="min-w-48 flex-1 sm:min-w-0">
+                      <div className="text-sm font-medium break-words sm:truncate">{name}</div>
+                      <div className="text-xs text-muted-foreground break-words sm:truncate">{[r.title, r.companyName].filter(Boolean).join(" · ") || "—"}</div>
+                      {/* The campaign's own column needs a wider screen; approving is for a campaign, so name it here. */}
+                      <div className="text-[11px] text-muted-foreground truncate md:hidden" data-approval-campaign="">{r.campaignName}</div>
                     </div>
                     <div className="hidden md:flex flex-col items-end text-[11px] text-muted-foreground shrink-0 max-w-[200px]">
                       <Link href={`/are/campaigns/${r.campaignId}?prospect=${r.id}`} className="truncate hover:underline text-foreground/90 inline-flex items-center gap-1">
@@ -247,7 +250,7 @@ export default function AREApprovals() {
                       <span>{areStatusLabel(r.campaignStatus)} · {sourceLabel(String(r.sourceType))}</span>
                     </div>
                     {r.sequenceStatus === "canceled" && <Badge variant="outline" className="text-[10px] shrink-0">Back for review</Badge>}
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="ml-auto flex items-center gap-1 shrink-0">
                       <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] gap-1 text-emerald-700 dark:text-emerald-400" disabled={approveOne.isPending}
                         onClick={() => approveOne.mutate({ prospectId: r.id })}>
                         <CheckCircle2 className="size-3" /> Approve

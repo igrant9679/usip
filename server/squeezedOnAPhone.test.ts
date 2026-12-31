@@ -112,6 +112,53 @@ describe("text keeps its width on a phone", () => {
     expect(row.indexOf("{c.priority &&"), "the priority is in that line").toBeGreaterThan(line);
   });
 
+  it("someone to approve: the name keeps its width, the buttons go under it, and the campaign is named", () => {
+    const page = read("client/src/pages/usip/AREApprovals.tsx");
+    const row = page.slice(page.indexOf("<div key={r.id} className={`flex flex-wrap sm:flex-nowrap"), page.indexOf("onClick={() => setRejectTarget({ id: r.id"));
+    expect(row).toContain('<div className="min-w-48 flex-1 sm:min-w-0">');
+    expect(row).toContain('<div className="ml-auto flex items-center gap-1 shrink-0">');
+    // The campaign's own column shows from 768 px; below that it is said under the name.
+    expect(row).toContain("hidden md:flex");
+    expect(row).toMatch(/md:hidden" data-approval-campaign="">\{r\.campaignName\}/);
+  });
+
+  it("an audit entry puts who and when on a line of their own", () => {
+    const page = read("client/src/pages/usip/Audit.tsx");
+    expect(page).toContain("flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap");
+    expect(page).toContain("flex w-full shrink-0 items-center gap-2 text-xs text-muted-foreground sm:ml-auto sm:w-auto");
+  });
+
+  it.each([
+    ["the Forecast call's explanation", "client/src/pages/usip/Forecast.tsx", '<div className="flex flex-wrap items-start gap-3">\n        <div className="min-w-60 flex-1 sm:min-w-0">'],
+    ["a persona", "client/src/pages/usip/Personas.tsx", 'flex flex-wrap items-start justify-between gap-2 border rounded p-3 sm:flex-nowrap">\n      <div className="min-w-48 flex-1 sm:min-w-0">'],
+    ["a person's name beside their campaign mark", "client/src/components/usip/people/peopleShared.tsx", 'flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:flex-nowrap">\n              <span className="truncate text-[13px] font-semibold'],
+  ])("%s keeps its width", (_n, file, markup) => { expect(read(file)).toContain(markup); });
+
+  it("Data health's three lists wrap, with a least width for the text", () => {
+    const page = read("client/src/pages/usip/DataHealth.tsx");
+    expect(page.match(/className="py-3 flex flex-wrap items-start gap-3 sm:flex-nowrap"/g)).toHaveLength(3);
+    expect(page.match(/className="flex-1 min-w-48 sm:min-w-0"/g)).toHaveLength(3);
+    expect(page).not.toContain('className="py-3 flex items-start gap-3"');
+  });
+
+  it("a figure's label and note wrap on a phone, and are cut from 640 px", () => {
+    const shell = read("client/src/components/usip/Shell.tsx");
+    const card = shell.slice(shell.indexOf("data-stat-card={size}"), shell.indexOf("{hint}</div>"));
+    expect(card).toContain("break-words hyphens-auto leading-tight sm:truncate");
+    expect(card).toContain('hintWrap ? "leading-snug" : "break-words leading-snug sm:truncate');
+  });
+
+  it("Personas and Snippets have the margin every page has", () => {
+    for (const f of ["Personas", "Snippets"]) {
+      const page = read(`client/src/pages/usip/${f}.tsx`);
+      const body = page.indexOf('<div className="shrink-0 p-4 md:p-6" data-page-body="">');
+      expect(body, f).toBeGreaterThan(page.indexOf("</PageHeader>"));
+      // Every card is inside it: none is a child of the page itself.
+      expect(page.indexOf("<Card className=\"mb-4 shrink-0\">") === -1 || page.indexOf("<Card className=\"mb-4 shrink-0\">") > body, f).toBe(true);
+      expect(page.slice(body)).toMatch(/\n      <\/div>\n\n      \{\/\* (?:Persona editor|Create \/ Edit) dialog/);
+    }
+  });
+
   it("the engine's choices stand one per line, and two side by side from 640 px", () => {
     expect(engine.match(/grid grid-cols-1 gap-2 sm:grid-cols-2/g)).toHaveLength(3);
     expect(engine).not.toMatch(/"grid grid-cols-2/);

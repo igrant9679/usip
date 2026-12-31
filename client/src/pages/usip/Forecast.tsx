@@ -76,7 +76,7 @@ export function ForecastCall() {
   return (
     <section aria-labelledby="forecast-call-heading" className="space-y-4">
       <div className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-60 flex-1 sm:min-w-0">
           <h2 id="forecast-call-heading" className="text-sm font-semibold flex items-center gap-2">
             <TrendingUp className="size-4 text-muted-foreground" /> Forecast call
           </h2>

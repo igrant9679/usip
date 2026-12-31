@@ -163,17 +163,17 @@ export default function Audit() {
             <ul className="divide-y">
               {rows.shown.map((a) => (
                 <li key={a.id} className="p-3 text-sm">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
                     <StatusPill tone={a.action === "create" ? "success" : a.action === "delete" ? "danger" : "info"}>
                       {a.action}
                     </StatusPill>
                     {/* An automatic entry (G49) names the procedure; it may have no single record id. */}
-                    <span className="font-mono text-xs">
+                    <span className="min-w-0 break-words font-mono text-xs">
                       {(a.after as any)?.auto === true && typeof (a.after as any)?.procedure === "string"
                         ? `${(a.after as any).procedure}${a.entityId != null ? ` #${a.entityId}` : ""}`
                         : `${a.entityType}#${a.entityId}`}
                     </span>
-                    <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+                    <div className="flex w-full shrink-0 items-center gap-2 text-xs text-muted-foreground sm:ml-auto sm:w-auto">
                       {a.actorUserId && (
                         <button
                           className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
@@ -191,7 +191,7 @@ export default function Audit() {
                   {(a.before != null || a.after != null) ? (
                     <details className="mt-1.5">
                       <summary className="text-xs text-muted-foreground cursor-pointer">View diff</summary>
-                      <div className="grid grid-cols-2 gap-2 mt-1.5">
+                      <div className="grid grid-cols-1 gap-2 mt-1.5 sm:grid-cols-2">
                         <div>
                           <div className="text-[11px] uppercase text-muted-foreground">Before</div>
                           <pre className="bg-secondary/50 p-2 rounded text-[11px] overflow-x-auto">
