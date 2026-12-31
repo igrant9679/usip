@@ -237,7 +237,8 @@ describe("assistant product knowledge digest", () => {
     expect(body).toContain("aria-label={`Move ${meta.label} down`}");
     expect(body).toContain("<Toggle label={meta.label} checked={active}");
     // Both only mark the page as changed: nothing is saved until Save.
-    expect(body).toContain("mark();");
+    expect(body).toContain("setForm((f) => {");
+    expect(body).not.toMatch(/save\.mutate|onSave|handleSave/);
     expect(are).toMatch(/disabled=\{save\.isPending \|\| !dirty\}/);
     // One save button for the whole page, named Save Settings, in a bar that
     // comes after every section and before the danger zone.
