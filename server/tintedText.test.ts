@@ -115,3 +115,36 @@ describe("the whole app", () => {
     expect([...new Set(hits)]).toEqual([]);
   });
 });
+
+describe("the default teal, as words (owner's yes, 2026-12-31)", () => {
+  const css = read("client/src/index.css");
+  const deep = css.match(/^  --primary-text: (#[0-9a-f]{6});$/m)?.[1] ?? "";
+  const TEAL = "#00b28b"; // --primary, as the browser draws it
+
+  it("reads at 4.5 to 1 or better on a light page, a card and its own tints", () => {
+    expect(deep).toBe("#007058");
+    for (const under of [LIGHT.page, LIGHT.card]) {
+      for (const tint of [0, 0.05, 0.1, 0.15, 0.2]) expect(contrastRatio(deep, mix(TEAL, under, tint)), `${under} with ${tint} teal`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(TEAL, under)).toBeLessThan(3);
+    }
+  });
+
+  it("is what text-primary draws; buttons, fills and lines keep the teal", () => {
+    expect(css).toContain("  --text-color-primary: var(--primary-text);\n");
+    expect(css).toContain("  --color-primary: var(--primary);\n");
+    expect(css).toMatch(/^  --primary: oklch\(0\.68 0\.135 170\);/m);
+  });
+
+  it("an icon keeps the teal, with a class of its own", () => {
+    expect(css).toMatch(/@layer utilities \{\n  svg\.text-primary \{ color: var\(--primary\); \}\n\}/);
+    // A tile holding only an icon says so on the icon, or the icon turns with the words.
+    for (const f of sources) expect(read(f), f).not.toMatch(/bg-primary\/10 (?:p-2 )?text-primary[^"]*"><[A-Z]\w* className="size-\d"/);
+  });
+
+  it("a dark page, the other palettes and a workspace's own colour keep theirs", () => {
+    const at = css.indexOf(".dark, [data-theme] { --primary-text: var(--primary); }");
+    expect(at).toBeGreaterThan(css.indexOf("--primary-text: #007058;"));
+    expect(css.match(/--primary-text:/g)).toHaveLength(2);
+    expect(read("client/src/components/usip/WorkspaceBrandingSync.tsx")).toContain('const BRAND_PROPS = ["--primary", "--primary-text",');
+  });
+});

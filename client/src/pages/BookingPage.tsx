@@ -124,7 +124,7 @@ export default function BookingPage() {
         ) : (
           <div className="space-y-5">
             <div className="flex items-start gap-3">
-              <span className="shrink-0 size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><CalendarCheck className="size-5" /></span>
+              <span className="shrink-0 size-10 rounded-xl bg-primary/10 flex items-center justify-center"><CalendarCheck className="size-5 text-primary" /></span>
               <div className="min-w-0">
                 <h1 className="text-lg font-semibold tracking-tight">{link.data.title}</h1>
                 <p className="text-sm text-muted-foreground">

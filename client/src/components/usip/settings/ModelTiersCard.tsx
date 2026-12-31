@@ -73,7 +73,7 @@ export function ModelTiersCard({ isAdmin }: { isAdmin: boolean }) {
   return (
     <section className="rounded-xl border border-border/70 bg-card p-5 shadow-sm space-y-4" data-tour-id="settings-model-tiers">
       <div className="flex items-start gap-3">
-        <div className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary"><Layers className="size-4" /></div>
+        <div className="mt-0.5 rounded-lg bg-primary/10 p-2"><Layers className="size-4 text-primary" /></div>
         <div className="min-w-0">
           <h3 className="text-sm font-semibold">Model tiers</h3>
           <p className="text-xs text-muted-foreground">

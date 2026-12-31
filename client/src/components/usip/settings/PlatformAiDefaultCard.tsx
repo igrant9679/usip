@@ -48,7 +48,7 @@ export function PlatformAiDefaultCard() {
   return (
     <section className="rounded-xl border border-border/70 bg-card p-5 shadow-sm space-y-3" data-tour-id="settings-platform-ai-default">
       <div className="flex items-start gap-3">
-        <div className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary"><Globe className="size-4" /></div>
+        <div className="mt-0.5 rounded-lg bg-primary/10 p-2"><Globe className="size-4 text-primary" /></div>
         <div className="min-w-0">
           <h3 className="text-sm font-semibold">Platform default provider (platform owner)</h3>
           <p className="text-xs text-muted-foreground">

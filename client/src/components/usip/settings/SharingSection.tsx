@@ -137,7 +137,7 @@ function MailboxSharingCard({ here, data }: { here: string; data: Overview }) {
   return (
     <section className="max-w-3xl rounded-xl border border-border/70 bg-card p-5 shadow-sm space-y-4" aria-labelledby="share-mailboxes">
       <div className="flex items-start gap-3">
-        <div className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary"><Mail className="size-4" /></div>
+        <div className="mt-0.5 rounded-lg bg-primary/10 p-2"><Mail className="size-4 text-primary" /></div>
         <div className="min-w-0 flex-1">
           <h2 id="share-mailboxes" className="text-sm font-semibold">Mailboxes</h2>
           <p className="text-xs text-muted-foreground">

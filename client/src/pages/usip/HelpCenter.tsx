@@ -569,8 +569,8 @@ function AdminTab() {
         <div className="flex flex-col gap-2">
           {categories?.map((cat) => (
             <div key={cat.id} className="flex items-center gap-3 px-3 py-2 rounded-lg border border-border bg-card">
-              <span className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                {(() => { const Ico = categoryIcon(cat.name); return <Ico className="size-4" />; })()}
+              <span className="size-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                {(() => { const Ico = categoryIcon(cat.name); return <Ico className="size-4 text-primary" />; })()}
               </span>
               <div className="flex-1">
                 <p className="text-sm font-medium text-foreground">{cat.name}</p>
