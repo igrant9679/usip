@@ -123,6 +123,18 @@ describe("Elsie's card", () => {
     expect(await refused(byName("active"))).toContain(JSON.stringify(TIMEZONE_UNSET_ON_LAUNCH).slice(1, -1));
   });
 
+  it("nor does one more than the workspace may run at once", async () => {
+    settings().areMaxConcurrentCampaigns = 1;
+    rows("are_campaigns").push({ ...campaign(), id: 15, name: "Example schools", status: "active" });
+    const said = await refused(byName("active"));
+    expect(said).toContain("ask a workspace admin");
+    await expect(caller().are.campaigns.setStatus({ id: 13, status: "active" })).rejects.toThrow(/ask a workspace admin/);
+    // The one that is running holds its own place: saving it again is not a second one.
+    await caller().are.campaigns.setStatus({ id: 15, status: "active" });
+    settings().areMaxConcurrentCampaigns = 2;
+    expect(await card(byName("active"))).toContain('Activate "Example counties"');
+  });
+
   it("nor does one that isn't here, or is that way already", async () => {
     rows("are_campaigns").push({ ...campaign(), id: 14, workspaceId: WS + 1, name: "Someone else's" });
     const r = await refused(byName("active", 14));

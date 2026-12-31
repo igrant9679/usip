@@ -160,6 +160,14 @@ describe("Max Concurrent Campaigns is a start gate, and only a start gate", () =
   const conc = read("server/services/are/campaignConcurrency.ts");
   const campaigns = read("server/routers/are/campaigns.ts");
   const proposals = read("server/services/campaignProposals.ts");
+  // setStatus asks the shared start rule (2026-12-31); campaignStartEverywhere.test.ts runs it at the limit.
+  const rule = read("server/services/are/campaignStart.ts");
+  const mayStart = rule.slice(rule.indexOf("export async function assertMayStart("), rule.indexOf("\n}\n", rule.indexOf("export async function assertMayStart(")));
+  const setStatusAsks = () => {
+    const at = campaigns.indexOf("setStatus: workspaceProcedure");
+    expect(campaigns.slice(at, campaigns.indexOf(".set(updates)", at))).toContain("await assertMayStart(db, ctx.workspace.id, current, input)");
+    expect(mayStart).toContain("campaignHeadroom(workspaceId)");
+  };
 
   it("the helper reads the column and counts only ACTIVE campaigns", () => {
     expect(conc).toContain("areMaxConcurrentCampaigns");
@@ -169,17 +177,15 @@ describe("Max Concurrent Campaigns is a start gate, and only a start gate", () =
 
   it("both activation doors in the campaigns router consult it", () => {
     const create = campaigns.slice(campaigns.indexOf("create: workspaceProcedure"), campaigns.indexOf("$returningId()"));
-    const setStatus = campaigns.slice(campaigns.indexOf("setStatus: workspaceProcedure"));
     expect(create).toContain("campaignHeadroom(ctx.workspace.id)");
     expect(create).toContain("if (input.launch)"); // a DRAFT is never refused
-    expect(setStatus).toContain("campaignHeadroom(ctx.workspace.id)");
+    setStatusAsks();
   });
 
   it("re-activating an already-active campaign is never refused", () => {
     // The campaign occupies the slot it is being counted against, so a no-op
     // re-save at exactly the limit would fail and read as a broken button.
-    const setStatus = campaigns.slice(campaigns.indexOf("setStatus: workspaceProcedure"));
-    expect(setStatus).toMatch(/current\.status !== "active"/);
+    expect(mayStart).toContain('if (c.status === "active") return;');
   });
 
   it("the cap error names a control the reader can actually reach", () => {
@@ -218,8 +224,7 @@ describe("Max Concurrent Campaigns is a start gate, and only a start gate", () =
     expect(fn).toContain('status: "draft"');
     expect(fn).not.toContain('status: "active"');
     expect(fn).not.toContain("campaignHeadroom");
-    const setStatus = campaigns.slice(campaigns.indexOf("setStatus: workspaceProcedure"));
-    expect(setStatus).toContain("campaignHeadroom(ctx.workspace.id)");
+    setStatusAsks();
   });
 });
 
