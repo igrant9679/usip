@@ -246,18 +246,18 @@ export async function saveFitRules(db: Db, o: { ws: number; userId: number; obje
       }
       await tx.delete(scoreCriteria).where(and(eq(scoreCriteria.workspaceId, o.ws), eq(scoreCriteria.scoreModelId, modelId)));
       await tx.delete(scoreCriteriaGroups).where(and(eq(scoreCriteriaGroups.workspaceId, o.ws), eq(scoreCriteriaGroups.scoreModelId, modelId)));
-      // updatedAt: every score older than this is worked out again (keepScores.ts).
-      await tx.update(scoreModels).set({ ...lines, name: o.name, updatedAt: new Date() } as never).where(and(eq(scoreModels.workspaceId, o.ws), eq(scoreModels.id, modelId)));
+      await tx.update(scoreModels).set({ ...lines, name: o.name } as never).where(and(eq(scoreModels.workspaceId, o.ws), eq(scoreModels.id, modelId)));
     } else {
       await tx.update(scoreModels).set({ isPrimary: false } as never).where(and(eq(scoreModels.workspaceId, o.ws), eq(scoreModels.objectType, o.object)));
       modelId = idOf(await tx.insert(scoreModels).values({ ...row, ...lines, name: o.name, status: "active", isPrimary: true } as never));
     }
     await putRules(tx, o.ws, modelId, o.rules);
-    // A person's score and priority read their company's.
-    if (o.object === "company") {
-      await tx.update(scoreModels).set({ updatedAt: new Date() } as never)
-        .where(and(eq(scoreModels.workspaceId, o.ws), eq(scoreModels.objectType, "person"), eq(scoreModels.isPrimary, true), eq(scoreModels.status, "active")));
-    }
+    // Every score older than this is worked out again (keepScores.ts), so it is
+    // the last thing written: whoever is scored before the commit read the old
+    // rules. New company rules make the people due too: a person's score and
+    // priority read their company's.
+    await tx.update(scoreModels).set({ updatedAt: new Date() } as never)
+      .where(and(eq(scoreModels.workspaceId, o.ws), o.object === "company" ? undefined : eq(scoreModels.objectType, "person"), eq(scoreModels.isPrimary, true), eq(scoreModels.status, "active")));
     return { modelId };
   });
 }
