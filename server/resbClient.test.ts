@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { PEOPLE_VERIFY_MAX } from "./services/peopleVerify";
 
 const read = (rel: string) => readFileSync(join(__dirname, "..", rel), "utf8").replace(/\r\n/g, "\n");
 /** The text from `start` up to (not including) `end`, failing loudly when either is missing. */
@@ -188,7 +189,9 @@ describe("verify People from the screen (F39) and the credits card (F10)", () =>
     expect(ask).toContain('vendor: "Reoon"');
     // 2026-11-07 (CRMP, F30): the count is the selection or all matching; all
     // matching goes through bulkByFilter's verify, which keeps the same checks.
-    expect(ask).toContain("count: n,");
+    // 2026-12-31: at most what one run takes, never the whole selection's worth.
+    expect(ask).toContain("count: Math.min(n, VERIFY_AT_A_TIME),");
+    expect(st).toContain(`const VERIFY_AT_A_TIME = ${PEOPLE_VERIFY_MAX};`);
     expect(ask).toContain(": verifyBulk.mutate({ ids: selectedIds })));");
     expect(ask).toContain(`enrichByFilter.mutate({ action: "verify", filter: matching.filter as any, expectedTotal: matching.total })`);
     expect(menu).toContain("trpc.prospects.verifyEmailBulk.useMutation({");

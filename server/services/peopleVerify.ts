@@ -13,13 +13,13 @@
  * out before anything is queued, so they cost nothing.
  */
 import { and, eq, inArray, isNotNull, ne } from "drizzle-orm";
-import { prospects } from "../../drizzle/schema";
+import { prospects, scoreModels, scoreResults } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { recordAudit } from "../audit";
-import { callerContextFor, enqueueJob, findActiveJob, kickJobs, registerJobKind } from "./jobs/runner";
+import { activeJobPayloads, callerContextFor, enqueueJob, findActiveJob, kickJobs, registerJobKind } from "./jobs/runner";
 
 export const PEOPLE_VERIFY_JOB = "prospects.verifyEmail";
-/** People per bulk verify: one selection page of People at most. */
+/** People per bulk verify, and so the most credits one press can spend. Of more, nextToVerify picks. */
 export const PEOPLE_VERIFY_MAX = 200;
 
 type Payload = { prospectIds: number[] };
@@ -64,6 +64,39 @@ export async function peopleWithEmail(workspaceId: number, ids: number[]): Promi
   ));
   const have = new Set(rows.map((r) => r.id));
   return ids.filter((id) => have.has(id));
+}
+
+/**
+ * Whose turn it is when more are chosen than one run takes (2026-12-31: above
+ * 200 the button was off, and only narrower filters brought it back). Nobody
+ * a verify is working on already. Addresses without a verdict come first,
+ * those never checked before those that came back unknown; then the checks
+ * longest ago. Among equals the best fit, by the workspace's own rules. So
+ * pressing it again goes on where the last run stopped.
+ */
+export async function nextToVerify(workspaceId: number, ids: number[], limit: number): Promise<{ ids: number[]; left: number }> {
+  const db = await getDb();
+  if (!db || ids.length === 0) return { ids: [], left: 0 };
+  const busy = new Set((await activeJobPayloads<Payload>(workspaceId, PEOPLE_VERIFY_JOB)).flatMap((p) => p.prospectIds ?? []));
+  const free = ids.filter((id) => !busy.has(id));
+  if (free.length === 0) return { ids: [], left: 0 };
+  const people = await db.select({ id: prospects.id, status: prospects.emailStatus, at: prospects.emailVerifiedAt }).from(prospects)
+    .where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.id, free)));
+  const scores = await db.select({ id: scoreResults.objectId, score: scoreResults.normalizedScore, out: scoreResults.isDisqualified }).from(scoreResults)
+    .innerJoin(scoreModels, eq(scoreModels.id, scoreResults.scoreModelId))
+    .where(and(
+      eq(scoreResults.workspaceId, workspaceId), eq(scoreResults.objectType, "person"), inArray(scoreResults.objectId, free),
+      eq(scoreModels.workspaceId, workspaceId), eq(scoreModels.isPrimary, true), eq(scoreModels.status, "active"),
+    ));
+  const fit = new Map(scores.map((s) => [s.id, s.out ? -1 : Number(s.score)]));
+  const order = people.map((p) => ({
+    id: p.id,
+    known: p.status && p.status !== "unknown" ? 1 : 0,
+    at: p.at ? new Date(p.at).getTime() : 0,
+    // Nobody has scored them: after a poor fit, before somebody ruled out.
+    fit: fit.get(p.id) ?? -0.5,
+  })).sort((a, b) => a.known - b.known || a.at - b.at || b.fit - a.fit || a.id - b.id);
+  return { ids: order.slice(0, limit).map((p) => p.id), left: Math.max(0, order.length - limit) };
 }
 
 /** Queue the verify, or hand back the same selection's job already running. */

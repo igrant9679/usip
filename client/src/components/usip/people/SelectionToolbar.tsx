@@ -581,6 +581,9 @@ export function AddToListMenu({ selectedIds, trigger, matching, of = "people" }:
 
 /* ───────────────────────────── Enrich / More ──────────────────────────── */
 
+/** Addresses one verify spends credits on (server: PEOPLE_VERIFY_MAX). */
+const VERIFY_AT_A_TIME = 200;
+
 function EnrichMenu({ selectedIds, matching, lookupIds }: { selectedIds: number[]; matching?: MatchingSelection; lookupIds: number[] | null }) {
   const utils = trpc.useUtils();
   const n = matching ? matching.total : selectedIds.length;
@@ -607,7 +610,7 @@ function EnrichMenu({ selectedIds, matching, lookupIds }: { selectedIds: number[
     onError: (e) => toast.error(e.message),
   });
   const enrichByFilter = trpc.prospects.bulkByFilter.useMutation({
-    onSuccess: (r) => { if (r.verify) { setVerifyJobId(r.jobId); toast.info(`Verifying ${r.total.toLocaleString()} in the background.`); } else fullJob.follow(r.jobId, r.total, "Enriching"); },
+    onSuccess: (r) => { if (r.verify) followVerify(r);  else fullJob.follow(r.jobId, r.total, "Enriching"); },
     onError: (e) => toast.error(e.message),
   });
   const startFull = () => {
@@ -621,15 +624,14 @@ function EnrichMenu({ selectedIds, matching, lookupIds }: { selectedIds: number[
   // (F8). It follows the job, then refreshes People and the Data health counts.
   const { isManager } = useWorkspaceRole();
   const [verifyJobId, setVerifyJobId] = useState<number | null>(null);
-  const verifyBulk = trpc.prospects.verifyEmailBulk.useMutation({
-    onSuccess: (r) => {
-      setVerifyJobId(r.jobId);
-      toast.info(r.existing
-        ? "These people are already being verified; following that job."
-        : `Verifying ${r.queued} ${r.queued === 1 ? "address" : "addresses"} in the background${r.noEmail ? ` (${r.noEmail} with no address skipped)` : ""}.`);
-    },
-    onError: (e) => toast.error(e.message),
-  });
+  const followVerify = (r: { jobId: number; existing: boolean; queued: number; noEmail: number; left: number }) => {
+    setVerifyJobId(r.jobId);
+    toast.info(r.existing
+      ? "These people are already being verified; following that job."
+      : `Verifying ${r.queued.toLocaleString()} ${r.queued === 1 ? "address" : "addresses"} in the background${r.noEmail ? ` (${r.noEmail.toLocaleString()} with no address skipped)` : ""}.`,
+    r.left ? { description: `${r.left.toLocaleString()} more ${r.left === 1 ? "is" : "are"} left for the next time you press it.` } : undefined);
+  };
+  const verifyBulk = trpc.prospects.verifyEmailBulk.useMutation({ onSuccess: followVerify, onError: (e) => toast.error(e.message) });
   const verifyJob = trpc.prospects.verifyJob.useQuery({ jobId: verifyJobId ?? 0 }, {
     enabled: verifyJobId != null,
     refetchInterval: (q) => {
@@ -646,13 +648,15 @@ function EnrichMenu({ selectedIds, matching, lookupIds }: { selectedIds: number[
     utils.dataHealth.getMetrics.invalidate();
     setVerifyJobId(null);
   }, [verifyJob.data, verifyJobId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Of more than one run takes, the server picks whose turn it is (peopleVerify.ts, nextToVerify).
+  const inTurn = n > VERIFY_AT_A_TIME;
   const askVerify = () => confirmPaidLookup({
-    title: `Verify the emails of ${n.toLocaleString()} ${n === 1 ? "person" : "people"}?`,
+    title: inTurn ? `Verify the next ${VERIFY_AT_A_TIME} of these ${n.toLocaleString()} people?` : `Verify the emails of ${n.toLocaleString()} ${n === 1 ? "person" : "people"}?`,
     vendor: "Reoon",
-    count: n,
+    count: Math.min(n, VERIFY_AT_A_TIME),
     unit: "daily credit",
     allowance: budgets.data?.reoon.allowance ?? null,
-    note: "People with no address are skipped and cost nothing. It runs in the background; each verdict lands on the person and in Data health.",
+    note: `${inTurn ? "Addresses nobody has verified go first, the best fits before the others; press it again for the rest. " : ""}People with no address are skipped and cost nothing. It runs in the background; each verdict lands on the person and in Data health.`,
     confirmLabel: "Verify",
   }, () => (matching
     ? enrichByFilter.mutate({ action: "verify", filter: matching.filter as any, expectedTotal: matching.total })
@@ -680,8 +684,8 @@ function EnrichMenu({ selectedIds, matching, lookupIds }: { selectedIds: number[
         <DropdownMenuItem disabled={busy || !lookupIds?.length} onClick={start}><Mail className="size-4 mr-2" /> Detect job changes</DropdownMenuItem>
         {/* Managers and admins, as prospects.verifyEmail requires. */}
         {isManager && (
-          <DropdownMenuItem disabled={busy || n > 200} onClick={askVerify}>
-            <ShieldCheck className="size-4 mr-2" /> {n > 200 ? "Verify emails (200 at a time)" : "Verify emails"}
+          <DropdownMenuItem disabled={busy || n > 5000} onClick={askVerify}>
+            <ShieldCheck className="size-4 mr-2" /> {n > 5000 ? "Verify emails (choose 5,000 at most)" : inTurn ? `Verify emails (${VERIFY_AT_A_TIME} at a time)` : "Verify emails"}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

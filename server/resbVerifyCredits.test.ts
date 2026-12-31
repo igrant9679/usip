@@ -115,6 +115,81 @@ describe("verify People from the screen (F39)", () => {
     await expect(caller().prospects.verifyEmailBulk({ ids: [1] })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
   });
 
+  describe("more people than one run takes", () => {
+    const many = (from: number, to: number, over: Record<string, unknown> = {}) => { for (let id = from; id <= to; id++) { person(id, `p${id}@acme.example`); Object.assign(row("prospects", id), over); } };
+    const score = (id: number, n: number, over: Record<string, unknown> = {}) => rows("score_results").push({ id: rows("score_results").length + 1, workspaceId: WS, scoreModelId: 7, objectType: "person", objectId: id, normalizedScore: String(n), isDisqualified: false, ...over });
+    const all = () => rows("prospects").map((p) => p.id);
+    const taken = () => rows("bulk_jobs").at(-1).payload.prospectIds as number[];
+    beforeEach(() => { rows("score_models").push({ id: 7, workspaceId: WS, objectType: "person", isPrimary: true, status: "active" }); });
+
+    it("the best fits nobody has checked go first, then the others, and the oldest checks last", async () => {
+      many(1, 190); // no score
+      many(191, 196, { emailStatus: "valid", emailVerifiedAt: new Date("2026-12-01T00:00:00Z") });
+      many(197, 199, { emailStatus: "invalid", emailVerifiedAt: new Date("2026-06-01T00:00:00Z") });
+      many(200, 202, { emailStatus: "unknown", emailVerifiedAt: new Date("2026-11-01T00:00:00Z") });
+      many(203, 205, { emailStatus: "unknown" });
+      person(206, null);
+      score(204, 40); score(205, 90); score(203, 95, { isDisqualified: true }); score(202, 99); score(5, 0); score(191, 100);
+      // Not by these rules: another workspace's, and a set since replaced.
+      rows("score_models").push({ id: 8, workspaceId: WS, objectType: "person", isPrimary: false, status: "archived" });
+      score(9, 99, { workspaceId: 3 }); score(10, 99, { scoreModelId: 8 });
+      const r = await caller().prospects.verifyEmailBulk({ ids: all() });
+      expect(r).toMatchObject({ queued: 200, left: 5, noEmail: 1, existing: false });
+      const got = taken();
+      expect(got.slice(0, 4)).toEqual([205, 204, 5, 1]);
+      expect(got.slice(192, 200)).toEqual([203, 202, 200, 201, 197, 198, 199, 191]);
+    });
+
+    it("pressed again, it goes on with the rest and never takes anybody twice", async () => {
+      many(1, 450);
+      const first = await caller().prospects.verifyEmailBulk({ ids: all() });
+      const a = taken();
+      const second = await caller().prospects.verifyEmailBulk({ ids: all() });
+      const b = taken();
+      const third = await caller().prospects.verifyEmailBulk({ ids: all() });
+      const c = taken();
+      expect([first, second, third].map((r) => [r.queued, r.left])).toEqual([[200, 250], [200, 50], [50, 0]]);
+      expect(new Set([...a, ...b, ...c]).size).toBe(450);
+      await expect(caller().prospects.verifyEmailBulk({ ids: all() })).rejects.toThrow(/being verified already/);
+      expect(rows("bulk_jobs")).toHaveLength(3);
+    });
+
+    it("somebody a finished run had can be verified again", async () => {
+      many(1, 201);
+      await caller().prospects.verifyEmailBulk({ ids: all() });
+      rows("bulk_jobs")[0].status = "done";
+      expect(await caller().prospects.verifyEmailBulk({ ids: all() })).toMatchObject({ queued: 200, left: 1 });
+    });
+
+    it("exactly 200 are all taken, as before", async () => {
+      many(1, 200);
+      expect(await caller().prospects.verifyEmailBulk({ ids: all() })).toMatchObject({ queued: 200, left: 0 });
+      expect(await caller().prospects.verifyEmailBulk({ ids: all() })).toMatchObject({ existing: true });
+    });
+
+    it("takes no more than the shared key's allowance has room for, and none when it is used up", async () => {
+      many(1, 201);
+      h.reoonKey = "shared-key";
+      process.env.REOON_API_KEY = "shared-key";
+      rows("workspace_settings").push({ workspaceId: WS, sharedReoonKey: true, sharedReoonDailyCap: 30 });
+      const used = { id: 1, workspaceId: WS, day: spendDay(), vendor: "reoon", meter: "daily_credits", model: "", keySource: "shared", feature: "x", quantity: 9, calls: 9 };
+      rows("spend_ledger").push(used);
+      expect(await caller().prospects.verifyEmailBulk({ ids: all() })).toMatchObject({ queued: 21, left: 180 });
+      used.quantity = 30;
+      await expect(caller().prospects.verifyEmailBulk({ ids: all() })).rejects.toThrow(/used today's allowance/);
+      expect(rows("bulk_jobs")).toHaveLength(1);
+    });
+
+    it("everyone matching the filters is taken in turn too, and is still a manager's", async () => {
+      many(1, 203);
+      score(203, 80);
+      expect(await caller().prospects.bulkByFilter({ action: "verify", filter: { emailStatus: "unknown" }, expectedTotal: 203 })).toMatchObject({ verify: true, queued: 200, left: 3, total: 203 });
+      expect(taken()[0]).toBe(203);
+      role = "rep";
+      await expect(caller().prospects.bulkByFilter({ action: "verify", filter: { emailStatus: "unknown" }, expectedTotal: 203 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    });
+  });
+
   it("someone removed from the workspace since does not keep verifying in it", async () => {
     person(1, "ann@acme.example");
     const r = await caller().prospects.verifyEmailBulk({ ids: [1] });

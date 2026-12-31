@@ -21,7 +21,9 @@ import { cn } from "@/lib/utils";
  * One card per row: an optional checkbox (the bulk selection, kept), the
  * primary line, then label / value pairs. A card opens like its row (click,
  * Enter or Space); the checkbox and anything interactive inside a value stop
- * there.
+ * there. `onCheckAll` is the table header's own tick: without it a phone had no
+ * way to select a page but a tap for each of its fifty cards, and "Select all
+ * N matching", which waits for a whole page, was out of reach.
  */
 export type CardField<T> = { key: string; label: ReactNode; render: (row: T) => ReactNode };
 
@@ -35,6 +37,8 @@ export function RecordCards<T>({
   checked,
   onCheck,
   checkLabel = "Select",
+  allChecked,
+  onCheckAll,
   busy,
   className,
   label,
@@ -52,6 +56,9 @@ export function RecordCards<T>({
   checked?: (row: T) => boolean;
   onCheck?: (row: T) => void;
   checkLabel?: string;
+  /** The table header's tick: every row on this page. */
+  allChecked?: boolean;
+  onCheckAll?: () => void;
   /** The next page is loading behind these rows. */
   busy?: boolean;
   className?: string;
@@ -65,6 +72,14 @@ export function RecordCards<T>({
       data-record-cards=""
       className={cn("divide-y divide-border/60 transition-opacity", busy && "opacity-60", className)}
     >
+      {onCheckAll && rows.length > 0 && (
+        <li className="bg-muted/40">
+          <label className="flex items-center gap-3 px-3 py-2.5 text-xs text-muted-foreground">
+            <Checkbox checked={!!allChecked} onCheckedChange={onCheckAll} className="size-4" />
+            Select all on this page
+          </label>
+        </li>
+      )}
       {rows.map((row) => {
         const on = selected?.(row) ?? false;
         return (

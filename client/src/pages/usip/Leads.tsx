@@ -478,6 +478,8 @@ export default function Leads() {
                 checked={(l) => matchingAll || selectedIds.has(l.id)}
                 onCheck={(l) => toggleOne(l.id)}
                 checkLabel="Select lead"
+                allChecked={allSelected}
+                onCheckAll={toggleAll}
               />
               ) : (
               <ListTable busy={isPlaceholderData}>
