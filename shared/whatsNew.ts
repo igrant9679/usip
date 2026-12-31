@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "tasks-in-bulk", at: "2026-12-31T21:00:00Z",
+    title: "Give or cancel many tasks at once",
+    body: "On Tasks, press Select, tick the ones you mean or select them all, then give them to a colleague or cancel them. Filters count, so you can hand on every task no one has yet in one go. Your colleague gets one notification, and a cancel can be undone.",
+    href: "/v2/tasks",
+  },
+  {
     id: "tasks-have-an-owner", at: "2026-12-31T20:00:00Z",
     title: "Every new task belongs to somebody",
     body: "Tasks from a sequence, an autopilot or a job change now go to whoever looks after that person or sequence. Approve a draft nobody has yet and it becomes yours; before, it could drop out of sight. On Tasks you can also give a task to a colleague, who is told, and list the ones no one has yet.",
