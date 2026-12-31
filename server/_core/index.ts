@@ -1017,6 +1017,18 @@ async function startServer() {
   setTimeout(runLeadRescore, 29 * 60 * 1000); // stagger: 29 minutes after boot
   setInterval(runLeadRescore, 60 * 60 * 1000); // hourly; bounded per run
 
+  // Fit scores keep themselves current: a new person is scored within ten
+  // minutes, and again when they or the rules change (scoring/keepScores.ts).
+  const runFitScores = guardOverlap("FitScores", () =>
+    import("../services/scoring/keepScores")
+      .then((m) => m.runFitScoresAllWorkspaces())
+      .then((r) => {
+        if (r.scored || r.failed) console.log(`[FitScores] scored=${r.scored} failed=${r.failed}`);
+      }),
+  );
+  setTimeout(runFitScores, 6 * 60 * 1000); // stagger: 6 minutes after boot
+  setInterval(runFitScores, 10 * 60 * 1000); // every 10 minutes; bounded per run
+
   // Emails about an ended membership (Terms, section 17): read-only until
   // which day, and a warning seven days before deletion. Each claimed first,
   // so each person is told each thing once.

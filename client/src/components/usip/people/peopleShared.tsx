@@ -590,6 +590,7 @@ export const COMPANY_FIELD_GROUPS: FieldGroup[] = [
 
 export const SORT_FIELDS: { value: SortField; label: string }[] = [
   { value: "relevance", label: "Relevance" },
+  { value: "fit", label: "Fit score" },
   { value: "name", label: "Name" },
   { value: "title", label: "Job title" },
   { value: "emails", label: "Emails" },

@@ -95,6 +95,19 @@ export async function loadModelBundle(ws: number, modelId: number): Promise<Mode
   return { model, groups, criteria };
 }
 
+/** A changed criterion changes the rules: every score older than this is worked out again (keepScores.ts). */
+async function rulesChanged(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, ws: number, modelId: number | undefined): Promise<void> {
+  if (modelId === undefined) return;
+  await db.update(scoreModels).set({ updatedAt: new Date() } as never)
+    .where(and(eq(scoreModels.workspaceId, ws), eq(scoreModels.id, modelId)));
+}
+const modelOfGroup = async (db: NonNullable<Awaited<ReturnType<typeof getDb>>>, ws: number, groupId: number) =>
+  (await db.select({ id: scoreCriteriaGroups.scoreModelId }).from(scoreCriteriaGroups)
+    .where(and(eq(scoreCriteriaGroups.workspaceId, ws), eq(scoreCriteriaGroups.id, groupId))).limit(1))[0]?.id;
+const modelOfCriterion = async (db: NonNullable<Awaited<ReturnType<typeof getDb>>>, ws: number, criterionId: number) =>
+  (await db.select({ id: scoreCriteria.scoreModelId }).from(scoreCriteria)
+    .where(and(eq(scoreCriteria.workspaceId, ws), eq(scoreCriteria.id, criterionId))).limit(1))[0]?.id;
+
 /* ─── criteria groups ─── */
 export async function createCriteriaGroup(opts: {
   workspaceId: number; scoreModelId: number; name: string; maxPoints: number;
@@ -115,12 +128,15 @@ export async function updateCriteriaGroup(ws: number, groupId: number, patch: Re
   if (!db) return;
   await db.update(scoreCriteriaGroups).set(patch as never)
     .where(and(eq(scoreCriteriaGroups.workspaceId, ws), eq(scoreCriteriaGroups.id, groupId)));
+  await rulesChanged(db, ws, await modelOfGroup(db, ws, groupId));
 }
 export async function deleteCriteriaGroup(ws: number, groupId: number): Promise<void> {
   const db = await getDb();
   if (!db) return;
+  const modelId = await modelOfGroup(db, ws, groupId);
   await db.delete(scoreCriteria).where(and(eq(scoreCriteria.workspaceId, ws), eq(scoreCriteria.groupId, groupId)));
   await db.delete(scoreCriteriaGroups).where(and(eq(scoreCriteriaGroups.workspaceId, ws), eq(scoreCriteriaGroups.id, groupId)));
+  await rulesChanged(db, ws, modelId);
 }
 
 /* ─── criteria ─── */
@@ -154,6 +170,7 @@ export async function createCriterion(ws: number, scoreModelId: number, c: Crite
     isDisqualifier: c.isDisqualifier ?? c.criterionType === "disqualifier",
     explanationTemplate: c.explanationTemplate ?? null, orderIndex: c.orderIndex ?? 0,
   } as never);
+  await rulesChanged(db, ws, scoreModelId);
   return insertId(res);
 }
 export async function updateCriterion(ws: number, criterionId: number, patch: Record<string, unknown>): Promise<void> {
@@ -161,9 +178,12 @@ export async function updateCriterion(ws: number, criterionId: number, patch: Re
   if (!db) return;
   await db.update(scoreCriteria).set(patch as never)
     .where(and(eq(scoreCriteria.workspaceId, ws), eq(scoreCriteria.id, criterionId)));
+  await rulesChanged(db, ws, await modelOfCriterion(db, ws, criterionId));
 }
 export async function deleteCriterion(ws: number, criterionId: number): Promise<void> {
   const db = await getDb();
   if (!db) return;
+  const modelId = await modelOfCriterion(db, ws, criterionId);
   await db.delete(scoreCriteria).where(and(eq(scoreCriteria.workspaceId, ws), eq(scoreCriteria.id, criterionId)));
+  await rulesChanged(db, ws, modelId);
 }

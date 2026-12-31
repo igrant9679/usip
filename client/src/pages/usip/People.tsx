@@ -378,11 +378,12 @@ export default function People() {
   }, [search, titleQ, companyQ, locationQ, industryQ, educationQ, linkedinQ]);
 
   // ── server query ──
-  // Client SortField → prospects.list sort enum ("relevance" = fit score).
+  // Client SortField → prospects.list sort enum. "relevance" is the server's
+  // "fit", which is data confidence; the fit score sorts through sortByScore.
   // "employees" is the company's headcount, sorted on the server (R96); it
   // mapped to the company name.
   const SERVER_SORT: Record<SortField, "fit" | "name" | "title" | "company" | "email" | "phone" | "industry" | "employees"> = {
-    relevance: "fit", name: "name", title: "title", emails: "email",
+    relevance: "fit", fit: "fit", name: "name", title: "title", emails: "email",
     company: "company", phone: "phone", employees: "employees", industries: "industry",
   };
   // Tier / seniority / sort are whole-dataset (server) filters — reset paging
@@ -412,6 +413,7 @@ export default function People() {
     hasLinkedin: hasLinkedin || undefined,
     sortField: SERVER_SORT[sortField],
     sortDir,
+    sortByScore: sortField === "fit" ? sortDir : undefined,
   };
   // The previous page stays on screen while the next one loads, pager and all
   // (audit 2026-10-20, U28): a page turn dropped to the skeleton and hid the pager.
@@ -423,7 +425,7 @@ export default function People() {
   // made on the old one must not ride along to the bulk actions (R4).
   useClearOnChange(listQuery, () => { setChecked(new Set()); setMatchingAll(false); });
   // The filter "all matching" means: the list's query without its paging or sort.
-  const { page: _page, perPage: _perPage, sortField: _sortField, sortDir: _sortDir, ...matchFilter } = listQuery;
+  const { page: _page, perPage: _perPage, sortField: _sortField, sortDir: _sortDir, sortByScore: _sortByScore, ...matchFilter } = listQuery;
 
   const total = data?.total ?? 0;
   const pageRows = (data?.data ?? []) as Prospect[];

@@ -444,7 +444,7 @@ describe("People sorts end in the id (R61)", () => {
     expect(peopleOrder("name", "desc").map(sqlOf)).toEqual(["`prospects`.`firstName` desc", "`prospects`.`lastName` desc", "`prospects`.`id` desc"]);
     for (const f of ["fit", "title", "email", "phone", "industry"]) expect(sqlOf(peopleOrder(f, "asc").at(-1)), f).toBe("`prospects`.`id` asc");
     expect(peopleOrder(undefined, undefined).map(sqlOf)).toEqual(["`prospects`.`createdAt` desc", "`prospects`.`id` desc"]);
-    expect(read("server/routers/prospects.ts")).toContain("[desc(scoreResults.normalizedScore), desc(prospects.id)]");
+    expect(read("server/routers/prospects.ts")).toContain("[unscoredLast, desc(scoreResults.normalizedScore), desc(prospects.id)]");
   });
 });
 

@@ -308,7 +308,9 @@ describe("the sweep runs on the existing sequence tick", () => {
     // 51 since 2026-12-31: the Sent folder read (sentFromMailbox), which writes
     // unipile_emails_cache and fills in a missing Message-ID on email_drafts
     // and email_log; no sequence table, and it sends nothing.
-    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(51);
+    // 52 since 2026-12-31: fit scores (scoring/keepScores), which writes only
+    // the score tables; no sequence table, and nothing that sends reads them.
+    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(52);
   });
 });
 

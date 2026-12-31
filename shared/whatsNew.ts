@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "scores-keep-up", at: "2026-12-31T14:15:00Z",
+    title: "Fit scores keep up by themselves",
+    body: "Most people said Not scored, because a fit score was only worked out when somebody pressed Recalculate. Velocity now scores new people and companies within about ten minutes by your workspace's fit rules, and again when they or the rules change. People can be sorted by Fit score. Press a score to see what it is made of.",
+    href: "/v2/people?sort=fit",
+  },
+  {
     id: "people-to-reach", at: "2026-12-31T13:45:00Z",
     title: "Home suggests people worth reaching out to",
     body: "The Suggested leads card listed whoever was added last. It is now People to reach out to: your best fits with a checked address that nobody is working on yet, then your newest people without a score. Anyone already in a campaign or sequence, written to, given a task, unsubscribed or set aside is left out. Press a name to open that person. Nothing is sent.",

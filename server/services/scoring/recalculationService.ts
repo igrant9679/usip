@@ -13,7 +13,6 @@ import { loadScoringContext } from "./fieldResolver";
 import { calculatePriorityForObject, persistPriority } from "./priorityService";
 import type { ObjectType, ScoreComputation } from "./types";
 
-const MAX_BATCH = 5000;
 const insertId = (res: unknown): number => Number((res as { insertId?: number }[])[0]?.insertId ?? 0);
 
 /** Score one object against one specific model (fit models only). */
@@ -42,12 +41,13 @@ async function objectIdsFor(ws: number, objectType: ObjectType): Promise<number[
   const db = await getDb();
   if (!db) return [];
   if (objectType === "person") {
+    // All of them: this stopped at 5,000, and said "completed" (2026-12-31).
     const rows = await db.select({ id: prospects.id }).from(prospects)
-      .where(eq(prospects.workspaceId, ws)).limit(MAX_BATCH);
+      .where(eq(prospects.workspaceId, ws));
     return rows.map((r) => r.id);
   }
   const rows = await db.select({ id: accounts.id }).from(accounts)
-    .where(eq(accounts.workspaceId, ws)).limit(MAX_BATCH);
+    .where(eq(accounts.workspaceId, ws));
   return rows.map((r) => r.id);
 }
 
