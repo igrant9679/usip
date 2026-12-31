@@ -42,7 +42,8 @@ import { promoteProspectRow } from "../services/prospectPromotion";
 import { describeWriteError } from "../services/dbWriteError";
 import { carryCorrectedAddress, returnOldWorkAddress } from "../services/addressFollow";
 import { validZone } from "@shared/recipientTime";
-import { PEOPLE_FILTER, PEOPLE_MATCH_MAX, matchingPeopleIds, peopleFilterConditions } from "../services/peopleFilter";
+import { FIT_RATINGS } from "@shared/fitRules";
+import { PEOPLE_FILTER, PEOPLE_FILTER_SHAPE, PEOPLE_MATCH_MAX, fitCondition, matchingPeopleIds, peopleFilterConditions } from "../services/peopleFilter";
 // Static, so the bulk job kind is registered when the server boots and a job
 // queued before a restart is picked up again (services/jobs/runner).
 import { BULK_JOB, queueBulk } from "../services/bulkByFilter";
@@ -1005,6 +1006,8 @@ export const prospectsRouter = router({
         linkedinQ: z.string().trim().max(500).optional(),
         /** ICP confidence tier(s) — server-side (was a client-side page refinement). */
         tiers: z.array(z.enum(["high", "medium", "low"])).optional(),
+        /** How good a fit by the workspace's own rules: any of these (services/peopleFilter.ts). */
+        fits: PEOPLE_FILTER_SHAPE.fits,
         /** Seniority contains-match against ANY of these tokens (e.g. "vp"). */
         seniorities: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
         /** Whole-dataset sort (replaces the client-side loaded-page sort). */
@@ -1026,7 +1029,11 @@ export const prospectsRouter = router({
       // The filters as SQL, shared with "Select all N matching" (audit
       // 2026-10-20, F30): services/peopleFilter.ts. `promotedConds` stays
       // apart so the Total/Net new/Saved tiles count the whole filtered set.
-      const { conditions, promotedConds } = peopleFilterConditions(ctx.workspace.id, input);
+      const { conditions, promotedConds } = peopleFilterConditions(db, ctx.workspace.id, input);
+      // "At least good" is the fit filter with the ratings from there up.
+      if (input.scoreMinRating) {
+        conditions.push(fitCondition(db, ctx.workspace.id, FIT_RATINGS.slice(0, FIT_RATINGS.findIndex((r) => r.id === input.scoreMinRating) + 1).map((r) => r.id)));
+      }
 
       const offset = (input.page - 1) * input.perPage;
 
@@ -1037,8 +1044,8 @@ export const prospectsRouter = router({
       // Scores live in score_results, so a LEFT JOIN keeps unscored prospects
       // visible unless a positive score filter is applied. Only engages when a
       // score param is present AND a primary person model exists.
-      const wantsScore = !!(input.scoreMinRating || input.scoreDisqualified != null
-        || input.scoreMissing != null || input.scoreMin != null || input.scoreMax != null || input.sortByScore);
+      const byScore = input.scoreDisqualified != null || input.scoreMissing != null || input.scoreMin != null || input.scoreMax != null;
+      const wantsScore = byScore || !!input.sortByScore;
       let primaryModelId: number | null = null;
       if (wantsScore) {
         const [m] = await db.select({ id: scoreModels.id }).from(scoreModels)
@@ -1176,20 +1183,15 @@ export const prospectsRouter = router({
       const savedCount = Number(tileAgg?.saved ?? 0);
       const netNewCount = Number(tileAgg?.all ?? 0) - savedCount;
 
-      if (wantsScore && primaryModelId != null) {
+      // A filter holds without rules too: nobody has a score then. Only the sort has nothing to go by.
+      if (byScore || primaryModelId != null) {
         const joinCond = and(
           eq(scoreResults.objectId, prospects.id),
           eq(scoreResults.objectType, "person"),
           eq(scoreResults.workspaceId, ctx.workspace.id),
-          eq(scoreResults.scoreModelId, primaryModelId),
+          eq(scoreResults.scoreModelId, primaryModelId ?? 0),
         );
         const scoreConds = [...conditions, ...promotedConds];
-        if (input.scoreMinRating) {
-          const set: ("fair" | "good" | "excellent")[] = input.scoreMinRating === "excellent" ? ["excellent"]
-            : input.scoreMinRating === "good" ? ["good", "excellent"]
-              : ["fair", "good", "excellent"];
-          scoreConds.push(inArray(scoreResults.rating, set));
-        }
         if (input.scoreMissing === true) scoreConds.push(isNull(scoreResults.id));
         if (input.scoreMissing === false) scoreConds.push(isNotNull(scoreResults.id));
         if (input.scoreDisqualified === true) scoreConds.push(eq(scoreResults.isDisqualified, true));

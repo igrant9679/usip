@@ -304,10 +304,13 @@ function Lines({ rules, suggested, onChange }: { rules: Rules; suggested: Pick<R
   );
 }
 
-/** How many still wait for a score by the saved rules. */
+/** How many still wait for a score by the saved rules; once nobody does, the way to who came out well. */
 function Waiting({ object }: { object: FitObject }) {
   const { data } = trpc.scoring.fitProgress.useQuery({ object }, { refetchInterval: (q) => ((q.state.data?.waiting ?? 0) > 0 ? 5000 : false) });
-  if (!data || data.waiting === 0) return null;
+  if (!data || data.total === 0) return null;
+  if (data.waiting === 0) {
+    return <Link href={object === "company" ? "/v2/companies?rating=good" : "/v2/people?fit=excellent,good&sort=fit"} className="text-xs underline underline-offset-2">See the good fits</Link>;
+  }
   return (
     <span role="status" className="text-xs text-muted-foreground flex items-center gap-1.5">
       <Loader2 className="size-3.5 animate-spin" /> Scored {(data.total - data.waiting).toLocaleString()} of {many(data.total, object)} by the saved rules

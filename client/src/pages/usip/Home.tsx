@@ -131,7 +131,7 @@ const WIDGETS: Record<string, WidgetDef> = {
   people: {
     // Called "Suggested leads" until 2026-12-31, and listed the five newest
     // rows of People, whoever they were (services/suggestedPeople.ts).
-    title: "People to reach out to", category: "Execution", icon: Users, all: { label: "All people", href: "/v2/people" },
+    title: "People to reach out to", category: "Execution", icon: Users, all: { label: "All people", href: "/v2/people?sort=fit" },
     render: (c) => {
       const { basis, people } = c.suggested ?? { basis: "newest" as const, people: [] };
       return people.length === 0

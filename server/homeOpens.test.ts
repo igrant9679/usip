@@ -90,7 +90,7 @@ describe("each line opens what it names", () => {
     h.queries["opportunities.recent"] = got([{ id: 7, name: "Website", stage: "won", value: 10 }]);
     h.queries["dataHealth.getMetrics"] = got({ total: 10, pctWithEmail: 60 });
     const html = page();
-    expect(links(card(html, "People to reach out to"))).toEqual(["/v2/people", "/prospects/5"]);
+    expect(links(card(html, "People to reach out to"))).toEqual(["/v2/people?sort=fit", "/prospects/5"]);
     expect(links(card(html, "Recently updated companies"))).toEqual(["/v2/companies", "/v2/companies/6"]);
     expect(links(card(html, "Pending deals"))).toEqual(["/pipeline", "/opportunities/7"]);
     expect(links(card(html, "Recommendations"))).toEqual(["/v2/data-enrichment"]);

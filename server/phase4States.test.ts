@@ -170,7 +170,7 @@ describe("the audit's screens each tell a failure from nothing (X1.6)", () => {
     ["R88 people error", "client/src/pages/usip/People.tsx", /\) : error \? \(/],
     ["R88 people error offers a retry", "client/src/pages/usip/People.tsx", /load people\. \{error\.message\}[\s\S]{0,160}onClick=\{\(\) => refetch\(\)\}/],
     ["R88 filters", "client/src/pages/usip/People.tsx", /No people match these filters/],
-    ["R88 paging cannot strand you", "client/src/pages/usip/People.tsx", /useEffect\(\(\) => \{ setPage\(1\); \}, \[tiers, seniorities, sortField, sortDir\]\);/],
+    ["R88 paging cannot strand you", "client/src/pages/usip/People.tsx", /useEffect\(\(\) => \{ setPage\(1\); \}, \[tiers, seniorities, fits, sortField, sortDir\]\);/],
     ["R70 proposals", "client/src/pages/usip/Proposals.tsx", /listError && !list \? \(\s*<QueryError what="proposals"/],
   ];
   for (const [name, file, re] of cases) {
