@@ -24,6 +24,7 @@ import { accounts, contacts, leads, prospects, scoreResults, scoreModels, worksp
 import { recordAudit } from "../audit";
 import { runComprehensiveEnrichment } from "../services/enrichment/comprehensivePass";
 import { CONFIDENCE } from "../services/enrichment/fieldMerge";
+import { suggestedPeople } from "../services/suggestedPeople";
 import { companyFromHeadline } from "../services/enrichment/headlineCompany";
 import { normalizePersonNamePair, repairNamePair } from "../services/enrichment/personName";
 import { businessDomainFromEmail } from "../services/company/normalize";
@@ -963,6 +964,13 @@ export const prospectsRouter = router({
         keywords: [`${p.firstName} ${p.lastName}`].filter(Boolean),
       });
     }),
+
+  /** Home's "People to reach out to": the best fits nobody is working on yet. */
+  suggested: workspaceProcedure.query(async ({ ctx }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
+    return suggestedPeople(db, ctx.workspace.id);
+  }),
 
   list: workspaceProcedure
     .input(

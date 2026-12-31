@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "people-to-reach", at: "2026-12-31T13:45:00Z",
+    title: "Home suggests people worth reaching out to",
+    body: "The Suggested leads card listed whoever was added last. It is now People to reach out to: your best fits with a checked address that nobody is working on yet, then your newest people without a score. Anyone already in a campaign or sequence, written to, given a task, unsubscribed or set aside is left out. Press a name to open that person. Nothing is sent.",
+    href: "/v2/home?view=today",
+  },
+  {
     id: "home-opens", at: "2026-12-31T13:30:00Z",
     title: "Home opens what it shows",
     body: "Press a task, reply, lead, company or deal on Home and that one opens. Before, most did nothing, and Open beside a reply took you to the whole Inbox. Your tasks starts with what is due today, then what slipped most recently, and says when each is due. Recent replies is now called Replies to answer, and shows who wrote.",
