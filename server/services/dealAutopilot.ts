@@ -16,7 +16,7 @@
  */
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { and, eq, gte, inArray, lt, max, notInArray, sql } from "drizzle-orm";
-import { activeTaskStatuses } from "@shared/taskStatus";
+import { activeTaskStatuses, DISMISSED_SUGGESTION_DAYS } from "@shared/taskStatus";
 import { activities, opportunities, tasks, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { closedStageKeys } from "../_core/stageSemantics";
@@ -81,7 +81,23 @@ export async function runDealAutopilotForWorkspace(
   const touched = await lastTouched(db, workspaceId, open);
   // Least recently touched first, never touched before that.
   const at = (id: number) => touched.get(id)?.getTime() ?? -Infinity;
-  const picked = open.map((o) => o.id).sort((a, b) => (at(a) === at(b) ? a - b : at(a) < at(b) ? -1 : 1)).slice(0, limit);
+  // A suggestion somebody dismissed is not made again until something has
+  // happened on the deal since, or DISMISSED_SUGGESTION_DAYS have passed.
+  const dismissed = new Set<number>();
+  const gone = await db.select({ relatedId: tasks.relatedId, at: tasks.updatedAt }).from(tasks)
+    .where(and(
+      eq(tasks.workspaceId, workspaceId),
+      eq(tasks.relatedType, "opportunity"),
+      eq(tasks.source, "ai"),
+      eq(tasks.status, "cancelled"),
+      gte(tasks.updatedAt, new Date(Date.now() - DISMISSED_SUGGESTION_DAYS * 86400000)),
+    ));
+  for (const t of gone) if (t.relatedId != null && new Date(t.at).getTime() >= at(t.relatedId)) dismissed.add(t.relatedId);
+  // On Approve the draft is all an analysis gives, so a dismissed deal is left
+  // out before the list is cut and can't keep another deal off it. On Auto the
+  // deal's own next step and odds are still kept current, without a new task.
+  const worth = open.map((o) => o.id).filter((id) => mode === "auto" || !dismissed.has(id));
+  const picked = worth.sort((a, b) => (at(a) === at(b) ? a - b : at(a) < at(b) ? -1 : 1)).slice(0, limit);
   if (!picked.length) return { analyzed: 0, tasksCreated: 0 };
   const rows = await db.select().from(opportunities)
     .where(and(eq(opportunities.workspaceId, workspaceId), inArray(opportunities.id, picked)));
@@ -179,7 +195,7 @@ Return: {
       // gets — approving it is what makes the suggestion actionable.
       // Its tasks keep to the workspace's daily cap (audit L15); the analysis
       // above still updates the deal, only the task is skipped.
-      if (nextStep && !busy.has(o.id) && (await mayFileAutoTask(db, workspaceId, "deal_autopilot"))) {
+      if (nextStep && !busy.has(o.id) && !dismissed.has(o.id) && (await mayFileAutoTask(db, workspaceId, "deal_autopilot"))) {
         const suggestion = mode === "auto"
           ? (risk ? `Deal at risk: ${risk}` : `Advance deal: ${o.name}`)
           : [

@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { TASK_STATUSES } from "@shared/taskStatus";
-import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
+import { ATTENTION_DAYS } from "@shared/attentionQueues";
+import { and, asc, desc, eq, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { seesAllTasks, taskDueState } from "@shared/taskRules";
 import { z } from "zod";
 import { activities, attachments, notifications, prospects, tasks, workspaceSettings } from "../../drizzle/schema";
@@ -406,6 +407,36 @@ export const tasksRouter = router({
       .where(and(eq(tasks.id, input.id), eq(tasks.workspaceId, ctx.workspace.id), eq(tasks.status, "draft")));
     return { ok: true };
   }),
+
+  /**
+   * Dismiss every AI draft older than ATTENTION_DAYS, the ones Home lists as
+   * older (2026-12-31). Approving them put months-old suggestions in the queue
+   * as overdue, and the only other way was one at a time. Kept as dismissed,
+   * like dismissDraft; restoreDrafts puts them back. Sends nothing.
+   */
+  dismissOldDrafts: repProcedure.mutation(async ({ ctx }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    const old = await db.select({ id: tasks.id }).from(tasks)
+      .where(and(eq(tasks.workspaceId, ctx.workspace.id), eq(tasks.status, "draft"), lt(tasks.createdAt, new Date(Date.now() - ATTENTION_DAYS * 86_400_000))))
+      .orderBy(tasks.id).limit(1000);
+    const ids = old.map((t) => t.id);
+    if (ids.length === 0) return { ids };
+    await db.update(tasks).set({ status: "cancelled" } as never)
+      .where(and(eq(tasks.workspaceId, ctx.workspace.id), eq(tasks.status, "draft"), inArray(tasks.id, ids)));
+    return { ids };
+  }),
+
+  /** Undo for dismissed AI drafts: back to waiting for review. Only the AI's own, and only ones still dismissed. */
+  restoreDrafts: repProcedure
+    .input(z.object({ ids: z.array(z.number().int()).min(1).max(1000) }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const r = await db.update(tasks).set({ status: "draft" } as never)
+        .where(and(eq(tasks.workspaceId, ctx.workspace.id), eq(tasks.source, "ai"), eq(tasks.status, "cancelled"), inArray(tasks.id, input.ids)));
+      return { restored: affectedRowsOf(r) };
+    }),
 
   /** Read the workspace's Task Autopilot config. */
   getAutopilotSettings: workspaceProcedure.query(async ({ ctx }) => {

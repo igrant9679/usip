@@ -2298,7 +2298,7 @@ export const TOURS: TourSeed[] = [
     roleTags: ["sdr"],
     steps: [
       { title: "Your working list", bodyMarkdown: "Calls, emails, follow-ups and prep, in one queue rather than scattered across records.", routeTo: "/v2/tasks", targetDataTourId: "tasks-list", visualTreatment: "spotlight", advanceCondition: "next_button" },
-      { title: "Where they come from", bodyMarkdown: "Sequences create them, workflow rules create them, and Task Autopilot proposes next-best-actions per prospect. On Approve those arrive as drafts for you to accept.", visualTreatment: "coach", advanceCondition: "next_button" },
+      { title: "Where they come from", bodyMarkdown: "Sequences create them, workflow rules create them, and Task Autopilot proposes next-best-actions per prospect. On Approve those arrive as drafts for you to accept or dismiss. Dismiss one and the autopilot leaves that person alone for 90 days; one press dismisses every draft older than 30 days.", visualTreatment: "coach", advanceCondition: "next_button" },
       { title: "Work top-down", bodyMarkdown: "The queue is ordered so the top of the list is the best use of the next ten minutes. Trust it before you go hunting.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
   },

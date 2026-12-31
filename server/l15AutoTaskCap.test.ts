@@ -114,7 +114,7 @@ describe("each source checks the cap and labels its tasks", () => {
   });
   it("Deal Autopilot", () => {
     const src = read("server/services/dealAutopilot.ts");
-    expect(src).toContain('if (nextStep && !busy.has(o.id) && (await mayFileAutoTask(db, workspaceId, "deal_autopilot"))) {');
+    expect(src).toContain('if (nextStep && !busy.has(o.id) && !dismissed.has(o.id) && (await mayFileAutoTask(db, workspaceId, "deal_autopilot"))) {');
     expect(src).toContain('autoSource: "deal_autopilot",');
   });
   it("proposal follow-ups and escalations", () => {
