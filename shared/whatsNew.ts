@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "elsie-longer-reports", at: "2026-12-31T12:00:00Z",
+    title: "Elsie can run longer reports",
+    body: "Ask Elsie for a report on your contacts, people, emails or activities and she now answers however many rows it has. A report of about 40 rows or more used to fail. She sees the first rows, the full count and the totals, and tells you when there are more than she can list.",
+    href: "/reports",
+  },
+  {
     id: "easier-on-a-phone-or-tablet", at: "2026-12-31T11:00:00Z",
     title: "Velocity is easier to read on a phone or a tablet",
     body: "On a small screen, Replies, Autopilots, Meetings and some Settings pages squeezed their text into a narrow strip beside the buttons. The text now has its room, with buttons and dates below it. On a tablet held upright, or in a narrow window, the menu now opens from the button at the top left, as on a phone. On a full-size screen it stays where it was.",
