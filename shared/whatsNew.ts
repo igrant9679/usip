@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "linkedin-post-waits", at: "2026-12-31T11:30:00Z",
+    title: "A LinkedIn post you started waits for you",
+    body: "On the LinkedIn page, a post you were writing was gone after a look at another page. It now waits there until you publish it, and so does a comment under somebody's post, each with its own post.",
+    href: "/social",
+  },
+  {
     id: "errors-of-the-week", at: "2026-12-31T11:15:00Z",
     title: "Engine status shows a week of page errors",
     body: "For admins: errors that people's browsers reported are listed for the last 7 days instead of one, with how many people met each and on which pages. And after an update, a Settings section opened in an older tab now loads the new version by itself instead of asking you to reload.",
