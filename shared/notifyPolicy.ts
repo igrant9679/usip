@@ -36,6 +36,11 @@ export interface NotifyEvent {
    * currently does nothing — recorded rather than hidden.
    */
   wired: boolean;
+  /**
+   * Bell only. An email about an arriving email would land in a mailbox we
+   * read, be an arriving email itself, and so on without end.
+   */
+  noEmail?: true;
 }
 
 export const NOTIFY_EVENTS: readonly NotifyEvent[] = [
@@ -79,7 +84,35 @@ export const NOTIFY_EVENTS: readonly NotifyEvent[] = [
     // routers/activities.ts on a note on any other record.
     wired: true,
   },
+  // The three below: inboundReplyPoller.ts, for every email that arrives.
+  // Until 2026-12-31 each one made a "Reply from …", newsletters included,
+  // and no switch here covered them. Mass mailings and no-reply addresses
+  // make none (services/mailings.ts); the Mailbox lists every email.
+  {
+    key: "emailReply",
+    label: "Someone replies to an email we sent",
+    defaults: { inApp: true, email: false },
+    wired: true,
+    noEmail: true,
+  },
+  {
+    key: "emailFromKnown",
+    label: "A contact, lead or company I know emails me",
+    defaults: { inApp: true, email: false },
+    wired: true,
+    noEmail: true,
+  },
+  {
+    key: "emailFromOthers",
+    label: "Anyone else emails me",
+    // Off: nearly all of it is cold pitches. An admin can turn it on.
+    defaults: { inApp: false, email: false },
+    wired: true,
+    noEmail: true,
+  },
 ];
+
+const eventOf = (key: string) => NOTIFY_EVENTS.find((e) => e.key === key);
 
 export type NotifyPolicy = Record<string, NotifyChannel>;
 
@@ -96,14 +129,15 @@ export function defaultNotifyPolicy(): NotifyPolicy {
 /**
  * Should this event raise an in-app notification for this workspace?
  *
- * Fails OPEN — an unset or malformed policy notifies. The failure modes are not
+ * Fails OPEN — an unset or malformed policy notifies, unless the event itself
+ * starts switched off. The failure modes are not
  * symmetric: a notification nobody wanted is noise the user can switch off,
  * while a silently dropped one is a lead nobody knows arrived. Every existing
- * default has `inApp: true`, so opening is also what the UI already promises.
+ * other default has `inApp: true`, so opening is also what the UI promises.
  */
 export function isInAppEnabled(policy: unknown, eventKey: string): boolean {
   const entry = (policy as NotifyPolicy | null | undefined)?.[eventKey];
-  if (!entry || typeof entry !== "object") return true;
+  if (!entry || typeof entry !== "object") return eventOf(eventKey)?.defaults.inApp ?? true;
   return entry.inApp !== false;
 }
 
@@ -122,7 +156,7 @@ export function isInAppEnabled(policy: unknown, eventKey: string): boolean {
  */
 export function isEmailEnabled(policy: unknown, eventKey: string): boolean {
   const entry = (policy as NotifyPolicy | null | undefined)?.[eventKey];
-  if (!entry || typeof entry !== "object") return false;
+  if (!entry || typeof entry !== "object" || eventOf(eventKey)?.noEmail) return false;
   return entry.email === true;
 }
 

@@ -61,7 +61,7 @@ import {
 } from "@shared/ownedWork";
 import { NEEDS_ADMIN, isPermissionKey } from "@shared/permissions";
 import { liveMeetingStatuses } from "@shared/meetingStatus";
-import { defaultMemberNotifyPrefs, defaultNotifyPolicy, memberWantsEmail, memberWantsInApp, pickKnownNotifyPrefs } from "@shared/notifyPolicy";
+import { defaultMemberNotifyPrefs, defaultNotifyPolicy, isEmailEnabled, isInAppEnabled, memberWantsEmail, memberWantsInApp, pickKnownNotifyPrefs } from "@shared/notifyPolicy";
 import { invalidateArchivedWorkspaceCache } from "../_core/workspaceArchive";
 import { formatSendDays } from "@shared/sendWindow";
 import { invalidateSendWindowCache } from "../services/sendWindow";
@@ -2321,7 +2321,10 @@ export const teamRouter = router({
         email: memberWantsEmail(stored, key),
       };
     }
-    return { notifEmail: row?.notifEmail ?? null, notifPrefs: prefs };
+    // What the workspace allows, so a switch this member can't use says so.
+    const [ws] = await db.select({ policy: workspaceSettings.notifyPolicy }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, ctx.workspace.id)).limit(1);
+    const allowed = Object.fromEntries(Object.keys(prefs).map((key) => [key, { inApp: isInAppEnabled(ws?.policy, key), email: isEmailEnabled(ws?.policy, key) }]));
+    return { notifEmail: row?.notifEmail ?? null, notifPrefs: prefs, allowed };
   }),
 
   /**

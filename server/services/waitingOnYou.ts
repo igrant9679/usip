@@ -1,8 +1,8 @@
 /**
  * "Waiting on you" (MissionForge review E2, step 3): emails from people and
  * companies you know whose last word is theirs. One row per person: their
- * newest email in the window, unless it was an auto-reply or unsubscribe, or
- * someone here has emailed them since. Done clears the conversation: the
+ * newest email in the window, unless it was an auto-reply or unsubscribe, a
+ * mass mailing (./mailings.ts), or someone here has emailed them since. Done clears the conversation: the
  * earlier emails in it don't take its place, and one on another matter does.
  *
  * Draft reply writes a reply from their email, their company, the open
@@ -18,7 +18,8 @@ import { researchUseForRecipient } from "./research/recipient";
 import { stageIndexFor } from "../_core/stageSemantics";
 import { isAutomatedAddress, openDealsForAccount, slotLabel, type ReplyDraft } from "./introductions";
 import { openSlotsForOwner } from "./meetingScheduler";
-import { replyText, textsOf } from "./emailText";
+import { replyText } from "./emailText";
+import { isMailing } from "./mailings";
 import { notACopy } from "./replyScope";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -53,22 +54,23 @@ export async function waitingOnYou(db: Db, workspaceId: number, opts: { userId?:
   const rows = await db.select({
     id: emailReplies.id, userId: emailReplies.userId, fromEmail: emailReplies.fromEmail, fromName: emailReplies.fromName,
     subject: emailReplies.subject, receivedAt: emailReplies.receivedAt, contactId: emailReplies.contactId, accountId: emailReplies.accountId, handledAt: emailReplies.handledAt,
+    inReplyTo: emailReplies.inReplyTo,
   }).from(emailReplies).where(and(...conds)).orderBy(desc(emailReplies.receivedAt)).limit(400);
 
   // The newest email per person that isn't done, nor before one that is in the
   // same conversation: Done on the last word used to bring back the one before.
-  const latest = new Map<string, typeof rows[number]>();
+  const theirs = new Map<string, Array<typeof rows[number]>>();
   const done = new Set<string>();
   for (const r of rows) {
     const k = String(r.fromEmail ?? "").toLowerCase();
-    if (!k || isAutomatedAddress(k) || latest.has(k)) continue;
+    if (!k || isAutomatedAddress(k)) continue;
     const talk = conversationOf(r.subject);
     if (r.handledAt) { if (talk) done.add(`${k}|${talk}`); continue; }
     if (talk && done.has(`${k}|${talk}`)) continue;
-    latest.set(k, r);
+    theirs.set(k, [...(theirs.get(k) ?? []), r]);
   }
-  if (!latest.size) return [];
-  const addrs = [...latest.keys()];
+  if (!theirs.size) return [];
+  const addrs = [...theirs.keys()];
 
   // Anything we've sent them since: a reviewed draft or anything in the sitewide log.
   const [drafts, logged] = await Promise.all([
@@ -83,13 +85,25 @@ export async function waitingOnYou(db: Db, workspaceId: number, opts: { userId?:
     const t = s.at ? new Date(s.at).getTime() : 0;
     if (t > (lastSent.get(k) ?? 0)) lastSent.set(k, t);
   }
-  const waiting = [...latest.entries()].filter(([k, r]) => (lastSent.get(k) ?? 0) < new Date(r.receivedAt).getTime()).map(([, r]) => r);
+  // Each person's newest that isn't a mass mailing. Only the messages looked at
+  // are read whole, a few at a time; behind five mailings in a row we stop.
+  const textById = new Map<number, string>();
+  const waiting: typeof rows = [];
+  let look = [...theirs.entries()].map(([k, list]) => list.filter((r) => (lastSent.get(k) ?? 0) < new Date(r.receivedAt).getTime()).slice(0, 5)).filter((l) => l.length);
+  while (look.length) {
+    const bodies = await db.select({ id: emailReplies.id, bodyText: emailReplies.bodyText, bodyHtml: emailReplies.bodyHtml }).from(emailReplies)
+      .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.id, look.map((l) => l[0].id))));
+    const next: typeof look = [];
+    for (const list of look) {
+      const body = bodies.find((b) => b.id === list[0].id);
+      if (body && isMailing({ ...list[0], ...body })) { if (list.length > 1) next.push(list.slice(1)); continue; }
+      textById.set(list[0].id, body ? replyText(body) : "");
+      waiting.push(list[0]);
+    }
+    look = next;
+  }
   if (!waiting.length) return [];
-
-  // The text of the listed ones only, for the preview line.
-  const texts = await db.select({ id: emailReplies.id, bodyText: emailReplies.bodyText }).from(emailReplies)
-    .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.id, waiting.map((r) => r.id))));
-  const textById = await textsOf(db, workspaceId, texts);
+  waiting.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime());
 
   const contactIds = [...new Set(waiting.map((r) => r.contactId).filter((x): x is number => !!x))];
   const people = contactIds.length

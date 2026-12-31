@@ -337,8 +337,10 @@ describe("each new row's id reaches the caller", () => {
   });
 
   it("an inbound reply: the owner's notification points at the reply row", async () => {
+    // Someone known: a stranger's email makes no notification (server/whoReallyWrote.test.ts).
+    rows("contacts").push({ id: 77, workspaceId: WS, email: "known@else.example", accountId: null });
     await processInboundReply({
-      workspaceId: WS, sendingAccountId: 1, userId: REP, fromEmail: "stranger@else.example", fromName: "Stranger",
+      workspaceId: WS, sendingAccountId: 1, userId: REP, fromEmail: "known@else.example", fromName: "Known",
       subject: "Re: Hello", bodyText: "Tell me more", bodyHtml: "", messageId: "<r1@else.example>", inReplyTo: "", references: "",
       receivedAt: new Date(),
     });
