@@ -54,6 +54,7 @@ import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
 import { RelatedRecordPicker, type RelatedRecord } from "@/components/usip/RelatedRecordPicker";
 import { bucketTasks, recentlyClosed, seesAllTasks, taskDueState } from "@shared/taskRules";
 import { ATTENTION_DAYS } from "@shared/attentionQueues";
+import { approvalHoldLine } from "@shared/approvalQueue";
 import { DISMISSED_SUGGESTION_DAYS } from "@shared/taskStatus";
 import { invalidateTaskReads } from "@/lib/entityCache";
 
@@ -568,6 +569,7 @@ export default function TasksV2() {
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium">{MODE_META[mode]?.label}</div>
               <div className="text-xs text-muted-foreground">{MODE_META[mode]?.blurb}</div>
+              {autopilot.data?.hold && <div className="mt-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">{approvalHoldLine("drafts", autopilot.data.hold)}</div>}
             </div>
             {autopilot.data?.lastRunAt && (
               <div className="shrink-0 text-[11px] text-muted-foreground hidden sm:block">Last run {fmtDue(autopilot.data.lastRunAt)}</div>

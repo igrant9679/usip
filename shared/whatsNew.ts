@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "approval-lists-stop", at: "2026-12-31T18:00:00Z",
+    title: "Lists waiting for approval stop growing",
+    body: "On Approve, the Task and Meeting Autopilots stop adding once two days' worth is waiting for an answer, and carry on when you approve or dismiss some. The page says so while they wait. Autonomous, and the buttons you press yourself, work as before.",
+    href: "/v2/meetings",
+  },
+  {
     id: "charts-in-dark-theme", at: "2026-12-31T17:00:00Z",
     title: "Charts can be read on the dark theme",
     body: "Chart labels, gridlines and pop-up boxes now use the theme's own colours. On the dark theme the labels were black on a dark background and could not be seen. On the light theme they are now the same grey as other small text.",

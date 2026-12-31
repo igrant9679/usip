@@ -21,6 +21,8 @@
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { activeTaskStatuses, DISMISSED_SUGGESTION_DAYS } from "@shared/taskStatus";
+import { approvalRoom } from "@shared/approvalQueue";
+import { taskDraftsWaiting } from "./approvalQueue";
 import { prospects, tasks, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { invokeLLM, contentText } from "../_core/llm";
@@ -222,7 +224,10 @@ export async function runTaskAutopilotAllWorkspaces(): Promise<{ workspaces: num
           gte(tasks.createdAt, dayStart),
         ));
       const createdToday = Number(row?.n ?? 0);
-      const remaining = cap - createdToday;
+      // On Approve it also stops once two days' worth of drafts is waiting
+      // for an answer (@shared/approvalQueue).
+      const room = mode === "approval" ? approvalRoom(cap, await taskDraftsWaiting(db, ws.workspaceId)) : Infinity;
+      const remaining = Math.min(cap - createdToday, room);
       if (remaining <= 0) {
         // Stamp BEFORE the cap-skip: hitting the daily cap is a run that
         // decided, not a run that failed — leaving lastRunAt stale made the

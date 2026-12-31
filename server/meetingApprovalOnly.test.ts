@@ -76,7 +76,7 @@ describe("the engine sends only in Autonomous, and only what it just drafted", (
 describe("the dial is Off, Approve or Autonomous everywhere", () => {
   it("the API takes auto and reads it back as stored", () => {
     expect(router).toContain('mode: z.enum(["off", "approval", "auto"])');
-    expect(router).toContain('return { ...row, mode: row.mode as "off" | "approval" | "auto" };');
+    expect(router).toContain('return { ...row, mode: row.mode as "off" | "approval" | "auto", hold };');
   });
 
   it("migration 0188 is history and stays (it only moved rows, once)", () => {
