@@ -1,5 +1,11 @@
 /**
- * Brand Voice — configure tone, style, and persona for AI-generated emails
+ * Brand Voice — the tone and the words every AI writer is given.
+ *
+ * It also asked for a sender name, a sender address, a signature "appended to
+ * all outbound emails" and two colours "used in email templates". Nothing read
+ * any of them (2026-12-31): a mailbox has its own name and address, signatures
+ * have a page, and the colour is Branding's. The page now says where those are.
+ * What was typed here before is kept in the database.
  */
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
@@ -10,14 +16,14 @@ import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { Mic2, Save, Plus, Palette } from "lucide-react";
+import { AtSign, ChevronRight, Mic2, Palette, PenLine, Plus, Save } from "lucide-react";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
+import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
+import { addWords, MAX_BRAND_WORDS } from "@/lib/brandWords";
 
 type BrandTone = "professional" | "conversational" | "direct" | "empathetic" | "authoritative";
 const TONE_OPTIONS: BrandTone[] = ["professional", "conversational", "direct", "empathetic", "authoritative"];
@@ -26,11 +32,6 @@ interface BrandVoiceForm {
   tone: BrandTone;
   vocabulary: string[];
   avoidWords: string[];
-  signatureHtml: string;
-  fromName: string;
-  fromEmail: string;
-  primaryColor: string;
-  secondaryColor: string;
   applyToAI: boolean;
 }
 
@@ -38,11 +39,6 @@ const DEFAULT_FORM: BrandVoiceForm = {
   tone: "professional",
   vocabulary: [],
   avoidWords: [],
-  signatureHtml: "",
-  fromName: "",
-  fromEmail: "",
-  primaryColor: "#14B89A",
-  secondaryColor: "#0F766E",
   applyToAI: true,
 };
 
@@ -52,20 +48,21 @@ function WordChips({
   onChange,
   placeholder,
   colorClass,
+  disabled,
 }: {
   label: string;
   words: string[];
   onChange: (words: string[]) => void;
   placeholder: string;
   colorClass: string;
+  disabled?: boolean;
 }) {
   const [input, setInput] = useState("");
 
+  const full = words.length >= MAX_BRAND_WORDS;
   const add = () => {
-    const trimmed = input.trim();
-    if (trimmed && !words.includes(trimmed)) {
-      onChange([...words, trimmed]);
-    }
+    if (!input.trim()) return;
+    onChange(addWords(words, input));
     setInput("");
   };
 
@@ -78,29 +75,42 @@ function WordChips({
         {words.map((w) => (
           <Badge key={w} variant="secondary" className={`${colorClass} text-xs gap-1`}>
             {w}
-            <button type="button" aria-label={`Remove ${w}`} onClick={() => onChange(words.filter((x) => x !== w))} className="ml-0.5 hover:opacity-70">×</button>
+            {!disabled && <button type="button" aria-label={`Remove ${w}`} onClick={() => onChange(words.filter((x) => x !== w))} className="ml-0.5 hover:opacity-70">×</button>}
           </Badge>
         ))}
         {words.length === 0 && <span className="text-xs text-muted-foreground italic">None added yet</span>}
       </div>
-      <div className="flex gap-2">
+      {!disabled && <div className="flex gap-2">
+        {/* A word still in the box is added on leaving it, so Save has it. */}
         <Input
           aria-label={label}
           value={input}
+          disabled={full}
           onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
-          placeholder={placeholder}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } }}
+          onBlur={add}
+          placeholder={full ? `${MAX_BRAND_WORDS} is the most` : placeholder}
           className="h-8 text-sm flex-1"
         />
-        <Button aria-label="Add" size="sm" variant="outline" className="h-8 px-2" onClick={add} disabled={!input.trim()}>
+        <Button aria-label={`Add to ${label}`} size="sm" variant="outline" className="h-8 px-2" onClick={add} disabled={!input.trim()}>
           <Plus size={12} />
         </Button>
-      </div>
+      </div>}
     </div>
   );
 }
 
+const countWords = (w: string[]) => (w.length ? `${w.length} ${w.length === 1 ? "word" : "words"}` : "none");
+
+/** What this page used to ask for and never used, and the page that does. */
+const ELSEWHERE = [
+  { href: "/v2/settings/sending-accounts", label: "Sender name and address", hint: "Each mailbox has its own.", icon: AtSign },
+  { href: "/v2/settings/signature", label: "Email signature", hint: "Yours, the workspace's, and each mailbox's.", icon: PenLine },
+  { href: "/v2/settings/branding", label: "Brand colour", hint: "Colours the app, and new buttons and headers in the Email builder.", icon: Palette },
+];
+
 export default function BrandVoicePage() {
+  const { isAdmin } = useWorkspaceRole();
   const { data: profile, isLoading } = trpc.brandVoice.get.useQuery();
   const { form, set: setField, dirty: isDirty, fill, saved } = useFormFrom<BrandVoiceForm>(DEFAULT_FORM);
   useUnsavedChangesGuard(isDirty);
@@ -123,11 +133,6 @@ export default function BrandVoicePage() {
         tone: (profile.tone as BrandTone) ?? "professional",
         vocabulary: (profile.vocabulary as string[]) ?? [],
         avoidWords: (profile.avoidWords as string[]) ?? [],
-        signatureHtml: profile.signatureHtml ?? "",
-        fromName: profile.fromName ?? "",
-        fromEmail: profile.fromEmail ?? "",
-        primaryColor: profile.primaryColor ?? "#14B89A",
-        secondaryColor: profile.secondaryColor ?? "#0F766E",
         applyToAI: profile.applyToAI ?? true,
       });
     }
@@ -138,11 +143,6 @@ export default function BrandVoicePage() {
       tone: form.tone,
       vocabulary: form.vocabulary,
       avoidWords: form.avoidWords,
-      signatureHtml: form.signatureHtml || undefined,
-      fromName: form.fromName || undefined,
-      fromEmail: form.fromEmail || undefined,
-      primaryColor: form.primaryColor,
-      secondaryColor: form.secondaryColor,
       applyToAI: form.applyToAI,
     }, { onSuccess: () => saved(form) });
   };
@@ -165,13 +165,14 @@ export default function BrandVoicePage() {
 
         icon={<Mic2 className="size-5" />}
       >
-        <Button size="sm" onClick={handleSave} disabled={!isDirty || saveMutation.isPending}>
+        <Button size="sm" onClick={handleSave} disabled={!isAdmin || !isDirty || saveMutation.isPending}>
           <Save size={14} className="mr-1.5" /> {saveMutation.isPending ? "Saving…" : "Save Changes"}
         </Button>
       </PageHeader>
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {!isAdmin && <p className="px-4 md:px-6 pt-3 text-[13px] text-muted-foreground">Only workspace admins can change the brand voice. This is what the AI is told.</p>}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6 p-4 md:p-6">
         {/* Left: config */}
         <div className="lg:col-span-2 space-y-6">
           <Card>
@@ -186,6 +187,9 @@ export default function BrandVoicePage() {
                   {TONE_OPTIONS.map((t) => (
                     <button
                       key={t}
+                      type="button"
+                      disabled={!isAdmin}
+                      aria-pressed={form.tone === t}
                       onClick={() => setField("tone", t)}
                       className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors capitalize ${
                         form.tone === t
@@ -202,12 +206,14 @@ export default function BrandVoicePage() {
                 <input
                   type="checkbox"
                   id="applyToAI"
+                  disabled={!isAdmin}
                   checked={form.applyToAI}
                   onChange={(e) => setField("applyToAI", e.target.checked)}
                   className="rounded"
                 />
                 <Label htmlFor="applyToAI" className="cursor-pointer">Apply this brand voice to all AI-generated emails</Label>
               </div>
+              <p className="text-xs text-muted-foreground">When this is off, the AI isn't told about your company either (the profile in Settings, Branding).</p>
             </CardContent>
           </Card>
 
@@ -219,6 +225,7 @@ export default function BrandVoicePage() {
             <CardContent className="space-y-4">
               <WordChips
                 label="Preferred Words / Phrases"
+                disabled={!isAdmin}
                 words={form.vocabulary}
                 onChange={(w) => setField("vocabulary", w)}
                 placeholder="Add preferred word…"
@@ -227,6 +234,7 @@ export default function BrandVoicePage() {
               <Separator />
               <WordChips
                 label="Words / Phrases to Avoid"
+                disabled={!isAdmin}
                 words={form.avoidWords}
                 onChange={(w) => setField("avoidWords", w)}
                 placeholder="Add word to avoid…"
@@ -234,126 +242,42 @@ export default function BrandVoicePage() {
               />
             </CardContent>
           </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Email Identity</CardTitle>
-              <CardDescription>Default sender name and email for outbound emails</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label>From Name</Label>
-                  <Input aria-label="From Name"
-                    value={form.fromName}
-                    onChange={(e) => setField("fromName", e.target.value)}
-                    placeholder="e.g. Alex from Acme"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>From Email</Label>
-                  <Input aria-label="From Email"
-                    type="email"
-                    value={form.fromEmail}
-                    onChange={(e) => setField("fromEmail", e.target.value)}
-                    placeholder="alex@yourcompany.com"
-                  />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Email Signature (HTML)</Label>
-                <Textarea aria-label="Email Signature (HTML)"
-                  value={form.signatureHtml}
-                  onChange={(e) => setField("signatureHtml", e.target.value)}
-                  placeholder="<p>Best,<br/>Alex Johnson<br/>Account Executive</p>"
-                  className="min-h-[100px] resize-y text-sm font-mono"
-                />
-                <p className="text-xs text-muted-foreground">HTML is supported. This signature will be appended to all outbound emails.</p>
-              </div>
-            </CardContent>
-          </Card>
         </div>
 
-        {/* Right: brand colors + summary */}
+        {/* Right: what is set, and what is set elsewhere */}
         <div className="space-y-4">
-          <Card className="sticky top-4">
-            <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2">
-                <Palette size={15} /> Brand Colors
-              </CardTitle>
-              <CardDescription>Used in email templates and visual builder</CardDescription>
-            </CardHeader>
+          <Card>
             <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label>Primary Color</Label>
-                <div className="flex items-center gap-3">
-                  <input aria-label="Primary Color"
-                    type="color"
-                    value={form.primaryColor}
-                    onChange={(e) => setField("primaryColor", e.target.value)}
-                    className="h-9 w-12 rounded border cursor-pointer"
-                  />
-                  <Input aria-label="Primary Color"
-                    value={form.primaryColor}
-                    onChange={(e) => {
-                      if (/^#[0-9a-fA-F]{0,6}$/.test(e.target.value)) {
-                        setField("primaryColor", e.target.value);
-                      }
-                    }}
-                    className="font-mono text-sm flex-1"
-                    maxLength={7}
-                  />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Secondary Color</Label>
-                <div className="flex items-center gap-3">
-                  <input aria-label="Secondary Color"
-                    type="color"
-                    value={form.secondaryColor}
-                    onChange={(e) => setField("secondaryColor", e.target.value)}
-                    className="h-9 w-12 rounded border cursor-pointer"
-                  />
-                  <Input aria-label="Secondary Color"
-                    value={form.secondaryColor}
-                    onChange={(e) => {
-                      if (/^#[0-9a-fA-F]{0,6}$/.test(e.target.value)) {
-                        setField("secondaryColor", e.target.value);
-                      }
-                    }}
-                    className="font-mono text-sm flex-1"
-                    maxLength={7}
-                  />
-                </div>
-              </div>
-
-              {/* Preview swatch */}
-              <div
-                className="rounded-lg p-4 text-white text-sm font-medium text-center"
-                style={{ background: `linear-gradient(135deg, ${form.primaryColor}, ${form.secondaryColor})` }}
-              >
-                <Mic2 size={20} className="mx-auto mb-1.5" />
-                Brand Voice Preview
-              </div>
-
-              <Separator />
-
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Current Settings</p>
                 <div className="space-y-1">
                   {[
                     { label: "Tone", value: form.tone },
                     { label: "Apply to AI", value: form.applyToAI ? "Yes" : "No" },
-                    { label: "Preferred", value: form.vocabulary.length ? `${form.vocabulary.length} words` : "None" },
-                    { label: "Avoid", value: form.avoidWords.length ? `${form.avoidWords.length} words` : "None" },
-                    { label: "Signature", value: form.signatureHtml ? "Configured" : "Not set" },
+                    { label: "Preferred", value: countWords(form.vocabulary) },
+                    { label: "Avoid", value: countWords(form.avoidWords) },
                   ].map(({ label, value }) => (
                     <div key={label} className="flex justify-between text-xs">
                       <span className="text-muted-foreground">{label}</span>
-                      <span className="font-medium capitalize">{value}</span>
+                      <span className="font-medium first-letter:uppercase">{value}</span>
                     </div>
                   ))}
                 </div>
+              </div>
+              <Separator />
+
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Set on their own pages</p>
+                {ELSEWHERE.map(({ href, label, hint, icon: Icon }) => (
+                  <Link key={href} href={href} className="-mx-2 flex items-center gap-2.5 rounded-md px-2 py-2 hover:bg-muted">
+                    <Icon size={15} className="shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-medium">{label}</span>
+                      <span className="block text-xs text-muted-foreground">{hint}</span>
+                    </span>
+                    <ChevronRight size={14} className="shrink-0 text-muted-foreground" />
+                  </Link>
+                ))}
               </div>
             </CardContent>
           </Card>

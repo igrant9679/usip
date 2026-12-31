@@ -45,6 +45,7 @@ import { tablistProps, tabProps } from "@/lib/tabs";
 import { NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
 import { SaveTracker } from "@/lib/saveTracker";
 import { templateLeftovers } from "@/lib/templateLeftovers";
+import { blocksInBrand, propsInBrand } from "@/lib/brandBlocks";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 
@@ -126,6 +127,9 @@ const MERGE_TAGS = [
   { tag: "{{senderCompany}}", label: "Sender Company" },
 ];
 
+/** Settings, Branding's colour. The app has already asked for it by the time a page is open. */
+const useBrandColor = () => trpc.workspace.getBranding.useQuery().data?.brandPrimary;
+
 function uid() {
   return Math.random().toString(36).slice(2, 10);
 }
@@ -164,6 +168,9 @@ function PropField({ label, children }: { label: string; children: React.ReactNo
     </div>
   );
 }
+
+/** Two fields side by side where the panel has room for both: a colour's code was cut off to "#" (2026-12-31). */
+const PAIR = "grid grid-cols-1 @[15rem]:grid-cols-2 gap-2";
 
 function BlockPropsEditor({
   block,
@@ -208,7 +215,7 @@ function BlockPropsEditor({
           <PropField label="Logo URL">
             <Input value={p.logoUrl} onChange={(e) => set("logoUrl", e.target.value)} className="h-8 text-sm" placeholder="https://..." />
           </PropField>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={PAIR}>
             <PropField label="Background">
               <div className="flex gap-1.5 items-center">
                 <input aria-label="Background color" type="color" value={p.bgColor} onChange={(e) => set("bgColor", e.target.value)} className="w-8 h-8 rounded cursor-pointer border" />
@@ -236,7 +243,7 @@ function BlockPropsEditor({
               className="text-sm font-mono min-h-[120px] resize-y"
             />
           </PropField>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={PAIR}>
             <PropField label="Font Size (px)">
               <Input type="number" value={p.fontSize} onChange={(e) => set("fontSize", Number(e.target.value))} className="h-8 text-sm" min={10} max={32} />
             </PropField>
@@ -263,7 +270,7 @@ function BlockPropsEditor({
           <PropField label="Caption">
             <Input value={p.caption} onChange={(e) => set("caption", e.target.value)} className="h-8 text-sm" />
           </PropField>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={PAIR}>
             <PropField label="Alignment">
               <Select value={p.align} onValueChange={(v) => set("align", v)}>
                 <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
@@ -290,7 +297,7 @@ function BlockPropsEditor({
           <PropField label="URL">
             <Input value={p.url} onChange={(e) => set("url", e.target.value)} className="h-8 text-sm" placeholder="https://..." />
           </PropField>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={PAIR}>
             <PropField label="Background">
               <div className="flex gap-1.5 items-center">
                 <input aria-label="Background color" type="color" value={p.bgColor} onChange={(e) => set("bgColor", e.target.value)} className="w-8 h-8 rounded cursor-pointer border" />
@@ -304,7 +311,7 @@ function BlockPropsEditor({
               </div>
             </PropField>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={PAIR}>
             <PropField label="Alignment">
               <Select value={p.align} onValueChange={(v) => set("align", v)}>
                 <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
@@ -332,7 +339,7 @@ function BlockPropsEditor({
               <Input value={p.color} onChange={(e) => set("color", e.target.value)} className="h-8 text-xs font-mono" />
             </div>
           </PropField>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={PAIR}>
             <PropField label="Thickness (px)">
               <Input type="number" value={p.thickness} onChange={(e) => set("thickness", Number(e.target.value))} className="h-8 text-sm" min={1} max={8} />
             </PropField>
@@ -384,7 +391,7 @@ function BlockPropsEditor({
           <PropField label="Unsubscribe URL">
             <Input value={p.unsubscribeUrl} onChange={(e) => set("unsubscribeUrl", e.target.value)} className="h-8 text-sm" placeholder="https://..." />
           </PropField>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={PAIR}>
             <PropField label="Background">
               <div className="flex gap-1.5 items-center">
                 <input aria-label="Background color" type="color" value={p.bgColor} onChange={(e) => set("bgColor", e.target.value)} className="w-8 h-8 rounded cursor-pointer border" />
@@ -642,6 +649,7 @@ function AIGenerateDialog({
 /* ─── Template list (left panel) ──────────────────────────────────────────────────── */
 function TemplateList({ onOpen }: { onOpen: (id: number) => void }) {
   const { data: templates } = trpc.emailTemplates.list.useQuery({ status: "all" });
+  const brand = useBrandColor();
   const [showAIGenerate, setShowAIGenerate] = useState(false);
   const utils = trpc.useUtils();
   const createMutation = trpc.emailTemplates.create.useMutation({
@@ -685,7 +693,7 @@ function TemplateList({ onOpen }: { onOpen: (id: number) => void }) {
         onClose={() => setShowAIGenerate(false)}
         onGenerated={(subject, blocks, sectorId) => {
           createMutation.mutate(
-            { name: "AI Generated Template", subject, designData: blocks },
+            { name: "AI Generated Template", subject, designData: blocksInBrand(blocks, brand) },
             { onSuccess: (data) => { rememberSector(`template:${data.id}`, sectorId); utils.emailTemplates.list.invalidate(); onOpen(data.id); } }
           );
         }}
@@ -1023,6 +1031,7 @@ export function Builder({ templateId }: { templateId: number }) {
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
   const { data: template, isLoading, error: loadError, refetch } = trpc.emailTemplates.get.useQuery({ id: templateId });
+  const brand = useBrandColor();
   const saveMutation = trpc.emailTemplates.save.useMutation();
   const archiveMutation = trpc.emailTemplates.archive.useMutation({
     onSuccess: () => { toast.success("Template archived"); navigate("/email-builder"); },
@@ -1333,7 +1342,7 @@ export function Builder({ templateId }: { templateId: number }) {
     const newBlock: Block = {
       id: uid(),
       type,
-      props: { ...def.defaultProps },
+      props: propsInBrand({ ...def.defaultProps }, brand),
       sortOrder: blocks.length,
     };
     setBlocks((prev) => [...prev, newBlock]);
@@ -1911,7 +1920,7 @@ export function Builder({ templateId }: { templateId: number }) {
                 </button>
               </div>
               <ScrollArea className="flex-1 min-h-0">
-                <div className="p-3">
+                <div className="@container p-3">
                   <BlockPropsEditor
                     block={selectedBlock}
                     onChange={(props) => updateBlock(selectedBlock.id, props)}
@@ -1993,7 +2002,7 @@ export function Builder({ templateId }: { templateId: number }) {
                 key={tmpl.id}
                 onClick={() => {
                   if (tmpl.blocks.length > 0) {
-                    const withIds = tmpl.blocks.map((b) => ({ ...b, id: uid() }));
+                    const withIds = blocksInBrand(tmpl.blocks, brand).map((b) => ({ ...b, id: uid() }));
                     setBlocks(withIds);
                     markDirty();
                   }

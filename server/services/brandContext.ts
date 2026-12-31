@@ -31,7 +31,8 @@ import { workspaces, workspaceSettings, brandVoiceProfiles } from "../../drizzle
 import { formatKnowledge } from "./knowledgeText";
 import { searchKnowledge } from "./knowledgeSearch";
 
-const asList = (v: unknown, max = 20): string[] =>
+/** As many as the pages take (client lib/brandWords): the AI got the first 20, and a word to avoid past that was never mentioned. */
+const asList = (v: unknown, max = 50): string[] =>
   Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).slice(0, max) : [];
 
 /**

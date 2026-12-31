@@ -22,6 +22,7 @@ import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { typedIn, useFormFrom } from "@/hooks/useFormFrom";
+import { addWords } from "@/lib/brandWords";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -92,11 +93,8 @@ function TagInput({
 }) {
   const [draft, setDraft] = useState("");
   const commit = () => {
-    const parts = draft.split(",").map((p) => p.trim()).filter(Boolean);
-    if (parts.length === 0) return;
-    const next = [...value];
-    for (const p of parts) if (!next.some((x) => x.toLowerCase() === p.toLowerCase())) next.push(p);
-    onChange(next.slice(0, 50));
+    if (!draft.trim()) return;
+    onChange(addWords(value, draft));
     setDraft("");
   };
   return (
@@ -261,7 +259,7 @@ export function BrandingSection() {
               </Card>
 
               {/* Brand colour */}
-              <Card title="Brand colour" description="This becomes your workspace's default app accent. Each teammate can still pick a personal palette that overrides it for them.">
+              <Card title="Brand colour" description="This becomes your workspace's default app accent. Each teammate can still pick a personal palette that overrides it for them. New buttons and headers in the Email builder start in it too.">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <ColorField label="Primary" value={brandPrimary} onChange={(v) => set("brandPrimary", v)} disabled={!isAdmin} hint="Buttons, links, active nav." />
                 </div>
