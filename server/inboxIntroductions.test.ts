@@ -179,11 +179,27 @@ describe("E2: waiting on you", () => {
     inbox();
     const mine = await waitingOnYou(h.db, 2, { userId: ME });
     expect(mine.map((r) => r.id)).toEqual([2]);
-    expect(mine[0]).toMatchObject({ contactName: "Pat Pike", accountName: "Pike Co", deal: { id: 60, stage: "proposal" } });
+    expect(mine[0]).toMatchObject({ contactName: "Pat Pike", accountName: "Pike Co", deal: { id: 60, stage: "proposal" }, preview: "Can you send the plan?" });
     const everyone = await waitingOnYou(h.db, 2, {});
     expect(everyone.map((r) => r.id).sort()).toEqual([2, 6]);
     expect((await caller(2).conversations.waitingOnYou()).map((r: any) => r.id)).toEqual([2]);
     expect((await caller(4).conversations.waitingOnYou({ all: true })).map((r: any) => r.id)).toEqual([10]);
+  });
+  it("reads no email's text but the listed ones', and no HTML at all", async () => {
+    inbox();
+    const reads: string[][] = [];
+    const db = new Proxy(h.db, {
+      get(t: any, k: string) {
+        if (k === "select") return (f?: Record<string, any>) => { reads.push(f ? Object.values(f).map((c) => String(c?.name)) : ["*"]); return t.select(f); };
+        return typeof t[k] === "function" ? t[k].bind(t) : t[k];
+      },
+    });
+    const listed = await waitingOnYou(db as any, 2, { userId: ME });
+    expect(listed.map((r) => [r.id, r.preview])).toEqual([[2, "Can you send the plan?"]]);
+    expect(reads[0]).toContain("fromEmail");
+    expect(reads.filter((r) => r.includes("bodyText"))).toEqual([["id", "bodyText"]]);
+    expect(reads.flat()).not.toContain("bodyHtml");
+    expect(reads.flat()).not.toContain("*");
   });
   it("a reply we send clears it", async () => {
     inbox();

@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "inbox-opens-faster", at: "2026-12-31T00:45:00Z",
+    title: "The Inbox opens faster",
+    body: "With a busy mailbox connected, the \"Waiting on you\" list could hold the Inbox up for a few seconds. It now reads only the emails it shows.",
+    href: "/v2/inbox",
+  },
+  {
     id: "plain-setup-words", at: "2026-12-31T00:20:00Z",
     title: "Connected accounts says plainly what isn't available yet",
     body: "The Microsoft 365 card showed server setup details that only the people who run Velocity can act on. It now says in plain words when connecting a Microsoft account isn't available yet, and that there is nothing for you to set up.",

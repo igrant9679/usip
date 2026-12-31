@@ -119,6 +119,14 @@ describe("slow queries are timed and sampled", () => {
     expect(querySignature("select\n  `a`\n from `t` where `workspaceId` = ?")).toBe("select `a` from `t` where `workspaceId` = ?");
   });
 
+  it("a long column list is shortened, so the table and the conditions are still there to read", () => {
+    const columns = Array.from({ length: 36 }, (_, i) => `\`column${i}\``).join(", ");
+    const kept = querySignature(`select ${columns} from \`email_replies\` where \`workspaceId\` = ? order by \`receivedAt\` desc limit ?`);
+    expect(kept).toBe("select `column0`, `column1`, `column2`, … from `email_replies` where `workspaceId` = ? order by `receivedAt` desc limit ?");
+    const short = "select `id`, `name` from `accounts` where `workspaceId` = ?";
+    expect(querySignature(short)).toBe(short);
+  });
+
   it("the pool's query and execute are timed through their callbacks, once", () => {
     vi.stubEnv("SLOW_QUERY_MS", "100");
     vi.stubEnv("SLOW_QUERY_SAMPLE", "1");
