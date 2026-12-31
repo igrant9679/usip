@@ -45,9 +45,11 @@ describe("the client reads the workspace role", () => {
    * (aiCredentials.platformAi / setPlatformDefault, adminProcedure, 2026-11-27),
    * and the New workspace dialog's line on shared prospect data, which is not
    * true of the platform owner's workspaces (workspace.create asks
-   * isPlatformOwner, 2026-12-29).
+   * isPlatformOwner, 2026-12-29), and the Microsoft 365 card, which names the
+   * missing server settings to the one person who can add them (2026-12-30).
    */
   const PLATFORM_ROLE_SITES: Record<string, number> = {
+    "client/src/components/usip/MicrosoftGraph.tsx": 1,
     // The page-description editor, which moved out of Shell.tsx's PageHeader
     // into the one page header (2026-12-08).
     "client/src/components/usip/PageTitleRow.tsx": 1,

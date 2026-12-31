@@ -86,7 +86,8 @@ beforeEach(() => {
   rows("prospects").push({ id: 301, workspaceId: WS, firstName: "Ann", lastName: "Lee", email: "ann@acme.example", linkedinUrl: ANN, companyDomain: "acme.example", emailStatus: "valid", verificationStatus: "verified", linkedContactId: 8, linkedLeadId: 70 });
   rows("contacts").push({ id: 8, workspaceId: WS, firstName: "Ann", lastName: "Lee", email: "ann@acme.example", linkedinUrl: ANN, companyDomain: "acme.example", personProspectId: 301, emailVerificationStatus: "valid", customFields: null });
   rows("leads").push({ id: 70, workspaceId: WS, firstName: "Ann", lastName: "Lee", email: "ann@acme.example", ownerUserId: 1, status: "new", customFields: { linkedinUrl: ANN } });
-  rows("sequences").push({ id: 60, workspaceId: WS, name: "S", status: "active", steps: [{ type: "email", subject: "Hi", body: "Hello" }], settings: { sendWindowStart: "00:00", sendWindowEnd: "23:59", skipWeekends: false }, ownerUserId: 1 });
+  // Open all day: "23:59" is closed for the day's last minute (UTC), and a run in that minute failed.
+  rows("sequences").push({ id: 60, workspaceId: WS, name: "S", status: "active", steps: [{ type: "email", subject: "Hi", body: "Hello" }], settings: { sendWindowStart: "00:00", sendWindowEnd: "24:00", skipWeekends: false }, ownerUserId: 1 });
 });
 const archive = () => { row("prospects", 301).verificationStatus = "rejected"; };
 const depart = () => { row("contacts", 8).customFields = { departed: true }; };

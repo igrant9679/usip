@@ -41,7 +41,6 @@ import { quotaPeriodKey } from "./routers/quota";
 import { formatAmount, setDisplayCurrency } from "@shared/money";
 
 const WS = 2, ADMIN = 1, REP = 3, MANAGER = 4, REP2 = 5;
-const DAY = 86_400_000;
 const root = join(__dirname, "..");
 const read = (rel: string) => readFileSync(join(root, rel), "utf8").replace(/\r\n/g, "\n");
 const rows = (t: string) => h.db.rowsOf(t) as any[];
@@ -162,7 +161,7 @@ describe("F29: the forecast call for one period", () => {
   });
 
   it("a rep's call is their own deals; a manager sees the team or one rep", async () => {
-    deal(20, { ownerUserId: REP2, value: "50", forecastCategory: "commit", closeDate: cal(new Date(Date.now() + DAY).toISOString().slice(0, 10)) });
+    deal(20, { ownerUserId: REP2, value: "50", forecastCategory: "commit", closeDate: cal(new Date().toISOString().slice(0, 10)) }); // today: tomorrow is another quarter on a quarter's last day
     const mine = await caller(REP2).opportunities.forecastCall({ period: "quarter" });
     expect(mine.seesTeam).toBe(false);
     expect(mine.deals.map((d) => d.id)).toEqual([20]);

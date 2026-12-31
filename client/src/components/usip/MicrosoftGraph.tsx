@@ -4,8 +4,9 @@
  * MicrosoftGraphCard: the connection card on /connected-accounts. Per
  * MEMBER — each person OAuths their own Microsoft account; the card shows
  * whose account is linked, the OneNote sync state, and a Sync-now button.
- * Until the server has MS_GRAPH_CLIENT_ID/SECRET the card says exactly
- * that instead of a dead Connect button.
+ * Until the server has MS_GRAPH_CLIENT_ID/SECRET the card says so instead of
+ * leaving a dead Connect button: the settings by name to the platform owner,
+ * who can add them, and plain words to everyone else, who can't.
  *
  * RecordFiles: the Files section inside the record drawer — list linked
  * OneDrive files, attach an existing one (mini folder browser), upload a
@@ -13,6 +14,7 @@
  */
 import { useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { confirmAction } from "@/components/usip/Common";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -27,6 +29,7 @@ import {
 
 export function MicrosoftGraphCard() {
   const utils = trpc.useUtils();
+  const isPlatformOwner = useAuth().user?.role === "admin";
   const status = trpc.graph.status.useQuery(undefined, { refetchInterval: 15_000 });
   const getUrl = trpc.graph.getConnectUrl.useMutation({
     onSuccess: (r) => { window.location.href = r.url; },
@@ -76,11 +79,17 @@ export function MicrosoftGraphCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        {!s?.envConfigured && (
+        {s && !s.envConfigured && (
           <div className="rounded-md border border-amber-300/60 bg-amber-50 dark:bg-amber-950/20 p-2.5 text-[11px] text-amber-900 dark:text-amber-200">
-            Server setup pending: <code className="bg-amber-500/10 px-1 rounded">MS_GRAPH_CLIENT_ID</code> and{" "}
-            <code className="bg-amber-500/10 px-1 rounded">MS_GRAPH_CLIENT_SECRET</code> are not set on Railway yet.
-            The Connect button activates the moment they are.
+            {isPlatformOwner ? (
+              <>
+                Server setup pending: <code className="bg-amber-500/10 px-1 rounded">MS_GRAPH_CLIENT_ID</code> and{" "}
+                <code className="bg-amber-500/10 px-1 rounded">MS_GRAPH_CLIENT_SECRET</code> are not set on Railway yet.
+                The Connect button activates the moment they are.
+              </>
+            ) : (
+              "Connecting a Microsoft account isn't available in Velocity yet. There is nothing for you to set up."
+            )}
           </div>
         )}
         {s?.connected && (
