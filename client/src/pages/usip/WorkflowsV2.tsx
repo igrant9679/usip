@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { invalidateCampaignReads, invalidateListReads, invalidateMeetingReads, invalidatePeopleReads, invalidateTaskReads } from "@/lib/entityCache";
+import { FollowsNote } from "@/components/usip/settings/FollowsNote";
 
 function fmtWhen(d?: string | Date | null): string {
   if (!d) return "never";
@@ -355,6 +356,8 @@ export default function WorkflowsV2() {
               <li><b className="text-foreground">Autonomous</b> — it acts on its own and tells you afterwards. Turn this on once Approve has been producing work you'd have sent anyway.</li>
             </ul>
           </div>
+
+          <FollowsNote groups={["autopilots"]} />
 
           {/* Above the dials: the one switch that holds what all of them
               send, whatever each is set to (2026-11-23). */}

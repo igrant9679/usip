@@ -17,6 +17,7 @@ import { adminWsProcedure, workspaceProcedure } from "../_core/workspace";
 import { getDb } from "../db";
 import { affectedRowsOf, claimRow } from "../_core/claim";
 import { optimizationRecommendations, workspaceSettings } from "../../drizzle/schema";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 const MODULES = ["sequences", "messaging", "sourcing", "voice", "crm", "icp", "sdr_coaching"] as const;
 const STATUSES = ["pending", "approved", "applied", "dismissed", "reverted", "superseded"] as const;
@@ -187,6 +188,7 @@ export const optimizationRouter = router({
       if (input.mode !== undefined) set.optimizationMode = input.mode;
       if (input.dailyCap !== undefined) set.optimizationDailyCap = input.dailyCap;
       if (Object.keys(set).length === 0) return { ok: true as const };
+      await assertOwnSettings(ctx.workspace.id, set);
       // Settings row may not exist yet for this workspace. NOTE: this table has
       // no `id` column — workspaceId IS the primary key. Selecting a
       // non-existent column here threw "Cannot convert undefined or null to

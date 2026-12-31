@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "settings-between-workspaces", at: "2026-12-31T21:55:00Z", main: true,
+    title: "Let another workspace follow your settings",
+    body: "Under Settings, Sharing, an admin of both workspaces can tick what the other one follows: company profile, brand, time zone, sending rules, campaign defaults, autopilots and AI models. You see what would change before it does. Later changes are passed on by themselves. Stop at any time, and the other workspace keeps the settings or goes back to its old ones.",
+    href: "/v2/settings/sharing",
+  },
+  {
     id: "mailboxes-between-workspaces", at: "2026-12-31T21:50:00Z", main: true,
     title: "Let another workspace send from your mailboxes",
     body: "Admins of two workspaces can tick, under Settings, Sharing, which mailboxes the other one may send from. The password or key stays where it is, the daily and hourly limits count what both send, and somebody who unsubscribes from one is left alone by the other. Untick to stop. An emptied From name or Reply-to on a sending account is now really taken off.",

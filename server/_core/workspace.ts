@@ -13,6 +13,7 @@ import { mfaGateExemptPath, securityPolicyFor } from "./securityPolicy";
 import { clientIpOf } from "./clientIp";
 import { ipMatchesAllowlist, ipNotAllowedMessage } from "@shared/ipAllowlist";
 import { autoAuditSkipped, writeAutoAudit } from "./autoAudit";
+import { keepSettingsInStep } from "../services/sharedSettings";
 import { MFA_REQUIRED_ERR_MSG, WORKSPACE_UNAVAILABLE_ERR_MSG } from "@shared/const";
 import { READ_ONLY_ALLOWED, readOnlyMessage } from "@shared/membership";
 import { isAdminRole, rankOf, ROLE_RANK } from "@shared/roleRank";
@@ -371,6 +372,10 @@ export const workspaceProcedure = protectedProcedure.use(async ({ ctx, next, pat
     let input: unknown;
     try { input = await getRawInput(); } catch { input = undefined; }
     await writeAutoAudit({ workspaceId: workspace.id, actorUserId: ctx.user.id, path, input });
+  }
+  // Whatever was changed, a workspace that follows this one's settings has them at once.
+  if (type === "mutation" && result.ok) {
+    await keepSettingsInStep(workspace.id).catch((e: unknown) => console.error("[sharedSettings] not passed on:", (e as Error).message));
   }
   return result;
 });

@@ -70,6 +70,7 @@ import { getWorkspaceTimezone } from "../services/workspaceTimezone";
 import { escapeHtml } from "@shared/escapeHtml";
 import { isValidTimezone } from "@shared/availability";
 import { affectedRowsOf } from "../_core/claim";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 /**
  * `status IN (…)` over the LIVE-work set, as bound parameters.
@@ -470,6 +471,7 @@ export const settingsRouter = router({
         patch.outboundPausedAt = input.outboundPaused ? new Date() : null;
       }
       if (Object.keys(patch).length === 0) return { ok: true };
+      await assertOwnSettings(ctx.workspace.id, patch);
       await db.update(workspaceSettings).set(patch).where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
       // The middleware's policy cache is 60s; without this the Security tab
       // would report a change that does not take effect for another minute.
@@ -563,6 +565,7 @@ export const settingsRouter = router({
       // anyway, but a clean row beats a defended one).
       if (patch.areSourceOrder !== undefined) patch.areSourceOrder = normalizeSources(patch.areSourceOrder);
       if (Object.keys(patch).length === 0) return { ok: true };
+      await assertOwnSettings(ctx.workspace.id, patch);
       await db.update(workspaceSettings).set(patch).where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
       return { ok: true };
     }),

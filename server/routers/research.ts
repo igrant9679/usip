@@ -77,6 +77,7 @@ import {
   type SectorContent,
 } from "@shared/researchShape";
 import { affectedRowsOf } from "../_core/claim";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 /* ── AI research runs: limits ───────────────────────────────────────────── */
 
@@ -549,6 +550,7 @@ export const researchRouter = router({
       .mutation(async ({ ctx, input }) => {
         if (!isResearchModel(input.model)) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick one of the listed models" });
         const db = await requireDb();
+        await assertOwnSettings(ctx.workspace.id, { researchModel: input.model });
         const [existing] = await db.select({ ws: workspaceSettings.workspaceId }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, ctx.workspace.id)).limit(1);
         if (existing) {
           await db.update(workspaceSettings).set({ researchModel: input.model, researchDailyRuns: input.dailyRuns }).where(eq(workspaceSettings.workspaceId, ctx.workspace.id));

@@ -48,6 +48,7 @@ import { PEOPLE_FILTER, PEOPLE_FILTER_SHAPE, PEOPLE_MATCH_MAX, fitCondition, mat
 // Static, so the bulk job kind is registered when the server boots and a job
 // queued before a restart is picked up again (services/jobs/runner).
 import { BULK_JOB, queueBulk } from "../services/bulkByFilter";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 /**
  * A People search term as a LIKE pattern that means what was typed: % and _
@@ -1845,6 +1846,7 @@ export const prospectsRouter = router({
       if (input.mode !== undefined) set.enrichmentSweepMode = input.mode;
       if (input.dailyCap !== undefined) set.enrichmentSweepDailyCap = input.dailyCap;
       if (Object.keys(set).length === 0) return { ok: true as const };
+      await assertOwnSettings(ctx.workspace.id, set);
       await db.update(workspaceSettings).set(set as never)
         .where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
       return { ok: true as const };
@@ -1941,6 +1943,7 @@ export const prospectsRouter = router({
       if (input.mode !== undefined) set.companyBackfillMode = input.mode;
       if (input.dailyCap !== undefined) set.companyBackfillDailyCap = input.dailyCap;
       if (Object.keys(set).length === 0) return { ok: true as const };
+      await assertOwnSettings(ctx.workspace.id, set);
       await db.update(workspaceSettings).set(set as never)
         .where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
       return { ok: true as const };

@@ -2,12 +2,13 @@
  * workspaceSharing.ts — what one workspace shares with another besides its
  * keys (owner, 2026-12-31: "I'd like for CommunityForce workspace to be able
  * to share it's settings (including email senders) with the new FundMyOrg
- * workspace"). The mailboxes themselves: services/lentMailboxes.
+ * workspace"). The mailboxes themselves: services/lentMailboxes; the settings:
+ * services/sharedSettings.
  *
  * Who may do what, as for keys (routers/keyShares): lending takes an admin of
  * BOTH workspaces, since it changes what the borrower sends from; taking back
  * takes the lender's admin; giving up takes the borrower's
- * (`sendingAccounts.delete` on the borrowed mailbox).
+ * (`sendingAccounts.delete` on the borrowed mailbox, `stopFollowing`).
  */
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
@@ -16,8 +17,10 @@ import { sendingAccounts, workspaceSettings } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
 import { getDb } from "../db";
 import { router } from "../_core/trpc";
-import { adminWsProcedure } from "../_core/workspace";
+import { adminWsProcedure, workspaceProcedure } from "../_core/workspace";
 import { endMailboxShare, lendMailbox, mailboxShares, namesOf, whyNotLendable } from "../services/lentMailboxes";
+import { borrowedGroups, compareSettings, endSettingShare, lendSettings, settingShares } from "../services/sharedSettings";
+import { groupInText, SETTING_GROUP_IDS, SETTING_GROUPS, settingGroup } from "@shared/settingGroups";
 import { tokenFromRecipient } from "../sendgridInbound";
 import { adminWorkspacesOf } from "./keyShares";
 
@@ -25,6 +28,16 @@ async function requireDb() {
   const db = await getDb();
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
   return db;
+}
+
+const groupId = z.enum(SETTING_GROUP_IDS);
+
+/** The other workspace, if this person is an admin there too. */
+async function targetOf(userId: number, here: number, targetWorkspaceId: number) {
+  if (targetWorkspaceId === here) throw new TRPCError({ code: "BAD_REQUEST", message: "A workspace cannot share its settings with itself." });
+  const target = (await adminWorkspacesOf(userId, here)).find((w) => w.id === targetWorkspaceId);
+  if (!target) throw new TRPCError({ code: "FORBIDDEN", message: "You can share settings only with a workspace you are an admin of." });
+  return target;
 }
 
 export const workspaceSharingRouter = router({
@@ -103,6 +116,86 @@ export const workspaceSharingRouter = router({
       await endMailboxShare(share);
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "mailbox_share", entityId: share.targetWorkspaceId, after: { mailboxId: share.ownerAccountId, sharedWithWorkspaceId: share.targetWorkspaceId, stopped: true } });
       await recordAudit({ workspaceId: share.targetWorkspaceId, actorUserId: ctx.user.id, action: "update", entityType: "mailbox_share", entityId: ctx.workspace.id, after: { sharedFromWorkspaceId: ctx.workspace.id, stopped: true } });
+      return { ok: true as const, removed: true };
+    }),
+
+  /** What this workspace follows of another's settings, for the pages that edit them. Every member may know. */
+  followed: workspaceProcedure.query(async ({ ctx }) =>
+    (await borrowedGroups(ctx.workspace.id)).map(({ group, label, from }) => ({ group, label, from }))),
+
+  /** Each group of settings: who follows it, whom it follows here, and which workspaces can't take it. */
+  settings: adminWsProcedure.query(async ({ ctx }) => {
+    const here = ctx.workspace.id;
+    const [candidates, shares, mine] = await Promise.all([adminWorkspacesOf(ctx.user.id, here), settingShares(), borrowedGroups(here)]);
+    const lent = shares.filter((s) => s.ownerWorkspaceId === here);
+    const names = await namesOf(Array.from(new Set(lent.map((s) => s.targetWorkspaceId))));
+    return SETTING_GROUPS.map((g) => {
+      const same = shares.filter((s) => s.settingGroup === g.id && s.ownerWorkspaceId !== here);
+      return {
+        id: g.id, label: g.label, inText: groupInText(g), what: g.what,
+        from: mine.find((m) => m.group === g.id)?.from ?? null,
+        sharedWith: lent.filter((s) => s.settingGroup === g.id).map((s) => ({ workspaceId: s.targetWorkspaceId, name: names.get(s.targetWorkspaceId) ?? "A workspace" })),
+        cannot: candidates.flatMap((w) =>
+          same.some((s) => s.targetWorkspaceId === w.id) ? [{ workspaceId: w.id, why: `Follows another workspace in ${w.name} already.` }]
+            : same.some((s) => s.ownerWorkspaceId === w.id) ? [{ workspaceId: w.id, why: `${w.name} shares its own with another workspace.` }] : []),
+      };
+    });
+  }),
+
+  /** What sharing these groups would change in the other workspace, before anything does. */
+  compareSettings: adminWsProcedure
+    .input(z.object({ groups: z.array(groupId).min(1), targetWorkspaceId: z.number().int().positive() }))
+    .query(async ({ ctx, input }) => {
+      const target = await targetOf(ctx.user.id, ctx.workspace.id, input.targetWorkspaceId);
+      return compareSettings(ctx.workspace.id, target.id, input.groups);
+    }),
+
+  /** Let another workspace follow groups of this one's settings. Says which could not be, and why. */
+  shareSettings: adminWsProcedure
+    .input(z.object({ groups: z.array(groupId).min(1), targetWorkspaceId: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      const target = await targetOf(ctx.user.id, ctx.workspace.id, input.targetWorkspaceId);
+      const shared: string[] = [];
+      const refused: string[] = [];
+      for (const id of Array.from(new Set(input.groups))) {
+        try {
+          const done = await lendSettings({ ownerWorkspaceId: ctx.workspace.id, targetWorkspaceId: target.id, targetName: target.name, groupId: id, userId: ctx.user.id });
+          if (!done.already) shared.push(settingGroup(id)!.label);
+        } catch (e) {
+          if (!(e instanceof TRPCError)) throw e;
+          refused.push(e.message);
+        }
+      }
+      if (shared.length > 0) {
+        await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "settings_share", entityId: target.id, after: { sharedWithWorkspaceId: target.id, sharedWith: target.name, settings: shared } });
+        await recordAudit({ workspaceId: target.id, actorUserId: ctx.user.id, action: "update", entityType: "settings_share", entityId: ctx.workspace.id, after: { followsWorkspaceId: ctx.workspace.id, follows: ctx.workspace.name, settings: shared } });
+      }
+      return { shared, refused };
+    }),
+
+  /** Stop lending a group: the other workspace keeps the settings as its own, or gets back what it had. */
+  unshareSettings: adminWsProcedure
+    .input(z.object({ group: groupId, targetWorkspaceId: z.number().int().positive(), keep: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const share = (await settingShares()).find((s) => s.ownerWorkspaceId === ctx.workspace.id && s.targetWorkspaceId === input.targetWorkspaceId && s.settingGroup === input.group);
+      if (!share) return { ok: true as const, removed: false };
+      await endSettingShare(share, { keep: input.keep });
+      const what = { settings: settingGroup(input.group)!.label, stopped: true, kept: input.keep };
+      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "settings_share", entityId: share.targetWorkspaceId, after: { sharedWithWorkspaceId: share.targetWorkspaceId, ...what } });
+      await recordAudit({ workspaceId: share.targetWorkspaceId, actorUserId: ctx.user.id, action: "update", entityType: "settings_share", entityId: ctx.workspace.id, after: { followsWorkspaceId: ctx.workspace.id, ...what } });
+      return { ok: true as const, removed: true };
+    }),
+
+  /** The follower's way out, with the same choice. */
+  stopFollowing: adminWsProcedure
+    .input(z.object({ group: groupId, keep: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const share = (await settingShares()).find((s) => s.targetWorkspaceId === ctx.workspace.id && s.settingGroup === input.group);
+      if (!share) return { ok: true as const, removed: false };
+      await endSettingShare(share, { keep: input.keep });
+      const what = { settings: settingGroup(input.group)!.label, stopped: true, kept: input.keep };
+      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "settings_share", entityId: share.ownerWorkspaceId, after: { followsWorkspaceId: share.ownerWorkspaceId, ...what } });
+      await recordAudit({ workspaceId: share.ownerWorkspaceId, actorUserId: ctx.user.id, action: "update", entityType: "settings_share", entityId: ctx.workspace.id, after: { sharedWithWorkspaceId: ctx.workspace.id, ...what } });
       return { ok: true as const, removed: true };
     }),
 });

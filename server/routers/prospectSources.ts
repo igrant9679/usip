@@ -34,6 +34,7 @@ import { ledgerView } from "../services/prospectSources/ledger";
 import {
   MAX_BATCH_TARGET, countMatches, estimatePromotion, getResultRaw, getRun, listRuns, promoteResults, startRun,
 } from "../services/prospectSources/searchRuns";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 const slugSchema = z.enum(PROSPECT_SOURCE_SLUGS);
 
@@ -204,6 +205,7 @@ export const prospectSourcesRouter = router({
       const row = await getOrSeedSettings(ctx.workspace.id);
       const prior = ((row as Record<string, unknown>).areScraperSources ?? {}) as Record<string, boolean>;
       const mask = { ...(typeof prior === "object" && prior ? prior : {}), [input.slug]: input.enabled };
+      await assertOwnSettings(ctx.workspace.id, { areScraperSources: mask });
       await db.update(workspaceSettings).set({ areScraperSources: mask } as never)
         .where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
       await recordAudit({

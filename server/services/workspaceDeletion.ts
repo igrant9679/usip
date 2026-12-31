@@ -22,7 +22,7 @@
  */
 import { and, asc, count, eq, inArray, isNotNull, isNull, lt, ne, or, type SQL } from "drizzle-orm";
 import type { MySqlTable } from "drizzle-orm/mysql-core";
-import { accountBriefs, accounts, attachments, contacts, linkedinDailyUsage, membershipLinks, opportunities, prospects, quotes, unipileAccounts, users, workspaceDeletions, workspaceMembers, workspaceSharedAllowance, workspaces } from "../../drizzle/schema";
+import { accountBriefs, accounts, attachments, contacts, linkedinDailyUsage, membershipLinks, opportunities, prospects, quotes, unipileAccounts, users, workspaceDeletions, workspaceMembers, workspaceSettingShares, workspaceSharedAllowance, workspaces } from "../../drizzle/schema";
 import { DELETE_WARNING_DAYS, dueForDeletion, membershipDay, readOnlyWindow } from "@shared/membership";
 import { escapeHtml } from "@shared/escapeHtml";
 import { getDb } from "../db";
@@ -36,6 +36,7 @@ import { deletableFrom, noticesSent, platformSender, reachable } from "./members
 import { LSI_MEDIA_WORKSPACE_ID, poolConfig } from "./prospectPool";
 import { idBatches, isOwnFile, storedFiles, type StoredFile } from "./workspaceExport";
 import { endSharesOf } from "./lentMailboxes";
+import { endSettingSharesOf } from "./sharedSettings";
 import { CHILD_TABLES, TWO_SIDED, WORKSPACE_TABLES } from "./workspaceTables";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -105,9 +106,9 @@ export async function deletionPreview(workspaceId: number, now: Date = new Date(
     blocked = e.message;
   }
   const db = (await getDb())!;
-  // Workspaces that use a key or a mailbox of this one's lose it with the deletion, so they are named.
+  // Workspaces that use a key or a mailbox of this one's lose it with the deletion, so they are named. Settings they follow stay with them.
   const lent: Array<{ id: number }> = [];
-  for (const t of TWO_SIDED) lent.push(...await db.select({ id: t.targetWorkspaceId }).from(t).where(eq(t.ownerWorkspaceId, workspaceId)));
+  for (const t of TWO_SIDED) if (t !== workspaceSettingShares) lent.push(...await db.select({ id: t.targetWorkspaceId }).from(t).where(eq(t.ownerWorkspaceId, workspaceId)));
   const borrowers = lent.length
     ? await db.select({ name: workspaces.name }).from(workspaces).where(inArray(workspaces.id, [...new Set(lent.map((l) => l.id))])).orderBy(asc(workspaces.id))
     : [];
@@ -193,6 +194,8 @@ export async function runDeletion(workspaceId: number): Promise<boolean> {
     // Whoever borrows a mailbox of this workspace loses it first: without its
     // share, their row would look like a mailbox of their own that can't send.
     await endSharesOf(workspaceId);
+    // Whoever follows its settings keeps them, as its own.
+    await endSettingSharesOf(workspaceId);
     await disconnectAccounts(db, workspaceId, progress);
     const had = files;
     await eraseFiles(db, workspaceId, async (n) => { files = had + n; await progress(); });

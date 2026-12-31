@@ -13,6 +13,7 @@ import { getDb } from "../db";
 import { workspaceSettings } from "../../drizzle/schema";
 import { briefText, buildMondayBrief, draftBriefTo } from "../services/mondayBrief";
 import { getRevenueSettings } from "../services/workspaceRevenue";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 async function dbOrThrow() {
   const db = await getDb();
@@ -46,6 +47,7 @@ export const mondayBriefRouter = router({
   setSettings: adminWsProcedure.input(z.object({ mode: z.enum(["off", "draft"]) })).mutation(async ({ ctx, input }) => {
     const db = await dbOrThrow();
     const set = { mondayBriefMode: input.mode };
+    await assertOwnSettings(ctx.workspace.id, set);
     await db.insert(workspaceSettings).values({ workspaceId: ctx.workspace.id, ...set } as never).onDuplicateKeyUpdate({ set });
     return { ok: true };
   }),

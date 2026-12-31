@@ -24,6 +24,7 @@ import { AtSign, ChevronRight, Mic2, Palette, PenLine, Plus, Save } from "lucide
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { addWords, MAX_BRAND_WORDS } from "@/lib/brandWords";
+import { FollowsNote } from "@/components/usip/settings/FollowsNote";
 
 type BrandTone = "professional" | "conversational" | "direct" | "empathetic" | "authoritative";
 const TONE_OPTIONS: BrandTone[] = ["professional", "conversational", "direct", "empathetic", "authoritative"];
@@ -171,6 +172,7 @@ export default function BrandVoicePage() {
       </PageHeader>
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
+      <div className="px-4 md:px-6 pt-3 empty:hidden"><FollowsNote groups={["brand"]} /></div>
       {!isAdmin && <p className="px-4 md:px-6 pt-3 text-[13px] text-muted-foreground">Only workspace admins can change the brand voice. This is what the AI is told.</p>}
       <div className="grid grid-cols-1 @3xl/page:grid-cols-3 gap-4 md:gap-6 p-4 md:p-6">
         {/* Left: config */}

@@ -67,6 +67,7 @@ import { runPipelineAlertsCron } from "../routers/pipelineAlerts";
 import { runSegmentEnrollmentForAllWorkspaces } from "../routers/segmentRules"; // eslint-disable-line
 import { runWarmupEngine } from "../services/warmupEngine";
 import { keepAllInStep } from "../services/lentMailboxes";
+import { keepAllSettingsInStep } from "../services/sharedSettings";
 import { runReportScheduler } from "../services/reportScheduler";
 import { runDashboardReportSchedules } from "../services/dashboardReportScheduler";
 import { registerEmailTrackingRoutes } from "../emailTracking";
@@ -329,6 +330,7 @@ async function startServer() {
   const runWarmup = guardOverlap("Warmup", async () => {
     // First, so a mailbox another workspace lends is as its owner left it.
     await keepAllInStep().catch((e) => console.error("[lentMailboxes] could not bring mailboxes in line:", (e as Error).message));
+    await keepAllSettingsInStep().catch((e) => console.error("[sharedSettings] could not bring settings in line:", (e as Error).message));
     await runWarmupEngine();
   });
   setTimeout(runWarmup, 120_000); // first tick 2 min after boot

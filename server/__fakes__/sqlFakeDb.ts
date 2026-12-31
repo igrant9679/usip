@@ -7,7 +7,7 @@
  * routers under test write: ANDs (and one level of OR) of =, <>, <, >, <=, >=,
  * IS NULL, IN and NOT IN, exists()/notExists() around one of its own selects, LIKE and NOT LIKE ('%' wildcards, case-insensitive), column-to-column equality in (inner and left) joins, ORDER BY a column,
  * LIMIT, GROUP BY with count(*), count(col), count(distinct col), SUM(col), AVG(col) or MAX(col), a counted `sum(case when col = 'x' then 1 else 0 end)` (also <> and IN, or any condition above with its parameters), `col + n`, `col + ?` or `COALESCE(col, NOW() | ?)` in an UPDATE or an
- * insert's onDuplicateKeyUpdate against the table's unique indexes, `lower(col) = ?` and `<> ?`, `DATE(col) = ?`, and
+ * insert's onDuplicateKeyUpdate against the table's unique indexes and primary key, `lower(col) = ?` and `<> ?`, `DATE(col) = ?`, and
  * db.transaction(fn) — which rolls every table back if fn throws; and the few
  * JSON questions the engine asks of a written sequence, with NOT (…) around
  * them (NULL in, NULL out, as MySQL has it). A grouped select can be joined as
@@ -477,6 +477,8 @@ export function makeSqlFakeDb(opts: {
         const uniques = getTableConfig(table).indexes
           .filter((ix: any) => ix.config.unique)
           .map((ix: any) => (ix.config.columns as Column[]).map((c) => Object.entries(getTableColumns(table)).find(([, col]) => (col as Column).name === c.name)![0]));
+        // A primary key that is not the counted id (workspace_settings has the workspace's) collides too.
+        uniques.push(...Object.entries(getTableColumns(table)).filter(([k, c]) => k !== "id" && (c as Column).primary).map(([k]) => [k]));
         const all = rowsOf(name);
         for (const r of inserted.slice()) {
           const twin = all.find((o) => o !== r && uniques.some((cols) => cols.every((k) => same(o[k], r[k]))));

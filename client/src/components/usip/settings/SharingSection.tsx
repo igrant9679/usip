@@ -3,8 +3,8 @@
  * uses of another's (owner, 2026-12-31: "I'd like for CommunityForce workspace
  * to be able to share it's settings (including email senders) with the new
  * FundMyOrg workspace"). Mailboxes: services/lentMailboxes, through
- * trpc.workspaceSharing. Keys: KeySharingCard, which also stands on
- * Integrations and Data sources.
+ * trpc.workspaceSharing. Settings: SharedSettings. Keys: KeySharingCard, which
+ * also stands on Integrations and Data sources.
  *
  * One workspace is chosen at the top and the card is about that one, so the
  * page reads the same on a phone and with ten workspaces.
@@ -22,6 +22,7 @@ import { confirmAction } from "@/components/usip/Common";
 import { urlParam, useUrlState } from "@/lib/urlState";
 import { KeySharingCard } from "./KeySharingCard";
 import { removeMailboxQuestion } from "./SharedMailbox";
+import { FollowedSettingsCard, SettingsSharingCard } from "./SharedSettings";
 
 type Overview = RouterOutputs["workspaceSharing"]["mailboxes"];
 type Lendable = Overview["own"][number];
@@ -96,7 +97,9 @@ export function SharingSection() {
             <p className="max-w-3xl text-[13px] text-muted-foreground">You are not an admin of any other workspace, so there is nobody to share with yet.</p>
           )}
           {target && <MailboxSharingCard here={here} data={overview.data} target={target} />}
+          {target && <SettingsSharingCard key={target.id} here={here} target={target} />}
           <BorrowedMailboxesCard here={here} data={overview.data} />
+          <FollowedSettingsCard here={here} />
           <div className="max-w-3xl"><KeySharingCard /></div>
         </>
       )}

@@ -11,6 +11,7 @@ import { getDb } from "../db";
 import { workspaceSettings } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
 import { accountsWithOpenDeals, draftCheckIn, healthForAccounts } from "../services/relationshipHealth";
+import { assertOwnSettings } from "../services/sharedSettings";
 
 async function dbOrThrow() {
   const db = await getDb();
@@ -60,6 +61,7 @@ export const relationshipHealthRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await dbOrThrow();
       const set = { followUpAutopilotMode: input.mode };
+      await assertOwnSettings(ctx.workspace.id, set);
       await db.insert(workspaceSettings).values({ workspaceId: ctx.workspace.id, ...set } as never).onDuplicateKeyUpdate({ set });
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "follow_up_autopilot_settings", entityId: ctx.workspace.id, after: input });
       return { ok: true };

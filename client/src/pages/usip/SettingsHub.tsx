@@ -133,6 +133,7 @@ import { confirmAction } from "@/components/usip/Common";
 import { isAdminRole } from "@shared/roleRank";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { ClaudeConnectorCard } from "@/components/usip/ClaudeConnectorCard";
+import { FollowsNote } from "@/components/usip/settings/FollowsNote";
 
 /* ───────────────────────── section registry ───────────────────────────── */
 
@@ -193,7 +194,7 @@ const GROUPS: HubGroup[] = [
     items: [
       { id: "workspace", label: "Workspace overview", icon: Building2, internal: true, description: "Name, time zone, fiscal year and currency.", keywords: ["workspace name", "slug", "plan", "time zone", "timezone", "fiscal year", "currency", "general"] },
       { id: "users-teams", label: "Users and teams", icon: Users, internal: true, description: "Members, roles, invitations and activation links.", keywords: ["team", "workspace team", "users", "members", "invite", "invitations", "roles", "permissions", "seats", "deactivate"] },
-      { id: "sharing", label: "Sharing", icon: Share2, internal: true, adminOnly: true, description: "Let another workspace use this one's mailboxes and keys.", keywords: ["share", "shared", "other workspaces", "lend", "borrow", "mailboxes", "email senders", "keys", "api keys", "spaces"] },
+      { id: "sharing", label: "Sharing", icon: Share2, internal: true, adminOnly: true, description: "Let another workspace use this one's mailboxes, settings and keys.", keywords: ["share", "shared", "other workspaces", "lend", "borrow", "follow", "mailboxes", "email senders", "keys", "api keys", "spaces"] },
       { id: "scim", label: "SCIM provisioning", icon: ShieldCheck, internal: true, adminOnly: true, description: "Sync users and groups from your identity provider.", keywords: ["scim", "okta", "azure", "sso", "provisioning", "identity provider"] },
       { id: "security", label: "Security", icon: ShieldCheck, internal: true, description: "Require two-factor, sign-in rules and session timeout.", keywords: ["mfa", "2fa", "two-factor", "require 2fa", "sso", "ip allowlist", "session timeout", "password"] },
       { id: "notification-policy", label: "Notification policy", icon: Bell, internal: true, description: "Which alerts the workspace sends, and to whom.", keywords: ["notifications", "notify", "policy"] },
@@ -500,6 +501,7 @@ export default function SettingsHub() {
             {/* The one prospect source a plan workspace finds people through, shown as "Source N" (owner, 2026-11-25). */}
             <ProspectSourceChoiceCard />
             {/* Which source is tried first; the rest are fallbacks (owner, 2026-11-24). */}
+            <FollowsNote groups={["campaigns"]} />
             <PrimarySourceCard />
             <ProspectSourceRegistryCard />
             {/* A source's own-key card names its vendor: only the platform owner and LSI Media's admins, in LSI Media, see them (owner 2026-12-18). */}
@@ -1301,6 +1303,7 @@ function EmailSettingsTab({
           </button>.
         </p>
 
+        <FollowsNote groups={["sending"]} />
         <div className="space-y-3 pt-1">
           {/* Always on since 2026-10-26 (audit O15): every sales email carries an
               unsubscribe link and the one-click headers, so this is no longer a choice. */}

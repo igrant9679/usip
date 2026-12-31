@@ -31,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Loader2, Users, Share2, X, ExternalLink } from "lucide-react";
 import { isAdminRole } from "@shared/roleRank";
+import { FollowsNote } from "./FollowsNote";
 
 const TONES = ["professional", "conversational", "direct", "empathetic", "authoritative"] as const;
 type Tone = (typeof TONES)[number];
@@ -231,6 +232,7 @@ export function BrandingSection() {
 
       <div className="flex-1 min-h-0 overflow-y-auto bg-muted/40">
         <div className="mx-auto w-full max-w-[820px] px-4 sm:px-6 py-6 space-y-5">
+          <FollowsNote groups={["company", "brand"]} />
           {!isAdmin && (
             <div className="rounded-lg border border-amber-300/60 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
               Only workspace admins can change branding. You can view the current settings below.

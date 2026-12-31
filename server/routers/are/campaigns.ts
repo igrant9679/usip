@@ -63,6 +63,7 @@ import { assertMayStart, assertTimezoneChosen } from "../../services/are/campaig
 import { addressHoldRows, campaignEmails } from "../../services/are/emailGate";
 import { icpProfiles } from "../../../drizzle/schema";
 import { affectedRowsOf, claimRow } from "../../_core/claim";
+import { assertOwnSettings, borrowedGroups } from "../../services/sharedSettings";
 
 /** The model-token meters (services/spend), summed per source for F12. */
 const TOKEN_METERS = ["input_tokens", "output_tokens", "cache_write_tokens", "cache_read_tokens"];
@@ -362,6 +363,7 @@ export const campaignsRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       const set: Record<string, unknown> = { campaignRoutingMode: input.mode };
       if (input.dailyCap !== undefined) set.campaignRoutingDailyCap = input.dailyCap;
+      await assertOwnSettings(ctx.workspace.id, set);
       await db.insert(workspaceSettings).values({ workspaceId: ctx.workspace.id, ...set } as never).onDuplicateKeyUpdate({ set: set as never });
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "campaign_routing_settings", entityId: ctx.workspace.id, after: input });
       return { ok: true as const };
@@ -651,9 +653,12 @@ export const campaignsRouter = router({
         .set({ autonomyMode: input.mode } as never)
         // Archived campaigns keep the mode they were archived with (F15).
         .where(and(eq(areCampaigns.workspaceId, ctx.workspace.id), isNull(areCampaigns.archivedAt)));
-      await db.insert(workspaceSettings)
-        .values({ workspaceId: ctx.workspace.id, areDefaultAutonomyMode: input.mode } as never)
-        .onDuplicateKeyUpdate({ set: { areDefaultAutonomyMode: input.mode } as never });
+      // The campaigns are this workspace's own; what new ones start with may follow another (sharedSettings).
+      if (!(await borrowedGroups(ctx.workspace.id)).some((g) => g.group === "campaigns")) {
+        await db.insert(workspaceSettings)
+          .values({ workspaceId: ctx.workspace.id, areDefaultAutonomyMode: input.mode } as never)
+          .onDuplicateKeyUpdate({ set: { areDefaultAutonomyMode: input.mode } as never });
+      }
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "are_autonomy_all", entityId: ctx.workspace.id, after: { mode: input.mode, campaignsUpdated: affectedRowsOf(res) } });
       return { ok: true as const, campaignsUpdated: affectedRowsOf(res) };
     }),
