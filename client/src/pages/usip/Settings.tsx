@@ -1147,10 +1147,10 @@ function IntegrationsTab() {
           <ul className="divide-y">
             {providers.map(({ provider, meta, row }) => (
               <li key={provider} className="px-4 py-3">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   {statusIcon(row?.status ?? null)}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
+                  <div className="flex-1 min-w-48">
+                    <div className="flex flex-wrap items-center gap-x-2">
                       <span className="text-sm font-medium">{meta.name}</span>
                       {meta.builtIn && <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">built-in</span>}
                       {row?.status === "connected" && !meta.builtIn && <span className="text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full">connected</span>}
@@ -1479,12 +1479,12 @@ function AIProvidersSection({ isAdmin }: { isAdmin: boolean }) {
             const usable = !!cur?.configured || onPlatformKey;
             return (
               <div key={p.id} className="px-4 py-3">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   {usable
                     ? <CheckCircle2 className="size-4 text-green-600" />
                     : <div className="size-4 rounded-full border-2 border-muted-foreground/30" />}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
+                  <div className="flex-1 min-w-48">
+                    <div className="flex flex-wrap items-center gap-x-2">
                       <span className="text-sm font-medium">{p.name}</span>
                       {cur?.configured && !cur.sharedFrom && (
                         <span className="text-[10px] font-mono bg-muted text-muted-foreground px-1.5 py-0.5 rounded">
@@ -2191,8 +2191,8 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
         )}
         {/* Everything, as one ZIP (services/workspaceExport). It was a file of
             counts, which is not an export (G48; owner 2026-12-29). */}
-        <div className="flex items-start gap-3">
-          <div className="flex-1">
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="min-w-48 flex-1">
             <div className="text-sm font-medium">Download everything</div>
             <div className="text-xs text-muted-foreground">
               One ZIP file with every record in this workspace as spreadsheets (CSV), plus your attachments and the newest PDF
@@ -2204,8 +2204,8 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
 
         {/* Remove sample data */}
         <div className="space-y-2">
-          <div className="flex items-start gap-3">
-            <div className="flex-1">
+          <div className="flex flex-wrap items-start gap-3">
+            <div className="min-w-48 flex-1">
               <div className="text-sm font-medium">Remove sample data</div>
               <div className="text-xs text-muted-foreground">
                 Deletes the demo records seeded into new workspaces — fictional accounts, contacts,
@@ -2249,8 +2249,8 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
 
         {/* Transfer ownership */}
         <div className="space-y-2">
-          <div className="flex items-start gap-3">
-            <div className="flex-1">
+          <div className="flex flex-wrap items-start gap-3">
+            <div className="min-w-48 flex-1">
               <div className="text-sm font-medium">Transfer ownership</div>
               <div className="text-xs text-muted-foreground">
                 Move super_admin to another active workspace member.
@@ -2301,8 +2301,8 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
             way back, super_admin only, same card. */}
         <div className="space-y-2">
           {isArchived ? (
-            <div className="flex items-start gap-3">
-              <div className="flex-1">
+            <div className="flex flex-wrap items-start gap-3">
+              <div className="min-w-48 flex-1">
                 <div className="text-sm font-medium text-amber-700">{readOnly ? "This workspace is read-only" : "This workspace is archived"}</div>
                 <div className="text-xs text-muted-foreground">
                   {readOnly ? readOnly.message : <>
@@ -2318,8 +2318,8 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
               </Button>}
             </div>
           ) : (
-          <div className="flex items-start gap-3">
-            <div className="flex-1">
+          <div className="flex flex-wrap items-start gap-3">
+            <div className="min-w-48 flex-1">
               <div className="text-sm font-medium text-rose-700">Archive workspace</div>
               <div className="text-xs text-muted-foreground">
                 Locks members out and freezes all autonomous activity — campaigns, sequences,

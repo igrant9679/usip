@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "replies-and-autopilots-on-a-phone", at: "2026-12-31T11:00:00Z",
+    title: "Replies, Autopilots and Settings are easier to read on a phone",
+    body: "On a phone, Inbox, Replies, the Autopilots page and some Settings pages squeezed their text into a narrow strip beside the buttons. The text now has the full width, with the buttons, labels and dates below it. The What's new banner is shorter too. Nothing changes on a computer.",
+    href: "/v2/inbox",
+  },
+  {
     id: "mailbox-search-by-name", at: "2026-12-31T10:00:00Z",
     title: "Search your Mailbox by someone's name",
     body: "Type the name of someone who has written to you, and the Mailbox search brings their emails and the ones you sent them, old ones too. A search now brings up to 100 matches instead of 30, and says so when there are older ones: add a word to find those.",

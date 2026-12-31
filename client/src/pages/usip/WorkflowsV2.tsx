@@ -330,9 +330,9 @@ export default function WorkflowsV2() {
         <SubNav items={AUTOPILOTS_STRIP} />
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-6">
           {/* Hero */}
-          <div className="rounded-xl border px-4 py-3 flex items-center gap-3 shadow-sm" style={{ background: `linear-gradient(135deg, ${accent}0d, transparent)` }}>
+          <div className="rounded-xl border px-4 py-3 flex flex-wrap items-center gap-3 shadow-sm" style={{ background: `linear-gradient(135deg, ${accent}0d, transparent)` }}>
             <span className="shrink-0 size-9 rounded-full flex items-center justify-center" style={{ backgroundColor: `${accent}1f`, color: accent }}><Rocket className="size-5" /></span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-48 flex-1">
               <div className="text-sm font-medium">Autonomous operation</div>
               <div className="text-xs text-muted-foreground">Turn on the autopilots to run the pipeline — prospect → task → reply → meeting → deal — with limited or no manual work. Set each to <b>Approve</b> to review first, or <b>Autonomous</b> to run hands-off.</div>
             </div>
@@ -369,11 +369,11 @@ export default function WorkflowsV2() {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {g.rows.map((a) => (
-                      <div key={a.key} className="rounded-xl border bg-card p-3 shadow-sm flex items-center gap-3">
+                      <div key={a.key} className="rounded-xl border bg-card p-3 shadow-sm flex flex-wrap items-center gap-3">
                         <span className="shrink-0 size-9 rounded-full flex items-center justify-center" style={{ backgroundColor: a.mode === "off" ? "hsl(var(--muted))" : "#7c3aed1f", color: a.mode === "off" ? undefined : "#7c3aed" }}>
                           {a.mode === "auto" ? <Zap className="size-4" /> : <a.icon className="size-4" />}
                         </span>
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-44 flex-1">
                           <Link href={a.href} className="text-sm font-medium hover:underline">{a.label}</Link>
                           <div className="text-[11px] text-muted-foreground">{a.blurb} · last run {fmtWhen(a.lastRunAt)}</div>
                         </div>
@@ -459,11 +459,11 @@ export default function WorkflowsV2() {
                 on full autonomy" above include it (the engine has no off: its
                 safest mode is batch approval, where nothing is approved
                 without a human; pause a campaign to stop its sends). */}
-            <div className="rounded-xl border bg-card p-3 shadow-sm flex items-center gap-3 mb-3">
+            <div className="rounded-xl border bg-card p-3 shadow-sm flex flex-wrap items-center gap-3 mb-3">
               <span className="shrink-0 size-9 rounded-full flex items-center justify-center" style={{ backgroundColor: areSettings.data?.areDefaultAutonomyMode === "full" ? "#7c3aed1f" : "hsl(var(--muted))", color: areSettings.data?.areDefaultAutonomyMode === "full" ? "#7c3aed" : undefined }}>
                 <Bot className="size-4" />
               </span>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-48 flex-1">
                 <span className="text-sm font-medium">Engine autonomy (all campaigns)</span>
                 <div className="text-[11px] text-muted-foreground">
                   <b>Full</b> approves and sends on its own above each campaign's threshold · <b>Batch approval</b> screens out junk and waits for your OK. Applies to every campaign now and sets the default for new ones; a campaign can still be changed individually afterwards.
