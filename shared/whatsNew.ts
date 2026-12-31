@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "every-reply-readable", at: "2026-12-31T02:00:00Z",
+    title: "Every email reply can be read, and its words are used",
+    body: "Many Outlook emails arrive without a plain-text version. Those replies opened empty, and the AI judged them, or drafted your answer, without seeing what they said. Velocity now reads the words in them everywhere. Replies with a large picture in the signature, which could go missing, now come in too.",
+    href: "/v2/inbox",
+  },
+  {
     id: "inbox-opens-faster", at: "2026-12-31T00:45:00Z",
     title: "The Inbox opens faster",
     body: "With a busy mailbox connected, the \"Waiting on you\" list could hold the Inbox up for a few seconds. It now reads only the emails it shows.",

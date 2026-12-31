@@ -23,6 +23,7 @@ import { activeOwnerOrNull, workspaceNotifyUserId } from "../_core/activeMembers
 import { stageIndexFor } from "../_core/stageSemantics";
 import { changeOpportunityStage } from "./stageChange";
 import { isAutomatedAddress } from "./introductions";
+import { replyText } from "./emailText";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -121,7 +122,7 @@ export async function suggestStageFromEmail(db: Db, workspaceId: number, emailRe
   const deal = await dealForEmail(db, workspaceId, { contactId: r.contactId ?? null, accountId: r.accountId ?? null });
   if (!deal) return "no_deal";
   const later = await laterOpenStages(db, workspaceId, { stage: deal.stage, pipelineId: deal.pipelineId ?? null });
-  const move = await readStageMove(workspaceId, { text: String(r.bodyText ?? ""), deal: { name: deal.name, stage: deal.stage }, later, kind: "email" });
+  const move = await readStageMove(workspaceId, { text: replyText(r), deal: { name: deal.name, stage: deal.stage }, later, kind: "email" });
   if (!move) return "no_move";
   const [pending] = await db.select({ id: stageSuggestions.id }).from(stageSuggestions)
     .where(and(eq(stageSuggestions.workspaceId, workspaceId), eq(stageSuggestions.opportunityId, deal.id), eq(stageSuggestions.toStage, move.toStage), eq(stageSuggestions.status, "suggested"))).limit(1);

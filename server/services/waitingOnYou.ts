@@ -17,6 +17,7 @@ import { researchUseForRecipient } from "./research/recipient";
 import { stageIndexFor } from "../_core/stageSemantics";
 import { isAutomatedAddress, openDealsForAccount, slotLabel, type ReplyDraft } from "./introductions";
 import { openSlotsForOwner } from "./meetingScheduler";
+import { replyText, textsOf } from "./emailText";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -74,9 +75,9 @@ export async function waitingOnYou(db: Db, workspaceId: number, opts: { userId?:
   if (!waiting.length) return [];
 
   // The text of the listed ones only, for the preview line.
-  const texts = await db.select({ id: emailReplies.id, text: emailReplies.bodyText }).from(emailReplies)
+  const texts = await db.select({ id: emailReplies.id, bodyText: emailReplies.bodyText }).from(emailReplies)
     .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.id, waiting.map((r) => r.id))));
-  const textById = new Map(texts.map((t) => [t.id, t.text]));
+  const textById = await textsOf(db, workspaceId, texts);
 
   const contactIds = [...new Set(waiting.map((r) => r.contactId).filter((x): x is number => !!x))];
   const people = contactIds.length
@@ -156,7 +157,7 @@ export async function draftWaitingReply(db: Db, args: { workspaceId: number; use
     `<from name="${q(r.fromName)}" title="${q(person?.title)}" company="${q(company?.name)}" />`,
     deal ? `<open_deal name="${q(deal.name)}" stage="${q(deal.stage)}" />` : "",
     recent.length ? `<recent_activity>\n${recent.map((a) => `- ${a.type}: ${a.subject ?? ""}`).join("\n")}\n</recent_activity>` : "",
-    `<their_email subject="${q(r.subject)}">\n${String(r.bodyText ?? "").slice(0, 5000)}\n</their_email>`,
+    `<their_email subject="${q(r.subject)}">\n${replyText(r).slice(0, 5000)}\n</their_email>`,
     times.length ? `<open_times>\n${times.map((t) => `- ${t}`).join("\n")}\n</open_times>` : "",
     args.userName ? `<sender>${args.userName}</sender>` : "",
   ].filter(Boolean).join("\n");

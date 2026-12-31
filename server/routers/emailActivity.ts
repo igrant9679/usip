@@ -61,6 +61,7 @@ const AUTO_SEND_HELD = "Not sent automatically:%";
 import { alias } from "drizzle-orm/mysql-core";
 import { getDb } from "../db";
 import { genuineReplyScope } from "../services/replyScope";
+import { replyText, textsOf } from "../services/emailText";
 import { createSlots } from "../_core/slots";
 import { workspaceProcedure } from "../_core/workspace";
 import { countReplies, emailEngagement, emailsSent } from "../services/activityMetrics";
@@ -435,7 +436,8 @@ export const emailActivityRouter = {
       if (input.contactId) conds.push(eq(emailReplies.contactId, input.contactId));
       if (term) {
         conds.push(sql`(${emailReplies.subject} LIKE ${like} OR ${emailReplies.fromEmail} LIKE ${like}
-          OR ${emailReplies.bodyText} LIKE ${like})`);
+          OR ${emailReplies.bodyText} LIKE ${like}
+          OR (COALESCE(${emailReplies.bodyText}, '') = '' AND ${emailReplies.bodyHtml} LIKE ${like}))`);
       }
       const rows = await db
         .select({
@@ -458,6 +460,7 @@ export const emailActivityRouter = {
         .where(and(...conds))
         .orderBy(desc(emailReplies.receivedAt), desc(emailReplies.id))
         .limit(takePlus);
+      const words = await textsOf(db, wsId, rows);
 
       return rows.map((r): EmailFeedRow => ({
         key: `inbound:${r.id}`,
@@ -467,7 +470,7 @@ export const emailActivityRouter = {
         source: "inbound",
         sourceLabel: r.replyClass ? r.replyClass.replace(/_/g, " ") : null,
         subject: r.subject,
-        preview: r.bodyText,
+        preview: words.get(r.id) || null,
         fromEmail: r.fromEmail,
         fromName: r.fromName,
         toEmail: r.toEmail ?? null,
@@ -843,7 +846,7 @@ export const emailActivityRouter = {
       if (!row) throw new TRPCError({ code: "NOT_FOUND" });
       return {
         ...row.r,
-        body: row.r.bodyText ?? row.r.bodyHtml ?? null,
+        body: replyText(row.r) || null,
         accountName: row.accountName ?? null,
         accountEmail: row.accountEmail ?? null,
         userName: null,

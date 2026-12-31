@@ -41,21 +41,11 @@ import {
   type UnipileEmail,
   type UnipileFolder,
 } from "./lib/unipile";
+import { replyText, textOrWords } from "./services/emailText";
 
-/** Strip HTML tags for a quick snippet without pulling in a sanitizer. */
-function htmlToSnippet(html: string | undefined, maxLen = 140): string {
-  if (!html) return "";
-  return html
-    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
-    .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLen);
+/** The start of what an email says, for its line in the list. */
+function snippetOf(plain: string | null | undefined, html: string | null | undefined, maxLen = 140): string {
+  return replyText({ bodyText: plain, bodyHtml: html }).replace(/\s+/g, " ").slice(0, maxLen);
 }
 
 function parseEmailList(addrs: UnipileAttendee[] | undefined): string {
@@ -101,7 +91,7 @@ function cacheRowToThread(row: CacheRow): EmailThread {
   return {
     threadId: row.threadId ?? row.emailId,
     subject: row.subject ?? "",
-    snippet: htmlToSnippet(row.bodyHtml ?? row.bodyPlain ?? ""),
+    snippet: snippetOf(row.bodyPlain, row.bodyHtml),
     fromEmail: row.fromEmail ?? "",
     fromName: row.fromName ?? "",
     date: row.emailDate ?? row.createdAt,
@@ -124,7 +114,7 @@ function cacheRowToMessage(row: CacheRow): EmailMessage {
     toEmail: attendeesJsonToCsv(row.toJson),
     ccEmail: attendeesJsonToCsv(row.ccJson) || undefined,
     date: row.emailDate ?? row.createdAt,
-    bodyText: row.bodyPlain ?? "",
+    bodyText: textOrWords(row.bodyPlain, row.bodyHtml),
     bodyHtml: row.bodyHtml ?? "",
     attachments: attachments.map((a) => ({
       filename: a.name ?? "attachment",
@@ -202,7 +192,7 @@ function unipileEmailToMessage(email: UnipileEmail): EmailMessage {
     toEmail: parseEmailList(email.to_attendees),
     ccEmail: parseEmailList(email.cc_attendees) || undefined,
     date: new Date(email.date),
-    bodyText: email.body_plain ?? "",
+    bodyText: textOrWords(email.body_plain, email.body),
     bodyHtml: email.body ?? "",
     attachments: (email.attachments ?? []).map((a) => ({
       filename: a.name,
@@ -348,7 +338,7 @@ export class UnipileMailAdapter implements EmailAdapter {
       .map(({ newest, count }) => ({
         threadId: newest.thread_id ?? newest.id,
         subject: newest.subject ?? "",
-        snippet: htmlToSnippet(newest.body ?? newest.body_plain),
+        snippet: snippetOf(newest.body_plain, newest.body),
         fromEmail: newest.from_attendee?.identifier ?? "",
         fromName: newest.from_attendee?.display_name ?? "",
         date: new Date(newest.date),
@@ -450,7 +440,7 @@ export class UnipileMailAdapter implements EmailAdapter {
       .map((e) => ({
         threadId: e.thread_id ?? e.id,
         subject: e.subject ?? "",
-        snippet: htmlToSnippet(e.body ?? e.body_plain),
+        snippet: snippetOf(e.body_plain, e.body),
         fromEmail: e.from_attendee?.identifier ?? "",
         fromName: e.from_attendee?.display_name ?? "",
         date: new Date(e.date),

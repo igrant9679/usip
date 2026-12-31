@@ -41,6 +41,7 @@ import { matchSentByMessageId, referencedMessageIds } from "./services/email/mes
 import { detectBounceNotice, recordBounceNotice } from "./services/bounceNotice";
 import { enrollmentsOfSender } from "./services/replierEnrollments";
 import { BOUNCE_REPLY_CLASS } from "./services/replyScope";
+import { replyText, storableBodies } from "./services/emailText";
 
 let pollerInterval: ReturnType<typeof setInterval> | null = null;
 let isPolling = false;
@@ -261,9 +262,12 @@ export interface InboundReplyData {
   failedRecipients?: string;
 }
 
-export async function processInboundReply(data: InboundReplyData) {
+export async function processInboundReply(received: InboundReplyData) {
   const db = await getDb();
   if (!db) return;
+  // Its words, even when it came as HTML only, and bodies the columns can hold
+  // (services/emailText.ts): everything below reads and stores these.
+  const data: InboundReplyData = { ...received, ...storableBodies(received) };
 
   /**
    * Idempotency belongs to the OPERATION, not to one of its callers.
@@ -329,8 +333,8 @@ export async function processInboundReply(data: InboundReplyData) {
       sendingAccountId: data.sendingAccountId,
       userId: data.userId,
       fromEmail: data.fromEmail,
-      fromName: data.fromName,
-      subject: data.subject,
+      fromName: data.fromName?.slice(0, 200),
+      subject: data.subject?.slice(0, 500),
       bodyText: data.bodyText,
       bodyHtml: data.bodyHtml,
       messageId: data.messageId,
@@ -447,8 +451,8 @@ export async function processInboundReply(data: InboundReplyData) {
     sendingAccountId: data.sendingAccountId,
     userId: data.userId,
     fromEmail: data.fromEmail,
-    fromName: data.fromName,
-    subject: data.subject,
+    fromName: data.fromName?.slice(0, 200),
+    subject: data.subject?.slice(0, 500),
     bodyText: data.bodyText,
     bodyHtml: data.bodyHtml,
     messageId: data.messageId,
@@ -486,7 +490,7 @@ export async function processInboundReply(data: InboundReplyData) {
       userId: notifyUserId,
       kind: "email_reply",
       title: `Reply from ${data.fromName || data.fromEmail}`,
-      body: data.subject ? `Re: ${data.subject}` : data.bodyText?.slice(0, 200),
+      body: data.subject ? `Re: ${data.subject}` : replyText(data).slice(0, 200),
       // Point at the email_reply row itself so the Inbox "Open in Mailbox"
       // link can deep-link straight to this conversation. (The contact/
       // lead linkage lives on the emailReplies + activities rows; nothing
@@ -506,7 +510,7 @@ export async function processInboundReply(data: InboundReplyData) {
       matchedQueueRow.campaignId,
       "email_reply",
       {
-        body: data.bodyText ?? data.bodyHtml ?? "",
+        body: replyText(data),
         subject: data.subject ?? "",
         fromEmail: data.fromEmail,
       },
@@ -622,7 +626,7 @@ export async function processInboundReply(data: InboundReplyData) {
       workspaceId: data.workspaceId,
       type: "email" as const,
       subject: `${activityLabel} (from ${data.fromName || data.fromEmail})`.slice(0, 240),
-      body: data.bodyText?.slice(0, 500),
+      body: replyText(data).slice(0, 500),
       actorUserId: data.userId,
       occurredAt: data.receivedAt,
     };
@@ -679,7 +683,7 @@ export async function processInboundReply(data: InboundReplyData) {
       workspaceId: data.workspaceId,
       type: "email" as const,
       subject: activityLabel,
-      body: data.bodyText?.slice(0, 500),
+      body: replyText(data).slice(0, 500),
       actorUserId: data.userId,
       occurredAt: data.receivedAt,
     };

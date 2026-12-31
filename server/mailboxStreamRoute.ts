@@ -16,6 +16,7 @@
  */
 import type { Express, Request, Response } from "express";
 import { HUMAN_COPY_RULES } from "./services/humanCopy";
+import { replyText } from "./services/emailText";
 import { and, eq } from "drizzle-orm";
 import { sendingAccounts } from "../drizzle/schema";
 import { runSSEStream } from "./_core/streamHelpers";
@@ -99,7 +100,7 @@ export function registerMailboxStreamRoutes(app: Express) {
         const threadSummary = messages
           .map(
             (m, i) =>
-              `[Message ${i + 1}] From: ${m.fromName || m.fromEmail} <${m.fromEmail}>\nSubject: ${m.subject}\n${m.bodyText.slice(0, 800)}`,
+              `[Message ${i + 1}] From: ${m.fromName || m.fromEmail} <${m.fromEmail}>\nSubject: ${m.subject}\n${replyText(m).slice(0, 800)}`,
           )
           .join("\n\n---\n\n");
 
@@ -144,7 +145,7 @@ ${HUMAN_COPY_RULES}`,
         const original = parseOriginalMessage(body.originalMessage);
         const senderName = asStr(body.senderName) ?? acc.fromName ?? acc.name ?? "";
 
-        const threadSummary = `From: ${original.fromName || original.fromEmail} <${original.fromEmail}>\nSubject: ${original.subject}\n${original.bodyText.slice(0, 1000)}`;
+        const threadSummary = `From: ${original.fromName || original.fromEmail} <${original.fromEmail}>\nSubject: ${original.subject}\n${replyText(original).slice(0, 1000)}`;
 
         return {
           task: "outreach",

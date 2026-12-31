@@ -14,6 +14,7 @@ import { noteMailboxFault, noteMailboxWorked } from "./services/mailboxHealth";
 import type { EmailLogMeta } from "./services/email/logSend";
 import type { TrackingChoice } from "./services/email/trackingChoice";
 import { recordEmailsSent } from "./usageCounters";
+import { textOrWords } from "./services/emailText";
 import { createDecipheriv, createCipheriv, randomBytes, randomUUID } from "crypto";
 
 /* ─── Encryption helpers ─────────────────────────────────────────────────── */
@@ -279,7 +280,7 @@ export class ImapSmtpAdapter implements EmailAdapter {
             toEmail: toVal ? (Array.isArray(toVal) ? toVal.map((a: any) => a.text).join(", ") : (toVal as any).text) : "",
             ccEmail: ccVal ? (Array.isArray(ccVal) ? ccVal.map((a: any) => a.text).join(", ") : (ccVal as any).text) : undefined,
             date: parsed.date ?? new Date(),
-            bodyText: parsed.text ?? "", bodyHtml: parsed.html || parsed.textAsHtml || "",
+            bodyText: textOrWords(parsed.text, parsed.html || ""), bodyHtml: parsed.html || parsed.textAsHtml || "",
             attachments: (parsed.attachments ?? []).map((a) => ({ filename: a.filename ?? "attachment", contentType: a.contentType, size: a.size ?? 0 })),
             inReplyTo: parsed.inReplyTo ?? undefined,
             references: Array.isArray(parsed.references) ? parsed.references.join(" ") : (parsed.references ?? undefined),

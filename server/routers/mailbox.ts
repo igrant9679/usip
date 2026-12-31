@@ -28,6 +28,7 @@ import { assertSendAllowed } from "../sendLimits";
 import { escapeHtml } from "@shared/escapeHtml";
 import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "../services/humanCopy";
+import { replyText } from "../services/emailText";
 import { assertOutboundNotPausedFor, recipientAddresses } from "../services/outboundPause";
 import { describeSuppression, findSuppression } from "../services/suppression";
 import { attachmentLimitProblem, base64Bytes } from "@shared/mailCompose";
@@ -641,7 +642,7 @@ export const mailboxRouter = router({
       const senderName = input.senderName ?? acc.fromName ?? acc.name ?? "";
       const senderEmail = input.senderEmail ?? acc.fromEmail;
       const threadSummary = input.messages
-        .map((m, i) => `[Message ${i + 1}] From: ${m.fromName || m.fromEmail} <${m.fromEmail}>\nSubject: ${m.subject}\n${m.bodyText?.slice(0, 800) ?? ""}`)
+        .map((m, i) => `[Message ${i + 1}] From: ${m.fromName || m.fromEmail} <${m.fromEmail}>\nSubject: ${m.subject}\n${replyText(m).slice(0, 800)}`)
         .join("\n\n---\n\n");
       const res = await invokeLLM({
         task: "outreach",
@@ -693,7 +694,7 @@ ${HUMAN_COPY_RULES}`,
           },
           {
             role: "user",
-            content: `Original email from ${msg.fromName || msg.fromEmail} <${msg.fromEmail}>:\nSubject: ${msg.subject}\n\n${msg.bodyText?.slice(0, 800) ?? ""}`,
+            content: `Original email from ${msg.fromName || msg.fromEmail} <${msg.fromEmail}>:\nSubject: ${msg.subject}\n\n${replyText(msg).slice(0, 800)}`,
           },
         ],
         // The research on whoever it goes to, else on whoever wrote it.

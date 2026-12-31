@@ -20,6 +20,7 @@ import { researchUseForRecipient } from "./research/recipient";
 import { businessDomainFromEmail, isConsumerDomain } from "./company/normalize";
 import { attachableAccount } from "./crmMatching";
 import { openSlotsForOwner } from "./meetingScheduler";
+import { replyText } from "./emailText";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 export type Person = { name: string; email: string };
@@ -240,11 +241,11 @@ export async function draftIntroductionReply(db: Db, args: { workspaceId: number
     .where(and(eq(introductions.id, args.introductionId), eq(introductions.workspaceId, args.workspaceId))).limit(1);
   if (!intro) throw new Error("Introduction not found");
   if (!intro.introducedEmail) throw new Error("Add the introduced person's email first.");
-  let original: { subject: string | null; bodyText: string | null; messageId: string | null } | null = null;
+  let original: { subject: string | null; text: string; messageId: string | null } | null = null;
   if (intro.emailReplyId) {
-    const [r] = await db.select({ subject: emailReplies.subject, bodyText: emailReplies.bodyText, messageId: emailReplies.messageId })
+    const [r] = await db.select({ subject: emailReplies.subject, bodyText: emailReplies.bodyText, bodyHtml: emailReplies.bodyHtml, messageId: emailReplies.messageId })
       .from(emailReplies).where(and(eq(emailReplies.id, intro.emailReplyId), eq(emailReplies.workspaceId, args.workspaceId))).limit(1);
-    original = r ?? null;
+    original = r ? { subject: r.subject, text: replyText(r), messageId: r.messageId } : null;
   }
   const { slots, timezone } = await openSlotsForOwner(args.workspaceId, args.userId, 3).catch(() => ({ slots: [] as string[], timezone: "UTC", durationMin: 30 }));
   const times = slots.map((iso) => slotLabel(iso, timezone));
@@ -253,7 +254,7 @@ export async function draftIntroductionReply(db: Db, args: { workspaceId: number
     `<introducer name="${(intro.introducerName ?? "").replace(/"/g, "'")}" email="${intro.introducerEmail ?? ""}" />`,
     `<introduced name="${(intro.introducedName ?? "").replace(/"/g, "'")}" title="${(intro.introducedTitle ?? "").replace(/"/g, "'")}" company="${(intro.introducedCompany ?? "").replace(/"/g, "'")}" />`,
     intro.summary ? `<why>${intro.summary}</why>` : "",
-    original?.bodyText ? `<their_email>\n${original.bodyText.slice(0, 4000)}\n</their_email>` : "",
+    original?.text ? `<their_email>\n${original.text.slice(0, 4000)}\n</their_email>` : "",
     times.length ? `<open_times>\n${times.map((t) => `- ${t}`).join("\n")}\n</open_times>` : "<open_times>none found: ask what suits them</open_times>",
     args.userName ? `<sender>${args.userName}</sender>` : "",
   ].filter(Boolean).join("\n");
