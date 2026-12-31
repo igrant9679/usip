@@ -168,6 +168,8 @@ export function taskViewFrom(search: string): TaskView {
 
 /** The record kinds a task links to; /tasks' "Related" filter. */
 const RELATED_TYPES = ["account", "contact", "lead", "opportunity", "prospect"] as const;
+/** AI drafts shown before "Show more". */
+const DRAFTS_FIRST = 5;
 
 const MODE_META: Record<string, { label: string; blurb: string }> = {
   off: { label: "Autopilot off", blurb: "AI won't create tasks. Everything is manual." },
@@ -443,7 +445,8 @@ export default function TasksV2() {
     cancelLabel: "Keep",
     destructive: false,
   }, () => cancelMany.mutate({ ids: [...sel.selected] }));
-  const draftRows = useShowMore(draftTasks);
+  // The queue is below them: 50 drafts put it 5,000 px down the page (2026-12-31).
+  const draftRows = useShowMore(draftTasks, null, SHOW_MORE_STEP, DRAFTS_FIRST);
   // "Recently closed" deliberately includes CANCELLED, not just done.
   // Dismissing an AI-drafted task sets status="cancelled" (activities.dismissDraft),
   // and this page rendered neither bucket for it — so the task vanished from
@@ -783,7 +786,7 @@ export default function TasksV2() {
                 {draftRows.shown.map((t) => <DraftRow key={t.id} t={t} />)}
                 {draftRows.remaining > 0 && (
                   <button type="button" onClick={draftRows.showMore} className="w-full border-t px-3 py-2 text-center text-xs font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground">
-                    Show {Math.min(draftRows.remaining, SHOW_MORE_STEP)} more drafts ({draftRows.remaining.toLocaleString()} not shown)
+                    Show {Math.min(draftRows.remaining, SHOW_MORE_STEP)} more draft{draftRows.remaining === 1 ? "" : "s"} ({draftRows.remaining.toLocaleString()} not shown)
                   </button>
                 )}
               </div>

@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "task-queue-in-reach", at: "2026-12-31T23:00:00Z",
+    title: "Your task queue is back in reach",
+    body: "On Tasks, five AI drafts now show first and the rest are one press away, so your own tasks no longer start below all of them. Also, a link from an email that has run out, or was cut short, now has a button for what to do next.",
+    href: "/v2/tasks",
+  },
+  {
     id: "forms-say-what-to-fix", at: "2026-12-31T22:00:00Z",
     title: "A form that can't be saved says what to fix",
     body: "When something in a form isn't right, Velocity now tells you in a sentence, such as \"Fill in the job title\" or \"The daily limit must be 40 or less\". Most pages used to show a block of program text instead.",

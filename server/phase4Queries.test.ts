@@ -521,6 +521,21 @@ describe("long lists render 50 at a time; polling stops; searches wait for typin
     expect(html(createElement(Probe, { n: 130 }))).toBe("<i>50/80</i>");
     expect(html(createElement(Probe, { n: 20 }))).toBe("<i>20/0</i>");
   });
+  it("a list with another below it starts shorter, then goes a step at a time", () => {
+    const Short = ({ n }: { n: number }) => {
+      const r = useShowMore(Array.from({ length: n }, (_, i) => i), null, SHOW_MORE_STEP, 5);
+      return createElement("i", null, `${r.shown.length}/${r.remaining}`);
+    };
+    expect(html(createElement(Short, { n: 111 }))).toBe("<i>5/106</i>");
+    expect(html(createElement(Short, { n: 5 }))).toBe("<i>5/0</i>");
+    expect(read("client/src/hooks/useShowMore.ts")).toContain("showMore: () => setCount((c) => c + step),");
+    // Tasks: the queue is under the drafts, and the heading and Approve all still count every draft.
+    const tasks = read("client/src/pages/usip/TasksV2.tsx");
+    expect(tasks).toMatch(/const DRAFTS_FIRST = 5;/);
+    expect(tasks).toContain("useShowMore(draftTasks, null, SHOW_MORE_STEP, DRAFTS_FIRST)");
+    expect(tasks).toContain("AI drafts to review ({draftTasks.length})");
+    expect(tasks).toContain("Approve all ({draftTasks.length})");
+  });
   it("Tasks and the audit log use it", () => {
     const tasks = read("client/src/pages/usip/TasksV2.tsx");
     expect(tasks).toContain("{queueRows.shown.map(queueRow)}");
