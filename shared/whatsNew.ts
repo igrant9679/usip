@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "tasks-on-a-phone", at: "2026-12-31T16:00:00Z",
+    title: "Tasks can be read on a phone",
+    body: "On a phone, the Tasks page now shows each task's whole title, with its priority and due date on the line below. Titles used to be cut to their first few letters. AI drafts and items waiting for your approval got the same room.",
+    href: "/v2/tasks",
+  },
+  {
     id: "elsie-home-agrees", at: "2026-12-31T15:00:00Z",
     title: "Elsie and Home now give the same numbers",
     body: "Elsie's suggestions on Home count what came in during the last 30 days, the same as the cards beside them. On a phone, the three numbers at the top of Home share one row, so there is more room for the list.",

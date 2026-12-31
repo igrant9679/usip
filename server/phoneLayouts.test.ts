@@ -189,3 +189,46 @@ describe("the main list pages use them on a phone (U8)", () => {
     expect(emails).toContain('<div className="min-w-0 flex-1 basis-[calc(100%-2.75rem)] sm:basis-0">');
   });
 });
+
+/**
+ * The Tasks page's rows (2026-12-31). Beside the priority, a 96 px due date and
+ * the menu, a title had 40 px on a 375 px screen: "Prepa". Each row wraps below
+ * 640 px now, and the title is the part that keeps the width.
+ */
+describe("a task can be read on a phone", () => {
+  const page = read("client/src/pages/usip/TasksV2.tsx");
+  const part = (from: string, to: string) => {
+    const i = page.indexOf(from), j = page.indexOf(to, i);
+    if (i < 0 || j < 0) throw new Error(`not found: ${from}`);
+    return page.slice(i, j);
+  };
+
+  it("in the queue: the whole title, then the priority and date on their own line", () => {
+    const row = part("const QueueRow", "/** A done or cancelled task");
+    expect(row).toMatch(/<div className="flex flex-wrap [^"]*sm:flex-nowrap">/);
+    expect(row).toContain('<span className="min-w-0 break-words sm:truncate">{t.title}</span>');
+    const line = row.slice(row.indexOf("order-last"));
+    expect(row).toContain('<div className="order-last flex w-full shrink-0 items-center gap-3 pl-[4.5rem] sm:order-none sm:w-auto sm:pl-0">');
+    expect(line.indexOf("{t.priority}")).toBeGreaterThan(-1);
+    expect(line.indexOf("{fmtDue(t.dueAt)}")).toBeGreaterThan(line.indexOf("{t.priority}"));
+    expect(line.indexOf("<DropdownMenu>")).toBeGreaterThan(line.indexOf("{fmtDue(t.dueAt)}"));
+    expect(line).toContain("whitespace-nowrap"); // the date stays on one line
+  });
+
+  it.each([
+    ["a closed task", "const ClosedRow", "const DraftRow", "min-w-48 flex-1 sm:min-w-0"],
+    ["an AI draft", "const DraftRow", '<Shell title="Tasks">', "min-w-48 flex-1 sm:min-w-0"],
+    ["a chat follow-up", "{chatFollowUps.map((r) => (", "{socialInvites.length > 0 && (", "min-w-56 flex-1 sm:min-w-0"],
+    ["a LinkedIn invite", "{socialInvites.map((r) => (", "{/* AI drafts to review */}", "min-w-56 flex-1 sm:min-w-0"],
+  ])("%s: the text keeps its width and the buttons go below it", (_name, from, to, text) => {
+    const row = part(from, to);
+    expect(row).toMatch(/className="flex flex-wrap [^"]*sm:flex-nowrap"/);
+    expect(row).toContain(`className="${text}"`);
+    expect(row).toMatch(/className="ml-auto flex (shrink-0 items-center gap-3|items-center gap-1 shrink-0)"/);
+  });
+
+  it("a dismissed task's mark has a colour: the theme's values are whole colours, not hsl parts", () => {
+    expect(page).toContain('cancelled ? "var(--muted-foreground)" : accent');
+    expect(page).not.toContain("hsl(var(");
+  });
+});

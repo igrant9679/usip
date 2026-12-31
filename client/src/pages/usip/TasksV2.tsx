@@ -403,7 +403,7 @@ export default function TasksV2() {
     const isOverdue = taskDueState(t.dueAt, now, timezone) === "overdue";
     const isCall = t.type === "call";
     return (
-      <div className="flex items-center gap-3 px-3 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40 sm:flex-nowrap">
         <button
           onClick={() => complete.mutate({ id: t.id })}
           title="Mark complete"
@@ -411,8 +411,8 @@ export default function TasksV2() {
         />
         <TypeIcon type={t.type} />
         <div className="min-w-0 flex-1">
-          <div className="text-sm truncate font-medium flex items-center gap-1.5">
-            {t.title}
+          <div className="text-sm font-medium flex items-center gap-1.5">
+            <span className="min-w-0 break-words sm:truncate">{t.title}</span>
             {t.source === "ai" && <Sparkles className="size-3 shrink-0" style={{ color: "#7c3aed" }} />}
             {t.status === "snoozed" && <Clock className="size-3 shrink-0 text-muted-foreground" />}
           </div>
@@ -429,9 +429,12 @@ export default function TasksV2() {
             {t.aiReasoning && <span className="truncate italic">· {t.aiReasoning}</span>}
           </div>
         </div>
-        {t.priority && <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium capitalize", PRIORITY_TONE[t.priority] ?? PRIORITY_TONE.normal)}>{t.priority}</span>}
-        <div className={cn("shrink-0 text-[11px] w-24 text-right tabular-nums", isOverdue ? "text-rose-600 font-medium" : "text-muted-foreground")}>
-          {isOverdue && <AlertTriangle className="size-3 inline mr-0.5" />}{fmtDue(t.dueAt)}
+        {/* On a phone these take a line of their own, under the title: beside it they left it 40 px. */}
+        <div className="order-last flex w-full shrink-0 items-center gap-3 pl-[4.5rem] sm:order-none sm:w-auto sm:pl-0">
+          {t.priority && <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium capitalize", PRIORITY_TONE[t.priority] ?? PRIORITY_TONE.normal)}>{t.priority}</span>}
+          <div className={cn("shrink-0 whitespace-nowrap text-[11px] tabular-nums sm:w-28 sm:text-right", isOverdue ? "text-rose-600 font-medium" : "text-muted-foreground")}>
+            {isOverdue && <AlertTriangle className="size-3 inline mr-0.5" />}{fmtDue(t.dueAt)}
+          </div>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -480,19 +483,21 @@ export default function TasksV2() {
   const ClosedRow = ({ t }: { t: Task }) => {
     const cancelled = t.status === "cancelled";
     return (
-      <div className="flex items-center gap-3 px-3 py-2 border-b border-border/60 last:border-0">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 border-b border-border/60 last:border-0 sm:flex-nowrap">
         <span
           className="shrink-0 size-5 rounded-full flex items-center justify-center text-white"
-          style={{ backgroundColor: cancelled ? "hsl(var(--muted-foreground))" : accent }}
+          style={{ backgroundColor: cancelled ? "var(--muted-foreground)" : accent }}
         >
           {cancelled ? <X className="size-3" /> : <Check className="size-3" />}
         </span>
         <TypeIcon type={t.type} />
-        <div className="min-w-0 flex-1"><div className="text-sm truncate line-through text-muted-foreground">{t.title}</div></div>
-        {cancelled && <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] bg-secondary text-secondary-foreground">Dismissed</span>}
-        {t.disposition && <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] bg-secondary text-muted-foreground capitalize">{t.disposition.replace(/_/g, " ")}</span>}
-        <Button size="sm" variant="ghost" className="h-7 shrink-0 text-xs" disabled={setStatus.isPending}
-          onClick={() => setStatus.mutate({ id: t.id, status: "open" })}>Reopen</Button>
+        <div className="min-w-48 flex-1 sm:min-w-0"><div className="text-sm break-words line-through text-muted-foreground sm:truncate">{t.title}</div></div>
+        <div className="ml-auto flex shrink-0 items-center gap-3">
+          {cancelled && <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] bg-secondary text-secondary-foreground">Dismissed</span>}
+          {t.disposition && <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] bg-secondary text-muted-foreground capitalize">{t.disposition.replace(/_/g, " ")}</span>}
+          <Button size="sm" variant="ghost" className="h-7 shrink-0 text-xs" disabled={setStatus.isPending}
+            onClick={() => setStatus.mutate({ id: t.id, status: "open" })}>Reopen</Button>
+        </div>
       </div>
     );
   };
@@ -501,23 +506,23 @@ export default function TasksV2() {
     const href = recordHref(t);
     const Icon = TYPE_ICON[(t.type ?? "todo")] ?? ListTodo;
     return (
-      <div className="flex items-start gap-3 px-3 py-2.5 border-b border-border/60 last:border-0">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 px-3 py-2.5 border-b border-border/60 last:border-0 sm:flex-nowrap">
         <span className="shrink-0 size-7 rounded-full flex items-center justify-center mt-0.5" style={{ backgroundColor: "#7c3aed1f", color: "#7c3aed" }}>
           <Icon className="size-3.5" />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-48 flex-1 sm:min-w-0">
           <div className="text-sm font-medium flex items-center gap-1.5">
-            {t.title}
+            <span className="min-w-0 break-words">{t.title}</span>
             {typeof t.aiConfidence === "number" && <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">{t.aiConfidence}% conf.</span>}
           </div>
           {t.aiReasoning && <div className="text-xs text-muted-foreground mt-0.5">{t.aiReasoning}</div>}
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
+          <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground mt-0.5">
             <span className="capitalize">{(t.type ?? "todo").replace(/_/g, " ")}</span>
             {href && <Link href={href} className="inline-flex items-center gap-1 hover:underline">· <Link2 className="size-3" /> {t.relatedType}</Link>}
             <span>· {fmtDue(t.dueAt)}</span>
           </div>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="ml-auto flex items-center gap-1 shrink-0">
           <Button size="sm" variant="outline" className="h-7 gap-1"
             title={/linkedin|connection request|connect with/i.test(t.title ?? "")
               ? "Approves the task only — it does NOT send a LinkedIn request. Real invites send from the LinkedIn invites queue above or the person's record."
@@ -557,7 +562,7 @@ export default function TasksV2() {
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-5">
           {/* Autopilot status strip */}
           <div className="rounded-lg border bg-card px-4 py-2.5 flex items-center gap-3 shadow-sm">
-            <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: mode === "off" ? "hsl(var(--muted))" : "#7c3aed1f", color: mode === "off" ? undefined : "#7c3aed" }}>
+            <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: mode === "off" ? "var(--muted)" : "#7c3aed1f", color: mode === "off" ? undefined : "#7c3aed" }}>
               {mode === "auto" ? <Zap className="size-4" /> : <Bot className="size-4" />}
             </span>
             <div className="min-w-0 flex-1">
@@ -602,13 +607,13 @@ export default function TasksV2() {
                     </ConfirmButton>
                   </div>
                   {chatFollowUps.map((r) => (
-                    <div key={r.id} className="flex items-start gap-3 px-3 py-2.5 border-b border-border/60 last:border-0">
-                      <div className="min-w-0 flex-1">
+                    <div key={r.id} className="flex flex-wrap items-start gap-x-3 gap-y-1.5 px-3 py-2.5 border-b border-border/60 last:border-0 sm:flex-nowrap">
+                      <div className="min-w-56 flex-1 sm:min-w-0">
                         <div className="text-sm font-medium truncate">{r.title}</div>
                         <div className="text-[11px] text-muted-foreground truncate">To {r.to ?? "(no recipient on file)"} · Subject: {r.subject ?? "—"}</div>
                         {r.body && <p className="text-xs text-muted-foreground mt-1 line-clamp-3 whitespace-pre-wrap">{r.body}</p>}
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="ml-auto flex items-center gap-1 shrink-0">
                         <ConfirmButton size="sm" variant="outline" destructive={false} className="h-7 gap-1 text-xs" disabled={sendFollowUp.isPending || !r.to}
                           title="Send this follow-up now?" description={`Emails "${r.subject ?? ""}" to ${r.to ?? "the visitor"} and closes the task as sent.`}
                           confirmLabel="Approve & send" onConfirm={() => sendFollowUp.mutate({ id: r.id })}>
@@ -634,12 +639,12 @@ export default function TasksV2() {
                     </ConfirmButton>
                   </div>
                   {socialInvites.map((r) => (
-                    <div key={r.id} className="flex items-center gap-3 px-3 py-2.5 border-b border-border/60 last:border-0">
-                      <div className="min-w-0 flex-1">
+                    <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 border-b border-border/60 last:border-0 sm:flex-nowrap">
+                      <div className="min-w-56 flex-1 sm:min-w-0">
                         <div className="text-sm font-medium truncate">{r.title}</div>
-                        <a href={r.linkedinUrl ?? "#"} target="_blank" rel="noreferrer" className="text-[11px] text-muted-foreground truncate hover:underline">{r.linkedinUrl}</a>
+                        <a href={r.linkedinUrl ?? "#"} target="_blank" rel="noreferrer" className="block truncate text-[11px] text-muted-foreground hover:underline">{r.linkedinUrl}</a>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="ml-auto flex items-center gap-1 shrink-0">
                         <ConfirmButton size="sm" variant="outline" destructive={false} className="h-7 gap-1 text-xs" disabled={sendInvite.isPending}
                           title="Send this LinkedIn invite now?" description="Sends a connection request with an AI-written note from the owning rep's connected LinkedIn account (or the workspace's account when that rep has none connected) and closes the task as sent."
                           confirmLabel="Approve & send" onConfirm={() => sendInvite.mutate({ id: r.id })}>
@@ -706,31 +711,33 @@ export default function TasksV2() {
                   </span>
                 )}
                 {/* /tasks' "Related" filter (R72, X6.3). */}
-                <label htmlFor="queue-related" className="text-muted-foreground">Related</label>
-                <select
-                  id="queue-related"
-                  className="rounded-md border bg-background px-2 py-1"
-                  value={relTypeFilter}
-                  onChange={(e) => setRelTypeFilter(e.target.value)}
-                >
-                  <option value="">Any</option>
-                  {RELATED_TYPES.map((r) => <option key={r} value={r}>{r}</option>)}
-                </select>
+                <span className="flex items-center gap-2">
+                  <label htmlFor="queue-related" className="text-muted-foreground">Related</label>
+                  <select
+                    id="queue-related"
+                    className="rounded-md border bg-background px-2 py-1"
+                    value={relTypeFilter}
+                    onChange={(e) => setRelTypeFilter(e.target.value)}
+                  >
+                    <option value="">Any</option>
+                    {RELATED_TYPES.map((r) => <option key={r} value={r}>{r}</option>)}
+                  </select>
+                </span>
                 {/* Only a manager's queue holds other people's tasks (R72). */}
-                {seesAll && <>
-                <label htmlFor="queue-assignee" className="text-muted-foreground">Assignee</label>
-                <select
-                  id="queue-assignee"
-                  className="rounded-md border bg-background px-2 py-1"
-                  value={assigneeFilter}
-                  onChange={(e) => setAssigneeFilter(e.target.value)}
-                >
-                  <option value="">Anyone</option>
-                  {memberOpts.map((m) => (
-                    <option key={m.userId} value={String(m.userId)}>{m.name ?? `User ${m.userId}`}</option>
-                  ))}
-                </select>
-                </>}
+                {seesAll && <span className="flex items-center gap-2">
+                  <label htmlFor="queue-assignee" className="text-muted-foreground">Assignee</label>
+                  <select
+                    id="queue-assignee"
+                    className="rounded-md border bg-background px-2 py-1"
+                    value={assigneeFilter}
+                    onChange={(e) => setAssigneeFilter(e.target.value)}
+                  >
+                    <option value="">Anyone</option>
+                    {memberOpts.map((m) => (
+                      <option key={m.userId} value={String(m.userId)}>{m.name ?? `User ${m.userId}`}</option>
+                    ))}
+                  </select>
+                </span>}
               </div>
             </div>
             {/* /tasks' tabs, folded in (R72, X6.3). Counts are this list's,
