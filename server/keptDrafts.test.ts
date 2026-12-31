@@ -190,3 +190,19 @@ describe("a call or meeting being logged", () => {
     expect(page).toContain('callForm.filled ? "Log call (draft)" : "Log call"');
   });
 });
+
+describe("the LinkedIn page", () => {
+  const page = code("client/src/pages/usip/Social.tsx");
+
+  it("a post waits until it is published", () => {
+    expect(page).toContain('useKeptDraft("linkedin-post")');
+    expect(page).toContain('onSuccess: (_r, sent) => { draftSent("linkedin-post", sent.text);');
+  });
+
+  it("a comment belongs to its own post, also when another one is being written as it goes out", () => {
+    expect(page).toContain("useKeptDraft(`linkedin-comment:${commentFor ?? \"\"}`)");
+    expect(page).toContain("draftSent(`linkedin-comment:${sent.socialId}`, sent.text);");
+    expect(page).toContain("setCommentFor((open) => (open === sent.socialId ? null : open));");
+    expect(page).toContain("onClick={() => setCommentFor(String(sid))}");
+  });
+});

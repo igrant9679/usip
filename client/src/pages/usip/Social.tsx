@@ -21,6 +21,7 @@ import { EmptyState, PageHeader, Shell, SubNav } from "@/components/usip/Shell";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { ConfirmButton, Section, StatusPill, confirmAction, fmtDate } from "@/components/usip/Common";
 import { trpc } from "@/lib/trpc";
+import { draftSent, useKeptDraft } from "@/lib/keptDrafts";
 import { ExternalLink, Send, Share2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -37,19 +38,21 @@ export default function Social() {
   });
 
   // Post engagement — warm a prospect before inviting them.
-  const [postBody, setPostBody] = useState("");
+  // Up to 3,000 characters, gone after a look at another page (2026-12-31).
+  const [postBody, setPostBody] = useKeptDraft("linkedin-post");
   const [engageId, setEngageId] = useState("");
   const [engagePosts, setEngagePosts] = useState<any[]>([]);
   const [engaging, setEngaging] = useState(false);
   const [commentFor, setCommentFor] = useState<string | null>(null);
-  const [commentText, setCommentText] = useState("");
+  // Each post has its own, so posting one never clears what is being typed under another.
+  const [commentText, setCommentText] = useKeptDraft(`linkedin-comment:${commentFor ?? ""}`);
   const createLinkedInPost = trpc.unipile.createPost.useMutation({
-    onSuccess: () => { setPostBody(""); toast.success("Posted to LinkedIn"); },
+    onSuccess: (_r, sent) => { draftSent("linkedin-post", sent.text); toast.success("Posted to LinkedIn"); },
     onError: (e) => toast.error(e.message.includes("PRECONDITION") ? "Connect a LinkedIn account first." : e.message),
   });
   const reactPost = trpc.unipile.reactToPost.useMutation({ onSuccess: () => toast.success("Liked"), onError: (e) => toast.error(e.message) });
   const commentPost = trpc.unipile.commentOnPost.useMutation({
-    onSuccess: () => { setCommentFor(null); setCommentText(""); toast.success("Comment posted"); },
+    onSuccess: (_r, sent) => { draftSent(`linkedin-comment:${sent.socialId}`, sent.text); setCommentFor((open) => (open === sent.socialId ? null : open)); toast.success("Comment posted"); },
     onError: (e) => toast.error(e.message),
   });
   // Publish, comment and withdraw act on LinkedIn at once, in your name, so
@@ -201,7 +204,7 @@ export default function Social() {
                         {typeof p.reaction_counter === "number" && <span>· {p.reaction_counter} reactions</span>}
                         <div className="ml-auto flex items-center gap-1">
                           <Button size="sm" variant="ghost" className="h-7" disabled={!sid || reactPost.isPending} onClick={() => sid && reactPost.mutate({ socialId: String(sid) })}>👍 Like</Button>
-                          <Button size="sm" variant="ghost" className="h-7" disabled={!sid} onClick={() => { setCommentFor(String(sid)); setCommentText(""); }}>💬 Comment</Button>
+                          <Button size="sm" variant="ghost" className="h-7" disabled={!sid} onClick={() => setCommentFor(String(sid))}>💬 Comment</Button>
                         </div>
                       </div>
                       {commentFor === String(sid) && (
