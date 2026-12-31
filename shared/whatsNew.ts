@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "mailbox-shows-your-answers", at: "2026-12-31T07:00:00Z",
+    title: "Your Mailbox scrolls, and shows your answers",
+    body: "In Inbox, Mailbox, long emails and long message lists were cut off at the bottom and the right, with no way to scroll. They scroll now, and dates show in the list. With an Outlook or Gmail mailbox, a conversation also shows your own answers. Delete and Move still act only on the newest email in the open folder, and \"Mark unread\" stays unread.",
+    href: "/v2/inbox?tab=mailbox",
+  },
+  {
     id: "answers-from-outlook-count", at: "2026-12-31T06:00:00Z",
     title: "Answers you send from Outlook or Gmail count",
     body: "\"Waiting on you\" and \"Going quiet\" only knew about emails sent from Velocity, so someone you had answered from Outlook, Gmail or your phone stayed on the list. With a connected Outlook or Gmail mailbox, those answers now count within about ten minutes. The company's health score and check-in reminders use them too.",

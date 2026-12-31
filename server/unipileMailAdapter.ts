@@ -237,6 +237,19 @@ const FOLDER_ALIAS_ROLES: Record<string, string> = {
   spam: "spam",
   archive: "archive",
 };
+/** Folders whose mail is no part of a conversation read from another one. */
+const SET_ASIDE = new Set<string>(["drafts", "trash", "spam"]);
+
+/** The messages of a conversation that the open folder doesn't hold, each once: a mailbox can keep the same message in two folders. */
+function restOfConversation(here: UnipileEmail[], whole: UnipileEmail[]): UnipileEmail[] {
+  const seen = new Set(here.flatMap((m) => [m.id, m.message_id]).filter(Boolean));
+  return whole.filter((m) => {
+    if (!["inbox", "sent", "archive"].includes(m.role) || seen.has(m.id) || (m.message_id && seen.has(m.message_id))) return false;
+    seen.add(m.id);
+    if (m.message_id) seen.add(m.message_id);
+    return true;
+  });
+}
 type FolderQuery = { role?: string; folder?: string };
 const folderQueryCache = new Map<string, { q: FolderQuery; exp: number }>();
 
@@ -487,7 +500,10 @@ export class UnipileMailAdapter implements EmailAdapter {
   }
 
   /**
-   * GET /emails?thread_id=... — full messages in a thread.
+   * GET /emails?thread_id=... — full messages in a thread: what is in the
+   * open folder, and with it the rest of the conversation. The folder alone
+   * left out your own answers, which are in Sent (2026-12-31). Drafts, deleted
+   * mail and junk show only when their own folder is open.
    * Falls back to a single-email fetch if Unipile didn't return matches
    * (some providers don't expose thread_id for older messages).
    */
@@ -500,15 +516,16 @@ export class UnipileMailAdapter implements EmailAdapter {
     // rejects unknown thread_ids with 4xx (it doesn't return empty), so
     // an unknown id would throw and skip the cache fallback below.
     let unipileItems: UnipileEmail[] = [];
+    let elsewhere: UnipileEmail[] = [];
     try {
-      const res = await listEmails({
-        accountId: this.unipileAccountId,
-        threadId,
-        ...(folder ? await this.resolveFolderQuery(folder) : {}),
-        limit: 100,
-        metaOnly: false,
-      });
+      const inThread = { accountId: this.unipileAccountId, threadId, limit: 100, metaOnly: false };
+      const [res, whole] = await Promise.all([
+        listEmails({ ...inThread, ...(folder ? await this.resolveFolderQuery(folder) : {}) }),
+        // Without it the folder's own messages still open.
+        folder ? listEmails(inThread).catch(() => null) : null,
+      ]);
       unipileItems = res.items;
+      if (!unipileItems.some((m) => SET_ASIDE.has(m.role))) elsewhere = restOfConversation(unipileItems, whole?.items ?? []);
     } catch (err) {
       console.log(
         `[UnipileMailAdapter] getThread Unipile /emails?thread_id rejected (likely unknown thread): ${err instanceof Error ? err.message.slice(0, 200) : String(err)}`,
@@ -518,9 +535,11 @@ export class UnipileMailAdapter implements EmailAdapter {
       console.log(
         `[UnipileMailAdapter] getThread serving ${unipileItems.length} messages from Unipile`,
       );
-      return unipileItems
-        .map(unipileEmailToMessage)
-        .sort((a, b) => a.date.getTime() - b.date.getTime());
+      return [
+        ...unipileItems.map(unipileEmailToMessage),
+        // Your own sent copy is never new to you.
+        ...elsewhere.map((m) => ({ ...unipileEmailToMessage(m), elsewhere: true, ...(m.role === "sent" ? { unread: false } : {}) })),
+      ].sort((a, b) => a.date.getTime() - b.date.getTime());
     }
 
     // Step 2: maybe the caller passed an email id rather than a thread id.
