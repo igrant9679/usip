@@ -20,11 +20,12 @@
 import { and, desc, eq, gte, inArray, like, sql } from "drizzle-orm";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import { getDb } from "../../db";
-import { activities, contacts, leads, prospects, prospectLinkedinFieldChanges, tasks, workspaceSettings } from "../../../drizzle/schema";
+import { activities, prospects, prospectLinkedinFieldChanges, tasks, workspaceSettings } from "../../../drizzle/schema";
 import { recordOwnerOrNotifyUser } from "../../_core/activeMembers";
 import type { DetectedChange } from "./snapshot";
 import { isProfileLabel } from "./profileLabels";
 import { startOfWorkspaceDay } from "../workspaceTimezone";
+import { prospectOwners } from "../prospectOwners";
 
 /** All job-change tasks share this title prefix — used as the dedupe key. */
 const REENGAGE_PREFIX = "Re-engage:";
@@ -138,14 +139,7 @@ export async function onJobChangeDetected(
           .from(prospects)
           .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.id, prospectId)));
         if (p) { name = `${p.firstName ?? ""} ${p.lastName ?? ""}`.trim() || name; title = p.title ?? null; }
-        // People have no owner of their own: their contact's, else their lead's.
-        const [c] = p?.linkedContactId
-          ? await db.select({ o: contacts.ownerUserId }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, p.linkedContactId))).limit(1)
-          : [];
-        const [l] = !c?.o && p?.linkedLeadId
-          ? await db.select({ o: leads.ownerUserId }).from(leads).where(and(eq(leads.workspaceId, workspaceId), eq(leads.id, p.linkedLeadId))).limit(1)
-          : [];
-        owner = c?.o ?? l?.o ?? null;
+        if (p) owner = (await prospectOwners(db, workspaceId, [{ id: prospectId, ...p }])).get(prospectId) ?? null;
       }
       await fireWorkflowRules(workspaceId, "signal_received", {
         payload: {
@@ -204,7 +198,7 @@ export async function maybeCreateJobChangeReengagement(
   workspaceId: number,
   prospectId: number,
   changes: DetectedChange[],
-  opts: { force?: boolean } = {},
+  opts: { force?: boolean; byUserId?: number } = {},
 ): Promise<JobChangeReengageResult> {
   try {
     // Prefer the human-readable company-name change for the alert copy.
@@ -235,6 +229,8 @@ export async function maybeCreateJobChangeReengagement(
         lastName: prospects.lastName,
         title: prospects.title,
         verificationStatus: prospects.verificationStatus,
+        linkedContactId: prospects.linkedContactId,
+        linkedLeadId: prospects.linkedLeadId,
       })
       .from(prospects)
       .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.id, prospectId)));
@@ -300,8 +296,13 @@ export async function maybeCreateJobChangeReengagement(
       `Job changes are a top meeting-booking trigger — reconnect warmly at the new company to re-open the ` +
       `relationship, and consider the backfill opportunity at ${oldCompany}.`;
 
+    // Whoever pressed Re-engage, else whoever looks after the person. A draft
+    // nobody has yet becomes the approver's.
+    const owner = opts.byUserId ?? (await prospectOwners(db, workspaceId, [{ id: prospectId, ...p }])).get(prospectId) ?? null;
+
     await db.insert(tasks).values({
       workspaceId,
+      ownerUserId: mode === "auto" ? await recordOwnerOrNotifyUser(workspaceId, owner) : owner,
       title,
       description: reasoning,
       type: "follow_up",
@@ -353,6 +354,7 @@ export async function maybeCreateJobChangeReengagement(
 export async function reengageProspectManually(
   workspaceId: number,
   prospectId: number,
+  byUserId: number,
 ): Promise<JobChangeReengageResult> {
   const db = await getDb();
   if (!db) return { created: false, reason: "error" };
@@ -382,5 +384,5 @@ export async function reengageProspectManually(
     oldValue: row.oldValue ?? null,
     newValue: row.newValue ?? null,
   };
-  return maybeCreateJobChangeReengagement(workspaceId, prospectId, [change], { force: true });
+  return maybeCreateJobChangeReengagement(workspaceId, prospectId, [change], { force: true, byUserId });
 }

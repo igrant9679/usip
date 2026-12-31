@@ -57,6 +57,7 @@ import { affectedRowsOf } from "../_core/claim";
 import { stopSequencesForBooking } from "../sequenceConditions";
 import { findSuppression } from "./suppression";
 import { proposalsWaiting } from "./approvalQueue";
+import { prospectOwners } from "./prospectOwners";
 import { approvalRoom } from "@shared/approvalQueue";
 import { moveInviteTimes } from "@shared/proposalDates";
 import { startOfWorkspaceDay } from "./workspaceTimezone";
@@ -1426,22 +1427,10 @@ export async function runMeetingAutopilotForWorkspace(
   // Per-prospect owner: assign each meeting to the rep who owns the prospect's
   // linked contact/lead, so on 'auto' the invite sends from THAT rep's own
   // Outlook (multi-user). Falls back to the acting user / a workspace admin.
-  const contactIds = [...new Set(candidates.map((p: any) => p.linkedContactId).filter(Boolean))];
-  const leadIds = [...new Set(candidates.map((p: any) => p.linkedLeadId).filter(Boolean))];
-  const cOwners = contactIds.length ? await db.select({ id: contacts.id, owner: contacts.ownerUserId }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), inArray(contacts.id, contactIds))) : [];
-  const lOwners = leadIds.length ? await db.select({ id: leads.id, owner: leads.ownerUserId }).from(leads).where(and(eq(leads.workspaceId, workspaceId), inArray(leads.id, leadIds))) : [];
-  // Only owners who still WORK here: contact/lead rows keep their ownerUserId
-  // after offboarding, and an invite that books onto a leaver's calendar is
-  // the exact gap _core/activeMembers closes. Departed owners fall through to
-  // the fallback (already active-filtered by pickWorkspaceOwner).
-  const stillHere = await activeMemberIds(
-    workspaceId,
-    cOwners.map((r: any) => r.owner).concat(lOwners.map((r: any) => r.owner)),
-  );
-  const cMap = new Map(cOwners.filter((r: any) => stillHere.has(r.owner)).map((r: any) => [r.id, r.owner]));
-  const lMap = new Map(lOwners.filter((r: any) => stillHere.has(r.owner)).map((r: any) => [r.id, r.owner]));
-  const ownerFor = (p: any): number | null =>
-    (p.linkedContactId && cMap.get(p.linkedContactId)) || (p.linkedLeadId && lMap.get(p.linkedLeadId)) || fallbackOwner;
+  // A departed owner falls through to the fallback too (already
+  // active-filtered by pickWorkspaceOwner).
+  const owners = await prospectOwners(db, workspaceId, candidates);
+  const ownerFor = (p: any): number | null => owners.get(p.id) ?? fallbackOwner;
 
   let proposed = 0, sent = 0, skipped = 0;
   for (const p of candidates) {

@@ -270,6 +270,9 @@ describe("Sequence Execution Engine", () => {
       };
 
       mockSelect.mockReturnValueOnce(makeSelectChain([enrollment]));
+      // Then whose sequence it is, for the task's owner (2026-12-31;
+      // tasksHaveAnOwner.test.ts runs that on the SQL fake).
+      mockSelect.mockReturnValueOnce(makeSelectChain([{ ownerUserId: null, assignedToUserId: null }]));
 
       // 2026-11-07 (audit X1.5): the pause is a claim, so the update resolves
       // as mysql2 does, with the rows it changed; a lost claim files no task.

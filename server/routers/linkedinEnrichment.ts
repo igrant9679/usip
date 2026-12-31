@@ -761,7 +761,7 @@ export const linkedinEnrichmentRouter = router({
   reengage: workspaceProcedure
     .input(z.object({ prospectId: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
-      const res = await reengageProspectManually(ctx.workspace.id, input.prospectId);
+      const res = await reengageProspectManually(ctx.workspace.id, input.prospectId, ctx.user.id);
       if (!res.created) {
         // Every refusal says what it is (tracker 2026-11-06, items 8 and 14).
         // All but three fell through to a 500 reading "Could not create the

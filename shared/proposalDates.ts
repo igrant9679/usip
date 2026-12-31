@@ -28,8 +28,10 @@ const NAMES_A_DATE = new RegExp([
   String.raw`\b(?!24\/7\b)\d{1,2}[:/]\d{1,2}\b`,
   String.raw`\b\d{1,2}(?:st|nd|rd|th)\b`,
   String.raw`\b20\d\d\b`,
-  String.raw`\b(?:today|tomorrow|tonight|noon|weekend|holidays?|christmas|thanksgiving|new year)\b`,
+  String.raw`\b(?:today|tomorrow|tonight|yesterday|ago|noon|weekend|holidays?|christmas|thanksgiving|new year)\b`,
+  String.raw`\b(?:year|quarter|month|week)[- ]end\b|\bq[1-4]\b`,
   String.raw`\b(?:this|next|last|coming|end of(?: the)?)\s+(?:week|month|quarter|year|spring|summer|fall|autumn|winter)\b`,
+  String.raw`\b(?:next|coming|past|last)\s+(?:few|couple(?:\s+of)?|\w+)\s+(?:days|weeks|months)\b`,
 ].join("|"), "i");
 
 /**
