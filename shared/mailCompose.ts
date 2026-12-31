@@ -7,7 +7,7 @@
  * call them directly.
  */
 import { escapeHtml } from "./escapeHtml";
-import { isHtmlBody, plainTextToHtml } from "./emailBody";
+import { htmlBodyToText, isHtmlBody, plainTextToHtml } from "./emailBody";
 
 /**
  * Attachments per email, decoded bytes, all files together. The request body
@@ -201,4 +201,25 @@ export function olderPage(last: { nextPageToken?: string | null; error?: string 
 export function eachThreadOnce<T extends { threadId: string }>(threads: T[]): T[] {
   const seen = new Set<string>();
   return threads.filter((t) => !seen.has(t.threadId) && !!seen.add(t.threadId));
+}
+
+/** Which email a compose box is: one for each thread (a reply to all apart from a reply), and one new one for each mailbox. */
+export function emailKey(s: { mode: "new" | "reply" | "forward"; all?: boolean; accountId: number; threadId?: string; inReplyTo?: string; originalMessage?: { messageId: string } }): string {
+  if (s.mode === "new") return `new:${s.accountId}`;
+  if (s.mode === "forward") return `forward:${s.accountId}:${s.originalMessage?.messageId ?? s.threadId ?? ""}`;
+  return `${s.all ? "reply-all" : "reply"}:${s.accountId}:${s.threadId ?? s.inReplyTo ?? ""}`;
+}
+
+type EmailParts = { to: string; cc: string; subject: string; body: string };
+const bodyWords = (body: string) => (isHtmlBody(body) ? htmlBodyToText(body) : body).replace(/\s+/g, " ").trim();
+
+/**
+ * Whether a person put anything of their own into an email, so that closing it
+ * would lose something. An AI draft nobody touched can be written again.
+ */
+export function emailChanged(now: EmailParts & { attachments: number; dropped: number }, start: EmailParts, ai: string): boolean {
+  if (now.attachments > 0 || now.dropped > 0) return true;
+  if ((["to", "cc", "subject"] as const).some((k) => now[k].trim() !== start[k].trim())) return true;
+  const words = bodyWords(now.body);
+  return words !== "" && words !== bodyWords(ai) && words !== bodyWords(start.body);
 }

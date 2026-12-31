@@ -240,7 +240,7 @@ describe("replies with their classification, next action and read state", () => 
     const dialog = between(CONV, "function ReplyDialog(", "\n}\n");
     expect(dialog).toContain("href={`/v2/inbox?tab=mailbox&reply=${reply.id}`}");
     const view = read("client/src/pages/usip/Mailbox.tsx");
-    expect(view).toContain('aria-label="Reply all"');
+    expect(view).toContain('<AnswerButton label="Reply all"');
     expect(view).toContain('mode: "forward"');
   });
 });

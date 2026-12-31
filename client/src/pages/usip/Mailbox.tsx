@@ -24,6 +24,7 @@ import { useState, useEffect, useRef } from "react";
 import { Shell, PageHeader } from "@/components/usip/Shell";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { trpc } from "@/lib/trpc";
+import { keepEmail, keptEmail, useHasKeptEmail, useWarnBeforeReload, type KeptEmail } from "@/lib/keptDrafts";
 import { invalidateTaskReads } from "@/lib/entityCache";
 import { sanitizeEmailHtml } from "@/lib/sanitizeHtml";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -56,7 +57,7 @@ import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
 import {
   MAILBOX_ATTACHMENT_LIMIT_BYTES, attachmentLimitProblem, composeBodyHtml, forwardedAttachmentRefs, forwardedBlock,
   firstSeenUnread, newestHere, replyAddressing, replyAllAddressing,
-  eachThreadOnce, olderPage,
+  eachThreadOnce, olderPage, emailChanged, emailKey,
 } from "@shared/mailCompose";
 
 /** Compact "Agent call-backs" rail link — only renders when Grok voice agents
@@ -132,6 +133,8 @@ type ComposeMode = "new" | "reply" | "forward";
 
 interface ComposeState {
   mode: ComposeMode;
+  /** A reply to everyone: kept apart from a reply to the sender. */
+  all?: boolean;
   accountId: number;
   to: string;
   subject: string;
@@ -212,6 +215,24 @@ function SnoozePopover({ accountId, thread, onSnoozed }: {
 
 // ─── Compose / Reply / Forward Dialog ─────────────────────────────────────────
 
+/** What the button says while an email it opened waits unfinished. */
+const CONTINUE_LABEL: Record<ComposeMode, string> = { new: "Continue email", reply: "Continue reply", forward: "Continue forward" };
+const continueLabel = (s: ComposeState) => (s.all ? "Continue reply to all" : CONTINUE_LABEL[s.mode]);
+/** One notice for both: "discarded" takes the place of "kept". */
+const KEPT_NOTICE = "kept-email";
+
+/** Reply, Reply all or Forward on an open conversation. */
+function AnswerButton({ state, label, icon: Icon, onCompose }: { state: ComposeState; label: string; icon: typeof Reply; onCompose: (s: ComposeState) => void }) {
+  const waits = useHasKeptEmail(emailKey(state));
+  const says = waits ? continueLabel(state) : label;
+  return (
+    <Button variant="ghost" size="sm" className="gap-1.5 text-xs" aria-label={says} onClick={() => onCompose(state)}>
+      <Icon className="size-3.5" />
+      <span className={waits ? "" : "hidden sm:inline"}>{says}</span>
+    </Button>
+  );
+}
+
 /** The first address in a To field ("Ana <ana@x.org>, bo@y.com" → "ana@x.org"), for the AI's research lookup. */
 const firstEmail = (to: string) => to.match(/[^\s<>,;"]+@[^\s<>,;"]+/)?.[0];
 
@@ -219,16 +240,21 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
   // Switched off in Sending Accounts: the server refuses the send (O34), so
   // say so before the rep writes anything.
   const accountOff = account?.enabled === false;
-  const [to, setTo] = useState(state.to);
-  const [subject, setSubject] = useState(state.subject);
-  const [body, setBody] = useState(state.body);
-  const [cc, setCc] = useState(state.cc);
+  // Closed before without sending: it goes on where it was.
+  const key = emailKey(state);
+  const [kept] = useState(() => keptEmail(key));
+  const [to, setTo] = useState(kept?.to ?? state.to);
+  const [subject, setSubject] = useState(kept?.subject ?? state.subject);
+  const [body, setBody] = useState(kept?.body ?? state.body);
+  const [cc, setCc] = useState(kept?.cc ?? state.cc);
+  const aiText = useRef(kept?.ai ?? "");
   const [aiLoading, setAiLoading] = useState(false);
   // A forward carries the original's attachments (F26/O35); the server
   // fetches them from the mailbox. The rep can drop one before sending.
-  const [forwardedAtts, setForwardedAtts] = useState(
+  const [allForwarded] = useState(
     () => (state.mode === "forward" ? state.originalMessage?.attachments ?? [] : []).map((a, i) => ({ ...a, attachmentId: a.attachmentId ?? String(i) })),
   );
+  const [forwardedAtts, setForwardedAtts] = useState(kept?.forwarded ?? allForwarded);
 
   // Streaming AI draft — replaces the aiDraftReply / aiDraftForward
   // mutations. Tokens fill the body live so the user sees the draft
@@ -290,6 +316,7 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
               | { type: "error"; error: string };
             if (ev.type === "delta") {
               accumulated += ev.text;
+              aiText.current = accumulated;
               setBody(accumulated);
             } else if (ev.type === "error") {
               toast.error("AI draft failed: " + ev.error);
@@ -310,6 +337,8 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
   };
 
   useEffect(() => {
+    // An AI draft would write over the email that was kept. Its notice lies over Send.
+    if (kept) { toast.dismiss(KEPT_NOTICE); return; }
     if (state.mode === "reply" && state.threadMessages?.length) {
       streamAIDraft("draft-reply", {
         accountId: state.accountId,
@@ -337,13 +366,16 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
   }, []);
 
   const mailUtils = trpc.useUtils();
+  // Sent or discarded: nothing to keep when the box goes.
+  const done = useRef(false);
+  const finish = () => { done.current = true; keepEmail(key, null); onClose(); };
   const sendNew = trpc.mailbox.sendNew.useMutation({
-    onSuccess: () => { toast.success("Email sent"); onClose(); },
+    onSuccess: () => { toast.success("Email sent"); finish(); },
     onError: (e) => toast.error(e.message),
   });
   const sendReply = trpc.mailbox.sendReply.useMutation({
     // The open conversation shows the answer too.
-    onSuccess: () => { toast.success("Reply sent"); mailUtils.mailbox.getThread.invalidate(); onClose(); },
+    onSuccess: () => { toast.success("Reply sent"); mailUtils.mailbox.getThread.invalidate(); finish(); },
     onError: (e) => toast.error(e.message),
   });
 
@@ -425,8 +457,29 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
   const templates = (templatesData as any[]) ?? [];
 
   // File attachments
-  const [attachments, setAttachments] = useState<Array<{ filename: string; contentType: string; content: string; size: number }>>([]);
+  const [attachments, setAttachments] = useState<KeptEmail["attachments"]>(kept?.attachments ?? []);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // The box covers the page, so looking something up means closing it (2026-12-31).
+  const changed = emailChanged(
+    { to, cc, subject, body, attachments: attachments.length, dropped: allForwarded.length - forwardedAtts.length },
+    state, aiText.current,
+  );
+  const unfinished = useRef<KeptEmail | null>(null);
+  unfinished.current = changed ? { to, cc, subject, body, attachments, forwarded: forwardedAtts, ai: aiText.current } : null;
+  useWarnBeforeReload(changed);
+  // However the box goes: Close, the X, Esc, or the page being left.
+  useEffect(() => () => { if (!done.current) keepEmail(key, unfinished.current); }, [key]);
+
+  function close() {
+    if (changed && !isLoading) toast(`Not sent, and kept. "${continueLabel(state)}" opens it again while this tab stays open.`, { id: KEPT_NOTICE, action: undefined });
+    onClose();
+  }
+  function discard() {
+    const was = unfinished.current;
+    finish();
+    toast("Email discarded", { id: KEPT_NOTICE, action: { label: "Undo", onClick: () => keepEmail(key, was) } });
+  }
 
   function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -467,7 +520,7 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
   const ModeIcon = state.mode === "reply" ? Reply : state.mode === "forward" ? Forward : Pencil;
 
   return (
-    <Dialog open onOpenChange={onClose}>
+    <Dialog open onOpenChange={close}>
       <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 justify-between pr-10">
@@ -498,6 +551,12 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
+          {account && (
+            <div className="grid grid-cols-[60px_1fr] items-center gap-2 text-sm">
+              <span className="font-medium">From</span>
+              <span className="truncate text-muted-foreground">{account.email}</span>
+            </div>
+          )}
           <div className="grid grid-cols-[60px_1fr] items-center gap-2">
             <Label className="text-right">To</Label>
             <Input aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} placeholder="recipient@example.com" />
@@ -595,7 +654,8 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          {changed && !isLoading && <Button variant="ghost" className="text-muted-foreground sm:mr-auto" onClick={discard}>Discard</Button>}
+          <Button variant="outline" onClick={close}>Close</Button>
           <Button onClick={handleSend} disabled={isLoading || aiLoading || accountOff}>
             {isLoading ? <Loader2 className="size-4 animate-spin mr-2" /> : <Send className="size-4 mr-2" />}
             Send
@@ -747,39 +807,27 @@ function ThreadView({
           <p className="text-xs text-muted-foreground">{messages.length} message{messages.length !== 1 ? "s" : ""}</p>
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          <Button variant="ghost" size="sm" className="gap-1.5 text-xs" aria-label="Reply"
-            onClick={() => onCompose({
-              mode: "reply", accountId, to: reply?.to ?? lastMsg.fromEmail,
-              subject: "Re: " + lastMsg.subject.replace(/^Re:\s*/i, ""),
-              body: "", cc: "", threadId,
-              inReplyTo: reply?.inReplyTo, references: reply?.references,
-              threadMessages: messages,
-            })}>
-            <Reply className="size-3.5" />
-            <span className="hidden sm:inline">Reply</span>
-          </Button>
+          <AnswerButton label="Reply" icon={Reply} onCompose={onCompose} state={{
+            mode: "reply", accountId, to: reply?.to ?? lastMsg.fromEmail,
+            subject: "Re: " + lastMsg.subject.replace(/^Re:\s*/i, ""),
+            body: "", cc: "", threadId,
+            inReplyTo: reply?.inReplyTo, references: reply?.references,
+            threadMessages: messages,
+          }} />
           {replyAll?.cc ? (
-            <Button variant="ghost" size="sm" className="gap-1.5 text-xs" aria-label="Reply all"
-              onClick={() => onCompose({
-                mode: "reply", accountId, to: replyAll.to,
-                subject: "Re: " + lastMsg.subject.replace(/^Re:\s*/i, ""),
-                body: "", cc: replyAll.cc, threadId,
-                inReplyTo: replyAll.inReplyTo, references: replyAll.references,
-                threadMessages: messages,
-              })}>
-              <ReplyAll className="size-3.5" />
-              <span className="hidden sm:inline">Reply all</span>
-            </Button>
+            <AnswerButton label="Reply all" icon={ReplyAll} onCompose={onCompose} state={{
+              mode: "reply", all: true, accountId, to: replyAll.to,
+              subject: "Re: " + lastMsg.subject.replace(/^Re:\s*/i, ""),
+              body: "", cc: replyAll.cc, threadId,
+              inReplyTo: replyAll.inReplyTo, references: replyAll.references,
+              threadMessages: messages,
+            }} />
           ) : null}
-          <Button variant="ghost" size="sm" className="gap-1.5 text-xs" aria-label="Forward"
-            onClick={() => onCompose({
-              mode: "forward", accountId, to: "",
-              subject: "Fwd: " + lastMsg.subject.replace(/^Fwd:\s*/i, ""),
-              body: "", cc: "", threadId, originalMessage: lastMsg,
-            })}>
-            <Forward className="size-3.5" />
-            <span className="hidden sm:inline">Forward</span>
-          </Button>
+          <AnswerButton label="Forward" icon={Forward} onCompose={onCompose} state={{
+            mode: "forward", accountId, to: "",
+            subject: "Fwd: " + lastMsg.subject.replace(/^Fwd:\s*/i, ""),
+            body: "", cc: "", threadId, originalMessage: lastMsg,
+          }} />
           {moveFolders.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1224,8 +1272,10 @@ export function MailboxPanel({ className }: { className?: string }) {
     setSelectedThreadAccountId(accountId ?? currentAccountId);
   }
   function clearThread() { setSelectedThreadId(undefined); setSelectedThreadAccountId(undefined); }
-  function openCompose(accountId?: number) {
-    const accId = accountId ?? currentAccountId ?? (accounts as Account[])[0]?.id;
+  const composeFrom = currentAccountId ?? (accounts as Account[])[0]?.id;
+  const newWaits = useHasKeptEmail(composeFrom ? emailKey({ mode: "new", accountId: composeFrom }) : "");
+  function openCompose() {
+    const accId = composeFrom;
     if (!accId) { toast.error("Connect a mailbox on Connected Accounts first."); return; }
     setComposeState({ mode: "new", accountId: accId, to: "", subject: "", body: "", cc: "" });
   }
@@ -1259,7 +1309,7 @@ export function MailboxPanel({ className }: { className?: string }) {
             </Button>
             <Button size="sm" className="w-full" onClick={() => openCompose()} disabled={!(accounts as Account[]).length}
               title={(accounts as Account[]).length ? "Write a new email" : "Connect a mailbox on Connected Accounts to compose"}>
-              <Pencil className="size-3.5 mr-2" /> Compose
+              <Pencil className="size-3.5 mr-2" /> {newWaits ? CONTINUE_LABEL.new : "Compose"}
             </Button>
             {isManager && (teamData as any[])?.length > 0 && (
               <Select value={repUserId?.toString() ?? "me"}
@@ -1348,7 +1398,7 @@ export function MailboxPanel({ className }: { className?: string }) {
             <Button variant="outline" size="sm" className="flex-1 min-w-0 justify-start" aria-label={`Mailboxes and folders, now ${viewName}`} onClick={() => setShowFolders(true)}>
               <Inbox className="size-3.5 mr-1 shrink-0" /> <span className="truncate">{viewName}</span> <ChevronDown className="size-3 ml-auto shrink-0" />
             </Button>
-            <Button size="sm" onClick={() => openCompose()} disabled={!(accounts as Account[]).length}><Pencil className="size-3.5 mr-1" /> Compose</Button>
+            <Button size="sm" onClick={() => openCompose()} disabled={!(accounts as Account[]).length}><Pencil className="size-3.5 mr-1" /> {newWaits ? CONTINUE_LABEL.new : "Compose"}</Button>
           </div>
           {selectedView.type === "central" ? (
             (accounts as Account[]).length ? (
@@ -1388,7 +1438,7 @@ export function MailboxPanel({ className }: { className?: string }) {
               </div>
               {(accounts as Account[]).length > 0 && (
                 <Button size="sm" variant="outline" onClick={() => openCompose()}>
-                  <Pencil className="size-3.5 mr-2" /> Compose new email
+                  <Pencil className="size-3.5 mr-2" /> {newWaits ? CONTINUE_LABEL.new : "Compose new email"}
                 </Button>
               )}
             </div>

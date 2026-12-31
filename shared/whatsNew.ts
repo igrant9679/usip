@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "unfinished-emails-wait", at: "2026-12-31T10:20:00Z",
+    title: "An email you didn't finish waits for you",
+    body: "In Inbox → Mailbox, closing the email box threw away what you had written. Now it's kept, attachments and all, while the tab stays open: the button reads Continue reply, Continue forward or Continue email until you send it or press Discard. The box also shows which mailbox the email goes out from.",
+    href: "/v2/inbox?tab=mailbox",
+  },
+  {
     id: "linkedin-steps-as-plain-text", at: "2026-12-31T10:10:00Z",
     title: "Edited LinkedIn steps go out as plain text",
     body: "Editing a LinkedIn step in a campaign used the email editor, so the message could reach the person with code around the words, such as <p>. LinkedIn steps now open in a plain box without a subject line, and any already saved the old way are cleaned up as they are sent.",

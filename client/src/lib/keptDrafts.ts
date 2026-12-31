@@ -32,9 +32,60 @@ export function draftSent(key: string, sent: string) {
 
 /** Signing out leaves nothing behind for whoever signs in next. */
 export function forgetDrafts() {
-  if (kept.size === 0) return;
+  if (kept.size === 0 && emails.size === 0) return;
   kept.clear();
+  emails.clear();
+  listenForReload();
   tell();
+}
+
+/**
+ * An email that was closed without being sent (2026-12-31). The Mailbox's email
+ * box covers the page, so looking something up meant closing it, and closing it
+ * threw the email away. One is kept for each thread, and for each mailbox's new
+ * email, with its attachments.
+ */
+export interface KeptEmail {
+  to: string; cc: string; subject: string; body: string;
+  attachments: Array<{ filename: string; contentType: string; content: string; size: number }>;
+  /** What a forward still carries from the original. */
+  forwarded: Array<{ filename: string; contentType: string; size: number; attachmentId: string }>;
+  /** The AI's draft as it came, to tell the person's own words from it. */
+  ai: string;
+}
+const emails = new Map<string, KeptEmail>();
+
+export const keptEmail = (key: string): KeptEmail | undefined => emails.get(key);
+
+/** Keep it, or with null let it go (sent, or discarded). */
+export function keepEmail(key: string, email: KeptEmail | null) {
+  if (email) emails.set(key, email); else if (!emails.delete(key)) return;
+  listenForReload();
+  tell();
+}
+
+const warnBeforeReload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+/** A kept email is on no screen, so the warning can't hang on one. */
+function listenForReload() {
+  if (typeof window === "undefined") return;
+  window.removeEventListener("beforeunload", warnBeforeReload);
+  if (emails.size > 0) window.addEventListener("beforeunload", warnBeforeReload);
+}
+
+/** Whether an unfinished email waits under this key. */
+export function useHasKeptEmail(key: string): boolean {
+  return useSyncExternalStore(watch, () => emails.has(key), () => false);
+}
+
+/** The browser asks before a reload or a closed tab takes away what is on the screen. */
+export function useWarnBeforeReload(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    // Its own listener: one shared by several would go with the first to leave.
+    const warn = (e: BeforeUnloadEvent) => warnBeforeReload(e);
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [on]);
 }
 
 const watch = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w); }; };
@@ -43,12 +94,6 @@ const watch = (w: () => void) => { watchers.add(w); return () => { watchers.dele
 export function useKeptDraft(key: string): [string, (next: string | ((before: string) => string)) => void] {
   const text = useSyncExternalStore(watch, () => keptDraft(key), () => "");
   const set = useCallback((next: string | ((before: string) => string)) => keepDraft(key, typeof next === "function" ? next(keptDraft(key)) : next), [key]);
-  const some = text.trim() !== "";
-  useEffect(() => {
-    if (!some) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [some]);
+  useWarnBeforeReload(text.trim() !== "");
   return [text, set];
 }

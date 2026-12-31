@@ -114,7 +114,7 @@ describe("Reply all copies everyone else on the message (F26)", () => {
     const view = src.slice(src.indexOf("function ThreadView("), src.indexOf("// ─── Thread Row"));
     expect(view).toContain("const replyAll = replyAllAddressing(messages, ownEmail);");
     const btn = view.slice(view.indexOf("{replyAll?.cc ? ("), view.indexOf('mode: "forward"'));
-    expect(btn).toContain('aria-label="Reply all"');
+    expect(btn).toContain('<AnswerButton label="Reply all"');
     expect(btn).toContain("cc: replyAll.cc");
     expect(btn).toContain("inReplyTo: replyAll.inReplyTo, references: replyAll.references");
   });
