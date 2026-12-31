@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
+import { useKeptDraft } from "@/lib/keptDrafts";
 import { invalidateDealReads } from "@/lib/entityCache";
 import { ReplyComposer, type ReplyDraft } from "@/components/usip/ReplyComposer";
 import { FileUp, Mail, Mic, MicOff, Sparkles } from "lucide-react";
@@ -37,7 +38,7 @@ function Tick({ checked, onChange, label, children }: { checked: boolean; onChan
 
 export function DebriefPanel({ opportunityId, meetingId, onSaved }: { opportunityId?: number; meetingId?: number; onSaved?: () => void }) {
   const utils = trpc.useUtils();
-  const [text, setText] = useState("");
+  const [text, setText] = useKeptDraft(meetingId ? `debrief:meeting:${meetingId}` : `debrief:deal:${opportunityId ?? ""}`);
   const [read, setRead] = useState<Minutes | null>(null);
   const [summary, setSummary] = useState("");
   const [keep, setKeep] = useState<{ minutes: boolean[]; decisions: boolean[]; actions: boolean[]; stage: boolean }>({ minutes: [], decisions: [], actions: [], stage: false });
@@ -68,6 +69,7 @@ export function DebriefPanel({ opportunityId, meetingId, onSaved }: { opportunit
       void utils.debrief.invalidate();
       setSaved({ summary: v.summary, decisions: v.decisions, actions: v.actions.map((a) => a.title) });
       setRead(null);
+      setText("");
       onSaved?.();
     },
     onError: (e) => toast.error(e.message),

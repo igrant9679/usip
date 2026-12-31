@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { escapeHtml } from "@shared/escapeHtml";
 import { Copy, Send, X } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ export function ReplyComposer({ draft, onSent, onCancel }: { draft: ReplyDraft; 
   const [cc, setCc] = useState(draft.cc);
   const [subject, setSubject] = useState(draft.subject);
   const [body, setBody] = useState(draft.body);
+  useUnsavedChangesGuard(body !== draft.body, "The reply you changed hasn't been sent. Leave without sending it?");
   const send = trpc.mailbox.sendReply.useMutation({
     onSuccess: () => { toast.success("Reply sent"); onSent(); },
     onError: (e) => toast.error(e.message),

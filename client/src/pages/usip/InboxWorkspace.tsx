@@ -27,6 +27,7 @@ import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { ListPageHeader } from "@/components/usip/ListKit";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { trpc } from "@/lib/trpc";
+import { askBeforeLeaving } from "@/lib/leaveGuard";
 import { cn } from "@/lib/utils";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { INBOX_TABS, inboxStateFrom, inboxUrl, type InboxTab } from "@/lib/inboxTabs";
@@ -43,7 +44,8 @@ export default function InboxWorkspace() {
   const search = useSearch();
   const [, setLocation] = useLocation();
   const { tab, view, replyId } = inboxStateFrom(search);
-  const go = (t: InboxTab, v?: "replies" | "chats") => setLocation(inboxUrl(t, v), { replace: true });
+  // Another section puts the open one away, with a reply changed in it.
+  const go = (t: InboxTab, v?: "replies" | "chats") => askBeforeLeaving(() => setLocation(inboxUrl(t, v), { replace: true }));
 
   // The counts on the tabs, from the reads those tabs already make.
   const replyStats = trpc.conversations.stats.useQuery();

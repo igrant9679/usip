@@ -1,6 +1,7 @@
 import { getLoginUrl } from "@/const";
 import { neverAnswered, reconnectInterval } from "@/lib/connection";
 import { trpc } from "@/lib/trpc";
+import { forgetDrafts } from "@/lib/keptDrafts";
 import { TRPCClientError } from "@trpc/client";
 import { useCallback, useEffect, useMemo } from "react";
 
@@ -40,6 +41,7 @@ export function useAuth(options?: UseAuthOptions) {
       }
       throw error;
     } finally {
+      forgetDrafts();
       utils.auth.me.setData(undefined, null);
       await utils.auth.me.invalidate();
     }

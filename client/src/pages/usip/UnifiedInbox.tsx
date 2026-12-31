@@ -10,12 +10,12 @@
 import { accentFill } from "@/lib/accentFill";
 import { useState, useRef, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
+import { draftSent, keptDraft, useKeptDraft } from "@/lib/keptDrafts";
 import { Shell, PageHeader } from "@/components/usip/Shell";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { RichTextEditor } from "@/components/usip/RichTextEditor";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -106,10 +106,13 @@ interface ChatItem {
 function ChatListItem({
   chat,
   selected,
+  draft,
   onClick,
 }: {
   chat: ChatItem;
   selected: boolean;
+  /** A reply started here and not sent. */
+  draft: string;
   onClick: () => void;
 }) {
   const initials = (chat.name ?? "?")
@@ -143,7 +146,7 @@ function ChatListItem({
           ) : null}
         </div>
         <p className="text-xs text-muted-foreground truncate mt-0.5">
-          {chat.last_message?.text ?? "No messages yet"}
+          {draft.trim() ? <><span className="font-medium text-foreground">Draft:</span> {draft}</> : chat.last_message?.text ?? "No messages yet"}
         </p>
         <div className="flex items-center gap-2 mt-1">
           <ProviderBadge provider={chat.provider} />
@@ -226,7 +229,8 @@ export function SocialChatsPanel({ className }: { className?: string }) {
   const [providerFilter, setProviderFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [selectedChat, setSelectedChat] = useState<ChatItem | null>(null);
-  const [replyText, setReplyText] = useState("");
+  // One unfinished reply per chat: a single one followed you into the next person's chat.
+  const [replyText, setReplyText] = useKeptDraft(`chat:${selectedChat?.id ?? ""}`);
   const [isSending, setIsSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -250,8 +254,8 @@ export function SocialChatsPanel({ className }: { className?: string }) {
   );
 
   const sendMsg = trpc.unipile.sendMessage.useMutation({
-    onSuccess: () => {
-      setReplyText("");
+    onSuccess: (_r, sent) => {
+      draftSent(`chat:${sent.chatId}`, sent.text);
       refetchMessages();
       refetchInbox();
     },
@@ -396,6 +400,7 @@ export function SocialChatsPanel({ className }: { className?: string }) {
                       key={chat.id}
                       chat={chat}
                       selected={selectedChat?.id === chat.id}
+                      draft={selectedChat?.id === chat.id ? "" : keptDraft(`chat:${chat.id}`)}
                       onClick={() => openChat(chat)}
                     />
                   ))
@@ -459,13 +464,16 @@ export function SocialChatsPanel({ className }: { className?: string }) {
                 <div className="p-4 border-t shrink-0">
                   <div className="flex gap-2 items-end">
                     <div className="flex-1">
-                      <RichTextEditor
+                      {/* Plain text: LinkedIn, WhatsApp and the rest show a message as typed,
+                          so an email editor's markup reached the person as "<p>…</p>". */}
+                      <Textarea
+                        aria-label={`Message to ${selectedChat.name ?? "this person"}`}
                         value={replyText}
-                        onChange={(html) => setReplyText(html)}
+                        onChange={(e) => setReplyText(e.target.value)}
+                        onKeyDown={handleKeyDown}
                         placeholder="Type a message…"
-                        minHeight="60px"
-                        maxHeight="200px"
-                        compact
+                        maxLength={4000}
+                        className="min-h-[60px] max-h-[200px] text-sm"
                       />
                     </div>
                     <Button aria-label="Send"
