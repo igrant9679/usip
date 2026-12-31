@@ -7,6 +7,7 @@
  */
 
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
+import { useLocation } from "wouter";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
@@ -416,6 +417,7 @@ function EventDialog({
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function CalendarPage() {
+  const [, setLocation] = useLocation();
   const { user } = useAuth();
   const calendarRef = useRef<FullCalendar>(null);
   // Phone sweep (owner, 2026-12-08): the 224px side panel left the calendar
@@ -564,14 +566,14 @@ export default function CalendarPage() {
     // Velocity meetings are managed on /v2/meetings — the edit dialog here
     // writes provider events and would silently do nothing to a meeting row.
     if (info.event.extendedProps?.velocityMeeting) {
-      window.location.assign("/v2/meetings");
+      setLocation("/v2/meetings");
       return;
     }
     setEditingEvent(info.event.extendedProps);
     setNewEventStart(undefined);
     setNewEventEnd(undefined);
     setEventDialogOpen(true);
-  }, []);
+  }, [setLocation]);
 
   const handleSync = () => {
     if (!selectedAccountId) { toast.error("Select an account to sync"); return; }

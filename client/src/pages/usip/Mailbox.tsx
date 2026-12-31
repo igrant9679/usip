@@ -24,7 +24,7 @@ import { useState, useEffect, useRef } from "react";
 import { Shell, PageHeader } from "@/components/usip/Shell";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { trpc } from "@/lib/trpc";
-import { keepEmail, keptEmail, useHasKeptEmail, useWarnBeforeReload, type KeptEmail } from "@/lib/keptDrafts";
+import { keepAtReload, keepEmail, keptEmail, useHasKeptEmail, useWarnBeforeReload, type KeptEmail } from "@/lib/keptDrafts";
 import { invalidateTaskReads } from "@/lib/entityCache";
 import { sanitizeEmailHtml } from "@/lib/sanitizeHtml";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -469,7 +469,11 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
   unfinished.current = changed ? { to, cc, subject, body, attachments, forwarded: forwardedAtts, ai: aiText.current } : null;
   useWarnBeforeReload(changed);
   // However the box goes: Close, the X, Esc, or the page being left.
-  useEffect(() => () => { if (!done.current) keepEmail(key, unfinished.current); }, [key]);
+  useEffect(() => {
+    const keep = () => { if (!done.current) keepEmail(key, unfinished.current); };
+    const closed = keepAtReload(keep);
+    return () => { closed(); keep(); };
+  }, [key]);
 
   function close() {
     if (changed && !isLoading) toast(`Not sent, and kept. "${continueLabel(state)}" opens it again while this tab stays open.`, { id: KEPT_NOTICE, action: undefined });

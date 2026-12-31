@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 import { AlertTriangle, ArrowLeft, RotateCcw } from "lucide-react";
 import { Component, ErrorInfo, ReactNode } from "react";
 import { reportClientError } from "@/lib/clientErrors";
+import { reloadKeepingDrafts } from "@/lib/keptDrafts";
 
 /**
  * What broke, said plainly (audit 2026-10-20, Phase 4, G37).
@@ -84,7 +85,7 @@ class ErrorBoundary extends Component<Props, State> {
           <div className="flex items-center gap-2 mb-6">
             <button
               type="button"
-              onClick={() => window.location.reload()}
+              onClick={reloadKeepingDrafts}
               className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:opacity-90 cursor-pointer"
             >
               <RotateCcw size={16} aria-hidden="true" />

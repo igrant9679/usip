@@ -14,6 +14,7 @@
  * reloading forever.
  */
 import { lazy, type ComponentType } from "react";
+import { reloadKeepingDrafts } from "./keptDrafts";
 
 const RELOADED_AT = "usip_chunk_reload_at";
 const RELOAD_WINDOW_MS = 60_000;
@@ -29,7 +30,7 @@ export function reloadForNewBuild(now: number = Date.now()): boolean {
     // first try, so do not reload.
     return false;
   }
-  window.location.reload();
+  reloadKeepingDrafts();
   return true;
 }
 

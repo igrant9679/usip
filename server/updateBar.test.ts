@@ -110,8 +110,9 @@ describe("the bar and the server", () => {
 
   it("the bar reloads only when Reload is pressed", () => {
     const bar = read("client/src/components/UpdateBar.tsx");
-    expect(bar.match(/location\.reload\(/g)).toHaveLength(1);
-    expect(bar).toContain('<Button size="sm" onClick={() => window.location.reload()}>Reload</Button>');
+    expect(bar.match(/reloadKeepingDrafts/g)).toHaveLength(2); // the import, and the button
+    expect(bar).not.toContain("location.reload");
+    expect(bar).toContain('<Button size="sm" onClick={reloadKeepingDrafts}>Reload</Button>');
     expect(bar).toContain("Velocity was updated. Reload to get the latest.");
     expect(bar).toContain('role="status"');
     expect(bar).toContain('{ cache: "no-store"');
