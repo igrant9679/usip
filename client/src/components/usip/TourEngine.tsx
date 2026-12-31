@@ -289,7 +289,7 @@ function TooltipCard({
             {step.skipAllowed !== false && (
               <button
                 onClick={onSkip}
-                className="px-3 py-1.5 text-xs text-gray-400 hover:text-gray-600"
+                className="px-3 py-1.5 text-xs text-gray-500 hover:text-gray-700"
               >
                 Skip tour
               </button>
@@ -339,7 +339,7 @@ export function TourNudge({
             </button>
             <button
               onClick={onDismiss}
-              className="px-3 py-1 text-xs text-gray-400 hover:text-gray-600"
+              className="px-3 py-1 text-xs text-gray-500 hover:text-gray-700"
             >
               Not now
             </button>

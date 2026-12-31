@@ -10,6 +10,7 @@
  * The page leads with what each account has ALREADY done, because the limit
  * that matters is the trailing week and nobody can hold that in their head.
  */
+import { chipText } from "@/lib/chipText";
 import { useEffect, useMemo, useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { toast } from "sonner";
@@ -64,7 +65,7 @@ function Budget({ label, used, cap, hint }: { label: string; used: number; cap: 
     <div title={hint}>
       <div className="flex items-center justify-between text-[11px]">
         <span className="text-muted-foreground">{label}</span>
-        <span className="tabular-nums font-medium" style={{ color: tone }}>{used} / {cap}</span>
+        <span className="tabular-nums font-medium" style={{ color: chipText(tone) }}>{used} / {cap}</span>
       </div>
       <Progress value={pct} className="h-1.5 mt-1" />
     </div>

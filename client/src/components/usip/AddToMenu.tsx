@@ -270,7 +270,7 @@ export function AddToMenu({ prospectIds = [], contactIds = [], leadIds = [], tri
               {bestFitQ.isLoading ? (
                 <div className="px-3 py-4 text-xs text-muted-foreground flex items-center gap-2"><Loader2 className="size-3 animate-spin" /> Scoring against every active campaign…</div>
               ) : bestFitQ.error ? (
-                <p className="px-3 py-4 text-[13px] text-red-600">{bestFitQ.error.message}</p>
+                <p className="px-3 py-4 text-[13px] text-red-600 dark:text-red-400">{bestFitQ.error.message}</p>
               ) : ((bestFitQ.data?.picks ?? []) as any[]).length === 0 ? (
                 <p className="px-3 py-4 text-[13px] text-muted-foreground">No one to route.</p>
               ) : ((bestFitQ.data?.picks ?? []) as any[]).map((p) => (

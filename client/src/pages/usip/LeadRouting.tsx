@@ -163,7 +163,7 @@ export default function LeadRouting() {
                         targetUserIds: targets,
                         capacityPerRep: (r as { capacityPerRep?: number | null }).capacityPerRep ?? null,
                       })}><Pencil className="size-3.5" /> Edit</Button>
-                      <Button aria-label={`Delete rule ${r.name}`} size="sm" variant="ghost" className="text-rose-600" onClick={() => { confirmAction({ title: `Delete rule "${r.name}"?`, description: "This routing rule will be permanently deleted. This cannot be undone.", confirmLabel: "Delete" }, () => { remove.mutate({ id: r.id }); }); }}><Trash2 className="size-3.5" /></Button>
+                      <Button aria-label={`Delete rule ${r.name}`} size="sm" variant="ghost" className="text-rose-600 dark:text-rose-400" onClick={() => { confirmAction({ title: `Delete rule "${r.name}"?`, description: "This routing rule will be permanently deleted. This cannot be undone.", confirmLabel: "Delete" }, () => { remove.mutate({ id: r.id }); }); }}><Trash2 className="size-3.5" /></Button>
                       </>)}
                     </td>
                   </tr>
@@ -256,7 +256,7 @@ function RuleEditor({ rule, position, members, onClose, onSaved }: { rule: Rule 
           <div className="text-xs text-muted-foreground">
             Text compares ignore case. Score is the score a lead is created with: its profile points, before any engagement or AI fit.
           </div>
-          {problem && <div role="alert" className="text-xs text-rose-600">{problem}</div>}
+          {problem && <div role="alert" className="text-xs text-rose-600 dark:text-rose-400">{problem}</div>}
 
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} />

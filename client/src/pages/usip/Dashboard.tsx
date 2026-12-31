@@ -617,7 +617,7 @@ export function DashboardOverview() {
                       className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 py-2 hover:bg-emerald-500/20 transition-colors cursor-pointer"
                       title="View the Won column on the pipeline board"
                     >
-                      <div className="text-xl font-bold text-emerald-500">{winLoss?.won ?? 0}</div>
+                      <div className="text-xl font-bold text-emerald-700 dark:text-emerald-400">{winLoss?.won ?? 0}</div>
                       <div className="text-xs text-muted-foreground">Won</div>
                       <div className="text-xs font-mono text-emerald-600">{fmt$(winLoss?.wonValue ?? 0)}</div>
                     </Link>
@@ -628,7 +628,7 @@ export function DashboardOverview() {
                     >
                       <div className="text-xl font-bold text-red-500">{winLoss?.lost ?? 0}</div>
                       <div className="text-xs text-muted-foreground">Lost</div>
-                      <div className="text-xs font-mono text-red-600">{fmt$(winLoss?.lostValue ?? 0)}</div>
+                      <div className="text-xs font-mono text-red-600 dark:text-red-400">{fmt$(winLoss?.lostValue ?? 0)}</div>
                     </Link>
                   </div>
                 </>
@@ -751,7 +751,7 @@ export function DashboardOverview() {
                   <UserPlus className="size-3.5 text-emerald-500" />
                   <span className="text-[11px] text-muted-foreground uppercase tracking-wide">Connections · all time</span>
                 </div>
-                <div className="text-2xl font-bold font-mono tabular-nums text-emerald-500">
+                <div className="text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                   {unipileMetrics?.connectionsAccepted ?? 0}
                 </div>
               </Link>
@@ -873,7 +873,7 @@ export function DashboardOverview() {
             <div className="p-4">
               {(awaiting?.count ?? 0) === 0 ? (
                 <div className="text-sm text-muted-foreground py-2 flex items-center gap-2">
-                  <span className="text-emerald-500">✓</span> No drafts in the queue — you're all caught up!
+                  <span className="text-emerald-700 dark:text-emerald-400">✓</span> No drafts in the queue — you're all caught up!
                 </div>
               ) : (
                 <div className="space-y-2">

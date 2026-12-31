@@ -7,8 +7,9 @@
  * label came from the theme instead, which knows none of them: on the default
  * theme it is dark ink, so "Save changes" on Home was dark on dark blue at
  * 2.8:1, where 4.5:1 is readable, and "text-white" was as unreadable on amber.
- * The fill now brings its label with it: white where white reads well, else
- * whichever of white and the theme's ink reads better.
+ * The fill now brings its label with it: ink where only ink reads well, else
+ * white. On the violet palette neither quite does (white 4.2, ink 4.4), and
+ * white is what that theme's other buttons wear.
  */
 import type { CSSProperties } from "react";
 
@@ -34,7 +35,7 @@ export function contrastRatio(a: string, b: string): number {
 /** The label colour for this fill. */
 export function labelOn(fill: string): string {
   if (contrastRatio(fill, FILL_WHITE) >= 4.5) return FILL_WHITE;
-  return contrastRatio(fill, FILL_INK) >= contrastRatio(fill, FILL_WHITE) ? FILL_INK : FILL_WHITE;
+  return contrastRatio(fill, FILL_INK) >= 4.5 ? FILL_INK : FILL_WHITE;
 }
 
 /**

@@ -138,7 +138,7 @@ export function IntelligenceDossier({ prospect }: { prospect: any }) {
                 <div>
                   <span className="font-medium">{t.type}: </span>
                   <span className="text-muted-foreground">{t.description}</span>
-                  {t.date && <span className="text-muted-foreground/60 ml-1">({t.date})</span>}
+                  {t.date && <span className="text-muted-foreground ml-1">({t.date})</span>}
                 </div>
               </div>
             ))}

@@ -368,12 +368,12 @@ export default function SenderPools() {
 
         {/* Info banner if not enough accounts */}
         {accounts.length < 2 && (
-          <Card className="border-amber-200 bg-amber-50/50">
+          <Card className="border-amber-200 bg-amber-50/50 dark:border-amber-900 dark:bg-amber-950/30">
             <CardContent className="p-4 flex items-center gap-3">
               <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
               <div>
-                <p className="text-sm font-medium text-amber-800">At least 2 sending accounts required</p>
-                <p className="text-xs text-amber-700 mt-0.5">
+                <p className="text-sm font-medium text-amber-800 dark:text-amber-200">At least 2 sending accounts required</p>
+                <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
                   Connect more accounts on the{" "}
                   <a href="/v2/settings/sending-accounts" className="underline">Sending Accounts</a> page first.
                 </p>

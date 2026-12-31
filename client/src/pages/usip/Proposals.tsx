@@ -66,12 +66,12 @@ import { urlParam, useUrlState } from "@/lib/urlState";
 
 // ── Status config ─────────────────────────────────────────────────────────────
 const STATUS_CONFIG = {
-  draft: { label: "Draft", color: "bg-slate-500/15 text-slate-400 border-slate-500/30", icon: FileText },
-  sent: { label: "Sent", color: "bg-blue-500/15 text-blue-400 border-blue-500/30", icon: Eye },
-  under_review: { label: "Under Review", color: "bg-amber-500/15 text-amber-400 border-amber-500/30", icon: Clock },
-  accepted: { label: "Accepted", color: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30", icon: CheckCircle2 },
-  not_accepted: { label: "Not Accepted", color: "bg-red-500/15 text-red-400 border-red-500/30", icon: XCircle },
-  revision_requested: { label: "Revision Requested", color: "bg-orange-500/15 text-orange-400 border-orange-500/30", icon: RotateCcw },
+  draft: { label: "Draft", color: "bg-slate-500/15 text-slate-600 dark:text-slate-400 border-slate-500/30", icon: FileText },
+  sent: { label: "Sent", color: "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30", icon: Eye },
+  under_review: { label: "Under Review", color: "bg-amber-500/15 text-amber-800 dark:text-amber-400 border-amber-500/30", icon: Clock },
+  accepted: { label: "Accepted", color: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30", icon: CheckCircle2 },
+  not_accepted: { label: "Not Accepted", color: "bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30", icon: XCircle },
+  revision_requested: { label: "Revision Requested", color: "bg-orange-500/15 text-orange-800 dark:text-orange-400 border-orange-500/30", icon: RotateCcw },
 } as const;
 
 type ProposalStatus = keyof typeof STATUS_CONFIG;
@@ -524,10 +524,10 @@ function StatusBadge({ status }: { status: ProposalStatus }) {
 function EngagementBadge({ score }: { score: number }) {
   if (score === 0) return null;
   const { label, className } = score >= 80
-    ? { label: "Hot", className: "bg-red-500/20 text-red-400 border-red-500/30" }
+    ? { label: "Hot", className: "bg-red-500/20 text-red-700 dark:text-red-400 border-red-500/30" }
     : score >= 40
-    ? { label: "Warm", className: "bg-amber-500/20 text-amber-400 border-amber-500/30" }
-    : { label: "Cold", className: "bg-blue-500/20 text-blue-400 border-blue-500/30" };
+    ? { label: "Warm", className: "bg-amber-500/20 text-amber-800 dark:text-amber-400 border-amber-500/30" }
+    : { label: "Cold", className: "bg-blue-500/20 text-blue-700 dark:text-blue-400 border-blue-500/30" };
   return (
     <span
       className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${className}`}
@@ -754,13 +754,13 @@ export default function Proposals() {
       {extensionPending && extensionPending.length > 0 && (
         <div className="flex items-center gap-3 px-6 py-2 bg-orange-500/10 border-b border-orange-500/30 shrink-0">
           <CalendarCheck className="size-4 text-orange-400 shrink-0" />
-          <span className="text-sm text-orange-300 flex-1">
+          <span className="text-sm text-orange-800 dark:text-orange-300 flex-1">
             <strong>{extensionPending.length}</strong> pending extension request{extensionPending.length === 1 ? "" : "s"}
           </span>
           <Button
             size="sm"
             variant="outline"
-            className="gap-1.5 text-xs border-orange-500/40 text-orange-300 hover:bg-orange-500/10"
+            className="gap-1.5 text-xs border-orange-500/40 text-orange-800 dark:text-orange-300 hover:bg-orange-500/10"
             onClick={() => setExtMgmtOpen(true)}
           >
             <UserCheck className="size-3.5" />
@@ -840,7 +840,7 @@ export default function Proposals() {
                 className={cn(
                   "inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium border transition-all",
                   statusFilter === "stale"
-                    ? "bg-amber-500/15 text-amber-400 border-amber-500/40 ring-1 ring-amber-400"
+                    ? "bg-amber-500/15 text-amber-800 dark:text-amber-400 border-amber-500/40 ring-1 ring-amber-400"
                     : "border-border text-muted-foreground hover:border-amber-500/30 hover:text-foreground",
                 )}
               >
@@ -859,7 +859,7 @@ export default function Proposals() {
                 className={cn(
                   "inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium border transition-all",
                   statusFilter === "expiring_soon"
-                    ? "bg-orange-500/15 text-orange-400 border-orange-500/40 ring-1 ring-orange-400"
+                    ? "bg-orange-500/15 text-orange-800 dark:text-orange-400 border-orange-500/40 ring-1 ring-orange-400"
                     : "border-border text-muted-foreground hover:border-orange-500/30 hover:text-foreground",
                 )}
               >
@@ -945,19 +945,19 @@ export default function Proposals() {
                         <EngagementBadge score={(p as any).engagementScore} />
                       )}
                       {(p as any).isStale && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-800 dark:text-amber-400 border border-amber-500/30">
                           <AlertTriangle className="size-3" />
                           Stale
                         </span>
                       )}
                       {(p as any).isExpired && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-red-500/15 text-red-400 border border-red-500/30">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-red-500/15 text-red-700 dark:text-red-400 border border-red-500/30">
                           <Timer className="size-3" />
                           Expired
                         </span>
                       )}
                       {!(p as any).isExpired && (p as any).isExpiringSoon && (p as any).expiresAt && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-orange-500/15 text-orange-400 border border-orange-500/30">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-orange-500/15 text-orange-800 dark:text-orange-400 border border-orange-500/30">
                           <Timer className="size-3" />
                           {(() => {
                             const daysLeft = Math.ceil((new Date((p as any).expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
@@ -1087,7 +1087,7 @@ export default function Proposals() {
           ) : (
             <div className="space-y-3 py-2">
               <div className="flex justify-end">
-                <ConfirmButton size="sm" variant="outline" destructive={false} className="gap-1 text-xs border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10" disabled={approveAllExtMutation.isPending || zoneLoading}
+                <ConfirmButton size="sm" variant="outline" destructive={false} className="gap-1 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10" disabled={approveAllExtMutation.isPending || zoneLoading}
                   title={`Approve all ${extensionPending.length} extension request${extensionPending.length === 1 ? "" : "s"}?`}
                   count={{ n: extensionPending.length, one: "extension request" }}
                   consequence={{ kind: "sends", channel: "email", n: extensionPending.length }}
@@ -1108,7 +1108,7 @@ export default function Proposals() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="gap-1 text-xs border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10"
+                        className="gap-1 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
                         onClick={() => setApproveDialogState({ proposalId: req.id, newDate: extendedExpiry(req.expiresAt, timezone), note: "" })}
                       >
                         <ThumbsUp className="size-3" />
@@ -1117,7 +1117,7 @@ export default function Proposals() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="gap-1 text-xs border-red-500/40 text-red-400 hover:bg-red-500/10"
+                        className="gap-1 text-xs border-red-500/40 text-red-700 dark:text-red-400 hover:bg-red-500/10"
                         onClick={() => setDenyDialogState({ proposalId: req.id, reason: "" })}
                       >
                         <ThumbsDown className="size-3" />

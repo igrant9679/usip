@@ -1833,7 +1833,7 @@ function Builder({ templateId }: { templateId: number }) {
           {!selectedBlock && blocks.length > 0 && (
             <div className="flex-1 flex flex-col items-center justify-center p-4 gap-2">
               <p className="text-xs text-muted-foreground text-center">Click a block to edit its properties</p>
-              <p className="text-[10px] text-muted-foreground/60 text-center">Or use <strong>Select</strong> mode to save groups of blocks as reusable sections</p>
+              <p className="text-[10px] text-muted-foreground text-center">Or use <strong>Select</strong> mode to save groups of blocks as reusable sections</p>
             </div>
           )}
           {selectedBlock ? (

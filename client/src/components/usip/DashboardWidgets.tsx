@@ -423,7 +423,7 @@ export function ProposalExpiryFunnelWidget({ data }: { data: any }) {
           </div>
         );
       })}
-      <p className="text-[10px] text-muted-foreground/60 text-right pt-1">Click a segment to filter proposals</p>
+      <p className="text-[10px] text-muted-foreground text-right pt-1">Click a segment to filter proposals</p>
     </div>
   );
 }

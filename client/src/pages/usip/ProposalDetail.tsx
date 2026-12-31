@@ -94,12 +94,12 @@ import { BriefReader, type BriefResult } from "@/components/usip/BriefReader";
 
 // ── Status config ─────────────────────────────────────────────────────────────
 const STATUS_CONFIG = {
-  draft: { label: "Draft", color: "bg-slate-500/15 text-slate-400 border-slate-500/30", icon: FileText },
-  sent: { label: "Sent", color: "bg-blue-500/15 text-blue-400 border-blue-500/30", icon: Eye },
-  under_review: { label: "Under Review", color: "bg-amber-500/15 text-amber-400 border-amber-500/30", icon: Clock },
-  accepted: { label: "Accepted", color: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30", icon: CheckCircle2 },
-  not_accepted: { label: "Not Accepted", color: "bg-red-500/15 text-red-400 border-red-500/30", icon: XCircle },
-  revision_requested: { label: "Revision Requested", color: "bg-orange-500/15 text-orange-400 border-orange-500/30", icon: RotateCcw },
+  draft: { label: "Draft", color: "bg-slate-500/15 text-slate-600 dark:text-slate-400 border-slate-500/30", icon: FileText },
+  sent: { label: "Sent", color: "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30", icon: Eye },
+  under_review: { label: "Under Review", color: "bg-amber-500/15 text-amber-800 dark:text-amber-400 border-amber-500/30", icon: Clock },
+  accepted: { label: "Accepted", color: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30", icon: CheckCircle2 },
+  not_accepted: { label: "Not Accepted", color: "bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30", icon: XCircle },
+  revision_requested: { label: "Revision Requested", color: "bg-orange-500/15 text-orange-800 dark:text-orange-400 border-orange-500/30", icon: RotateCcw },
 } as const;
 
 type ProposalStatus = keyof typeof STATUS_CONFIG;
@@ -331,7 +331,7 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
                 <Timer className="size-3" />
                 Proposal Expiry
               </div>
-              <div className={`text-sm font-medium ${isExpired ? "text-red-600" : daysLeft <= 7 ? "text-orange-600" : "text-foreground"}`}>
+              <div className={`text-sm font-medium ${isExpired ? "text-red-600 dark:text-red-400" : daysLeft <= 7 ? "text-orange-600" : "text-foreground"}`}>
                 {expDate.toLocaleDateString(undefined, { timeZone: timezone })}
                 <span className="ml-2 text-xs font-normal opacity-80">({label})</span>
               </div>
@@ -456,9 +456,9 @@ function ExtensionHistorySection({ proposalId }: { proposalId: number }) {
 
   const getEventStyle = (subject: string) => {
     const s = (subject ?? "").toLowerCase();
-    if (s.includes("approved")) return { dot: "bg-emerald-400", label: "Approved", color: "text-emerald-400" };
-    if (s.includes("declined")) return { dot: "bg-red-400", label: "Declined", color: "text-red-400" };
-    return { dot: "bg-amber-400", label: "Requested", color: "text-amber-400" };
+    if (s.includes("approved")) return { dot: "bg-emerald-400", label: "Approved", color: "text-emerald-700 dark:text-emerald-400" };
+    if (s.includes("declined")) return { dot: "bg-red-400", label: "Declined", color: "text-red-700 dark:text-red-400" };
+    return { dot: "bg-amber-400", label: "Requested", color: "text-amber-800 dark:text-amber-400" };
   };
 
   return (
@@ -786,7 +786,7 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
               size="sm"
               onClick={() => handleGenerate("draft")}
               disabled={generating || locked}
-              className="gap-1.5 text-purple-400 border-purple-500/30 hover:bg-purple-500/10"
+              className="gap-1.5 text-purple-700 dark:text-purple-400 border-purple-500/30 hover:bg-purple-500/10"
             >
               <Sparkles className="size-3.5" />
               {generating ? "Writing..." : currentContent.trim() ? "AI Rewrite" : "AI Draft"}
@@ -1249,7 +1249,7 @@ function TimelineTab({ proposal, milestones, onRefetch }: { proposal: any; miles
     });
   }
 
-  const ownerColors = { our_team: "bg-teal-500/15 text-teal-400", client: "bg-blue-500/15 text-blue-400", both: "bg-purple-500/15 text-purple-400" };
+  const ownerColors = { our_team: "bg-teal-500/15 text-teal-700 dark:text-teal-400", client: "bg-blue-500/15 text-blue-700 dark:text-blue-400", both: "bg-purple-500/15 text-purple-700 dark:text-purple-400" };
   // "our_team" is the proposing company (it was "lsi_media" before migration 0450);
   // display it tenant-neutrally (multi-company requirement).
   const ownerLabels = { our_team: "Our Team", client: "Client", both: "Both" };
@@ -1502,7 +1502,7 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
               variant="outline"
               size="icon"
               onClick={handleCopy}
-              className={cn(copied && "text-emerald-400 border-emerald-500/30")}
+              className={cn(copied && "text-emerald-700 dark:text-emerald-400 border-emerald-500/30")}
             >
               {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
             </Button>
@@ -1525,7 +1525,7 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
               size="sm"
               onConfirm={() => generateLink.mutate({ id: proposal.id })}
               disabled={generateLink.isPending}
-              className="gap-1.5 text-amber-400 border-amber-500/30 hover:bg-amber-500/10"
+              className="gap-1.5 text-amber-800 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10"
               title="Replace the client link?"
               description={proposal.sentAt
                 ? "The link already emailed to the client stops working. They will need the new link, so you will have to send it again."
@@ -1546,7 +1546,7 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
               <CheckCircle2 className="size-3 text-emerald-600 shrink-0" />
               Last sent {new Date(proposal.sentAt).toLocaleString()}
               {proposal.clientEmail && (
-                <span className="text-muted-foreground/60">to {proposal.clientEmail}</span>
+                <span className="text-muted-foreground">to {proposal.clientEmail}</span>
               )}
               <button
                 type="button"
@@ -1627,7 +1627,7 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
                 </SelectContent>
               </Select>
               {(!sendingAccounts || sendingAccounts.length === 0) && (
-                <p className="text-xs text-amber-400 mt-1">
+                <p className="text-xs text-amber-800 dark:text-amber-400 mt-1">
                   No connected accounts found. Connect one in My Mailbox or configure SMTP in Settings.
                 </p>
               )}
@@ -1667,9 +1667,9 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
               )}
             </div>
             {/* Info */}
-            <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3 text-xs text-blue-300">
+            <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3 text-xs text-blue-800 dark:text-blue-300">
               <p className="font-medium mb-1">This will also:</p>
-              <ul className="space-y-0.5 text-blue-300/80">
+              <ul className="space-y-0.5 text-blue-800 dark:text-blue-300/80">
                 <li>• Send an email with the portal link to the client</li>
                 <li>• Mark the proposal status as <strong>Sent</strong> once the email has gone</li>
               </ul>
@@ -1697,10 +1697,10 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
 // ── Main detail page ──────────────────────────────────────────────────────────
 function EngagementScoreBadge({ score }: { score: number }) {
   const { label, className } = score >= 80
-    ? { label: "Hot", className: "bg-red-500/20 text-red-400 border-red-500/30" }
+    ? { label: "Hot", className: "bg-red-500/20 text-red-700 dark:text-red-400 border-red-500/30" }
     : score >= 40
-    ? { label: "Warm", className: "bg-amber-500/20 text-amber-400 border-amber-500/30" }
-    : { label: "Cold", className: "bg-blue-500/20 text-blue-400 border-blue-500/30" };
+    ? { label: "Warm", className: "bg-amber-500/20 text-amber-800 dark:text-amber-400 border-amber-500/30" }
+    : { label: "Cold", className: "bg-blue-500/20 text-blue-700 dark:text-blue-400 border-blue-500/30" };
   return (
     <span
       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${className}`}
@@ -2290,12 +2290,12 @@ function ActivityFeed({ proposalId }: { proposalId: number }) {
   }
   function getIconColor(type: string, subject: string) {
     const s = subject.toLowerCase();
-    if (s.includes("accepted")) return "text-emerald-400";
-    if (s.includes("opened") || s.includes("clicked")) return "text-blue-400";
-    if (s.includes("revision") || s.includes("not_accepted")) return "text-amber-400";
-    if (s.includes("opportunity") || s.includes("pipeline")) return "text-purple-400";
-    if (type === "note") return "text-sky-400";
-    return "text-teal-400";
+    if (s.includes("accepted")) return "text-emerald-700 dark:text-emerald-400";
+    if (s.includes("opened") || s.includes("clicked")) return "text-blue-700 dark:text-blue-400";
+    if (s.includes("revision") || s.includes("not_accepted")) return "text-amber-800 dark:text-amber-400";
+    if (s.includes("opportunity") || s.includes("pipeline")) return "text-purple-700 dark:text-purple-400";
+    if (type === "note") return "text-sky-700 dark:text-sky-400";
+    return "text-teal-700 dark:text-teal-400";
   }
   function isPipelineEvent(subject: string) {
     const s = subject.toLowerCase();
@@ -2398,7 +2398,7 @@ function ActivityFeed({ proposalId }: { proposalId: number }) {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 text-xs gap-1.5 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10"
+                        className="h-7 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
                         onClick={() => setApproveOpen(true)}
                       >
                         <CheckCircle2 className="size-3" />
@@ -2407,7 +2407,7 @@ function ActivityFeed({ proposalId }: { proposalId: number }) {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 text-xs gap-1.5 border-red-500/40 text-red-400 hover:bg-red-500/10"
+                        className="h-7 text-xs gap-1.5 border-red-500/40 text-red-700 dark:text-red-400 hover:bg-red-500/10"
                         onClick={() => setDenyOpen(true)}
                       >
                         <XCircle className="size-3" />
@@ -2416,13 +2416,13 @@ function ActivityFeed({ proposalId }: { proposalId: number }) {
                     </div>
                   )}
                   <div className="flex items-center gap-2 mt-1">
-                    <span className="text-xs text-muted-foreground/70">
+                    <span className="text-xs text-muted-foreground">
                       {new Date(ev.occurredAt).toLocaleString()}
                     </span>
                     {ev.actorName && ev.actorName !== "System" && (
                       <>
                         <span className="text-muted-foreground/40 text-xs">·</span>
-                        <span className="text-xs text-muted-foreground/70">{ev.actorName}</span>
+                        <span className="text-xs text-muted-foreground">{ev.actorName}</span>
                       </>
                     )}
                   </div>
@@ -2522,7 +2522,7 @@ function ExpandedRevision({ rev, proposalId, onRestored }: { rev: any; proposalI
           <Button
             size="sm"
             variant="outline"
-            className="gap-1.5 text-amber-400 border-amber-500/30 hover:bg-amber-500/10 text-xs h-7"
+            className="gap-1.5 text-amber-800 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10 text-xs h-7"
             onClick={() => setConfirmOpen(true)}
           >
             <RotateCcw className="size-3" />

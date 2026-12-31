@@ -181,7 +181,7 @@ export default function Customers() {
                 {(() => {
                   const r = churnRisk(detail.data.healthTier);
                   return r.tier !== "low" ? (
-                    <div className={`rounded-md border p-3 flex items-start gap-2 text-xs ${r.tone === "danger" ? "bg-rose-50 border-rose-300" : "bg-amber-50 border-amber-300"}`}>
+                    <div className={`rounded-md border p-3 flex items-start gap-2 text-xs ${r.tone === "danger" ? "bg-rose-50 border-rose-300 dark:bg-rose-950/30 dark:border-rose-900" : "bg-amber-50 border-amber-300 dark:bg-amber-950/30 dark:border-amber-900"}`}>
                       <AlertTriangle className="size-4 mt-0.5" />
                       <div>
                         <div className="font-semibold uppercase tracking-wide">Churn risk: {r.tier}</div>

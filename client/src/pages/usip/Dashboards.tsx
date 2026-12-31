@@ -487,7 +487,7 @@ export default function Dashboards() {
                         <span className="truncate">{p.label}</span>
                         {isCurrentHome
                           ? <span title="Velocity opens here"><Home className="h-3 w-3 ml-auto text-amber-400" /></span>
-                          : <span className="ml-auto text-[10px] text-muted-foreground/60">System</span>
+                          : <span className="ml-auto text-[10px] text-muted-foreground">System</span>
                         }
                       </Link>
                       {!isCurrentHome && (

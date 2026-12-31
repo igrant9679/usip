@@ -699,7 +699,7 @@ export default function MeetingsV2() {
                             confirmLabel: "Cancel meeting",
                             cancelLabel: "Keep it",
                           }, () => cancel.mutate({ id: m.id }))}
-                          className="text-rose-600"
+                          className="text-rose-600 dark:text-rose-400"
                         ><X className="size-3.5 mr-2" /> Cancel</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -1217,8 +1217,8 @@ function AvailabilityDialog({ link }: { link: any }) {
             </div>
             <Switch id="booking-skip-holidays" aria-describedby="booking-skip-holidays-note" checked={skipHolidays} onCheckedChange={setSkipHolidays} />
           </div>
-          {startHour >= endHour && <p className="text-xs text-rose-600">Working hours must end after they start.</p>}
-          {days.length === 0 && <p className="text-xs text-rose-600">Pick at least one bookable day.</p>}
+          {startHour >= endHour && <p className="text-xs text-rose-600 dark:text-rose-400">Working hours must end after they start.</p>}
+          {days.length === 0 && <p className="text-xs text-rose-600 dark:text-rose-400">Pick at least one bookable day.</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>

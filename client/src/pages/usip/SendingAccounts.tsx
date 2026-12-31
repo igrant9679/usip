@@ -807,7 +807,7 @@ function AccountCard({ account, tier, onEdit }: { account: any; tier: Reputation
 
             {/* Last test error only — last-tested moved to title tooltip above */}
             {account.connectionStatus === "error" && account.lastTestError && (
-              <p className="text-[11px] text-red-600 mt-1 flex items-center gap-1">
+              <p className="text-[11px] text-red-600 dark:text-red-400 mt-1 flex items-center gap-1">
                 <AlertCircle className="w-3 h-3 flex-shrink-0" />
                 {account.lastTestError}
               </p>

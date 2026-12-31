@@ -8,6 +8,7 @@
  *   4. Active campaigns — progress bars, autonomy mode, quick actions
  *   5. Live signal feed — colour-coded by sentiment with action badges
  */
+import { chipStyle, chipText } from "@/lib/chipText";
 import { Shell, PageHeader, StatCard, EmptyState, useAccentColor } from "@/components/usip/Shell";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { AreSubNav } from "@/components/usip/are/AreSubNav";
@@ -392,11 +393,11 @@ export default function AREHub() {
                 )}
                 <div className="flex items-center gap-1.5">
                   <span className="text-muted-foreground">Meetings</span>
-                  <span className="font-semibold tabular-nums text-violet-500">{totals.meetings}</span>
+                  <span className="font-semibold tabular-nums text-violet-700 dark:text-violet-400">{totals.meetings}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="text-muted-foreground">Opps</span>
-                  <span className="font-semibold tabular-nums text-emerald-500">{totals.opps}</span>
+                  <span className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{totals.opps}</span>
                 </div>
                 {(attention?.areApprovals.count ?? 0) > 0 && (
                   <Link
@@ -480,7 +481,7 @@ export default function AREHub() {
                           </div>
                           {a.stat && (
                             <div className="flex items-baseline gap-1.5">
-                              <span className="text-base font-bold font-mono tabular-nums leading-none" style={{ color: a.color }}>{a.stat}</span>
+                              <span className="text-base font-bold font-mono tabular-nums leading-none" style={{ color: chipText(a.color) }}>{a.stat}</span>
                               {a.statLabel && <span className="text-[10px] text-muted-foreground truncate">{a.statLabel}</span>}
                             </div>
                           )}
@@ -670,7 +671,7 @@ export default function AREHub() {
             ].map(({ step, title, desc, color, icon: Icon }) => (
               <div key={step} className="rounded-xl border bg-card p-4 space-y-3">
                 <div className="flex items-center gap-2">
-                  <div className="text-[10px] font-bold font-mono px-1.5 py-0.5 rounded" style={{ backgroundColor: color + "22", color }}>
+                  <div className="text-[10px] font-bold font-mono px-1.5 py-0.5 rounded" style={chipStyle(color)}>
                     {step}
                   </div>
                   <Icon className="size-4" style={{ color }} />

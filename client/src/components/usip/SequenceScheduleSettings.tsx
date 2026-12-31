@@ -57,7 +57,7 @@ export function SequenceScheduleSettings({ sequenceId, settings, accent, disable
         <span className="text-xs">Skip weekends</span>
         <Switch aria-label="Skip weekends" checked={skipWeekends} disabled={disabled} onCheckedChange={setSkipWeekends} />
       </div>
-      {!valid && <p className="text-[11px] text-rose-600">The window has to start before it ends.</p>}
+      {!valid && <p className="text-[11px] text-rose-600 dark:text-rose-400">The window has to start before it ends.</p>}
       <div className="flex justify-end">
         <Button
           size="sm"

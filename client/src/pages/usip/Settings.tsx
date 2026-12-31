@@ -164,7 +164,7 @@ function SendWindowSection({ settings, save, canEdit }: { settings: any; save: (
             ))}
           </div>
         </div>
-        <div className={cn("text-xs", valid ? "text-muted-foreground" : "text-rose-600")}>
+        <div className={cn("text-xs", valid ? "text-muted-foreground" : "text-rose-600 dark:text-rose-400")}>
           {valid
             ? `${describeSendWindow({ startHour, endHour, days })} (${tz}). Right now the window is ${paused ? "closed: outbound is paused" : openNow ? "open" : "closed"}.`
             : startHour >= endHour ? "The window must start before it ends." : "Pick at least one day."}
@@ -1322,7 +1322,7 @@ function PlacesBudgetSection({ isAdmin }: { isAdmin: boolean }) {
             </span>
           </div>
           {data.capReached && (
-            <div className="mt-2 text-xs text-red-600">
+            <div className="mt-2 text-xs text-red-600 dark:text-red-400">
               Cap reached on {data.capReachedAt ? new Date(data.capReachedAt).toLocaleString() : "—"} —
               new searches are blocked.
             </div>
@@ -1876,7 +1876,7 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">Block invalid emails from sequences</div>
             <div className="text-xs text-muted-foreground mt-0.5">
-              When enabled, people and contacts whose email was checked and came back <span className="font-mono text-rose-600">invalid</span> cannot be enrolled in any sequence, by hand or by a rule. Those with <span className="font-mono text-yellow-600">risky</span> or <span className="font-mono text-yellow-600">accept_all</span> status are still allowed.
+              When enabled, people and contacts whose email was checked and came back <span className="font-mono text-rose-600 dark:text-rose-400">invalid</span> cannot be enrolled in any sequence, by hand or by a rule. Those with <span className="font-mono text-yellow-600">risky</span> or <span className="font-mono text-yellow-600">accept_all</span> status are still allowed.
             </div>
           </div>
           <label className="flex items-center gap-2 shrink-0 pt-0.5 cursor-pointer">

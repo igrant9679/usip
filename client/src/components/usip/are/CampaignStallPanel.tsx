@@ -82,7 +82,7 @@ function Gate({ label, value, note, children, onJump, jumpLabel }: {
   const zero = value === 0;
   return (
     <div className="flex items-start gap-3 py-2 border-b border-border/40 last:border-0">
-      <div className={`text-sm font-semibold tabular-nums min-w-[3.5rem] ${zero ? "text-muted-foreground/60" : ""}`}>
+      <div className={`text-sm font-semibold tabular-nums min-w-[3.5rem] ${zero ? "text-muted-foreground" : ""}`}>
         {value}
       </div>
       <div className="min-w-0 flex-1">

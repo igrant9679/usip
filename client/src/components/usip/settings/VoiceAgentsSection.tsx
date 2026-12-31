@@ -446,7 +446,7 @@ function PlivoCard({ isAdmin }: { isAdmin: boolean }) {
               {test.isPending ? <Loader2 className="size-3.5 animate-spin mr-1" /> : null} Test connection
             </Button>
             {configured && (
-              <Button size="sm" variant="outline" className="text-rose-600"
+              <Button size="sm" variant="outline" className="text-rose-600 dark:text-rose-400"
                 onClick={() => confirmAction({ title: "Disconnect Plivo?", description: "Approved AI calls stop dialing until it is connected again.", confirmLabel: "Disconnect" }, () => save.mutate({ authId: "", authToken: "" }))}>
                 Disconnect
               </Button>
@@ -665,7 +665,7 @@ function CallingCapacityCard({ isAdmin, agents }: { isAdmin: boolean; agents: Ag
             {save.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null} Save
           </Button>
           {dirty && <Button size="sm" variant="outline" onClick={() => setDraft({})} disabled={save.isPending}>Cancel</Button>}
-          {invalid && <span className="text-xs text-rose-600">Each limit is a whole number from 1 up to its maximum.</span>}
+          {invalid && <span className="text-xs text-rose-600 dark:text-rose-400">Each limit is a whole number from 1 up to its maximum.</span>}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">An admin changes these.</p>

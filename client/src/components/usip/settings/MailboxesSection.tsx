@@ -272,10 +272,10 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
     a.connectionStatus === "untested"
       ? null
       : a.connectionStatus === "error"
-        ? { label: "Connection error", cls: "text-rose-600" }
+        ? { label: "Connection error", cls: "text-rose-600 dark:text-rose-400" }
         : tier == null
           ? { label: "Not enough data", cls: "text-muted-foreground" }
-          : { label: `${tier[0].toUpperCase()}${tier.slice(1)}`, cls: tier === "poor" ? "text-rose-600" : tier === "fair" ? "text-amber-600" : "text-emerald-600" };
+          : { label: `${tier[0].toUpperCase()}${tier.slice(1)}`, cls: tier === "poor" ? "text-rose-600 dark:text-rose-400" : tier === "fair" ? "text-amber-600" : "text-emerald-600" };
 
   const cell = "border-b border-border/60 px-3 py-2.5 align-middle whitespace-nowrap";
   // Solid row bg (incl. hover) so the sticky-right actions cell's bg-inherit

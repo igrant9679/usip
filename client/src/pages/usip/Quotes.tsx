@@ -39,7 +39,7 @@ function AiPricingPanel({ quote }: { quote: any }) {
             {open ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
           </button>
           {open && (
-            <div className="mt-1 rounded border bg-violet-50/60 p-2 text-xs space-y-1">
+            <div className="mt-1 rounded border bg-violet-50/60 dark:bg-violet-950/30 p-2 text-xs space-y-1">
               <div className="flex gap-4">
                 <div><span className="text-muted-foreground">Min: </span><span className="font-mono font-medium">{fmt$(Number(quote.aiPriceMin))}</span></div>
                 <div><span className="text-muted-foreground">Max: </span><span className="font-mono font-medium">{fmt$(Number(quote.aiPriceMax))}</span></div>

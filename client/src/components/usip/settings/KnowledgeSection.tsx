@@ -150,7 +150,7 @@ export function KnowledgeSection() {
                     {d.sourceType === "url" ? <Globe className="size-4 shrink-0 text-muted-foreground" /> : <FileText className="size-4 shrink-0 text-muted-foreground" />}
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[13px] font-medium" title={d.sourceUrl ?? d.title}>{d.title}</div>
-                      <div className={cn("truncate text-xs", d.status === "failed" ? "text-rose-600" : "text-muted-foreground")}>
+                      <div className={cn("truncate text-xs", d.status === "failed" ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground")}>
                         {d.status === "processing" && <><Loader2 className="mr-1 inline size-3 animate-spin" />Reading…</>}
                         {d.status === "failed" && (d.error ?? "Could not be read")}
                         {d.status === "ready" && [

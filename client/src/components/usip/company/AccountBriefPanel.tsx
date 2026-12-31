@@ -188,7 +188,7 @@ export function AccountBriefPanel({ accountId }: { accountId: number }) {
         <div className="rounded-lg border bg-muted/30 p-6 text-center">
           <FileText className="size-8 text-muted-foreground/30 mx-auto mb-2" />
           <p className="text-sm text-muted-foreground">No brief generated yet.</p>
-          <p className="text-xs text-muted-foreground/70 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Click "Generate Brief" to create an AI-powered 300-word executive account summary. You'll see what it costs before it runs.
           </p>
         </div>

@@ -145,9 +145,9 @@ export default function Workflows() {
       <SubNav items={AUTOPILOTS_STRIP} />
       {/* AI Workflow Suggestions Panel */}
       {showSuggestions && sugList.length > 0 && (
-        <div className="mx-6 mt-4 rounded-lg border border-violet-200 bg-violet-50/60 p-4">
+        <div className="mx-6 mt-4 rounded-lg border border-violet-200 bg-violet-50/60 dark:border-violet-900 dark:bg-violet-950/30 p-4">
           <div className="flex items-center justify-between mb-3 gap-2">
-            <div className="flex items-center gap-2 text-sm font-medium text-violet-800">
+            <div className="flex items-center gap-2 text-sm font-medium text-violet-800 dark:text-violet-200">
               <Sparkles className="size-4" />
               AI-suggested workflows based on your activity patterns
             </div>
@@ -654,11 +654,11 @@ function DryRunPanel({ trigger, triggerConfig, conds, acts, options }: {
             <span className="text-muted-foreground">for {r.record.label}. Nothing was changed or sent.</span>
           </div>
           {r.gates.length > 0 && (
-            <ul className="space-y-0.5">{r.gates.map((g, i) => <li key={i} className={g.pass ? "text-emerald-700" : "text-rose-600"}>{g.pass ? "✓" : "✗"} {g.label}: {g.detail}</li>)}</ul>
+            <ul className="space-y-0.5">{r.gates.map((g, i) => <li key={i} className={g.pass ? "text-emerald-700" : "text-rose-600 dark:text-rose-400"}>{g.pass ? "✓" : "✗"} {g.label}: {g.detail}</li>)}</ul>
           )}
           {r.conditions.length > 0 && (
             <ul className="space-y-0.5">{r.conditions.map((c, i) => (
-              <li key={i} className={c.pass ? "text-emerald-700" : "text-rose-600"}>
+              <li key={i} className={c.pass ? "text-emerald-700" : "text-rose-600 dark:text-rose-400"}>
                 {c.pass ? "✓" : "✗"} {c.label} {OPS.find(([v]) => v === c.op)?.[1] ?? c.op} "{String(c.value ?? "")}" — the record has "{c.actual == null ? "nothing" : String(c.actual)}"
               </li>
             ))}</ul>

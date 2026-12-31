@@ -51,7 +51,7 @@ describe("dark-mode pass", () => {
   it("Proposals follows the palette; owner and event colours keep their hues", () => {
     for (const f of ["client/src/pages/usip/Proposals.tsx", "client/src/pages/usip/ProposalDetail.tsx", "client/src/pages/usip/research/ResearchReport.tsx"]) {
       const lines = read(f).split("\n").filter((l) => /\b(bg|text|border|ring|from)-teal-\d/.test(l));
-      const allowed = lines.filter((l) => l.includes("ownerColors") || l.includes('return "text-teal-400";'));
+      const allowed = lines.filter((l) => l.includes("ownerColors") || l.includes('return "text-teal-700 dark:text-teal-400";'));
       expect(lines, f).toEqual(allowed);
     }
     expect(read("client/src/pages/usip/Proposals.tsx")).toContain('className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5"');

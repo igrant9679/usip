@@ -22,10 +22,13 @@ describe("the label on a fill", () => {
     const colours = new Set<string>([...shell.matchAll(/"(#[0-9A-Fa-f]{6})"/g)].map((m) => m[1].toUpperCase()));
     for (const p of PALETTES) { colours.add(p.swatch.toUpperCase()); colours.add(p.darkSwatch.toUpperCase()); }
     expect(colours.size).toBeGreaterThan(25);
-    // The violet swatch is the one colour on which neither reaches 4.5 (white 4.2, ink 4.4): the better one is used.
+    // The violet swatch is the one colour on which neither reaches 4.5 (white 4.2, ink 4.4).
     const poor = [...colours].filter((c) => contrastRatio(c, labelOn(c)) < 4.5);
     expect(poor).toEqual(["#8B5CF6"]);
-    expect(contrastRatio("#8B5CF6", labelOn("#8B5CF6"))).toBeGreaterThan(4.3);
+    // White, like that theme's other buttons (a dark label beside white ones, for 0.2 more, was wrong).
+    expect(labelOn("#8B5CF6")).toBe(FILL_WHITE);
+    expect(contrastRatio("#8B5CF6", FILL_WHITE)).toBeGreaterThan(4.2);
+    expect(read("client/src/index.css")).toMatch(/\[data-theme="violet"\] \{\n[^}]*--primary-foreground: oklch\(0\.9\d/);
   });
 
   it("is white on blue and ink on amber, and the measure is the standard one", () => {

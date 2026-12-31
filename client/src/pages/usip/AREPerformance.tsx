@@ -425,7 +425,7 @@ export default function AREPerformance() {
                     {appliedRows.map((r) => {
                       const ev = r.resultDelta?.evaluation;
                       const tone = ev?.verdict === "improved" ? "text-emerald-600 dark:text-emerald-400"
-                        : ev?.verdict === "degraded" ? "text-rose-600"
+                        : ev?.verdict === "degraded" ? "text-rose-600 dark:text-rose-400"
                           : "text-muted-foreground";
                       return (
                         <li key={r.id} className="px-4 py-2.5 flex items-start gap-3">

@@ -188,7 +188,7 @@ export default function LandingPage() {
         </div>
       </main>
 
-      <footer className="border-t border-slate-100 py-6 text-center text-[11px] text-slate-400">Powered by Velocity</footer>
+      <footer className="border-t border-slate-100 py-6 text-center text-[11px] text-slate-500">Powered by Velocity</footer>
 
       {/* The second way off this page: a visitor who won't fill the form can ask. */}
       <ChatLauncher slug={page.data.chatSlug} color={accent} />
