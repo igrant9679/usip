@@ -124,7 +124,7 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
   const body = (
     <>
       <div className="flex items-center gap-2 text-[13px]">
-        <ShieldCheck className={cn("size-4", configured && status === "valid" ? "text-emerald-600" : status === "invalid" ? "text-rose-600" : "text-muted-foreground")} />
+        <ShieldCheck className={cn("size-4", configured && status === "valid" ? "text-emerald-600" : status === "invalid" ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground")} />
         {!configured ? (
           <span className="text-muted-foreground">Not connected. LeadOcean does not run for this workspace without its own key.</span>
         ) : status === "valid" ? (

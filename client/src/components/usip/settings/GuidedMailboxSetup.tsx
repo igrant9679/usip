@@ -1313,7 +1313,7 @@ function CsvImportDialog({
             className={cn(
               "flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed bg-muted/30 px-6 py-10 text-center transition-colors",
               error ? "border-rose-300 bg-rose-50/60 dark:border-rose-900 dark:bg-rose-950/20"
-                : dragOver ? "border-sky-400 bg-sky-50/60" : "border-border hover:border-foreground/40",
+                : dragOver ? "border-sky-400 bg-sky-50/60 dark:bg-sky-950/30" : "border-border hover:border-foreground/40",
             )}
           >
             <UploadCloud className="size-8 text-muted-foreground" strokeWidth={1.5} />
@@ -1321,7 +1321,7 @@ function CsvImportDialog({
               Drag &amp; Drop CSV file or <span className="font-semibold text-sky-700 dark:text-sky-400">Choose a file</span>
             </div>
             <div className="text-xs text-muted-foreground">Maximum allowed accounts per CSV: 100</div>
-            {error && <div className="mt-1 text-xs font-medium text-rose-600">{fileName ? `${fileName}: ` : ""}{error}</div>}
+            {error && <div className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">{fileName ? `${fileName}: ` : ""}{error}</div>}
           </div>
         ) : (
           <div className="flex flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-emerald-400 bg-emerald-50 px-6 py-8 text-center dark:border-emerald-800 dark:bg-emerald-950/30">

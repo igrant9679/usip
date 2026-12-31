@@ -11,6 +11,7 @@
  *   - Settings button opens SequenceSettingsPanel (name, send window, reply detection)
  *   - Palette sidebar, undo/redo (50 steps), 30-s autosave, lifecycle guard
  */
+import { chipStyle, chipText } from "@/lib/chipText";
 import "@xyflow/react/dist/style.css";
 import {
   Background,
@@ -115,13 +116,13 @@ function CanvasNode({ data, type, selected }: NodeProps) {
 
       <div className="flex items-center gap-2 px-3 py-2 rounded-t-md" style={{ backgroundColor: color + "22" }}>
         <Icon className="size-4 shrink-0" style={{ color }} />
-        <span className="text-xs font-semibold uppercase tracking-wide" style={{ color }}>
+        <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: chipText(color) }}>
           {type}
         </span>
         {modeBadge && (
           <span
             className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded"
-            style={{ backgroundColor: modeBadge.color + "22", color: modeBadge.color }}
+            style={chipStyle(modeBadge.color)}
           >
             {modeBadge.label}
           </span>
@@ -165,8 +166,8 @@ function CanvasNode({ data, type, selected }: NodeProps) {
             style={{ left: "70%", backgroundColor: "#EF4444" }}
           />
           <div className="flex justify-between px-3 pb-2 text-[10px] text-muted-foreground">
-            <span style={{ color: "#10B981" }}>TRUE</span>
-            <span style={{ color: "#EF4444" }}>FALSE</span>
+            <span style={{ color: chipText("#10B981") }}>TRUE</span>
+            <span style={{ color: chipText("#EF4444") }}>FALSE</span>
           </div>
         </>
       )}

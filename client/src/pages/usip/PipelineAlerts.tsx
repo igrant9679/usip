@@ -65,7 +65,7 @@ const ALERT_CONFIG: Record<
   closing_soon_regression: {
     label: "Closing Soon / Low Win Prob",
     icon: TrendingDown,
-    color: "text-red-600",
+    color: "text-red-600 dark:text-red-400",
     bg: "bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800",
     description: (d) =>
       `Closing in ${d?.daysUntilClose ?? "?"} days with only ${d?.winProb ?? "?"}% win probability`,
@@ -532,7 +532,7 @@ export default function PipelineAlerts() {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {[
           { type: "no_activity", label: "No Activity", icon: Clock, color: "text-orange-600" },
-          { type: "closing_soon_regression", label: "Closing Soon", icon: TrendingDown, color: "text-red-600" },
+          { type: "closing_soon_regression", label: "Closing Soon", icon: TrendingDown, color: "text-red-600 dark:text-red-400" },
           { type: "past_close_date", label: "Past Close", icon: CalendarX, color: "text-rose-700" },
           { type: "no_champion", label: "No Champion", icon: UserX, color: "text-purple-600" },
           { type: "amount_change", label: "Amount Changed", icon: DollarSign, color: "text-yellow-600" },
@@ -598,7 +598,7 @@ export default function PipelineAlerts() {
                 <div>
                   <CheckCircle className="h-8 w-8 text-emerald-500/40 mx-auto mb-2" />
                   <p className="text-sm text-muted-foreground">No stuck deals detected</p>
-                  <p className="text-xs text-muted-foreground/70 mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     Configure deal-stuck workflow rules to set stage thresholds
                   </p>
                 </div>
@@ -635,7 +635,7 @@ export default function PipelineAlerts() {
                 <p className="font-medium text-muted-foreground">
                   {filterType === "all" ? "No active health alerts" : `No ${ALERT_CONFIG[filterType]?.label ?? filterType} alerts`}
                 </p>
-                <p className="text-sm text-muted-foreground/70 mt-1">
+                <p className="text-sm text-muted-foreground mt-1">
                   {totalAlerts === 0
                     ? "Run a health scan to detect at-risk opportunities"
                     : "All alerts in this category have been dismissed"}

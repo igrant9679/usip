@@ -479,7 +479,7 @@ export default function ChatAgents() {
                                 </div>
                               ))}
                               <div className="pt-1.5">
-                                <Button variant="ghost" size="sm" className="h-7 gap-1 text-rose-600 text-[11px]"
+                                <Button variant="ghost" size="sm" className="h-7 gap-1 text-rose-600 dark:text-rose-400 text-[11px]"
                                   onClick={() => confirmAction(
                                     {
                                       title: "Delete this transcript?",
@@ -558,7 +558,7 @@ function FunnelSection() {
                 <span className="flex items-baseline gap-2">
                   <span className="text-[13px] font-semibold tabular-nums">{s.value}</span>
                   {s.rate !== null && (
-                    <span className={`text-[11px] tabular-nums ${thin ? "text-muted-foreground/60" : "text-muted-foreground"}`}>
+                    <span className="text-[11px] tabular-nums text-muted-foreground">
                       {s.rate}%{thin ? "*" : ""}
                     </span>
                   )}
@@ -574,7 +574,7 @@ function FunnelSection() {
             {d.followUpsActioned > 0 && <>{d.followUpsActioned} abandoned {d.followUpsActioned === 1 ? "conversation" : "conversations"} followed up.</>}
           </p>
           {thin && (
-            <p className="text-[11px] text-muted-foreground/70">
+            <p className="text-[11px] text-muted-foreground">
               * Under 20 conversations these rates are noise, not signal. Shown so you can watch them move, not to act on.
             </p>
           )}

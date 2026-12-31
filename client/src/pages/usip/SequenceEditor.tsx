@@ -973,7 +973,7 @@ function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachT
                 onChange={(e) => onChange({ aiFocus: e.target.value } as Partial<Step>)} />
             </label>
             {/* The engine skips a dynamic step with no goal rather than mail emptiness. */}
-            {!(step.aiFocus ?? "").trim() && <p className="text-[11px] text-rose-600">Without this the step is skipped: AI has nothing to write from.</p>}
+            {!(step.aiFocus ?? "").trim() && <p className="text-[11px] text-rose-600 dark:text-rose-400">Without this the step is skipped: AI has nothing to write from.</p>}
           </div>
         ) : (
           <>

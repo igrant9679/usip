@@ -23,6 +23,7 @@ import { Textarea } from "../client/src/components/ui/textarea";
 import { Switch } from "../client/src/components/ui/switch";
 import { pressable } from "../client/src/lib/pressable";
 import { tablistProps, tabProps } from "../client/src/lib/tabs";
+import { CHIP_TEXT_HUE } from "../client/src/lib/chipText";
 import { readableOn } from "../client/src/components/usip/WorkspaceBrandingSync";
 
 const root = join(__dirname, "..");
@@ -238,7 +239,7 @@ describe("text reaches 4.5:1 where axe found it short (G64, A64)", () => {
   });
   it("campaign chips: each status colour, mixed with the ink, on its own tint", () => {
     const s = read("client/src/pages/usip/ARECampaignDetail.tsx");
-    const t = Number(s.match(/color-mix\(in srgb, \$\{c\} (\d+)%, var\(--foreground\)\)/)![1]) / 100;
+    const t = CHIP_TEXT_HUE / 100; // client/src/lib/chipText.ts, measured for every other use in tintedText.test.ts
     const card = hex("#fdfcf9"), ink = hex("#2a3132");
     const colours = [...s.matchAll(/^\s+\w+: "(#[0-9A-F]{6})",$/gm)].map((m) => m[1]);
     expect(colours.length).toBeGreaterThanOrEqual(8);

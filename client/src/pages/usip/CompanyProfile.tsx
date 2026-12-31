@@ -276,7 +276,7 @@ export default function CompanyProfile() {
                         {history.map((h: any) => (
                           <div key={h.id} className="flex items-center justify-between text-xs">
                             <span className="text-muted-foreground">{h.sourceVendor} · {h.status}{Array.isArray(h.fieldsUpdated) && h.fieldsUpdated.length ? ` · ${h.fieldsUpdated.length} field(s)` : ""}</span>
-                            <span className="text-muted-foreground/60">{new Date(h.createdAt).toLocaleDateString()}</span>
+                            <span className="text-muted-foreground">{new Date(h.createdAt).toLocaleDateString()}</span>
                           </div>
                         ))}
                       </div>
@@ -389,7 +389,7 @@ function BrandIdentityCard({ accountId, account, isAdmin }: {
                 {sourceNames.label(String(o.provider))} · {o.matchBasis.replace("_", " ")} · {o.matchConfidence}
                 {o.rawName ? ` · ${o.rawName}` : ""}{o.normalizedDomain ? ` (${o.normalizedDomain})` : ""}
               </span>
-              <span className="text-muted-foreground/60 shrink-0">{new Date(o.observedAt).toLocaleDateString()}</span>
+              <span className="text-muted-foreground shrink-0">{new Date(o.observedAt).toLocaleDateString()}</span>
             </div>
           ))}
         </div>

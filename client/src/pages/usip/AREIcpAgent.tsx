@@ -9,6 +9,7 @@
  *   5. Override wizard — inline dialog to adjust any ICP dimension
  *   6. Version history timeline — previous ICP versions with expandable diff
  */
+import { chipStyle, chipText } from "@/lib/chipText";
 import { Shell, PageHeader, StatCard, EmptyState } from "@/components/usip/Shell";
 import { ResearchSubNav } from "@/components/usip/research/ResearchFields";
 import { IcpFallbackCard } from "@/components/usip/research/IcpFallbackCard";
@@ -67,7 +68,7 @@ function ConfidenceBadge({ score }: { score: number }) {
   return (
     <span
       className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
-      style={{ backgroundColor: color + "22", color }}
+      style={chipStyle(color)}
     >
       <div className="size-1.5 rounded-full" style={{ backgroundColor: color }} />
       {label} ({score}%)
@@ -87,7 +88,7 @@ function TagCloud({ items, color = "#60A5FA" }: { items: string[]; color?: strin
           className="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-medium"
           style={{
             backgroundColor: color + "18",
-            color,
+            color: chipText(color),
             border: `1px solid ${color}30`,
           }}
         >
@@ -399,7 +400,7 @@ function ConfidenceTrend({ history }: { history: Array<{ version: number; confid
         </svg>
       </div>
       <div className="text-right">
-        <div className="text-lg font-bold" style={{ color: delta >= 0 ? "#34D399" : "#F87171" }}>
+        <div className="text-lg font-bold" style={{ color: chipText(delta >= 0 ? "#34D399" : "#F87171") }}>
           {delta >= 0 ? "+" : ""}{delta}%
         </div>
         <div className="text-xs text-muted-foreground">vs prev version</div>
@@ -436,12 +437,12 @@ function VersionDiff({ a, b }: { a: any; b: any }) {
             <div className="grid grid-cols-2 divide-x">
               <div className="px-3 py-2 text-xs space-y-1">
                 {aItems.map((item, i) => (
-                  <div key={i} className={removed.includes(item) ? "line-through text-rose-400" : "text-muted-foreground"}>{item}</div>
+                  <div key={i} className={removed.includes(item) ? "line-through text-rose-700 dark:text-rose-400" : "text-muted-foreground"}>{item}</div>
                 ))}
               </div>
               <div className="px-3 py-2 text-xs space-y-1">
                 {unchanged.map((item, i) => <div key={i} className="text-muted-foreground">{item}</div>)}
-                {added.map((item, i) => <div key={i} className="text-emerald-500 font-medium">+ {item}</div>)}
+                {added.map((item, i) => <div key={i} className="text-emerald-700 dark:text-emerald-400 font-medium">+ {item}</div>)}
               </div>
             </div>
           </div>
@@ -450,7 +451,7 @@ function VersionDiff({ a, b }: { a: any; b: any }) {
       {(a.confidenceScore != null || b.confidenceScore != null) && (
         <div className="border-t grid grid-cols-2 divide-x">
           <div className="px-3 py-2 text-xs text-muted-foreground">Confidence: {a.confidenceScore ?? "—"}%</div>
-          <div className="px-3 py-2 text-xs font-medium" style={{ color: (b.confidenceScore ?? 0) >= (a.confidenceScore ?? 0) ? "#34D399" : "#F87171" }}>
+          <div className="px-3 py-2 text-xs font-medium" style={{ color: chipText((b.confidenceScore ?? 0) >= (a.confidenceScore ?? 0) ? "#34D399" : "#F87171") }}>
             Confidence: {b.confidenceScore ?? "—"}% {(b.confidenceScore ?? 0) > (a.confidenceScore ?? 0) ? "▲" : (b.confidenceScore ?? 0) < (a.confidenceScore ?? 0) ? "▼" : ""}
           </div>
         </div>
@@ -888,7 +889,7 @@ export default function AREIcpAgent() {
                 <div className="flex items-center gap-2">
                   <div
                     className="text-[10px] font-bold font-mono px-1.5 py-0.5 rounded"
-                    style={{ backgroundColor: color + "22", color }}
+                    style={chipStyle(color)}
                   >
                     {step}
                   </div>

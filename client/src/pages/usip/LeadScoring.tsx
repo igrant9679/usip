@@ -1,3 +1,4 @@
+import { accentFill } from "@/lib/accentFill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -180,7 +181,7 @@ export default function LeadScoring() {
         <div className="px-4 md:px-5 pt-3 text-[13px] text-muted-foreground">An admin changes the scoring rules. You can try weights here and see the preview; they are not saved.</div>
       )}
       {serverCfg && tierProblem && (
-        <div role="alert" className="px-4 md:px-5 pt-3 text-[13px] text-rose-600">{tierProblem}</div>
+        <div role="alert" className="px-4 md:px-5 pt-3 text-[13px] text-rose-600 dark:text-rose-400">{tierProblem}</div>
       )}
 
       {job && (jobActive || job.finishedAt) && (
@@ -246,7 +247,7 @@ export default function LeadScoring() {
             <div className="text-sm font-medium mb-2 flex items-center gap-2"><Target className="size-4" /> Tier bands (0-100)</div>
             <div className="flex h-8 rounded overflow-hidden border">
               {tierBands.map((b) => (
-                <div key={b.name} title={`${b.name}: ${b.min}-${b.max}`} style={{ background: b.color, width: `${b.widthPct}%` }} className="text-[10px] text-white flex items-center justify-center font-medium">
+                <div key={b.name} title={`${b.name}: ${b.min}-${b.max}`} style={{ ...accentFill(b.color), width: `${b.widthPct}%` }} className="text-[10px] flex items-center justify-center font-medium">
                   {b.name}
                 </div>
               ))}

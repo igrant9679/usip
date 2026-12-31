@@ -665,19 +665,19 @@ function PeopleMergeSection({ by = "email" }: { by?: "email" | "linkedin" }) {
               </div>
             )}
             {plan.data?.skipped.length ? (
-              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/60 p-3 space-y-1">
-                <div className="text-xs font-medium text-amber-800">
+              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/30 p-3 space-y-1">
+                <div className="text-xs font-medium text-amber-800 dark:text-amber-200">
                   {plan.data.skipped.length} cluster{plan.data.skipped.length === 1 ? "" : "s"} not offered for merge
                 </div>
                 {plan.data.skipped.map((s) => (
-                  <div key={s.key} className="text-xs text-amber-700">
+                  <div key={s.key} className="text-xs text-amber-700 dark:text-amber-300">
                     {s.key} — {s.reason}
                   </div>
                 ))}
               </div>
             ) : null}
             {plan.data?.proposalsCapped ? (
-              <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50/60 p-3 text-xs text-rose-800">
+              <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50/60 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
                 Too many campaign proposals carry a People-id list to rewrite them all, so merging is
                 refused: a merge that rewrote only some of them would leave the rest naming rows that
                 no longer exist.
@@ -747,16 +747,16 @@ function PeopleMergeSection({ by = "email" }: { by?: "email" | "linkedin" }) {
                 )}
               </div>
               {open.discardedEmails.length ? (
-                <div className="rounded-md border border-amber-200 bg-amber-50/60 p-3">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-amber-800 mb-1">
+                <div className="rounded-md border border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/30 p-3">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-200 mb-1">
                     Addresses this merge drops
                   </div>
-                  <ul className="text-xs text-amber-800 space-y-0.5">
+                  <ul className="text-xs text-amber-800 dark:text-amber-200 space-y-0.5">
                     {open.discardedEmails.map((e) => (
                       <li key={e}>{e}</li>
                     ))}
                   </ul>
-                  <p className="text-xs text-amber-700 mt-1">
+                  <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
                     The survivor keeps its own address, so these stop existing in Velocity when their rows
                     are deleted. They are written to the audit log for this merge and kept nowhere else —
                     there is no second-address field on a person, and this merge does not invent one. Copy

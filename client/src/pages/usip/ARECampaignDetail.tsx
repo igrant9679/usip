@@ -17,6 +17,7 @@
  *   - A/B variant cards with reply-rate comparison bars
  *   - Signal feed with sentiment colour coding and action badges
  */
+import { chipStyle, chipText } from "@/lib/chipText";
 import { Shell, PageHeader, StatCard, EmptyState } from "@/components/usip/Shell";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
 import { ProspectAvatar } from "@/components/usip/ProspectAvatar";
@@ -261,9 +262,6 @@ const ENRICH_COLOR: Record<string, string> = {
   failed: "#F87171",
 };
 
-/** Readable text on a chip tinted with its own colour (4.5:1 in either theme). */
-const chipText = (c: string) => `color-mix(in srgb, ${c} 40%, var(--foreground))`;
-
 const SEQ_COLOR: Record<string, string> = {
   pending: "#94A3B8",
   approved: "#34D399",
@@ -411,7 +409,7 @@ function IcpRing({ score }: { score: number }) {
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-[10px] font-bold tabular-nums" style={{ color }}>{score}</span>
+        <span className="text-[10px] font-bold tabular-nums" style={{ color: chipText(color) }}>{score}</span>
       </div>
     </div>
   );
@@ -1320,7 +1318,7 @@ function SequencesTab({ campaignId, campaign, focus, onOpenSettings }: { campaig
                 onClick={() => setFilter(f)}
                 className="h-7 px-2 text-[11px]"
               >
-                {label} <span className="ml-1 opacity-70">{n}</span>
+                {label} <span className="ml-1 font-normal">{n}</span>
               </Button>
             );
           })}
@@ -1600,7 +1598,7 @@ function SequenceDrawer({ row, campaignGapDays, onClose, refetch }: { row: any; 
                     ? <div className="prose prose-xs dark:prose-invert max-w-none text-foreground/90"
                         dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(body) }} />
                     : <div className="whitespace-pre-wrap text-foreground/90">{body}</div>
-                  : <div className="italic text-muted-foreground/70">No body yet — click Edit.</div>}
+                  : <div className="italic text-muted-foreground">No body yet — click Edit.</div>}
               </div>
             );
           })
@@ -1976,7 +1974,7 @@ function LogRow({ log }: { log: any }) {
         onClick={() => expandable && setOpen((o) => !o)}
         className={`w-full px-3 py-2 flex flex-wrap sm:flex-nowrap items-start gap-x-3 gap-y-1 text-left ${expandable ? "hover:bg-muted/60 cursor-pointer" : "cursor-default"}`}
       >
-        <span className="text-[10px] text-muted-foreground/70 w-4 shrink-0 pt-0.5">
+        <span className="text-[10px] text-muted-foreground w-4 shrink-0 pt-0.5">
           {expandable ? (open ? "▼" : "▶") : ""}
         </span>
         <span className="text-[10px] text-muted-foreground tabular-nums w-32 shrink-0">
@@ -2098,7 +2096,7 @@ function SignalTypeChip({ label, count, active, onClick }: {
       }`}
     >
       {label}
-      <span className={`tabular-nums ${active ? "text-primary" : "text-muted-foreground/70"}`}>{count.toLocaleString()}</span>
+      <span className={`tabular-nums ${active ? "text-primary" : "text-muted-foreground"}`}>{count.toLocaleString()}</span>
     </button>
   );
 }
@@ -2207,7 +2205,7 @@ function SignalRow({ s, onOpen, selected, onToggleSelect }: { s: SignalFeedRow; 
             <Badge
               variant="outline"
               className="text-[10px] px-1.5 py-0 h-4 border-0"
-              style={{ backgroundColor: `${color}22`, color }}
+              style={chipStyle(color)}
             >
               {sentiment || meta.label}
             </Badge>
@@ -2265,12 +2263,12 @@ function SignalRow({ s, onOpen, selected, onToggleSelect }: { s: SignalFeedRow; 
           <div className="text-[11px] text-muted-foreground" title={exactWhen(s.processedAt)}>
             {relativeWhen(s.processedAt)}
           </div>
-          <div className="text-[10px] text-muted-foreground/70 tabular-nums">
+          <div className="text-[10px] text-muted-foreground tabular-nums">
             {new Date(s.processedAt).toLocaleString(undefined, {
               month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
             })}
           </div>
-          {via ? <div className="mt-0.5 text-[10px] text-muted-foreground/70 max-w-[150px]">{via}</div> : null}
+          {via ? <div className="mt-0.5 text-[10px] text-muted-foreground max-w-[150px]">{via}</div> : null}
         </div>
       </div>
       </div>
@@ -2911,12 +2909,12 @@ function ARECampaignDetailPage() {
           {areAutonomyLabel(campaign.autonomyMode)}
         </Badge>
         <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-0"
-          style={{ backgroundColor: statusColor + "22", color: statusColor }}>
+          style={chipStyle(statusColor)}>
           {areStatusLabel(campaign.status)}
         </Badge>
         {/* Every prospect finished, nothing waiting: listed under Completed (@shared/areCampaignLabels). */}
         {campaign.status !== "completed" && areCampaignIsCompleted(campaign) && (
-          <Badge variant="outline" data-campaign-completed className="text-[10px] px-2 py-0.5 border-0" style={{ backgroundColor: "#60A5FA22", color: "#60A5FA" }} title={ARE_COMPLETED_HINT}>
+          <Badge variant="outline" data-campaign-completed className="text-[10px] px-2 py-0.5 border-0" style={chipStyle("#60A5FA")} title={ARE_COMPLETED_HINT}>
             Completed
           </Badge>
         )}
@@ -3147,13 +3145,13 @@ function ARECampaignDetailPage() {
                 {PROSPECT_VIEW_KEYS.map((v) => (
                   <Button key={v} {...tabProps(!holdFilter && prospectView === v)} size="sm" variant={!holdFilter && prospectView === v ? "default" : "outline"} className="h-7 px-2 text-[11px]"
                     onClick={() => { setHoldFilter(false); setProspectView(v); }}>
-                    {PROSPECT_VIEW_LABEL[v]} <span className="ml-1 opacity-70 tabular-nums">{(queueCounts?.byView?.[v] ?? 0).toLocaleString()}</span>
+                    {PROSPECT_VIEW_LABEL[v]} <span className="ml-1 font-normal tabular-nums">{(queueCounts?.byView?.[v] ?? 0).toLocaleString()}</span>
                   </Button>
                 ))}
                 {(holdFilter || (queueCounts?.addressOnHold ?? 0) > 0) && (
                   <Button {...tabProps(holdFilter)} size="sm" variant={holdFilter ? "default" : "outline"} className="h-7 px-2 text-[11px]"
                     title="Approved or in a sequence, and their address is not marked valid, so their email waits" onClick={() => setHoldFilter(true)}>
-                    Address on hold <span className="ml-1 opacity-70 tabular-nums">{(queueCounts?.addressOnHold ?? 0).toLocaleString()}</span>
+                    Address on hold <span className="ml-1 font-normal tabular-nums">{(queueCounts?.addressOnHold ?? 0).toLocaleString()}</span>
                   </Button>
                 )}
               </div>
@@ -3540,11 +3538,11 @@ function ARECampaignDetailPage() {
                         </select>
                         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by outcome">
                           <button type="button" className={chip(perf.outcome === "all")} onClick={() => setPerf((p) => ({ ...p, outcome: "all" }))}>
-                            All <span className="opacity-70 tabular-nums">{list.length}</span>
+                            All <span className="font-normal tabular-nums">{list.length}</span>
                           </button>
                           {OUTCOME_ORDER.filter((o) => counts[o] > 0).map((o) => (
                             <button key={o} type="button" className={chip(perf.outcome === o)} onClick={() => setPerf((p) => ({ ...p, outcome: p.outcome === o ? "all" : o }))}>
-                              {OUTCOME_LABEL[o]} <span className="opacity-70 tabular-nums">{counts[o]}</span>
+                              {OUTCOME_LABEL[o]} <span className="font-normal tabular-nums">{counts[o]}</span>
                             </button>
                           ))}
                         </div>
@@ -3897,7 +3895,7 @@ function ARECampaignDetailPage() {
                       <span className="text-xs font-medium">Threshold</span>
                       <div className="flex items-center gap-2">
                         {autoThreshold !== null ? (
-                          <span className="text-sm font-bold tabular-nums" style={{ color: autoThreshold >= 70 ? "#34D399" : autoThreshold >= 40 ? "#F59E0B" : "#F87171" }}>
+                          <span className="text-sm font-bold tabular-nums" style={{ color: chipText(autoThreshold >= 70 ? "#34D399" : autoThreshold >= 40 ? "#F59E0B" : "#F87171") }}>
                             {autoThreshold}
                           </span>
                         ) : (
@@ -3953,7 +3951,7 @@ function ARECampaignDetailPage() {
                   </p>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium">Minimum ICP score to enrich</span>
-                    <span className="text-sm font-bold tabular-nums" style={{ color: minConfidence >= 70 ? "#34D399" : minConfidence >= 40 ? "#F59E0B" : "#F87171" }}>
+                    <span className="text-sm font-bold tabular-nums" style={{ color: chipText(minConfidence >= 70 ? "#34D399" : minConfidence >= 40 ? "#F59E0B" : "#F87171") }}>
                       {minConfidence}
                     </span>
                   </div>
@@ -4128,7 +4126,7 @@ function ARECampaignDetailPage() {
                     <div className="flex items-center gap-2 mb-3">
                       <BarChart2 className="size-3.5 text-muted-foreground" />
                       <span className="text-xs font-medium text-muted-foreground">Top Rejection Reasons</span>
-                      <span className="text-[10px] text-muted-foreground/60 ml-auto">Click a bar to filter</span>
+                      <span className="text-[10px] text-muted-foreground ml-auto">Click a bar to filter</span>
                       {reasonFilter && (
                         <button
                           type="button"

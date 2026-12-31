@@ -127,7 +127,7 @@ export function ProspectScoringPanel({ objectType, objectId }: { objectType: Obj
               <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Detracting</div>
               {b.negative.map((m, i) => (
                 <div key={i} className="flex items-start justify-between gap-2 text-[11px]">
-                  <span className="text-red-600 font-medium tabular-nums">{m.points}</span>
+                  <span className="text-red-600 dark:text-red-400 font-medium tabular-nums">{m.points}</span>
                   <span className="flex-1 text-right text-muted-foreground">{m.explanation.replace(/^-?\d+\s*/, "")}</span>
                 </div>
               ))}
@@ -138,7 +138,7 @@ export function ProspectScoringPanel({ objectType, objectId }: { objectType: Obj
             <details>
               <summary className="cursor-pointer text-[10px] uppercase tracking-wide text-muted-foreground">Not matched ({b.missed.length})</summary>
               <div className="mt-1 space-y-0.5">
-                {b.missed.map((m, i) => <div key={i} className="text-[11px] text-muted-foreground/70">{m.explanation}</div>)}
+                {b.missed.map((m, i) => <div key={i} className="text-[11px] text-muted-foreground">{m.explanation}</div>)}
               </div>
             </details>
           )}
@@ -151,13 +151,13 @@ export function ProspectScoringPanel({ objectType, objectId }: { objectType: Obj
                   const prev = h.previousScore == null ? null : Number(h.previousScore);
                   const next = Number(h.newScore);
                   const Icon = prev == null || next === prev ? Minus : next > prev ? TrendingUp : TrendingDown;
-                  const color = prev == null || next === prev ? "text-muted-foreground" : next > prev ? "text-emerald-600" : "text-red-600";
+                  const color = prev == null || next === prev ? "text-muted-foreground" : next > prev ? "text-emerald-600" : "text-red-600 dark:text-red-400";
                   return (
                     <div key={h.id} className="flex items-center gap-2 text-[11px]">
                       <Icon className={`size-3 ${color}`} />
                       <span className="tabular-nums">{prev == null ? "—" : Math.round(prev)} → {Math.round(next)}</span>
                       <span className="text-muted-foreground">{h.newRating}</span>
-                      <span className="ml-auto text-muted-foreground/60">{new Date(h.changedAt).toLocaleDateString()}</span>
+                      <span className="ml-auto text-muted-foreground">{new Date(h.changedAt).toLocaleDateString()}</span>
                     </div>
                   );
                 })}

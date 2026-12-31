@@ -756,7 +756,7 @@ export default function Team() {
                                       <Button
                                         size="sm"
                                         variant="ghost"
-                                        className="text-rose-600"
+                                        className="text-rose-600 dark:text-rose-400"
                                         title="Permanently delete — as if never invited"
                                         onClick={() => { setDeleteTarget(m); setDeleteReassignTo(defaultReassignFor(m)); }}
                                       >
@@ -860,7 +860,7 @@ export default function Team() {
                                       <Button
                                         size="sm"
                                         variant="ghost"
-                                        className="text-rose-600"
+                                        className="text-rose-600 dark:text-rose-400"
                                         onClick={() => { setDeactivateTarget(m); setReassignTo(defaultReassignFor(m)); }}
                                       >
                                         <UserMinus className="size-3.5" /> Deactivate
@@ -870,7 +870,7 @@ export default function Team() {
                                       <Button
                                         size="sm"
                                         variant="ghost"
-                                        className="text-rose-600"
+                                        className="text-rose-600 dark:text-rose-400"
                                         title={inviteOpen
                                           ? "Permanently delete this invitation — as if never sent"
                                           : "Permanently delete this member — as if never invited"}
@@ -989,7 +989,7 @@ export default function Team() {
                             {outcomeIcon(row.outcome)}
                             <span className={`text-xs font-medium ${
                               row.outcome === "success" ? "text-emerald-600" :
-                              row.outcome === "failed" ? "text-rose-600" : "text-amber-600"
+                              row.outcome === "failed" ? "text-rose-600 dark:text-rose-400" : "text-amber-600"
                             }`}>
                               {row.outcome}
                             </span>
@@ -1051,7 +1051,7 @@ export default function Team() {
                     const remaining = lnk.expiresAt ? new Date(lnk.expiresAt).getTime() - nowTick : null;
                     const tone =
                       remaining === null ? "text-muted-foreground"
-                      : remaining < 3_600_000 ? "text-rose-600"
+                      : remaining < 3_600_000 ? "text-rose-600 dark:text-rose-400"
                       : remaining < 86_400_000 ? "text-amber-600"
                       : "text-emerald-600";
                     return (
@@ -1081,7 +1081,7 @@ export default function Team() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="text-rose-600"
+                              className="text-rose-600 dark:text-rose-400"
                               title="Revoke this link"
                               disabled={revokeLink.isPending}
                               onClick={() => confirmAction({ title: "Revoke this invite link?", consequence: { kind: "access", who: "Anyone holding this link" }, confirmLabel: "Revoke" }, () => revokeLink.mutate({ id: lnk.id }))}

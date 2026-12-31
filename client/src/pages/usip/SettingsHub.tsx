@@ -1389,7 +1389,7 @@ function ChangePasswordDialog({ open, onClose, hasPassword }: { open: boolean; o
           <div className="space-y-1.5">
             <Label>Confirm new password</Label>
             <Input aria-label="Confirm new password" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
-            {confirm && next !== confirm && <p className="text-xs text-rose-600">Passwords don't match.</p>}
+            {confirm && next !== confirm && <p className="text-xs text-rose-600 dark:text-rose-400">Passwords don't match.</p>}
           </div>
         </div>
         <div className="flex justify-end gap-2 pt-1">

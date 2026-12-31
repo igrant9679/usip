@@ -655,7 +655,7 @@ export default function CalendarPage() {
                     <CalendarDays className="size-3 shrink-0" />
                     <div className="flex-1 min-w-0">
                       <div className="truncate">{acc.label ?? acc.email ?? acc.provider}</div>
-                      <div className="text-[10px] opacity-60">{acc.provider.replace("_caldav", "")}</div>
+                      <div className="text-[10px]">{acc.provider.replace("_caldav", "")}</div>
                     </div>
                     {!repUserId && (
                       <button
@@ -697,7 +697,7 @@ export default function CalendarPage() {
                           />
                           <span className="truncate flex-1">{cal.name}</span>
                           {cal.primary && (
-                            <span className="text-[10px] uppercase tracking-wide opacity-70">primary</span>
+                            <span className="text-[10px] uppercase tracking-wide">primary</span>
                           )}
                         </button>
                       ))}

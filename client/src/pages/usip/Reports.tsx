@@ -290,7 +290,7 @@ export default function Reports() {
                           type="button"
                           aria-label={`Schedule ${r.name}`}
                           title={status ? status.text : r.scheduleFreq && r.scheduleFreq !== "none" ? `Emailed ${r.scheduleFreq}` : "Schedule email"}
-                          className={cn("shrink-0 rounded p-0.5", status?.failed ? "text-rose-600" : r.scheduleFreq && r.scheduleFreq !== "none" ? "text-sky-600" : "text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}
+                          className={cn("shrink-0 rounded p-0.5", status?.failed ? "text-rose-600 dark:text-rose-400" : r.scheduleFreq && r.scheduleFreq !== "none" ? "text-sky-600" : "text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}
                           onClick={() => setSchedFor(r)}
                         >
                           <Clock className="size-3" />

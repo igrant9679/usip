@@ -137,7 +137,7 @@ export function CustomFieldsPanel({
                 <div key={f.id} className="space-y-1">
                   <Label className="text-xs text-muted-foreground">
                     {f.label}
-                    {f.required && <span className="text-rose-600"> *</span>}
+                    {f.required && <span className="text-rose-600 dark:text-rose-400"> *</span>}
                   </Label>
 
                   {f.fieldType === "boolean" ? (

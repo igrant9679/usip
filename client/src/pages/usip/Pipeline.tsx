@@ -233,7 +233,7 @@ function DealCard({
       )}
 
       {!intel && (
-        <p className="text-[10px] text-muted-foreground/60 mt-2 italic">No AI analysis yet</p>
+        <p className="text-[10px] text-muted-foreground mt-2 italic">No AI analysis yet</p>
       )}
 
       {showStageSuggestion && (
@@ -490,9 +490,9 @@ function WeightedPipeline({ scope, scopeLabel }: { scope: ForecastScope; scopeLa
       )}
 
       {/* AI Forecast Commentary */}
-      <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-4">
+      <div className="rounded-lg border border-violet-200 bg-violet-50/60 dark:border-violet-900 dark:bg-violet-950/30 p-4">
         <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2 text-sm font-medium text-violet-800">
+          <div className="flex items-center gap-2 text-sm font-medium text-violet-800 dark:text-violet-200">
             <Sparkles className="size-4" />
             AI Forecast Commentary
           </div>

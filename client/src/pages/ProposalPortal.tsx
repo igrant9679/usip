@@ -362,7 +362,7 @@ export default function ProposalPortal() {
                   </Button>
                 );
               })()}
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-500">
                 Accepting notifies the team and creates a follow-up action.
               </p>
             </div>
@@ -442,7 +442,7 @@ export default function ProposalPortal() {
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-sm text-gray-800">{m.name}</span>
                           {m.milestoneDate && (
-                            <span className="text-xs text-gray-400 flex items-center gap-1">
+                            <span className="text-xs text-gray-500 flex items-center gap-1">
                               <Calendar className="size-3" />
                               {new Date(m.milestoneDate).toLocaleDateString()}
                             </span>
@@ -552,7 +552,7 @@ export default function ProposalPortal() {
                           {ev.body && (
                             <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">{ev.body}</p>
                           )}
-                          <time className="text-[10px] text-gray-400 mt-0.5 block">
+                          <time className="text-[10px] text-gray-500 mt-0.5 block">
                             {new Date(ev.occurredAt).toLocaleString()}
                           </time>
                         </li>
@@ -589,7 +589,7 @@ export default function ProposalPortal() {
                 className="mt-1 min-h-[100px]"
                 maxLength={2000}
               />
-              <p className="text-xs text-gray-400 mt-1">{extensionReason.length}/2000</p>
+              <p className="text-xs text-gray-500 mt-1">{extensionReason.length}/2000</p>
             </div>
           </div>
           <DialogFooter>
@@ -689,7 +689,7 @@ export default function ProposalPortal() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <footer className="text-center py-6 text-xs text-gray-400 border-t border-gray-200 mt-8">
+      <footer className="text-center py-6 text-xs text-gray-500 border-t border-gray-200 mt-8">
         Powered by Velocity
       </footer>
     </div>

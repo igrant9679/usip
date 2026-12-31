@@ -234,7 +234,7 @@ export default function EmailAnalytics() {
                   {bounceStats?.hardBounces ?? "—"}
                 </div>
                 <div className="text-xs text-muted-foreground">Hard Bounces</div>
-                <div className="text-xs text-muted-foreground/60 mt-0.5">
+                <div className="text-xs text-muted-foreground mt-0.5">
                   Invalid address
                 </div>
               </div>
@@ -250,7 +250,7 @@ export default function EmailAnalytics() {
                   {bounceStats?.softBounces ?? "—"}
                 </div>
                 <div className="text-xs text-muted-foreground">Soft Bounces</div>
-                <div className="text-xs text-muted-foreground/60 mt-0.5">
+                <div className="text-xs text-muted-foreground mt-0.5">
                   Temporary failure
                 </div>
               </div>
@@ -266,7 +266,7 @@ export default function EmailAnalytics() {
                   {bounceStats?.spamComplaints ?? "—"}
                 </div>
                 <div className="text-xs text-muted-foreground">Spam Complaints</div>
-                <div className="text-xs text-muted-foreground/60 mt-0.5">
+                <div className="text-xs text-muted-foreground mt-0.5">
                   Marked as spam
                 </div>
               </div>
@@ -299,7 +299,7 @@ export default function EmailAnalytics() {
 
           {/* Healthy state */}
           {bounceStats && bounceStats.totalBounced === 0 && bounceStats.totalSent > 0 && (
-            <div className="mt-3 text-xs text-green-600 dark:text-green-400 border-t pt-3">
+            <div className="mt-3 text-xs text-green-700 dark:text-green-400 border-t pt-3">
               No bounces recorded. Your sender reputation looks healthy.
             </div>
           )}
@@ -531,7 +531,7 @@ export default function EmailAnalytics() {
                       {(d.clickCount ?? 0) > 0 ? (
                         <Badge
                           variant="secondary"
-                          className="bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20"
+                          className="bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20"
                         >
                           <MousePointer className="size-3 mr-1" />
                           {d.clickCount}

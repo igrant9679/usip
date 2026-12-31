@@ -267,7 +267,7 @@ export function AreMessageDialog({
                             <Bot className="size-3" /> Velocity {action.charAt(0).toLowerCase() + action.slice(1)}
                           </div>
                         ) : null}
-                        {via ? <div className="mt-0.5 text-[10px] text-muted-foreground/70">{via}</div> : null}
+                        {via ? <div className="mt-0.5 text-[10px] text-muted-foreground">{via}</div> : null}
                       </div>
                     );
                   })}

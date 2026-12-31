@@ -516,7 +516,7 @@ export default function TasksV2() {
         {/* On a phone these take a line of their own, under the title: beside it they left it 40 px. */}
         <div className="order-last flex w-full shrink-0 items-center gap-3 pl-[4.5rem] sm:order-none sm:w-auto sm:pl-0">
           {t.priority && <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium capitalize", PRIORITY_TONE[t.priority] ?? PRIORITY_TONE.normal)}>{t.priority}</span>}
-          <div className={cn("shrink-0 whitespace-nowrap text-[11px] tabular-nums sm:w-28 sm:text-right", isOverdue ? "text-rose-600 font-medium" : "text-muted-foreground")}>
+          <div className={cn("shrink-0 whitespace-nowrap text-[11px] tabular-nums sm:w-28 sm:text-right", isOverdue ? "text-rose-600 dark:text-rose-400 font-medium" : "text-muted-foreground")}>
             {isOverdue && <AlertTriangle className="size-3 inline mr-0.5" />}{fmtDue(t.dueAt)}
           </div>
         </div>

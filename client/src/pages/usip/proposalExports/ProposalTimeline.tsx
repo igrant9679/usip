@@ -77,7 +77,7 @@ export function ProposalTimeline({
   return (
     <div className="space-y-4">
       {dateRange !== null && (
-        <div className="rounded-md border bg-blue-50/40 px-4 py-2 text-xs text-blue-900 flex items-center gap-2">
+        <div className="rounded-md border bg-blue-50/40 px-4 py-2 text-xs text-blue-900 dark:bg-blue-950/30 dark:text-blue-200 flex items-center gap-2">
           <Calendar className="size-3.5" />
           <span>
             Project span: <strong>{dateRange} days</strong>

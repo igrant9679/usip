@@ -520,10 +520,10 @@ export default function ConnectedAccounts() {
           </div>
           <div className="flex flex-col gap-2 pl-7">
             {accounts.filter((a) => EXPIRED_STATUSES.has(a.status)).map((acc) => (
-              <div key={acc.unipileAccountId} className="flex items-center justify-between gap-3 rounded-md border border-amber-300/50 bg-amber-50/60 px-3 py-2">
+              <div key={acc.unipileAccountId} className="flex items-center justify-between gap-3 rounded-md border border-amber-300/50 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/30 px-3 py-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-medium text-amber-900 uppercase tracking-wide">{acc.provider}</span>
-                  <span className="text-amber-800 truncate">{acc.displayName || acc.unipileAccountId}</span>
+                  <span className="text-xs font-medium text-amber-900 dark:text-amber-200 uppercase tracking-wide">{acc.provider}</span>
+                  <span className="text-amber-800 dark:text-amber-200 truncate">{acc.displayName || acc.unipileAccountId}</span>
                   <Badge variant="outline" className="text-xs border-amber-400 text-amber-700 bg-amber-100 shrink-0">
                     {acc.status === "CREDENTIALS" ? "Token expired" : acc.status === "ERROR" ? "Error" : "Stopped"}
                   </Badge>

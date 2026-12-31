@@ -20,6 +20,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "coloured-words-readable", at: "2026-12-31T08:20:00Z",
+    title: "Coloured labels you can read",
+    body: "Scores, statuses and confidence labels were pale green, amber or red words on a light page, hardest to read on Proposals, the Engine page and the audience profile. The words are now a deeper shade of the same colour. In the dark theme, a few notices that turned grey with dark words on them have a dark background.",
+  },
+  {
     id: "button-labels-readable", at: "2026-12-31T08:19:00Z",
     title: "Button labels are easier to read",
     body: "On pages with a blue, violet, slate or teal accent, the main button had dark words on a dark colour. Each label is now light or dark to suit its button, in every colour theme, and on your chat page and landing pages too. The colours themselves haven't changed.",

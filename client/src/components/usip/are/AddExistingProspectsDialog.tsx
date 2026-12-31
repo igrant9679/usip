@@ -354,7 +354,7 @@ export function AddExistingProspectsDialog({
               <>
                 <span className="font-medium text-foreground">{selected.size}</span> selected
                 {selected.size > 0 && <> · <button type="button" className="underline hover:text-foreground" onClick={() => setSelected(new Map())}>clear</button></>}
-                <span className="ml-2 text-muted-foreground/70">up to {MAX_SELECTION} per run</span>
+                <span className="ml-2 text-muted-foreground">up to {MAX_SELECTION} per run</span>
               </>
             )}
             {step === 2 && !preview.isLoading && !preview.error && (
