@@ -122,6 +122,27 @@ describe("text keeps its width on a phone", () => {
     expect(row).toMatch(/md:hidden" data-approval-campaign="">\{r\.campaignName\}/);
   });
 
+  it("a campaign's Sequences rows and its funnel list keep the name's width", () => {
+    const page = read("client/src/pages/usip/ARECampaignDetail.tsx");
+    const row = page.slice(page.indexOf("data-sequence-row={r.prospectId}"), page.indexOf("title=\"Cancel sequence\""));
+    expect(row).toContain("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:flex-nowrap");
+    expect(row).toContain('<div className="min-w-60 flex-1 sm:min-w-0">');
+    expect(row).toContain('<div className="ml-auto flex items-center gap-0.5 shrink-0"');
+    const funnel = page.slice(page.indexOf("(funnelRows.data ?? []).map"), page.indexOf("Re-evaluate All confirmation"));
+    expect(funnel).toContain("flex flex-wrap items-center gap-x-2 gap-y-1");
+    expect(funnel).toContain('<div className="min-w-60 flex-1 sm:min-w-0">');
+  });
+
+  it("a sequence's step keeps its words' width, with its buttons under them", () => {
+    const page = read("client/src/pages/usip/SequenceEditor.tsx");
+    const row = page.slice(page.indexOf("<div data-step-row={i}"), page.indexOf('aria-label="Move step up"'));
+    expect(row).toContain("flex flex-wrap items-center gap-x-3 gap-y-1");
+    expect(row).toContain('<div className="min-w-48 flex-1 sm:min-w-0">');
+    // Two lines at most: a LinkedIn step shows its whole message here.
+    expect(row).toContain("break-words max-sm:line-clamp-2 sm:truncate");
+    expect(row).toContain('<div className="ml-auto flex items-center gap-0.5 shrink-0"');
+  });
+
   it("an audit entry puts who and when on a line of their own", () => {
     const page = read("client/src/pages/usip/Audit.tsx");
     expect(page).toContain("flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap");
