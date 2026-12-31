@@ -17,6 +17,7 @@ import { fiscalQuotaPeriodLabel, quotaPeriodLabel } from "@shared/quotaPeriod";
 import { useRevenueSettings } from "@/components/usip/WorkspaceCurrencySync";
 import { formatAmount } from "@shared/money";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
+import { targetName } from "@/lib/targetName";
 
 // The shared money format (R98).
 function fmt$(n: number) {
@@ -62,7 +63,7 @@ export default function Quota() {
   const [editTarget, setEditTarget] = useState<any>(null);
   const [form, setForm] = useState({ userId: "", periodType: "monthly", revenueTarget: "", dealsTarget: "", activitiesTarget: "" });
 
-  const { data: members = [] } = trpc.team.list.useQuery(undefined);
+  const { data: members = [], isLoading: membersLoading } = trpc.team.list.useQuery(undefined);
   const { data: targets = [] } = trpc.quota.list.useQuery({ period });
   const utils = trpc.useUtils();
 
@@ -78,6 +79,8 @@ export default function Quota() {
   });
 
   const activeMembers = members.filter((m: any) => !m.deactivatedAt);
+  // Editing the target of somebody deactivated: the box named nobody.
+  const choices = editTarget ? members.filter((m: any) => m.userId === editTarget.userId) : activeMembers;
 
   function openAdd() {
     setEditTarget(null);
@@ -158,8 +161,7 @@ export default function Quota() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 @5xl/page:grid-cols-3 gap-4">
           {targets.map((t: any) => {
-            const member = activeMembers.find((m: any) => m.userId === t.userId);
-            const name = member ? (member.name ?? member.email ?? `User #${t.userId}`) : `User #${t.userId}`;
+            const name = targetName(members, t.userId, membersLoading);
             return (
               <QuotaCard
                 key={t.id}
@@ -188,9 +190,9 @@ export default function Quota() {
                     <SelectValue placeholder="Select member…" />
                   </SelectTrigger>
                   <SelectContent>
-                    {activeMembers.map((m: any) => (
+                    {choices.map((m: any) => (
                       <SelectItem key={m.userId} value={String(m.userId)}>
-                        {m.name ?? m.email ?? `User #${m.userId}`}
+                        {targetName(members, m.userId)}
                       </SelectItem>
                     ))}
                   </SelectContent>

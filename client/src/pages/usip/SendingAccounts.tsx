@@ -439,7 +439,7 @@ function AccountFormDialog({
                 value={form.replyTo}
                 onChange={(e) => set("replyTo", e.target.value)}
               />
-              {isSendGrid && <SendgridAnswers replyTo={form.replyTo} inbound={inbound.data} />}
+              {isSendGrid && <SendgridAnswers replyTo={form.replyTo} inbound={inbound.data} readsInbox={!!form.imapHost.trim()} />}
             </div>
 
             {!sharedBy && <>
@@ -484,7 +484,7 @@ function AccountFormDialog({
                     onChange={(e) => set("sendgridApiKey", e.target.value)}
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    Needs <b>Mail Send</b> permission, and the From address below must be a
+                    Needs <b>Mail Send</b> permission, and the From address above must be a
                     verified sender in SendGrid. Test connection checks both.
                   </p>
                 </div>

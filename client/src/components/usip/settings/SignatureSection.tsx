@@ -58,8 +58,10 @@ export function SignatureSection({ isAdmin }: { isAdmin: boolean }) {
   });
   const workspaceSignature = ((settings.data as { emailSignature?: string | null } | undefined)?.emailSignature ?? "").trim();
 
+  const mineChanged = own.dirty;
+  const wsChanged = isAdmin && shared.dirty;
   useUnsavedChangesGuard(
-    (!!mine.data && sig.trim() !== (mine.data.emailSignature ?? "").trim()) || (isAdmin && !!settings.data && wsSig.trim() !== workspaceSignature),
+    mineChanged || wsChanged,
     "Your signature changes aren't saved yet. Leave without saving them?",
   );
 
@@ -80,7 +82,7 @@ export function SignatureSection({ isAdmin }: { isAdmin: boolean }) {
           title="Your signature"
           description="Overrides the workspace default for emails you send. Leave it blank to use the workspace default."
           right={
-            <Button size="sm" onClick={() => saveMine.mutate({ emailSignature: sig }, { onSuccess: () => own.saved({ text: sig }) })} disabled={saveMine.isPending}>
+            <Button size="sm" onClick={() => saveMine.mutate({ emailSignature: sig }, { onSuccess: () => own.saved({ text: sig }) })} disabled={saveMine.isPending || !mineChanged}>
               {saveMine.isPending ? <Loader2 className="size-3 mr-1 animate-spin" /> : null} Save
             </Button>
           }
@@ -103,7 +105,7 @@ export function SignatureSection({ isAdmin }: { isAdmin: boolean }) {
           title="Workspace default"
           description={isAdmin ? "Used by anyone in this workspace who has not set their own." : "Used when you have not set your own. Only workspace admins can change it."}
           right={isAdmin ? (
-            <Button size="sm" onClick={() => saveWs.mutate({ emailSignature: wsSig.trim() || null }, { onSuccess: () => shared.saved({ text: wsSig }) })} disabled={saveWs.isPending}>
+            <Button size="sm" onClick={() => saveWs.mutate({ emailSignature: wsSig.trim() || null }, { onSuccess: () => shared.saved({ text: wsSig }) })} disabled={saveWs.isPending || !wsChanged}>
               {saveWs.isPending ? <Loader2 className="size-3 mr-1 animate-spin" /> : null} Save
             </Button>
           ) : null}

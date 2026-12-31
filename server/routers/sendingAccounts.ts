@@ -881,25 +881,6 @@ export const sendingAccountsRouter = router({
     }),
 
   /**
-   * Refresh a mailbox's send-as aliases. TODO(provider-api): real alias
-   * discovery needs the Gmail sendAs / Graph API — until an OAuth backend
-   * exists this re-reads what's stored and reports that no provider sync ran.
-   */
-  refreshAliases: workspaceProcedure
-    .input(z.object({ id: z.number().int() }))
-    .mutation(async ({ ctx, input }) => {
-      const db = await getDb();
-      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const [account] = await db
-        .select({ aliases: sendingAccounts.aliases })
-        .from(sendingAccounts)
-        .where(and(eq(sendingAccounts.id, input.id), eq(sendingAccounts.workspaceId, ctx.workspace.id)));
-      if (!account) throw new TRPCError({ code: "NOT_FOUND" });
-      const aliases = Array.isArray(account.aliases) ? (account.aliases as string[]) : [];
-      return { aliases, providerSynced: false };
-    }),
-
-  /**
    * Test settings typed into the mailbox form before saving them.
    *
    * 🔴 ADMIN-ONLY, AND A STORED PASSWORD ONLY GOES TO ITS STORED HOST (audit

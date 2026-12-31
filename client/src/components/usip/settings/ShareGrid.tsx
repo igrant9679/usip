@@ -76,7 +76,7 @@ export function ShareGrid({ id, heading, all, workspaces, rows, busy, onTick }: 
             {shown.map((r) => (
               <tr key={r.id} className="border-b last:border-0">
                 <th scope="row" className={`${FIRST} font-medium`}>
-                  <div className="min-w-36 [overflow-wrap:anywhere] sm:min-w-44">
+                  <div className="min-w-36 [overflow-wrap:anywhere]">
                     {r.title}
                     {r.note && <div className="text-xs font-normal text-muted-foreground">{r.note}</div>}
                   </div>
