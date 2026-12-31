@@ -271,7 +271,7 @@ function HistoryDialog({ entityType, entityId, currentRevision, dirty, onRestore
   const rows = list.data ?? [];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-3xl max-h-[85vh] overflow-hidden flex flex-col">
+      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-3xl max-h-[85dvh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Version history</DialogTitle>
           <DialogDescription>
@@ -466,7 +466,7 @@ function MergeDialog({ merge, current, mine, onClose }: { merge: DraftMerge; cur
   const part = (v: unknown, k: string) => readableText((v as Record<string, unknown> | undefined)?.[k]) || "(empty)";
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-3xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-3xl max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Merge with the newer version</DialogTitle>
           <DialogDescription>Parts only one of you changed are merged as they are. Choose for each part you both changed. Nothing is saved until you press Save.</DialogDescription>

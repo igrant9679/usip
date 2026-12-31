@@ -1967,7 +1967,7 @@ function Builder({ templateId }: { templateId: number }) {
 
       {/* Preview dialog */}
       <Dialog open={showPreview} onOpenChange={setShowPreview}>
-        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-3xl max-h-[90vh] flex flex-col">
+        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-3xl max-h-[90dvh] flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-3">
               Preview
@@ -1981,7 +1981,7 @@ function Builder({ templateId }: { templateId: number }) {
               </div>
             </DialogTitle>
           </DialogHeader>
-          <div className="flex-1 overflow-auto bg-muted/30 rounded-lg p-4">
+          <div className="min-h-40 flex-1 overflow-auto bg-muted/30 rounded-lg p-4">
             <div
               className="mx-auto bg-white shadow-md transition-all duration-300"
               style={{ maxWidth: previewMode === "mobile" ? 375 : 600 }}

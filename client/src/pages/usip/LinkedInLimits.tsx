@@ -504,7 +504,7 @@ export default function LinkedInLimits() {
       </div>
 
       <Dialog open={!!historyFor} onOpenChange={(o) => { if (!o) setHistoryFor(null); }}>
-        <DialogContent className="sm:max-w-lg max-h-[80vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-lg max-h-[80dvh] overflow-y-auto">
           <DialogHeader><DialogTitle className="text-base">Recent LinkedIn activity</DialogTitle></DialogHeader>
           {recent.isLoading ? (
             <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-8 rounded bg-muted/50 animate-pulse" />)}</div>

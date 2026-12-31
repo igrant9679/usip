@@ -57,14 +57,14 @@ function SectionCard({ title, count, collapsed, onToggle, actions, children }: {
   return (
     <Card className="shrink-0">
       <CardHeader>
-        <div className="flex w-full items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:flex-nowrap">
           <button
             type="button"
             onClick={onToggle}
             aria-expanded={!collapsed}
-            className="flex items-center gap-2 flex-1 min-w-0 text-left"
+            className="flex min-w-48 flex-1 items-center gap-2 text-left sm:min-w-0"
           >
-            <CardTitle className="text-base truncate">
+            <CardTitle className="min-w-0 text-base leading-snug break-words sm:truncate">
               {title} <span className="text-muted-foreground font-normal">({count})</span>
             </CardTitle>
             <ChevronDown className={`size-4 text-muted-foreground transition-transform shrink-0 ${collapsed ? "-rotate-90" : ""}`} />
@@ -508,7 +508,7 @@ export default function Personas() {
 
       {/* Persona editor dialog */}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingId ? "Edit persona" : "New persona"}</DialogTitle>
           </DialogHeader>

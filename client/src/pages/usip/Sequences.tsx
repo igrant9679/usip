@@ -606,7 +606,7 @@ function SequenceEditDialog({ seq, open, onClose }: { seq: any; open: boolean; o
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
       {/* sm:max-w-3xl: bare max-w-2xl lost to the default sm:max-w-lg, which
           squeezed the editor to 512px on desktop. */}
-      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-3xl max-h-[90vh] flex flex-col">
+      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-3xl max-h-[90dvh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Edit sequence — {liveSeq?.name}</DialogTitle>
         </DialogHeader>
@@ -627,7 +627,7 @@ function SequenceEditDialog({ seq, open, onClose }: { seq: any; open: boolean; o
           ))}
         </div>
 
-        <div className="overflow-y-auto flex-1 py-3 space-y-4">
+        <div className="overflow-y-auto min-h-40 flex-1 py-3 space-y-4">
           {tab === "settings" && (
             <>
               <div className="space-y-1.5">

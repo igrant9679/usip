@@ -169,6 +169,17 @@ describe("text keeps its width on a phone", () => {
     expect(card).toContain('hintWrap ? "leading-snug" : "break-words leading-snug sm:truncate');
   });
 
+  it("a persona group's title goes above its buttons, and Outreach performance is two to a row", () => {
+    const personas = read("client/src/pages/usip/Personas.tsx");
+    const head = personas.slice(personas.indexOf("aria-expanded={!collapsed}") - 200, personas.indexOf("<ChevronDown className={`size-4 text-muted-foreground transition-transform shrink-0"));
+    expect(head).toContain("flex w-full flex-wrap items-center gap-2 sm:flex-nowrap");
+    expect(head).toContain("min-w-48 flex-1");
+    expect(head).toContain("break-words sm:truncate");
+    const a = read("client/src/pages/usip/AnalyticsV2.tsx");
+    expect(a.match(/grid grid-cols-2 gap-3 sm:grid-cols-3/g)).toHaveLength(2);
+    expect(a.match(/<StatCard size="sm" className="col-span-2 sm:col-span-1"/g)).toHaveLength(2);
+  });
+
   it("Personas and Snippets have the margin every page has", () => {
     for (const f of ["Personas", "Snippets"]) {
       const page = read(`client/src/pages/usip/${f}.tsx`);

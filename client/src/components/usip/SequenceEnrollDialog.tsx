@@ -174,7 +174,7 @@ export function SequenceEnrollDialog({ sequenceId, open, onClose, onEnrolled }: 
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
       {/* sm:max-w-* (not bare max-w-*): DialogContent's default className ends
           with sm:max-w-lg which wins at ≥640px and squeezes the dialog. */}
-      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl max-h-[80vh] flex flex-col">
+      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl max-h-[80dvh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Enroll prospects into sequence</DialogTitle>
         </DialogHeader>
@@ -212,7 +212,7 @@ export function SequenceEnrollDialog({ sequenceId, open, onClose, onEnrolled }: 
           </p>
         )}
 
-        <div className="flex-1 min-h-0 overflow-y-auto border rounded-md mt-2">
+        <div className="flex-1 min-h-40 overflow-y-auto border rounded-md mt-2">
           {tab === "contacts" ? (
             contactsQ.isLoading ? (
               <div className="p-4 text-sm text-muted-foreground">Loading contacts…</div>

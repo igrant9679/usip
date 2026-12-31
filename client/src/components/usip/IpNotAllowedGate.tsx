@@ -31,8 +31,8 @@ export function IpNotAllowedGate() {
   if (ip === null) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-sm p-6" data-ip-not-allowed="">
-      <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
+    <div className="fixed inset-0 z-[100] flex overflow-y-auto bg-background/95 backdrop-blur-sm p-6" data-ip-not-allowed="">
+      <div className="m-auto w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
         <div className="flex items-start gap-3">
           <ShieldAlert className="size-5 shrink-0 text-amber-500 mt-0.5" />
           <div className="space-y-1">

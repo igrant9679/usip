@@ -51,7 +51,7 @@ export function AssignOwnersDialog({ kind, count, open, onOpenChange }: { kind: 
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!assign.isPending) onOpenChange(v); }}>
-      <DialogContent className="max-w-md" data-assign-owners={kind}>
+      <DialogContent className="sm:max-w-md" data-assign-owners={kind}>
         <DialogHeader>
           <DialogTitle>Assign owners to {n(count)} {noun(count)}</DialogTitle>
           <DialogDescription>Only records that still have no owner are changed, so anything claimed in the meantime keeps its owner. Nobody is notified.</DialogDescription>

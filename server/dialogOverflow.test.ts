@@ -19,10 +19,14 @@
  * re-check the layout at a 640px-wide window before changing the pin.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const read = (rel: string) => readFileSync(join(__dirname, "..", rel), "utf8").replace(/\r\n/g, "\n");
+
+/** Every .tsx file under a folder, by its path from the repository's root. */
+const tsxFiles = (dir: string): string[] => readdirSync(join(__dirname, "..", dir), { withFileTypes: true })
+  .flatMap((e) => e.isDirectory() ? tsxFiles(`${dir}/${e.name}`) : e.name.endsWith(".tsx") ? [`${dir}/${e.name}`] : []);
 
 /** The class string that carries `marker`, so a pin reads one element's classes and not the whole file. */
 function classesWith(src: string, marker: string): string {
@@ -61,6 +65,67 @@ describe("a dialog's contents stay inside it", () => {
     // The classes after it are still their own words (an edit once ran "truncate" into the next class).
     expect(cls).toContain("[&_svg]:pointer-events-none");
     expect(cls).toContain("[&_svg]:shrink-0");
+  });
+
+  // 2026-12-31: the shared dialog had no height limit and didn't scroll. On a phone held
+  // sideways (667 by 375) New Event ran 110 px past the top and the bottom, so Create could not
+  // be reached; the same happens on a laptop zoomed to 200%.
+  it("a dialog is never taller than the screen, and scrolls past that", () => {
+    for (const f of ["client/src/components/ui/dialog.tsx", "client/src/components/ui/alert-dialog.tsx"]) {
+      const cls = classesWith(read(f), "max-w-[calc(100%-2rem)]").split(/\s+/);
+      expect(cls, f).toContain("max-h-[calc(100dvh-2rem)]");
+      expect(cls, f).toContain("overflow-y-auto");
+    }
+    const pop = classesWith(read("client/src/components/ui/popover.tsx"), "origin-(--radix-popover-content-transform-origin)").split(/\s+/);
+    expect(pop).toContain("max-h-(--radix-popover-content-available-height)");
+    expect(pop).toContain("overflow-y-auto");
+  });
+
+  it("no dialog undoes that, or the margin at a phone's edges", () => {
+    const wrong: string[] = [];
+    let seen = 0;
+    for (const file of tsxFiles("client/src")) {
+      for (const [tag] of read(file).matchAll(/<(?:Alert)?DialogContent\b[^>]*>/g)) {
+        seen++;
+        const cls = [...tag.matchAll(/"([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/));
+        // A command box is one short list that scrolls inside itself.
+        if (cls.some((c) => c === "overflow-hidden" || c === "overflow-visible") && !/(?:CommandPalette|ui\/command)\.tsx$/.test(file)) wrong.push(`${file}: hides or spills what doesn't fit`);
+        // vh counts the space behind a phone's browser bars; dvh doesn't.
+        if (cls.some((c) => /^max-h-\[\d+vh\]$/.test(c) || c === "max-h-none")) wrong.push(`${file}: height not in dvh`);
+        // A bare max-w replaces the shared one, which is what leaves 16 px at each side.
+        if (cls.some((c) => /^max-w-/.test(c) && c !== "max-w-[calc(100%-2rem)]")) wrong.push(`${file}: a width without sm:`);
+      }
+    }
+    expect(seen).toBeGreaterThan(120);
+    expect(wrong).toEqual([]);
+  });
+
+  it("a list that scrolls inside a dialog keeps 160 px, so on a short screen the dialog scrolls instead", () => {
+    const wrong: string[] = [];
+    let seen = 0;
+    for (const file of tsxFiles("client/src")) {
+      const src = read(file);
+      for (const m of src.matchAll(/<DialogContent className="[^"]*\bflex flex-col\b[^"]*"/g)) {
+        const body = src.slice(m.index!, src.indexOf("</DialogContent>", m.index!));
+        for (const [, cls] of body.matchAll(/className="([^"]*)"/g)) {
+          const c = cls.split(/\s+/);
+          if (!c.includes("flex-1") || !c.some((x) => /^overflow-(y-)?auto$/.test(x))) continue;
+          seen++;
+          if (!c.includes("min-h-40")) wrong.push(`${file}: ${cls}`);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThanOrEqual(6);
+    expect(wrong).toEqual([]);
+  });
+
+  it("the two full-screen notices scroll when they don't fit", () => {
+    for (const f of ["MfaRequiredGate", "IpNotAllowedGate"]) {
+      const src = read(`client/src/components/usip/${f}.tsx`);
+      expect(src, f).toContain("fixed inset-0 z-[100] flex overflow-y-auto");
+      // Centred by its own margins: items-center would cut the top off, out of reach of scrolling.
+      expect(src, f).toContain('<div className="m-auto w-full max-w-md');
+    }
   });
 
   it("the AI research settings dropdown fills the dialog, which is wide enough for its longest label", () => {

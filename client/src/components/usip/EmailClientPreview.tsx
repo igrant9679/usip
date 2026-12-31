@@ -421,7 +421,7 @@ export function EmailClientPreview({ open, onClose, steps, sequenceName }: {
           sm:max-w-lg, which would win at ≥640px and shrink the dialog enough
           to clip 600px-wide table-based email templates. 4xl gives the
           desktop chrome a comfortable desktop aspect. */}
-      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-4xl max-h-[92vh] flex flex-col">
+      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-4xl max-h-[92dvh] flex flex-col">
         <DialogHeader className="pr-10">
           <DialogTitle className="text-base">
             Prospect preview{sequenceName ? ` — ${sequenceName}` : ""}
@@ -512,7 +512,7 @@ export function EmailClientPreview({ open, onClose, steps, sequenceName }: {
             )}
 
             {/* The rendered email — always light, like a real inbox */}
-            <div className="overflow-y-auto flex-1 rounded-lg bg-[#f6f8fc] dark:bg-[#1f1f1f] p-3 sm:p-5">
+            <div className="overflow-y-auto min-h-40 flex-1 rounded-lg bg-[#f6f8fc] dark:bg-[#1f1f1f] p-3 sm:p-5">
               {device === "mobile" ? (
                 client === "gmail" ? (
                   <GmailMobileFrame subject={rendered.subject} bodyHtml={rendered.bodyHtml} sender={sender} persona={persona} />

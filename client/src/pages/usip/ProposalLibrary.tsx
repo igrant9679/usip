@@ -217,7 +217,7 @@ function TemplatesSection() {
         )}
       </div>
       <Dialog open={!!editing} onOpenChange={(v) => { if (!v) setEditing(null); }}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl max-h-[85dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{editing?.id ? `Edit ${editing.name || "template"}` : "New template"}</DialogTitle></DialogHeader>
           {editing && (
             <div className="space-y-3">

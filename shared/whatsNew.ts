@@ -20,6 +20,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "dialogs-fit-any-screen", at: "2026-12-31T09:20:00Z",
+    title: "Every pop-up box fits your screen",
+    body: "On a phone held sideways, a small window or a zoomed-in page, a pop-up box could run past the top and bottom with its buttons out of reach. Now every box stays on the screen and scrolls, so Save and Cancel can always be reached.",
+  },
+  {
     id: "sequences-on-a-phone", at: "2026-12-31T08:40:00Z",
     title: "Sequences can be read on a phone",
     body: "On a phone, a campaign's Sequences tab shows each person's name, title, company and email in full, with the status and buttons underneath. In a sequence, each step's subject or message has its own line above the buttons.",

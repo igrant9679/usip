@@ -776,7 +776,7 @@ export default function MeetingsV2() {
       {/* Meeting minutes (MissionForge review, step 5): a transcript or notes
           read into minutes, decisions and actions; nothing kept until ticked. */}
       <Dialog open={!!minutesFor} onOpenChange={(o) => { if (!o) setMinutesFor(null); }}>
-        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl max-h-[85dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Minutes: {minutesFor?.title}</DialogTitle>
             <DialogDescription>Paste or upload the transcript, or type your notes. You choose what is kept.</DialogDescription>

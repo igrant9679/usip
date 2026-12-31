@@ -1008,13 +1008,13 @@ function SmtpImapFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col p-0 gap-0 z-[100]" overlayClassName="z-[95]">
+      <DialogContent className="sm:max-w-4xl max-h-[90dvh] flex flex-col p-0 gap-0 z-[100]" overlayClassName="z-[95]">
         <DialogHeader className="border-b border-border px-6 py-4">
           <DialogTitle>Connect SMTP/IMAP account</DialogTitle>
           <DialogDescription>Enter the sending (SMTP) and reading (IMAP) details for the mailbox.</DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto bg-muted/40 px-6 py-5">
+        <div className="min-h-40 flex-1 space-y-5 overflow-y-auto bg-muted/40 px-6 py-5">
           {/* SMTP */}
           <Sect
             title="SMTP Details"
