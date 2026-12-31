@@ -169,6 +169,16 @@ export function ruleWords(object: FitObject, r: FitRule): string {
 export const isBlank = (r: FitRule) => r.op !== "exists" && r.op !== "not_exists"
   && (Array.isArray(r.value) ? !r.value.some((v) => String(v ?? "").trim()) : r.value == null || r.value === "" || (typeof r.value === "string" && !r.value.trim()));
 
+/**
+ * What stays in the form once a save is through: what was typed while it was
+ * under way, to be saved next, on top of the version just made. Null when the
+ * form still holds what was sent.
+ */
+export function keptAfterSave<T extends { name: string; rules: unknown; version: string | null }>(draft: T | null, sent: { name: string; rules: unknown }, version: string | null): T | null {
+  if (!draft || (draft.name.trim() === sent.name && JSON.stringify(draft.rules) === JSON.stringify(sent.rules))) return null;
+  return { ...draft, version };
+}
+
 export const emptyRule = (field: FitField): FitRule => ({
   field: field.id, op: FIT_OPS[field.type][0].id, points: 10, kind: "adds", note: null,
   value: field.type === "yesno" ? true : field.type === "number" ? "" : [],

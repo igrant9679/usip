@@ -26,7 +26,7 @@ vi.mock("./services/scoring/recalculationService", async (a) => {
 });
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
-import { canEdit, emptyRule, FIT_FIELDS, FIT_OPS, FIT_STARTER, fitField, fitRulesProblem, isBlank, ruleWords, splitWords, wordsFound, wordsInPattern, worthOptions, type FitRule, type FitRules } from "../shared/fitRules";
+import { canEdit, emptyRule, FIT_FIELDS, FIT_OPS, FIT_STARTER, fitField, fitRulesProblem, isBlank, keptAfterSave, ruleWords, splitWords, wordsFound, wordsInPattern, worthOptions, type FitRule, type FitRules } from "../shared/fitRules";
 import { sampleContexts, toFitRules, toRows } from "./services/scoring/fitRules";
 import { installDefaultModels } from "./services/scoring/defaults";
 import { loadModelBundle } from "./services/scoring/modelService";
@@ -393,6 +393,21 @@ it("a rule can't be hung on another workspace's set", async () => {
   expect((await add(71, 81)).criterionId).toBeGreaterThan(0);
 });
 
+describe("what was typed while a save was under way", () => {
+  const sent = { name: "Schools", rules: FIT_STARTER.person };
+  it("nothing stays when the form still holds what was sent", () => {
+    expect(keptAfterSave({ ...sent, version: "v1" }, sent, "v2")).toBeNull();
+    // The name goes out trimmed.
+    expect(keptAfterSave({ ...sent, name: "Schools ", version: "v1" }, sent, "v2")).toBeNull();
+    expect(keptAfterSave(null, sent, "v2")).toBeNull();
+  });
+  it("later words stay, on top of the version just made", () => {
+    const more = { ...FIT_STARTER.person, good: 41 };
+    expect(keptAfterSave({ name: "Schools", rules: more, version: "v1" }, sent, "v2")).toEqual({ name: "Schools", rules: more, version: "v2" });
+    expect(keptAfterSave({ ...sent, name: "Schools and colleges", version: "v1" }, sent, "v2")).toEqual({ ...sent, name: "Schools and colleges", version: "v2" });
+  });
+});
+
 describe("the page", () => {
   const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
   it("is a section of Settings, and a record without a score leads to it", () => {
@@ -406,6 +421,7 @@ describe("the page", () => {
     const page = read("client/src/pages/usip/FitRules.tsx");
     expect(page).toContain("useUnsavedChangesGuard(isAdmin && dirty)");
     expect(page).toContain("askBeforeLeaving(() => navigate(");
+    expect(page).toContain("setDraft((d) => keptAfterSave(d, sent, version))");
     expect(page).toMatch(/\{isAdmin && \(\s*<Button disabled=\{!dirty \|\| !!problem \|\| save\.isPending\}/);
   });
 });

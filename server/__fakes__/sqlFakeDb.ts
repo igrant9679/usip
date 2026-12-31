@@ -147,7 +147,8 @@ export function makeSqlFakeDb(opts: {
       const sub = params[pi.i++] as { __fakeSelect?: { table: any; where?: unknown } } | undefined;
       if (!sub?.__fakeSelect) throw new Error(`fake db: unsupported clause "${clause}"`);
       const { table, where } = sub.__fakeSelect;
-      const found = rowsOf(getTableName(table)).some((r) => matches(where, { ...ctx, ...qualify(table, r) }));
+      // alias(table, "other"): the same rows, read under the other name.
+      const found = rowsOf(table[Symbol.for("drizzle:OriginalName")] ?? getTableName(table)).some((r) => matches(where, { ...ctx, ...qualify(table, r) }));
       return m[1] ? !found : found;
     }
     // NOT (…): three-valued, as SQL is. Any NULL column inside makes it NULL,

@@ -9,9 +9,9 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const h = vi.hoisted(() => ({ queries: {} as Record<string, unknown>, isAdmin: true }));
+const h = vi.hoisted(() => ({ queries: {} as Record<string, unknown>, mutations: {} as Record<string, unknown>, isAdmin: true }));
 vi.mock("@/lib/trpc", () => {
-  const proc = (path: string) => ({ useQuery: () => h.queries[path] ?? { data: undefined, isError: false }, useMutation: () => ({ mutate: () => {} }) });
+  const proc = (path: string) => ({ useQuery: () => h.queries[path] ?? { data: undefined, isError: false }, useMutation: () => ({ mutate: () => {}, ...(h.mutations[path] as object) }) });
   return { trpc: new Proxy({ useUtils: () => ({}) } as Record<string, unknown>, { get: (t, r: string) => (r in t ? t[r] : new Proxy({}, { get: (_u, p: string) => proc(`${r}.${p}`) })) }) };
 });
 vi.mock("@/components/usip/Shell", async () => {
@@ -26,7 +26,7 @@ vi.mock("@/hooks/useWorkspaceRole", () => ({ useWorkspaceRole: () => ({ isAdmin:
 vi.mock("@/lib/leaveGuard", () => ({ askBeforeLeaving: (go: () => void) => go(), useUnsavedChangesGuard: () => {} }));
 
 import FitRulesPage from "../client/src/pages/usip/FitRules";
-import { FIT_STARTER } from "@shared/fitRules";
+import { FIT_RATINGS, FIT_STARTER } from "@shared/fitRules";
 
 const page = (active: unknown, progress = { total: 126, waiting: 0 }) => {
   h.queries["scoring.fitRules"] = { data: { active, earlier: [], ...progress }, isLoading: false };
@@ -35,7 +35,7 @@ const page = (active: unknown, progress = { total: 126, waiting: 0 }) => {
 };
 const set = (rules: unknown) => ({ name: "Ideal buyer fit", version: "v1", changedAt: new Date(0), rules });
 
-beforeEach(() => { h.queries = {}; h.isAdmin = true; });
+beforeEach(() => { h.queries = {}; h.mutations = {}; h.isAdmin = true; });
 
 it("without a set, it offers a start and says what is missing", () => {
   const html = page(null);
@@ -56,4 +56,15 @@ it("a set with rules is shown as it is", () => {
   const html = page(set(FIT_STARTER.person));
   expect(html).not.toContain("No fit rules yet");
   expect(html).toContain("Name of these rules");
+});
+it("a rule still without words isn't said to match nobody", () => {
+  const rule = (value: string[]) => ({ field: "title", op: "mentions", points: 10, kind: "adds" as const, note: null, value });
+  const rules = { ...FIT_STARTER.person, sections: [{ name: "What they do", best: true, rules: [rule(["principal"]), rule([])] }] };
+  const none = Object.fromEntries(FIT_RATINGS.map((r) => [r.id, 0]));
+  h.mutations["scoring.tryFitRules"] = {
+    isPending: false, variables: { object: "person", rules },
+    data: { looked: 50, total: 50, then: none, now: null, matches: [[0, 0]], ruledOut: 0, examples: [], suggested: null },
+  };
+  const html = page(set(rules));
+  expect(html.split("Matches none of the 50 it was tried on.").length - 1).toBe(1);
 });
