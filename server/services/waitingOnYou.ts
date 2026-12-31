@@ -1,8 +1,9 @@
 /**
  * "Waiting on you" (MissionForge review E2, step 3): emails from people and
  * companies you know whose last word is theirs. One row per person: their
- * newest email in the window, unless it was marked done, it was an
- * auto-reply or unsubscribe, or someone here has emailed them since.
+ * newest email in the window, unless it was an auto-reply or unsubscribe, or
+ * someone here has emailed them since. Done clears the conversation: the
+ * earlier emails in it don't take its place, and one on another matter does.
  *
  * Draft reply writes a reply from their email, their company, the open
  * deal's stage, recent activity and your open times. It is returned, not
@@ -18,6 +19,7 @@ import { stageIndexFor } from "../_core/stageSemantics";
 import { isAutomatedAddress, openDealsForAccount, slotLabel, type ReplyDraft } from "./introductions";
 import { openSlotsForOwner } from "./meetingScheduler";
 import { replyText, textsOf } from "./emailText";
+import { notACopy } from "./replyScope";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -30,13 +32,18 @@ export type WaitingRow = {
   deal: { id: number; name: string; stage: string } | null; mine: boolean;
 };
 
+/** Which conversation an email belongs to: its subject without the "Re:" and "Fwd:" in front. */
+export function conversationOf(subject: string | null | undefined): string {
+  return String(subject ?? "").replace(/^(?:\s*(?:re|fwd?|aw|wg|sv|tr|rv)(?:\[\d+\])?:)+/i, "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
 /** Emails from known people waiting on a reply, newest first. `userId` narrows to that person's mailbox. */
 export async function waitingOnYou(db: Db, workspaceId: number, opts: { userId?: number; now?: number } = {}): Promise<WaitingRow[]> {
   const since = new Date((opts.now ?? Date.now()) - WAITING_DAYS * 86_400_000);
   const conds = [
     eq(emailReplies.workspaceId, workspaceId),
     gte(emailReplies.receivedAt, since),
-    isNull(emailReplies.handledAt),
+    notACopy(),
     or(isNotNull(emailReplies.contactId), isNotNull(emailReplies.accountId)),
     or(isNull(emailReplies.replyClass), sql`${emailReplies.replyClass} not in (${sql.join(SKIP_CLASSES.map((c) => sql`${c}`), sql`, `)})`),
   ];
@@ -45,14 +52,19 @@ export async function waitingOnYou(db: Db, workspaceId: number, opts: { userId?:
   // handful took 3.5 s of every Inbox visit (2026-12-30).
   const rows = await db.select({
     id: emailReplies.id, userId: emailReplies.userId, fromEmail: emailReplies.fromEmail, fromName: emailReplies.fromName,
-    subject: emailReplies.subject, receivedAt: emailReplies.receivedAt, contactId: emailReplies.contactId, accountId: emailReplies.accountId,
+    subject: emailReplies.subject, receivedAt: emailReplies.receivedAt, contactId: emailReplies.contactId, accountId: emailReplies.accountId, handledAt: emailReplies.handledAt,
   }).from(emailReplies).where(and(...conds)).orderBy(desc(emailReplies.receivedAt)).limit(400);
 
-  // The newest email per person.
+  // The newest email per person that isn't done, nor before one that is in the
+  // same conversation: Done on the last word used to bring back the one before.
   const latest = new Map<string, typeof rows[number]>();
+  const done = new Set<string>();
   for (const r of rows) {
     const k = String(r.fromEmail ?? "").toLowerCase();
     if (!k || isAutomatedAddress(k) || latest.has(k)) continue;
+    const talk = conversationOf(r.subject);
+    if (r.handledAt) { if (talk) done.add(`${k}|${talk}`); continue; }
+    if (talk && done.has(`${k}|${talk}`)) continue;
     latest.set(k, r);
   }
   if (!latest.size) return [];

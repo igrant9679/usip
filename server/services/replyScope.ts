@@ -34,9 +34,19 @@ export function notABounce(): SQL {
   return or(isNull(emailReplies.replyClass), ne(emailReplies.replyClass, BOUNCE_REPLY_CLASS))!;
 }
 
+/**
+ * Drizzle condition: not the second copy of an email that is already here. The
+ * mail service can announce one email twice in the same instant, and both were
+ * stored until 2026-12-31 (migrations 0478 and 0479). Beside notABounce() in
+ * every read that lists or counts emails; genuineReplyScope() has it.
+ */
+export function notACopy(): SQL {
+  return isNull(emailReplies.copyOf);
+}
+
 /** Drizzle condition: this row answers something we sent. */
 export function genuineReplyScope(): SQL {
-  return and(or(isNotNull(emailReplies.draftId), isNotNull(emailReplies.campaignId)), notABounce())!;
+  return and(or(isNotNull(emailReplies.draftId), isNotNull(emailReplies.campaignId)), notABounce(), notACopy())!;
 }
 
 /** What the classifier calls an auto-responder's message. */
@@ -79,7 +89,7 @@ export async function autoReplyOnlyPeople(
 }
 
 /** The same scope as a raw-SQL fragment, for hand-built queries (trend7d). */
-export const GENUINE_REPLY_SQL = "((`draftId` IS NOT NULL OR `campaignId` IS NOT NULL) AND (`replyClass` IS NULL OR `replyClass` <> 'bounce'))";
+export const GENUINE_REPLY_SQL = "((`draftId` IS NOT NULL OR `campaignId` IS NOT NULL) AND (`replyClass` IS NULL OR `replyClass` <> 'bounce') AND `copyOf` IS NULL)";
 
 /* ── The social half of the same idea ──────────────────────────────────────
  *

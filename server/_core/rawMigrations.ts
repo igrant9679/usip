@@ -5968,6 +5968,21 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE UNIQUE INDEX `ux_er_email_key` ON `email_replies` (`workspaceId`, `emailKey`)",
     ],
   },
+  {
+    // Emails already stored twice: every row but one points at the one kept,
+    // which is the one that booked a meeting, else the one marked done, else
+    // the first. Nothing is deleted; SET `copyOf` = NULL undoes it.
+    name: "0479_email_replies_mark_copies.sql",
+    statements: [
+      "UPDATE `email_replies` r JOIN (" +
+        "SELECT `workspaceId`, `messageId`, `fromEmail`, COALESCE(" +
+        "MIN(CASE WHEN `meetingId` IS NOT NULL THEN `id` END), MIN(CASE WHEN `handledAt` IS NOT NULL THEN `id` END), MIN(`id`)) AS keepId " +
+        "FROM `email_replies` WHERE `messageId` IS NOT NULL AND `messageId` <> '' " +
+        "GROUP BY `workspaceId`, `messageId`, `fromEmail` HAVING COUNT(*) > 1" +
+        ") d ON d.`workspaceId` = r.`workspaceId` AND d.`messageId` = r.`messageId` AND d.`fromEmail` = r.`fromEmail` " +
+        "SET r.`copyOf` = d.keepId WHERE r.`id` <> d.keepId AND r.`copyOf` IS NULL",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

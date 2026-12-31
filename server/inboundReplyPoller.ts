@@ -11,6 +11,7 @@
  *   6. Logs an activity (type: email, subtype: reply_received)
  */
 
+import { createHash } from "node:crypto";
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import { getDb } from "./db";
@@ -42,6 +43,7 @@ import { detectBounceNotice, recordBounceNotice } from "./services/bounceNotice"
 import { enrollmentsOfSender } from "./services/replierEnrollments";
 import { BOUNCE_REPLY_CLASS } from "./services/replyScope";
 import { replyText, storableBodies } from "./services/emailText";
+import { isDuplicateKeyError } from "./services/dbWriteError";
 
 let pollerInterval: ReturnType<typeof setInterval> | null = null;
 let isPolling = false;
@@ -262,6 +264,35 @@ export interface InboundReplyData {
   failedRecipients?: string;
 }
 
+/**
+ * One email, one key, however many times it is announced: its own Message-ID,
+ * else the id the mail service gave it. Null when it has neither: such a
+ * message is not provably the same as another, and refusing it would drop
+ * real mail.
+ */
+export function inboundEmailKey(d: { messageId?: string | null; unipileEmailId?: string | null }): string | null {
+  const own = String(d.messageId ?? "").trim().replace(/^<+|>+$/g, "");
+  const id = own ? `message:${own}` : d.unipileEmailId ? `provider:${d.unipileEmailId}` : null;
+  return id && createHash("sha256").update(id).digest("hex");
+}
+
+/**
+ * Save it, once. The look-up at the top of processInboundReply can't tell two
+ * announcements that arrive in the same instant: both find nothing, and both
+ * were saved, with two notifications, two timeline entries and two counted
+ * replies (2026-12-31). The database decides here instead. Null: another call
+ * saved it first, and everything that follows from the email is that call's.
+ */
+async function saveOnce(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, row: typeof emailReplies.$inferInsert): Promise<{ id: number } | null> {
+  try {
+    const [saved] = await db.insert(emailReplies).values(row);
+    return { id: Number((saved as unknown as { insertId?: number })?.insertId ?? 0) };
+  } catch (e) {
+    if (isDuplicateKeyError(e)) return null;
+    throw e;
+  }
+}
+
 export async function processInboundReply(received: InboundReplyData) {
   const db = await getDb();
   if (!db) return;
@@ -327,7 +358,8 @@ export async function processInboundReply(received: InboundReplyData) {
   });
   if (notice) {
     const filed = await recordBounceNotice(db, { workspaceId: data.workspaceId, notice, match: sentMatch, receivedAt: data.receivedAt });
-    await db.insert(emailReplies).values({
+    await saveOnce(db, {
+      emailKey: inboundEmailKey(data),
       workspaceId: data.workspaceId,
       draftId: filed.draftId,
       sendingAccountId: data.sendingAccountId,
@@ -445,7 +477,8 @@ export async function processInboundReply(received: InboundReplyData) {
 
   // 3. Insert email_reply row (capture the id so the notification can
   //    deep-link "Open in Mailbox" straight to this conversation)
-  const [insertedReply] = await db.insert(emailReplies).values({
+  const saved = await saveOnce(db, {
+    emailKey: inboundEmailKey(data),
     workspaceId: data.workspaceId,
     draftId: matchedDraft?.id ?? null,
     sendingAccountId: data.sendingAccountId,
@@ -470,9 +503,8 @@ export async function processInboundReply(received: InboundReplyData) {
     imapUid: data.imapUid,
     receivedAt: data.receivedAt,
   });
-  const emailReplyId = Number(
-    (insertedReply as unknown as { insertId?: number })?.insertId ?? 0,
-  );
+  if (!saved) return;
+  const emailReplyId = saved.id;
   // The lead's score is re-read on the next hourly re-score (audit P12). The
   // scorer counts only genuine replies, so a private message changes nothing.
   noteLeadEngagement(data.workspaceId, matchedLeadId);

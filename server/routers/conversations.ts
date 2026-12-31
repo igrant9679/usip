@@ -84,8 +84,11 @@ export const conversationsRouter = router({
   get: workspaceProcedure.input(z.object({ id: z.number() })).query(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) return null;
+    // An older link may name the second copy of an email: open the one kept.
+    const [named] = await db.select({ copyOf: emailReplies.copyOf }).from(emailReplies)
+      .where(and(eq(emailReplies.id, input.id), eq(emailReplies.workspaceId, ctx.workspace.id)));
     const [row] = await db.select().from(emailReplies)
-      .where(and(eq(emailReplies.id, input.id), eq(emailReplies.workspaceId, ctx.workspace.id), genuineReplyScope()));
+      .where(and(eq(emailReplies.id, named?.copyOf ?? input.id), eq(emailReplies.workspaceId, ctx.workspace.id), genuineReplyScope()));
     return row ? asRead(row) : null;
   }),
 

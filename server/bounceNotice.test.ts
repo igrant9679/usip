@@ -384,7 +384,7 @@ describe("the ones already filed as replies", () => {
 describe("where bounces are counted", () => {
   const src = (...p: string[]) => readFileSync(join(__dirname, ...p), "utf8");
   it("every read of stored replies leaves them out, by the shared scope or by name", () => {
-    expect(src("services", "replyScope.ts")).toMatch(/return and\(or\(isNotNull\(emailReplies\.draftId\), isNotNull\(emailReplies\.campaignId\)\), notABounce\(\)\)!;/);
+    expect(src("services", "replyScope.ts")).toMatch(/return and\(or\(isNotNull\(emailReplies\.draftId\), isNotNull\(emailReplies\.campaignId\)\), notABounce\(\), notACopy\(\)\)!;/);
     expect((src("services", "performanceMetrics.ts").match(/notABounce\(\)/g) ?? []).length).toBe(3);
     expect(src("services", "relationshipHealth.ts")).toContain("notABounce()");
     expect(src("services", "research", "results.ts")).toContain("notABounce()");

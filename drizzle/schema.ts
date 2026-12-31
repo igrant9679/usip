@@ -4060,9 +4060,16 @@ export const emailReplies = mysqlTable(
     handledBy: varchar("handledBy", { length: 16 }),   // ai|user
     // A booking-link auto-reply held for the send window (Migration 0191).
     bookingLinkPendingAt: timestamp("bookingLinkPendingAt"),
+    // The email's own id, hashed (migration 0478). Its unique index refuses the
+    // second of two announcements of one email that arrive in the same instant.
+    emailKey: varchar("emailKey", { length: 64 }),
+    // A second copy stored before that existed: the id of the row that stands
+    // for both (0479). Lists and counts leave it out (services/replyScope.ts).
+    copyOf: int("copyOf"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
   },
   (t) => ({
+    byKey: uniqueIndex("ux_er_email_key").on(t.workspaceId, t.emailKey),
     byWs: index("ix_er_ws").on(t.workspaceId),
     byAccount: index("ix_er_account").on(t.sendingAccountId),
     byDraft: index("ix_er_draft").on(t.draftId),

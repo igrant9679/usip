@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "one-copy-of-each-email", at: "2026-12-31T03:00:00Z",
+    title: "Each email reply shows once, and Done stays done",
+    body: "Some replies from connected mailboxes were saved twice, so they showed twice, notified you twice and counted twice. Each one now shows and counts once, the ones already here included. In \"Waiting on you\", Done clears the whole conversation instead of bringing back the message before it.",
+    href: "/v2/inbox",
+  },
+  {
     id: "every-reply-readable", at: "2026-12-31T02:00:00Z",
     title: "Every email reply can be read, and its words are used",
     body: "Many Outlook emails arrive without a plain-text version. Those replies opened empty, and the AI judged them, or drafted your answer, without seeing what they said. Velocity now reads the words in them everywhere. Replies with a large picture in the signature, which could go missing, now come in too.",

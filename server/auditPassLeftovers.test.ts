@@ -21,6 +21,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MySqlDialect } from "drizzle-orm/mysql-core";
 import type { TrpcContext } from "./_core/context";
 
 const h = vi.hoisted(() => {
@@ -279,7 +280,8 @@ describe("2 · the assistant reads synced mail as the screens show it", () => {
 
   it("a manager sees every mailbox", async () => {
     expect(await ids("manager")).toEqual([1, 2, 3, 4]);
-    expect(viewerScope("email_replies", { userId: ME, role: "admin" })).toBeUndefined();
+    // Every mailbox, less the second copies of emails stored twice (server/inboxOneCopy.test.ts).
+    expect(new MySqlDialect().sqlToQuery(viewerScope("email_replies", { userId: ME, role: "admin" })!)).toMatchObject({ sql: "`email_replies`.`copyOf` is null", params: [] });
   });
 });
 
