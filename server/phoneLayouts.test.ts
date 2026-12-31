@@ -204,8 +204,8 @@ describe("a task can be read on a phone", () => {
   };
 
   it("in the queue: the whole title, then the priority and date on their own line", () => {
-    const row = part("const QueueRow", "/** A done or cancelled task");
-    expect(row).toMatch(/<div className="flex flex-wrap [^"]*sm:flex-nowrap">/);
+    const row = part("const queueRow = ", "/** A done or cancelled task");
+    expect(row).toMatch(/<div key=\{t\.id\} className="flex flex-wrap [^"]*sm:flex-nowrap">/);
     expect(row).toContain('<span className="min-w-0 break-words sm:truncate">{t.title}</span>');
     const line = row.slice(row.indexOf("order-last"));
     expect(row).toContain('<div className="order-last flex w-full shrink-0 items-center gap-3 pl-[4.5rem] sm:order-none sm:w-auto sm:pl-0">');

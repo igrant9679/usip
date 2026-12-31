@@ -523,9 +523,9 @@ describe("long lists render 50 at a time; polling stops; searches wait for typin
   });
   it("Tasks and the audit log use it", () => {
     const tasks = read("client/src/pages/usip/TasksV2.tsx");
-    expect(tasks).toContain("{queueRows.shown.map((t) => <QueueRow key={t.id} t={t} />)}");
+    expect(tasks).toContain("{queueRows.shown.map(queueRow)}");
     expect(tasks).toContain("{draftRows.shown.map((t) => <DraftRow key={t.id} t={t} />)}");
-    expect(tasks).not.toContain("queue.map((t) => <QueueRow");
+    expect(tasks).not.toMatch(/\bqueue\.map\(/);
     expect(read("client/src/pages/usip/Audit.tsx")).toContain("{rows.shown.map((a) => (");
   });
   it("a finished or failed pipeline is not polled again", () => {

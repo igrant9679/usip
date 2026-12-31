@@ -1,9 +1,9 @@
 import { TRPCError } from "@trpc/server";
-import { TASK_STATUSES } from "@shared/taskStatus";
+import { activeTaskStatuses, TASK_STATUSES } from "@shared/taskStatus";
 import { ATTENTION_DAYS } from "@shared/attentionQueues";
 import { approvalHold, type ApprovalHold } from "@shared/approvalQueue";
 import { taskDraftsWaiting } from "../services/approvalQueue";
-import { and, asc, desc, eq, inArray, lt, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { seesAllTasks, taskDueState } from "@shared/taskRules";
 import { z } from "zod";
 import { activities, attachments, notifications, prospects, tasks, workspaceSettings } from "../../drizzle/schema";
@@ -70,6 +70,22 @@ async function tellAssignee(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, 
 /** `mine`: the task pages' scope (R72) — a rep's own tasks, a manager's everyone's. */
 function taskScopeOwner(ctx: { user: { id: number }; member: { role: string } }, mine: boolean | undefined): number | null {
   return mine && !seesAllTasks(ctx.member.role) ? ctx.user.id : null;
+}
+
+/** Tasks ticked in the queue. */
+const TICKED = z.array(z.number().int().positive()).min(1).max(5000);
+
+/** The ticked tasks still to do, among the ones this person's queue holds (R72): a rep's own, a manager's everyone's. */
+async function tickedTasks(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, ctx: { workspace: { id: number }; user: { id: number }; member: { role: string } }, ids: number[]) {
+  const scopeOwner = taskScopeOwner(ctx, true);
+  return db.select({ id: tasks.id, title: tasks.title, ownerUserId: tasks.ownerUserId }).from(tasks)
+    .where(and(
+      eq(tasks.workspaceId, ctx.workspace.id),
+      inArray(tasks.id, ids),
+      inArray(tasks.status, activeTaskStatuses().filter((s) => s !== "draft")),
+      scopeOwner !== null ? eq(tasks.ownerUserId, scopeOwner) : undefined,
+    ))
+    .orderBy(tasks.id);
 }
 
 export const tasksRouter = router({
@@ -220,6 +236,49 @@ export const tasksRouter = router({
       await tellAssignee(db, { workspaceId: ctx.workspace.id, userId: patch.ownerUserId, taskId: input.id, title: patch.title ?? was.title });
     }
     return { ok: true };
+  }),
+
+  /** Give several tasks to one person, who is told once (2026-12-31). */
+  giveMany: repProcedure
+    .input(z.object({ ids: TICKED, ownerUserId: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      await assertOwnerInWorkspace(ctx.workspace.id, input.ownerUserId);
+      const moving = (await tickedTasks(db, ctx, input.ids)).filter((t) => t.ownerUserId !== input.ownerUserId);
+      if (moving.length === 0) return { given: 0 };
+      await db.update(tasks).set({ ownerUserId: input.ownerUserId })
+        .where(and(eq(tasks.workspaceId, ctx.workspace.id), inArray(tasks.id, moving.map((t) => t.id))));
+      if (input.ownerUserId !== ctx.user.id) {
+        const [first] = moving;
+        if (moving.length === 1) await tellAssignee(db, { workspaceId: ctx.workspace.id, userId: input.ownerUserId, taskId: first.id, title: first.title });
+        else await db.insert(notifications).values({ workspaceId: ctx.workspace.id, userId: input.ownerUserId, kind: "task_assigned", title: `${moving.length} tasks assigned to you`, relatedType: "task" });
+      }
+      return { given: moving.length };
+    }),
+
+  /** Cancel several tasks: kept in the history, like Cancel task. Returns the ones it closed, for Undo. */
+  cancelMany: repProcedure.input(z.object({ ids: TICKED })).mutation(async ({ ctx, input }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    const ids = (await tickedTasks(db, ctx, input.ids)).map((t) => t.id);
+    if (ids.length === 0) return { ids };
+    await db.update(tasks).set({ status: "cancelled", completedAt: null })
+      .where(and(eq(tasks.workspaceId, ctx.workspace.id), inArray(tasks.id, ids)));
+    return { ids };
+  }),
+
+  /** Undo for cancelMany. One that was snoozed goes back to being snoozed. */
+  reopenMany: repProcedure.input(z.object({ ids: TICKED })).mutation(async ({ ctx, input }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    const scopeOwner = taskScopeOwner(ctx, true);
+    const theirs = scopeOwner !== null ? eq(tasks.ownerUserId, scopeOwner) : undefined;
+    const asleep = await db.update(tasks).set({ status: "snoozed" })
+      .where(and(eq(tasks.workspaceId, ctx.workspace.id), inArray(tasks.id, input.ids), eq(tasks.status, "cancelled"), theirs, gt(tasks.snoozedUntil, new Date())));
+    const open = await db.update(tasks).set({ status: "open" })
+      .where(and(eq(tasks.workspaceId, ctx.workspace.id), inArray(tasks.id, input.ids), eq(tasks.status, "cancelled"), theirs));
+    return { reopened: affectedRowsOf(asleep) + affectedRowsOf(open) };
   }),
 
   /**

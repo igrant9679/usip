@@ -213,6 +213,52 @@ describe("handing a task on", () => {
   });
 });
 
+describe("several tasks at once", () => {
+  const told = () => rows("notifications").map((n) => [n.userId, n.title]);
+  const states = (...ids: number[]) => ids.map((id) => [task(id).status, task(id).ownerUserId]);
+  const HOUR = 3_600_000;
+
+  it("gives the ones still to do to one person, who is told once", async () => {
+    addTask(1, { status: "open" }); addTask(2, { status: "snoozed", ownerUserId: REP, snoozedUntil: new Date(Date.now() + HOUR) });
+    addTask(3, { status: "done", ownerUserId: REP }); addTask(4, { status: "draft" });
+    addTask(5, { status: "open", workspaceId: FOREIGN }); addTask(6, { status: "open" });
+    expect(await as(OWNER).tasks.giveMany({ ids: [1, 2, 3, 4, 5], ownerUserId: REP2 })).toEqual({ given: 2 });
+    expect(states(1, 2, 3, 4, 5, 6)).toEqual([["open", REP2], ["snoozed", REP2], ["done", REP], ["draft", null], ["open", null], ["open", null]]);
+    expect(told()).toEqual([[REP2, "2 tasks assigned to you"]]);
+  });
+
+  it("counts only the ones that change hands, names a single one, and never tells you about yourself", async () => {
+    addTask(1, { status: "open", ownerUserId: REP2 }); addTask(2, { status: "open" });
+    expect(await as(OWNER).tasks.giveMany({ ids: [1, 2], ownerUserId: REP2 })).toEqual({ given: 1 });
+    expect(told()).toEqual([[REP2, "Task assigned: T2"]]);
+    expect(await as(OWNER).tasks.giveMany({ ids: [1, 2], ownerUserId: REP2 })).toEqual({ given: 0 });
+    expect(await as(OWNER).tasks.giveMany({ ids: [1, 2], ownerUserId: OWNER })).toEqual({ given: 2 });
+    expect(told()).toHaveLength(1);
+    await expect(as(OWNER).tasks.giveMany({ ids: [1], ownerUserId: GONE })).rejects.toThrow();
+  });
+
+  it("a rep hands on, closes and reopens only their own, as their list shows", async () => {
+    addTask(1, { status: "open", ownerUserId: REP }); addTask(2, { status: "open", ownerUserId: REP2 }); addTask(3, { status: "open" });
+    expect(await as(REP).tasks.cancelMany({ ids: [1, 2, 3] })).toEqual({ ids: [1] });
+    expect(await as(REP2).tasks.reopenMany({ ids: [1] })).toEqual({ reopened: 0 });
+    expect(await as(REP).tasks.reopenMany({ ids: [1] })).toEqual({ reopened: 1 });
+    expect(await as(REP).tasks.giveMany({ ids: [1, 2, 3], ownerUserId: REP2 })).toEqual({ given: 1 });
+    expect(states(1, 2, 3)).toEqual([["open", REP2], ["open", REP2], ["open", null]]);
+  });
+
+  it("cancels the ones still to do, and Undo puts each back as it was", async () => {
+    addTask(1, { status: "open" }); addTask(2, { status: "snoozed", snoozedUntil: new Date(Date.now() + HOUR) });
+    addTask(3, { status: "done" }); addTask(4, { status: "draft" }); addTask(5, { status: "open", workspaceId: FOREIGN }); addTask(6, { status: "cancelled" });
+    addTask(7, { status: "cancelled", workspaceId: FOREIGN });
+    const { ids } = await as(OWNER).tasks.cancelMany({ ids: [1, 2, 3, 4, 5, 6] });
+    expect(ids).toEqual([1, 2]);
+    expect([1, 2, 3, 4, 5].map((id) => task(id).status)).toEqual(["cancelled", "cancelled", "done", "draft", "open"]);
+    expect(await as(OWNER).tasks.reopenMany({ ids: [...ids, 3, 5, 7] })).toEqual({ reopened: 2 });
+    expect([1, 2, 3, 5, 6, 7].map((id) => task(id).status)).toEqual(["open", "snoozed", "done", "open", "cancelled", "cancelled"]);
+    expect(await as(OWNER).tasks.cancelMany({ ids: [3] })).toEqual({ ids: [] });
+  });
+});
+
 describe("the page", () => {
   const page = read("client/src/pages/usip/TasksV2.tsx");
 
@@ -221,6 +267,25 @@ describe("the page", () => {
     expect(menu).toContain("Give to</DropdownMenuSubTrigger>");
     expect(menu).toContain("memberOpts.filter((m) => m.userId !== t.ownerUserId)");
     expect(menu).toContain("assign.mutate({ id: t.id, patch: { ownerUserId: m.userId } })");
+  });
+
+  it("acts on several at once only after a confirm, and Cancel can be undone", () => {
+    const give = page.slice(page.indexOf("const askGive ="), page.indexOf("const askCancel ="));
+    expect(give).toMatch(/confirmAction\(\{[\s\S]*\}, \(\) => giveMany\.mutate\(/);
+    const cancel = page.slice(page.indexOf("const askCancel ="), page.indexOf("const askCancel =") + 900);
+    expect(cancel).toMatch(/confirmAction\(\{[\s\S]*\}, \(\) => cancelMany\.mutate\(/);
+    expect(page.split("giveMany.mutate(")).toHaveLength(2);
+    expect(page.split("cancelMany.mutate(")).toHaveLength(2);
+    expect(page.slice(page.indexOf("const cancelMany ="), page.indexOf("const reopenMany ="))).toContain('{ label: "Undo", onClick: () => reopenMany.mutate({ ids: r.ids }) }');
+  });
+
+  it("ticks what the view and its filters list, never a closed task", () => {
+    const tickable = page.slice(page.indexOf("const tickable ="), page.indexOf("const sel ="));
+    expect(tickable).toContain('listed.filter((t) => t.status !== "done" && t.status !== "cancelled")');
+    expect(tickable).toContain("[selecting, activeTasks, approvalIds, view, assigneeFilter, relTypeFilter, timezone]");
+    // Called rather than mounted: a component declared in the page is remade on every render.
+    expect(page).toContain("const queueRow = (t: Task) => {");
+    expect(page).not.toContain("<QueueRow");
   });
 
   it("can take back a dismissed draft, since the autopilot then leaves the person alone for months", () => {

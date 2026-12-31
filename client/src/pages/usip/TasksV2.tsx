@@ -22,12 +22,13 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { SHOW_MORE_STEP, useShowMore } from "@/hooks/useShowMore";
+import { useRowSelection } from "@/hooks/useRowSelection";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { Link, useLocation, useSearch } from "wouter";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { toast } from "sonner";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
-import { ListPageHeader } from "@/components/usip/ListKit";
+import { BulkBar, ListPageHeader } from "@/components/usip/ListKit";
 import { trpc, type RouterInputs } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,7 @@ type Task = {
 };
 
 const nDrafts = (n: number) => `${n} draft${n === 1 ? "" : "s"}`;
+const nTasks = (n: number) => `${n.toLocaleString()} task${n === 1 ? "" : "s"}`;
 
 const TYPE_ICON: Record<string, typeof Phone> = {
   call: Phone,
@@ -269,6 +271,29 @@ export default function TasksV2() {
     onSuccess: (_r, v) => { invalidateAll(); toast.success(`Given to ${memberName(v.patch.ownerUserId)}`); },
     onError: (e) => toast.error(e.message),
   });
+  // Several ticked tasks at once (2026-12-31): hand them on, or close them.
+  const giveMany = trpc.tasks.giveMany.useMutation({
+    onSuccess: (r, v) => {
+      invalidateAll();
+      sel.clear();
+      if (r.given) toast.success(`${nTasks(r.given)} given to ${memberName(v.ownerUserId)}`);
+      else toast.info(`${memberName(v.ownerUserId)} has those already`);
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const cancelMany = trpc.tasks.cancelMany.useMutation({
+    onSuccess: (r) => {
+      invalidateAll();
+      sel.clear();
+      if (r.ids.length) toast.success(`${nTasks(r.ids.length)} cancelled`, { duration: 10_000, action: { label: "Undo", onClick: () => reopenMany.mutate({ ids: r.ids }) } });
+      else toast.info("Those tasks are closed already");
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const reopenMany = trpc.tasks.reopenMany.useMutation({
+    onSuccess: (r) => { invalidateAll(); toast.success(`${nTasks(r.reopened)} open again`); },
+    onError: (e) => toast.error(e.message),
+  });
   const snooze = trpc.tasks.snooze.useMutation({ onSuccess: invalidateAll, onError: (e) => toast.error(e.message) });
   // Reopen a closed task and Cancel an open one, as /tasks did (R72, X6.3).
   const setStatus = trpc.tasks.setStatus.useMutation({ onSuccess: invalidateAll, onError: (e) => toast.error(e.message) });
@@ -384,6 +409,40 @@ export default function TasksV2() {
   // 50 rows at a time (X4.2): the page rendered every task and draft at once,
   // 19,627 DOM nodes live. A new view or filter starts over at 50.
   const queueRows = useShowMore(listed, { view, assigneeFilter, relTypeFilter });
+  // Ticking covers this view with its filters, the rows not shown yet included.
+  const [selecting, setSelecting] = useState(false);
+  const tickable = useMemo(
+    () => (selecting ? listed.filter((t) => t.status !== "done" && t.status !== "cancelled") : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selecting, activeTasks, approvalIds, view, assigneeFilter, relTypeFilter, timezone],
+  );
+  const sel = useRowSelection(useMemo(() => tickable.map((t) => t.id), [tickable]));
+  const ticked = tickable.filter((t) => sel.isSelected(t.id));
+  const askGive = (userId: number) => {
+    const n = ticked.filter((t) => t.ownerUserId !== userId).length;
+    const fromOthers = ticked.filter((t) => t.ownerUserId != null && t.ownerUserId !== userId && t.ownerUserId !== user?.id).length;
+    const mine = userId === user?.id;
+    if (n === 0) { toast.info(`${memberName(userId)} has those already`); return; }
+    confirmAction({
+      title: mine ? `Take ${nTasks(n)}?` : `Give ${nTasks(n)} to ${memberName(userId)}?`,
+      description: [
+        `${n === 1 ? "It moves" : "They move"} to ${mine ? "your list." : "that person's list, and they get one notification."}`,
+        fromOthers ? `${n === 1 ? "It is" : fromOthers === 1 ? "One of them is" : `${fromOthers.toLocaleString()} of them are`} a colleague's now.` : "",
+      ].filter(Boolean).join(" "),
+      confirmLabel: mine ? "Take" : "Give",
+      destructive: false,
+    }, () => giveMany.mutate({ ids: [...sel.selected], ownerUserId: userId }));
+  };
+  const askCancel = () => confirmAction({
+    title: `Cancel ${nTasks(ticked.length)}?`,
+    description: [
+      ticked.length === 1 ? "It stays under All, where it can be reopened." : "They stay under All, where each can be reopened.",
+      ticked.some((t) => t.source === "ai") ? `Where an autopilot suggested the task, it then leaves that person or deal alone for up to ${DISMISSED_SUGGESTION_DAYS} days.` : "",
+    ].filter(Boolean).join(" "),
+    confirmLabel: ticked.length === 1 ? "Cancel it" : "Cancel them",
+    cancelLabel: "Keep",
+    destructive: false,
+  }, () => cancelMany.mutate({ ids: [...sel.selected] }));
   const draftRows = useShowMore(draftTasks);
   // "Recently closed" deliberately includes CANCELLED, not just done.
   // Dismissing an AI-drafted task sets status="cancelled" (activities.dismissDraft),
@@ -413,18 +472,27 @@ export default function TasksV2() {
     );
   };
 
-  const QueueRow = ({ t }: { t: Task }) => {
+  // Called, not mounted as a component: one declared in here is a new type on
+  // every render, which re-made each row, closing its open menu and dropping
+  // the keyboard's place on a tick.
+  const queueRow = (t: Task) => {
     const href = recordHref(t);
     // The shared rule (R72), the one /tasks and the stat cards use.
     const isOverdue = taskDueState(t.dueAt, now, timezone) === "overdue";
     const isCall = t.type === "call";
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40 sm:flex-nowrap">
-        <button
-          onClick={() => complete.mutate({ id: t.id })}
-          title="Mark complete"
-          className="shrink-0 size-5 rounded-full border flex items-center justify-center hover:bg-muted transition-colors"
-        />
+      <div key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40 sm:flex-nowrap">
+        {selecting ? (
+          <label className="-m-2 flex size-9 shrink-0 cursor-pointer items-center justify-center">
+            <input type="checkbox" className="size-4 accent-primary" aria-label={`Select ${t.title}`} checked={sel.isSelected(t.id)} onChange={() => sel.toggle(t.id)} />
+          </label>
+        ) : (
+          <button
+            onClick={() => complete.mutate({ id: t.id })}
+            title="Mark complete"
+            className="shrink-0 size-5 rounded-full border flex items-center justify-center hover:bg-muted transition-colors"
+          />
+        )}
         <TypeIcon type={t.type} />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium flex items-center gap-1.5">
@@ -763,6 +831,11 @@ export default function TasksV2() {
                     ))}
                   </select>
                 </span>}
+                {view !== "done" && listed.length > 0 && (
+                  <Button size="sm" variant="outline" className="h-7 text-xs" aria-pressed={selecting} onClick={() => { sel.clear(); setSelecting(!selecting); }}>
+                    {selecting ? "Done selecting" : "Select"}
+                  </Button>
+                )}
               </div>
             </div>
             {/* /tasks' tabs, folded in (R72, X6.3). Counts are this list's,
@@ -775,7 +848,31 @@ export default function TasksV2() {
                 </button>
               ))}
             </div>
-            <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
+            {/* clip, not hidden: the actions stay in view down a long list. Their offset is the page scroller's padding. */}
+            <div className="rounded-xl border bg-card overflow-clip shadow-sm">
+              {tickable.length > 0 && <div className="sticky -top-4 z-10 bg-card md:-top-6">{sel.count === 0 ? (
+                <div className="flex h-11 items-center gap-2 border-b px-3 text-xs text-muted-foreground">
+                  Tick the tasks to give or cancel.
+                  <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={sel.toggleAll}>Select all {tickable.length.toLocaleString()}</Button>
+                </div>
+              ) : (
+                <BulkBar count={sel.count} onClear={sel.clear}>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="sm" className="gap-1.5" disabled={giveMany.isPending}><User className="size-4" /> Give to</Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="max-h-72 w-56 overflow-y-auto">
+                      {memberOpts.map((m) => (
+                        <DropdownMenuItem key={m.userId} onClick={() => askGive(m.userId)}>
+                          <span className="truncate">{memberName(m.userId)}{m.userId === user?.id ? " (you)" : ""}</span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  <Button variant="ghost" size="sm" className="gap-1.5" disabled={cancelMany.isPending} onClick={askCancel}><X className="size-4" /> Cancel tasks</Button>
+                  {!sel.allSelected && <Button variant="ghost" size="sm" onClick={sel.toggleAll}>Select all {tickable.length.toLocaleString()}</Button>}
+                </BulkBar>
+              )}</div>}
               {active.isLoading ? (
                 <div className="p-3 space-y-2">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-10 rounded bg-muted/50 animate-pulse" />)}</div>
               ) : active.error ? (
@@ -792,7 +889,7 @@ export default function TasksV2() {
                   </div>
                 ) : (
                   <>
-                    {queueRows.shown.map((t) => (t.status === "done" || t.status === "cancelled" ? <ClosedRow key={t.id} t={t} /> : <QueueRow key={t.id} t={t} />))}
+                    {queueRows.shown.map((t) => (t.status === "done" || t.status === "cancelled" ? <ClosedRow key={t.id} t={t} /> : queueRow(t)))}
                     {queueRows.remaining > 0 && (
                       <button type="button" onClick={queueRows.showMore} className="w-full border-t px-3 py-2 text-center text-xs font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground">
                         Show {Math.min(queueRows.remaining, SHOW_MORE_STEP)} more tasks ({queueRows.remaining.toLocaleString()} not shown)
@@ -835,7 +932,7 @@ export default function TasksV2() {
                 </div>
               ) : (
                 <>
-                  {queueRows.shown.map((t) => <QueueRow key={t.id} t={t} />)}
+                  {queueRows.shown.map(queueRow)}
                   {queueRows.remaining > 0 && (
                     <button type="button" onClick={queueRows.showMore} className="w-full border-t px-3 py-2 text-center text-xs font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground">
                       Show {Math.min(queueRows.remaining, SHOW_MORE_STEP)} more tasks ({queueRows.remaining.toLocaleString()} not shown)
