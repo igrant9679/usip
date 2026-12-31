@@ -20,7 +20,7 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "unconfirmed-fits", at: "2026-12-31T16:20:00Z",
+    id: "unconfirmed-fits", at: "2026-12-31T16:00:00Z",
     title: "Good fits a campaign can't write to",
     body: "Campaigns only write to email addresses that are confirmed, so good fits with an address nobody has verified were left out without a word. People to reach out to on Home now says how many there are and opens exactly those people, so you can select them and choose Verify emails.",
     href: "/v2/home?view=today",
