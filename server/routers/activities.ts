@@ -23,6 +23,7 @@ import { deadlineFrom } from "../services/calendarDeadline";
 import { readableMentions } from "@shared/mentions";
 import { affectedRowsOf } from "../_core/claim";
 import { assertOwnSettings } from "../services/sharedSettings";
+import { withTaskRecords } from "../services/taskRecords";
 
 const TASK_TYPES = ["call", "email", "meeting", "linkedin", "todo", "follow_up", "social_touch", "manual_email", "meeting_prep", "crm_update", "generic_action"] as const;
 
@@ -135,7 +136,10 @@ export const tasksRouter = router({
         : input?.order === "soonest" ? [sql`${tasks.dueAt} is null`, asc(tasks.dueAt), asc(tasks.id)]
         : [asc(tasks.dueAt), asc(tasks.id)];
       const q = db.select().from(tasks).where(and(...conds)).orderBy(...order);
-      return input?.limit ? q.limit(input.limit) : q;
+      const rows = await (input?.limit ? q.limit(input.limit) : q);
+      // One record's own tasks are read on that record, which says its name already.
+      if (input?.relatedId) return rows.map((t) => ({ ...t, recordName: null, recordGone: false }));
+      return withTaskRecords(db, ctx.workspace.id, rows);
     }),
 
   create: repProcedure

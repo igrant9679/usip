@@ -1,11 +1,11 @@
 /**
  * SortMenu — the "Sort" control (sort-icon button + chevron).
  *
- * Opens a popover with a "Sort by" label (+ info icon), a field Select, a
- * direction Select (Ascending / Descending), and an Apply button that is
- * disabled until a valid field is chosen. Pending field/direction live locally
- * and reset to unset each time the popover opens (matching Apollo's "Select…"
- * default); committing calls onApply so the page re-sorts the loaded rows.
+ * Opens a popover with a "Sort by" label, a field Select, a direction Select
+ * (Ascending / Descending), and an Apply button that is off until something
+ * changes. It opens on the sort in effect (2026-12-31): it said "Select…" and
+ * Descending over a list sorted by fit, so turning a sort around meant
+ * finding its field again. Applying calls onApply, so the page re-sorts.
  */
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowUpDown, ChevronDown, Info } from "lucide-react";
+import { ArrowUpDown, ChevronDown } from "lucide-react";
 import { SORT_FIELDS, type SortField, type SortDir } from "./peopleShared";
 import { TB_LABEL } from "./toolbarLabel";
 
@@ -34,10 +34,8 @@ export function SortMenu({ onApply, current, narrowLabel = false }: { onApply: (
   const [field, setField] = useState<SortField | "">("");
   const [dir, setDir] = useState<SortDir>("desc");
 
-  // Reset the pending selection each time the popover opens (Apollo shows an
-  // unselected "Select…" with Descending pre-chosen and Apply disabled).
   const handleOpenChange = (o: boolean) => {
-    if (o) { setField(""); setDir("desc"); }
+    if (o) { setField(current?.field ?? ""); setDir(current?.dir ?? "desc"); }
     setOpen(o);
   };
 
@@ -49,10 +47,7 @@ export function SortMenu({ onApply, current, narrowLabel = false }: { onApply: (
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-3 space-y-3">
-        <div className="flex items-center gap-1.5 text-[13px] font-medium">
-          Sort by
-          <Info className="size-3.5 text-muted-foreground" />
-        </div>
+        <div className="text-[13px] font-medium">Sort by</div>
 
         <Select value={field} onValueChange={(v) => setField(v as SortField)}>
           <SelectTrigger className="h-8 text-[13px]">
@@ -79,7 +74,7 @@ export function SortMenu({ onApply, current, narrowLabel = false }: { onApply: (
           <Button
             size="sm"
             className="h-8"
-            disabled={!field}
+            disabled={!field || (field === current?.field && dir === current?.dir)}
             onClick={() => { if (field) { onApply(field, dir); setOpen(false); } }}
           >
             Apply

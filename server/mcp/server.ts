@@ -65,7 +65,7 @@ export const MCP_TOOLS: Tool[] = [
     description: "Open tasks, soonest due first: yours, or everyone's if your role allows.",
     inputSchema: { type: "object", properties: { everyone: { type: "boolean" }, limit: { type: "integer", minimum: 1, maximum: 50 } }, additionalProperties: false },
     run: async (c, a) => (await c.tasks.list({ mine: a.everyone === true ? undefined : true, status: "open", order: "soonest", limit: LIMIT(a.limit, 20, 50) }) as Array<Record<string, unknown>>)
-      .map((t) => pick(t, ["id", "title", "type", "priority", "dueAt", "relatedType", "relatedId", "ownerUserId"])),
+      .map((t) => pick(t, ["id", "title", "type", "priority", "dueAt", "relatedType", "relatedId", "recordName", "ownerUserId"])),
   },
   {
     name: "approvals",

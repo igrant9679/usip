@@ -55,7 +55,7 @@ import { HeaderActions } from "@/components/usip/HeaderActions";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
-import { taskRecordHref } from "@/lib/taskRecord";
+import { taskRecordHref, taskRecordName, taskWithoutRecord } from "@/lib/taskRecord";
 import { RelatedRecordPicker, type RelatedRecord } from "@/components/usip/RelatedRecordPicker";
 import { bucketTasks, recentlyClosed, seesAllTasks, taskDueState } from "@shared/taskRules";
 import { ATTENTION_DAYS } from "@shared/attentionQueues";
@@ -76,6 +76,8 @@ type Task = {
   aiReasoning?: string | null;
   aiConfidence?: number | null;
   relatedType?: string | null;
+  recordName?: string | null;
+  recordGone?: boolean;
   relatedId?: number | null;
   /** Who the task belongs to. tasks.list returns whole rows, so this was
    *  always on the wire — this page simply never read it (2026-10-29). */
@@ -496,8 +498,8 @@ export default function TasksV2() {
           {/* The record, owner and due date wrap on a phone (audit U8). */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
             {href
-              ? <Link href={href} className="inline-flex items-center gap-1 hover:underline"><Link2 className="size-3" /> {t.relatedType}</Link>
-              : <span>No linked record</span>}
+              ? <Link href={href} className="inline-flex min-w-0 items-center gap-1 hover:underline"><Link2 className="size-3 shrink-0" /> <span className="truncate">{taskRecordName(t)}</span></Link>
+              : <span>{taskWithoutRecord(t)}</span>}
             {/* Whose task it is. "No one" is said too: no rep has it in their list. */}
             <span className="inline-flex items-center gap-1 shrink-0"><User className="size-3" />{memberName(t.ownerUserId) ?? "No one yet"}</span>
             {t.aiReasoning && <span className="truncate italic">· {t.aiReasoning}</span>}
@@ -602,7 +604,7 @@ export default function TasksV2() {
           {t.aiReasoning && <div className="text-xs text-muted-foreground mt-0.5">{t.aiReasoning}</div>}
           <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground mt-0.5">
             <span className="capitalize">{(t.type ?? "todo").replace(/_/g, " ")}</span>
-            {href && <Link href={href} className="inline-flex items-center gap-1 hover:underline">· <Link2 className="size-3" /> {t.relatedType}</Link>}
+            {href && <Link href={href} className="inline-flex min-w-0 items-center gap-1 hover:underline">· <Link2 className="size-3 shrink-0" /> <span className="truncate">{taskRecordName(t)}</span></Link>}
             <span>· {fmtDue(t.dueAt)}</span>
           </div>
         </div>

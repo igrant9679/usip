@@ -25,7 +25,7 @@ import { RelatedRecordPicker, type RelatedRecord } from "@/components/usip/Relat
 import { recentlyClosed, seesAllTasks, taskDueState, WORKABLE_TASK_STATUSES } from "@shared/taskRules";
 import { SHOW_MORE_STEP, useShowMore } from "@/hooks/useShowMore";
 import { invalidateTaskReads } from "@/lib/entityCache";
-import { taskRecordHref } from "@/lib/taskRecord";
+import { taskRecordHref, taskRecordName } from "@/lib/taskRecord";
 
 type TaskRow = {
   id: number;
@@ -40,6 +40,8 @@ type TaskRow = {
   ownerUserId: number | null;
   relatedType: string | null;
   relatedId: number | null;
+  recordName?: string | null;
+  recordGone?: boolean;
 };
 
 const PRIORITY_TONE: Record<string, "default" | "success" | "warning" | "danger" | "muted"> = {
@@ -78,7 +80,7 @@ function TaskItem({ t, onToggle, onCancel, members }: { t: TaskRow; onToggle: ()
         <div className={`text-sm ${t.status === "done" ? "line-through text-muted-foreground" : "font-medium"}`}>{t.title}</div>
         <div className="flex flex-wrap items-center gap-x-2 mt-0.5 text-[11px] text-muted-foreground">
           {owner && <span className="flex items-center gap-1"><User className="size-3" />{owner.name ?? "—"}</span>}
-          {href && <Link href={href} className="flex items-center gap-1 hover:underline"><LinkIcon className="size-3" />{t.relatedType}</Link>}
+          {href && <Link href={href} className="flex items-center gap-1 hover:underline"><LinkIcon className="size-3" />{taskRecordName(t)}</Link>}
           {t.type && t.type !== "todo" && <span>{t.type}</span>}
         </div>
         {t.description && <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{t.description}</div>}
