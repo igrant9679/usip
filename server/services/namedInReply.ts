@@ -168,11 +168,21 @@ export function namedInReply(reply: Pick<ReplyRow, "fromEmail" | "fromName" | "b
   return out;
 }
 
-const NO_LONGER = String.raw`no longer (?:be )?(?:with\b|employed\b|(?:work|works|working) (?:at|for|with|here)\b|(?:a )?part of\b|affiliated\b|associated\b)`;
+/** Either way of writing a word's first letter: a pattern that tells a name by its capital can't ignore case. */
+const eitherCase = (words: string) => words.replace(/(^|[| ])(\p{Ll})/gu, (_all, before: string, first: string) => `${before}[${first.toUpperCase()}${first}]`);
+const NOT_A_JOB = eitherCase(String.raw`committee|subcommittee|project|team|program|programme|initiative|task force|working group|panel|process|effort|campaign|list|account|vendor|provider|supplier|carrier|location|branch|campus|board(?! of\b)`);
+/**
+ * "No longer part of the purchasing committee", "no longer with that vendor":
+ * something given up, not the job. Taken for leaving, it marked an address that
+ * still works as invalid (2026-12-31).
+ */
+const GIVEN_UP = String.raw`(?! (?:(?:with|of|at|for|by) )?(?:[Yy]our\b|(?:that )?(?:(?!(?:and|or|but|so|as|since|because|that|which|who|at|on|in|for|to|from)\b)[\p{L}\p{N}'’&-]+ ){0,4}(?:${NOT_A_JOB})(?:e?s)?\b))`;
+const EMPLOYER = String.raw`(?:company|organi[sz]ation|firm|school|district|college|university|agency|foundation|bank|business)`;
+const NO_LONGER = String.raw`no longer (?:be )?(?:with\b|employed\b|(?:work|works|working) (?:at\b(?! (?:home|night|weekends|the moment|this time)\b)|for\b|here\b|with\b(?= (?:us|them|(?:(?:the|this|our) )?${EMPLOYER})\b))|(?:a )?part of\b|affiliated\b|associated\b)${GIVEN_UP}`;
 /** "I have left the school for the holidays" is an away note. */
 const FOR_A_WHILE = String.raw`(?! (?:early|today|now for|until|on|for (?:the |a |my |our )?(?:day|night|evening|week|weekend|month|summer|winter|spring|fall|autumn|year|holidays?|break|vacation|leave|few|christmas|thanksgiving))\b)`;
-const LEFT_JOB = String.raw`left (?:(?:my|his|her|their|the) (?:role|position|job|post)\b|(?:the |our )?(?:company|organi[sz]ation|firm|school|district|college|university|agency|foundation|bank|business)\b)${FOR_A_WHILE}`;
-const I_LEFT = new RegExp(String.raw`\bI(?:[’']m| am| will| have|[’']ve)? (?:now |recently |since )?(?:${NO_LONGER}|${LEFT_JOB}|retired\b)`, "i");
+const LEFT_JOB = String.raw`left (?:(?:my|his|her|their|the) (?:role|position|job|post)\b|(?:the |our )?${EMPLOYER}\b)${FOR_A_WHILE}`;
+const I_LEFT = new RegExp(String.raw`\bI(?:[’']m| am| will| have|[’']ve)? (?:now |recently |since )?(?:${NO_LONGER}|${LEFT_JOB}|retired\b)`, "iu");
 const THEY_LEFT = new RegExp(String.raw`(\p{Lu}[\p{L}'’-]+(?: \p{Lu}[\p{L}'’.-]*){0,3}) (?:is |has |will )?(?:now |recently |since )?(?:${NO_LONGER}|${LEFT_JOB}|retired\b)`, "gu");
 
 /**

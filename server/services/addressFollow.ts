@@ -25,6 +25,7 @@
  */
 import { and, eq, inArray, ne, or } from "drizzle-orm";
 import { accounts, activities, contacts, leads, prospectLinkedinEnrichments, prospectQueue, prospects } from "../../drizzle/schema";
+import { isGenericInboxEmail } from "../../shared/genericEmail";
 import { recordAudit } from "../audit";
 import type { getDb } from "../db";
 import { withIdentityRekey } from "./are/queueIdentity";
@@ -263,19 +264,25 @@ export async function retireOldWorkAddress(db: Db, workspaceId: number, personId
 
 /**
  * A person's reply says they have left (services/referralHandler): the address
- * they wrote from is set aside, on whichever record of theirs holds it. False
- * when no People row has that address, or it is set aside already.
+ * they wrote from is set aside on every People row that holds it: with two, only
+ * the one the reply is filed under was, and the other went on being written to
+ * (2026-12-31). A shared inbox outlives the one who left it, so there it is only
+ * that person's. False when no row has that address, or all are set aside already.
  */
 export async function retireAddressOfLeaver(db: Db, workspaceId: number, reply: { id: number; fromEmail: string; prospectId?: number | null }, company: string | null, now = new Date()): Promise<boolean> {
   const rows = await db.select({ id: prospects.id, email: prospects.email, linkedContactId: prospects.linkedContactId, linkedLeadId: prospects.linkedLeadId, fieldProvenance: prospects.fieldProvenance })
-    .from(prospects).where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.email, reply.fromEmail.trim().toLowerCase()))).limit(5);
-  const person = rows.find((p) => p.id === reply.prospectId) ?? (rows.length === 1 ? rows[0] : undefined);
-  if (!person?.email || (person.fieldProvenance as { email?: { leftCompany?: unknown } } | null)?.email?.leftCompany) return false;
-  await setWorkAddressAside(db, workspaceId, { ...person, email: person.email }, {
-    company: company || businessDomainFromEmail(person.email) || "their company", source: `reply #${reply.id}`, now,
-    because: `They wrote that they have left, so ${person.email} is marked invalid and no sequence or campaign writes to it.`,
-  });
-  return true;
+    .from(prospects).where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.email, reply.fromEmail.trim().toLowerCase()))).limit(50);
+  const theirs = isGenericInboxEmail(reply.fromEmail) && rows.length > 1 ? rows.filter((p) => p.id === reply.prospectId) : rows;
+  let done = false;
+  for (const person of theirs) {
+    if (!person.email || (person.fieldProvenance as { email?: { leftCompany?: unknown } } | null)?.email?.leftCompany) continue;
+    await setWorkAddressAside(db, workspaceId, { ...person, email: person.email }, {
+      company: company || businessDomainFromEmail(person.email) || "their company", source: `reply #${reply.id}`, now,
+      because: `They wrote that they have left, so ${person.email} is marked invalid and no sequence or campaign writes to it.`,
+    });
+    done = true;
+  }
+  return done;
 }
 
 /** Mark one work address as left behind: on the person, on their contacts and lead that hold the same one, and on their timeline. */
