@@ -301,7 +301,7 @@ export default function AnalyticsV2() {
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <StatCard size="sm" className="col-span-2 sm:col-span-1" label="Enrolled (sequences)" value={outreach.enrolled} />
                 <StatCard size="sm" label="AI tasks open" value={(taskStats.data as any)?.aiOpen ?? 0} color={AI} />
-                <StatCard size="sm" label="Replies to handle" value={(convStats.data as any)?.unhandled ?? 0} color={AI} />
+                <StatCard size="sm" label="Replies to answer" value={(convStats.data as any)?.unhandled ?? 0} color={AI} />
               </div>
             </section>
 

@@ -15,6 +15,7 @@ export const ATTENTION_DAYS = 30;
 export const ATTENTION_QUEUES = {
   proposedMeetings: { href: "/v2/meetings", one: "meeting to approve", many: "meetings to approve" },
   unhandledReplies: { href: "/v2/inbox", one: "reply to answer", many: "replies to answer" },
+  awayNotes: { href: "/v2/inbox?filter=out_of_office", one: "away note", many: "away notes" },
   socialReplies: { href: "/v2/inbox?tab=social", one: "social reply to answer", many: "social replies to answer" },
   areApprovals: { href: "/are/approvals", one: "prospect to approve", many: "prospects to approve" },
   aiDrafts: { href: "/v2/emails?status=awaiting&source=ai_draft", one: "AI draft to review", many: "AI drafts to review" },

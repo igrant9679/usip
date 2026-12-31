@@ -128,7 +128,7 @@ describe("one page, whose tabs are the old pages' own components", () => {
     expect(PAGE).toContain('import { MailboxPanel } from "@/pages/usip/Mailbox";');
     expect(PAGE).toContain('import { SocialChatsPanel } from "@/pages/usip/UnifiedInbox";');
     expect(PAGE).toContain('import { NotificationsPanel } from "@/pages/usip/Inbox";');
-    expect(PAGE).toContain('<ConversationsPanel channel="email" openReplyId={replyId} />');
+    expect(PAGE).toContain('<ConversationsPanel channel="email" openReplyId={replyId} startFilter={replyFilterFrom(search)} />');
     expect(PAGE).toContain('<MailboxPanel className="flex-1 min-h-0" />');
     expect(PAGE).toContain('<SocialChatsPanel className="flex-1 min-h-0 mt-2 border-t" />');
     expect(PAGE).toContain('<ConversationsPanel key="social" channel="social" />');

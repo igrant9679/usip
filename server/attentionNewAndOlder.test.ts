@@ -60,6 +60,7 @@ const add = (table: string, o: Record<string, unknown>) => { rows(table).push({ 
 const PUT: Record<AttentionQueueKey, (at: Date, ws?: number) => number> = {
   proposedMeetings: (at, ws = WS) => add("meetings", { workspaceId: ws, status: "proposed", title: "Intro", contactName: "Ada Test", contactEmail: "ada@example.org", createdAt: at }),
   unhandledReplies: (at, ws = WS) => add("email_replies", { workspaceId: ws, draftId: 1, campaignId: null, fromEmail: "pat@example.org", subject: "Re: Hello", receivedAt: at, handledAt: null, replyClass: null }),
+  awayNotes: (at, ws = WS) => add("email_replies", { workspaceId: ws, draftId: 1, campaignId: null, fromEmail: "pat@example.org", subject: "Automatic reply", receivedAt: at, handledAt: null, replyClass: "out_of_office" }),
   // In a chat we wrote in first: a stranger's message is not a reply (services/replyScope.ts).
   socialReplies: (at, ws = WS) => {
     add("unipile_messages", { workspaceId: ws, direction: "outbound", chatId: "chat-1", createdAt: OLD });

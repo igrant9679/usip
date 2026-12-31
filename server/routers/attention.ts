@@ -38,7 +38,7 @@ import { workspaceProcedure } from "../_core/workspace";
 import { router } from "../_core/trpc";
 import { remindableMeetingStatuses } from "@shared/meetingStatus";
 import { addressHeld, proposalStanding } from "../services/meetingStanding";
-import { genuineReplyScope, genuineSocialReplyScope } from "../services/replyScope";
+import { awayNoteWaiting, genuineReplyScope, genuineSocialReplyScope, waitsForAnswer } from "../services/replyScope";
 import { countReplies, emailsSent } from "../services/activityMetrics";
 import { allowanceFor } from "../services/prospectAllowance";
 import { allowanceUsedUp, allowanceUsedUpReason } from "@shared/prospectAllowance";
@@ -73,6 +73,8 @@ const EMPTY = {
   aiDrafts: { count: 0, fresh: 0, items: [] as { id: number; subject: string | null; toEmail: string | null }[] },
   proposedMeetings: { count: 0, fresh: 0, items: [] as { id: number; title: string; contactName: string | null }[] },
   unhandledReplies: { count: 0, fresh: 0, items: [] as { fromEmail: string; subject: string | null; receivedAt: Date }[] },
+  /** Automatic replies: nobody to answer, and one press in Inbox resumes their senders. */
+  awayNotes: { count: 0, fresh: 0 },
   areApprovals: { count: 0, fresh: 0, byCampaign: [] as { campaignId: number; name: string; count: number; fresh: number }[] },
   draftTasks: { count: 0, fresh: 0 },
   /** Somebody's decision, so listed and never counted as needing you. */
@@ -116,6 +118,7 @@ export const attentionRouter = router({
       meetItems,
       [replyAgg],
       replyItems,
+      [awayAgg],
       areByCampaign,
       [taskAgg],
       paused,
@@ -157,11 +160,13 @@ export const attentionRouter = router({
         .where(and(eq(meetings.workspaceId, ws), eq(meetings.status, "proposed"))),
       meetingsToApprove(db, ws, cutoff),
       db.select(waiting(emailReplies.receivedAt)).from(emailReplies)
-        .where(and(eq(emailReplies.workspaceId, ws), genuineReplyScope(), isNull(emailReplies.handledAt))),
+        .where(and(eq(emailReplies.workspaceId, ws), genuineReplyScope(), waitsForAnswer())),
       db.select({ fromEmail: emailReplies.fromEmail, subject: emailReplies.subject, receivedAt: emailReplies.receivedAt })
         .from(emailReplies)
-        .where(and(eq(emailReplies.workspaceId, ws), genuineReplyScope(), isNull(emailReplies.handledAt), gte(emailReplies.receivedAt, cutoff)))
+        .where(and(eq(emailReplies.workspaceId, ws), genuineReplyScope(), waitsForAnswer(), gte(emailReplies.receivedAt, cutoff)))
         .orderBy(desc(emailReplies.receivedAt)).limit(5),
+      db.select(waiting(emailReplies.receivedAt)).from(emailReplies)
+        .where(and(eq(emailReplies.workspaceId, ws), genuineReplyScope(), awayNoteWaiting())),
       // Only campaigns the Approvals page lists: one deleted or archived has
       // nobody to approve, and people left behind in it were counted (2026-12-24).
       // They wait from when their research was done, not from when they were found.
@@ -281,6 +286,7 @@ export const attentionRouter = router({
     const aiDrafts = { ...tally(draftAgg), items: draftItems };
     const proposedMeetings = { ...tally(meetAgg), items: meetItems };
     const unhandledReplies = { ...tally(replyAgg), items: replyItems };
+    const awayNotes = tally(awayAgg);
     const areApprovals = inAll(areByCampaign.map((r) => ({
       campaignId: r.campaignId, name: nameOf.get(r.campaignId) ?? `Campaign ${r.campaignId}`, ...tally(r),
     })));
@@ -307,7 +313,7 @@ export const attentionRouter = router({
     }
 
     const split = splitAttention({
-      aiDrafts, proposedMeetings, unhandledReplies, areApprovals, draftTasks, sequenceDrafts, crmDrafts,
+      aiDrafts, proposedMeetings, unhandledReplies, awayNotes, areApprovals, draftTasks, sequenceDrafts, crmDrafts,
       socialReplies, optimizationRecs, chatFollowUps, routingSuggestions, campaignProposals,
     });
 
@@ -317,6 +323,7 @@ export const attentionRouter = router({
       aiDrafts,
       proposedMeetings,
       unhandledReplies,
+      awayNotes,
       areApprovals,
       draftTasks,
       pausedCampaigns: paused,

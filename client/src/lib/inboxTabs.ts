@@ -10,6 +10,8 @@
  *                               tab says mailbox, else the reply itself on the
  *                               Replies tab (Meetings links "the reply that
  *                               booked this" this way)
+ *   ?filter=out_of_office       the Replies tab with only the away notes (Home
+ *                               links them so)
  *   ?view=chats                 the Social tab's live chats (the old Unified
  *                               Inbox) instead of its classified replies
  */
@@ -41,6 +43,11 @@ export function inboxStateFrom(search: string): { tab: InboxTab; view: SocialVie
     view: q.get("view") === "chats" ? "chats" : "replies",
     replyId: reply && /^\d+$/.test(reply) ? Number(reply) : null,
   };
+}
+
+/** What the Replies tab's list opens on. */
+export function replyFilterFrom(search: string): "out_of_office" | "all" {
+  return new URLSearchParams(search.replace(/^\?/, "")).get("filter") === "out_of_office" ? "out_of_office" : "all";
 }
 
 /** The URL for a tab (and, on Social, a view). Other state is dropped on purpose: it belonged to the tab being left. */

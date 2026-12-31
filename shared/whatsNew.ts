@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "away-notes-apart", at: "2026-12-31T12:30:00Z",
+    title: "Away notes no longer count as replies to answer",
+    body: "\"Replies to answer\" on Home and in Inbox now counts what a person wrote. Automatic out-of-office notes are listed apart, and one press on Resume when they're back lets each of those people carry on from the day they return, instead of opening the notes one by one.",
+    href: "/v2/inbox",
+  },
+  {
     id: "reply-names-somebody", at: "2026-12-31T12:15:00Z",
     title: "When a reply names someone else, add them in one press",
     body: "\"I've left, please contact Dana Reyes\" now shows on the reply as \"Names Dana Reyes\", in away notes too. Open it, check the name and press Add to People: their company is filled in and the sentence is on their timeline. Whoever writes that they no longer work there isn't emailed again. And the button on a reply says what it will do.",

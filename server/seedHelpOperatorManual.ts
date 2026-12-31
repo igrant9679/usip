@@ -403,7 +403,7 @@ Archived workspaces are excluded from every job.
 1. **Home → attention panel**, top to bottom. Each row is a queue; empty the queue, not the row.
    - **AI drafts** (Emails → AI Pipeline): approve, edit or discard. Read at least two in full every day; you are training your own trust.
    - **Engine approvals** (campaign → Prospects, or the Approvals page for every campaign at once): release the batch if the campaign runs batch approval. Nothing sends until you do.
-   - **Unhandled replies** (Inbox → Replies): answer within one business day. A human reply beats any sequence step, and handling one stops the sequence for that person.
+   - **Replies to answer** (Inbox → Replies): answer within one business day. **Away notes** are listed apart; press **Resume when they're back** once for all of them. A human reply beats any sequence step, and handling one stops the sequence for that person.
    - **Proposed meetings** (Meetings): confirm or decline the candidate times.
    - **Draft tasks** (Tasks): accept or dismiss the next-best actions.
    - **Routing suggestions and campaign proposals** (Revenue Engine hub): decide; the engine keeps proposing until you do.
