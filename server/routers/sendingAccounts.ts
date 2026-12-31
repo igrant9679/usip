@@ -255,14 +255,14 @@ export const AccountCreateInput = z.object({
   warmupStatus: z.enum(["not_started", "in_progress", "complete"]).optional(),
   /* Mailbox setup flow (migration 0118) */
   isDefault: z.boolean().optional(),
-  hourlySendLimit: z.number().int().min(1).max(1000).optional(),
+  /** 0 is "no hourly limit". One given here applies at once (see update). */
+  hourlySendLimit: z.number().int().min(0).max(1000).optional(),
   signature: z.string().max(8000).nullable().optional(),
   signatureCompleted: z.boolean().optional(),
   sendingLimitsCompleted: z.boolean().optional(),
   optOutCompleted: z.boolean().optional(),
   optOutEnabled: z.boolean().optional(),
   optOutMessage: z.string().max(2000).nullable().optional(),
-  forwardingEmail: z.string().email().nullable().optional(),
 });
 
 const PoolMemberInput = z.object({
@@ -713,6 +713,9 @@ export const sendingAccountsRouter = router({
       // against a schema-level default leaking back into a partial update.
       const patch: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(rest)) if (v !== undefined) patch[k] = v;
+      // An hourly number somebody sent is one they chose, so sending goes by it
+      // (shared/mailboxLimits): it was stored and ignored.
+      if (input.hourlySendLimit !== undefined && input.sendingLimitsCompleted === undefined) patch.sendingLimitsCompleted = true;
       // A BLANK key means "keep the stored one", not "clear it". The UI never
       // receives the existing key back (it cannot — only the ciphertext is
       // stored), so an empty field is the absence of a change. Without this,
@@ -839,6 +842,8 @@ export const sendingAccountsRouter = router({
           imapPort: row.imapPort ?? 993,
           dailySendLimit: row.dailySendLimit ?? 50,
           hourlySendLimit: row.hourlySendLimit ?? 6,
+          // The file's own number applies; without one, nobody chose the 6.
+          sendingLimitsCompleted: row.hourlySendLimit != null,
           connectionStatus: "untested",
         } as never);
         created++;

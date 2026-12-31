@@ -181,7 +181,7 @@ describe("sending limits are enforced, not just stored", () => {
     // The column is NOT NULL default 6; enforcing it for mailboxes whose owner
     // never opened that step would force a value nobody chose.
     const fn = limits.slice(limits.indexOf("export async function assertSendAllowed"));
-    expect(fn).toContain("acct.sendingLimitsCompleted && acct.hourlySendLimit > 0");
+    expect(fn).toContain("const hourly = hourlyLimitOf(acct);"); // the rule itself: mailboxLimits.test.ts
   });
 
   it("the campaign pool skips an hourly-exhausted inbox instead of failing", () => {

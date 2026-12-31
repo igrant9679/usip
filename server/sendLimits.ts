@@ -40,6 +40,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { emailDrafts, emailLog, sendingAccounts, workspaceSettings } from "../drizzle/schema";
 import { getDb } from "./db";
+import { hourlyLimitOf } from "@shared/mailboxLimits";
 import { utcDayStart } from "@shared/timeWindows";
 
 /** Conservative workspace-wide cap when no per-workspace override is set. */
@@ -298,12 +299,13 @@ export async function assertSendAllowed(
   // mailbox whose owner never opened that step — forcing a value nobody chose,
   // which is the opposite of the rule. Completing the step is the signal that
   // these numbers are the owner's.
-  if (acct.sendingLimitsCompleted && acct.hourlySendLimit > 0) {
+  const hourly = hourlyLimitOf(acct);
+  if (hourly != null) {
     const lastHour = await getAccountSentLastHour(accountId, workspaceId);
-    if (lastHour >= acct.hourlySendLimit) {
+    if (lastHour >= hourly) {
       throw new TRPCError({
         code: "TOO_MANY_REQUESTS",
-        message: `Sending account ${acct.fromEmail} hit its hourly limit (${lastHour}/${acct.hourlySendLimit}). It will resume automatically within the hour.`,
+        message: `Sending account ${acct.fromEmail} hit its hourly limit (${lastHour}/${hourly}). It will resume automatically within the hour.`,
       });
     }
   }

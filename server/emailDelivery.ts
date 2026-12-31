@@ -27,6 +27,7 @@ import {
   sendingAccountDailyStats,
 } from "../drizzle/schema";
 import { getDb } from "./db";
+import { hourlyLimitOf } from "@shared/mailboxLimits";
 import { isDefinitelyNotSent } from "./services/draftSend";
 import { logEmailSend, type EmailLogMeta, type EmailLogSource } from "./services/email/logSend";
 import { recordEmailsSent } from "./usageCounters";
@@ -361,9 +362,8 @@ export async function choosePoolAccount(workspaceId: number, except: ReadonlySet
   let chosen = eligible[0].a;
   let hourlyBlocked = 0;
   for (const cand of eligible) {
-    const limit = (cand.a as { hourlySendLimit?: number }).hourlySendLimit ?? 0;
-    const configured = (cand.a as { sendingLimitsCompleted?: boolean }).sendingLimitsCompleted === true;
-    if (!configured || limit <= 0) { chosen = cand.a; break; }
+    const limit = hourlyLimitOf(cand.a);
+    if (limit == null) { chosen = cand.a; break; }
     const lastHour = await getAccountSentLastHour(cand.a.id, workspaceId);
     if (lastHour < limit) { chosen = cand.a; break; }
     hourlyBlocked++;

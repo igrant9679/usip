@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "hourly-limit-that-holds", at: "2026-12-31T21:10:00Z",
+    title: "A mailbox's hourly limit shows what really applies",
+    body: "Mailboxes said 6 an hour even where no hourly limit was on. It now says Not set, and one click opens the setup to choose one. A number you type there, or bring in with a file, applies right away. A mailbox added under Sending accounts now starts at 50 emails a day, not 500. Switching on the opt-out line fills in its text, and the setup uses the whole screen.",
+    href: "/v2/settings/mailboxes",
+  },
+  {
     id: "brand-voice-keeps-its-word", at: "2026-12-31T20:45:00Z",
     title: "Emails start in your brand colour, and Brand voice is simpler",
     body: "New headers and buttons in the Email builder take the colour from Settings, Branding, with a label you can read on it. Brand voice no longer asks for a sender name, a signature or colours: no email used what was typed there. It now links to the pages that set them.",

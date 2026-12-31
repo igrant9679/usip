@@ -38,6 +38,7 @@ import { useLocation, useParams, useSearch } from "wouter";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { Shell, ShellEmbedContext, ShellTitleOwnedContext } from "@/components/usip/Shell";
 import { SignatureSection } from "@/components/usip/settings/SignatureSection";
+import { OPT_OUT_EXAMPLE, optOutTurnedOn } from "@/lib/optOutExample";
 import { HUB_SECTION_ALIASES, PROFILE_TAB_IDS, profileTabFrom, settingsMatches, type ProfileTabId } from "@/lib/settingsSearch";
 import { trpc } from "@/lib/trpc";
 import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
@@ -312,7 +313,8 @@ function Embedded({ children }: { children: ReactNode }) {
     <ShellEmbedContext.Provider value={true}>
       <ShellTitleOwnedContext.Provider value={true}>
         <Suspense fallback={<div className="p-6"><div className="h-40 rounded-xl bg-muted/50 animate-pulse" /></div>}>
-          <div className="flex-1 min-h-0 flex flex-col">{children}</div>
+          {/* Beside two menus a page has far less room than the window: its columns go by this. */}
+          <div className="@container/page flex-1 min-h-0 flex flex-col">{children}</div>
         </Suspense>
       </ShellTitleOwnedContext.Provider>
     </ShellEmbedContext.Provider>
@@ -1323,7 +1325,7 @@ function EmailSettingsTab({
             <Switch
               checked={optOut.enabled}
               disabled={!isAdmin}
-              onCheckedChange={(v) => setOptOut({ ...optOut, enabled: v })}
+              onCheckedChange={(v) => setOptOut({ enabled: v, message: v ? optOutTurnedOn(optOut.message) : optOut.message })}
             />
             Append a sequences opt-out message after my signature
           </label>
@@ -1332,7 +1334,7 @@ function EmailSettingsTab({
             disabled={!isAdmin || !optOut.enabled}
             value={optOut.message}
             onChange={(e) => setOptOut({ ...optOut, message: e.target.value })}
-            placeholder={"If you don't want to hear from me again, please <%let me know%>."}
+            placeholder={OPT_OUT_EXAMPLE}
             className={cn(
               "w-full rounded-md border px-3 py-2 text-[13px] outline-none transition-colors",
               isAdmin && optOut.enabled
@@ -1341,7 +1343,7 @@ function EmailSettingsTab({
             )}
           />
           <p className="text-xs text-muted-foreground">
-            {"Surround your opt-out link with brackets '<%' and '%>'. E.g. If you don't want to hear from me, you can <%unsubscribe here%>."}
+            {optOut.enabled && !optOut.message.trim() ? "Nothing is added while this is empty. " : ""}{"Surround your opt-out link with brackets '<%' and '%>'. E.g. If you don't want to hear from me, you can <%unsubscribe here%>."}
           </p>
         </div>
 

@@ -280,7 +280,8 @@ describe("public pages and the shell (L13, G70, X5.6)", () => {
   it("pinch zoom works, and show/hide password takes focus", () => {
     expect(read("client/index.html")).not.toContain("maximum-scale");
     for (const f of ["client/src/App.tsx", "client/src/pages/InviteAccept.tsx", "client/src/pages/JoinViaLink.tsx", "client/src/pages/ResetPassword.tsx", "client/src/components/usip/settings/GuidedMailboxSetup.tsx"]) {
-      expect(read(f), f).not.toContain("tabIndex={-1}");
+      // The mailbox setup's own frame takes the focus when it opens; no control may be skipped.
+      expect(read(f).replace('<div ref={panel} tabIndex={-1} ', ""), f).not.toContain("tabIndex={-1}");
     }
   });
 });
