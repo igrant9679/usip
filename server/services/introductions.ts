@@ -18,6 +18,7 @@ import type { getDb } from "../db";
 import { contentText, invokeLLM } from "../_core/llm";
 import { researchUseForRecipient } from "./research/recipient";
 import { businessDomainFromEmail, isConsumerDomain } from "./company/normalize";
+import { isNoReplyAddress } from "./mailings";
 import { attachableAccount } from "./crmMatching";
 import { openSlotsForOwner } from "./meetingScheduler";
 import { replyText } from "./emailText";
@@ -30,9 +31,9 @@ export const INTRO_CLAIM_DAYS = 45;
 
 const SUBJECT_RE = /\b(intro|introduction|introducing|e-?intro)\b|<>|<->|↔|\s<=>\s/i;
 const BODY_RE = /\b(i'?d (like|love) to introduce|let me introduce|allow me to introduce|i(?:'m| am) introducing|wanted to introduce|want to introduce|introducing you (two|both|to)|meet each other|connect(ing)? (you|the) two|making (an|this) introduction|e-?intro(ducing)?)\b/i;
-const AUTOMATED_RE = /^(no-?reply|do-?not-?reply|notifications?|mailer-daemon|postmaster|bounces?|alerts?|support|info|hello|team|calendar-notification)([+.-]|@)/i;
+const SHARED_RE = /^(support|info|hello|team)([+.-]|@)/i;
 
-export const isAutomatedAddress = (email: string) => AUTOMATED_RE.test(String(email ?? "").trim());
+export const isAutomatedAddress = (email: string) => isNoReplyAddress(email) || SHARED_RE.test(String(email ?? "").trim());
 
 /** The domain of an address, lower case. */
 const domainOf = (email: string) => String(email ?? "").toLowerCase().split("@")[1] ?? "";

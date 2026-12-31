@@ -1032,12 +1032,12 @@ function NotificationsTab({ settings, save, canEdit }: { settings: any; save: (v
                   />
                 </td>
                 <td className="py-2 text-center">
-                  <input aria-label={`${ev.label} by email`}
+                  {ev.noEmail ? <span className="text-xs text-muted-foreground" title="It is already in their mailbox">–</span> : <input aria-label={`${ev.label} by email`}
                     type="checkbox"
                     checked={policy[ev.key]?.email ?? false}
                     onChange={(e) => setPolicy((p) => ({ ...p, [ev.key]: { ...p[ev.key], email: e.target.checked } }))}
                     disabled={!canEdit}
-                  />
+                  />}
                 </td>
               </tr>
             ))}

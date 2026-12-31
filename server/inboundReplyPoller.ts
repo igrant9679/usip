@@ -5,7 +5,7 @@
  * For each new message:
  *   1. Matches it to an outbound draft via In-Reply-To / References headers
  *   2. Inserts a row into email_replies
- *   3. Creates a notification (kind: email_reply) for the account owner
+ *   3. Notifies the account owner when a person wrote (kind: email_reply; services/mailings.ts, shared/notifyPolicy.ts)
  *   4. Pauses any active sequence enrollment for the matched contact/lead
  *   5. Increments campaigns.totalReplied if the draft belongs to a campaign
  *   6. Logs an activity (type: email, subtype: reply_received)
@@ -22,7 +22,6 @@ import {
   sendingAccounts,
   emailReplies,
   emailDrafts,
-  notifications,
   contacts,
   leads,
   campaigns,
@@ -44,6 +43,9 @@ import { enrollmentsOfSender } from "./services/replierEnrollments";
 import { BOUNCE_REPLY_CLASS } from "./services/replyScope";
 import { replyText, storableBodies } from "./services/emailText";
 import { isDuplicateKeyError } from "./services/dbWriteError";
+import { isMailing, isNoReplyAddress } from "./services/mailings";
+import { notifyIfEnabled } from "./services/policyNotify";
+import { businessDomainFromEmail, isConsumerDomain } from "./services/company/normalize";
 
 let pollerInterval: ReturnType<typeof setInterval> | null = null;
 let isPolling = false;
@@ -293,6 +295,22 @@ async function saveOnce(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, row:
   }
 }
 
+/**
+ * Whether this address is at a company we work with or are writing to: a
+ * company in the CRM, or one in a campaign (a colleague of the person we
+ * mailed, writing from their own address). Our own company is neither, though
+ * it is often in the CRM: teammates' mail is not a customer's.
+ */
+async function atKnownCompany(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, email: string, inCrm: boolean): Promise<boolean> {
+  const domain = businessDomainFromEmail(email);
+  if (!domain || isConsumerDomain(domain)) return false;
+  if ((await ownMailboxEmails(db, workspaceId)).some((own) => own.endsWith(`@${domain}`))) return false;
+  if (inCrm) return true;
+  const [row] = await db.select({ id: prospectQueue.id }).from(prospectQueue)
+    .where(and(eq(prospectQueue.workspaceId, workspaceId), eq(prospectQueue.companyDomain, domain))).limit(1);
+  return !!row;
+}
+
 export async function processInboundReply(received: InboundReplyData) {
   const db = await getDb();
   if (!db) return;
@@ -516,13 +534,25 @@ export async function processInboundReply(received: InboundReplyData) {
   const notifyUserId =
     (await activeOwnerOrNull(data.workspaceId, data.userId)) ??
     (await workspaceNotifyUserId(data.workspaceId));
-  if (notifyUserId) {
-    await db.insert(notifications).values({
+  // Said as what it is, and only when a person wrote it (2026-12-31): every
+  // newsletter used to ring as "Reply from …". Each kind has its own switch in
+  // Settings → Notifications. A reply to us always counts as one, whatever its
+  // address or footer.
+  const who = data.fromName || data.fromEmail;
+  const ring = matchedDraft || matchedQueueRow
+    ? { event: "emailReply", title: `Reply from ${who}` }
+    : isNoReplyAddress(data.fromEmail) || isMailing(data)
+      ? null
+      : matchedContactId || matchedLeadId || matchedProspectId || await atKnownCompany(db, data.workspaceId, data.fromEmail, matchedByCompanyOnly)
+        ? { event: "emailFromKnown", title: `Email from ${who}` }
+        : { event: "emailFromOthers", title: `Email from ${who}` };
+  if (notifyUserId && ring) {
+    await notifyIfEnabled({
       workspaceId: data.workspaceId,
       userId: notifyUserId,
+      ...ring,
       kind: "email_reply",
-      title: `Reply from ${data.fromName || data.fromEmail}`,
-      body: data.subject ? `Re: ${data.subject}` : replyText(data).slice(0, 200),
+      body: data.subject || replyText(data).slice(0, 200),
       // Point at the email_reply row itself so the Inbox "Open in Mailbox"
       // link can deep-link straight to this conversation. (The contact/
       // lead linkage lives on the emailReplies + activities rows; nothing

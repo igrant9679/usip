@@ -185,7 +185,7 @@ describe("E2: waiting on you", () => {
     expect((await caller(2).conversations.waitingOnYou()).map((r: any) => r.id)).toEqual([2]);
     expect((await caller(4).conversations.waitingOnYou({ all: true })).map((r: any) => r.id)).toEqual([10]);
   });
-  it("reads no email's text but the listed ones', and no HTML at all", async () => {
+  it("reads no email's text or HTML but the few it is about to list", async () => {
     inbox();
     const reads: string[][] = [];
     const db = new Proxy(h.db, {
@@ -197,8 +197,10 @@ describe("E2: waiting on you", () => {
     const listed = await waitingOnYou(db as any, 2, { userId: ME });
     expect(listed.map((r) => [r.id, r.preview])).toEqual([[2, "Can you send the plan?"]]);
     expect(reads[0]).toContain("fromEmail");
-    expect(reads.filter((r) => r.includes("bodyText"))).toEqual([["id", "bodyText"]]);
-    expect(reads.flat()).not.toContain("bodyHtml");
+    // The read of everything has neither; one more read, by id, has both (a mass
+    // mailing shows in its HTML: server/whoReallyWrote.test.ts).
+    expect(reads[0].filter((c) => c.startsWith("body"))).toEqual([]);
+    expect(reads.filter((r) => r.some((c) => c.startsWith("body")))).toEqual([["id", "bodyText", "bodyHtml"]]);
     expect(reads.flat()).not.toContain("*");
   });
   it("a reply we send clears it", async () => {

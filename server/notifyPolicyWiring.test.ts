@@ -124,11 +124,12 @@ describe("the wired flag is honest", () => {
     expect(files.length).toBeGreaterThan(150);
   });
 
-  it("ALL FIVE events are wired now — the panel makes five promises", () => {
+  it("every event is wired — the panel makes eight promises", () => {
     // Pinned as the full set: unwiring one has to be a deliberate edit here.
     expect(wiredNotifyEventKeys()).toEqual(NOTIFY_EVENTS.map((e) => e.key));
     expect(wiredNotifyEventKeys()).toEqual([
       "newLeadRouted", "salesReadyCrossed", "dealMoved", "taskOverdue", "mention",
+      "emailReply", "emailFromKnown", "emailFromOthers",
     ]);
   });
 
@@ -190,6 +191,9 @@ describe("the wired flag is honest", () => {
       dealMoved: "server/services/stageChange.ts",
       taskOverdue: "server/services/workflowEngine.ts",
       mention: "server/routers/are/prospects.ts",
+      emailReply: "server/inboundReplyPoller.ts",
+      emailFromKnown: "server/inboundReplyPoller.ts",
+      emailFromOthers: "server/inboundReplyPoller.ts",
     };
     expect(Object.keys(SITES).sort()).toEqual(NOTIFY_EVENTS.map((e) => e.key).sort());
     for (const [key, file] of Object.entries(SITES)) {

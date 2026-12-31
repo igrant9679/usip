@@ -57,6 +57,8 @@ export default function NotificationPrefs() {
     }
   }, [me.data]);
 
+  const allowed = (key: PrefKey, channel: keyof ChannelPref) => me.data?.allowed?.[key]?.[channel] ?? true;
+
   const toggle = (key: PrefKey, channel: keyof ChannelPref) => {
     setPrefs((p) => ({ ...p, [key]: { ...p[key], [channel]: !p[key]?.[channel] } }));
     setDirty(true);
@@ -70,7 +72,7 @@ export default function NotificationPrefs() {
 
   return (
     <Shell title="Notification Preferences">
-      <PageHeader title="Notification Preferences" description="Mute any event per channel — bell is the in-app notification, email is its emailed copy. These switches narrow what your workspace has enabled in Settings → Notifications; they cannot switch on an event an admin has turned off." pageKey="notification-prefs"
+      <PageHeader title="Notification Preferences" description="Mute any event per channel — bell is the in-app notification, email is its emailed copy. These switches narrow what your workspace has enabled in Settings → Notifications; a greyed-out switch is off for the whole workspace, and an admin can turn it on there." pageKey="notification-prefs"
         icon={<BellRing className="size-5" />}
       >
         <Button onClick={handleSave} disabled={!dirty || update.isPending}>
@@ -108,20 +110,24 @@ export default function NotificationPrefs() {
                 <span className="flex items-center gap-1"><Mail className="size-3.5" /> Email</span>
               </div>
             </div>
-            {PREF_ITEMS.map(({ key, label }) => (
+            {PREF_ITEMS.map(({ key, label, noEmail }) => (
               <div key={key} className="flex items-center justify-between px-4 py-3">
                 <span className="text-sm">{label}</span>
                 <div className="flex items-center gap-8">
                   <Switch
                     aria-label={`${label} — in-app`}
-                    checked={prefs[key]?.inApp ?? true}
+                    checked={(prefs[key]?.inApp ?? true) && allowed(key, "inApp")}
+                    disabled={!allowed(key, "inApp")}
                     onCheckedChange={() => toggle(key, "inApp")}
                   />
-                  <Switch
-                    aria-label={`${label} — email`}
-                    checked={prefs[key]?.email ?? true}
-                    onCheckedChange={() => toggle(key, "email")}
-                  />
+                  {noEmail ? <span className="w-8 text-center text-xs text-muted-foreground" title="It is already in your mailbox">–</span> : (
+                    <Switch
+                      aria-label={`${label} — email`}
+                      checked={(prefs[key]?.email ?? true) && allowed(key, "email")}
+                      disabled={!allowed(key, "email")}
+                      onCheckedChange={() => toggle(key, "email")}
+                    />
+                  )}
                 </div>
               </div>
             ))}
