@@ -40,7 +40,7 @@ import { resolveProspectProfileImage } from "../services/profileImage";
 import { SWEEP_DAILY_CAP_MAX, SWEEP_DAILY_CAP_MIN } from "@shared/enrichmentLimits";
 import { promoteProspectRow } from "../services/prospectPromotion";
 import { describeWriteError } from "../services/dbWriteError";
-import { carryCorrectedAddress, returnOldWorkAddress } from "../services/addressFollow";
+import { afterVerdict, carryCorrectedAddress, returnOldWorkAddress, shareVerdict } from "../services/addressFollow";
 import { validZone } from "@shared/recipientTime";
 import { FIT_RATINGS } from "@shared/fitRules";
 import { commonIndustries, industryOf, industrySql, linkedCompanies } from "../services/personCompany";
@@ -196,7 +196,7 @@ async function exportRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, ws
 async function startPeopleVerify(ctx: { workspace: { id: number }; user: { id: number }; member: { role: string } }, idsIn: number[]) {
   requireMinRole(ctx.member.role, "manager", "Only managers and admins can verify people's emails.");
   const ids = Array.from(new Set(idsIn));
-  const all = await peopleWithEmail(ctx.workspace.id, ids);
+  const { people, ids: all } = await peopleWithEmail(ctx.workspace.id, ids);
   if (all.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "None of these people has an email address to verify." });
   const apiKey = await getReoonKey(ctx.workspace.id);
   if (!apiKey) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Reoon verification is not configured or is turned off for this workspace (Settings → Data sources)." });
@@ -214,7 +214,7 @@ async function startPeopleVerify(ctx: { workspace: { id: number }; user: { id: n
   const turn = inTurn ? await nextToVerify(ctx.workspace.id, all, Math.min(PEOPLE_VERIFY_MAX, headroom)) : { ids: all, left: 0 };
   if (turn.ids.length === 0) throw new TRPCError({ code: "CONFLICT", message: "All of these people are being verified already." });
   const q = await queuePeopleVerify(ctx.workspace.id, ctx.user.id, turn.ids);
-  return { ...q, queued: turn.ids.length, left: turn.left, noEmail: ids.length - all.length };
+  return { ...q, queued: turn.ids.length, left: turn.left, noEmail: ids.length - people };
 }
 
 export const prospectsRouter = router({
@@ -769,7 +769,8 @@ export const prospectsRouter = router({
    * (a supplied address is a human source at `user`·100 with the verdict
    * attached; a re-verified one keeps its source and gets the new verdict).
    * Never clears the address on an invalid verdict — it reports it; the
-   * person deciding sees the verdict and chooses.
+   * person deciding sees the verdict and chooses. Other People rows here with
+   * the same address get the verdict too: it is the address that was checked.
    */
   verifyEmail: workspaceProcedure
     .input(z.object({
@@ -793,31 +794,17 @@ export const prospectsRouter = router({
       const raw = await reoonVerifySingle(email, apiKey, "power", { workspaceId: ctx.workspace.id, feature: "prospects.verifyEmail" });
       const verdict = reoonStatusToUsip(raw.status);
 
-      const ledger = { ...((p.fieldProvenance ?? {}) as Record<string, unknown>) } as Record<string, { source?: string; confidence?: number; verification?: string; at?: string } | undefined>;
-      const nowIso = new Date().toISOString();
+      const at = new Date();
+      const nowIso = at.toISOString();
       const replaced = !!input.email && input.email.toLowerCase() !== (p.email ?? "").toLowerCase();
-      const confidence = verdict === "valid" ? (replaced ? CONFIDENCE.user : Math.max(ledger.email?.confidence ?? 0, CONFIDENCE.patternReoonValid))
-        : verdict === "accept_all" ? CONFIDENCE.emailAcceptAll
-        : verdict === "risky" ? CONFIDENCE.emailRisky
-        : verdict === "invalid" ? 0
-        : CONFIDENCE.emailUnknown;
-      // An address set aside because they changed jobs (services/addressFollow)
-      // stays so until it is replaced, or this check passes it.
-      const left = (ledger.email as { leftCompany?: string } | undefined)?.leftCompany;
-      const stillLeft = !!left && !replaced && verdict !== "valid";
-      ledger.email = {
-        source: replaced ? "user" : (ledger.email?.source ?? "user_verify"), confidence, verification: verdict, at: nowIso, ...(stillLeft ? { leftCompany: left } : {}),
-      } as typeof ledger.email;
-
-      const patch: Record<string, unknown> = {
-        email, emailStatus: verdict, emailVerifiedAt: new Date(), fieldProvenance: ledger,
-      };
-      await db.update(prospects).set(patch as never)
+      const { patch, confidence, returned } = afterVerdict(p.fieldProvenance, { status: verdict, at }, replaced);
+      await db.update(prospects).set({ email, ...patch } as never)
         .where(and(eq(prospects.id, p.id), eq(prospects.workspaceId, ctx.workspace.id)));
-      if (left && !replaced && !stillLeft) await returnOldWorkAddress(db, ctx.workspace.id, p.id, { status: verdict, at: patch.emailVerifiedAt as Date });
+      if (returned) await returnOldWorkAddress(db, ctx.workspace.id, p.id, { status: verdict, at });
+      const alsoOn = await shareVerdict(db, ctx.workspace.id, { id: p.id, email }, { status: verdict, at });
       if (replaced) {
         await carryCorrectedAddress(db, ctx.workspace.id, {
-          on: { personId: p.id }, from: p.email, to: email, actorUserId: ctx.user.id, verdict: { status: verdict, at: patch.emailVerifiedAt as Date },
+          on: { personId: p.id }, from: p.email, to: email, actorUserId: ctx.user.id, verdict: { status: verdict, at },
         });
         const { recordFieldHistory } = await import("../services/enrichment/fieldHistory");
         void recordFieldHistory(ctx.workspace.id, p.id, [{
@@ -828,7 +815,7 @@ export const prospectsRouter = router({
       }
       await recordAudit({
         workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "prospect_email_verify",
-        entityId: p.id, before: { email: p.email, emailStatus: p.emailStatus }, after: { email, emailStatus: verdict, reoon: raw.status, verifier: raw.decidedBy ?? "reoon" },
+        entityId: p.id, before: { email: p.email, emailStatus: p.emailStatus }, after: { email, emailStatus: verdict, reoon: raw.status, verifier: raw.decidedBy ?? "reoon", ...(alsoOn.length ? { alsoOn } : {}) },
       });
       // `verifier` says who decided: Reoon, or WarmySender when Reoon could not (services/secondVerifier).
       return { email, status: verdict, reoonStatus: raw.status, verifier: raw.decidedBy ?? "reoon", replaced, previousEmail: p.email ?? null };

@@ -31,7 +31,7 @@ vi.mock("./services/enrichment/fieldHistory", async (a) => ({ ...(await a<typeof
 vi.mock("./services/reoon", async (a) => ({
   ...(await a<typeof import("./services/reoon")>()),
   getReoonKey: async () => h.reoonKey,
-  reoonVerifySingle: async (email: string) => { h.verified.push(email); return { status: email.startsWith("bad") ? "invalid" : "safe" }; },
+  reoonVerifySingle: async (email: string) => { h.verified.push(email); return { status: email.startsWith("bad") ? "invalid" : email.startsWith("huh") ? "unknown" : "safe" }; },
   reoonCheckBalance: async () => { h.balanceCalls++; return h.balance!(); },
 }));
 vi.mock("./services/linkedinLookup", async (a) => ({ ...(await a<typeof import("./services/linkedinLookup")>()), listUsableAccounts: async () => h.accounts }));
@@ -40,6 +40,7 @@ import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { tickJobs, __resetJobRunnerForTests } from "./services/jobs/runner";
 import { PEOPLE_VERIFY_JOB } from "./services/peopleVerify";
+import { shareVerdict } from "./services/addressFollow";
 import { spendDay } from "./services/spend";
 
 const WS = 2;
@@ -95,6 +96,40 @@ describe("verify People from the screen (F39)", () => {
     // Data health counts exactly this column on People (dataHealth.getMetrics).
     const dh = readFileSync(join(__dirname, "routers/dataHealth.ts"), "utf8");
     expect(dh).toContain("verifiedValid: sql<number>`SUM(CASE WHEN ${prospects.emailStatus} = 'valid' THEN 1 ELSE 0 END)`");
+  });
+
+  it("an address several people hold is checked once, and each of them gets the verdict", async () => {
+    person(1, "ann@acme.example"); person(2, "Ann@acme.example"); person(3, "bad@acme.example"); person(4, null); person(5, "ann@acme.example"); person(6, "ann@acme.example"); person(7, "ann@acme.example.org");
+    Object.assign(row("prospects", 5), { workspaceId: 3 });
+    // Not chosen, and with a history of its own.
+    Object.assign(row("prospects", 6), { emailStatus: "risky", fieldProvenance: { email: { source: "csv", confidence: 20 }, title: { source: "csv" } } });
+    // The database compares addresses without regard to case; the fake doesn't.
+    row("prospects", 2).email = "ann@acme.example";
+    expect(await caller().prospects.verifyEmailBulk({ ids: [1, 2, 3, 4] })).toMatchObject({ queued: 2, noEmail: 1, left: 0 });
+    await tickJobs(5_000);
+    expect(h.verified.sort()).toEqual(["ann@acme.example", "bad@acme.example"]);
+    expect([1, 2, 3, 5, 6, 7].map((id) => row("prospects", id).emailStatus)).toEqual(["valid", "valid", "invalid", null, "valid", null]);
+    expect(row("prospects", 2).emailVerifiedAt).toEqual(row("prospects", 1).emailVerifiedAt);
+    // Whose rows were written, for the audit entry: nobody of another workspace.
+    expect(await shareVerdict(h.db, WS, { id: 1, email: "ann@acme.example" }, { status: "valid", at: new Date() })).toEqual([2, 6]);
+    expect(row("prospects", 6).fieldProvenance).toMatchObject({ email: { source: "csv", verification: "valid" }, title: { source: "csv" } });
+  });
+
+  it("a check that settles nothing takes no verdict from the others, and somebody who left stays set aside", async () => {
+    person(1, "huh@acme.example"); person(2, "huh@acme.example"); person(3, "huh@acme.example");
+    row("prospects", 2).emailStatus = "valid";
+    await caller().prospects.verifyEmail({ prospectId: 1 });
+    expect([1, 2, 3].map((id) => row("prospects", id).emailStatus)).toEqual(["unknown", "valid", "unknown"]);
+    person(4, "ann@acme.example"); person(5, "ann@acme.example");
+    const gone = { emailStatus: "invalid", fieldProvenance: { email: { source: "csv", confidence: 0, leftCompany: "Acme" } } };
+    Object.assign(row("prospects", 5), structuredClone(gone));
+    await caller().prospects.verifyEmail({ prospectId: 4 });
+    expect(row("prospects", 4).emailStatus).toBe("valid");
+    expect(row("prospects", 5)).toMatchObject(gone);
+    // Verified themselves, they are back.
+    await caller().prospects.verifyEmail({ prospectId: 5 });
+    expect(row("prospects", 5).emailStatus).toBe("valid");
+    expect(row("prospects", 5).fieldProvenance.email.leftCompany).toBeUndefined();
   });
 
   it("is a manager's, needs someone with an address, and stays inside the shared key's allowance", async () => {

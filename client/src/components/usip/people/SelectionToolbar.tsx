@@ -656,7 +656,7 @@ function EnrichMenu({ selectedIds, matching, lookupIds }: { selectedIds: number[
     count: Math.min(n, VERIFY_AT_A_TIME),
     unit: "daily credit",
     allowance: budgets.data?.reoon.allowance ?? null,
-    note: `${inTurn ? "Addresses nobody has verified go first, the best fits before the others; press it again for the rest. " : ""}People with no address are skipped and cost nothing. It runs in the background; each verdict lands on the person and in Data health.`,
+    note: `${inTurn ? "Addresses nobody has verified go first, the best fits before the others; press it again for the rest. " : ""}People with no address are skipped and cost nothing, and an address several people share is checked once. It runs in the background; each verdict lands on the person and in Data health.`,
     confirmLabel: "Verify",
   }, () => (matching
     ? enrichByFilter.mutate({ action: "verify", filter: matching.filter as any, expectedTotal: matching.total })
