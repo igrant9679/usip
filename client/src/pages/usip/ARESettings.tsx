@@ -410,7 +410,7 @@ export default function ARESettings() {
           title="Default Outreach Channels"
           description="New campaigns will have these channels pre-selected. You can override per campaign. The engine sends email and LinkedIn; SMS and AI Voice have no provider connected."
         >
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {CHANNEL_OPTIONS.map(({ key, label, icon: Icon, color, sendable }) => {
               // Derived at the read, never written back: a row saved before
               // 2026-09-20 may hold sms:true, and it renders off here without
@@ -542,7 +542,7 @@ export default function ARESettings() {
           title="Default Sequence Template"
           description="New campaigns inherit this sequence structure. Step spacing is the campaign's own step gap (one week by default), and changing this does not alter campaigns that already exist."
         >
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {/* -- The literal array that used to sit here printed a day span
                 and a channel mix for each template. Both were fiction: the
                 campaign owns the cadence (DEFAULT_STEP_GAP_DAYS — seven steps a
@@ -735,7 +735,7 @@ export default function ARESettings() {
           title="ICP Re-inference Schedule"
           description="How often the ICP Agent re-reads your CRM data and updates the ideal customer profile. The engine's pass is boot-relative, not a wall clock, so these are minimum intervals rather than appointments."
         >
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {/* No option may name a clock time. Two of these used to promise a
                 nightly and a Monday run at a fixed UTC hour; the pass is a
                 setTimeout + 24h setInterval from server boot, so no wall clock

@@ -95,10 +95,11 @@ export function WhatsNewBanner() {
     <>
       {!hidden && unseen.length > 0 && (
         <div role="status" data-whats-new-banner="" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-primary/30 bg-primary/10 px-4 py-2 text-[13px] text-foreground">
-          <span className="inline-flex min-w-0 items-center gap-1.5">
+          {/* On a phone the list goes below its heading; beside it, the heading broke into four lines. */}
+          <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 sm:flex-nowrap">
             <Sparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
-            <span className="font-medium">What's new{status.data.seenAt ? " since your last visit" : " this week"}:</span>
-            <span className="min-w-0 truncate">{bannerSummary(unseen)}</span>
+            <span className="shrink-0 font-medium">What's new{status.data.seenAt ? " since your last visit" : " this week"}:</span>
+            <span className="min-w-0 basis-full truncate sm:basis-auto">{bannerSummary(unseen)}</span>
           </span>
           <span className="ml-auto flex gap-2">
             <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => setOpen(true)}>See what's new</Button>

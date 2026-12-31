@@ -275,7 +275,7 @@ export function ConversationsPanel({ channel, openReplyId }: { channel: "email" 
         <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: mode === "off" ? "hsl(var(--muted))" : "#7c3aed1f", color: mode === "off" ? undefined : "#7c3aed" }}>
           {mode === "auto" ? <Zap className="size-4" /> : <Bot className="size-4" />}
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-48 flex-1">
           <div className="text-sm font-medium">{MODE_META[mode]?.label}</div>
           <div className="text-xs text-muted-foreground">{MODE_META[mode]?.blurb}{autopilot.data?.lastRunAt ? ` Last run ${fmtDate(autopilot.data.lastRunAt)}.` : ""}</div>
         </div>
@@ -344,7 +344,7 @@ export function ConversationsPanel({ channel, openReplyId }: { channel: "email" 
               const seqName = r.sequenceId ? sequenceName.get(r.sequenceId) : null;
               return (
                 <button key={r.id} onClick={() => open(r)}
-                  className="w-full text-left flex items-center gap-3 px-3 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40">
+                  className="w-full text-left flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1 px-3 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40">
                   <span className="relative shrink-0">
                     <ColorAvatar name={r.fromName || r.fromEmail} size="size-8" />
                     {unread && <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-background" style={{ backgroundColor: accent }} title="Unread" />}
@@ -361,10 +361,13 @@ export function ConversationsPanel({ channel, openReplyId }: { channel: "email" 
                       <span>Next: {nextActionFor(r)}</span>
                     </div>
                   </div>
+                  {/* On a phone these take a line of their own: beside the text they left it 55 px. */}
+                  <span className="flex w-full shrink-0 items-center gap-3 pl-11 sm:w-auto sm:pl-0">
                   {href && <Link href={href} onClick={(e) => e.stopPropagation()} className="shrink-0 text-muted-foreground hover:text-foreground" title="Open record"><Link2 className="size-3.5" /></Link>}
                   <ClassChip cls={r.replyClass} />
                   {r.meetingId && <span title="Meeting proposed"><CalendarClock className="size-3.5 text-emerald-500 shrink-0" /></span>}
-                  <div className="shrink-0 text-[11px] w-24 text-right tabular-nums text-muted-foreground">{fmtDate(r.receivedAt)}</div>
+                  <span className="ml-auto shrink-0 text-[11px] sm:w-24 text-right tabular-nums text-muted-foreground">{fmtDate(r.receivedAt)}</span>
+                  </span>
                 </button>
               );
             })
@@ -438,7 +441,7 @@ export function VoiceCallsChannel({ accent }: { accent: string }) {
                 <button
                   type="button"
                   onClick={() => setExpandedId((cur) => (cur === c.id ? null : c.id))}
-                  className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-muted/40"
+                  className="flex w-full flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left hover:bg-muted/40"
                 >
                   <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: `${accent}1f`, color: accent }}>
                     {c.direction === "inbound" ? <PhoneIncoming className="size-4" /> : <PhoneOutgoing className="size-4" />}
@@ -450,11 +453,13 @@ export function VoiceCallsChannel({ accent }: { accent: string }) {
                       {c.durationSec != null ? ` · ${Math.floor(c.durationSec / 60)}:${String(c.durationSec % 60).padStart(2, "0")}` : ""}
                     </div>
                   </div>
-                  <span className={cn("shrink-0 text-xs font-medium capitalize", tone[c.status] ?? "text-muted-foreground")}>
-                    {String(c.status).replace("_", " ")}
+                  <span className="flex w-full shrink-0 items-center gap-3 pl-11 sm:w-auto sm:pl-0">
+                    <span className={cn("shrink-0 text-xs font-medium capitalize", tone[c.status] ?? "text-muted-foreground")}>
+                      {String(c.status).replace("_", " ")}
+                    </span>
+                    <span className="ml-auto shrink-0 text-[11px] sm:w-24 text-right tabular-nums text-muted-foreground">{fmtDate(c.createdAt)}</span>
+                    <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", expandedId === c.id && "rotate-180")} />
                   </span>
-                  <div className="shrink-0 text-[11px] w-24 text-right tabular-nums text-muted-foreground">{fmtDate(c.createdAt)}</div>
-                  <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", expandedId === c.id && "rotate-180")} />
                 </button>
                 {expandedId === c.id && (
                   <div className="border-t border-border/40 bg-muted/30 px-4 py-3">

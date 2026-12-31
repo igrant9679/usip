@@ -72,8 +72,8 @@ export function Section({ id, title, description, actions, children }: { id?: st
   return (
     <Card id={id} className="shrink-0 scroll-mt-4">
       <CardHeader>
-        <div className="flex items-start gap-2">
-          <div className="flex-1 min-w-0">
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="flex-1 min-w-48">
             <CardTitle className="text-base">{title}</CardTitle>
             {description && <CardDescription className="mt-1">{description}</CardDescription>}
           </div>
