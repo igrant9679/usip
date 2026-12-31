@@ -120,6 +120,31 @@ describe("who is suggested", () => {
     expect(await ids()).toEqual([was.id]);
   });
 
+  it("not somebody with a meeting, whatever became of it, by record or by address", async () => {
+    const waiting = person(90), dismissed = person(89), held = person(88), byAddress = person(87), theirs = person(40);
+    rows("meetings").push(
+      { id: 1, workspaceId: WS, relatedType: "prospect", relatedId: waiting.id, contactEmail: waiting.email, status: "proposed" },
+      { id: 2, workspaceId: WS, relatedType: "prospect", relatedId: dismissed.id, contactEmail: null, status: "cancelled", disposition: "dismissed" },
+      { id: 3, workspaceId: WS, relatedType: "prospect", relatedId: held.id, contactEmail: "old@held.example", status: "completed" },
+      { id: 4, workspaceId: WS, relatedType: "contact", relatedId: 77, contactEmail: byAddress.email, status: "scheduled" },
+      // Another workspace's meeting, and a contact who happens to have the same number.
+      { id: 5, workspaceId: OTHER, relatedType: "prospect", relatedId: theirs.id, contactEmail: theirs.email, status: "scheduled" },
+      { id: 6, workspaceId: WS, relatedType: "contact", relatedId: theirs.id, contactEmail: "somebody@else.example", status: "scheduled" },
+    );
+    expect(await ids()).toEqual([theirs.id]);
+  });
+
+  it("not somebody with a finished task, or a call, meeting or email on their timeline", async () => {
+    const done = person(90), called = person(89), met = person(88), wrote = person(87), looked = person(40), noted = person(39);
+    rows("tasks").push({ id: 1, workspaceId: WS, relatedType: "prospect", relatedId: done.id, status: "done" });
+    const at = (id: number, p: { id: number }, type: string, over = {}) => ({ id, workspaceId: WS, relatedType: "prospect", relatedId: p.id, type, occurredAt: new Date(), ...over });
+    rows("activities").push(at(1, called, "call"), at(2, met, "meeting"), at(3, wrote, "email"),
+      // Nobody has been in touch by looking somebody up, or by writing a note.
+      at(4, looked, "linkedin"), at(5, looked, "system"), at(6, noted, "note"),
+      at(7, looked, "call", { workspaceId: OTHER }), at(8, noted, "call", { relatedType: "contact" }));
+    expect(await ids()).toEqual([looked.id, noted.id]);
+  });
+
   it("not somebody on a stop list, or at a company marked do not contact now", async () => {
     const out = person(90), domain = person(90, { companyDomain: "stop.example" }), barred = person(90, { accountId: 31 });
     rows("email_suppressions").push({ id: 1, workspaceId: WS, email: out.email, reason: "unsubscribe", prospectId: null });
@@ -131,9 +156,11 @@ describe("who is suggested", () => {
   });
 
   it("reads on until it has five, however many of the best are taken", async () => {
-    for (let i = 0; i < 90; i++) {
+    // More than the 200 it used to stop at: most of them can't be written to, the others are begun with.
+    for (let i = 0; i < 215; i++) {
       const p = person(90);
-      rows("tasks").push({ id: 100 + i, workspaceId: WS, relatedType: "prospect", relatedId: p.id, status: "open" });
+      if (i < 205) rows("email_suppressions").push({ id: 100 + i, workspaceId: WS, email: p.email, reason: "unsubscribe", prospectId: null });
+      else rows("tasks").push({ id: 100 + i, workspaceId: WS, relatedType: "prospect", relatedId: p.id, status: "open" });
     }
     const free = [60, 59, 58, 57, 56, 55].map((s) => person(s));
     expect(await ids()).toEqual(free.slice(0, 5).map((p) => p.id));
@@ -173,7 +200,7 @@ describe("who is suggested", () => {
   });
 
   it("a model that has scored nobody is no basis either; and nobody at all is an empty list", async () => {
-    expect(await suggested()).toEqual({ basis: "newest", people: [], unconfirmed: 0 });
+    expect(await suggested()).toEqual({ basis: "newest", people: [], unconfirmed: 0, unchecked: 0 });
     const a = person(null);
     expect(await suggested()).toMatchObject({ basis: "newest", people: [{ id: a.id }] });
   });
@@ -190,7 +217,9 @@ describe("who is suggested", () => {
     person(null, { emailStatus: null }); person(90); person(90, { emailStatus: "invalid" }); person(90, { emailStatus: "accept_all" });
     person(90, { emailStatus: null, email: null }); person(90, { emailStatus: null, email: "" });
     person(90, { emailStatus: null, verificationStatus: "rejected" }); person(90, { emailStatus: null, workspaceId: OTHER });
-    expect((await suggested()).unconfirmed).toBe(2);
+    expect(await suggested()).toMatchObject({ unconfirmed: 2, unchecked: 0 });
+    a.emailVerifiedAt = null as never;
+    expect(await suggested()).toMatchObject({ unconfirmed: 2, unchecked: 1 });
     // The address the card links to is the same filter, read as the People page reads it.
     const at = new URLSearchParams(UNCONFIRMED_FITS_HREF.split("?")[1]);
     expect({ fits: at.get("fit")!.split(","), emailStatus: at.get("emailStatus"), hasEmail: at.get("hasEmail") === "1" }).toEqual(UNCONFIRMED_FITS);

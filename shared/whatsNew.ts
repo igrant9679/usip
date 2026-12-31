@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "suggested-not-met", at: "2026-12-31T17:00:00Z",
+    title: "People to reach out to: nobody you are already talking to",
+    body: "The card on Home still offered people who had a meeting waiting for your yes, a finished task or a logged call. It leaves them out now, and reads further down the list when the best fits are taken. The line about good fits without a confirmed address says how many were never checked and how many were checked without a clear answer, so you know before you spend credits.",
+    href: "/v2/home",
+  },
+  {
     id: "verify-in-turn", at: "2026-12-31T16:25:00Z",
     title: "Verify a long list, the best fits first",
     body: "Verify emails on People was switched off for more than 200 people. Managers can now press it on up to 5,000: it verifies 200 at a time, starting with the addresses nobody has verified and the best fits among them, and says how many are left. Press it again to go on. You still confirm the credits first. On a phone, People, Companies and Leads now let you select a whole page in one tap.",
