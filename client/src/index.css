@@ -16,6 +16,8 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  /* `text-primary`: links and other words (see --primary-text). */
+  --text-color-primary: var(--primary-text);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -68,6 +70,10 @@
   /* Primary (USIP green) */
   --primary: oklch(0.68 0.135 170);        /* #14B89A teal-green */
   --primary-foreground: oklch(0.18 0.04 195);
+  /* The same teal, deep enough to read as words on a light page: 5.8 to 1,
+     where the teal itself is 2.6 and 4.5 is the readable minimum (owner's yes,
+     2026-12-31). Buttons, fills and icons keep the teal. */
+  --primary-text: #007058;
 
   /* Secondary / muted */
   --secondary: oklch(0.945 0.011 95);
@@ -117,6 +123,16 @@
   --sidebar-accent-foreground: oklch(0.98 0.005 95);
   --sidebar-border: oklch(0.32 0.02 195);
   --sidebar-ring: oklch(0.68 0.135 170);
+}
+
+/* On a dark page, and in the palettes with a colour of their own, words are
+   the main colour. A workspace's own brand colour does the same
+   (WorkspaceBrandingSync). */
+.dark, [data-theme] { --primary-text: var(--primary); }
+
+/* An icon is not a word: with a class of its own it keeps the main colour. */
+@layer utilities {
+  svg.text-primary { color: var(--primary); }
 }
 
 .dark {

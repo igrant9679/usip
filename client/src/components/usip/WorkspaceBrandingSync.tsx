@@ -22,7 +22,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 /** Tokens the brand colour drives. --accent is deliberately NOT included: in
  *  this design system it's a light hover tint, not a brand accent, and
  *  overriding it with a saturated brand colour breaks every hover state. */
-const BRAND_PROPS = ["--primary", "--ring", "--sidebar-primary", "--chart-1"];
+const BRAND_PROPS = ["--primary", "--primary-text", "--ring", "--sidebar-primary", "--chart-1"];
 /** Text on the brand colour. The default palette's is dark ink, so a dark
  *  brand colour put dark text on dark buttons (audit 2026-10-20, G64). */
 const FOREGROUND_PROPS = ["--primary-foreground", "--sidebar-primary-foreground"];
