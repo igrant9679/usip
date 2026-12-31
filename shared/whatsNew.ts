@@ -20,6 +20,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "smaller-downloads", at: "2026-12-31T19:10:00Z",
+    title: "Long lists are a tenth of the download",
+    body: "What Velocity sends to your browser is compressed now, so long lists such as Tasks, People and the Revenue Engine download about ten times less. You will notice it most on a phone or a slow connection.",
+  },
+  {
     id: "faster-pages", at: "2026-12-31T19:00:00Z",
     title: "Company pages and Campaign results open faster",
     body: "Both waited two seconds or more for one question about your replies. They no longer do. On the Emails page, an email that hasn't gone out now ends in [sender's name] until its mailbox is picked.",
