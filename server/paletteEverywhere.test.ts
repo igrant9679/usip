@@ -36,7 +36,7 @@ const VALUE_SITES = new Set([
   "client/src/components/usip/WorkspaceBrandingSync.tsx",
   "client/src/components/usip/settings/BrandingSection.tsx",
   "client/src/pages/usip/Settings.tsx",
-  "client/src/pages/usip/BrandVoice.tsx",
+  "client/src/lib/brandBlocks.ts",
   "client/src/pages/ChatPage.tsx",
   "client/src/pages/LandingPage.tsx",
   "client/src/pages/usip/ChatAgents.tsx",

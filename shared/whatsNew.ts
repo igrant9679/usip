@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "brand-voice-keeps-its-word", at: "2026-12-31T20:45:00Z",
+    title: "Emails start in your brand colour, and Brand voice is simpler",
+    body: "New headers and buttons in the Email builder take the colour from Settings, Branding, with a label you can read on it. Brand voice no longer asks for a sender name, a signature or colours: no email used what was typed there. It now links to the pages that set them.",
+    href: "/v2/settings/brand-voice",
+  },
+  {
     id: "publish-what-you-see", at: "2026-12-31T20:15:00Z", main: true,
     title: "The Email builder publishes what you see",
     body: "Publish, Preview and Duplicate left out whatever you typed in the last half minute, and Publish then put the older version back on screen. All three now use what is on screen. Publish also names what is still unfinished, such as a button without a link.",

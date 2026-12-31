@@ -808,23 +808,17 @@ export const brandVoiceRouter = router({
     return row ?? null;
   }),
 
+  /**
+   * The row's sender name, address, signature and two colours are not taken
+   * any more (2026-12-31): nothing reads them, so the AI assistant could
+   * "set the signature" here and no email carried it. What they hold is kept.
+   */
   save: adminWsProcedure
     .input(
       z.object({
         tone: z.enum(["professional", "conversational", "direct", "empathetic", "authoritative"]).optional(),
         vocabulary: z.array(z.string()).optional(),
         avoidWords: z.array(z.string()).optional(),
-        signatureHtml: z.string().optional(),
-        fromName: z.string().max(120).optional(),
-        fromEmail: z.string().email().optional(),
-        primaryColor: z
-          .string()
-          .regex(/^#[0-9a-fA-F]{6}$/, "Must be a valid hex color")
-          .optional(),
-        secondaryColor: z
-          .string()
-          .regex(/^#[0-9a-fA-F]{6}$/, "Must be a valid hex color")
-          .optional(),
         applyToAI: z.boolean().optional(),
       }),
     )
@@ -843,11 +837,6 @@ export const brandVoiceRouter = router({
           tone: input.tone ?? "professional",
           vocabulary: input.vocabulary ?? [],
           avoidWords: input.avoidWords ?? [],
-          signatureHtml: input.signatureHtml ?? null,
-          fromName: input.fromName ?? null,
-          fromEmail: input.fromEmail ?? null,
-          primaryColor: input.primaryColor ?? "#14B89A",
-          secondaryColor: input.secondaryColor ?? "#0F766E",
           applyToAI: input.applyToAI ?? true,
         });
       } else {
@@ -857,11 +846,6 @@ export const brandVoiceRouter = router({
             ...(input.tone !== undefined && { tone: input.tone }),
             ...(input.vocabulary !== undefined && { vocabulary: input.vocabulary }),
             ...(input.avoidWords !== undefined && { avoidWords: input.avoidWords }),
-            ...(input.signatureHtml !== undefined && { signatureHtml: input.signatureHtml }),
-            ...(input.fromName !== undefined && { fromName: input.fromName }),
-            ...(input.fromEmail !== undefined && { fromEmail: input.fromEmail }),
-            ...(input.primaryColor !== undefined && { primaryColor: input.primaryColor }),
-            ...(input.secondaryColor !== undefined && { secondaryColor: input.secondaryColor }),
             ...(input.applyToAI !== undefined && { applyToAI: input.applyToAI }),
           })
           .where(eq(brandVoiceProfiles.workspaceId, ctx.workspace.id));
