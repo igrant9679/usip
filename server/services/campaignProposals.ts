@@ -372,14 +372,6 @@ export async function listPendingProposals(workspaceId: number, limit = 10) {
     .limit(limit);
 }
 
-export async function countPendingProposals(workspaceId: number): Promise<number> {
-  const db = await getDb();
-  if (!db) return 0;
-  const [r] = await db.select({ n: sql<number>`count(*)` }).from(campaignProposals)
-    .where(and(eq(campaignProposals.workspaceId, workspaceId), eq(campaignProposals.status, "pending")));
-  return Number(r?.n ?? 0);
-}
-
 /**
  * Accept: create the campaign — a DRAFT with batch approval, no discovery
  * sources (it exists to absorb the people it was proposed for; the owner

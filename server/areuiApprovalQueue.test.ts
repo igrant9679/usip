@@ -138,7 +138,7 @@ describe("the screen", () => {
     const hub = read("client/src/pages/usip/AREHub.tsx");
     expect(hub).toContain('href="/are/approvals"');
     expect(hub).not.toContain("attention!.areApprovals.byCampaign[0]?.campaignId");
-    expect(read("client/src/components/usip/AttentionPanel.tsx")).toContain('count={s.areApprovals.count} cta="Approve" href="/are/approvals">');
+    expect(read("client/src/components/usip/AttentionPanel.tsx")).toContain('count={s.areApprovals.fresh} cta="Approve" href="/are/approvals">');
   });
 
   it("filters on the server, counts before approving above a score, and rejects with the shared presets", () => {

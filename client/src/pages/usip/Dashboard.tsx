@@ -401,7 +401,7 @@ export function DashboardOverview() {
             {(attention?.totalNeedingYou ?? 0) > 0 && (
               <Link href="/v2/home?view=today" className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 font-medium text-amber-800 dark:text-amber-300 hover:bg-amber-500/15 transition-colors">
                 <CircleAlert className="size-3.5 shrink-0" />
-                <span className="tabular-nums">{attention!.totalNeedingYou.toLocaleString()}</span> need you
+                <span className="tabular-nums">{attention!.totalNeedingYou.toLocaleString()}</span> {attention!.totalNeedingYou === 1 ? "needs" : "need"} you
               </Link>
             )}
           </div>

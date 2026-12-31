@@ -494,7 +494,7 @@ export const ASSISTANT_TOOLS: Tool[] = [
   t("list_sequences", "List the workspace's sequences with id, name, and status.", { type: "object", properties: {} }),
   t("list_lists", "List the workspace's people lists with id, name, and member count.", { type: "object", properties: {} }),
   t("list_campaigns", "List autonomous (ARE) campaigns with id, name, and status.", { type: "object", properties: {} }),
-  t("whats_waiting", "The attention summary: everything currently waiting on a human (drafts, approvals, replies, proposed meetings, tasks, paused campaigns).", { type: "object", properties: {} }),
+  t("whats_waiting", "The attention summary: everything currently waiting on a human (drafts, approvals, replies, proposed meetings, tasks). In each queue, count is all of it and fresh is what came in during the last 30 days; totalNeedingYou adds the fresh ones, older names the rest, and paused campaigns are listed apart. Lead with what is fresh, then mention what is older.", { type: "object", properties: {} }),
   t("help_lookup", "Search the Help Center for how-to guidance. Use for any 'how do I…' question before answering from memory.", {
     type: "object",
     properties: { question: { type: "string" } },

@@ -1370,6 +1370,8 @@ Press **Ctrl+K** anywhere to find a person, a company or a lead by name, company
 2. **Glance at Inbox → Replies** for anything the classifier flagged but could not act on.
 3. **Check today's meetings** (*Close → Meetings*) — prep notes live on the meeting record.
 
+The number and the cards are what came in during the last 30 days. Anything that has waited longer is named on one line underneath, with a link to each queue, and paused campaigns are listed there too: clear those when you have a moment.
+
 If the panel is empty, you are done. That is the system working, not something you missed.
 
 ## Weekly — about thirty minutes

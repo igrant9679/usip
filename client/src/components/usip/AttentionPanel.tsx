@@ -7,12 +7,17 @@
  * when something IS waiting, you can act from here (approve a meeting) or
  * land one click away on the exact queue.
  *
+ * The number and the cards are what came in during the last 30 days. What has
+ * waited longer is named on one line under them, and so are paused campaigns,
+ * which somebody chose to pause (@shared/attentionQueues, 2026-12-31).
+ *
  * Mounted on the Home page; `compact` gives the ARE hub a one-line strip.
  */
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { invalidateMeetingReads } from "@/lib/entityCache";
 import { meetingRefusalText } from "@shared/meetingInviteRefusal";
+import { ATTENTION_QUEUES, attentionLabel, type AttentionQueueKey } from "@shared/attentionQueues";
 import { confirmAction } from "@/components/usip/Common";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -20,6 +25,7 @@ import {
   CheckCircle2, Sparkles, CalendarDays, MessageSquare, Bot,
   ListChecks, PauseCircle, Loader2, ChevronRight,
 } from "lucide-react";
+import { Fragment } from "react";
 
 function Digest({ d }: { d: { emailsSent: number; prospectsDiscovered: number; repliesReceived: number; meetingsBooked: number } }) {
   const parts = [
@@ -60,6 +66,46 @@ function QueueCard({
   );
 }
 
+/** The three campaigns with the most new people waiting. */
+const freshest = (byCampaign: { campaignId: number; name: string; fresh: number }[]) =>
+  byCampaign.filter((c) => c.fresh > 0).sort((a, b) => b.fresh - a.fresh).slice(0, 3);
+
+/** What has waited longer, and what is paused: one line each, so neither buries what is new. */
+function Quieter({ older, paused }: {
+  older: { days: number; count: number; queues: { key: AttentionQueueKey; count: number }[] };
+  paused: { id: number; name: string }[];
+}) {
+  if (older.count === 0 && paused.length === 0) return null;
+  const link = "text-foreground/90 underline decoration-foreground/30 underline-offset-2 hover:decoration-current";
+  return (
+    <div className="space-y-1 rounded-xl border bg-card px-3.5 py-2.5 text-xs leading-5 text-muted-foreground">
+      {older.count > 0 && (
+        <p>
+          <span className="font-medium text-foreground/80">Waiting more than {older.days} days:</span>{" "}
+          {older.queues.map((q, i) => (
+            <Fragment key={q.key}>
+              {i > 0 && " · "}
+              <Link href={ATTENTION_QUEUES[q.key].href} className={`${link} whitespace-nowrap`}>{attentionLabel(q.key, q.count)}</Link>
+            </Fragment>
+          ))}
+        </p>
+      )}
+      {paused.length > 0 && (
+        <p>
+          <span className="font-medium text-foreground/80">Paused campaigns:</span>{" "}
+          {paused.slice(0, 3).map((c, i) => (
+            <Fragment key={c.id}>
+              {i > 0 && " · "}
+              <Link href={`/are/campaigns/${c.id}`} className={link}>{c.name}</Link>
+            </Fragment>
+          ))}
+          {paused.length > 3 && <>{" · "}<Link href="/are/campaigns" className={link}>{paused.length - 3} more</Link></>}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function AttentionPanel() {
   const utils = trpc.useUtils();
   const q = trpc.attention.summary.useQuery(undefined, { refetchInterval: 60_000 });
@@ -74,6 +120,14 @@ export function AttentionPanel() {
   });
 
   const s = q.data;
+  if (!s && q.error) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-4 text-sm text-muted-foreground">
+        Couldn’t check what needs you.
+        <Button size="sm" variant="outline" className="h-7" onClick={() => q.refetch()}>Try again</Button>
+      </div>
+    );
+  }
   if (!s) {
     return (
       <div className="rounded-xl border bg-card p-4 flex items-center gap-2 text-sm text-muted-foreground">
@@ -84,11 +138,14 @@ export function AttentionPanel() {
 
   if (s.totalNeedingYou === 0) {
     return (
-      <div className="rounded-xl border border-emerald-300/50 bg-emerald-50 dark:bg-emerald-950/20 p-4 space-y-1.5">
-        <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-          <CheckCircle2 className="size-4.5" /> All clear — nothing needs you right now.
+      <div className="space-y-3">
+        <div className="rounded-xl border border-emerald-300/50 bg-emerald-50 dark:bg-emerald-950/20 p-4 space-y-1.5">
+          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+            <CheckCircle2 className="size-4.5" /> {s.older.count > 0 ? "Nothing new needs you right now." : "All clear — nothing needs you right now."}
+          </div>
+          <Digest d={s.digest24h} />
         </div>
-        <Digest d={s.digest24h} />
+        <Quieter older={s.older} paused={s.pausedCampaigns} />
       </div>
     );
   }
@@ -106,9 +163,9 @@ export function AttentionPanel() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-        {s.aiDrafts.count > 0 && (
+        {s.aiDrafts.fresh > 0 && (
           <QueueCard icon={<Sparkles className="size-4" />} tint="#9333EA" title="AI drafts to review"
-            count={s.aiDrafts.count} cta="Review queue" href="/v2/emails?status=awaiting&source=ai_draft">
+            count={s.aiDrafts.fresh} cta="Review queue" href="/v2/emails?status=awaiting&source=ai_draft">
             <ul className="space-y-1">
               {s.aiDrafts.items.slice(0, 3).map((d) => (
                 <li key={d.id} className="text-xs text-muted-foreground truncate">
@@ -120,9 +177,9 @@ export function AttentionPanel() {
           </QueueCard>
         )}
 
-        {s.proposedMeetings.count > 0 && (
+        {s.proposedMeetings.fresh > 0 && (
           <QueueCard icon={<CalendarDays className="size-4" />} tint="#10B981" title="Meetings to approve"
-            count={s.proposedMeetings.count} cta="All meetings" href="/v2/meetings">
+            count={s.proposedMeetings.fresh} cta="All meetings" href="/v2/meetings">
             <ul className="space-y-1.5">
               {s.proposedMeetings.items.map((m) => (
                 <li key={m.id} className="flex items-center gap-2 min-w-0">
@@ -148,9 +205,9 @@ export function AttentionPanel() {
           </QueueCard>
         )}
 
-        {s.unhandledReplies.count > 0 && (
+        {s.unhandledReplies.fresh > 0 && (
           <QueueCard icon={<MessageSquare className="size-4" />} tint="#8B5CF6" title="Replies to answer"
-            count={s.unhandledReplies.count} cta="Open replies" href="/v2/inbox">
+            count={s.unhandledReplies.fresh} cta="Open replies" href="/v2/inbox">
             <ul className="space-y-1">
               {s.unhandledReplies.items.slice(0, 3).map((r, i) => (
                 <li key={i} className="text-xs text-muted-foreground truncate">
@@ -162,14 +219,14 @@ export function AttentionPanel() {
           </QueueCard>
         )}
 
-        {s.areApprovals.count > 0 && (
+        {s.areApprovals.fresh > 0 && (
           <QueueCard icon={<Bot className="size-4" />} tint="#7C3AED" title="Prospects to approve"
-            count={s.areApprovals.count} cta="Approve" href="/are/approvals">
+            count={s.areApprovals.fresh} cta="Approve" href="/are/approvals">
             <ul className="space-y-1">
-              {s.areApprovals.byCampaign.slice(0, 3).map((c) => (
+              {freshest(s.areApprovals.byCampaign).map((c) => (
                 <li key={c.campaignId} className="text-xs text-muted-foreground truncate">
                   <Link href={`/are/campaigns/${c.campaignId}`} className="hover:underline text-foreground/90">
-                    {c.count} in {c.name}
+                    {c.fresh} in {c.name}
                   </Link>
                 </li>
               ))}
@@ -177,44 +234,44 @@ export function AttentionPanel() {
           </QueueCard>
         )}
 
-        {s.draftTasks.count > 0 && (
+        {s.draftTasks.fresh > 0 && (
           <QueueCard icon={<ListChecks className="size-4" />} tint="#F59E0B" title="AI-drafted tasks"
-            count={s.draftTasks.count} cta="Review tasks" href="/v2/tasks" />
+            count={s.draftTasks.fresh} cta="Review tasks" href="/v2/tasks" />
         )}
 
         {/* The four queues the aggregator used to omit (audit 2026-09-02). */}
-        {(s.sequenceDrafts?.count ?? 0) > 0 && (
+        {s.sequenceDrafts.fresh > 0 && (
           <QueueCard icon={<ListChecks className="size-4" />} tint="#0EA5E9" title="Sequence drafts to review"
-            count={s.sequenceDrafts.count} cta="Review drafts" href="/v2/emails?status=awaiting&source=sequence" />
+            count={s.sequenceDrafts.fresh} cta="Review drafts" href="/v2/emails?status=awaiting&source=sequence" />
         )}
-        {((s as any).crmDrafts?.count ?? 0) > 0 && (
+        {s.crmDrafts.fresh > 0 && (
           <QueueCard icon={<ListChecks className="size-4" />} tint="#6366F1" title="CRM drafts to review"
-            count={(s as any).crmDrafts.count} cta="Review drafts" href="/v2/emails?status=awaiting&source=crm" />
+            count={s.crmDrafts.fresh} cta="Review drafts" href="/v2/emails?status=awaiting&source=crm" />
         )}
-        {(s.socialReplies?.count ?? 0) > 0 && (
+        {s.socialReplies.fresh > 0 && (
           <QueueCard icon={<ListChecks className="size-4" />} tint="#0A66C2" title="LinkedIn & social replies"
-            count={s.socialReplies.count} cta="Open social replies" href="/v2/inbox?tab=social" />
+            count={s.socialReplies.fresh} cta="Open social replies" href="/v2/inbox?tab=social" />
         )}
-        {(s.optimizationRecs?.count ?? 0) > 0 && (
+        {s.optimizationRecs.fresh > 0 && (
           <QueueCard icon={<ListChecks className="size-4" />} tint="#10B981" title="Optimisation recommendations"
-            count={s.optimizationRecs.count} cta="Review" href="/v2/analytics/campaign-results" />
+            count={s.optimizationRecs.fresh} cta="Review" href="/v2/analytics/campaign-results" />
         )}
-        {(s.chatFollowUps?.count ?? 0) > 0 && (
+        {s.chatFollowUps.fresh > 0 && (
           <QueueCard icon={<ListChecks className="size-4" />} tint="#14B8A6" title="Chat follow-ups to approve"
-            count={s.chatFollowUps.count} cta="Open tasks" href="/v2/tasks" />
+            count={s.chatFollowUps.fresh} cta="Open tasks" href="/v2/tasks" />
         )}
-        {(s.campaignProposals?.count ?? 0) > 0 && (
+        {s.campaignProposals.fresh > 0 && (
           <QueueCard icon={<ListChecks className="size-4" />} tint="#7C3AED" title="New campaigns the engine proposes"
-            count={s.campaignProposals.count} cta="Review proposals" href="/are" />
+            count={s.campaignProposals.fresh} cta="Review proposals" href="/are" />
         )}
-        {(s.routingSuggestions?.count ?? 0) > 0 && (
+        {s.routingSuggestions.fresh > 0 && (
           <QueueCard icon={<ListChecks className="size-4" />} tint="#7C3AED" title="People the engine wants to put in a campaign"
-            count={s.routingSuggestions.count} cta="Review picks" href="/are">
+            count={s.routingSuggestions.fresh} cta="Review picks" href="/are">
             <ul className="space-y-1">
-              {s.routingSuggestions.byCampaign.slice(0, 3).map((c: { campaignId: number; name: string; count: number }) => (
+              {freshest(s.routingSuggestions.byCampaign).map((c) => (
                 <li key={c.campaignId} className="text-xs text-muted-foreground truncate">
                   <Link href={`/are/campaigns/${c.campaignId}`} className="hover:underline text-foreground/90">{c.name}</Link>
-                  <span> — {c.count} suggested</span>
+                  <span> — {c.fresh} suggested</span>
                 </li>
               ))}
             </ul>
@@ -230,21 +287,8 @@ export function AttentionPanel() {
             </p>
           </QueueCard>
         )}
-
-        {s.pausedCampaigns.length > 0 && (
-          <QueueCard icon={<PauseCircle className="size-4" />} tint="#F43F5E" title="Paused campaigns"
-            count={s.pausedCampaigns.length} cta="All campaigns" href="/are/campaigns">
-            <ul className="space-y-1">
-              {s.pausedCampaigns.slice(0, 3).map((c) => (
-                <li key={c.id} className="text-xs text-muted-foreground truncate">
-                  <Link href={`/are/campaigns/${c.id}`} className="hover:underline text-foreground/90">{c.name}</Link>
-                  <span> — review copy, then unpause</span>
-                </li>
-              ))}
-            </ul>
-          </QueueCard>
-        )}
       </div>
+      <Quieter older={s.older} paused={s.pausedCampaigns} />
     </div>
   );
 }

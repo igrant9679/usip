@@ -115,7 +115,7 @@ describe("the dial, the triggers, and the queue", () => {
     expect(menu).toContain("trpc.are.campaigns.applyBestFit.useMutation");
   });
   it("approval mode's picks reach the attention list and the hub's review queue", () => {
-    expect(read("routers", "attention.ts")).toContain("routingSuggestions.count");
+    expect(read("routers", "attention.ts")).toMatch(/splitAttention\(\{[^}]*\broutingSuggestions\b/);
     expect(client("components", "usip", "AttentionPanel.tsx")).toContain("s.routingSuggestions");
     expect(client("pages", "usip", "AREHub.tsx")).toContain("<RoutingSuggestions />");
     expect(client("components", "usip", "RoutingSuggestions.tsx")).toContain("trpc.are.campaigns.decideRoutingSuggestion.useMutation");

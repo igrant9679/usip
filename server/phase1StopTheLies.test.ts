@@ -187,9 +187,11 @@ describe("the engine never offers a channel it cannot send on", () => {
 describe("numbers that used to omit the engine", () => {
   it("the attention aggregator counts all nine queues", () => {
     const att = read("routers", "attention.ts");
-    for (const k of ["sequenceDrafts", "socialReplies", "optimizationRecs", "chatFollowUps"]) {
-      expect(att).toContain(`${k}.count`);
-    }
+    // Counted, new and older apart, by splitAttention since 2026-12-31 (attentionNewAndOlder.test.ts).
+    const at = att.indexOf("const split = splitAttention({");
+    expect(at).toBeGreaterThan(-1);
+    const split = att.slice(at, att.indexOf("});", at));
+    for (const k of ["sequenceDrafts", "socialReplies", "optimizationRecs", "chatFollowUps"]) expect(split).toContain(k);
     // Since 2026-09-20 the draft cards use the FEED's vocabulary (flags,
     // not status strings) — see draftVocabulary.test.ts for the full pin.
     expect(att).toContain('inArray(emailDrafts.status, ["pending_review", "ai_pending_review"])');
