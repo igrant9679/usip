@@ -127,10 +127,21 @@ describe("what is a mass mailing", () => {
     expect(html(`<a class="x" href="https://e.example/optout?x=1">click</a>`)).toBe(true);
     expect(html(`<a href="https://e.example/1"><span>Manage your <b>preferences</b></span></a>`)).toBe(true);
     expect(html(`<p>Visit our <a href="https://e.example/2">email preference</a> center to unsubscribe</p>`)).toBe(true);
-    expect(isMailing({ subject: "News", bodyText: "Tips.\n\nYou are receiving this email because you signed up." })).toBe(true);
+    for (const footer of [
+      "You are receiving this email because you signed up.",
+      "This email was sent to members of Partner Questions.",
+      "To change or turn off Partner Community emails, log in.",
+      "If you no longer wish to receive these, tell us.",
+    ]) expect([footer, isMailing({ subject: "News", bodyText: `Tips.\n\n${footer}` })]).toEqual([footer, true]);
   });
   it("not a person asking to be taken off, nor any answer or forward", () => {
-    expect(isMailing({ subject: "Your emails", bodyText: "Please unsubscribe me from your list." })).toBe(false);
+    for (const words of [
+      "Please unsubscribe me from your list.",
+      "I no longer wish to receive your emails.",
+      "This email was sent to the wrong person, I think.",
+      "Can you turn off the lights? I will send two emails.",
+      "If you don't want to meet, tell me.",
+    ]) expect([words, isMailing({ subject: "Your emails", bodyText: words })]).toEqual([words, false]);
     expect(html(`<p>Please unsubscribe me.</p><a href="https://pike.example">Pike Ltd</a>`)).toBe(false);
     expect(html(NEWSLETTER, { subject: "Re: News" })).toBe(false);
     expect(html(NEWSLETTER, { subject: "Fwd: News" })).toBe(false);
