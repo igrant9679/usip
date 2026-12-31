@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "tasks-name-their-person", at: "2027-01-01T00:05:00Z",
+    title: "Tasks say who they are for",
+    body: "Home, Tasks and Calls show the name of the person, company or deal a task is about, and say so when that record was deleted instead of opening a page that isn't there. Also: in an email's body you can click anywhere in the box to start typing, and the sort box in People opens on the sort you have.",
+    href: "/v2/tasks",
+  },
+  {
     id: "accepted-by-email-is-booked", at: "2026-12-31T23:35:00Z", main: true,
     title: "An invite accepted by email counts as booked",
     body: "Some calendars never report an answer, and then a yes that came by email left the meeting waiting. It is now booked within 15 minutes: it counts in your numbers, sequences to that person stop, and they get the usual reminder the day before. A maybe still waits.",

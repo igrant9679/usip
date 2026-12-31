@@ -580,10 +580,13 @@ export function RichTextEditor({
         </ToolBtn>
       </div>
 
-      {/* ── Editor area ── */}
+      {/* ── Editor area ──
+          The editable part fills the box, padding and all: at its own one
+          line, a click in the empty rest put no cursor anywhere, and what was
+          typed next went nowhere. */}
       <EditorContent
         editor={editor}
-        className="flex-1 overflow-y-auto px-4 py-3 prose prose-sm dark:prose-invert max-w-none focus:outline-none [&_.ProseMirror]:outline-none [&_.ProseMirror]:min-h-full [&_.ProseMirror_p.is-editor-empty:first-child::before]:text-muted-foreground [&_.ProseMirror_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_.ProseMirror_p.is-editor-empty:first-child::before]:float-left [&_.ProseMirror_p.is-editor-empty:first-child::before]:pointer-events-none [&_.ProseMirror_p.is-editor-empty:first-child::before]:h-0"
+        className="flex flex-col flex-1 overflow-y-auto prose prose-sm dark:prose-invert max-w-none focus:outline-none [&>.ProseMirror]:grow [&>.ProseMirror]:shrink-0 [&>.ProseMirror]:px-4 [&>.ProseMirror]:py-3 [&_.ProseMirror]:outline-none [&_.ProseMirror_p.is-editor-empty:first-child::before]:text-muted-foreground [&_.ProseMirror_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_.ProseMirror_p.is-editor-empty:first-child::before]:float-left [&_.ProseMirror_p.is-editor-empty:first-child::before]:pointer-events-none [&_.ProseMirror_p.is-editor-empty:first-child::before]:h-0"
         style={{ minHeight, maxHeight }}
       />
 

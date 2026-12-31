@@ -8,6 +8,7 @@
  * database queries ran slow. Read from what the engines already record
  * (server/services/engineStatus.ts). Refresh reads it again; it does not poll.
  */
+import type { ReactNode } from "react";
 import { VISITOR_PLACES, visitorPlaceOf } from "@shared/visitorPlaces";
 import { Activity, AlertTriangle, RefreshCw } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -62,6 +63,11 @@ const HEALTH_BADGE: Record<ReturnType<typeof engineHealth>, { label: string; var
 
 const num = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString());
 
+/** A section whose text and tables keep clear of its edge. */
+function Block({ title, children }: { title: string; children: ReactNode }) {
+  return <Section title={title}><div className="p-4">{children}</div></Section>;
+}
+
 export default function EngineStatus() {
   const q = trpc.system.engineStatus.useQuery(undefined, { refetchOnWindowFocus: false });
   const data = q.data;
@@ -88,7 +94,7 @@ export default function EngineStatus() {
           <>
             {q.error && <QueryError compact what="the latest engine status" message={q.error.message} onRetry={() => { void q.refetch(); }} />}
 
-            <Section title="Engines">
+            <Block title="Engines">
               <p className="text-xs text-muted-foreground mb-2">Since the server last started. An engine that has not ticked yet says so.</p>
               {data.engines.length === 0 ? (
                 <EmptyState title="No engine has started in this process yet" />
@@ -117,9 +123,9 @@ export default function EngineStatus() {
                               {e.lastError && <div className="text-xs text-destructive mt-0.5 break-words">{e.lastError}</div>}
                             </td>
                             <td className="px-3 py-2"><Badge variant={health.variant}>{health.label}</Badge></td>
-                            <td className="px-3 py-2">{ago(e.lastStartedAt)}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{e.lastDurationMs == null ? "—" : `${(e.lastDurationMs / 1000).toFixed(1)} s`}</td>
-                            <td className="px-3 py-2">{ago(e.lastOkAt)}</td>
+                            <td className="whitespace-nowrap px-3 py-2">{ago(e.lastStartedAt)}</td>
+                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{e.lastDurationMs == null ? "—" : `${(e.lastDurationMs / 1000).toFixed(1)} s`}</td>
+                            <td className="whitespace-nowrap px-3 py-2">{ago(e.lastOkAt)}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{num(e.runs)}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{e.failures > 0 ? `${e.failures} (${e.consecutiveFailures} in a row)` : "0"}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{num(e.skipped)}</td>
@@ -130,9 +136,9 @@ export default function EngineStatus() {
                   </table>
                 </div>
               )}
-            </Section>
+            </Block>
 
-            <Section title="Queues in this workspace">
+            <Block title="Queues in this workspace">
               <div className="overflow-x-auto rounded-lg border">
                 <table className="w-full text-sm">
                   <thead className="text-xs text-muted-foreground bg-muted/40">
@@ -163,9 +169,9 @@ export default function EngineStatus() {
                   </tbody>
                 </table>
               </div>
-            </Section>
+            </Block>
 
-            <Section title="Automatic tasks today">
+            <Block title="Automatic tasks today">
               <p className="text-xs text-muted-foreground mb-2">Each source files at most its daily cap (set on the Tasks page); more wait for tomorrow and are counted here.</p>
               <div className="overflow-x-auto rounded-lg border">
                 <table className="w-full text-sm">
@@ -189,9 +195,9 @@ export default function EngineStatus() {
                   </tbody>
                 </table>
               </div>
-            </Section>
+            </Block>
 
-            <Section title={`Errors people met this week (${data.clientErrors.total.toLocaleString()}${data.clientErrors.capped ? "+" : ""})`}>
+            <Block title={`Errors people met this week (${data.clientErrors.total.toLocaleString()}${data.clientErrors.capped ? "+" : ""})`}>
               {data.clientErrors.groups.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No errors recorded for this workspace in the last 7 days.</p>
               ) : (
@@ -217,9 +223,9 @@ export default function EngineStatus() {
                   ))}
                 </ul>
               )}
-            </Section>
+            </Block>
 
-            <Section title="Slow database queries">
+            <Block title="Slow database queries">
               <p className="text-sm">
                 {data.slowQueries.slow.toLocaleString()} {data.slowQueries.slow === 1 ? "query" : "queries"} over {data.slowQueries.thresholdMs} ms since the server started
                 {data.slowQueries.slow > 0 ? `; the slowest took ${(data.slowQueries.slowestMs / 1000).toFixed(1)} s` : ""}.
@@ -238,7 +244,7 @@ export default function EngineStatus() {
                   ))}
                 </ul>
               )}
-            </Section>
+            </Block>
           </>
         )}
       </div>

@@ -32,7 +32,7 @@ import {
   AudioLines, PhoneIncoming, PhoneOutgoing, ChevronDown, Settings2,
 } from "lucide-react";
 import { invalidateTaskReads } from "@/lib/entityCache";
-import { taskRecordHref } from "@/lib/taskRecord";
+import { taskRecordHref, taskRecordName, taskWithoutRecord } from "@/lib/taskRecord";
 import { callsRefreshMs } from "@shared/callInsights";
 
 type Task = {
@@ -43,6 +43,8 @@ type Task = {
   priority?: string | null;
   dueAt?: string | Date | null;
   relatedType?: string | null;
+  recordName?: string | null;
+  recordGone?: boolean;
   relatedId?: number | null;
 };
 
@@ -296,7 +298,7 @@ export default function Calls() {
         <div className="min-w-48 flex-1 sm:min-w-0">
           <div className={cn("text-sm break-words sm:truncate", c.status === "done" ? "line-through text-muted-foreground" : "font-medium")}>{c.title}</div>
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            {href ? <Link href={href} className="inline-flex items-center gap-1 hover:underline"><LinkIcon className="size-3" /> {c.relatedType}</Link> : <span>No linked record</span>}
+            {href ? <Link href={href} className="inline-flex min-w-0 items-center gap-1 hover:underline"><LinkIcon className="size-3 shrink-0" /> <span className="truncate">{taskRecordName(c)}</span></Link> : <span>{taskWithoutRecord(c)}</span>}
           </div>
         </div>
         {/* On a phone these take a line under the title, as on Tasks: beside it they left it 98 px. */}

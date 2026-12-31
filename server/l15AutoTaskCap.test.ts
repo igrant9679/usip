@@ -152,7 +152,7 @@ describe("the cap is set beside Task Autopilot's, and shown on the engine status
     const page = read("client/src/pages/usip/TasksV2.tsx");
     expect(page).toContain('aria-label="Automatic tasks a day from each source"');
     expect(page).toContain("onSave={(n) => setMode.mutate({ autoTaskDailyCap: n })}");
-    expect(read("client/src/pages/usip/EngineStatus.tsx")).toContain('<Section title="Automatic tasks today">');
+    expect(read("client/src/pages/usip/EngineStatus.tsx")).toContain('<Block title="Automatic tasks today">');
     expect(read("server/services/engineStatus.ts")).toContain("autoTaskToday(db, workspaceId, now)");
   });
 });

@@ -45,7 +45,7 @@ import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { ResponsiveRail } from "@/components/usip/ResponsiveRail";
 import { useStageLabel } from "@/lib/stageLabels";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
-import { taskRecordHref } from "@/lib/taskRecord";
+import { taskRecordHref, taskRecordName, taskWithoutRecord } from "@/lib/taskRecord";
 import { UNCONFIRMED_FITS_HREF, cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome, type CardState } from "@/lib/homeCards";
 
 const LS_KEY = "velocity_home_layout_v1";
@@ -183,7 +183,7 @@ const WIDGETS: Record<string, WidgetDef> = {
           const due = dueLabel(t, c.timeZone, c.now);
           return (
             <MiniRow key={t.id} href={taskRecordHref(t) ?? "/v2/tasks"} primary={t.title}
-              secondary={[t.type && t.type !== "todo" ? String(t.type).replace(/_/g, " ") : null, t.priority && t.priority !== "normal" ? `${t.priority} priority` : null].filter(Boolean).join(" · ") || undefined}
+              secondary={[t.recordGone ? taskWithoutRecord(t) : t.recordName ? taskRecordName(t) : null, t.type && t.type !== "todo" ? String(t.type).replace(/_/g, " ") : null, t.priority && t.priority !== "normal" ? `${t.priority} priority` : null].filter(Boolean).join(" · ") || undefined}
               right={<span className={cn("shrink-0 text-[11px]", due.late ? "font-medium text-rose-700 dark:text-rose-400" : "text-muted-foreground")}>{due.text}</span>} />
           );
         })}</div>
