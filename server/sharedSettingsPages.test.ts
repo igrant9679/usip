@@ -144,7 +144,7 @@ describe("the mailboxes", () => {
     expect(ask([mailbox(1), mailbox(2)])).toBe("Share 2 mailboxes with Borrower Org? Borrower Org can send its campaigns, sequences and other email from them. Answers come to Borrower Org's own Inbox in Velocity.");
     expect(ask([mailbox(1), mailbox(2, { answers: { to: "itself" } })])).toContain("Answers go where each mailbox sends them now, until Borrower Org sets its own Reply-to.");
     const named = mailbox(3, { answers: { to: "address", address: "pat@lender.example", orInbox: true } });
-    for (const boxes of [[named], [named, mailbox(1)]]) expect(ask(boxes)).toMatch(/until Borrower Org sets its own Reply-to\. If it leaves the Reply-to blank, they come to its own Inbox in Velocity\.$/);
+    for (const boxes of [[named], [named, mailbox(1)]]) expect(ask(boxes)).toMatch(/until Borrower Org sets its own Reply-to\. Once Borrower Org clears that Reply-to on its Sending accounts page, they come to its own Inbox in Velocity\.$/);
     expect(ask([mailbox(3, { answers: { to: "address", address: "pat@lender.example", orInbox: false } })])).toMatch(/^Share .* Answers go to pat@lender\.example, as now, until Borrower Org sets its own Reply-to\.$/);
     expect(ask([mailbox(1)], true)).toContain("Lender Co's email is paused and Borrower Org's is not");
     expect(stopMailboxesQuestion(target, [mailbox(1), mailbox(2)] as never)).toMatchObject({ title: "Stop sharing 2 mailboxes with Borrower Org?", description: "Campaigns and sequences in Borrower Org stop sending from them at once. Answers to what it already sent still come to its Inbox." });

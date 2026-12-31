@@ -71,7 +71,9 @@ export const workspaceSharingRouter = router({
         enabled: r.enabled,
         dailySendLimit: r.dailySendLimit,
         /** Where answers to the borrower's email go: an address the mailbox names (or the borrower's Inbox, once it empties that), the borrower's own Inbox, or the mailbox itself. */
-        answers: r.replyTo && !tokenFromRecipient(r.replyTo) && !sameAddress(r.replyTo, r.fromEmail) ? { to: "address" as const, address: r.replyTo, orInbox: r.provider === "sendgrid" && takesAnswers }
+        // Naming itself is no other address, unless it is a SendGrid mailbox nobody reads: that Reply-to
+        // keeps answers out of the Inbox (the page said the opposite for an hour, 2026-12-31).
+        answers: r.replyTo && !tokenFromRecipient(r.replyTo) && (!sameAddress(r.replyTo, r.fromEmail) || (r.provider === "sendgrid" && !r.imapHost)) ? { to: "address" as const, address: r.replyTo, orInbox: r.provider === "sendgrid" && takesAnswers }
           : r.imapHost || (r.provider === "sendgrid" && takesAnswers) ? { to: "inbox" as const } : { to: "itself" as const },
         cannot: whyNotLendable(r),
         sharedWith: lent.filter((s) => s.ownerAccountId === r.id).map((s) => ({ workspaceId: s.targetWorkspaceId, name: names.get(s.targetWorkspaceId) ?? "A workspace" })),

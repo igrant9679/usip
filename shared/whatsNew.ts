@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "shared-mailbox-answers-said-right", at: "2026-12-31T23:10:00Z",
+    title: "Sharing a mailbox says rightly where answers go",
+    body: "For a SendGrid mailbox with its own address as Reply-to, the box said answers come to the other workspace's Inbox. They go to that address. The box now says so, and that clearing the Reply-to on the Sending accounts page brings them to the Inbox.",
+    href: "/v2/settings/sharing",
+  },
+  {
     id: "mailbox-list-sender-names", at: "2026-12-31T22:58:00Z",
     title: "Your mailbox list shows the name people see",
     body: "Under each address in Settings, Mailboxes you now see the sender name on its emails. It replaces an email alias count that always said 0. Also, a sales target keeps the name of somebody who was deactivated, and Save on the Email signature page wakes up only when there is something to save.",
