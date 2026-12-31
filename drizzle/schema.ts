@@ -4072,6 +4072,8 @@ export const emailReplies = mysqlTable(
     byMeeting: index("ix_er_ws_meeting").on(t.workspaceId, t.meetingId),
     // One person's calendar answers, asked on every read of the proposals (migration 0465).
     byFrom: index("ix_er_ws_from").on(t.workspaceId, t.fromEmail),
+    // A workspace's recent mail, newest first (migration 0477): the Inbox's "Waiting on you".
+    byReceived: index("ix_er_ws_received").on(t.workspaceId, t.receivedAt),
   }),
 );
 export type EmailReply = typeof emailReplies.$inferSelect;

@@ -5949,6 +5949,12 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
     name: "0476_people_email_index.sql",
     statements: ["CREATE INDEX `ix_pro_email` ON `prospects` (`email`)"],
   },
+  {
+    // A workspace's recent mail without reading its whole mailbox: the Inbox's
+    // "Waiting on you" looks at the last 14 days on every visit. Additive.
+    name: "0477_email_replies_received_index.sql",
+    statements: ["CREATE INDEX `ix_er_ws_received` ON `email_replies` (`workspaceId`, `receivedAt`)"],
+  },
 ];
 
 // ---------------------------------------------------------------------------

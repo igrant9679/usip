@@ -75,7 +75,11 @@ export function slowQuerySampleRate(env: NodeJS.ProcessEnv = process.env): numbe
   return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : DEFAULT_SAMPLE;
 }
 
-/** The statement with its literals blanked and its whitespace collapsed, cut at 400 characters. */
+/**
+ * The statement with its literals blanked and its whitespace collapsed, cut at
+ * 400 characters. A long column list is shortened to three columns first: it filled the 400, and
+ * which table was read, and how, was what got cut.
+ */
 export function querySignature(sql: string): string {
   return sql
     .replace(/'(?:[^'\\]|\\.)*'/g, "'?'")
@@ -83,6 +87,7 @@ export function querySignature(sql: string): string {
     .replace(/\b\d{4,}\b/g, "?")
     .replace(/\s+/g, " ")
     .trim()
+    .replace(/^(select (?:[^,]+, ){3}).{80,}?( from )/i, "$1…$2")
     .slice(0, 400);
 }
 

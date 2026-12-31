@@ -40,7 +40,12 @@ export async function waitingOnYou(db: Db, workspaceId: number, opts: { userId?:
     or(isNull(emailReplies.replyClass), sql`${emailReplies.replyClass} not in (${sql.join(SKIP_CLASSES.map((c) => sql`${c}`), sql`, `)})`),
   ];
   if (opts.userId) conds.push(eq(emailReplies.userId, opts.userId));
-  const rows = await db.select().from(emailReplies).where(and(...conds)).orderBy(desc(emailReplies.receivedAt)).limit(400);
+  // Without the messages' text: 400 whole emails, HTML and all, to list a
+  // handful took 3.5 s of every Inbox visit (2026-12-30).
+  const rows = await db.select({
+    id: emailReplies.id, userId: emailReplies.userId, fromEmail: emailReplies.fromEmail, fromName: emailReplies.fromName,
+    subject: emailReplies.subject, receivedAt: emailReplies.receivedAt, contactId: emailReplies.contactId, accountId: emailReplies.accountId,
+  }).from(emailReplies).where(and(...conds)).orderBy(desc(emailReplies.receivedAt)).limit(400);
 
   // The newest email per person.
   const latest = new Map<string, typeof rows[number]>();
@@ -68,6 +73,11 @@ export async function waitingOnYou(db: Db, workspaceId: number, opts: { userId?:
   const waiting = [...latest.entries()].filter(([k, r]) => (lastSent.get(k) ?? 0) < new Date(r.receivedAt).getTime()).map(([, r]) => r);
   if (!waiting.length) return [];
 
+  // The text of the listed ones only, for the preview line.
+  const texts = await db.select({ id: emailReplies.id, text: emailReplies.bodyText }).from(emailReplies)
+    .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.id, waiting.map((r) => r.id))));
+  const textById = new Map(texts.map((t) => [t.id, t.text]));
+
   const contactIds = [...new Set(waiting.map((r) => r.contactId).filter((x): x is number => !!x))];
   const people = contactIds.length
     ? await db.select({ id: contacts.id, firstName: contacts.firstName, lastName: contacts.lastName, accountId: contacts.accountId }).from(contacts)
@@ -88,7 +98,7 @@ export async function waitingOnYou(db: Db, workspaceId: number, opts: { userId?:
       fromEmail: r.fromEmail,
       fromName: r.fromName,
       subject: r.subject,
-      preview: String(r.bodyText ?? "").replace(/\s+/g, " ").trim().slice(0, 240),
+      preview: String(textById.get(r.id) ?? "").replace(/\s+/g, " ").trim().slice(0, 240),
       receivedAt: r.receivedAt,
       contactId: r.contactId,
       contactName: person ? `${person.firstName} ${person.lastName}`.trim() : null,
