@@ -97,6 +97,18 @@ describe("an accepted connection request (A6)", () => {
     expect(h.dms).toHaveLength(1);
   });
 
+  it("a step edited in the email editor goes out as the words, not the markup (2026-12-31)", async () => {
+    const body = "<p>Hi Dana,</p><p></p><p>Saw the <strong>Q&amp;A</strong> you gave.</p>";
+    const send = () => dispatchLinkedInStep({ workspaceId: WS, campaignId: 7, campaignOwnerUserId: 20, prospect, body, stepIndex: 0 } as any);
+    expect(await send()).toMatchObject({ kind: "sent", via: "invite" });
+    expect(h.invites[0].message).toBe("Hi Dana, Saw the Q&A you gave.");
+    // What is kept is what was sent.
+    expect(rows("unipile_invites")[0].message).toBe("Hi Dana, Saw the Q&A you gave.");
+    rows("unipile_invites")[0].status = "accepted";
+    expect(await send()).toMatchObject({ kind: "sent", via: "message" });
+    expect(h.dms[0].text).toBe("Hi Dana,\n\nSaw the Q&A you gave.");
+  });
+
   it("someone already connected gets the message, never an invitation (2026-12-25)", async () => {
     const go = (over: Record<string, unknown> = {}) => dispatchLinkedInStep({ workspaceId: WS, campaignId: 7, campaignOwnerUserId: 20, prospect: { ...prospect, personProspectId: 50, ...over } as any, body: "Hi Dana, a quick note.", stepIndex: 0 });
     // 1st degree as another account sees it, or 2nd as ours does, is not connected.

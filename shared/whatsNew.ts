@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "linkedin-steps-as-plain-text", at: "2026-12-31T10:10:00Z",
+    title: "Edited LinkedIn steps go out as plain text",
+    body: "Editing a LinkedIn step in a campaign used the email editor, so the message could reach the person with code around the words, such as <p>. LinkedIn steps now open in a plain box without a subject line, and any already saved the old way are cleaned up as they are sent.",
+    href: "/are/campaigns",
+  },
+  {
     id: "replies-stay-with-their-person", at: "2026-12-31T10:00:00Z",
     title: "A reply you started stays with its person",
     body: "In Inbox → Social → All chats, text typed to one person was still in the box when you opened someone else's chat. Now each chat keeps its own, marked Draft in the list, and messages go out as plain text. A note you started on a record also waits there when you look at another tab, and never turns up on somebody else's record.",

@@ -60,6 +60,7 @@ import { extractLinkedInIdentifier } from "./services/linkedinLookup";
 import { checkLinkedInAction, recordLinkedInAction } from "./services/linkedin/activityGate";
 import { mayFileAutoTask } from "./services/autoTaskCap";
 import { startOfNextWorkspaceDay } from "./services/workspaceTimezone";
+import { chatText } from "@shared/emailBody";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -908,7 +909,7 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
               "sequenceEngine.linkedin",
             )
           : "";
-        const text = isInvite ? toInviteNote(rendered, LINKEDIN_NOTE_MAX) : rendered;
+        const text = isInvite ? toInviteNote(rendered, LINKEDIN_NOTE_MAX) : chatText(rendered);
 
         let skip: string | null = null;
         if (!account) skip = senderUserId ? "the sequence's sender has no LinkedIn account connected" : "the sequence has no owner to send as";

@@ -36,6 +36,7 @@ import {
 } from "../../../drizzle/schema";
 import { getDb } from "../../db";
 import { sendLinkedInInvitation, sendMessage } from "../../lib/unipile";
+import { chatText } from "@shared/emailBody";
 import { extractLinkedInIdentifier } from "../linkedinLookup";
 import { checkLinkedInAction, recordLinkedInAction } from "../linkedin/activityGate";
 
@@ -84,7 +85,8 @@ export type LinkedInStepOutcome =
  * version here would put a model round-trip inside every LinkedIn step.
  */
 export function toInviteNote(body: string, max = INVITE_NOTE_MAX): string {
-  const flat = String(body ?? "").replace(/\s+/g, " ").trim();
+  // Markup first: it would use up the room there is.
+  const flat = chatText(body).replace(/\s+/g, " ").trim();
   if (!flat) return "";
   if (flat.length <= max) return flat;
   const cut = flat.slice(0, max);
@@ -324,7 +326,7 @@ export async function dispatchLinkedInStep(input: {
       return { kind: "sent", via: "invite", note };
     }
 
-    const text = String(input.body ?? "").trim();
+    const text = chatText(input.body).trim();
     if (!text) return { kind: "skipped", reason: "Step has no message body" };
     const sent = await sendMessage({
       accountId: account.unipileAccountId,

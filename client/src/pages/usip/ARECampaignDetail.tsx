@@ -90,7 +90,7 @@ import {
 } from "@/components/usip/are/dispatchTableModel";
 import { RichTextEditor } from "@/components/usip/RichTextEditor";
 import { sanitizeEmailHtml } from "@/lib/sanitizeHtml";
-import { isHtmlBody } from "@shared/emailBody";
+import { chatText, isHtmlBody } from "@shared/emailBody";
 import { CampaignSourcesCard } from "@/components/usip/are/CampaignSourcesCard";
 import { CampaignBasicsCard } from "@/components/usip/are/CampaignBasicsCard";
 import { UNSAVED_LEAVE_MESSAGE, useRegisterDraft, useSettingsDrafts } from "@/components/usip/are/settingsDrafts";
@@ -1493,7 +1493,7 @@ function SequenceDrawer({ row, campaignGapDays, onClose, refetch }: { row: any; 
   });
   // Releasing overrides a research avoid rule, or vouches for a claim nothing backs up: a manager's (A36).
   const canRelease = useWorkspaceRole().isManager;
-  const [editing, setEditing] = useState<{ arrayIndex: number; subject: string; body: string } | null>(null);
+  const [editing, setEditing] = useState<{ arrayIndex: number; linkedin: boolean; subject: string; body: string } | null>(null);
   const steps = (row.generatedSequence ?? []) as any[];
   // The timing that will actually be USED: the prospect's override (0170) or
   // the campaign grid. The steps' own `day` fields stopped driving anything
@@ -1590,7 +1590,7 @@ function SequenceDrawer({ row, campaignGapDays, onClose, refetch }: { row: any; 
                     · day {day}{dayOffsets ? " (custom)" : ""}
                   </span>
                   <Button size="sm" variant="ghost" className="ml-auto h-6 px-2 text-[11px]"
-                    onClick={() => setEditing({ arrayIndex: idx, subject: String(s.subject ?? ""), body })}>
+                    onClick={() => { const linkedin = String(s.channel ?? "").toLowerCase() === "linkedin"; setEditing({ arrayIndex: idx, linkedin, subject: String(s.subject ?? ""), body: linkedin ? chatText(body) : body }); }}>
                     <Pencil className="size-3 mr-1" /> Edit
                   </Button>
                 </div>
@@ -1612,19 +1612,24 @@ function SequenceDrawer({ row, campaignGapDays, onClose, refetch }: { row: any; 
           <DialogHeader><DialogTitle>Edit sequence step</DialogTitle></DialogHeader>
           {editing && (
             <div className="space-y-3">
-              <div className="space-y-1.5">
+              {/* LinkedIn shows a message as typed and has no subject line. */}
+              {!editing.linkedin && <div className="space-y-1.5">
                 <Label className="text-xs">Subject</Label>
                 <Input aria-label="Subject" value={editing.subject} onChange={(e) => setEditing({ ...editing, subject: e.target.value })} />
-              </div>
+              </div>}
               <div className="space-y-1.5">
-                <Label className="text-xs">Body</Label>
-                <RichTextEditor
-                  value={editing.body}
-                  onChange={(html) => setEditing((prev) => (prev ? { ...prev, body: html } : prev))}
-                  minHeight="220px"
-                  compact
-                  aiContext={{ subject: editing.subject, prospectQueueId: row.prospectId }}
-                />
+                <Label className="text-xs">{editing.linkedin ? "LinkedIn message" : "Body"}</Label>
+                {editing.linkedin ? (
+                  <Textarea aria-label="LinkedIn message" value={editing.body} rows={9} onChange={(e) => setEditing({ ...editing, body: e.target.value })} />
+                ) : (
+                  <RichTextEditor
+                    value={editing.body}
+                    onChange={(html) => setEditing((prev) => (prev ? { ...prev, body: html } : prev))}
+                    minHeight="220px"
+                    compact
+                    aiContext={{ subject: editing.subject, prospectQueueId: row.prospectId }}
+                  />
+                )}
               </div>
             </div>
           )}

@@ -3,6 +3,7 @@
  * All calls are made server-side only. UNIPILE_API_KEY and UNIPILE_DSN are
  * injected via environment variables and never exposed to the client.
  */
+import { chatText } from "@shared/emailBody";
 
 const getConfig = () => {
   const apiKey = process.env.UNIPILE_API_KEY;
@@ -227,7 +228,7 @@ export async function sendMessage(params: {
   linkedinInmail?: boolean;
 }): Promise<{ id: string; chatId?: string }> {
   const form = new FormData();
-  form.append("text", params.text);
+  form.append("text", chatText(params.text));
 
   if (params.chatId) {
     const res = await unipileFetch<any>(
@@ -287,7 +288,7 @@ export async function sendLinkedInInvitation(params: {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         account_id: params.accountId,
-        message: params.message ?? "",
+        message: chatText(params.message),
       }),
     },
   );
