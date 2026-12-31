@@ -20,6 +20,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "files-kept", at: "2026-12-31T19:25:00Z",
+    title: "Pages open with less waiting between visits",
+    body: "Your browser asked about every part of Velocity again on each visit. It now keeps each part until an update changes it, so a page you have opened before opens without that wait.",
+  },
+  {
     id: "smaller-downloads", at: "2026-12-31T19:10:00Z",
     title: "Long lists are a tenth of the download",
     body: "What Velocity sends to your browser is compressed now, so long lists such as Tasks, People and the Revenue Engine download about ten times less. You will notice it most on a phone or a slow connection.",

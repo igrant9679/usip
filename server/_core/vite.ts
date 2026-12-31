@@ -74,10 +74,25 @@ export function serveStatic(app: Express) {
     );
   }
 
+  serveBuild(app, distPath);
+}
+
+/** The client build, from the folder it was put in. */
+export function serveBuild(app: Express, distPath: string) {
+  // Every file under /assets is named after its content, so a browser may keep
+  // it for good (2026-12-31). It asked again about each one on each visit, and
+  // downloaded all of them again after each deploy: their check value came
+  // from the time of the build. (A deploy still renames about six in ten:
+  // files name each other, so one change passes on to those that use it.)
+  app.use("/assets", express.static(path.join(distPath, "assets"), { index: false, redirect: false, immutable: true, maxAge: "1y" }));
+  // One of another build is not here. It got index.html, as a page would.
+  app.use("/assets", (_req, res) => {
+    res.status(404).set("Cache-Control", "no-store").type("text/plain").send("This file belongs to another version of Velocity.");
+  });
+
   // index.html is never served from a cache (2026-12-08): it names the build's
   // entry script, so a stale copy starts a tab on the previous build, and the
-  // update bar (client/src/components/UpdateBar) compares against it. The
-  // hashed files under /assets keep express's default caching.
+  // update bar (client/src/components/UpdateBar) compares against it.
   app.use(express.static(distPath, { index: false }));
 
   // fall through to index.html if the file doesn't exist
