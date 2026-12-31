@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -65,7 +66,7 @@ export default function LandingPages() {
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
   const remove = trpc.landingPages.remove.useMutation({
-    onSuccess: () => { utils.landingPages.list.invalidate(); setSelectedId(null); toast.success("Deleted"); },
+    onSuccess: () => { utils.landingPages.list.invalidate(); tracker.reset(); setDirty(false); setSelectedId(null); toast.success("Deleted"); },
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
 
@@ -76,6 +77,7 @@ export default function LandingPages() {
   // of the open page never replaces them, and leaving asks first.
   const tracker = useRef(new SaveTracker()).current;
   const [dirty, setDirty] = useState(false);
+  useUnsavedChangesGuard(dirty);
   const formId = useRef<number | null>(null);
   useEffect(() => {
     const d = detail.data;

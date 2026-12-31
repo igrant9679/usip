@@ -5,6 +5,7 @@ import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
 import { zonedDayKey } from "@shared/availability";
 import { formatCalendarDate, storedToCalendarDate } from "@shared/calendarDate";
 import { trpc } from "@/lib/trpc";
+import { askBeforeLeaving, dropUnsaved, useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
@@ -570,6 +571,9 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
   // refused by the server too (audit 2026-10-20, R69).
   const locked = proposal.status === "accepted";
   const dirty = editContent !== null && editContent !== (sectionMap[activeSection] ?? "");
+  useUnsavedChangesGuard(dirty || generating || preview !== null, dirty
+    ? "You have unsaved changes in this section. Leave without saving them?"
+    : "The AI draft for this section has not been used yet. Leave without it?");
   // The section a running AI stream belongs to. Its text goes into that
   // section only; the URL named it, but the deltas wrote into whichever
   // section was open when they arrived (R69).
@@ -914,6 +918,7 @@ function ProposalBrief({ proposal, locked, onRefetch }: { proposal: any; locked:
   useEffect(() => { setForm(initial()); }, [proposal.id, proposal.winThemes, proposal.aiInstructions, JSON.stringify(proposal.requirements ?? [])]);
   const saved = initial();
   const dirty = form.requirements !== saved.requirements || form.winThemes !== saved.winThemes || form.aiInstructions !== saved.aiInstructions;
+  useUnsavedChangesGuard(dirty, "The changes to this proposal's brief aren't saved yet. Leave without saving them?");
   const utils = trpc.useUtils();
   // proposals.update is a deal writer (a budget is copied to the deal), so deal reads refresh (R31).
   const update = trpc.proposals.update.useMutation({
@@ -1794,6 +1799,7 @@ function ScoreSparkline({ proposalId }: { proposalId: number }) {
 export default function ProposalDetail() {
   const params = useParams<{ id: string }>();
   const [, navigate] = useLocation();
+  const [tab, setTab] = useState("overview");
   const { current } = useWorkspace();
   const proposalId = parseInt(params.id ?? "0", 10);
 
@@ -1812,6 +1818,7 @@ export default function ProposalDetail() {
   const deleteProposal = trpc.proposals.delete.useMutation({
     onSuccess: () => {
       toast.success("Proposal deleted");
+      dropUnsaved();
       navigate("/proposals");
     },
     onError: (e) => toast.error("Failed to delete proposal", { description: e.message }),
@@ -2021,7 +2028,8 @@ export default function ProposalDetail() {
       </div>
 
       {/* Tabs */}
-      <Tabs defaultValue="overview" className="flex-1 flex flex-col min-h-0">
+      {/* Another tab puts the open one away with what was typed in it. */}
+      <Tabs value={tab} onValueChange={(v) => askBeforeLeaving(() => setTab(v))} className="flex-1 flex flex-col min-h-0">
         <TabsList className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-4 md:px-6 border-b border-border rounded-none bg-transparent justify-start h-auto pb-0 gap-0 shrink-0">
           {[
             { value: "overview", label: "Overview" },

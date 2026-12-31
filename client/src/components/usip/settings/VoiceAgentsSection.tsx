@@ -15,6 +15,7 @@
  */
 import { useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { KeySharingCard, VOICE_KEY_KINDS } from "./KeySharingCard";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -623,6 +624,7 @@ function CallingCapacityCard({ isAdmin, agents }: { isAdmin: boolean; agents: Ag
   const parsed = Object.fromEntries(LIMIT_FIELDS.map(({ key }) => [key, Number(value(key))])) as VoiceLimits;
   const invalid = LIMIT_FIELDS.some(({ key }) => !Number.isInteger(parsed[key]) || parsed[key] < 1 || parsed[key] > VOICE_LIMIT_CEILINGS[key]);
   const dirty = LIMIT_FIELDS.some(({ key }) => parsed[key] !== saved[key]);
+  useUnsavedChangesGuard(isAdmin && dirty);
   const save = trpc.voiceAgents.setAiCallLimits.useMutation({
     onSuccess: () => { toast.success("Calling capacity saved"); setDraft({}); void utils.voiceAgents.plivoStatus.invalidate(); },
     onError: (e: any) => toast.error(e?.message ?? "Could not save"),

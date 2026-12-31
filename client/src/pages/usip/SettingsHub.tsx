@@ -39,6 +39,7 @@ import { Shell, ShellEmbedContext } from "@/components/usip/Shell";
 import { SignatureSection } from "@/components/usip/settings/SignatureSection";
 import { HUB_SECTION_ALIASES, PROFILE_TAB_IDS, profileTabFrom, settingsMatches, type ProfileTabId } from "@/lib/settingsSearch";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { settingsPath } from "@/lib/settingsRoutes";
@@ -640,6 +641,7 @@ function ProfileSection({ tabParam }: { tabParam?: string | null }) {
       title.trim() !== (me.data?.title ?? "").trim() ||
       (isAdmin && quotaStr.trim() !== savedQuotaStr) ||
       (isAdmin && (emailPrefsDirty || optOutDirty)));
+  useUnsavedChangesGuard(dirty);
 
   const updateMe = trpc.profile.updateMe.useMutation();
   const saveSettings = trpc.settings.save.useMutation();

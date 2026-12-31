@@ -16,6 +16,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -67,6 +68,7 @@ export function CustomFieldsPanel({
 
   const [draft, setDraft] = useState<Record<string, any>>({});
   const [dirty, setDirty] = useState(false);
+  useUnsavedChangesGuard(dirty, "The custom fields you changed aren't saved yet. Leave without saving them?");
 
   // Reset the draft whenever the record or its stored values change, so
   // switching records doesn't carry edits across.

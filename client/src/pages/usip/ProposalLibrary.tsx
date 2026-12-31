@@ -12,6 +12,7 @@ import { ConfirmButton, Field, FormDialog, Section, TextareaField } from "@/comp
 import { PROPOSALS_STRIP } from "@/lib/pageStrips";
 import { EmptyState, PageHeader, QueryError, Shell, SubNav, TableSkeleton } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -59,6 +60,7 @@ export default function ProposalLibrary() {
   const [editing, setEditing] = useState<Entry | null>(null);
   const [instructions, setInstructions] = useState("");
   useEffect(() => { if (data) setInstructions(data.instructions); }, [data?.instructions]);
+  useUnsavedChangesGuard(!!data && instructions !== data.instructions);
 
   const done = (msg: string) => () => { utils.proposalLibrary.list.invalidate(); toast.success(msg); };
   const create = trpc.proposalLibrary.create.useMutation({ onSuccess: () => { done("Added to the library")(); setAdding(null); }, onError: (e) => toast.error(e.message) });

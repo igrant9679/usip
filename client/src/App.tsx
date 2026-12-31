@@ -10,7 +10,8 @@ import NotFound from "@/pages/NotFound";
 import { TourEngineProvider } from "@/components/usip/TourEngine";
 import { ElsieController } from "@/components/usip/Elsie";
 import { Loader2, Eye, EyeOff, LogIn } from "lucide-react";
-import { Route, Switch, useLocation } from "wouter";
+import { Route, Router as Wouter, Switch, useLocation } from "wouter";
+import { installLeaveGuard, useGuardedLocation } from "@/lib/leaveGuard";
 import { Suspense, useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -548,6 +549,9 @@ function PageLoading() {
   return <div className="min-h-screen flex items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>;
 }
 
+// Unsaved edits are asked about before a page goes away (lib/leaveGuard).
+if (typeof window !== "undefined") installLeaveGuard();
+
 function Router() {
   // A page that breaks takes only itself down, and leaving it clears the
   // error (audit 2026-10-20, G37); the boundary in App() is the last resort.
@@ -762,6 +766,7 @@ function App() {
             Components needing instant tooltips (the collapsed icon rail) still
             declare their own nested provider and override this. */}
         <TooltipProvider delayDuration={300} skipDelayDuration={400}>
+          <Wouter hook={useGuardedLocation}>
           <TourEngineProvider>
             {/* Backs useConfirm() — the in-app replacement for native confirm() */}
             <ConfirmProvider>
@@ -773,6 +778,7 @@ function App() {
               <ElsieController />
             </ConfirmProvider>
           </TourEngineProvider>
+          </Wouter>
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>

@@ -12,6 +12,7 @@ import { Link } from "wouter";
 import { SubNav } from "@/components/usip/Shell";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -385,12 +386,7 @@ export function useResearchDraft<T>(saved: T | undefined, revision: number | und
   const value = draft?.value ?? saved;
   const dirty = !!draft && JSON.stringify(draft.value) !== JSON.stringify(saved);
   const stale = dirty && revision != null && draft!.base !== revision;
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useUnsavedChangesGuard(dirty);
   const reread = useRef(refetch);
   reread.current = refetch;
   useEffect(() => {

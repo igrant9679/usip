@@ -12,6 +12,7 @@ import { SpendSection } from "@/components/usip/SpendReport";
 import { Link, Redirect, useSearch } from "wouter";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { AI_KEY_KINDS, KeySharingCard } from "@/components/usip/settings/KeySharingCard";
 import { ModelTiersCard } from "@/components/usip/settings/ModelTiersCard";
 import { OpenRouterModelPicker } from "@/components/usip/settings/OpenRouterModelPicker";
@@ -53,6 +54,7 @@ function RevenueCalendarSection({ settings, save, canEdit }: { settings: any; sa
     if (settings?.currency) setCurrency(String(settings.currency));
   }, [settings?.fiscalYearStartMonth, settings?.currency]);
   const changed = fyStart !== Number(settings?.fiscalYearStartMonth ?? 1) || currency !== String(settings?.currency ?? "USD");
+  useUnsavedChangesGuard(canEdit && !!settings && changed);
   return (
     <Section
       title="Fiscal calendar & currency"
@@ -99,6 +101,7 @@ function SendWindowSection({ settings, save, canEdit }: { settings: any; save: (
   const openNow = valid && isWithinSendWindow(Date.now(), tz, { startHour, endHour, days });
   const saved = normalizeSendWindow({ startHour: settings?.sendWindowStartHour, endHour: settings?.sendWindowEndHour, days: settings?.sendWindowDays });
   const dirty = startHour !== saved.startHour || endHour !== saved.endHour || days.join(",") !== parseSendDays(settings?.sendWindowDays).join(",");
+  useUnsavedChangesGuard(!!settings && dirty);
   const hourLabel = (h: number) => (h === 24 ? "Midnight" : `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? "AM" : "PM"}`);
   // Pause all outbound (owner ask 2026-09-28): the window stays shut while on.
   const pausedAt: string | null = settings?.outboundPausedAt ?? null;

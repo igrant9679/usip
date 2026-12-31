@@ -24,6 +24,7 @@ import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Section } from "@/components/usip/Common";
@@ -50,6 +51,11 @@ export function SignatureSection({ isAdmin }: { isAdmin: boolean }) {
     onError: (e) => toast.error(e.message),
   });
   const workspaceSignature = ((settings.data as { emailSignature?: string | null } | undefined)?.emailSignature ?? "").trim();
+
+  useUnsavedChangesGuard(
+    (!!mine.data && sig.trim() !== (mine.data.emailSignature ?? "").trim()) || (isAdmin && !!settings.data && wsSig.trim() !== workspaceSignature),
+    "Your signature changes aren't saved yet. Leave without saving them?",
+  );
 
   // Each mailbox's own, listed (edited in the mailbox's setup).
   const mailboxes = trpc.sendingAccounts.list.useQuery();
