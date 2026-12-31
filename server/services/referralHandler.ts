@@ -16,6 +16,11 @@
  *     daily LinkedIn check surfaces the new role for linked people, which
  *     feeds the Job Change Autopilot's re-engagement flow.
  *
+ * Since 2026-12-31 the words decide as well as the class: whoever writes "I am
+ * no longer with …" has their address set aside, on the People row too (a
+ * campaign's reply has no contact, so the next campaign wrote to them again),
+ * and whoever they name instead goes into People (services/namedInReply).
+ *
  * Both are best-effort: a failure degrades to the task the classifier
  * already creates, never into a lost reply.
  */
@@ -26,7 +31,11 @@ import { invokeLLM } from "../_core/llm";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "./humanCopy";
 import { buildBrandContext } from "./brandContext";
 import { upsertPersonForRow } from "./personLink";
+import { retireAddressOfLeaver } from "./addressFollow";
+import { businessDomainFromEmail } from "./company/normalize";
 import { replyText } from "./emailText";
+import { addNamedPerson, employerOf, namedInReply, saysTheyLeft, type Named, type ReplyRow } from "./namedInReply";
+import { ownMailboxEmails } from "./introductions";
 import { printableName, usableEmailOrNull } from "../../shared/fieldHygiene";
 
 export interface ReferralOutcome {
@@ -55,6 +64,7 @@ export async function handleReferralReply(
     bodyHtml?: string | null;
     accountId?: number | null;
     contactId?: number | null;
+    prospectId?: number | null;
     userId?: number | null;
   },
 ): Promise<ReferralOutcome> {
@@ -104,14 +114,19 @@ export async function handleReferralReply(
   }
 
   const fullName = printableName(extracted.name).slice(0, 160);
-  if (!fullName) return { handled: false, detail: "no person named in the reply" };
+  if (!fullName || !body.toLowerCase().includes(fullName.split(/\s+/).pop()!.toLowerCase())) return { handled: false, detail: "no person named in the reply" };
   const parts = fullName.split(/\s+/);
   const firstName = parts[0] ?? "";
   const lastName = parts.slice(1).join(" ");
-  const email = usableEmailOrNull(extracted.email ?? null);
+  // An address goes on the intro draft only when it is written in the reply.
+  const found = usableEmailOrNull(extracted.email ?? null);
+  const email = found && body.toLowerCase().includes(found) ? found : null;
   // The referrer's company is the default employer — a referral usually says
   // "talk to my colleague"; the extraction may override with an explicit one.
-  const company = String(extracted.company ?? "").trim().slice(0, 200) || null;
+  // An address at another company says it isn't.
+  const theirs = businessDomainFromEmail(email), house = businessDomainFromEmail(reply.fromEmail);
+  const employer = !email || theirs === house ? await employerOf(db, workspaceId, { prospectId: reply.prospectId ?? null, contactId: reply.contactId ?? null, accountId: reply.accountId ?? null, fromEmail: reply.fromEmail ?? "" }) : null;
+  const company = String(extracted.company ?? "").trim().slice(0, 200) || employer?.name || null;
 
   // 2 — into People through the ONE seam (name strip, tiered match,
   // provenance ledger). allowNameOnly: a human named this person, which is
@@ -126,7 +141,7 @@ export async function handleReferralReply(
       phone: null,
       title: String(extracted.title ?? "").trim().slice(0, 120) || null,
       companyName: company,
-      companyDomain: null,
+      companyDomain: theirs || (company === employer?.name ? employer?.domain : null) || null,
     } as never,
     { source: "referral", confidence: 70 },
     { allowNameOnly: true },
@@ -229,4 +244,33 @@ export async function handleWrongPersonReply(
     customFields: { ...prior, departed: true, departedNotedAt: new Date().toISOString(), departedSource: `reply #${reply.id}` },
   } as never).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, reply.contactId)));
   return { handled: true, detail: "contact flagged departed — the LinkedIn daily check surfaces their new role" };
+}
+
+/**
+ * The address of somebody who writes that they have left is set aside, whatever
+ * the reply was filed as. True when they say so, done now or before.
+ */
+export async function noteLeaver(workspaceId: number, reply: ReplyRow): Promise<boolean> {
+  const db = await getDb();
+  if (!db || !saysTheyLeft(replyText(reply), reply.fromName)) return false;
+  if (reply.contactId) await handleWrongPersonReply(workspaceId, reply);
+  const employer = await employerOf(db, workspaceId, reply);
+  await retireAddressOfLeaver(db, workspaceId, reply, employer.name);
+  return true;
+}
+
+/**
+ * Who took over from somebody who left, into People. Only a person the reply
+ * names by name: where it holds an address alone, the task says so and a
+ * person types the name in the reply box.
+ */
+export async function addSuccessors(workspaceId: number, reply: ReplyRow): Promise<{ added: string[]; unnamed: Named[] }> {
+  const db = await getDb();
+  const out = { added: [] as string[], unnamed: [] as Named[] };
+  if (!db) return out;
+  for (const n of namedInReply(reply, await ownMailboxEmails(db, workspaceId))) {
+    const person = n.written ? await addNamedPerson(db, workspaceId, reply, n, null) : null;
+    if (person) out.added.push(`${person.name} (${n.email})`); else out.unnamed.push(n);
+  }
+  return out;
 }

@@ -18,6 +18,8 @@ import { genuineReplyScope, genuineSocialReplyScope, notOurOutreachScope } from 
 import { replySummary } from "../services/activityMetrics";
 import { draftWaitingReply, waitingOnYou } from "../services/waitingOnYou";
 import { replyText } from "../services/emailText";
+import { addNamedPerson, namedInReply, namedPeople } from "../services/namedInReply";
+import { ownMailboxEmails } from "../services/introductions";
 
 /** A reply as a person reads it: its words. The HTML stays here; the page never shows it, and 300 of them are megabytes. */
 function asRead(r: typeof emailReplies.$inferSelect) {
@@ -72,7 +74,8 @@ export const conversationsRouter = router({
           .where(and(eq(emailDrafts.workspaceId, ctx.workspace.id), inArray(emailDrafts.id, draftIds)));
         for (const d of drafts) seqByDraft.set(d.id, d.sequenceId ?? null);
       }
-      return rows.map((r) => ({ ...asRead(r), sequenceId: r.draftId != null ? seqByDraft.get(r.draftId) ?? null : null }));
+      const named = await namedPeople(db, ctx.workspace.id, rows);
+      return rows.map((r) => ({ ...asRead(r), sequenceId: r.draftId != null ? seqByDraft.get(r.draftId) ?? null : null, named: named.get(r.id) ?? [] }));
     }),
 
   /**
@@ -89,8 +92,27 @@ export const conversationsRouter = router({
       .where(and(eq(emailReplies.id, input.id), eq(emailReplies.workspaceId, ctx.workspace.id)));
     const [row] = await db.select().from(emailReplies)
       .where(and(eq(emailReplies.id, named?.copyOf ?? input.id), eq(emailReplies.workspaceId, ctx.workspace.id), genuineReplyScope()));
-    return row ? asRead(row) : null;
+    return row ? { ...asRead(row), named: (await namedPeople(db, ctx.workspace.id, [row])).get(row.id) ?? [] } : null;
   }),
+
+  /**
+   * Put somebody a reply names into People. The address has to be one the reply
+   * holds; the name is the person's to correct. Nobody is written to.
+   */
+  addNamed: repProcedure
+    .input(z.object({ id: z.number().int(), email: z.string().max(320), firstName: z.string().trim().min(1, "Type their first name.").max(80), lastName: z.string().trim().max(80) }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const [reply] = await db.select().from(emailReplies)
+        .where(and(eq(emailReplies.id, input.id), eq(emailReplies.workspaceId, ctx.workspace.id), genuineReplyScope()));
+      const who = reply && namedInReply(reply, await ownMailboxEmails(db, ctx.workspace.id)).find((n) => n.email === input.email.trim().toLowerCase());
+      if (!reply || !who) throw new TRPCError({ code: "NOT_FOUND", message: "This reply doesn't name that address." });
+      const person = await addNamedPerson(db, ctx.workspace.id, reply, { ...who, firstName: input.firstName, lastName: input.lastName }, ctx.user.id);
+      if (!person) throw new TRPCError({ code: "BAD_REQUEST", message: "Type their first and last name." });
+      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "prospect", entityId: person.personId, after: { op: "add_named_in_reply", replyId: reply.id, created: person.created } });
+      return { personId: person.personId, created: person.created, name: person.name };
+    }),
 
   stats: workspaceProcedure.query(async ({ ctx }) => {
     const db = await getDb();

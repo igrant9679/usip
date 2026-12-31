@@ -254,14 +254,44 @@ export async function retireOldWorkAddress(db: Db, workspaceId: number, personId
   const jobs = (Array.isArray(profile?.jobs) ? profile.jobs : []) as Array<{ company?: string | null; current?: boolean | null }>;
   if (jobs.some((j) => j.current && j.company && sameEmployer(j.company, was))) return false;
 
-  const old = person.email;
+  await setWorkAddressAside(db, workspaceId, { ...person, email: person.email }, {
+    company: was, source: JOB_CHANGE, now,
+    because: `LinkedIn shows a move from ${was} to ${is}, so ${person.email} is marked invalid and no sequence or campaign writes to it.`,
+  });
+  return true;
+}
+
+/**
+ * A person's reply says they have left (services/referralHandler): the address
+ * they wrote from is set aside, on whichever record of theirs holds it. False
+ * when no People row has that address, or it is set aside already.
+ */
+export async function retireAddressOfLeaver(db: Db, workspaceId: number, reply: { id: number; fromEmail: string; prospectId?: number | null }, company: string | null, now = new Date()): Promise<boolean> {
+  const rows = await db.select({ id: prospects.id, email: prospects.email, linkedContactId: prospects.linkedContactId, linkedLeadId: prospects.linkedLeadId, fieldProvenance: prospects.fieldProvenance })
+    .from(prospects).where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.email, reply.fromEmail.trim().toLowerCase()))).limit(5);
+  const person = rows.find((p) => p.id === reply.prospectId) ?? (rows.length === 1 ? rows[0] : undefined);
+  if (!person?.email || (person.fieldProvenance as { email?: { leftCompany?: unknown } } | null)?.email?.leftCompany) return false;
+  await setWorkAddressAside(db, workspaceId, { ...person, email: person.email }, {
+    company: company || businessDomainFromEmail(person.email) || "their company", source: `reply #${reply.id}`, now,
+    because: `They wrote that they have left, so ${person.email} is marked invalid and no sequence or campaign writes to it.`,
+  });
+  return true;
+}
+
+/** Mark one work address as left behind: on the person, on their contacts and lead that hold the same one, and on their timeline. */
+async function setWorkAddressAside(
+  db: Db, workspaceId: number,
+  person: { id: number; email: string; linkedContactId: number | null; linkedLeadId: number | null; fieldProvenance: unknown },
+  why: { company: string; source: string; because: string; now: Date },
+): Promise<void> {
+  const old = person.email, personId = person.id, now = why.now;
   const ledger = (person.fieldProvenance ?? {}) as Record<string, Record<string, unknown> | undefined>;
   await db.update(prospects).set({
     emailStatus: "invalid", emailVerifiedAt: now,
-    fieldProvenance: { ...ledger, email: { ...(ledger.email ?? { source: "preexisting" }), confidence: 0, verification: "invalid", at: now.toISOString(), leftCompany: was.slice(0, 200) } },
+    fieldProvenance: { ...ledger, email: { ...(ledger.email ?? { source: "preexisting" }), confidence: 0, verification: "invalid", at: now.toISOString(), leftCompany: why.company.slice(0, 200) } },
   } as never).where(and(eq(prospects.id, personId), eq(prospects.workspaceId, workspaceId)));
 
-  const left = (cf: unknown) => ({ ...((cf && typeof cf === "object" ? cf : {}) as Record<string, unknown>), departed: true, departedNotedAt: now.toISOString(), departedSource: JOB_CHANGE });
+  const left = (cf: unknown) => ({ ...((cf && typeof cf === "object" ? cf : {}) as Record<string, unknown>), departed: true, departedNotedAt: now.toISOString(), departedSource: why.source });
   for (const c of await linkedContacts(db, workspaceId, person)) {
     if (!sameAddress(c.email, old)) continue;
     await db.update(contacts).set({ emailVerificationStatus: "invalid", emailVerifiedAt: now, customFields: left(c.customFields) } as never)
@@ -277,9 +307,8 @@ export async function retireOldWorkAddress(db: Db, workspaceId: number, personId
   await db.insert(activities).values({
     workspaceId, type: "system", relatedType: "prospect", relatedId: personId, actorUserId: null, occurredAt: now,
     subject: "Old work address set aside",
-    body: `LinkedIn shows a move from ${was} to ${is}, so ${old} is marked invalid and no sequence or campaign writes to it. Add their new address, or verify this one again if they still use it.`,
+    body: `${why.because} Add their new address, or verify this one again if they still use it.`,
   } as never);
-  return true;
 }
 
 /** Someone verified the old work address again and it passed: the notes this file made about it go. */

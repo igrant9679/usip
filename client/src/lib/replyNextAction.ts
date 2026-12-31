@@ -16,11 +16,30 @@ const NEXT: Record<string, string> = {
   follow_up_question: "Answer their question",
   person_referral: "Contact who they referred",
   out_of_office: "Resume when they're back",
-  already_left_company_or_not_right_person: "Flag them as departed",
+  already_left_company_or_not_right_person: "Mark them as left",
   not_interested: "Mark not interested",
   unsubscribe: "Suppress their address",
   none_of_the_above: "Read and decide",
 };
+
+/**
+ * What pressing the button does, by class ("Apply action" said nothing). Null
+ * where there is nothing to apply: the reply is only read and marked handled.
+ */
+const APPLY: Record<string, string> = {
+  willing_to_meet: "Propose meeting",
+  follow_up_question: "Create a task to answer",
+  person_referral: "Add them, draft an intro",
+  out_of_office: "Resume when they're back",
+  already_left_company_or_not_right_person: "Mark them as left",
+  not_interested: "Mark not interested",
+  unsubscribe: "Stop emailing them",
+};
+
+export function applyLabelFor(r: ReplyLike): string | null {
+  if (!r.classifiedAt || !r.replyClass) return "Classify and act";
+  return APPLY[r.replyClass] ?? null;
+}
 
 export function nextActionFor(r: ReplyLike): string {
   if (r.handledAt) return "Handled";

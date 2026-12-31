@@ -312,7 +312,7 @@ function SubmissionsDialog({ form, onClose }: { form: Form | null; onClose: () =
     <Dialog open={!!form} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="truncate">{form?.title} — submissions</DialogTitle>
+          <DialogTitle className="truncate leading-snug">{form?.title} — submissions</DialogTitle>
           <DialogDescription>{rows.length} total · leads auto-created &amp; routed</DialogDescription>
         </DialogHeader>
         <div className="max-h-[55vh] overflow-auto rounded-lg border">
