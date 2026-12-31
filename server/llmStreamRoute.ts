@@ -17,6 +17,7 @@
  */
 import type { Express, Request, Response } from "express";
 import { memberMessage, noteFailure } from "./_core/memberError";
+import { keepFailure } from "./failedCalls";
 import { resolveStreamAuth } from "./_core/streamHelpers";
 import { streamLLM } from "./_core/llmStream";
 import type { InvokeParams } from "./_core/llm";
@@ -85,6 +86,7 @@ export function registerLLMStreamRoutes(app: Express) {
       }
     } catch (err) {
       noteFailure(`[stream] ${req.path}`, err);
+      void keepFailure({ userId, workspaceId }, req.path, err);
       if (!res.writableEnded) {
         send({ type: "error", error: memberMessage(err, "Stream failed") });
       }

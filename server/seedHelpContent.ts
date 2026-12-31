@@ -1401,7 +1401,7 @@ The pattern underneath all three cadences is the same: the machines act, the att
     slug: "engine-status",
     categorySlug: "team-admin",
     title: "Engine status: is everything running?",
-    summary: "An admin page showing each background engine's last run, this workspace's queues, browser errors and slow queries.",
+    summary: "An admin page showing each background engine's last run, this workspace's queues, errors people met and slow queries.",
     readingTimeMinutes: 2,
     tags: ["admin", "engine status", "health", "monitoring", "queues", "errors", "stuck"],
     pageKey: "engine-status",
@@ -1415,7 +1415,7 @@ The page reads the numbers once when it opens. Press **Refresh** to read them ag
 
 **Automatic tasks today.** Each source of automatic tasks files at most its daily cap, which is set on the Tasks page. The table shows how many each source filed, its cap, and how many were held back for tomorrow.
 
-**Browser errors this week.** Errors that browsers in this workspace reported in the last 7 days, the same ones grouped: how often, how many people met it, when it last happened and on which pages. Super admins can open the details to pass on to support.
+**Errors people met this week.** What went wrong for people in this workspace in the last 7 days, the same errors grouped: how often, how many people met it, when it last happened and where. **Failed on the server** means Velocity could not do what was asked; the others happened in somebody's browser. The same failure for the same person counts once in five minutes on the server. Super admins can open the details to pass on to support.
 
 **Slow database queries.** How many queries ran slower than the threshold since the server started, and how long the slowest took. A super admin also sees the ten slowest, worst first, with how often each one was slow.
 

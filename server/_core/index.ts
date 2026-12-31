@@ -41,7 +41,7 @@ import { registerMediaRoutes } from "./mediaRoutes";
 import { registerScimRoutes } from "../scimHttp";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
-import { noteFailedCall } from "./memberError";
+import { failedCall } from "../failedCalls";
 import { serveStatic, setupVite } from "./vite";
 import { runDailyVerificationMaintenance, advanceRunningVerificationJobs } from "../routers/emailVerification";
 import { processEnrollments, resumeDueEnrollments } from "../sequenceEngine";
@@ -193,7 +193,7 @@ async function startServer() {
     createExpressMiddleware({
       router: appRouter,
       createContext,
-      onError: noteFailedCall,
+      onError: failedCall,
     })
   );
   // development mode uses Vite, production mode uses static files

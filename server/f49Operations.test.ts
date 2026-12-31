@@ -20,9 +20,9 @@ import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { guardOverlap, engineRunStatuses } from "./_core/cronGuard";
 import { instrumentPool, noteQuery, querySignature, resetSlowQueryStats, slowQueryStats, slowQuerySampleRate, slowQueryThresholdMs } from "./_core/slowQuery";
-import { CLIENT_ERROR_KINDS, allowForUser, cleanPath, cleanReport, handleClientError, pruneOldClientErrors, resetClientErrorLimits, scrubClientText } from "./clientErrors";
+import { STORED_ERROR_KINDS, allowForUser, cleanPath, cleanReport, handleClientError, pruneOldClientErrors, resetClientErrorLimits, scrubClientText } from "./clientErrors";
 import { clientErrorPayload } from "../client/src/lib/clientErrors";
-import { BROWSER_ERROR, ago, engineHealth, howOften } from "../client/src/pages/usip/EngineStatus";
+import { ERROR_KIND, ago, engineHealth, howOften } from "../client/src/pages/usip/EngineStatus";
 
 const ROOT = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -345,7 +345,7 @@ describe("the engine status page", () => {
     expect(howOften({ count: 3, today: 2, people: 2 })).toBe("3 times, 2 in the last day · 2 people");
     expect(howOften({ count: 4, today: 4, people: 1 })).toBe("4 times, all in the last day");
     expect(howOften({ count: 2, today: 0, people: 1 })).toBe("2 times");
-    expect(Object.keys(BROWSER_ERROR).sort()).toEqual([...CLIENT_ERROR_KINDS].sort());
+    expect(Object.keys(ERROR_KIND).sort()).toEqual([...STORED_ERROR_KINDS].sort());
   });
 
   it("an admin sees engine counts; error text and statements are a super admin's", async () => {

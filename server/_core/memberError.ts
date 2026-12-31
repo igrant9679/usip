@@ -52,6 +52,26 @@ export function checkerIssues(e: unknown): { issues: InputIssue[]; refused: bool
   return Array.isArray(issues) && issues.length ? { issues, refused: e.code === "BAD_REQUEST" } : null;
 }
 
+/**
+ * The same failure for the list an admin reads (failedCalls.ts), or null when
+ * somebody pressed Stop. A reply that could not be read as JSON is quoted in
+ * the error itself; that text can be a prospect's email, so it stays out.
+ */
+export function failureWords(e: unknown): { what: string; frames: string[] } | null {
+  const source = unwrapped(e);
+  if (!(source instanceof Error)) return { what: String(source).slice(0, 300), frames: [] };
+  if (source.name === "AbortError") return null;
+  const driver = driverErrorOf(source);
+  // The checker's own list is JSON; which fields it was about is what helps.
+  const checked = checkerIssues(e)?.issues.map((i) => i.path?.join(".") || "the whole answer");
+  const said = source.message.replace(/,?\s*(?:\.\.\.)?"[\s\S]*"(?:\.\.\.)? is not valid JSON/, " in a reply that is not valid JSON").trim();
+  const what = driver || FAILED_QUERY.test(source.message)
+    ? `The database refused it (${String(driver?.code ?? "no code")})`
+    : checked ? `A check in our own code failed on ${Array.from(new Set(checked)).slice(0, 5).join(", ")}`
+    : isLanguageError(source) ? `${source.name}: ${said}` : said || source.name;
+  return { what, frames: framesOf(source, 8).split(" < ").filter(Boolean) };
+}
+
 /** One line for the log: what failed, why and where in our code. */
 export function noteFailure(where: string, e: unknown): void {
   const source = unwrapped(e);

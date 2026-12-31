@@ -13,6 +13,7 @@
  */
 import type { Express, Request, Response } from "express";
 import { memberMessage, noteFailure } from "./_core/memberError";
+import { keepFailure } from "./failedCalls";
 import { resolveStreamAuth } from "./_core/streamHelpers";
 import { streamLLM } from "./_core/llmStream";
 import { researchUseForProposal } from "./services/research/recipient";
@@ -100,6 +101,7 @@ export function registerProposalsStreamRoutes(app: Express) {
         if (!res.writableEnded) send({ type: "done", used: brief.used });
       } catch (err) {
         noteFailure(`[stream] ${req.path}`, err);
+        void keepFailure({ userId, workspaceId }, req.path, err);
         if (!res.writableEnded) send({ type: "error", error: memberMessage(err, "Stream failed") });
       } finally {
         clearInterval(heartbeat);

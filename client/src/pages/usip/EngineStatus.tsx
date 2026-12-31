@@ -4,7 +4,7 @@
  * For admins: each background engine's last tick, how long it took, and its
  * failures since the server last started; this workspace's queues (how much
  * is waiting, how much is due, how much failed today, the oldest thing still
- * due); the errors browsers reported here in the last week; and how many
+ * due); the errors people met here in the last week; and how many
  * database queries ran slow. Read from what the engines already record
  * (server/services/engineStatus.ts). Refresh reads it again; it does not poll.
  */
@@ -28,8 +28,8 @@ export function ago(at: When, now: number = Date.now()): string {
   return `${Math.round(ms / 86_400_000)} d ago`;
 }
 
-/** What broke, said for a person: "error", "rejection" and "boundary" are the browser's words. */
-export const BROWSER_ERROR: Record<string, string> = { error: "Error on a page", rejection: "Action that failed", boundary: "Page that didn't open" };
+/** What broke, said for a person: the first three come from a browser, "server" from our own side. */
+export const ERROR_KIND: Record<string, string> = { error: "Error on a page", rejection: "Action that failed", boundary: "Page that didn't open", server: "Failed on the server" };
 
 /** "3 times, 1 in the last day · 2 people", without what goes without saying. */
 export function howOften(g: { count: number; today: number; people: number }): string {
@@ -64,7 +64,7 @@ export default function EngineStatus() {
         title="Engine status"
         pageKey="engine-status"
         icon={<Activity className="size-5" />}
-        description="Each background engine's last run and failures, this workspace's queues, the errors browsers reported here this week, and slow database queries."
+        description="Each background engine's last run and failures, this workspace's queues, the errors people met here this week, and slow database queries."
       >
         <Button size="sm" variant="outline" onClick={() => { void q.refetch(); }} disabled={q.isFetching}>
           <RefreshCw className="size-3.5 mr-1.5" aria-hidden="true" /> Refresh
@@ -182,9 +182,9 @@ export default function EngineStatus() {
               </div>
             </Section>
 
-            <Section title={`Browser errors this week (${data.clientErrors.total.toLocaleString()}${data.clientErrors.capped ? "+" : ""})`}>
+            <Section title={`Errors people met this week (${data.clientErrors.total.toLocaleString()}${data.clientErrors.capped ? "+" : ""})`}>
               {data.clientErrors.groups.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No errors reported from this workspace in the last 7 days.</p>
+                <p className="text-sm text-muted-foreground">No errors recorded for this workspace in the last 7 days.</p>
               ) : (
                 <ul className="space-y-2">
                   {data.clientErrors.groups.map((g) => (
@@ -194,7 +194,7 @@ export default function EngineStatus() {
                         <div className="min-w-0 flex-1">
                           <div className="font-medium break-words">{g.message}</div>
                           <div className="text-xs text-muted-foreground mt-0.5">
-                            {BROWSER_ERROR[g.kind] ?? g.kind}, {howOften(g)} · last {ago(g.lastAt)}{g.paths.length ? ` · on ${g.paths.join(", ")}` : ""}
+                            {ERROR_KIND[g.kind] ?? g.kind}, {howOften(g)} · last {ago(g.lastAt)}{g.paths.length ? ` · ${g.kind === "server" ? "in" : "on"} ${g.paths.join(", ")}` : ""}
                           </div>
                           {g.stack && (
                             <details className="mt-1 text-xs">

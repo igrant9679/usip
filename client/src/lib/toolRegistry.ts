@@ -319,7 +319,7 @@ export const TOOLS: Tool[] = [
   { href: "/v2/settings/brand-voice", label: "Brand voice", icon: Mic2, group: "Settings and help", tabOf: "/v2/settings",
     description: "Teach the AI how your company sounds.", keywords: ["ai", "brand voice"] },
   { href: "/v2/settings/engine-status", label: "Engine status", icon: Activity, group: "Settings and help", tabOf: "/v2/settings", adminOnly: true,
-    description: "Is every engine running? Last runs, queues, browser errors and slow queries.",
+    description: "Is every engine running? Last runs, queues, errors people met and slow queries.",
     keywords: ["health", "monitoring", "errors", "cron", "queue"] },
   { href: "/help", label: "Help Center", icon: HelpCircle, group: "Settings and help",
     description: "Guides, articles, and product tours.", keywords: ["support", "help"] },

@@ -25,6 +25,7 @@ import {
   opportunities,
 } from "../drizzle/schema";
 import { memberMessage, noteFailure } from "./_core/memberError";
+import { keepFailure } from "./failedCalls";
 import { resolveStreamAuth } from "./_core/streamHelpers";
 import { streamLLM } from "./_core/llmStream";
 
@@ -181,6 +182,7 @@ Keep each section to 2-3 sentences. Be specific, actionable, and sales-focused.`
             send({ type: "saved", briefId });
           } catch (saveErr) {
             console.error("[AccountBriefsStream] save failed:", saveErr);
+            void keepFailure({ userId, workspaceId }, req.path, saveErr);
             send({
               type: "error",
               error: "Brief generated but failed to save. Please retry.",
@@ -191,6 +193,7 @@ Keep each section to 2-3 sentences. Be specific, actionable, and sales-focused.`
         if (!res.writableEnded) send({ type: "done" });
       } catch (err) {
         noteFailure(`[stream] ${req.path}`, err);
+        void keepFailure({ userId, workspaceId }, req.path, err);
         if (!res.writableEnded) send({ type: "error", error: memberMessage(err, "Stream failed") });
       } finally {
         clearInterval(heartbeat);
