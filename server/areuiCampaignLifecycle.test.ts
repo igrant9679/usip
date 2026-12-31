@@ -169,6 +169,36 @@ describe("the pre-flight names what is missing, and blocks only what would fail"
     expect(keys(await caller().are.campaigns.preflight({ id: 8 })).sources).toBe("ok");
   });
 
+  it("says how many people have not heard from it for over a month, before it carries on (2026-12-31)", async () => {
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000 - 3_600_000);
+    const step = (who: number, status: string, sentDaysAgo: number | null, o: Record<string, unknown> = {}) => rows("are_execution_queue").push({
+      id: rows("are_execution_queue").length + 1, workspaceId: WS, campaignId: 8, prospectQueueId: who, stepIndex: 0, channel: "email", status,
+      scheduledAt: ago(1), executedAt: sentDaysAgo == null ? null : ago(sentDaysAgo), ...o,
+    });
+    const quiet = async () => (await caller().are.campaigns.preflight({ id: 8 })).checks.find((c) => c.key === "quiet");
+    // Heard from it lately; never written to; finished; stopped by hand; another campaign's.
+    step(1, "sent", 45); step(1, "sent", 12); step(1, "scheduled", null);
+    step(2, "scheduled", null);
+    step(3, "sent", 60); step(3, "skipped", 60);
+    step(4, "sent", 60); step(4, "paused", null);
+    step(5, "sent", 60, { campaignId: 7 }); step(5, "scheduled", null, { campaignId: 7 });
+    step(6, "sent", 30); step(6, "scheduled", null);
+    expect(await quiet()).toBeUndefined();
+
+    step(7, "sent", 48); step(7, "sent", 41); step(7, "scheduled", null); step(7, "scheduled", null);
+    expect(await quiet()).toMatchObject({ ok: false, blocking: false });
+    expect((await quiet())!.detail).toBe("1 person last heard from this campaign more than 30 days ago (41 days) and still has steps waiting. They carry on from the next step, within the daily cap. To leave them out, pause or cancel their sequence on the campaign's Sequences tab first.");
+    step(8, "sent", 47); step(8, "scheduled", null);
+    const r = await caller().are.campaigns.preflight({ id: 8 });
+    expect(r.canActivate).toBe(true);
+    const said = r.checks.find((c) => c.key === "quiet")!.detail;
+    expect(said).toContain("2 people last heard from this campaign more than 30 days ago (up to 47 days) and still have steps waiting.");
+    // The dialog Activate raises shows it, and still offers Activate.
+    const d = activateDialog({ id: 8, name: "Cities", autonomyMode: "batch_approval", autoApproveThreshold: null, dailySendCap: 40 }, null, r.checks);
+    expect(d.blocked).toBe(false);
+    expect(d.lines).toContain(`Long silence: ${said}`);
+  });
+
   it("the UTC default and the pause are said, never blocking; a ready campaign activates", async () => {
     rows("workspace_settings")[0].timezone = "UTC";
     rows("workspace_settings")[0].outboundPausedAt = new Date();
