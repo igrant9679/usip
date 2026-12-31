@@ -167,6 +167,8 @@ export function computeScore(
 export async function persistScoreResult(opts: {
   workspaceId: number; scoreModelId: number; objectType: "person" | "company"; objectId: number;
   comp: ScoreComputation; changeReason?: string;
+  /** When its rules and record were read. */
+  asOf: Date;
 }): Promise<{ resultId: number; changed: boolean }> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
@@ -186,7 +188,7 @@ export async function persistScoreResult(opts: {
     normalizedScore: String(comp.normalizedScore), rating: comp.rating,
     isDisqualified: comp.isDisqualified,
     disqualificationReasons: comp.disqualificationReasons.length ? comp.disqualificationReasons : null,
-    calculatedAt: new Date(),
+    calculatedAt: opts.asOf,
   };
 
   let resultId: number;

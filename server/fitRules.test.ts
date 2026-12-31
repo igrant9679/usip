@@ -309,8 +309,7 @@ describe("catching up after a save", () => {
     h.during = async (id) => {
       if (id !== 2 || again) return;
       rows("score_criteria")[0].valueJson = ["dean"];
-      // Saved in the very second in which the first person was scored by the old ones.
-      rows("score_models")[0].updatedAt = new Date(rows("score_results")[0].calculatedAt);
+      rows("score_models")[0].updatedAt = new Date();
       again = catchUpScores(WS);
       // The ten-minute pass leaves a workspace alone that is being caught up.
       expect(await runFitScoresAllWorkspaces()).toEqual({ scored: 0, failed: 0 });
@@ -320,6 +319,31 @@ describe("catching up after a save", () => {
     expect(h.waits.some((ms) => ms > 1000 && ms <= 1500)).toBe(true);
     expect(await again!).toBe(all);
     expect([1, 2, 3, 4, 5, 6].map((id) => scoreOf(id))).toEqual(Array(6).fill([0, "not_a_fit"]));
+  });
+  it("a score worked out while the rules changed is older than the change, and is done again", async () => {
+    model(70); person(1);
+    let armed = false;
+    h.during = async () => { armed = true; };
+    // Saved after its rules were read and before its score was written.
+    Object.defineProperty(rows("prospects")[0], "title", { enumerable: true, configurable: true, get() {
+      if (armed) {
+        armed = false; h.during = null;
+        rows("score_criteria")[0].valueJson = ["dean"];
+        const saved = new Date(); rows("score_models")[0].updatedAt = saved;
+        while (Date.now() < saved.getTime() + 5);
+      }
+      return "Clerk";
+    } });
+    expect(await runFitScoresAllWorkspaces()).toEqual({ scored: 1, failed: 0 });
+    expect(scoreOf(1)).toEqual([100, "excellent"]);
+    expect(await runFitScoresAllWorkspaces()).toEqual({ scored: 1, failed: 0 });
+    expect(scoreOf(1)).toEqual([0, "not_a_fit"]);
+  });
+  it("a score from the very second of a change is done again: the database keeps whole seconds", async () => {
+    model(70); person(1);
+    await runFitScoresAllWorkspaces();
+    rows("score_models")[0].updatedAt = new Date(rows("score_results")[0].calculatedAt);
+    expect((await runFitScoresAllWorkspaces()).scored).toBe(1);
   });
   it("ends when its time is up or somebody can't be scored, and can run again", async () => {
     model(70); person(1); person(2);
