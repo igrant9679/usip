@@ -40,11 +40,12 @@ describe("the webhook keeps its promises (structural)", () => {
     // notifications, ARE signals) exists because this seam is shared.
   });
 
+  // Posted for real, with a known code beside it: server/mailSaveRetried.test.ts.
   it("an unknown token is acknowledged silently — never confirmed to a prober", () => {
-    const gate = src.indexOf("if (!ws) { res.status(200).send(\"ok\"); return; }");
-    expect(gate).toBeGreaterThan(-1);
+    expect(src).toMatch(/if \(!token\) return;/);
+    expect(src).toMatch(/if \(!ws\) return;/);
+    expect(src.match(/res\.status\(/g)).toHaveLength(2);
   });
-
   it("dedups on Message-ID — SendGrid retries must not double-ingest", () => {
     expect(src).toContain("eq(emailReplies.messageId, messageId)");
   });

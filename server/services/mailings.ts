@@ -23,7 +23,7 @@ const ANSWER_SUBJECT = /^\s*(re|fwd?|aw|wg|sv|tr|rv)(\[\d+\])?\s*:/i;
 const STOP_LINK = /unsub|opt-?out|(email|manage|subscription|preference)[-_]?(preferences|subscriptions?|cent(er|re))/i;
 const STOP_WORDS = /unsubscribe|opt[ -]?out|(e-?mail|communication|subscription) (preferences|settings)|manage (your )?(preferences|subscriptions?)/i;
 const FOOTER_WORDS =
-  /(e-?mail|subscription|communication) preference(s| cent(er|re))|(manage|update|change) (your )?(e-?mail |subscription |communication )*(preferences|subscriptions?)|unsubscribe (here|at any time)|click (here )?to unsubscribe|receiving this (e-?mail|message|newsletter)|in (your|a) (web )?browser/i;
+  /(e-?mail|subscription|communication) preference(s| cent(er|re))|(manage|update|change) (your )?(e-?mail |subscription |communication )*(preferences|subscriptions?)|unsubscribe (here|at any time)|click (here )?to unsubscribe|receiving this (e-?mail|message|newsletter)|in (your|a) (web )?browser|this (e-?mail|message|newsletter) was sent to (you because|members|subscribers|everyone)|to (change or )?turn off [^.\n]{0,60}(e-?mails|notifications)|if you (no longer|don['’]?t|do not) (want|wish) to receive/i;
 
 /** Sent to a list, not to you. Never true of an email that answers one. */
 export function isMailing(m: { subject?: string | null; inReplyTo?: string | null; bodyText?: string | null; bodyHtml?: string | null }): boolean {
