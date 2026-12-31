@@ -459,7 +459,7 @@ const FILTER_SCHEMA = {
     titleQ: { type: "string", description: "Job title contains (e.g. 'CFO')" },
     companyQ: { type: "string", description: "Company name contains" },
     locationQ: { type: "string", description: "City/state/country contains" },
-    industryQ: { type: "string", description: "Industry contains" },
+    industryQ: { type: "string", description: "Their industry, or their company's, contains" },
     hasEmail: { type: "boolean" },
     hasPhone: { type: "boolean" },
     hasLinkedin: { type: "boolean" },

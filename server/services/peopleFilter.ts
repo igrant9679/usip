@@ -13,6 +13,7 @@ import { prospects, scoreModels, scoreResults } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { levelRule } from "@shared/managementLevel";
 import { FIT_FILTER_IDS, type FitFilter } from "@shared/fitRules";
+import { industryCondition } from "./personCompany";
 
 /**
  * A People search term as a LIKE pattern that means what was typed: % and _
@@ -152,7 +153,7 @@ export function peopleFilterConditions(db: Db, ws: number, input: PeopleFilter):
   }
   if (input.titleQ) conditions.push(like(prospects.title, contains(input.titleQ)));
   if (input.companyQ) conditions.push(like(prospects.company, contains(input.companyQ)));
-  if (input.industryQ) conditions.push(like(prospects.industry, contains(input.industryQ)));
+  if (input.industryQ) conditions.push(industryCondition(db, ws, contains(input.industryQ)));
   if (input.educationQ) conditions.push(like(prospects.education, contains(input.educationQ)));
   if (input.linkedinQ) conditions.push(like(prospects.linkedinUrl, contains(input.linkedinQ)));
   if (input.locationQ) {

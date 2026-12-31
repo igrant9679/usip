@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "company-industry", at: "2026-12-31T15:50:00Z",
+    title: "Find people by their company's industry",
+    body: "The Industry filter on People found almost nobody, because it read a field that is blank for nearly everyone. It now uses the industry of the company a person works at, and offers the most common ones to pick from. The Industries column, its sort, the export and a person's own page show it too, and an industry rule on Fit rules counts it, as scores are refreshed.",
+    href: "/v2/people",
+  },
+  {
     id: "fit-filter", at: "2026-12-31T15:45:00Z",
     title: "Show only the good fits",
     body: "People can be filtered by Fit score: excellent, good, fair, not a fit or not scored yet. It works with the other filters, stays in a saved search, and Select all takes everyone it matches, so the best people go into a list or a sequence in one go. Asking Elsie for good fits now goes by that score too, not by how complete a record is.",

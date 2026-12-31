@@ -14,6 +14,7 @@ import { getDb } from "../../db";
 import {
   prospects, contacts, accounts, emailSuppressions, scoreResults, scoreModels,
 } from "../../../drizzle/schema";
+import { companiesOfPeople, industryOf } from "../personCompany";
 import type { ObjectType, Rating } from "./types";
 
 export interface ScoringContext {
@@ -27,6 +28,8 @@ export interface ScoringContext {
   isSuppressed: boolean;
   /** Company Fit rating of the person's company (person overlay only). */
   companyFitRating: Rating | null;
+  /** That company's industry, for people without one of their own. */
+  companyIndustry?: string | null;
 }
 
 const camel = (s: string) => s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
@@ -50,21 +53,17 @@ async function suppressionReasons(ws: number, email: string | null | undefined):
   return rows.map((r) => r.reason);
 }
 
-/** Best-effort Company Fit rating for a person's company (matched by domain). */
-async function companyFitForDomain(ws: number, domain: string | null | undefined): Promise<Rating | null> {
-  if (!domain) return null;
+/** Best-effort Company Fit rating for a person's company. */
+async function companyFitOf(ws: number, companyId: number): Promise<Rating | null> {
   const db = await getDb();
   if (!db) return null;
-  const acct = await db.select({ id: accounts.id }).from(accounts)
-    .where(and(eq(accounts.workspaceId, ws), eq(accounts.domain, domain))).limit(1);
-  if (!acct.length) return null;
   const model = await db.select({ id: scoreModels.id }).from(scoreModels)
     .where(and(eq(scoreModels.workspaceId, ws), eq(scoreModels.objectType, "company"),
       eq(scoreModels.isPrimary, true), eq(scoreModels.status, "active"))).limit(1);
   if (!model.length) return null;
   const res = await db.select({ rating: scoreResults.rating }).from(scoreResults)
     .where(and(eq(scoreResults.workspaceId, ws), eq(scoreResults.scoreModelId, model[0].id),
-      eq(scoreResults.objectType, "company"), eq(scoreResults.objectId, acct[0].id))).limit(1);
+      eq(scoreResults.objectType, "company"), eq(scoreResults.objectId, companyId))).limit(1);
   return (res[0]?.rating as Rating) ?? null;
 }
 
@@ -89,8 +88,9 @@ export async function loadScoringContext(
     if (!row) return null;
     const email = (row.email as string | null) ?? null;
     const flags = suppressionFlagsFrom(await suppressionReasons(workspaceId, email), row.verificationStatus);
-    const companyFitRating = await companyFitForDomain(workspaceId, row.companyDomain as string | null);
-    return { objectType, objectId, workspaceId, object: row, nowMs, ...flags, companyFitRating };
+    const company = (await companiesOfPeople(db, workspaceId, [row]))(row);
+    const companyFitRating = company ? await companyFitOf(workspaceId, company.id) : null;
+    return { objectType, objectId, workspaceId, object: row, nowMs, ...flags, companyFitRating, companyIndustry: company?.industry ?? null };
   }
 
   const ac = await db.select().from(accounts)
@@ -124,6 +124,8 @@ export function resolveField(ctx: ScoringContext, fieldName: string): unknown {
   switch (fieldName) {
     // ── person derived ──────────────────────────────────────────────
     case "location": return [o.city, o.state, o.country].filter(Boolean).join(", ");
+    // Their company's when they have none of their own (personCompany.ts).
+    case "industry": return industryOf(o.industry, ctx.companyIndustry);
     case "department": case "functional_area": return o.functionalArea ?? o.functional_area;
     case "has_verified_email": return ["verified", "valid", "safe"].includes(String(o.emailStatus ?? "")) || ["safe", "valid", "verified"].includes(String(o.emailVerificationStatus ?? ""));
     case "has_email": return !!o.email;

@@ -25,7 +25,7 @@ export interface FitField { id: string; label: string; type: FitFieldType; examp
 export const FIT_FIELDS: Record<FitObject, FitField[]> = {
   person: [
     { id: "title", label: "Job title", type: "words", example: "superintendent, principal, technology director" },
-    { id: "industry", label: "Industry", type: "words", example: "education, nonprofit, government" },
+    { id: "industry", label: "Industry", type: "words", example: "education, health care, banking" },
     { id: "company", label: "Company name", type: "words", example: "school district, county, foundation" },
     { id: "functional_area", label: "Department", type: "words", example: "operations, communications" },
     { id: "seniority", label: "Seniority", type: "words", example: "director, vp, c_suite" },
