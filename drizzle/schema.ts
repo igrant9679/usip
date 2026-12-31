@@ -4072,6 +4072,8 @@ export const emailReplies = mysqlTable(
     byKey: uniqueIndex("ux_er_email_key").on(t.workspaceId, t.emailKey),
     byWs: index("ix_er_ws").on(t.workspaceId),
     byAccount: index("ix_er_account").on(t.sendingAccountId),
+    // What the reply scan has recorded of a mailbox already (migration 0481).
+    byAccountUid: index("ix_er_account_uid").on(t.sendingAccountId, t.imapUid),
     byDraft: index("ix_er_draft").on(t.draftId),
     byMsgId: index("ix_er_msgid").on(t.messageId),
     byCampaign: index("ix_er_campaign").on(t.campaignId),

@@ -5994,6 +5994,14 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE INDEX `ix_er_ws_classified` ON `email_replies` (`workspaceId`, `classifiedAt`)",
     ],
   },
+  {
+    // Which of a mailbox's newest messages are recorded already, asked for
+    // every mailbox on every scan: with the mailbox alone as the key it read
+    // all of that mailbox's replies (0.63 and 0.69 s on Engine status,
+    // 2026-12-31). Additive.
+    name: "0481_reply_scan_index.sql",
+    statements: ["CREATE INDEX `ix_er_account_uid` ON `email_replies` (`sendingAccountId`, `imapUid`)"],
+  },
 ];
 
 // ---------------------------------------------------------------------------

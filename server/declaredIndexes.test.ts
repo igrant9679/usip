@@ -18,6 +18,7 @@ import * as schema from "../drizzle/schema";
 import { MIGRATIONS } from "./_core/rawMigrations";
 
 const read = (rel: string) => readFileSync(join(__dirname, "..", rel), "utf8");
+const cols = (t: MySqlTable, name: string) => getTableConfig(t).indexes.find((i) => i.config.name === name)?.config.columns.map((c) => (c as { name: string }).name);
 
 /** Declared, and served by a key of another name in the migration that made the table. */
 const SAME_KEY_OTHER_NAME: Record<string, string> = {
@@ -75,8 +76,14 @@ describe("declared indexes", () => {
       "CREATE INDEX `ix_uec_account_role_date` ON `unipile_emails_cache` (`workspaceId`, `unipileAccountId`, `role`, `emailDate`)",
       "CREATE INDEX `ix_er_ws_classified` ON `email_replies` (`workspaceId`, `classifiedAt`)",
     ]);
-    const cols = (t: MySqlTable, name: string) => getTableConfig(t).indexes.find((i) => i.config.name === name)?.config.columns.map((c) => (c as { name: string }).name);
     expect(cols(schema.unipileEmailsCache, "ix_uec_account_role_date")).toEqual(["workspaceId", "unipileAccountId", "role", "emailDate"]);
     expect(cols(schema.emailReplies, "ix_er_ws_classified")).toEqual(["workspaceId", "classifiedAt"]);
+  });
+
+  it("what a scan has recorded of a mailbox is found by the mailbox and the message's number", () => {
+    const poller = read("server/inboundReplyPoller.ts");
+    expect(poller).toContain("and(eq(emailReplies.sendingAccountId, account.id), inArray(emailReplies.imapUid, newest))");
+    expect(cols(schema.emailReplies, "ix_er_account_uid")).toEqual(["sendingAccountId", "imapUid"]);
+    expect(MIGRATIONS.find((x) => x.name === "0481_reply_scan_index.sql")).toMatchObject({ statements: ["CREATE INDEX `ix_er_account_uid` ON `email_replies` (`sendingAccountId`, `imapUid`)"] });
   });
 });
