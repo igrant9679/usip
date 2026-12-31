@@ -63,27 +63,25 @@ export async function workspaceQueues(db: Db, workspaceId: number, now: Date = n
   // Which ones the engine takes is sequenceEngine.ts's own rule: a paused or
   // draft sequence holds its people, an archived one still ends them.
   const enrGoing = and(eq(enrollments.workspaceId, workspaceId), eq(enrollments.status, "active"), inArray(sequences.status, ["active", "archived"]));
-  const itsSequence = and(eq(sequences.id, enrollments.sequenceId), eq(sequences.workspaceId, enrollments.workspaceId));
   const [enrActive, enrFree, enrDue, oldestEnr] = await Promise.all([
     n(db.select({ n: count() }).from(enrollments).where(and(eq(enrollments.workspaceId, workspaceId), eq(enrollments.status, "active")))),
-    n(db.select({ n: count() }).from(enrollments).innerJoin(sequences, itsSequence).where(enrGoing)),
-    n(db.select({ n: count() }).from(enrollments).innerJoin(sequences, itsSequence).where(and(enrGoing, or(isNull(enrollments.nextActionAt), lte(enrollments.nextActionAt, now))))),
-    db.select({ at: enrollments.nextActionAt }).from(enrollments).innerJoin(sequences, itsSequence).where(and(enrGoing, lte(enrollments.nextActionAt, now))).orderBy(enrollments.nextActionAt).limit(1),
+    n(db.select({ n: count() }).from(enrollments).innerJoin(sequences, and(eq(sequences.id, enrollments.sequenceId), eq(sequences.workspaceId, enrollments.workspaceId))).where(enrGoing)),
+    n(db.select({ n: count() }).from(enrollments).innerJoin(sequences, and(eq(sequences.id, enrollments.sequenceId), eq(sequences.workspaceId, enrollments.workspaceId))).where(and(enrGoing, or(isNull(enrollments.nextActionAt), lte(enrollments.nextActionAt, now))))),
+    db.select({ at: enrollments.nextActionAt }).from(enrollments).innerJoin(sequences, and(eq(sequences.id, enrollments.sequenceId), eq(sequences.workspaceId, enrollments.workspaceId))).where(and(enrGoing, lte(enrollments.nextActionAt, now))).orderBy(enrollments.nextActionAt).limit(1),
   ]);
 
   const areWs = eq(areExecutionQueue.workspaceId, workspaceId);
   // areEngine.ts dispatches for campaigns that are active, and for none while
   // outbound is paused for the whole workspace.
   const areGoing = and(areWs, eq(areExecutionQueue.status, "scheduled"), eq(areCampaigns.status, "active"));
-  const itsCampaign = and(eq(areCampaigns.id, areExecutionQueue.campaignId), eq(areCampaigns.workspaceId, areExecutionQueue.workspaceId));
   const [outbound] = await db.select({ pausedAt: workspaceSettings.outboundPausedAt }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, workspaceId)).limit(1);
   const allHeld = !!outbound?.pausedAt;
   const [areWaiting, areFree, areDue, areFailed, oldestAre] = await Promise.all([
     n(db.select({ n: count() }).from(areExecutionQueue).where(and(areWs, eq(areExecutionQueue.status, "scheduled")))),
-    allHeld ? 0 : n(db.select({ n: count() }).from(areExecutionQueue).innerJoin(areCampaigns, itsCampaign).where(areGoing)),
-    allHeld ? 0 : n(db.select({ n: count() }).from(areExecutionQueue).innerJoin(areCampaigns, itsCampaign).where(and(areGoing, lte(areExecutionQueue.scheduledAt, now)))),
+    allHeld ? 0 : n(db.select({ n: count() }).from(areExecutionQueue).innerJoin(areCampaigns, and(eq(areCampaigns.id, areExecutionQueue.campaignId), eq(areCampaigns.workspaceId, areExecutionQueue.workspaceId))).where(areGoing)),
+    allHeld ? 0 : n(db.select({ n: count() }).from(areExecutionQueue).innerJoin(areCampaigns, and(eq(areCampaigns.id, areExecutionQueue.campaignId), eq(areCampaigns.workspaceId, areExecutionQueue.workspaceId))).where(and(areGoing, lte(areExecutionQueue.scheduledAt, now)))),
     n(db.select({ n: count() }).from(areExecutionQueue).where(and(areWs, eq(areExecutionQueue.status, "failed"), gte(areExecutionQueue.executedAt, dayAgo)))),
-    allHeld ? [] : db.select({ at: areExecutionQueue.scheduledAt }).from(areExecutionQueue).innerJoin(areCampaigns, itsCampaign).where(and(areGoing, lte(areExecutionQueue.scheduledAt, now))).orderBy(areExecutionQueue.scheduledAt).limit(1),
+    allHeld ? [] : db.select({ at: areExecutionQueue.scheduledAt }).from(areExecutionQueue).innerJoin(areCampaigns, and(eq(areCampaigns.id, areExecutionQueue.campaignId), eq(areCampaigns.workspaceId, areExecutionQueue.workspaceId))).where(and(areGoing, lte(areExecutionQueue.scheduledAt, now))).orderBy(areExecutionQueue.scheduledAt).limit(1),
   ]);
 
   const jobWs = eq(bulkJobs.workspaceId, workspaceId);
