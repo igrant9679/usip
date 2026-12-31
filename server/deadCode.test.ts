@@ -350,7 +350,7 @@ describe("routes", () => {
     // Layout step 3 (2026-12-06) moved eighteen settings pages behind the
     // Settings hub, which lazy-loads them itself; they count here too.
     const hub = read("client/src/pages/usip/SettingsHub.tsx");
-    const embedded = Array.from(hub.matchAll(/lazy\(\(\) => import\("@\/([^"]+)"\)/g)).map((m) => m[1]);
+    const embedded = Array.from(hub.matchAll(/lazyChunk\(\(\) => import\("@\/([^"]+)"\)/g)).map((m) => m[1]);
     expect(lazy.length).toBeGreaterThan(80);
     // 17 since Prompt templates was removed (2026-12-07).
     expect(embedded.length).toBeGreaterThan(16);

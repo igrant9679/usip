@@ -149,7 +149,7 @@ describe("U9: the settings pages render inside the hub", () => {
     // Layout step 3: one map of embedded pages, keyed by section id.
     expect(hub).toContain('"users-teams": EmbeddedTeam,');
     expect(hub).toContain("{!unknownSection && Page && <Embedded><Page /></Embedded>}");
-    expect(hub).toContain('const EmbeddedTeam = lazy(() => import("@/pages/usip/Team"));');
+    expect(hub).toContain('const EmbeddedTeam = lazyChunk(() => import("@/pages/usip/Team"));');
     expect(hub).toContain("<ShellEmbedContext.Provider value={true}>");
   });
   it("an embedded page renders in the panel, not Profile", () => {

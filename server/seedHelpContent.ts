@@ -1415,7 +1415,7 @@ The page reads the numbers once when it opens. Press **Refresh** to read them ag
 
 **Automatic tasks today.** Each source of automatic tasks files at most its daily cap, which is set on the Tasks page. The table shows how many each source filed, its cap, and how many were held back for tomorrow.
 
-**Browser errors today.** Errors that browsers in this workspace reported in the last day, grouped, with a count, when the last one happened and the page it happened on.
+**Browser errors this week.** Errors that browsers in this workspace reported in the last 7 days, the same ones grouped: how often, how many people met it, when it last happened and on which pages. Super admins can open the details to pass on to support.
 
 **Slow database queries.** How many queries ran slower than the threshold since the server started, and how long the slowest took. A super admin also sees the ten slowest, worst first, with how often each one was slow.
 

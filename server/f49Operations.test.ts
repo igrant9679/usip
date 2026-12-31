@@ -20,9 +20,9 @@ import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { guardOverlap, engineRunStatuses } from "./_core/cronGuard";
 import { instrumentPool, noteQuery, querySignature, resetSlowQueryStats, slowQueryStats, slowQuerySampleRate, slowQueryThresholdMs } from "./_core/slowQuery";
-import { allowForUser, cleanPath, cleanReport, handleClientError, pruneOldClientErrors, resetClientErrorLimits, scrubClientText } from "./clientErrors";
+import { CLIENT_ERROR_KINDS, allowForUser, cleanPath, cleanReport, handleClientError, pruneOldClientErrors, resetClientErrorLimits, scrubClientText } from "./clientErrors";
 import { clientErrorPayload } from "../client/src/lib/clientErrors";
-import { ago, engineHealth } from "../client/src/pages/usip/EngineStatus";
+import { BROWSER_ERROR, ago, engineHealth, howOften } from "../client/src/pages/usip/EngineStatus";
 
 const ROOT = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -313,10 +313,39 @@ describe("the engine status page", () => {
     expect(q.email_drafts.oldestDueAt).toBeInstanceOf(Date);
   });
 
-  it("groups this workspace's browser errors of the last day", async () => {
+  it("groups this workspace's browser errors of the last week, and says how many were today's", async () => {
+    const now = Date.now(), day = 86_400_000;
+    rows("client_errors").push(
+      { id: 5, workspaceId: WS, userId: 4, kind: "error", message: "boom", path: "/d", stack: "at Boom (old)", createdAt: new Date(now - 3 * day) },
+      { id: 6, workspaceId: WS, userId: 3, kind: "error", message: "too old", path: "/e", createdAt: new Date(now - 8 * day) },
+      // The same words from another kind of failure are another failure.
+      { id: 7, workspaceId: WS, userId: 3, kind: "boundary", message: "boom", path: "/f", createdAt: new Date(now - 4 * day) },
+    );
     const s = await caller(2).system.engineStatus();
-    expect(s.clientErrors.total).toBe(2);
-    expect(s.clientErrors.groups).toEqual([expect.objectContaining({ message: "boom", count: 2, path: "/a" })]);
+    expect(s.clientErrors).toMatchObject({ total: 5, today: 2, capped: false });
+    expect(s.clientErrors.groups.map((g: any) => [g.kind, g.message, g.count, g.today, g.people, g.paths])).toEqual([
+      ["error", "boom", 3, 2, 2, ["/a", "/d"]],
+      ["error", "yesterday's", 1, 0, 1, ["/c"]],
+      ["boundary", "boom", 1, 0, 1, ["/f"]],
+    ]);
+  });
+
+  it("the stack is a super admin's, the latest of each group, and never another workspace's", async () => {
+    const mine = rows("client_errors").find((r: any) => r.id === 1)!; mine.stack = "at Boom (latest)";
+    const second = rows("client_errors").find((r: any) => r.id === 2)!; second.stack = "at Boom (earlier)";
+    const theirs = rows("client_errors").find((r: any) => r.id === 3)!; theirs.stack = "at Theirs";
+    expect((await caller(2).system.engineStatus()).clientErrors.groups.map((g: any) => g.stack)).toEqual([null, null]);
+    const asSuper = await caller(1).system.engineStatus();
+    expect(asSuper.clientErrors.groups.map((g: any) => g.stack)).toEqual(["at Boom (latest)", null]);
+    expect(JSON.stringify(asSuper.clientErrors)).not.toContain("Theirs");
+  });
+
+  it("says it for a person", () => {
+    expect(howOften({ count: 1, today: 1, people: 1 })).toBe("once");
+    expect(howOften({ count: 3, today: 2, people: 2 })).toBe("3 times, 2 in the last day · 2 people");
+    expect(howOften({ count: 4, today: 4, people: 1 })).toBe("4 times, all in the last day");
+    expect(howOften({ count: 2, today: 0, people: 1 })).toBe("2 times");
+    expect(Object.keys(BROWSER_ERROR).sort()).toEqual([...CLIENT_ERROR_KINDS].sort());
   });
 
   it("an admin sees engine counts; error text and statements are a super admin's", async () => {
@@ -345,7 +374,7 @@ describe("the engine status page", () => {
     // Layout step 3 (2026-12-06): a Settings section for admins, lazy-loaded
     // by the hub; the old address redirects there.
     const hub = read("client/src/pages/usip/SettingsHub.tsx");
-    expect(hub).toContain('const EmbeddedEngineStatus = lazy(() => import("@/pages/usip/EngineStatus"));');
+    expect(hub).toContain('const EmbeddedEngineStatus = lazyChunk(() => import("@/pages/usip/EngineStatus"));');
     expect(hub).toMatch(/\{ id: "engine-status", [^\n]*adminOnly: true/);
     expect(app).toContain('<Route path="/engine-status"><MovedToSettings from="/engine-status" /></Route>');
     expect(read("client/src/lib/toolRegistry.ts")).toMatch(/\{ href: "\/v2\/settings\/engine-status", label: "Engine status", icon: Activity, group: "Settings and help", (tabOf: "\/v2\/settings", )?adminOnly: true,/);

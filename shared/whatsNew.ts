@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "errors-of-the-week", at: "2026-12-31T11:15:00Z",
+    title: "Engine status shows a week of page errors",
+    body: "For admins: errors that people's browsers reported are listed for the last 7 days instead of one, with how many people met each and on which pages. And after an update, a Settings section opened in an older tab now loads the new version by itself instead of asking you to reload.",
+    href: "/engine-status",
+  },
+  {
     id: "call-notes-wait", at: "2026-12-31T11:00:00Z",
     title: "Call notes wait while you look something up",
     body: "Notes typed under Log call or Log meeting were gone after a look at the timeline, or once the panel was closed. They now stay with that person, company or deal until you log them, and the tab says (draft). You can start them in the side panel and finish them on the full page.",

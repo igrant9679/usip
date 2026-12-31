@@ -16,7 +16,8 @@
  * between two numbers it did not get from the same query.
  */
 import { accentFill } from "@/lib/accentFill";
-import { lazy, Suspense, useMemo } from "react";
+import { Suspense, useMemo } from "react";
+import { lazyChunk } from "@/lib/lazyChunk";
 import { EmptyNote, Shell, StatCard, useAccentColor } from "@/components/usip/Shell";
 
 /** The figures that have a colour of their own: wins and meetings, and AI work. */
@@ -34,7 +35,7 @@ import { socialFunnelSteps, socialStepNote } from "@/lib/socialFunnel";
 import { useStageLabel } from "@/lib/stageLabels";
 
 /** The Email section (was the Email tab, 2026-12-07): its chart library loads with it, after the funnel. */
-const EmailSection = lazy(() => import("@/pages/usip/EmailAnalytics"));
+const EmailSection = lazyChunk(() => import("@/pages/usip/EmailAnalytics"));
 
 /**
  * `email_log.source` values that are OUTREACH. The rest — proposal,
