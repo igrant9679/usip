@@ -58,6 +58,7 @@ import { stopSequencesForBooking } from "../sequenceConditions";
 import { findSuppression } from "./suppression";
 import { proposalsWaiting } from "./approvalQueue";
 import { approvalRoom } from "@shared/approvalQueue";
+import { moveInviteTimes } from "@shared/proposalDates";
 import { startOfWorkspaceDay } from "./workspaceTimezone";
 
 // Every offerable time derives from the workspace's configured zone rather than
@@ -595,6 +596,30 @@ export function startsInProposalWindow(time: string | Date, timezone: string): b
 }
 
 /**
+ * New times for a waiting proposal in its own words (@shared/proposalDates),
+ * with no model call. False when the text cannot take them, and the caller has
+ * it rewritten. updatedAt stays put: it says how old the wording is, which is
+ * what "Regenerate all" goes by. It is also the condition of the write, so
+ * somebody's edit saved while the calendar was being read is never undone.
+ */
+async function moveProposalToNewTimes(workspaceId: number, meetingId: number): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const [m] = await db.select().from(meetings)
+    .where(and(eq(meetings.workspaceId, workspaceId), eq(meetings.id, meetingId))).limit(1);
+  if (!m || m.status !== "proposed" || m.scheduledAt) return false;
+  const { slots, timezone } = await openSlotsForOwner(workspaceId, m.ownerUserId ?? null, 3, { excludeMeetingId: meetingId });
+  const inviteMessage = moveInviteTimes(m.inviteMessage, m.proposedTimes, slots, timezone);
+  if (inviteMessage === null) return false;
+  await db.update(meetings).set({ proposedTimes: slots, inviteMessage, updatedAt: m.updatedAt } as never)
+    .where(and(
+      eq(meetings.workspaceId, workspaceId), eq(meetings.id, meetingId),
+      eq(meetings.status, "proposed"), isNull(meetings.scheduledAt), eq(meetings.updatedAt, m.updatedAt),
+    ));
+  return true;
+}
+
+/**
  * Freshen outdated proposals (proposalIsOutdated), bounded. Runs from the
  * autopilot tick (so the backlog can never accumulate again) and from the
  * Meetings page's "Regenerate outdated" button.
@@ -606,6 +631,11 @@ export function startsInProposalWindow(time: string | Date, timezone: string): b
  * does (owner ask 2026-09-24: "regenerate all existing meeting invites in the
  * queue"). `remaining` is what is still outdated after this pass, so the
  * page can say whether another pass is needed. Regeneration never sends.
+ *
+ * The wording is kept and only the times move, where the text allows it
+ * (2026-12-31); otherwise the invite is written again. Both this and the
+ * button promise fresh times, not a fresh invite: "Regenerate" on one
+ * proposal, and "Regenerate all", are the ones that rewrite.
  */
 export async function regenerateStaleProposals(
   workspaceId: number,
@@ -629,8 +659,7 @@ export async function regenerateStaleProposals(
   let done = 0;
   for (const r of outdated) {
     if (done >= limit) break;
-    const res = await regenerateMeetingProposal(workspaceId, r.id);
-    if (res.ok) done++;
+    if ((await moveProposalToNewTimes(workspaceId, r.id)) || (await regenerateMeetingProposal(workspaceId, r.id)).ok) done++;
   }
   return { regenerated: done, remaining: outdated.length - done };
 }

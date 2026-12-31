@@ -533,12 +533,12 @@ export default function MeetingsV2() {
                   confirmLabel="Approve & send all" onConfirm={() => approveAllProposed.mutate()}>
                   <Send className="size-3.5" /> Approve & send all ({ready})
                 </ConfirmButton>
-                {/* Each proposal is one AI call: the cost is said first (audit U5). */}
+                {/* At most one AI call each: the cost is said first (audit U5). */}
                 <ConfirmButton size="sm" variant="outline" destructive={false} className="h-7 gap-1.5"
                   disabled={regenerateAllOutdated.isPending}
                   ariaLabel="Regenerate outdated proposals"
                   title="Regenerate outdated proposals?"
-                  description="Fresh times and a fresh invite for every proposal whose offered times have all passed, or that offers a time outside 9:00–16:00 in the workspace time zone or on a public holiday. Nothing is sent."
+                  description="Fresh times for every proposal whose offered times have all passed, or that offers a time outside 9:00–16:00 in the workspace time zone or on a public holiday. The invite keeps its wording where the new times fit it, and is written again where they don't. Nothing is sent."
                   count={{ n: 10, one: "proposal", upTo: true }}
                   cost={{ kind: "ai", calls: 10, what: "at most, one per proposal" }}
                   confirmLabel="Regenerate" onConfirm={() => regenerateAllOutdated.mutate()}>
