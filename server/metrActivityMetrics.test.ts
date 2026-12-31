@@ -168,7 +168,7 @@ describe("the same number on every screen, on one fixture (F44/O42)", () => {
     const waiting = (id: number, campaignId: number) => rows("prospect_queue").push({ id, workspaceId: WS, campaignId, personProspectId: null, sequenceStatus: "pending", enrichmentStatus: "complete", createdAt: new Date(NOW) });
     waiting(601, 7); waiting(602, 7); waiting(603, 8); waiting(604, 999);
     const s = await caller().attention.summary();
-    expect(s.areApprovals).toEqual({ count: 2, byCampaign: [{ campaignId: 7, name: "Counties", count: 2 }] });
+    expect(s.areApprovals).toEqual({ count: 2, fresh: 2, byCampaign: [{ campaignId: 7, name: "Counties", count: 2, fresh: 2 }] });
   });
 
   it("open, click and reply rates: the Emails page and Email Analytics agree", async () => {

@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "home-new-and-older", at: "2026-12-31T13:00:00Z",
+    title: "Home counts what's new, not everything ever left waiting",
+    body: "The number under Needs your attention, and the cards below it, are now what came in during the last 30 days. Anything that has waited longer is named on one line underneath, with a link to each list, so nothing is hidden. Paused campaigns are listed there too and no longer add to the number.",
+    href: "/v2/home?view=today",
+  },
+  {
     id: "elsie-longer-reports", at: "2026-12-31T12:00:00Z",
     title: "Elsie can run longer reports",
     body: "Ask Elsie for a report on your contacts, people, emails or activities and she now answers however many rows it has. A report of about 40 rows or more used to fail. She sees the first rows, the full count and the totals, and tells you when there are more than she can list.",

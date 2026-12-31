@@ -10,15 +10,20 @@
  * the app sees "here is what ran, here is the one queue to clear" instead
  * of 44 nav items.
  *
+ * Each queue gives `count` (all of it) and `fresh` (what came in during the
+ * last ATTENTION_DAYS). `totalNeedingYou` adds the fresh ones; `older` names
+ * the rest by queue (@shared/attentionQueues, 2026-12-31).
+ *
  * ⚠️ emailReplies holds ALL synced inbound mail (tens of thousands of rows),
  * not just replies to our outreach. Every reply count here is scoped
  * `draftId IS NOT NULL` — the rows provably tied to something we sent.
  * Dropping that predicate turns the badge into "your entire inbox".
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, like, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, like, or, sql, type Column, type SQL } from "drizzle-orm";
 import { getDb } from "../db";
 import {
   areCampaigns,
+  campaignProposals as campaignProposalRows,
   campaignRoutingSuggestions,
   emailDrafts,
   emailLog,
@@ -37,17 +42,22 @@ import { genuineReplyScope, genuineSocialReplyScope } from "../services/replySco
 import { countReplies, emailsSent } from "../services/activityMetrics";
 import { allowanceFor } from "../services/prospectAllowance";
 import { allowanceUsedUp, allowanceUsedUpReason } from "@shared/prospectAllowance";
+import { ATTENTION_DAYS, splitAttention, type AttentionQueueKey, type AttentionTally } from "@shared/attentionQueues";
+
+/** How many are waiting, and how many of those are fresh. */
+const tallyOf = (fresh: SQL) => ({ n: sql<number>`count(*)`, fresh: sql<number>`sum(case when ${fresh} then 1 else 0 end)` });
+const tally = (r: { n: number; fresh: number } | undefined): AttentionTally => ({ count: Number(r?.n ?? 0), fresh: Number(r?.fresh ?? 0) });
 
 /**
  * The newest three proposals whose invite may go out (2026-12-27): each has an
  * Approve button on Home, which would only refuse for one whose address is held.
  */
-async function meetingsToApprove(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, ws: number) {
+async function meetingsToApprove(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, ws: number, cutoff: Date) {
   const open = await db.select({
     id: meetings.id, title: meetings.title, contactName: meetings.contactName, contactEmail: meetings.contactEmail,
     source: meetings.source, scheduledAt: meetings.scheduledAt, relatedType: meetings.relatedType, relatedId: meetings.relatedId,
   }).from(meetings)
-    .where(and(eq(meetings.workspaceId, ws), eq(meetings.status, "proposed")))
+    .where(and(eq(meetings.workspaceId, ws), eq(meetings.status, "proposed"), gte(meetings.createdAt, cutoff)))
     .orderBy(desc(meetings.id)).limit(25);
   const standing = await proposalStanding(db, ws, open);
   return open.filter((m) => !addressHeld(standing.get(m.id))).slice(0, 3)
@@ -55,25 +65,30 @@ async function meetingsToApprove(db: NonNullable<Awaited<ReturnType<typeof getDb
 }
 
 const EMPTY = {
+  /** What came in during the last ATTENTION_DAYS and still waits for a person. */
   totalNeedingYou: 0,
-  aiDrafts: { count: 0, items: [] as { id: number; subject: string | null; toEmail: string | null }[] },
-  proposedMeetings: { count: 0, items: [] as { id: number; title: string; contactName: string | null }[] },
-  unhandledReplies: { count: 0, items: [] as { fromEmail: string; subject: string | null; receivedAt: Date }[] },
-  areApprovals: { count: 0, byCampaign: [] as { campaignId: number; name: string; count: number }[] },
-  draftTasks: { count: 0 },
+  /** What has waited longer than that, by queue, the biggest first. */
+  older: { days: ATTENTION_DAYS, count: 0, queues: [] as { key: AttentionQueueKey; count: number }[] },
+  // The items are fresh ones only, so a card never lists more than it counts.
+  aiDrafts: { count: 0, fresh: 0, items: [] as { id: number; subject: string | null; toEmail: string | null }[] },
+  proposedMeetings: { count: 0, fresh: 0, items: [] as { id: number; title: string; contactName: string | null }[] },
+  unhandledReplies: { count: 0, fresh: 0, items: [] as { fromEmail: string; subject: string | null; receivedAt: Date }[] },
+  areApprovals: { count: 0, fresh: 0, byCampaign: [] as { campaignId: number; name: string; count: number; fresh: number }[] },
+  draftTasks: { count: 0, fresh: 0 },
+  /** Somebody's decision, so listed and never counted as needing you. */
   pausedCampaigns: [] as { id: number; name: string }[],
   // The four queues that never reached this aggregator before 2026-09-02
   // (audit: it covered five of nine human queues). Each is a real place a
   // person has to act; a "what needs me" number that omits them is wrong.
-  sequenceDrafts: { count: 0 },
-  crmDrafts: { count: 0 },
-  socialReplies: { count: 0 },
-  optimizationRecs: { count: 0 },
-  chatFollowUps: { count: 0 },
+  sequenceDrafts: { count: 0, fresh: 0 },
+  crmDrafts: { count: 0, fresh: 0 },
+  socialReplies: { count: 0, fresh: 0 },
+  optimizationRecs: { count: 0, fresh: 0 },
+  chatFollowUps: { count: 0, fresh: 0 },
   /** Best-fit campaign suggestions awaiting accept/dismiss (phase 3). */
-  routingSuggestions: { count: 0, byCampaign: [] as { campaignId: number; name: string; count: number }[] },
+  routingSuggestions: { count: 0, fresh: 0, byCampaign: [] as { campaignId: number; name: string; count: number; fresh: number }[] },
   /** Proposed NEW campaigns awaiting create/dismiss (2026-09-04). */
-  campaignProposals: { count: 0 },
+  campaignProposals: { count: 0, fresh: 0 },
   /**
    * The membership plan's monthly prospect data, when it is used up (owner
    * 2026-11-25): shared prospect databases are skipped until it resets, so a
@@ -91,6 +106,8 @@ export const attentionRouter = router({
     if (!db) return EMPTY;
     const ws = ctx.workspace.id;
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const cutoff = new Date(Date.now() - ATTENTION_DAYS * 24 * 60 * 60 * 1000);
+    const waiting = (at: Column) => tallyOf(gte(at, cutoff));
 
     const [
       [draftAgg],
@@ -111,13 +128,15 @@ export const attentionRouter = router({
       [optAgg],
       [chatFollowAgg],
       routingByCampaign,
+      [proposalAgg],
+      [crmDraftAgg],
     ] = await Promise.all([
       // AI drafts, in the FEED's vocabulary (aiGenerated, not sequence-bound)
       // — the card used to count by status alone while its link filtered by
       // flag, so 15 pending_review AI drafts read "sequence drafts" on Home
       // and the link landed on an empty screen (owner report 2026-09-20).
       // One classification everywhere: sequence > ai_draft > crm.
-      db.select({ n: sql<number>`count(*)` }).from(emailDrafts)
+      db.select(waiting(emailDrafts.createdAt)).from(emailDrafts)
         .where(and(
           eq(emailDrafts.workspaceId, ws),
           inArray(emailDrafts.status, ["pending_review", "ai_pending_review"]),
@@ -131,20 +150,25 @@ export const attentionRouter = router({
           inArray(emailDrafts.status, ["pending_review", "ai_pending_review"]),
           eq(emailDrafts.aiGenerated, true),
           isNull(emailDrafts.sequenceId),
+          gte(emailDrafts.createdAt, cutoff),
         ))
         .orderBy(desc(emailDrafts.id)).limit(5),
-      db.select({ n: sql<number>`count(*)` }).from(meetings)
+      db.select(waiting(meetings.createdAt)).from(meetings)
         .where(and(eq(meetings.workspaceId, ws), eq(meetings.status, "proposed"))),
-      meetingsToApprove(db, ws),
-      db.select({ n: sql<number>`count(*)` }).from(emailReplies)
+      meetingsToApprove(db, ws, cutoff),
+      db.select(waiting(emailReplies.receivedAt)).from(emailReplies)
         .where(and(eq(emailReplies.workspaceId, ws), genuineReplyScope(), isNull(emailReplies.handledAt))),
       db.select({ fromEmail: emailReplies.fromEmail, subject: emailReplies.subject, receivedAt: emailReplies.receivedAt })
         .from(emailReplies)
-        .where(and(eq(emailReplies.workspaceId, ws), genuineReplyScope(), isNull(emailReplies.handledAt)))
+        .where(and(eq(emailReplies.workspaceId, ws), genuineReplyScope(), isNull(emailReplies.handledAt), gte(emailReplies.receivedAt, cutoff)))
         .orderBy(desc(emailReplies.receivedAt)).limit(5),
       // Only campaigns the Approvals page lists: one deleted or archived has
       // nobody to approve, and people left behind in it were counted (2026-12-24).
-      db.select({ campaignId: prospectQueue.campaignId, n: sql<number>`count(*)` })
+      // They wait from when their research was done, not from when they were found.
+      db.select({
+        campaignId: prospectQueue.campaignId,
+        ...tallyOf(or(gte(prospectQueue.enrichedAt, cutoff), and(isNull(prospectQueue.enrichedAt), gte(prospectQueue.createdAt, cutoff)))!),
+      })
         .from(prospectQueue)
         .innerJoin(areCampaigns, and(eq(areCampaigns.id, prospectQueue.campaignId), eq(areCampaigns.workspaceId, prospectQueue.workspaceId)))
         .where(and(
@@ -154,7 +178,7 @@ export const attentionRouter = router({
           isNull(areCampaigns.archivedAt),
         ))
         .groupBy(prospectQueue.campaignId),
-      db.select({ n: sql<number>`count(*)` }).from(tasks)
+      db.select(waiting(tasks.createdAt)).from(tasks)
         .where(and(eq(tasks.workspaceId, ws), eq(tasks.status, "draft"))),
       db.select({ id: areCampaigns.id, name: areCampaigns.name }).from(areCampaigns)
         .where(and(eq(areCampaigns.workspaceId, ws), eq(areCampaigns.status, "paused"))),
@@ -185,7 +209,7 @@ export const attentionRouter = router({
       // Sequence drafts awaiting a human — feed vocabulary: a draft is a
       // "sequence draft" iff it belongs to a sequence, whatever its status
       // string says (the status-based split mislabelled AI drafts).
-      db.select({ n: sql<number>`count(*)` }).from(emailDrafts)
+      db.select(waiting(emailDrafts.createdAt)).from(emailDrafts)
         .where(and(
           eq(emailDrafts.workspaceId, ws),
           inArray(emailDrafts.status, ["pending_review", "ai_pending_review"]),
@@ -195,15 +219,15 @@ export const attentionRouter = router({
       // Social). The scope is the point: unscoped, every stranger's cold DM
       // landed on Home as something needing the rep, and totalNeedingYou grew
       // with the spam (2026-09-20, services/replyScope.ts).
-      db.select({ n: sql<number>`count(*)` }).from(unipileMessages)
+      db.select(waiting(unipileMessages.createdAt)).from(unipileMessages)
         .where(and(eq(unipileMessages.workspaceId, ws), eq(unipileMessages.direction, "inbound"), genuineSocialReplyScope(), isNull(unipileMessages.handledAt))),
       // Continuous-optimisation recommendations waiting for accept/dismiss.
-      db.select({ n: sql<number>`count(*)` }).from(optimizationRecommendations)
+      db.select(waiting(optimizationRecommendations.createdAt)).from(optimizationRecommendations)
         .where(and(eq(optimizationRecommendations.workspaceId, ws), eq(optimizationRecommendations.status, "pending" as never))),
       // Chat follow-up review tasks: chatFollowUp inserts them OPEN (not
       // draft), titled "Follow up: … left chat without booking" with the
       // suggested email in the description — the only marker they carry.
-      db.select({ n: sql<number>`count(*)` }).from(tasks)
+      db.select(waiting(tasks.createdAt)).from(tasks)
         .where(and(
           eq(tasks.workspaceId, ws),
           eq(tasks.status, "open"),
@@ -212,11 +236,24 @@ export const attentionRouter = router({
           like(tasks.description, "Suggested email%"),
         )),
       // Best-fit campaign suggestions (phase 3) — pending, grouped by campaign.
-      db.select({ campaignId: campaignRoutingSuggestions.campaignId, name: areCampaigns.name, n: sql<number>`count(*)` })
+      db.select({ campaignId: campaignRoutingSuggestions.campaignId, name: areCampaigns.name, ...waiting(campaignRoutingSuggestions.createdAt) })
         .from(campaignRoutingSuggestions)
         .innerJoin(areCampaigns, and(eq(areCampaigns.id, campaignRoutingSuggestions.campaignId), eq(areCampaigns.workspaceId, campaignRoutingSuggestions.workspaceId)))
         .where(and(eq(campaignRoutingSuggestions.workspaceId, ws), eq(campaignRoutingSuggestions.status, "pending")))
         .groupBy(campaignRoutingSuggestions.campaignId, areCampaigns.name),
+      // Proposed NEW campaigns (2026-09-04) — a queue a person has to act on.
+      db.select(waiting(campaignProposalRows.createdAt)).from(campaignProposalRows)
+        .where(and(eq(campaignProposalRows.workspaceId, ws), eq(campaignProposalRows.status, "pending"))),
+      // Manual CRM drafts awaiting review — the third feed source. Without its
+      // own card these rows were invisible on Home while still counted in the
+      // Emails page's "Needs review" total.
+      db.select(waiting(emailDrafts.createdAt)).from(emailDrafts)
+        .where(and(
+          eq(emailDrafts.workspaceId, ws),
+          inArray(emailDrafts.status, ["pending_review", "ai_pending_review"]),
+          eq(emailDrafts.aiGenerated, false),
+          isNull(emailDrafts.sequenceId),
+        )),
     ]);
 
     // Campaign names for the ARE breakdown — one IN query, not a join in the
@@ -228,17 +265,6 @@ export const attentionRouter = router({
       : [];
     const nameOf = new Map(names.map((c) => [c.id, c.name]));
 
-    // Manual CRM drafts awaiting review — the third feed source. Without its
-    // own card these rows were invisible on Home while still counted in the
-    // Emails page's "Needs review" total.
-    const [crmDraftAgg] = await db.select({ n: sql<number>`count(*)` }).from(emailDrafts)
-      .where(and(
-        eq(emailDrafts.workspaceId, ws),
-        inArray(emailDrafts.status, ["pending_review", "ai_pending_review"]),
-        eq(emailDrafts.aiGenerated, false),
-        isNull(emailDrafts.sequenceId),
-      ));
-    const crmDrafts = { count: Number(crmDraftAgg?.n ?? 0) };
     // The Dashboard's "Drafts awaiting review" reads this, so the two home pages
     // give one number (audit 2026-10-20, G56). It read every pending draft, body
     // and all, to count them (G58), and left ai_pending_review out.
@@ -247,29 +273,25 @@ export const attentionRouter = router({
       .where(and(eq(emailDrafts.workspaceId, ws), inArray(emailDrafts.status, ["pending_review", "ai_pending_review"])))
       .orderBy(desc(emailDrafts.id)).limit(5);
 
-    const aiDrafts = { count: Number(draftAgg?.n ?? 0), items: draftItems };
-    const proposedMeetings = { count: Number(meetAgg?.n ?? 0), items: meetItems };
-    const unhandledReplies = { count: Number(replyAgg?.n ?? 0), items: replyItems };
-    const areApprovals = {
-      count: areByCampaign.reduce((s, r) => s + Number(r.n), 0),
-      byCampaign: areByCampaign.map((r) => ({
-        campaignId: r.campaignId,
-        name: nameOf.get(r.campaignId) ?? `Campaign ${r.campaignId}`,
-        count: Number(r.n),
-      })),
-    };
-    const draftTasks = { count: Number(taskAgg?.n ?? 0) };
-    const sequenceDrafts = { count: Number(seqDraftAgg?.n ?? 0) };
-    const socialReplies = { count: Number(socialAgg?.n ?? 0) };
-    const optimizationRecs = { count: Number(optAgg?.n ?? 0) };
-    const chatFollowUps = { count: Number(chatFollowAgg?.n ?? 0) };
-    const routingSuggestions = {
-      count: routingByCampaign.reduce((s, r) => s + Number(r.n), 0),
-      byCampaign: routingByCampaign.map((r) => ({ campaignId: r.campaignId, name: r.name, count: Number(r.n) })),
-    };
-    // Proposed NEW campaigns (2026-09-04) — a queue a person has to act on.
-    const { countPendingProposals } = await import("../services/campaignProposals");
-    const campaignProposals = { count: await countPendingProposals(ws) };
+    const inAll = <T extends AttentionTally>(byCampaign: T[]) => ({
+      count: byCampaign.reduce((s, c) => s + c.count, 0),
+      fresh: byCampaign.reduce((s, c) => s + c.fresh, 0),
+      byCampaign,
+    });
+    const aiDrafts = { ...tally(draftAgg), items: draftItems };
+    const proposedMeetings = { ...tally(meetAgg), items: meetItems };
+    const unhandledReplies = { ...tally(replyAgg), items: replyItems };
+    const areApprovals = inAll(areByCampaign.map((r) => ({
+      campaignId: r.campaignId, name: nameOf.get(r.campaignId) ?? `Campaign ${r.campaignId}`, ...tally(r),
+    })));
+    const draftTasks = tally(taskAgg);
+    const sequenceDrafts = tally(seqDraftAgg);
+    const crmDrafts = tally(crmDraftAgg);
+    const socialReplies = tally(socialAgg);
+    const optimizationRecs = tally(optAgg);
+    const chatFollowUps = tally(chatFollowAgg);
+    const routingSuggestions = inAll(routingByCampaign.map((r) => ({ campaignId: r.campaignId, name: r.name, ...tally(r) })));
+    const campaignProposals = tally(proposalAgg);
     // The plan's monthly prospect data, at 100% (services/prospectAllowance).
     // An unreadable allowance is logged and leaves this card off rather than
     // failing the whole panel; the runs themselves say why they skipped.
@@ -284,12 +306,14 @@ export const attentionRouter = router({
       console.error(`[attention] prospect-data allowance of workspace ${ws} unreadable:`, (e as Error)?.message);
     }
 
+    const split = splitAttention({
+      aiDrafts, proposedMeetings, unhandledReplies, areApprovals, draftTasks, sequenceDrafts, crmDrafts,
+      socialReplies, optimizationRecs, chatFollowUps, routingSuggestions, campaignProposals,
+    });
+
     return {
-      totalNeedingYou:
-        aiDrafts.count + proposedMeetings.count + unhandledReplies.count +
-        areApprovals.count + draftTasks.count + paused.length +
-        crmDrafts.count + sequenceDrafts.count + socialReplies.count + optimizationRecs.count + chatFollowUps.count +
-        routingSuggestions.count + campaignProposals.count + (prospectDataUsedUp ? 1 : 0),
+      totalNeedingYou: split.fresh + (prospectDataUsedUp ? 1 : 0),
+      older: { days: ATTENTION_DAYS, ...split.older },
       aiDrafts,
       proposedMeetings,
       unhandledReplies,

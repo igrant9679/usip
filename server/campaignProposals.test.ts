@@ -141,8 +141,7 @@ describe("the plumbing", () => {
     expect(idx).toContain('guardOverlap("CampaignProposals"');
     expect(idx).toContain("setInterval(runProposals, 60 * 60 * 1000)");
     const att = read("routers", "attention.ts");
-    expect(att).toContain("campaignProposals.count");
-    expect(att).toContain("routingSuggestions.count + campaignProposals.count");
+    expect(att).toMatch(/splitAttention\(\{[^}]*\bcampaignProposals\b/);
     expect(client("components", "usip", "AttentionPanel.tsx")).toContain("s.campaignProposals");
     expect(client("pages", "usip", "AREHub.tsx")).toContain("<CampaignProposals />");
     const comp = client("components", "usip", "CampaignProposals.tsx");

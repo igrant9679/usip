@@ -6,7 +6,7 @@
  * condition object that merely looks right. It understands only what the
  * routers under test write: ANDs (and one level of OR) of =, <>, <, >, <=, >=,
  * IS NULL, IN and NOT IN, exists()/notExists() around one of its own selects, LIKE and NOT LIKE ('%' wildcards, case-insensitive), column-to-column equality in (inner and left) joins, ORDER BY a column,
- * LIMIT, GROUP BY with count(*), count(col), count(distinct col), SUM(col), AVG(col) or MAX(col), a counted `sum(case when col = 'x' then 1 else 0 end)` (also <> and IN), `col + n`, `col + ?` or `COALESCE(col, NOW() | ?)` in an UPDATE or an
+ * LIMIT, GROUP BY with count(*), count(col), count(distinct col), SUM(col), AVG(col) or MAX(col), a counted `sum(case when col = 'x' then 1 else 0 end)` (also <> and IN, or any condition above with its parameters), `col + n`, `col + ?` or `COALESCE(col, NOW() | ?)` in an UPDATE or an
  * insert's onDuplicateKeyUpdate against the table's unique indexes, `lower(col) = ?` and `<> ?`, `DATE(col) = ?`, and
  * db.transaction(fn) — which rolls every table back if fn throws; and the few
  * JSON questions the engine asks of a written sequence, with NOT (…) around
@@ -236,6 +236,24 @@ export function makeSqlFakeDb(opts: {
       const v = lookup(ctx, m[2]);
       return v == null || !rowsOf("email_log").some((r) => same(r[m![1]], v));
     }
+    // A column against a word or a number written into the SQL.
+    if ((m = clause.match(new RegExp(`^${REF} (=|<>|>=|<=|>|<) (?:'([^']*)'|(\\d+))$`)))) {
+      const v = lookup(ctx, m[1]);
+      if (v == null) return false;
+      const d = m[4] !== undefined ? cmp(Number(v), Number(m[4])) : same(v, m[3]) ? 0 : cmp(v, m[3]);
+      return m[2] === "=" ? d === 0 : m[2] === "<>" ? d !== 0 : m[2] === ">" ? d > 0 : m[2] === "<" ? d < 0 : m[2] === ">=" ? d >= 0 : d <= 0;
+    }
+    // exists (select 1 from `t` a where a.`x` = `outer`.`y` and a.`z` = 'word' …), written
+    // into the SQL (services/replyScope.ts): a row of t whose every part holds.
+    if ((m = clause.match(/^exists \(select 1 from `(\w+)` (\w+) where ([^()]+)\)$/i))) {
+      const [, table, alias, where] = m;
+      const parts = splitTop(where, " and ").map((part) => {
+        const w = part.match(new RegExp(`^${alias}\\.\`(\\w+)\` = (?:(\`\\w+\`\\.\`\\w+\`)|'([^']*)')$`));
+        if (!w) throw new Error(`fake db: unsupported clause "${clause}"`);
+        return { col: w[1], want: w[2] ? lookup(ctx, w[2]) : w[3] };
+      });
+      return rowsOf(table).some((r) => parts.every((w) => w.want != null && r[w.col] != null && same(r[w.col], w.want)));
+    }
     throw new Error(`fake db: unsupported clause "${clause}"`);
   };
   /** A condition's clauses, rendered once: a subquery is asked for every pair of rows. */
@@ -330,7 +348,7 @@ export function makeSqlFakeDb(opts: {
       // rows it matches; anything else counts every row.
       const aggregate = (qs: Row[], v: unknown): unknown => {
         // `max(col).as("name")` in a summary: the name is the projection's own.
-        const text = render(is(v, SQL.Aliased) ? v.sql : v as SQL).sql;
+        const { sql: text, params } = render(is(v, SQL.Aliased) ? v.sql : v as SQL);
         const c = text.match(/^sum\(case when (`\w+`\.`\w+`) (=|<>|in) (\('[^)]*'\)|'[^']*') then 1 else 0 end\)$/i);
         if (c) {
           const lits = (c[3].match(/'([^']*)'/g) ?? []).map((x) => x.slice(1, -1));
@@ -341,6 +359,10 @@ export function makeSqlFakeDb(opts: {
             return c[2] === "<>" ? !hit : hit;
           }).length;
         }
+        // A counted condition with parameters, `sum(case when a >= ? then 1 else 0 end)`:
+        // read as a WHERE would be, and NULL with no rows, as SQL adds up nothing.
+        const cw = text.match(/^sum\(case when (.+) then 1 else 0 end\)$/i);
+        if (cw) return qs.length ? qs.filter((q) => evalClause(`(${cw[1]})`, q, params, { i: 0 })).length : null;
         // COUNT(DISTINCT col) and COUNT(col): non-null values only, as SQL counts
         // them (2026-11-07, the report builder's group total, audit F45).
         const cd = text.match(/^count\(distinct (`\w+`\.`\w+`)\)$/i);
