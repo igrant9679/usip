@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
 import { Shell, PageHeader, QueryError, TableSkeleton } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
+import { dropUnsaved } from "@/lib/leaveGuard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -77,6 +78,7 @@ export default function ResearchSector() {
     onError: (e) => toast.error(e.message),
     onSuccess: async (r) => {
       toast.success("Sector deleted");
+      dropUnsaved();
       navigate(`/research/markets/${r.marketId}`);
       // It leaves the market page, pickers and persona badges (P27).
       await Promise.all([utils.research.invalidate(), utils.personas.invalidate()]);

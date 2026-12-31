@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { invalidateTaskReads } from "@/lib/entityCache";
 import { downloadAccountPlanDocx, type PlanForExport } from "@/lib/accountPlanDocx";
 import { CheckSquare, FileText, Plus, Sparkles, X } from "lucide-react";
@@ -39,6 +40,7 @@ export function AccountPlanPanel({ accountId, companyName }: { accountId: number
   const { data, isLoading } = trpc.accountPlans.get.useQuery({ accountId });
   const [plan, setPlan] = useState<Plan>(EMPTY);
   const [dirty, setDirty] = useState(false);
+  useUnsavedChangesGuard(dirty, "Your changes to this company's plan aren't saved yet. Leave without saving them?");
   const [picked, setPicked] = useState<number[]>([]);
   useEffect(() => { if (data && !dirty) setPlan(data.content as Plan); }, [data, dirty]);
   const edit = (p: Partial<Plan>) => { setPlan((x) => ({ ...x, ...p })); setDirty(true); };

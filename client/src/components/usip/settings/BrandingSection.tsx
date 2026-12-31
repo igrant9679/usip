@@ -20,6 +20,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -193,6 +194,7 @@ export function BrandingSection() {
   );
   const logoDirty = seeded && logoUrl.trim() !== (branding.data?.logoUrl ?? "");
   const dirty = isAdmin && (settingsDirty || voiceDirty || logoDirty);
+  useUnsavedChangesGuard(dirty);
 
   const save = async () => {
     if (brandPrimary && !HEX.test(brandPrimary)) { toast.error("Brand colour must be a 6-digit hex like #14B89A"); return; }

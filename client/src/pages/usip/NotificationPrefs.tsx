@@ -3,6 +3,7 @@ import { Switch } from "@/components/ui/switch";
 import { Field, Section } from "@/components/usip/Common";
 import { PageHeader, Shell } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { Bell, BellRing, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -40,6 +41,7 @@ export default function NotificationPrefs() {
   const [email, setEmail] = useState("");
   const [prefs, setPrefs] = useState<Record<PrefKey, ChannelPref>>({} as any);
   const [dirty, setDirty] = useState(false);
+  useUnsavedChangesGuard(dirty);
 
   useEffect(() => {
     if (me.data) {

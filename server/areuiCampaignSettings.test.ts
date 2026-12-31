@@ -195,11 +195,8 @@ describe("the page: header, one Save, the leave guard", () => {
   });
 
   it("the page asks before leaving with unsaved changes", () => {
-    expect(page).toContain("useUnsavedChangesGuard(unsavedCount > 0);");
-    const guard = read("client/src/components/usip/are/settingsDrafts.tsx");
-    expect(guard).toContain('window.addEventListener("beforeunload", onUnload);');
-    expect(guard).toContain('document.addEventListener("click", onClick, true);');
-    expect(guard).toContain("() => navigate(dest)");
+    // How it asks is server/leaveGuard.test.ts's.
+    expect(page).toContain("useUnsavedChangesGuard(unsavedCount > 0, UNSAVED_LEAVE_MESSAGE);");
   });
 
   it("the cards with their own draft register it with the one Save", () => {

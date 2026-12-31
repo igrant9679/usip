@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { cn } from "@/lib/utils";
 import { BAND_LABEL, GO_AT, QUALIFICATION_CRITERIA, REVIEW_AT, qualificationBand, qualificationScore, type QualificationScores } from "@shared/qualification";
 import { Sparkles } from "lucide-react";
@@ -25,6 +26,7 @@ export function QualificationPanel({ opportunityId }: { opportunityId: number })
   const [scores, setScores] = useState<QualificationScores>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
+  useUnsavedChangesGuard(dirty, "This deal's scorecard has changes that aren't saved yet. Leave without saving them?");
   useEffect(() => {
     if (!dirty) { setScores(data?.scores ?? {}); setNotes(data?.notes ?? {}); }
   }, [data, dirty]);

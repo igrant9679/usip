@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { PageHeader, QueryError, Shell, SubNav } from "@/components/usip/Shell";
 import { confirmAction } from "@/components/usip/Common";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { LEAD_ASSIGNMENT_NAV } from "@/lib/leadAssignmentNav";
 import { readableErrorMessage } from "@/lib/trpcErrorMessage";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -145,6 +146,8 @@ export default function LeadScoring() {
   const tierProblem = tierThresholdProblem(cfg);
   // What differs from the saved rules, said beside Save (audit U17).
   const unsaved = serverCfg ? unsavedFields(cfg, serverCfg as Partial<Cfg>) : [];
+  // A member's trial weights are never saved, so there is nothing to ask about.
+  useUnsavedChangesGuard(isAdmin && unsaved.length > 0);
   const atDefaults = Object.keys(DEFAULTS).every((k) => (cfg as Record<string, unknown>)[k] === (DEFAULTS as Record<string, unknown>)[k]);
 
   return (

@@ -20,6 +20,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "asks-before-leaving", at: "2026-12-31T09:40:00Z",
+    title: "Velocity asks before you leave unsaved changes",
+    body: "Moving to another page used to drop changes you hadn't saved in a proposal, a workflow, your signature, the brand voice, lead scoring and most Settings pages. Now a link, a menu, a shortcut or your browser's Back button asks first. So does another tab of a proposal, or another rule in Workflows. Choose Stay to go back and save.",
+  },
+  {
     id: "typed-text-is-kept", at: "2026-12-31T09:21:00Z",
     title: "A stray tap no longer loses what you typed",
     body: "Tapping beside a pop-up box used to close it, and often what you had typed was gone. Now the box stays open and tells you the text is still there. Tap outside again, or press Esc, to close it anyway. The X, Cancel and Save work as before, and a box you typed nothing in still closes on the first tap.",

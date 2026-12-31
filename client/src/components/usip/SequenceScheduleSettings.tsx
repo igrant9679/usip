@@ -9,6 +9,7 @@ import { accentFill } from "@/lib/accentFill";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { TimezonePicker } from "@/components/usip/TimezonePicker";
@@ -37,6 +38,7 @@ export function SequenceScheduleSettings({ sequenceId, settings, accent, disable
   });
   const valid = /^\d{2}:\d{2}$/.test(start) && /^\d{2}:\d{2}$/.test(end) && start < end;
   const dirty = zone !== (s.timezone ?? null) || start !== (s.sendWindowStart || "08:00") || end !== (s.sendWindowEnd || "18:00") || skipWeekends !== (s.skipWeekends !== false);
+  useUnsavedChangesGuard(!disabled && dirty);
   return (
     <div className="space-y-3">
       <div>

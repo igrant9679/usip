@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
 import { Shell, PageHeader, QueryError, TableSkeleton } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
+import { dropUnsaved } from "@/lib/leaveGuard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,6 +61,7 @@ export default function ResearchMarket() {
     onError: (e) => toast.error(e.message),
     onSuccess: async () => {
       toast.success("Market deleted");
+      dropUnsaved();
       navigate("/research");
       // The market and its sectors leave every list and picker (P27).
       await Promise.all([utils.research.invalidate(), utils.personas.invalidate()]);

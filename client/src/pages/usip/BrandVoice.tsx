@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { Shell, PageHeader } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -102,6 +103,7 @@ export default function BrandVoicePage() {
   const { data: profile, isLoading } = trpc.brandVoice.get.useQuery();
   const [form, setForm] = useState<BrandVoiceForm>(DEFAULT_FORM);
   const [isDirty, setIsDirty] = useState(false);
+  useUnsavedChangesGuard(isDirty);
 
   const utils = trpc.useUtils();
 

@@ -4,6 +4,7 @@ import { ConfirmButton, Field, fmtDate, FormDialog, Section, SelectField, Status
 import { AUTOPILOTS_STRIP } from "@/lib/pageStrips";
 import { EmptyState, PageHeader, QueryError, Shell, TableSkeleton, SubNav } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
+import { askBeforeLeaving, useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import {
   actionSupportsEntity, CONDITION_OPS, conditionFieldsFor, dryRunRecordTypesFor, isDeadTrigger, LEAD_STATUSES, LIVE_TRIGGERS,
   payloadField, RECORD_ENTITIES, SIGNAL_NAMES, TASK_PRIORITIES, UPDATE_FIELD_ALLOWED, type DryRunRecordType,
@@ -188,7 +189,7 @@ export default function Workflows() {
             {error ? <QueryError message={error.message} onRetry={() => refetch()} /> : isLoading ? <TableSkeleton rows={6} /> : (data ?? []).length === 0 ? <EmptyState icon={Workflow} title="None yet" /> : (
               <ul className="divide-y">
                 {data!.map((r) => (
-                  <li key={r.id} className={`p-3 cursor-pointer hover:bg-secondary/40 ${selected === r.id ? "bg-secondary/60" : ""}`} {...pressable(() => setSelected(r.id))}>
+                  <li key={r.id} className={`p-3 cursor-pointer hover:bg-secondary/40 ${selected === r.id ? "bg-secondary/60" : ""}`} {...pressable(() => { if (r.id !== selected) askBeforeLeaving(() => setSelected(r.id)); })}>
                     <div className="flex items-center gap-2">
                       <Switch aria-label={`${r.name} enabled`} checked={r.enabled} onCheckedChange={(v) => toggle.mutate({ id: r.id, enabled: v })} onClick={(e) => e.stopPropagation()} />
                       <div className="text-sm font-medium flex-1 truncate">{r.name}</div>
@@ -450,6 +451,7 @@ function RuleEditor({ rule, options, onSave, onTest, isSaving }: { rule: any; op
     JSON.stringify(conds) !== JSON.stringify(rule.conditions ?? []) ||
     JSON.stringify(acts) !== JSON.stringify(rule.actions ?? []) ||
     JSON.stringify(triggerConfig) !== JSON.stringify(rule.triggerConfig ?? {});
+  useUnsavedChangesGuard(dirty, `Your changes to "${rule.name}" aren't saved yet. Leave without saving them?`);
 
   return (
     <Section

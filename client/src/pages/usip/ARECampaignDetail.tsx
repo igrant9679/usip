@@ -93,7 +93,8 @@ import { sanitizeEmailHtml } from "@/lib/sanitizeHtml";
 import { isHtmlBody } from "@shared/emailBody";
 import { CampaignSourcesCard } from "@/components/usip/are/CampaignSourcesCard";
 import { CampaignBasicsCard } from "@/components/usip/are/CampaignBasicsCard";
-import { useRegisterDraft, useSettingsDrafts, useUnsavedChangesGuard } from "@/components/usip/are/settingsDrafts";
+import { UNSAVED_LEAVE_MESSAGE, useRegisterDraft, useSettingsDrafts } from "@/components/usip/are/settingsDrafts";
+import { dropUnsaved, useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { basicsChanges, basicsProblem, type BasicsDraft } from "@shared/areCampaignBasics";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
@@ -2705,7 +2706,7 @@ function ARECampaignDetailPage() {
     ...Object.values(settingsDrafts.entries).map((e) => ({ label: e.label, count: e.count })),
   ];
   const unsavedCount = unsaved.reduce((n, u) => n + u.count, 0);
-  useUnsavedChangesGuard(unsavedCount > 0);
+  useUnsavedChangesGuard(unsavedCount > 0, UNSAVED_LEAVE_MESSAGE);
   const [savingAll, setSavingAll] = useState(false);
   const discardAllSettings = () => {
     setThresholdDraft(undefined); setMinConfDraft(null); setS2oEnabled(null); setSourcesDraft(null); setAutonomyDraft(null); setFullAck(false); setGapDraft(null);
@@ -2771,6 +2772,7 @@ function ARECampaignDetailPage() {
     onSuccess: (r) => {
       toast.success(`Campaign deleted. ${r.stepsStopped} unsent step${r.stepsStopped === 1 ? "" : "s"} stopped; ${r.peopleReleased} ${r.peopleReleased === 1 ? "person is" : "people are"} free to join another campaign.`);
       invalidateCampaignReads(utils);
+      dropUnsaved();
       setLocation("/are/campaigns");
     },
     onError: (e) => toast.error(e.message),

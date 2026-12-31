@@ -18,6 +18,7 @@ import { LINKEDIN_STRIP } from "@/lib/pageStrips";
 import { Shell, useAccentColor, EmptyState, SubNav } from "@/components/usip/Shell";
 import { ListPageHeader } from "@/components/usip/ListKit";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { confirmAction } from "@/components/usip/Common";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -113,6 +114,7 @@ function PolicyEditor({
   const set = <K extends keyof LinkedInLimitPolicy>(k: K, v: LinkedInLimitPolicy[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
   const dirty = JSON.stringify(draft) !== JSON.stringify(policy);
+  useUnsavedChangesGuard(dirty);
 
   // The one cross-field check worth making loudly: a daily cap that, run every
   // permitted day, would breach the weekly ceiling.

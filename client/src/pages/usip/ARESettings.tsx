@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import {
   AlertTriangle,
   Bell,
@@ -190,6 +191,7 @@ export default function ARESettings() {
   // was showing a cadence nothing was on (2026-09-20).
   const [icpRegenSchedule, setIcpRegenSchedule] = useState<IcpRegenSchedule>("daily");
   const [dirty, setDirty] = useState(false);
+  useUnsavedChangesGuard(dirty);
 
   // The form from the loaded settings (areSettingsModel, A60). Discard calls
   // this directly: refetching relied on an effect that never ran when the
