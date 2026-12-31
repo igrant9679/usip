@@ -21,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { confirmAction } from "@/components/usip/Common";
+import { hourlyLimitText } from "@shared/mailboxLimits";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -60,6 +61,7 @@ const HEADER_TIPS: Record<string, string> = {
   Deliverability:
     'Reputation derived from this mailbox\'s own send history: the share of recipients it reached in the last 30 days that went on to bounce. It reads "Not enough data" until the mailbox has reached enough recipients to say anything honest. "Check deliverability" in the row menu tests the connection; it does not change this.',
   "Last Synced": "Email last synced at",
+  "Hourly Limit": "The most this mailbox sends in any 60 minutes. \"Not set\" means only its daily limit holds it back.",
 };
 
 const ALIAS_HELP =
@@ -151,10 +153,10 @@ export function MailboxesSection() {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[1080px] border-separate border-spacing-0 text-[13px]">
+                <table className="w-full min-w-[960px] border-separate border-spacing-0 text-[13px]">
                   <thead>
                     <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                      {["Mailbox", "Type", "Setup", "Warmup", "Daily Limit", "Deliverability", "Last Synced", "Hourly Limit", "Forwarding Email", ""].map((h) => (
+                      {["Mailbox", "Type", "Setup", "Warmup", "Daily Limit", "Deliverability", "Last Synced", "Hourly Limit", ""].map((h) => (
                         <th
                           key={h || "actions"}
                           className={cn(
@@ -186,7 +188,7 @@ export function MailboxesSection() {
                   <tbody>
                     {filtered.length === 0 ? (
                       <tr>
-                        <td colSpan={10} className="px-4 py-10 text-center text-muted-foreground">
+                        <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">
                           No mailboxes match "{query}"
                         </td>
                       </tr>
@@ -366,9 +368,13 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
         {a.lastTestedAt ? new Date(a.lastTestedAt).toLocaleString(undefined, { ...clearYear(a.lastTestedAt), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—"}
       </td>
       {/* Hourly limit */}
-      <td className={cn(cell, "tabular-nums")}>{a.hourlySendLimit ?? 6}</td>
-      {/* Forwarding email */}
-      <td className={cn(cell, "text-muted-foreground")}>{a.forwardingEmail ?? "—"}</td>
+      <td className={cn(cell, "tabular-nums")}>
+        {a.sendingLimitsCompleted ? hourlyLimitText(a) : (
+          <button type="button" onClick={onConfigure} aria-label={`Set an hourly limit for ${a.fromEmail}`} className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
+            {hourlyLimitText(a)}
+          </button>
+        )}
+      </td>
       {/* actions — pinned to the right edge */}
       <td className={cn(cell, "w-10 sticky right-0 z-10 bg-inherit border-l border-border/60")}>
         <DropdownMenu>

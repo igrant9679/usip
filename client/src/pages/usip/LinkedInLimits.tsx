@@ -147,7 +147,7 @@ function PolicyEditor({
 
       <div>
         <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Volume</div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 @md/page:grid-cols-2 @3xl/page:grid-cols-3 gap-3">
           <NumField
             label="Invites per week"
             hint="The binding limit. LinkedIn restricts on the trailing week, not the day — widely reported around 100."
@@ -420,7 +420,7 @@ export default function LinkedInLimits() {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+                      <div className="grid grid-cols-1 @md/page:grid-cols-2 @3xl/page:grid-cols-3 @5xl/page:grid-cols-5 gap-3">
                         <Budget
                           label="Invites this week"
                           used={a.usage.invitesWeek}

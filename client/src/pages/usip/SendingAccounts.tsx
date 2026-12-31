@@ -96,7 +96,8 @@ const defaultForm: AccountForm = {
   imapSecure: true,
   imapUsername: "",
   imapPassword: "",
-  dailySendLimit: "500",
+  // What the guided setup and the import start with too; it was 500 here.
+  dailySendLimit: "50",
   warmupStatus: "not_started",
 };
 
@@ -325,7 +326,7 @@ function AccountFormDialog({
       imapSecure: form.imapSecure,
       imapUsername: form.imapUsername || undefined,
       imapPassword: form.imapPassword || undefined,
-      dailySendLimit: parseInt(form.dailySendLimit) || 500,
+      dailySendLimit: parseInt(form.dailySendLimit) || 50,
       warmupStatus: form.warmupStatus,
     };
     if (editId) {
@@ -645,7 +646,7 @@ function AccountFormDialog({
                 <Label className="inline-flex items-center gap-1.5">Daily send limit<HelpTip id="sending.dailyLimit" /></Label>
                 <Input aria-label="Daily send limit"
                   type="number"
-                  placeholder="500"
+                  placeholder="50"
                   value={form.dailySendLimit}
                   onChange={(e) => set("dailySendLimit", e.target.value)}
                 />

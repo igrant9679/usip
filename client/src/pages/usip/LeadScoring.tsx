@@ -209,7 +209,7 @@ export default function LeadScoring() {
         // Not the defaults: saving them would overwrite the real weights.
         <QueryError what="the scoring weights" message={cfgError?.message} onRetry={() => refetchCfg()} />
       ) : (
-        <div className="p-4 md:p-5 grid gap-6 lg:grid-cols-3">
+        <div className="p-4 md:p-5 grid gap-6 @2xl/page:grid-cols-3">
           {/* Firmographic */}
           <Card title="Firmographic" subtitle={`Max ${firmoMax} pts`}>
             <NumField label="Org type weight (B2B vs free email)" value={cfg.firmoOrgTypeWeight} onChange={(v) => setCfg({ ...cfg, firmoOrgTypeWeight: v })} />
@@ -247,7 +247,7 @@ export default function LeadScoring() {
           </Card>
 
           {/* Tier band visualization */}
-          <div className="lg:col-span-3 rounded-xl border bg-card p-4">
+          <div className="@2xl/page:col-span-3 rounded-xl border bg-card p-4">
             <div className="text-sm font-medium mb-2 flex items-center gap-2"><Target className="size-4" /> Tier bands (0-100)</div>
             <div className="flex h-8 rounded overflow-hidden border">
               {tierBands.map((b) => (
@@ -322,7 +322,7 @@ function BreakdownPreview({ cfg, unsaved }: { cfg: Cfg; unsaved: boolean }) {
   });
 
   return (
-    <div className="lg:col-span-3 rounded-xl border bg-card p-4">
+    <div className="@2xl/page:col-span-3 rounded-xl border bg-card p-4">
       <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
         <div>
           <div className="text-sm font-semibold flex items-center gap-2">Live breakdown preview {isFetching && bd && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}</div>
@@ -347,7 +347,7 @@ function BreakdownPreview({ cfg, unsaved }: { cfg: Cfg; unsaved: boolean }) {
       ) : !bd ? (
         <div className="text-xs text-muted-foreground py-6 text-center"><Loader2 className="size-4 animate-spin inline" /> Loading…</div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 @2xl/page:grid-cols-3">
           {/* The three add up to the total (P34), behaviour below zero included (P33). */}
           <Bar label="Firmographic" value={local?.firmo.value ?? bd.firmographic.value} max={max.firmographic} reasons={local?.firmo.reasons ?? bd.firmographic.reasons} />
           <Bar label="Behavioral" value={local?.behav.value ?? bd.behavioral.value} max={max.behavioral} reasons={local?.behav.reasons ?? bd.behavioral.reasons} />
@@ -355,13 +355,13 @@ function BreakdownPreview({ cfg, unsaved }: { cfg: Cfg; unsaved: boolean }) {
             {/* The stored assessment in full (audit U32). */}
             <AiFitDetails details={bd.aiFit.details} />
           </Bar>
-          <div className="md:col-span-3 text-xs space-y-0.5">
+          <div className="@2xl/page:col-span-3 text-xs space-y-0.5">
             <div className="font-medium">
               Total {local?.score.total ?? bd.total}/100 · {leadTierLabel((local?.score.tier ?? bd.tier) as LeadTier)} (Grade {local ? gradeForTier(local.score.tier) : bd.grade}) — the three added up, capped at 0-100
             </div>
             <div className="text-muted-foreground">{savedScoreLine(bd.saved as SavedScore, local?.score.total ?? bd.total, { unsavedWeights: unsaved })}</div>
           </div>
-          <div className="md:col-span-3">
+          <div className="@2xl/page:col-span-3">
             <div className="text-xs font-medium mb-1">90-day history</div>
             <Sparkline values={(bd.history ?? []).map((h) => h.total)} />
           </div>
@@ -384,7 +384,7 @@ function WhatIfHistogram({ cfg, saved }: { cfg: Cfg; saved: Cfg }) {
   const moves = useMemo(() => tierMoves(sample, weightsOf(saved), weightsOf(cfg)), [sample, saved, cfg]);
   const peak = Math.max(1, ...TIER_ORDER.map((t) => Math.max(draft[t], now[t])));
   return (
-    <div className="lg:col-span-3 rounded-xl border bg-card p-4">
+    <div className="@2xl/page:col-span-3 rounded-xl border bg-card p-4">
       <div className="text-sm font-medium mb-1 flex items-center gap-2"><BarChart3 className="size-4" /> What if: leads by tier</div>
       <div className="text-xs text-muted-foreground mb-3">
         {data ? `The newest ${sample.length.toLocaleString()} of ${data.totalLeads.toLocaleString()} ${data.totalLeads === 1 ? "lead" : "leads"}, scored here with the weights above against the saved ones. Each lead's AI fit is its last assessment.` : "The newest leads, scored with the weights above against the saved ones."}

@@ -1162,7 +1162,7 @@ export function EmptyState({ icon: Icon = Sparkles, title, description, action }
         <Icon className="size-5 text-muted-foreground" />
       </div>
       <h3 className="text-sm font-semibold">{title}</h3>
-      {description && <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto">{description}</p>}
+      {description && <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto break-words">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

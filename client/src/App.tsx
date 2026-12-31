@@ -47,6 +47,7 @@ const Mailbox = lazyChunk(() => import("@/pages/usip/Mailbox"));
 // The one reply workspace (F25): the four pages above and below are its tabs.
 const InboxWorkspace = lazyChunk(() => import("@/pages/usip/InboxWorkspace"));
 const People = lazyChunk(() => import("@/pages/usip/People"));
+const UnknownPage = lazyChunk(() => import("@/pages/usip/UnknownPage"));
 const CompaniesHub = lazyChunk(() => import("@/pages/usip/CompaniesHub"));
 const CompanyProfile = lazyChunk(() => import("@/pages/usip/CompanyProfile"));
 const AIAssistant = lazyChunk(() => import("@/pages/usip/AIAssistant"));
@@ -545,6 +546,13 @@ function PageBoundary({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** An address with no page: inside the app for somebody signed in, on its own for a visitor. */
+function UnknownAddress() {
+  const { user, loading } = useAuth();
+  if (loading) return <PageLoading />;
+  return user ? <AuthGate><UnknownPage /></AuthGate> : <NotFound />;
+}
+
 function PageLoading() {
   return <div className="min-h-screen flex items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>;
 }
@@ -745,8 +753,8 @@ function Router() {
       {/* A tab of Companies since 2026-12-07; a map's canvas keeps /mindmaps/:id. */}
       <Route path="/mindmaps"><MovedToTab from="/mindmaps" /></Route>
       <Route path="/mindmaps/:id"><AuthGate><MindmapCanvas /></AuthGate></Route>
-      <Route path="/404"><NotFound /></Route>
-      <Route><NotFound /></Route>
+      <Route path="/404"><UnknownAddress /></Route>
+      <Route><UnknownAddress /></Route>
     </Switch>
     </Suspense>
     </ErrorBoundary>

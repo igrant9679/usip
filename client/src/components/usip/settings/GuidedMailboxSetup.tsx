@@ -18,6 +18,7 @@
  * IMAP client library is installed server-side.
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,9 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { SendgridSenderPicker } from "./SendgridSenderPicker";
 import { ProviderLogo } from "./ProviderLogo";
+import { parseMailboxCsv, type MailboxCsvRow } from "@/lib/mailboxCsv";
+import { OPT_OUT_EXAMPLE, optOutTurnedOn } from "@/lib/optOutExample";
+import { hourlyLimitText } from "@shared/mailboxLimits";
 import {
   Dialog,
   DialogContent,
@@ -288,6 +292,7 @@ export function GuidedMailboxSetup({
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const panel = useRef<HTMLDivElement>(null);
   const update = trpc.sendingAccounts.update.useMutation({
     onError: (e: any) => toast.error(e?.message ?? "Could not save"),
   });
@@ -306,14 +311,20 @@ export function GuidedMailboxSetup({
     utils.sendingAccounts.list.invalidate();
   };
 
+  // The keyboard starts in the setup, not on the page under it.
+  useEffect(() => { if (open) panel.current?.focus(); }, [open]);
+
   if (!open) return null;
 
   const modulesDone = acct ? [acct.signatureCompleted, acct.sendingLimitsCompleted, acct.optOutCompleted].filter(Boolean).length : 0;
   const configuring = ["signature", "limits", "optout", "overview"].includes(step);
 
-  return (
+  // On the window itself: a page sits in a wrapper that moves it in, and a
+  // browser fits "fixed" to that wrapper, so the setup was squeezed between the
+  // menu and Elsie's pane (2026-12-31).
+  return createPortal(
     <TooltipProvider delayDuration={200}>
-      <div className="fixed inset-0 z-[90] flex bg-background text-foreground" role="dialog" aria-modal="true" aria-label="Guided mailbox setup">
+      <div ref={panel} tabIndex={-1} className="fixed inset-0 z-[90] flex bg-background text-foreground outline-none" role="dialog" aria-modal="true" aria-label="Guided mailbox setup">
         {/* ── dark setup sidebar ── */}
         <aside className="hidden md:flex w-72 shrink-0 flex-col bg-slate-900 text-slate-100">
           <div className="px-6 pt-8 pb-6">
@@ -507,7 +518,8 @@ export function GuidedMailboxSetup({
         <SmtpImapFormDialog open={modal === "smtp"} preset={smtpPreset} onCancel={() => setModal(smtpPreset ? null : "choice")} onLinked={onLinked} />
         <CsvImportDialog open={modal === "csv"} onCancel={() => setModal("choice")} onLinked={onLinked} />
       </div>
-    </TooltipProvider>
+    </TooltipProvider>,
+    document.body,
   );
 }
 
@@ -1179,63 +1191,6 @@ function SmtpImapFormDialog({
 
 /* ───────────────────────── bulk CSV import ────────────────────────────── */
 
-type CsvRow = {
-  fromEmail: string;
-  fromName?: string;
-  smtpHost?: string;
-  smtpPort?: number;
-  smtpUsername?: string;
-  smtpPassword?: string;
-  imapHost?: string;
-  imapPort?: number;
-  dailySendLimit?: number;
-  hourlySendLimit?: number;
-};
-
-function parseMailboxCsv(text: string): { rows: CsvRow[]; skipped: number; error?: string } {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length < 2) return { rows: [], skipped: 0, error: "The CSV needs a header row and at least one account row." };
-  const split = (l: string) => l.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
-  const header = split(lines[0]).map((h) => h.toLowerCase());
-  const idx = (...names: string[]) => header.findIndex((h) => names.some((n) => h.includes(n)));
-  const iEmail = idx("email account", "email address", "email");
-  if (iEmail < 0) return { rows: [], skipped: 0, error: "No email column found — the header must include an Email Address column." };
-  const iFirst = idx("first name");
-  const iLast = idx("last name");
-  const iSHost = idx("smtp host");
-  const iSPort = idx("smtp port");
-  const iSUser = idx("smtp user");
-  const iSPass = idx("smtp pass");
-  const iIHost = idx("imap host");
-  const iIPort = idx("imap port");
-  const iDaily = idx("daily");
-  const iHourly = idx("hourly");
-  const num = (v?: string) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : undefined; };
-
-  const rows: CsvRow[] = [];
-  let skipped = 0;
-  for (const line of lines.slice(1)) {
-    const c = split(line);
-    const email = (c[iEmail] ?? "").toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { skipped++; continue; }
-    rows.push({
-      fromEmail: email,
-      fromName: [iFirst >= 0 ? c[iFirst] : "", iLast >= 0 ? c[iLast] : ""].filter(Boolean).join(" ") || undefined,
-      smtpHost: iSHost >= 0 ? c[iSHost] || undefined : undefined,
-      smtpPort: iSPort >= 0 ? num(c[iSPort]) : undefined,
-      smtpUsername: iSUser >= 0 ? c[iSUser] || undefined : undefined,
-      smtpPassword: iSPass >= 0 ? c[iSPass] || undefined : undefined,
-      imapHost: iIHost >= 0 ? c[iIHost] || undefined : undefined,
-      imapPort: iIPort >= 0 ? num(c[iIPort]) : undefined,
-      dailySendLimit: iDaily >= 0 ? num(c[iDaily]) : undefined,
-      hourlySendLimit: iHourly >= 0 ? num(c[iHourly]) : undefined,
-    });
-  }
-  if (rows.length === 0) return { rows, skipped, error: "No valid email accounts found in the CSV." };
-  if (rows.length > 100) return { rows: [], skipped, error: `The CSV has ${rows.length} accounts — the maximum per import is 100.` };
-  return { rows, skipped };
-}
-
 function CsvImportDialog({
   open, onCancel, onLinked,
 }: {
@@ -1246,7 +1201,7 @@ function CsvImportDialog({
   const utils = trpc.useUtils();
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
-  const [parsed, setParsed] = useState<{ rows: CsvRow[]; skipped: number } | null>(null);
+  const [parsed, setParsed] = useState<{ rows: MailboxCsvRow[]; skipped: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
@@ -1441,7 +1396,7 @@ function InfoTip({ text }: { text: string }) {
           <Info className="size-3.5" />
         </button>
       </TooltipTrigger>
-      <TooltipContent side="top" className="max-w-xs text-center leading-relaxed">{text}</TooltipContent>
+      <TooltipContent side="top" className="z-[110] max-w-xs text-center leading-relaxed">{text}</TooltipContent>
     </Tooltip>
   );
 }
@@ -1450,9 +1405,8 @@ function InfoTip({ text }: { text: string }) {
 function LimitsSummary({
   daily, hourly, className,
 }: {
-  daily: string | number; hourly: string | number; className?: string;
+  daily: string | number; hourly: string; className?: string;
 }) {
-  const n = (v: string | number) => (Number(v) > 0 ? Number(v) : 0);
   return (
     <div className={cn("overflow-hidden rounded-lg border border-border bg-card", className)}>
       <div className="grid grid-cols-2 border-b border-border/70 text-center text-xs text-muted-foreground">
@@ -1461,8 +1415,8 @@ function LimitsSummary({
         ))}
       </div>
       <div className="grid grid-cols-2 text-center text-[13px] font-medium tabular-nums">
-        <div className="px-3 py-4">{n(daily)}</div>
-        <div className="px-3 py-4">{n(hourly)}</div>
+        <div className="px-3 py-4">{Number(daily) || 0}</div>
+        <div className="px-3 py-4">{hourly}</div>
       </div>
     </div>
   );
@@ -1470,12 +1424,13 @@ function LimitsSummary({
 
 function LimitsStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<string, unknown>) => Promise<void> }) {
   const [daily, setDaily] = useState(String(acct.dailySendLimit ?? 50));
-  const [hourly, setHourly] = useState(String(acct.hourlySendLimit ?? 6));
+  // Empty is "no hourly limit": the box says it is optional.
+  const [hourly, setHourly] = useState(String(acct.hourlySendLimit || (acct.sendingLimitsCompleted ? "" : 6)));
   const [editorOpen, setEditorOpen] = useState(false);
 
   const normalized = () => ({
-    dailySendLimit: Math.max(1, Number(daily) || 50),
-    hourlySendLimit: Math.max(1, Number(hourly) || 6),
+    dailySendLimit: Math.min(10000, Number(daily) || 50),
+    hourlySendLimit: Math.min(1000, Number(hourly) || 0),
   });
 
   // The Complete button (in the wizard's bottom bar) fires this event so the
@@ -1496,12 +1451,12 @@ function LimitsStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<str
   useEffect(() => {
     return () => {
       const v = latest.current;
-      if (
-        v.dailySendLimit !== (acct.dailySendLimit ?? 50) ||
-        v.hourlySendLimit !== (acct.hourlySendLimit ?? 6)
-      ) {
-        void save(v);
-      }
+      const patch: Record<string, unknown> = {};
+      if (v.dailySendLimit !== (acct.dailySendLimit ?? 50)) patch.dailySendLimit = v.dailySendLimit;
+      // An hourly number somebody typed is one they chose, so it applies: it was
+      // kept and shown, and sending went on ignoring it (2026-12-31).
+      if (v.hourlySendLimit !== (acct.hourlySendLimit ?? 6)) Object.assign(patch, { hourlySendLimit: v.hourlySendLimit, sendingLimitsCompleted: true });
+      if (Object.keys(patch).length) void save(patch);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1513,7 +1468,12 @@ function LimitsStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<str
         recommend utilizing the Velocity default limits to minimize risk.
       </p>
 
-      <LimitsSummary daily={daily} hourly={hourly} className="mt-6" />
+      <LimitsSummary daily={daily} hourly={Number(hourly) > 0 ? hourly : "No limit"} className="mt-6" />
+      {!acct.sendingLimitsCompleted && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          The hourly limit isn't on for this mailbox yet. Complete or Skip this step turns on the number shown here.
+        </p>
+      )}
 
       <div className="mt-5 rounded-lg border border-border bg-card">
         <button
@@ -1543,7 +1503,7 @@ function LimitsStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<str
               <InfoTip text="The emails sent per hour (hourly limit) is the maximum number of emails you can send per mailbox within a single hour. This limit helps prevent spam and keeps accounts safe." />
             </Label>
             <Input aria-label="Email sent per hour (optional)" inputMode="numeric" value={hourly} onChange={(e) => setHourly(e.target.value.replace(/\D/g, ""))} />
-            <p className="text-xs text-muted-foreground">Recommended hourly limit: 6 emails.</p>
+            <p className="text-xs text-muted-foreground">Recommended hourly limit: 6 emails. Leave it empty for no hourly limit.</p>
           </div>
           <button
             type="button"
@@ -1571,7 +1531,7 @@ function OptOutStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<str
         and better than being marked as spam.
       </p>
       <label className="mt-6 flex cursor-pointer items-center gap-2.5 text-[13px]">
-        <Switch checked={enabled} onCheckedChange={(v) => { setEnabled(v); commit(v, msg); }} />
+        <Switch checked={enabled} onCheckedChange={(v) => { const m = v ? optOutTurnedOn(msg) : msg; setEnabled(v); setMsg(m); commit(v, m); }} />
         Append the following opt-out message after my signature in sequences
       </label>
       <div className="mt-4 space-y-1.5">
@@ -1582,7 +1542,7 @@ function OptOutStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<str
           onBlur={() => enabled && commit(enabled, msg)}
           disabled={!enabled}
           rows={4}
-          placeholder="If you don't want to hear from me again, please <%let me know%>."
+          placeholder={OPT_OUT_EXAMPLE}
           className={cn(
             "w-full rounded-md border px-3 py-2 text-[13px] outline-none transition-colors",
             enabled
@@ -1591,7 +1551,7 @@ function OptOutStep({ acct, save }: { acct: MailboxAccount; save: (p: Record<str
           )}
         />
         <p className="text-xs text-muted-foreground">
-          {"Surround your opt-out link with brackets <% and %>. E.g. If you don't want to hear from me, you can <%unsubscribe here%>."}
+          {enabled && !msg.trim() ? "Nothing is added while this is empty. " : ""}{"Surround your opt-out link with brackets <% and %>. E.g. If you don't want to hear from me, you can <%unsubscribe here%>."}
         </p>
       </div>
     </div>
@@ -1662,7 +1622,7 @@ function OverviewStep({ acct, goTo }: { acct: MailboxAccount; goTo: (s: WizardSt
         >
           <LimitsSummary
             daily={acct.dailySendLimit ?? 50}
-            hourly={acct.hourlySendLimit ?? 6}
+            hourly={hourlyLimitText(acct)}
             className="mt-3"
           />
         </OverviewModule>

@@ -153,7 +153,7 @@ export default function Deliverability() {
           {/* A failed load says so (audit X1.6): the cards showed 0 and the table "none connected". */}
           <FailedLoadsBanner />
           {/* stat cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 @2xl/page:grid-cols-4 gap-3">
             <StatCard label="Sending accounts" value={stats.n} hint={`${stats.warming} warming up`} />
             <StatCard label="Avg bounce rate" value={isLoading || stats.avgBounce == null ? "—" : pct(stats.avgBounce)} tone={bounceTone as any} hint={ratedHint} />
             <StatCard label="Avg spam rate" value={isLoading || stats.avgSpam == null ? "—" : pct(stats.avgSpam)} tone={spamTone as any} hint={ratedHint} />
@@ -234,7 +234,7 @@ export default function Deliverability() {
             </p>
           </section>
 
-          <div className="grid lg:grid-cols-2 gap-6">
+          <div className="grid @3xl/page:grid-cols-2 gap-6">
             {/* suppressions */}
             <section>
               <div className="flex items-center justify-between mb-2">

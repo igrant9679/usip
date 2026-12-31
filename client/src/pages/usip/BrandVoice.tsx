@@ -172,9 +172,9 @@ export default function BrandVoicePage() {
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
       {!isAdmin && <p className="px-4 md:px-6 pt-3 text-[13px] text-muted-foreground">Only workspace admins can change the brand voice. This is what the AI is told.</p>}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6 p-4 md:p-6">
+      <div className="grid grid-cols-1 @3xl/page:grid-cols-3 gap-4 md:gap-6 p-4 md:p-6">
         {/* Left: config */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="@3xl/page:col-span-2 space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Writing Tone</CardTitle>
@@ -257,9 +257,9 @@ export default function BrandVoicePage() {
                     { label: "Preferred", value: countWords(form.vocabulary) },
                     { label: "Avoid", value: countWords(form.avoidWords) },
                   ].map(({ label, value }) => (
-                    <div key={label} className="flex justify-between text-xs">
+                    <div key={label} className="flex justify-between gap-3 text-xs">
                       <span className="text-muted-foreground">{label}</span>
-                      <span className="font-medium first-letter:uppercase">{value}</span>
+                      <span className="text-right font-medium first-letter:uppercase">{value}</span>
                     </div>
                   ))}
                 </div>
