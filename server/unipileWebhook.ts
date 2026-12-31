@@ -37,6 +37,7 @@ import { invalidateMailboxCache } from "./services/mailboxCache";
 import { escapeHtml } from "@shared/escapeHtml";
 import { ensureMicrosoftBridge } from "./services/microsoftBridge";
 import { handleBounceNotice } from "./services/bounceNotice";
+import { handledOrRetried } from "./services/handledOrRetried";
 import { bumpCampaignCounter } from "./campaignCounters";
 import { recordDraftClick, recordDraftOpen } from "./emailTracking";
 
@@ -612,7 +613,7 @@ export function registerUnipileWebhookRoutes(app: Express) {
         return;
       }
 
-      try {
+      const handle = async () => {
         const payload = req.body as MailWebhookPayload;
         if (!payload?.email_id || !payload?.account_id || !payload?.event) {
           console.warn(
@@ -766,89 +767,81 @@ export function registerUnipileWebhookRoutes(app: Express) {
         //     showing up because the user sent from another device)
         //   - we already processed this email_id (re-fire / duplicate webhook)
         if (event === "mail_received" && fromEmail) {
-          try {
-            // Resolve the bridged sendingAccounts row — email_replies
-            // requires sendingAccountId NOT NULL.
-            const [sendAcct] = await db
-              .select({ id: sendingAccounts.id, fromEmail: sendingAccounts.fromEmail })
-              .from(sendingAccounts)
-              .where(
-                and(
-                  eq(sendingAccounts.workspaceId, acct.workspaceId),
-                  eq(sendingAccounts.unipileAccountId, account_id),
-                ),
-              )
+          // Resolve the bridged sendingAccounts row — email_replies
+          // requires sendingAccountId NOT NULL.
+          const [sendAcct] = await db
+            .select({ id: sendingAccounts.id, fromEmail: sendingAccounts.fromEmail })
+            .from(sendingAccounts)
+            .where(
+              and(
+                eq(sendingAccounts.workspaceId, acct.workspaceId),
+                eq(sendingAccounts.unipileAccountId, account_id),
+              ),
+            )
+            .limit(1);
+
+          if (!sendAcct) {
+            // No bridge row — likely a Unipile account that hasn't been
+            // bridged into sending_accounts. Reply tracking would need
+            // an account id; skip silently.
+          } else if (
+            fromEmail.toLowerCase() === (sendAcct.fromEmail ?? "").toLowerCase()
+          ) {
+            // Our own outbound flowing back in (e.g. user sent from
+            // Outlook desktop). Don't process as a reply.
+          } else {
+            // Dedup on provider message_id within this workspace.
+            const providerMsgId = payload.message_id ?? "";
+            if (providerMsgId) {
+              const [dup] = await db
+                .select({ id: emailReplies.id })
+                .from(emailReplies)
+                .where(
+                  and(
+                    eq(emailReplies.workspaceId, acct.workspaceId),
+                    eq(emailReplies.messageId, providerMsgId),
+                  ),
+                )
+                .limit(1);
+              if (dup) {
+                // Already recorded this reply; skip.
+                return;
+              }
+            }
+
+            // Find a workspace user to attribute the activity to —
+            // prefer the user who owns the bridged Unipile account.
+            const [acctRow] = await db
+              .select({ userId: unipileAccounts.userId })
+              .from(unipileAccounts)
+              .where(eq(unipileAccounts.unipileAccountId, account_id))
               .limit(1);
 
-            if (!sendAcct) {
-              // No bridge row — likely a Unipile account that hasn't been
-              // bridged into sending_accounts. Reply tracking would need
-              // an account id; skip silently.
-            } else if (
-              fromEmail.toLowerCase() === (sendAcct.fromEmail ?? "").toLowerCase()
-            ) {
-              // Our own outbound flowing back in (e.g. user sent from
-              // Outlook desktop). Don't process as a reply.
-            } else {
-              // Dedup on provider message_id within this workspace.
-              const providerMsgId = payload.message_id ?? "";
-              if (providerMsgId) {
-                const [dup] = await db
-                  .select({ id: emailReplies.id })
-                  .from(emailReplies)
-                  .where(
-                    and(
-                      eq(emailReplies.workspaceId, acct.workspaceId),
-                      eq(emailReplies.messageId, providerMsgId),
-                    ),
-                  )
-                  .limit(1);
-                if (dup) {
-                  // Already recorded this reply; skip.
-                  return;
-                }
-              }
-
-              // Find a workspace user to attribute the activity to —
-              // prefer the user who owns the bridged Unipile account.
-              const [acctRow] = await db
-                .select({ userId: unipileAccounts.userId })
-                .from(unipileAccounts)
-                .where(eq(unipileAccounts.unipileAccountId, account_id))
-                .limit(1);
-
-              await processInboundReply({
-                workspaceId: acct.workspaceId,
-                sendingAccountId: sendAcct.id,
-                userId: acctRow?.userId,
-                fromEmail,
-                fromName: fromName ?? "",
-                subject: payload.subject ?? "",
-                bodyText: payload.body_plain ?? "",
-                bodyHtml: payload.body ?? "",
-                messageId: providerMsgId,
-                inReplyTo: payload.in_reply_to?.message_id ?? "",
-                references: "",
-                unipileEmailId: email_id,
-                receivedAt: emailDate ?? new Date(),
-                // Who else is on it, as the IMAP poll passes: how an introduction is spotted.
-                to: attendees(payload.to_attendees),
-                cc: attendees(payload.cc_attendees),
-              });
-              console.log(
-                `[UnipileMailWebhook] mail_received → processInboundReply email_id=${email_id} from=${fromEmail}`,
-              );
-            }
-          } catch (replyErr) {
-            console.error(
-              `[UnipileMailWebhook] processInboundReply failed for email_id=${email_id}:`,
-              replyErr,
+            await processInboundReply({
+              workspaceId: acct.workspaceId,
+              sendingAccountId: sendAcct.id,
+              userId: acctRow?.userId,
+              fromEmail,
+              fromName: fromName ?? "",
+              subject: payload.subject ?? "",
+              bodyText: payload.body_plain ?? "",
+              bodyHtml: payload.body ?? "",
+              messageId: providerMsgId,
+              inReplyTo: payload.in_reply_to?.message_id ?? "",
+              references: "",
+              unipileEmailId: email_id,
+              receivedAt: emailDate ?? new Date(),
+              // Who else is on it, as the IMAP poll passes: how an introduction is spotted.
+              to: attendees(payload.to_attendees),
+              cc: attendees(payload.cc_attendees),
+            });
+            console.log(
+              `[UnipileMailWebhook] mail_received → processInboundReply email_id=${email_id} from=${fromEmail}`,
             );
           }
         }
-      } catch (err) {
-        console.error("[UnipileMailWebhook] Error processing mail-webhook:", err);
-      }
+      };
+      await handledOrRetried(`[UnipileMailWebhook] email_id=${req.body?.email_id}`, handle);
     },
   );
 
