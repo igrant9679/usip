@@ -99,6 +99,15 @@ describe("which entries show", () => {
     expect(unseenEntries(null, at + WHATS_NEW_WEEK_MS * 10)).toEqual([]);
   });
 
+  it("somebody who never looked isn't told what changed before they joined", () => {
+    const at = new Date(WHATS_NEW[0].at).getTime(), now = at + 1000;
+    expect(unseenEntries(null, now, new Date(at + 1))).toEqual([]);
+    expect(unseenEntries(null, now, new Date(at - 1)).map((e) => e.id)).toEqual(WHATS_NEW.filter((e) => e.at === WHATS_NEW[0].at).map((e) => e.id));
+    // Joined long ago: the last week, as before. Looked since: that is what counts.
+    expect(unseenEntries(null, now, "2026-04-01T00:00:00Z")).toEqual(unseenEntries(null, now));
+    expect(unseenEntries(new Date(at - 1), now, new Date(at + 1)).length).toBeGreaterThan(0);
+  });
+
   it("the banner names two and counts the rest", () => {
     const [a, b, c] = list;
     expect(bannerSummary([a])).toBe("c");
@@ -109,12 +118,13 @@ describe("which entries show", () => {
 
 describe("seen, per person", () => {
   it("starts unseen, marks only the caller, and needs a sign-in", async () => {
-    expect(await caller(1).whatsNew.status()).toEqual({ seenAt: null });
+    const joinedAt = rows("users").find((u) => u.id === 1).createdAt;
+    expect(await caller(1).whatsNew.status()).toEqual({ seenAt: null, joinedAt });
     const before = Date.now();
     const r = await caller(1).whatsNew.markSeen();
     expect(new Date(r.seenAt).getTime()).toBeGreaterThanOrEqual(before);
     expect(new Date((await caller(1).whatsNew.status()).seenAt!).getTime()).toBe(new Date(r.seenAt).getTime());
-    expect(await caller(2).whatsNew.status()).toEqual({ seenAt: null });
+    expect((await caller(2).whatsNew.status()).seenAt).toBeNull();
     expect(rows("users").find((u) => u.id === 2).whatsNewSeenAt).toBeNull();
     await expect(caller(null).whatsNew.status()).rejects.toThrow();
     await expect(caller(null).whatsNew.markSeen()).rejects.toThrow();
@@ -125,6 +135,7 @@ describe("wiring", () => {
   it("every page shows the banner, and Help opens the list any time", () => {
     expect(read("client/src/components/usip/Shell.tsx")).toContain("        <WhatsNewBanner />\n");
     expect(read("client/src/components/usip/HelpDrawer.tsx")).toContain("onClick={() => { onClose(); openWhatsNew(); }}");
+    expect(read("client/src/components/usip/WhatsNew.tsx")).toContain("unseenEntries(status.data.seenAt, Date.now(), status.data.joinedAt)");
     expect(read("server/_core/rawMigrations.ts")).toContain("ALTER TABLE `users` ADD COLUMN `whatsNewSeenAt` timestamp NULL");
   });
 });

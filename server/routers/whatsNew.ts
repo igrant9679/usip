@@ -12,9 +12,9 @@ import { protectedProcedure, router } from "../_core/trpc";
 export const whatsNewRouter = router({
   status: protectedProcedure.query(async ({ ctx }) => {
     const db = await getDb();
-    if (!db) return { seenAt: null as Date | null };
-    const [row] = await db.select({ seenAt: users.whatsNewSeenAt }).from(users).where(eq(users.id, ctx.user.id)).limit(1);
-    return { seenAt: row?.seenAt ?? null };
+    if (!db) return { seenAt: null as Date | null, joinedAt: null as Date | null };
+    const [row] = await db.select({ seenAt: users.whatsNewSeenAt, joinedAt: users.createdAt }).from(users).where(eq(users.id, ctx.user.id)).limit(1);
+    return { seenAt: row?.seenAt ?? null, joinedAt: row?.joinedAt ?? null };
   }),
 
   markSeen: protectedProcedure.mutation(async ({ ctx }) => {
