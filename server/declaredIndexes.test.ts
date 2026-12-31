@@ -82,7 +82,7 @@ describe("declared indexes", () => {
 
   it("what a scan has recorded of a mailbox is found by the mailbox and the message's number", () => {
     const poller = read("server/inboundReplyPoller.ts");
-    expect(poller).toContain("and(eq(emailReplies.sendingAccountId, account.id), inArray(emailReplies.imapUid, newest))");
+    expect(poller).toContain("and(eq(emailReplies.sendingAccountId, accountId), inArray(emailReplies.imapUid, newest))");
     expect(cols(schema.emailReplies, "ix_er_account_uid")).toEqual(["sendingAccountId", "imapUid"]);
     expect(MIGRATIONS.find((x) => x.name === "0481_reply_scan_index.sql")).toMatchObject({ statements: ["CREATE INDEX `ix_er_account_uid` ON `email_replies` (`sendingAccountId`, `imapUid`)"] });
   });

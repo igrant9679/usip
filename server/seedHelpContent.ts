@@ -302,7 +302,7 @@ See "Research: markets, sectors and personas".
     slug: "sendgrid-campaigns",
     categorySlug: "sequences-email",
     title: "Sending campaigns through SendGrid",
-    summary: "When to use it, how to set it up, and the one thing it cannot do.",
+    summary: "When to use it, how to set it up, and where the answers go.",
     readingTimeMinutes: 3,
     tags: ["sendgrid", "sending", "campaigns", "deliverability"],
     pageKey: "sending-accounts",
@@ -312,17 +312,18 @@ See "Research: markets, sectors and personas".
 
 Once saved it joins the same sending pool as your mailboxes, so sequences and campaigns can use it immediately with no further wiring.
 
-## The one thing it cannot do
+## Where the answers go
 
-**Replies will not appear in Velocity.** An API key has no inbox behind it — there is nothing for Velocity to read. Replies go to whatever you set as **Reply-To**, and you will only see them in Velocity if that address is a mailbox you have connected separately.
+An API key has no inbox behind it, so you choose where answers go:
 
-This is inherent to sending by API, not a gap in Velocity. Plan for it: set Reply-To to a real mailbox, and connect that mailbox under *Settings → Mailboxes*. Otherwise the reply-detection, thread views and "what's working" numbers will all under-report, because the replies are landing somewhere Velocity cannot see.
+- **Into Velocity.** On the **Sending accounts** page, enter a reply domain in the **Inbound replies (SendGrid)** card, follow the steps it shows, and leave the mailbox's **Reply-to** blank. Answers come to your Inbox in Velocity and nowhere else.
+- **To an address.** Put it in **Reply-to**. You see those answers in Velocity only if the address is a mailbox Velocity reads, connected under *Settings → Mailboxes*. Otherwise reply detection and the "what's working" numbers count too few, because the answers land where Velocity cannot see them.
 
 ## When to use it instead of a mailbox
 
 **Use SendGrid** for volume, when you want sending separated from anyone's personal inbox, or when your host blocks outbound SMTP.
 
-**Use a connected mailbox** when replies matter more than volume — which, for cold outreach that is meant to start conversations, is most of the time. A mailbox gives you reply detection for free.
+**Use a connected mailbox** when replies matter more than volume — which, for cold outreach that is meant to start conversations, is most of the time. A mailbox gives you reply detection without a reply domain.
 
 **Changing the key later:** leave the API key field blank and your existing key is kept. You never see the stored key again — Velocity encrypts it and does not hand it back, even to an admin.`,
   },
@@ -488,22 +489,22 @@ An admin can let another workspace use this workspace's key. It is a live link, 
 
 ## Sharing mailboxes between workspaces
 
-An admin of both workspaces can let the other one send from this one's mailboxes. Open **Settings → Sharing**, choose the workspace beside **Share with**, and tick each mailbox.
+An admin can let any other workspace they are an admin of send from this one's mailboxes. Open **Settings → Sharing**. The **Mailboxes** card has a row for each mailbox and a column for each workspace: tick the box where they meet. The first row ticks all the mailboxes for a workspace at once.
 
 - **What the other workspace gets.** The mailbox appears under its **Mailboxes**, marked "Shared by [workspace]", and its campaigns, sequences and sender pools can use it. Nobody there sees the password or key.
 - **What stays yours.** The address, the sign-in, the warmup and the daily and hourly limits. Change a limit or switch the mailbox off here and it applies there too. The limits count what both workspaces send together.
 - **What is theirs.** The From name, Reply-to, signature and opt-out line. They start as yours and can be changed there without changing yours. The other workspace can also switch the mailbox off for itself.
-- **Answers.** They go to the mailbox's Reply-to. When it has none, and answers here arrive in Velocity, each workspace gets the answers to its own email in its own Inbox.
+- **Answers.** Where answers here arrive in Velocity, each workspace gets the answers to its own email in its own Inbox. That holds for a mailbox whose inbox Velocity reads too: an answer goes to the workspace that sent what it answers, or else to the one that last wrote to that person from this mailbox. Anything else in that inbox stays here. A mailbox with another address as its Reply-to sends answers there, also from the other workspace, until that workspace changes the Reply-to on its **Sending accounts** page. Where this workspace has a reply domain for SendGrid, leaving it blank there brings the answers to its own Inbox.
 - **Unsubscribes.** To the person reading, it is one sender. Somebody who unsubscribed from one workspace, asked not to be contacted, or whose address bounced there gets no email from the other.
 - **Pausing.** Each workspace has its own **Pause all outbound**. Pausing here does not pause the other workspace. To stop both, switch the mailbox off.
-- **Which mailboxes.** Only ones that just send: SendGrid, Amazon SES and SMTP. A mailbox whose inbox Velocity reads cannot be shared, because answers to the other workspace's email would arrive here.
-- **Stopping.** Untick it here, or press **Stop using** in the other workspace. It stops at once, and campaigns there go on from their other mailboxes.
+- **Which mailboxes.** All of them, except an Outlook or Google mailbox somebody connected as their own.
+- **Stopping.** Untick it here, or press **Stop using** in the other workspace. It stops at once, and campaigns there go on from their other mailboxes. Answers to what was already sent still reach the workspace that sent it.
 
 Starting and stopping a share is written to the audit log of both workspaces. An archived workspace shares nothing.
 
 ## Following another workspace's settings
 
-On the same page, the **Settings** card lets the other workspace follow this one's settings, a group at a time. An admin of both workspaces ticks a group, sees what it would change there, and presses **Share settings**.
+On the same page, the **Settings** card lets other workspaces follow this one's settings, a group at a time. An admin of both workspaces ticks a group under the other one's name, sees what it would change there, and presses **Share settings**.
 
 - **Company profile.** What the company does, its value proposition, industry, website, keywords and topics.
 - **Brand.** The brand colours, the brand voice and the default email signature.

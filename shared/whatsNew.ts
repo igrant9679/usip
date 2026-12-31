@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "mailboxes-with-any-workspace", at: "2026-12-31T22:35:00Z",
+    title: "Share any mailbox with any of your workspaces",
+    body: "Settings, Sharing now shows every mailbox with a tick for each workspace you run, laid out like shared keys, and one tick for all of them. Mailboxes whose inbox Velocity reads can be shared too: each answer goes to the Inbox of the workspace that sent the email it answers, also after you stop sharing.",
+    href: "/v2/settings/sharing",
+  },
+  {
     id: "settings-between-workspaces", at: "2026-12-31T21:55:00Z", main: true,
     title: "Let another workspace follow your settings",
     body: "Under Settings, Sharing, an admin of both workspaces can tick what the other one follows: company profile, brand, time zone, sending rules, campaign defaults, autopilots and AI models. You see what would change before it does. Later changes are passed on by themselves. Stop at any time, and the other workspace keeps the settings or goes back to its old ones.",

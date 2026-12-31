@@ -115,9 +115,10 @@ describe("lending", () => {
     expect(rows("workspace_mailbox_shares")).toHaveLength(0);
   });
 
-  it("refuses a mailbox whose inbox is read here, one of another workspace, a borrowed one, and an address the other already has", async () => {
+  it("refuses somebody's own connected mailbox, one of another workspace, a borrowed one, and an address the other already has", async () => {
     const ask = async (id: number, from = CF, to = FMO) => (await caller(OWNER, from).workspaceSharing.shareMailboxes({ accountIds: [id], targetWorkspaceId: to })).refused[0];
-    expect(await ask(INBOX)).toMatch(/reads this mailbox's inbox/);
+    rows("sending_accounts").push({ ...box(BOX), id: 91, provider: "outlook_oauth", fromEmail: "sam@lender.example" }, { ...box(BOX), id: 92, unipileAccountId: 5, fromEmail: "kim@lender.example" });
+    for (const own of [91, 92]) expect(await ask(own)).toMatch(/can't be shared. Somebody's own mailbox/);
     expect(await ask(BOX, LSI)).toMatch(/not in this workspace/);
     const id = await lend();
     expect(await ask(id, FMO, LSI)).toMatch(/can't be passed on/);
@@ -130,9 +131,15 @@ describe("lending", () => {
     const o = await caller(OWNER, CF).workspaceSharing.mailboxes();
     expect(o.pausedHere).toBe(true);
     expect(o.workspaces).toEqual([{ id: FMO, name: "Borrower Org", paused: false }, { id: LSI, name: "Third Media", paused: false }]);
-    expect(o.own.find((m) => m.id === BOX)).toMatchObject({ answers: { to: "address", address: "pat@lender.example" }, cannot: null });
+    expect(o.own.find((m) => m.id === BOX)).toMatchObject({ answers: { to: "address", address: "pat@lender.example", orInbox: true }, cannot: null });
     expect(o.own.find((m) => m.id === WS_KEY_BOX)).toMatchObject({ answers: { to: "inbox" } });
-    expect(o.own.find((m) => m.id === INBOX)!.cannot).toMatch(/inbox/);
+    // Answers come into the mailbox itself, where Velocity reads them and files each with whoever sent what it answers.
+    box(INBOX).replyTo = "In@Lender.example";
+    rows("sending_accounts").push({ ...box(INBOX), id: 93, fromEmail: "send-only@lender.example", replyTo: null, imapHost: null }, { ...box(BOX), id: 91, provider: "outlook_oauth", fromEmail: "sam@lender.example" });
+    const own = (await caller(OWNER, CF).workspaceSharing.mailboxes()).own;
+    expect(own.find((m) => m.id === INBOX)).toMatchObject({ answers: { to: "inbox" }, cannot: null });
+    expect(own.find((m) => m.id === 93)).toMatchObject({ answers: { to: "itself" }, cannot: null });
+    expect(own.find((m) => m.id === 91)!.cannot).toMatch(/Somebody's own mailbox/);
   });
 });
 
@@ -241,16 +248,33 @@ describe("who changes what", () => {
     expect(rows("sender_pool_members").map((r) => r.id)).toEqual([2]);
     expect(rows("workspace_mailbox_shares")).toHaveLength(0);
     const again = await lend();
-    expect(await caller(OWNER, CF).workspaceSharing.unshareMailbox({ accountId: BOX, targetWorkspaceId: FMO })).toEqual({ ok: true, removed: true });
+    expect(await caller(OWNER, CF).workspaceSharing.unshareMailboxes({ accountIds: [BOX], targetWorkspaceId: FMO })).toEqual({ removed: 1 });
     expect(box(again)).toBeUndefined();
-    expect(await caller(OWNER, CF).workspaceSharing.unshareMailbox({ accountId: BOX, targetWorkspaceId: FMO })).toEqual({ ok: true, removed: false });
+    expect(await caller(OWNER, CF).workspaceSharing.unshareMailboxes({ accountIds: [BOX], targetWorkspaceId: FMO })).toEqual({ removed: 0 });
+  });
+
+  it("goes to any workspace its admin runs, several at once, and all of them come back in one go", async () => {
+    const cf = caller(OWNER, CF).workspaceSharing;
+    for (const to of [FMO, LSI]) expect((await cf.shareMailboxes({ accountIds: [BOX, INBOX, WS_KEY_BOX], targetWorkspaceId: to })).shared).toHaveLength(3);
+    expect((await cf.mailboxes()).own.map((m) => m.sharedWith.map((s) => s.name))).toEqual(Array(3).fill(["Borrower Org", "Third Media"]));
+    expect(await cf.unshareMailboxes({ accountIds: [BOX, INBOX], targetWorkspaceId: FMO })).toEqual({ removed: 2 });
+    expect(rows("sending_accounts").filter((r) => r.workspaceId === FMO).map((r) => r.fromEmail)).toEqual(["ws@lender.example"]);
+    expect(rows("sending_accounts").filter((r) => r.workspaceId === LSI)).toHaveLength(3);
+    const stopped = rows("audit_log").map((r) => ({ ws: r.workspaceId, after: typeof r.after === "string" ? JSON.parse(r.after) : r.after })).filter((r) => r.after?.stopped);
+    expect(stopped).toEqual([{ ws: CF, after: { mailboxIds: [BOX, INBOX], sharedWithWorkspaceId: FMO, stopped: true } }, { ws: FMO, after: { sharedFromWorkspaceId: CF, mailboxes: 2, stopped: true } }]);
+  });
+
+  it("the borrower never holds the sign-in to the inbox", async () => {
+    Object.assign(box(INBOX), { imapUsername: "in", imapPassword: encryptSecret("inbox-secret"), smtpHost: "smtp.lender.example", smtpPassword: encryptSecret("smtp-secret") });
+    const b = box(await lend(INBOX));
+    for (const k of ["imapHost", "imapUsername", "imapPassword", "smtpHost", "smtpPassword"]) expect(b[k] ?? null, k).toBeNull();
   });
 
   it("a third workspace can neither end nor switch it", async () => {
     const id = await lend();
     expect(await code(caller(OWNER, LSI).sendingAccounts.delete({ id }))).toBe("NOT_FOUND");
     expect(await code(caller(OWNER, LSI).sendingAccounts.toggleEnabled({ id, enabled: false }))).toBe("NOT_FOUND");
-    expect(await caller(OWNER, LSI).workspaceSharing.unshareMailbox({ accountId: BOX, targetWorkspaceId: FMO })).toEqual({ ok: true, removed: false });
+    expect(await caller(OWNER, LSI).workspaceSharing.unshareMailboxes({ accountIds: [BOX], targetWorkspaceId: FMO })).toEqual({ removed: 0 });
     expect(box(id).enabled).toBe(true);
   });
 
@@ -286,12 +310,22 @@ describe("answers", () => {
     expect(settings(FMO).sendgridInboundToken).not.toBe(settings(CF).sendgridInboundToken);
     // The lender's own reply address is not passed on: its answers are filed with the lender.
     expect(box(two).replyTo).toBeNull();
-    await caller(OWNER, CF).workspaceSharing.unshareMailbox({ accountId: WS_KEY_BOX, targetWorkspaceId: FMO });
+    await caller(OWNER, CF).workspaceSharing.unshareMailboxes({ accountIds: [WS_KEY_BOX], targetWorkspaceId: FMO });
     expect(settings(FMO).sendgridInboundDomain).toBe("reply.lender.example");
     await caller(OWNER, CF).sendingAccounts.setInboundReplyDomain({ domain: "answers.lender.example" });
     expect(settings(FMO).sendgridInboundDomain).toBe("answers.lender.example");
-    await caller(OWNER, CF).workspaceSharing.unshareMailbox({ accountId: 38, targetWorkspaceId: FMO });
+    await caller(OWNER, CF).workspaceSharing.unshareMailboxes({ accountIds: [38], targetWorkspaceId: FMO });
     expect(settings(FMO).sendgridInboundDomain).toBeNull();
+  });
+
+  it("go to the address the mailbox names until the borrower empties it, and then to the borrower's own Inbox", async () => {
+    const id = await lend();
+    await send(id);
+    expect(h.posts[0]!.body.reply_to.email).toBe("pat@lender.example");
+    await caller(OWNER, FMO).sendingAccounts.update({ id, replyTo: null });
+    await send(id);
+    expect(h.posts[1]!.body.reply_to.email).toBe(`r-${settings(FMO).sendgridInboundToken}@reply.lender.example`);
+    expect(settings(FMO).sendgridInboundToken).not.toBe(settings(CF).sendgridInboundToken);
   });
 
   it("a domain the borrower chose itself is never given, changed or taken", async () => {

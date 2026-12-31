@@ -48,6 +48,7 @@ import { notifyOrThrow } from "./services/policyNotify";
 import { handledOrRetried } from "./services/handledOrRetried";
 import { inviteAnswerOf } from "./services/inviteAnswers";
 import { inviteStep } from "@shared/inviteAnswer";
+import { inboxRowsOf, whoseEmail } from "./services/sharedInbox";
 import { markAreProspectReplied } from "./services/are/stepHold";
 import { businessDomainFromEmail, isConsumerDomain } from "./services/company/normalize";
 
@@ -151,11 +152,17 @@ export async function pollImapAccount(account: any) {
       const newest = uids.slice(-SCAN_MAX);
       const dbSeen = await getDb();
       if (!dbSeen) return;
-      const recorded = new Set(
-        (await dbSeen.select({ uid: emailReplies.imapUid }).from(emailReplies)
-          .where(and(eq(emailReplies.sendingAccountId, account.id), inArray(emailReplies.imapUid, newest))))
-          .map((r) => Number(r.uid)),
-      );
+      // Everyone who sends or sent from this mailbox: an answer to a workspace
+      // it is lent to is filed there, under its own row for it.
+      const senders = await inboxRowsOf(dbSeen, account);
+      const everyRow = senders.map((s) => s.accountId);
+      const recorded = new Set<number>();
+      // One at a time: up to 200 numbers times several mailboxes is more than the index is used for.
+      for (const accountId of everyRow) {
+        const seen = await dbSeen.select({ uid: emailReplies.imapUid }).from(emailReplies)
+          .where(and(eq(emailReplies.sendingAccountId, accountId), inArray(emailReplies.imapUid, newest)));
+        for (const r of seen) recorded.add(Number(r.uid));
+      }
       const skipped = skippedFor(`${account.id}:${String(client.mailbox ? client.mailbox.uidValidity : "")}`);
       const recentUids = newest.filter((u) => !recorded.has(Number(u)) && !skipped.has(Number(u))).slice(-FETCH_MAX);
       if (recentUids.length === 0) return;
@@ -172,7 +179,7 @@ export async function pollImapAccount(account: any) {
           const db3 = await getDb();
           if (!db3) continue;
           const byImap = await db3.select({ id: emailReplies.id }).from(emailReplies)
-            .where(and(eq(emailReplies.sendingAccountId, account.id), eq(emailReplies.imapUid, msg.uid)));
+            .where(and(inArray(emailReplies.sendingAccountId, everyRow), eq(emailReplies.imapUid, msg.uid)));
           if (byImap.length > 0) continue;
 
           if (!msg.source) { skip(); continue; }
@@ -184,7 +191,13 @@ export async function pollImapAccount(account: any) {
           // "reply": skip on the engine's marker header, and skip anything
           // sent FROM one of this workspace's own sending accounts.
           if (parsed.headers?.get?.("x-velocity-warmup")) { skip(); continue; }
-          if (await isOwnMailbox(db3, account.workspaceId, fromAddr?.address)) { skip(); continue; }
+          const references = Array.isArray(parsed.references) ? parsed.references.join(" ") : (parsed.references ?? "");
+          const failedRecipients = headerText(parsed.headers?.get?.("x-failed-recipients"));
+          const whose = await whoseEmail(db3, senders, {
+            ids: referencedMessageIds(parsed.inReplyTo, references), fromEmail: fromAddr?.address ?? "",
+            subject: parsed.subject, bodyText: parsed.text, bodyHtml: parsed.html || parsed.textAsHtml || "", failedRecipients,
+          });
+          if (await isOwnMailbox(db3, whose.workspaceId, fromAddr?.address)) { skip(); continue; }
 
           // Cross-source dedup: same messageId already recorded for
           // this workspace (e.g. via the Unipile webhook earlier).
@@ -193,7 +206,7 @@ export async function pollImapAccount(account: any) {
             const byMsg = await db3.select({ id: emailReplies.id }).from(emailReplies)
               .where(
                 and(
-                  eq(emailReplies.workspaceId, account.workspaceId),
+                  eq(emailReplies.workspaceId, whose.workspaceId),
                   eq(emailReplies.messageId, msgIdHeader),
                 ),
               )
@@ -202,9 +215,10 @@ export async function pollImapAccount(account: any) {
           }
 
           await processInboundReply({
-            workspaceId: account.workspaceId,
-            sendingAccountId: account.id,
-            userId: account.userId,
+            workspaceId: whose.workspaceId,
+            sendingAccountId: whose.accountId,
+            // Somebody of the lender's: a borrower's answers are told to its own people.
+            userId: whose.accountId === account.id ? account.userId : undefined,
             fromEmail: fromAddr?.address ?? "",
             fromName: fromAddr?.name ?? "",
             subject: parsed.subject ?? "",
@@ -212,13 +226,13 @@ export async function pollImapAccount(account: any) {
             bodyHtml: parsed.html || parsed.textAsHtml || "",
             messageId: parsed.messageId ?? "",
             inReplyTo: parsed.inReplyTo ?? "",
-            references: Array.isArray(parsed.references) ? parsed.references.join(" ") : (parsed.references ?? ""),
+            references,
             imapUid: msg.uid,
             receivedAt: parsed.date ?? new Date(),
             // Who else is on it: how an introduction is spotted (step 3, I2).
             to: addressList(parsed.to),
             cc: addressList(parsed.cc),
-            failedRecipients: headerText(parsed.headers?.get?.("x-failed-recipients")),
+            failedRecipients,
           });
         } catch (err: any) {
           console.error(`[InboundPoller] Error processing IMAP UID ${msg.uid}:`, err.message);

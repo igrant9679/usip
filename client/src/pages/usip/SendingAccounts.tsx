@@ -31,6 +31,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { confirmAction } from "@/components/usip/Common";
 import { SharedMark, removeMailboxQuestion } from "@/components/usip/settings/SharedMailbox";
+import { SendgridAnswers } from "@/components/usip/settings/SendgridAnswers";
 import {
   AlertCircle,
   CheckCircle2,
@@ -308,6 +309,7 @@ function AccountFormDialog({
 
   // Another workspace's mailbox: only what is this one's to set is shown and sent.
   const sharedBy = editId ? existingAccount.data?.sharedBy ?? null : null;
+  const inbound = trpc.sendingAccounts.getInboundReplyConfig.useQuery();
 
   function handleSubmit() {
     if (editId && sharedBy) {
@@ -437,12 +439,7 @@ function AccountFormDialog({
                 value={form.replyTo}
                 onChange={(e) => set("replyTo", e.target.value)}
               />
-              {isSendGrid && (
-                <p className="text-[11px] text-muted-foreground">
-                  Leave blank to collect replies inside Velocity (no inbox required) — configure the
-                  reply domain in the <span className="font-medium">Inbound replies</span> card below.
-                </p>
-              )}
+              {isSendGrid && <SendgridAnswers replyTo={form.replyTo} inbound={inbound.data} />}
             </div>
 
             {!sharedBy && <>
@@ -489,16 +486,6 @@ function AccountFormDialog({
                   <p className="text-[11px] text-muted-foreground">
                     Needs <b>Mail Send</b> permission, and the From address below must be a
                     verified sender in SendGrid. Test connection checks both.
-                  </p>
-                </div>
-                {/* The one thing a workspace must understand before choosing this
-                    provider. An API key has no mailbox, so nothing polls for
-                    replies — saying so here beats discovering it mid-campaign. */}
-                <div className="rounded-md border border-amber-300/60 bg-amber-50 dark:bg-amber-950/20 p-2.5">
-                  <p className="text-[11px] text-amber-900 dark:text-amber-200">
-                    <b>Replies won't appear in Velocity.</b> SendGrid sends only — there's no
-                    inbox behind an API key. Replies go to your <b>Reply-To</b> address, so set it
-                    to a mailbox you've connected separately if you want to see them.
                   </p>
                 </div>
               </div>

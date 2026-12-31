@@ -198,6 +198,27 @@ export const workspaceMailboxShares = mysqlTable(
 export type WorkspaceMailboxShare = typeof workspaceMailboxShares.$inferSelect;
 
 /**
+ * A mailbox share that ended (migration 0485). The borrower's row for the
+ * mailbox is gone, but what it sent is still answered, into the lender's
+ * inbox; this says whose those answers are (services/sharedInbox).
+ */
+export const workspaceMailboxPastShares = mysqlTable(
+  "workspace_mailbox_past_shares",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    ownerWorkspaceId: int("ownerWorkspaceId").notNull(),
+    ownerAccountId: int("ownerAccountId").notNull(),
+    targetWorkspaceId: int("targetWorkspaceId").notNull(),
+    targetAccountId: int("targetAccountId").notNull(),
+    endedAt: timestamp("endedAt").defaultNow().notNull(),
+  },
+  (t) => ({
+    byOwner: index("ix_wmps_owner").on(t.ownerWorkspaceId, t.ownerAccountId),
+    byTarget: index("ix_wmps_target").on(t.targetWorkspaceId),
+  }),
+);
+
+/**
  * A group of settings one workspace shares with another (owner, 2026-12-31,
  * migration 0484): the borrower's own settings are kept equal to the lender's
  * for that group (services/sharedSettings). `before` is what the borrower had,

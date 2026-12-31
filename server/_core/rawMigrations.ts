@@ -6039,6 +6039,18 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE TABLE IF NOT EXISTS `workspace_setting_shares` (`id` int AUTO_INCREMENT PRIMARY KEY, `ownerWorkspaceId` int NOT NULL, `targetWorkspaceId` int NOT NULL, `settingGroup` varchar(32) NOT NULL, `before` json NULL, `createdByUserId` int NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY `uq_wss_target_group` (`targetWorkspaceId`, `settingGroup`), KEY `ix_wss_owner` (`ownerWorkspaceId`))",
     ],
   },
+
+  // ── 0485: Mailbox shares that ended ──────────────────────────────────────
+  // Owner, 2026-12-31: mailboxes can be shared with any workspace, so those
+  // whose inbox Velocity reads as well. Answers to what a borrower sent keep
+  // arriving after the share ends; this says whose they are
+  // (services/sharedInbox). One new table. Additive.
+  {
+    name: "0485_workspace_mailbox_past_shares.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `workspace_mailbox_past_shares` (`id` int AUTO_INCREMENT PRIMARY KEY, `ownerWorkspaceId` int NOT NULL, `ownerAccountId` int NOT NULL, `targetWorkspaceId` int NOT NULL, `targetAccountId` int NOT NULL, `endedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY `ix_wmps_owner` (`ownerWorkspaceId`, `ownerAccountId`), KEY `ix_wmps_target` (`targetWorkspaceId`))",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------
