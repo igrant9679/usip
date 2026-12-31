@@ -121,6 +121,26 @@ describe("somebody who has left is not written to again", () => {
     expect(rows("activities").map((a) => a.subject)).toEqual(["Old work address set aside"]);
   });
 
+  it("on every row that holds the address, not only the one the reply is filed under", async () => {
+    rows("prospects").push({ ...row("prospects", 301), id: 302 }, { ...row("prospects", 301), id: 303, workspaceId: OTHER }, { ...row("prospects", 301), id: 304, email: "sam@hillside.example" });
+    for (const prospectId of [301, null]) {
+      for (const id of [301, 302]) Object.assign(row("prospects", id), { emailStatus: "valid", fieldProvenance: null });
+      const r = reply(rows("email_replies").length + 1, { classifiedAt: null, prospectId });
+      label("out_of_office");
+      await classifyReply(WS, r);
+      expect(rows("prospects").filter((p) => p.emailStatus === "invalid").map((p) => p.id)).toEqual([301, 302]);
+    }
+  });
+
+  it("a shared inbox stays the others'", async () => {
+    Object.assign(row("prospects", 301), { email: "office@hillside.example" });
+    rows("prospects").push({ ...row("prospects", 301), id: 302, firstName: "Sam", lastName: "Orr" });
+    const r = reply(1, { classifiedAt: null, fromEmail: "office@hillside.example" });
+    label("out_of_office");
+    await classifyReply(WS, r);
+    expect([row("prospects", 301).emailStatus, row("prospects", 302).emailStatus]).toEqual(["invalid", "valid"]);
+  });
+
   it("an away note, and a stranger taking over, change nothing", async () => {
     for (const bodyText of [AWAY, "Lee Moss is no longer with the firm. I have taken over."]) {
       const r = reply(rows("email_replies").length + 1, { classifiedAt: null, bodyText });

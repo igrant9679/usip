@@ -58,6 +58,12 @@ const esc = escapeHtml; // one escaper — @shared/escapeHtml
  * Send due pre-meeting reminders across all workspaces. Returns how many were
  * sent. Safe to run on an hourly cron.
  */
+const stampReminded = (db: NonNullable<Awaited<ReturnType<typeof getDb>>>, m: { id: number; updatedAt: Date }) =>
+  // Not a change to the meeting: the invite's answers are read from when it was
+  // last changed (services/inviteAnswers), and a decline sent before the
+  // reminder, but synced after it, was passed over.
+  db.update(meetings).set({ reminderSentAt: new Date(), updatedAt: m.updatedAt } as never).where(eq(meetings.id, m.id));
+
 export async function sendDueMeetingReminders(): Promise<{ sent: number; considered: number }> {
   const db = await getDb();
   if (!db) return { sent: 0, considered: 0 };
@@ -108,7 +114,7 @@ export async function sendDueMeetingReminders(): Promise<{ sent: number; conside
     }
     if (suppressed) {
       try {
-        await db.update(meetings).set({ reminderSentAt: new Date() } as never).where(eq(meetings.id, m.id));
+        await stampReminded(db, m);
       } catch (e) {
         console.error(`[MeetingReminders] stamp failed for meeting ${m.id}:`, (e as Error).message);
       }
@@ -151,7 +157,7 @@ export async function sendDueMeetingReminders(): Promise<{ sent: number; conside
     if (notConfigured) continue;
 
     try {
-      await db.update(meetings).set({ reminderSentAt: new Date() } as never).where(eq(meetings.id, m.id));
+      await stampReminded(db, m);
     } catch (e) {
       console.error(`[MeetingReminders] stamp failed for meeting ${m.id}:`, (e as Error).message);
     }

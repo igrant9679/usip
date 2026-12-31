@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "left-or-not", at: "2026-12-31T17:15:00Z",
+    title: "Somebody who left a committee hasn't left their job",
+    body: "A reply like \"I'm no longer part of the purchasing committee\" was read as having left the job, and their address was marked invalid though it still works. That is told apart now. And when somebody really has left, every person in People with that address is set aside, not only the one the reply was filed under. A shared inbox such as office@ stays in use for the others.",
+    href: "/v2/inbox",
+  },
+  {
     id: "suggested-not-met", at: "2026-12-31T17:00:00Z",
     title: "People to reach out to: nobody you are already talking to",
     body: "The card on Home still offered people who had a meeting waiting for your yes, a finished task or a logged call. It leaves them out now, and reads further down the list when the best fits are taken. The line about good fits without a confirmed address says how many were never checked and how many were checked without a clear answer, so you know before you spend credits.",

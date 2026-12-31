@@ -92,6 +92,13 @@ describe("the person we wrote to has left", () => {
     "I have retired. Best of luck!",
     "Pat Lowe is no longer with the firm.",
     "Ms. Lowe has left the organization.",
+    "I am no longer part of Hillside and the project has a new lead.",
+    "I am no longer associated with Hillside High.",
+    "I no longer work for the district.",
+    "I no longer work with the company.",
+    "I'm no longer with the Hillside Board of Education.",
+    "I am no longer with Hillside, please take me off your list.",
+    "Pat Lowe is no longer part of the college.",
   ])("%s", (t) => expect(saysTheyLeft(t, "Pat Lowe")).toBe(true));
 
   it.each([
@@ -102,6 +109,20 @@ describe("the person we wrote to has left", () => {
     "I've left the college early today.",
     "I left you a voicemail.",
     "We are no longer with that vendor.",
+    // Something given up, not the job (2026-12-31): the address still works.
+    "I'm no longer part of the purchasing committee, but Dana is.",
+    "I am no longer part of this project.",
+    "I'm no longer associated with the grants program.",
+    "I no longer work with budgets.",
+    "I no longer work with that team.",
+    "I no longer work at the Dallas branch, I moved to Austin.",
+    "I am no longer working at the moment you call.",
+    "I'm no longer with that provider.",
+    "I am no longer part of your mailing list.",
+    "I'm no longer with your service, so please stop writing.",
+    "I will no longer be part of the website task force.",
+    "Pat Lowe is no longer part of the Purchasing Committee.",
+    "Pat Lowe is no longer with the Hillside Working Group.",
     "Out until Monday.\n\nOn Mon, Nov 23, 2026 at 9:00 AM Sam <sam@ourfirm.example> wrote:\nI am no longer with Acme.",
   ])("not: %s", (t) => expect(saysTheyLeft(t, "Pat Lowe")).toBe(false));
 

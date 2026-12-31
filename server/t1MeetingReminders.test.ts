@@ -49,6 +49,7 @@ const meeting = (over: Row = {}) => ({
   id: 1, workspaceId: 2, ownerUserId: 5, status: "scheduled", title: "Intro call",
   contactEmail: "pat@example.org", contactName: "Pat",
   scheduledAt: new Date(Date.now() + 6 * 3600_000), meetingUrl: null, reminderSentAt: null,
+  updatedAt: new Date("2026-12-01T10:00:00Z"),
   ...over,
 });
 
@@ -87,6 +88,13 @@ describe("meeting reminders", () => {
     expect(r.sent).toBe(0);
     expect(h.stamps).toHaveLength(1);
     expect(h.stamps[0].reminderSentAt).toBeInstanceOf(Date);
+  });
+
+  it("the stamp is no change to the meeting, so a decline sent before it still counts", async () => {
+    h.suppressed.add("pat@example.org");
+    h.due = [meeting(), meeting({ id: 2, contactEmail: "sam@example.org" })];
+    await sendDueMeetingReminders();
+    expect(h.stamps.map((s) => +s.updatedAt)).toEqual([+h.due[0].updatedAt, +h.due[1].updatedAt]);
   });
 
   it("a suppression check that fails sends nothing and stamps nothing, so it is asked again", async () => {
