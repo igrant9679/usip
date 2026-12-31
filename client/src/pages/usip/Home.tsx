@@ -147,7 +147,7 @@ const WIDGETS: Record<string, WidgetDef> = {
   "recent-replies": {
     title: "Recent replies", category: "Execution", icon: MessageSquare,
     render: (c) => c.replies.length === 0
-      ? <EmptyHint text="No unhandled replies — they'll show up here when prospects respond." />
+      ? <EmptyHint text="No replies to answer. They show up here when people respond." />
       : (
         <div>{c.replies.slice(0, 5).map((r: any) => (
           <MiniRow key={r.id} primary={r.fromEmail ?? r.fromName ?? "Unknown sender"}
@@ -161,7 +161,7 @@ const WIDGETS: Record<string, WidgetDef> = {
     render: (c) => statRow([
       { l: "Sent (24h)", v: c.attention?.digest24h.emailsSent ?? 0 },
       { l: "Replies (24h)", v: c.attention?.digest24h.repliesReceived ?? 0 },
-      { l: "Unhandled", v: c.convStats?.unhandled ?? 0 },
+      { l: "To answer", v: c.convStats?.unhandled ?? 0 },
       { l: "With email", v: c.metrics?.withEmail ?? 0 }, { l: "Verified", v: `${c.metrics?.pctVerified ?? 0}%` },
     ], c.accent),
   },
@@ -319,7 +319,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
                 same UTC-day bug activities.ts records having fixed server-side
                 using the workspace timezone. Two copies, one fixed. */}
             <HeroChip label="Tasks due today" value={taskStats?.dueToday ?? 0} series={trend?.activities} color="#F59E0B" onClick={() => setLocation("/v2/tasks?view=today")} />
-            <HeroChip label="Unhandled replies" value={convStats?.unhandled ?? 0} series={trend?.replies} color="#8B5CF6" onClick={() => setLocation("/v2/inbox")} />
+            <HeroChip label="Replies to answer" value={convStats?.unhandled ?? 0} series={trend?.replies} color="#8B5CF6" onClick={() => setLocation("/v2/inbox")} />
             <div className="hidden flex-1 sm:block" />
             <button type="button" onClick={() => setLocation("/v2/inbox?tab=notifications")} className="hidden lg:flex min-w-0 max-w-md items-center gap-2 text-left">
               <span className="shrink-0 size-1.5 rounded-full animate-pulse" style={{ backgroundColor: accent }} />

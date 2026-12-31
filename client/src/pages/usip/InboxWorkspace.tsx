@@ -30,7 +30,7 @@ import { trpc } from "@/lib/trpc";
 import { askBeforeLeaving } from "@/lib/leaveGuard";
 import { cn } from "@/lib/utils";
 import { tablistProps, tabProps } from "@/lib/tabs";
-import { INBOX_TABS, inboxStateFrom, inboxUrl, type InboxTab } from "@/lib/inboxTabs";
+import { INBOX_TABS, inboxStateFrom, inboxUrl, replyFilterFrom, type InboxTab } from "@/lib/inboxTabs";
 import { ConversationsPanel } from "@/pages/usip/ConversationsV2";
 import { MailboxPanel } from "@/pages/usip/Mailbox";
 import { SocialChatsPanel } from "@/pages/usip/UnifiedInbox";
@@ -102,7 +102,7 @@ export default function InboxWorkspace() {
         <div className="flex-1 min-h-0 flex flex-col">
           {tab === "replies" && (
             <div data-tour-id="conversations-list" className="flex-1 min-h-0 flex flex-col">
-              <ConversationsPanel channel="email" openReplyId={replyId} />
+              <ConversationsPanel channel="email" openReplyId={replyId} startFilter={replyFilterFrom(search)} />
             </div>
           )}
           {tab === "social" && (

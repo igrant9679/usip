@@ -34,6 +34,7 @@ import {
 import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from "@/components/ui/select";
+import { useConfirm } from "@/components/usip/Common";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -86,7 +87,7 @@ const CLASS_META: Record<string, { label: string; tone: string }> = {
 
 const FILTERS = [
   { value: "all", label: "All replies" },
-  { value: "unhandled", label: "Unhandled" },
+  { value: "unhandled", label: "Need an answer" },
   { value: "willing_to_meet", label: "Willing to meet" },
   { value: "follow_up_question", label: "Questions" },
   { value: "not_interested", label: "Not interested" },
@@ -199,10 +200,16 @@ export default function ConversationsV2() {
  * reply opens its thread in the Mailbox tab, where Reply, Reply all and
  * Forward are. Nothing here sends mail.
  */
-export function ConversationsPanel({ channel, openReplyId }: { channel: "email" | "social" | "calls"; /** Open this email reply when it loads (?reply=<id>). */ openReplyId?: number | null }) {
+export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }: {
+  channel: "email" | "social" | "calls";
+  /** Open this email reply when it loads (?reply=<id>). */
+  openReplyId?: number | null;
+  /** The list's filter when it opens (?filter=). */
+  startFilter?: string;
+}) {
   const accent = useAccentColor();
   const utils = trpc.useUtils();
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState(startFilter);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [mine, setMine] = useState(false);
   const [selected, setSelected] = useState<Reply | null>(null);
@@ -236,6 +243,16 @@ export function ConversationsPanel({ channel, openReplyId }: { channel: "email" 
     onSuccess: (r) => { invalidateAll(); toast.success(r.classified === 0 ? "Nothing new to classify" : `Classified ${r.classified} repl${r.classified === 1 ? "y" : "ies"}`); },
     onError: (e) => toast.error(e.message),
   });
+  const confirm = useConfirm();
+  const resumeAway = trpc.conversations.resumeAway.useMutation({
+    onSuccess: (r) => {
+      invalidateAll();
+      const said = [r.resumed && `${r.resumed} carr${r.resumed === 1 ? "ies" : "y"} on when they're back`, r.left && `${r.left} had left`, r.noted && `${r.noted} had nothing to resume`].filter(Boolean).join(", ");
+      if (r.failed) toast.error(`${r.failed} could not be resumed. Try again.${said ? ` ${said}.` : ""}`);
+      else toast.success(said ? `${said}.` : "No away notes were waiting.");
+    },
+    onError: (e) => toast.error(e.message),
+  });
   // Read state only: the invalidate corrects the dot, so a failure heals on the next load.
   const markRead = trpc.conversations.markRead.useMutation({ onSuccess: invalidateAll, meta: { silentError: true } });
   const markSocialRead = trpc.conversations.markSocialRead.useMutation({ onSuccess: invalidateAll, meta: { silentError: true } });
@@ -258,6 +275,7 @@ export function ConversationsPanel({ channel, openReplyId }: { channel: "email" 
 
   const mode = autopilot.data?.mode ?? "off";
   const replies = isEmail ? ((list.data ?? []) as Reply[]) : ((list.data ?? []) as any[]).map(normSocial);
+  const awayNotes = isEmail ? emailStatsQ.data?.awayNotes ?? 0 : 0;
   const s = stats.data ?? { total: 0, unhandled: 0, needsClassify: 0, willingToMeet: 0, meetingsProposed: 0 };
 
   const StatCard = ({ label, value, tone }: { label: string; value: number; tone?: "good" | "ai" | "warn" }) => {
@@ -302,11 +320,33 @@ export function ConversationsPanel({ channel, openReplyId }: { channel: "email" 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <StatCard label="Replies" value={s.total} />
-        <StatCard label="Unhandled" value={s.unhandled} tone={s.unhandled ? "warn" : undefined} />
+        <StatCard label="Need an answer" value={s.unhandled} tone={s.unhandled ? "warn" : undefined} />
         <StatCard label="Needs classify" value={s.needsClassify} tone={s.needsClassify ? "ai" : undefined} />
         <StatCard label="Willing to meet" value={s.willingToMeet} tone={s.willingToMeet ? "good" : undefined} />
         <StatCard label="Meetings from replies" value={s.meetingsProposed} tone={s.meetingsProposed ? "good" : undefined} />
       </div>
+
+      {awayNotes > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card px-4 py-2.5 shadow-sm">
+          <CalendarClock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <div className="min-w-48 flex-1">
+            <div className="text-sm font-medium">{awayNotes} away note{awayNotes === 1 ? "" : "s"}</div>
+            <div className="text-xs text-muted-foreground">Automatic replies, so there is nobody to answer. Their outreach waits until you resume it.</div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {filter !== "out_of_office" && <Button variant="ghost" size="sm" className="h-7" onClick={() => setFilter("out_of_office")}>Show them</Button>}
+            <Button variant="outline" size="sm" className="h-7" disabled={resumeAway.isPending} onClick={() => confirm({
+              title: `Resume ${awayNotes === 1 ? "this person" : "these people"} when they're back?`,
+              count: { n: awayNotes, one: "away note", many: "away notes" },
+              description: "Each person's sequence or campaign carries on from the day they return, or from tomorrow if that has passed. A paused campaign stays paused, and nobody who has written to you since is started again.",
+              confirmLabel: "Resume when they're back",
+              destructive: false,
+            }, () => resumeAway.mutate())}>
+              {resumeAway.isPending ? "Resuming…" : "Resume when they're back"}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Filter + list */}
       <section>

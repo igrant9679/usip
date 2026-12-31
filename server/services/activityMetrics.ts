@@ -29,7 +29,7 @@ import {
   activities, areExecutionQueue, emailDrafts, emailLog, emailReplies, leads, meetings, prospectQueue, websiteVisits,
 } from "../../drizzle/schema";
 import type { getDb } from "../db";
-import { genuineReplyScope, notAnAutoReply } from "./replyScope";
+import { awayNoteWaiting, genuineReplyScope, notAnAutoReply, waitsForAnswer } from "./replyScope";
 import { dayIn, lastDays, seriesSince } from "./email/trackingSeries";
 import { monthToDateRanges, type Range } from "./dealMetrics";
 import { BOOKED_MEETING_STATUSES, REMINDABLE_MEETING_STATUSES, type MeetingStatus } from "@shared/meetingStatus";
@@ -324,11 +324,12 @@ export async function countReplies(db: Db, ws: number, w?: MetricWindow): Promis
   return num(r?.n);
 }
 
-/** Conversations' header over the same replies: total and how many still need someone. */
-export async function replySummary(db: Db, ws: number): Promise<{ total: number; unhandled: number; needsClassify: number; willingToMeet: number; meetingsProposed: number }> {
+/** Conversations' header over the same replies: total, how many still need an answer, and the away notes that wait apart from them. */
+export async function replySummary(db: Db, ws: number): Promise<{ total: number; unhandled: number; awayNotes: number; needsClassify: number; willingToMeet: number; meetingsProposed: number }> {
   const [row] = await db.select({
     total: sql<number>`count(*)`,
-    unhandled: sql<number>`sum(case when ${emailReplies.handledAt} is null then 1 else 0 end)`,
+    unhandled: sql<number>`sum(case when ${waitsForAnswer()} then 1 else 0 end)`,
+    awayNotes: sql<number>`sum(case when ${awayNoteWaiting()} then 1 else 0 end)`,
     needsClassify: sql<number>`sum(case when ${emailReplies.classifiedAt} is null then 1 else 0 end)`,
     willingToMeet: sql<number>`sum(case when ${emailReplies.replyClass} = 'willing_to_meet' then 1 else 0 end)`,
     meetingsProposed: sql<number>`sum(case when ${emailReplies.autoActionTaken} = 'meeting_proposed' then 1 else 0 end)`,
@@ -336,6 +337,7 @@ export async function replySummary(db: Db, ws: number): Promise<{ total: number;
   return {
     total: num(row?.total),
     unhandled: num(row?.unhandled),
+    awayNotes: num(row?.awayNotes),
     needsClassify: num(row?.needsClassify),
     willingToMeet: num(row?.willingToMeet),
     meetingsProposed: num(row?.meetingsProposed),

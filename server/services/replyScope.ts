@@ -63,6 +63,20 @@ export function notAnAutoReply(): SQL {
 }
 
 /**
+ * Drizzle condition: a reply that waits for an answer. Seven of the eleven
+ * "replies to answer" on Home were away notes (2026-12-31): there is nobody to
+ * answer, so they are counted apart, by awayNoteWaiting().
+ */
+export function waitsForAnswer(): SQL {
+  return and(isNull(emailReplies.handledAt), notAnAutoReply())!;
+}
+
+/** Drizzle condition: an away note nobody has dealt with. Its sender carries on when somebody resumes them. */
+export function awayNoteWaiting(): SQL {
+  return and(isNull(emailReplies.handledAt), eq(emailReplies.replyClass, AUTO_REPLY_CLASS))!;
+}
+
+/**
  * The campaign people whose every email reply on record is an out-of-office.
  * are_signal_log keeps one `email_reply` row per message and no class, so a
  * report that counts that signal leaves these people out: the rule

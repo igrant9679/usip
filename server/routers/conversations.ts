@@ -14,7 +14,7 @@ import { recordAudit } from "../audit";
 import { router } from "../_core/trpc";
 import { adminWsProcedure, repProcedure, workspaceProcedure } from "../_core/workspace";
 import { applyReplyAction, classifyReply, runConversationAutopilotForWorkspace, REPLY_CLASSES } from "../services/replyClassifier";
-import { genuineReplyScope, genuineSocialReplyScope, notOurOutreachScope } from "../services/replyScope";
+import { awayNoteWaiting, genuineReplyScope, genuineSocialReplyScope, notOurOutreachScope, waitsForAnswer } from "../services/replyScope";
 import { replySummary } from "../services/activityMetrics";
 import { draftWaitingReply, waitingOnYou } from "../services/waitingOnYou";
 import { replyText } from "../services/emailText";
@@ -53,7 +53,7 @@ export const conversationsRouter = router({
         genuineReplyScope(),
       ];
       const f = input?.filter;
-      if (f === "unhandled") conds.push(isNull(emailReplies.handledAt));
+      if (f === "unhandled") conds.push(waitsForAnswer());
       else if (f && f !== "all") conds.push(eq(emailReplies.replyClass, f));
       if (input?.unreadOnly) conds.push(isNull(emailReplies.readAt));
       if (input?.mine) conds.push(eq(emailReplies.userId, ctx.user.id));
@@ -116,7 +116,7 @@ export const conversationsRouter = router({
 
   stats: workspaceProcedure.query(async ({ ctx }) => {
     const db = await getDb();
-    if (!db) return { total: 0, unhandled: 0, needsClassify: 0, willingToMeet: 0, meetingsProposed: 0 };
+    if (!db) return { total: 0, unhandled: 0, awayNotes: 0, needsClassify: 0, willingToMeet: 0, meetingsProposed: 0 };
     // Genuine replies only, from the metrics module (audit 2026-10-20, F44):
     // the Emails page's "inbound" and this total are one count. Unscoped, this
     // counted the owner's entire synced mailbox — 70,484 "unhandled replies" in
@@ -164,6 +164,33 @@ export const conversationsRouter = router({
     const action = await applyReplyAction(ctx.workspace.id, reply, true);
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "email_reply", entityId: input.id, after: { op: "apply_reply_action", action } });
     return { action };
+  }),
+
+  /**
+   * Every away note nobody has dealt with, in one press: what the button on
+   * one of them does, for each. Newest first, so the latest date of return
+   * holds for somebody who sent two.
+   */
+  resumeAway: repProcedure.mutation(async ({ ctx }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    const notes = await db.select().from(emailReplies)
+      .where(and(eq(emailReplies.workspaceId, ctx.workspace.id), genuineReplyScope(), awayNoteWaiting()))
+      .orderBy(desc(emailReplies.receivedAt)).limit(200);
+    const out = { resumed: 0, left: 0, noted: 0, failed: 0 };
+    for (const note of notes) {
+      try {
+        const action = await applyReplyAction(ctx.workspace.id, note, true);
+        if (action === "ooo_snoozed") out.resumed++;
+        else if (action === "contact_flagged_departed") out.left++;
+        else out.noted++;
+      } catch (e) {
+        console.error(`[conversations] resuming away note ${note.id} failed:`, e);
+        out.failed++;
+      }
+    }
+    await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "email_reply", entityId: 0, after: { op: "resume_away", ...out } });
+    return out;
   }),
 
   markHandled: repProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {

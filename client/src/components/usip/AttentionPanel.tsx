@@ -22,7 +22,7 @@ import { confirmAction } from "@/components/usip/Common";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  CheckCircle2, Sparkles, CalendarDays, MessageSquare, Bot,
+  CheckCircle2, Sparkles, CalendarDays, CalendarClock, MessageSquare, Bot,
   ListChecks, PauseCircle, Loader2, ChevronRight,
 } from "lucide-react";
 import { Fragment } from "react";
@@ -216,6 +216,13 @@ export function AttentionPanel() {
                 </li>
               ))}
             </ul>
+          </QueueCard>
+        )}
+
+        {s.awayNotes.fresh > 0 && (
+          <QueueCard icon={<CalendarClock className="size-4" />} tint="#64748B" title="Away notes"
+            count={s.awayNotes.fresh} cta="Open away notes" href="/v2/inbox?filter=out_of_office">
+            <p className="text-xs text-muted-foreground">Automatic replies. One press in Inbox resumes these people when they're back.</p>
           </QueueCard>
         )}
 
