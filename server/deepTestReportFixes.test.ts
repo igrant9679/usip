@@ -175,7 +175,7 @@ describe("tasks due today means due today (report #8)", () => {
     // The client filter had no lower bound, so 144 overdue tasks counted as
     // due today (186 shown, true value 0), and it used the browser's day.
     const src = read("client/src/pages/usip/Home.tsx");
-    expect(src).toContain("taskStats?.dueToday ?? 0");
+    expect(src).toContain("taskStats ? taskStats.dueToday ?? 0 : null");
     expect(src).not.toMatch(/setHours\(23, 59, 59, 999\)/);
   });
 });

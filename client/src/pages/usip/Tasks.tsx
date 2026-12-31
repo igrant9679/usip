@@ -25,6 +25,7 @@ import { RelatedRecordPicker, type RelatedRecord } from "@/components/usip/Relat
 import { recentlyClosed, seesAllTasks, taskDueState, WORKABLE_TASK_STATUSES } from "@shared/taskRules";
 import { SHOW_MORE_STEP, useShowMore } from "@/hooks/useShowMore";
 import { invalidateTaskReads } from "@/lib/entityCache";
+import { taskRecordHref } from "@/lib/taskRecord";
 
 type TaskRow = {
   id: number;
@@ -65,21 +66,9 @@ export function bucketize(rows: TaskRow[], timeZone: string, nowMs: number = Dat
   return { today, upcoming, overdue };
 }
 
-function entityHref(t: TaskRow): string | null {
-  if (!t.relatedType || !t.relatedId) return null;
-  switch (t.relatedType) {
-    case "account": return `/accounts/${t.relatedId}`;
-    case "contact": return `/contacts/${t.relatedId}`;
-    case "lead": return `/leads/${t.relatedId}`;
-    case "opportunity": return `/opportunities/${t.relatedId}`;
-    case "prospect": return `/prospects/${t.relatedId}`;
-    default: return null;
-  }
-}
-
 function TaskItem({ t, onToggle, onCancel, members }: { t: TaskRow; onToggle: () => void; onCancel: () => void; members: { userId: number; name: string | null }[] }) {
   const owner = members.find((m) => m.userId === t.ownerUserId);
-  const href = entityHref(t);
+  const href = taskRecordHref(t);
   return (
     <li className="p-3 flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1.5">
       <button aria-label={t.status === "done" ? "Mark not done" : "Mark done"} onClick={onToggle} className="tap size-5 rounded-md border flex items-center justify-center shrink-0">

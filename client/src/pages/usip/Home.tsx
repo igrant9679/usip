@@ -22,7 +22,7 @@
  */
 import { accentFill } from "@/lib/accentFill";
 import { useMemo, useState } from "react";
-import { useLocation, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { DashboardOverview } from "./Dashboard";
 import { useHomeView } from "@/hooks/useHomeView";
 import { HOME_CHOICES, resolveHomeView } from "@/lib/homeChoice";
@@ -43,13 +43,15 @@ import {
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { ResponsiveRail } from "@/components/usip/ResponsiveRail";
 import { useStageLabel } from "@/lib/stageLabels";
+import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
+import { taskRecordHref } from "@/lib/taskRecord";
+import { cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome, type CardState } from "@/lib/homeCards";
 
 const LS_KEY = "velocity_home_layout_v1";
 const LS_HEIGHTS = "velocity_home_heights_v1";
 
 type Ctx = {
   accent: string;
-  nav: (href: string) => void;
   people: any[];
   companies: any[];
   tasks: any[];
@@ -62,25 +64,30 @@ type Ctx = {
   attention: any;
   /** A deal stage's admin-given label (not its key). */
   stageLabel: (key: string | null | undefined) => string;
+  timeZone: string;
+  now: number;
 };
 
 type WidgetDef = {
   title: string;
   category: "Execution" | "Recommended" | "Summary" | "Reports";
   icon: any;
+  /** The page with all of them. */
+  all?: { label: string; href: string };
   render: (c: Ctx) => React.ReactNode;
 };
 
 /* ── small building blocks ── */
-function MiniRow({ primary, secondary, right }: { primary: string; secondary?: string; right?: React.ReactNode }) {
+/** One line of a card. The whole line opens what it names. */
+function MiniRow({ primary, secondary, right, href }: { primary: string; secondary?: string; right?: React.ReactNode; href: string }) {
   return (
-    <div className="flex items-center gap-3 py-1.5 border-b border-border/50 last:border-0">
+    <Link href={href} className="-mx-2 flex items-center gap-3 rounded-md border-b border-border/50 px-2 py-1.5 last:border-0 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring">
       <div className="min-w-0 flex-1">
         <div className="text-[13px] font-medium truncate">{primary}</div>
         {secondary && <div className="text-[11px] text-muted-foreground truncate">{secondary}</div>}
       </div>
       {right}
-    </div>
+    </Link>
   );
 }
 function EmptyHint({ text }: { text: string }) {
@@ -112,31 +119,38 @@ const WIDGETS: Record<string, WidgetDef> = {
       return recs.length === 0 ? <EmptyHint text="Nothing to recommend right now." /> : (
         <div>
           {recs.map((r) => (
-            <MiniRow key={r.t} primary={r.t} secondary={r.d} right={<Button variant="ghost" size="sm" className="h-7 gap-1" onClick={() => c.nav(r.to)}>{r.tag} <ArrowRight className="size-3" /></Button>} />
+            <MiniRow key={r.t} primary={r.t} secondary={r.d} href={r.to} right={<span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium">{r.tag} <ArrowRight className="size-3" /></span>} />
           ))}
         </div>
       );
     },
   },
   people: {
-    title: "Suggested leads", category: "Execution", icon: Users,
+    title: "Suggested leads", category: "Execution", icon: Users, all: { label: "All people", href: "/v2/people" },
     render: (c) => c.people.length === 0 ? <EmptyHint text="No prospects yet." /> : (
-      <div>{c.people.slice(0, 5).map((p) => <MiniRow key={p.id} primary={`${p.firstName} ${p.lastName}`} secondary={[p.title, p.company].filter(Boolean).join(" · ")} right={p.email ? <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1"><Mail className="size-3" /> email</span> : <span className="text-[11px] text-muted-foreground">no email</span>} />)}</div>
+      <div>{c.people.slice(0, 5).map((p) => <MiniRow key={p.id} href={`/prospects/${p.id}`} primary={`${p.firstName} ${p.lastName}`} secondary={[p.title, p.company].filter(Boolean).join(" · ")} right={p.email ? <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1"><Mail className="size-3" /> email</span> : <span className="text-[11px] text-muted-foreground">no email</span>} />)}</div>
     ),
   },
   companies: {
-    title: "Top companies", category: "Execution", icon: Building2,
+    title: "Top companies", category: "Execution", icon: Building2, all: { label: "All companies", href: "/v2/companies" },
     render: (c) => c.companies.length === 0 ? <EmptyHint text="No accounts yet." /> : (
-      <div>{c.companies.slice(0, 5).map((a) => <MiniRow key={a.id} primary={a.name} secondary={[a.industry, a.region].filter(Boolean).join(" · ") || a.domain} />)}</div>
+      <div>{c.companies.slice(0, 5).map((a) => <MiniRow key={a.id} href={`/v2/companies/${a.id}`} primary={a.name} secondary={[a.industry, a.region].filter(Boolean).join(" · ") || a.domain} />)}</div>
     ),
   },
   tasks: {
-    title: "Your tasks", category: "Execution", icon: ListChecks,
+    title: "Your tasks", category: "Execution", icon: ListChecks, all: { label: "All tasks", href: "/v2/tasks" },
     render: (c) => {
       // The viewer's own open tasks: the server reads ownerOnly and status (G57).
-      const open = c.tasks;
+      const open = tasksForHome(c.tasks, c.timeZone, c.now);
       return open.length === 0 ? <EmptyHint text="No open tasks. Nice." /> : (
-        <div>{open.slice(0, 5).map((t) => <MiniRow key={t.id} primary={t.title} secondary={t.type && t.type !== "todo" ? t.type : t.relatedType ?? undefined} right={t.priority ? <span className="text-[10px] capitalize text-muted-foreground">{t.priority}</span> : undefined} />)}</div>
+        <div>{open.slice(0, 5).map((t) => {
+          const due = dueLabel(t, c.timeZone, c.now);
+          return (
+            <MiniRow key={t.id} href={taskRecordHref(t) ?? "/v2/tasks"} primary={t.title}
+              secondary={[t.type && t.type !== "todo" ? String(t.type).replace(/_/g, " ") : null, t.priority && t.priority !== "normal" ? `${t.priority} priority` : null].filter(Boolean).join(" · ") || undefined}
+              right={<span className={cn("shrink-0 text-[11px]", due.late ? "font-medium text-rose-700 dark:text-rose-400" : "text-muted-foreground")}>{due.text}</span>} />
+          );
+        })}</div>
       );
     },
   },
@@ -145,14 +159,14 @@ const WIDGETS: Record<string, WidgetDef> = {
   // deals. A widget that always shows nothing teaches the user the page is
   // broken ("I don't see any in there"), which is worse than no widget.
   "recent-replies": {
-    title: "Recent replies", category: "Execution", icon: MessageSquare,
+    // It has always listed the ones to answer, not every recent one.
+    title: "Replies to answer", category: "Execution", icon: MessageSquare, all: { label: "All to answer", href: "/v2/inbox?filter=unhandled" },
     render: (c) => c.replies.length === 0
       ? <EmptyHint text="No replies to answer. They show up here when people respond." />
       : (
         <div>{c.replies.slice(0, 5).map((r: any) => (
-          <MiniRow key={r.id} primary={r.fromEmail ?? r.fromName ?? "Unknown sender"}
-            secondary={r.subject ?? r.snippet ?? undefined}
-            right={<Button variant="ghost" size="sm" className="h-7 gap-1" onClick={() => c.nav("/v2/inbox")}>Open <ArrowRight className="size-3" /></Button>} />
+          <MiniRow key={r.id} href={`/v2/inbox?reply=${r.id}`} primary={replyFrom(r)} secondary={replySubject(r.subject)}
+            right={<span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{dayOf(r.receivedAt, c.timeZone, c.now)}</span>} />
         ))}</div>
       ),
   },
@@ -178,19 +192,18 @@ const WIDGETS: Record<string, WidgetDef> = {
     },
   },
   "pending-deals": {
-    title: "Pending deals", category: "Recommended", icon: DollarSign,
+    title: "Pending deals", category: "Recommended", icon: DollarSign, all: { label: "All deals", href: "/pipeline" },
     render: (c) => {
       // Open deals, newest first, classified on the server by each deal's own
       // pipeline: the same reading as the Dashboard's open count (G56). This
       // read every deal and the default pipeline's stages only.
       const open = c.deals ?? [];
       return open.length === 0
-        ? <div className="flex items-center justify-between"><EmptyHint text="No open deals right now." /><Button variant="outline" size="sm" className="h-7" onClick={() => c.nav("/pipeline")}>View pipeline</Button></div>
+        ? <EmptyHint text="No open deals right now." />
         : (
           <div>{open.slice(0, 5).map((d: any) => (
-            <MiniRow key={d.id} primary={d.name}
-              secondary={[c.stageLabel(d.stage), d.value ? `$${Number(d.value).toLocaleString()}` : null].filter(Boolean).join(" · ")}
-              right={<Button variant="ghost" size="sm" className="h-7 gap-1" onClick={() => c.nav("/pipeline")}>Open <ArrowRight className="size-3" /></Button>} />
+            <MiniRow key={d.id} href={`/opportunities/${d.id}`} primary={d.name}
+              secondary={[c.stageLabel(d.stage), d.value ? `$${Number(d.value).toLocaleString()}` : null].filter(Boolean).join(" · ")} />
           ))}</div>
         );
     },
@@ -249,27 +262,45 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
   // leads" rendered "No prospects yet." against 1,190 real People (owner
   // screenshot 2026-08-26). A filter either narrows the view or it lies —
   // and so does a silently-defaulted error.
-  const people = ((trpc.prospects.list.useQuery({ page: 1, perPage: 10 }).data as any)?.data ?? []) as any[];
+  const peopleQ = trpc.prospects.list.useQuery({ page: 1, perPage: 10 });
+  const people = ((peopleQ.data as any)?.data ?? []) as any[];
   // The "Top companies" card shows five.
-  const companies = (trpc.accounts.list.useQuery({ limit: 5 }).data ?? []) as any[];
+  const companiesQ = trpc.accounts.list.useQuery({ limit: 5 });
+  const companies = (companiesQ.data ?? []) as any[];
   // "Your tasks" listed everyone's (audit 2026-10-20, G57).
-  const tasks = (trpc.tasks.list.useQuery({ ownerOnly: true, status: "open" }).data ?? []) as any[];
+  const tasksQ = trpc.tasks.list.useQuery({ ownerOnly: true, status: "open" });
+  const tasks = (tasksQ.data ?? []) as any[];
   // The one definition of open/dueToday/overdue, in the workspace's timezone,
   // over the Tasks page's scope (audit 2026-10-20, R72): a rep's own tasks, a
   // manager's everyone's. It counted every task in the workspace for everyone.
   const taskStats = trpc.tasks.stats.useQuery({ mine: true }).data as any;
-  const sequences = (trpc.sequences.list.useQuery().data ?? []) as any[];
-  const metrics = trpc.dataHealth.getMetrics.useQuery().data as any;
+  const sequencesQ = trpc.sequences.list.useQuery();
+  const sequences = (sequencesQ.data ?? []) as any[];
+  const metricsQ = trpc.dataHealth.getMetrics.useQuery();
+  const metrics = metricsQ.data as any;
   const trend = trpc.workspace.trend7d.useQuery().data;
-  const convStats = trpc.conversations.stats.useQuery().data as any;
+  const convStatsQ = trpc.conversations.stats.useQuery();
+  const convStats = convStatsQ.data as any;
   const notifs = (trpc.notifications.list.useQuery().data ?? []) as any[];
   // Feed the four widgets that used to render hardcoded emptiness/zeros.
-  const replies = (trpc.conversations.list.useQuery({ filter: "unhandled" }).data ?? []) as any[];
-  const deals = (trpc.opportunities.recent.useQuery({ openOnly: true, limit: 5 }).data ?? []) as any[];
-  const calls = ((trpc.voiceAgents.listCalls.useQuery({ limit: 50 }).data ?? []) as any[]);
-  const attention = trpc.attention.summary.useQuery().data as any;
+  const repliesQ = trpc.conversations.list.useQuery({ filter: "unhandled" });
+  const replies = (repliesQ.data ?? []) as any[];
+  const dealsQ = trpc.opportunities.recent.useQuery({ openOnly: true, limit: 5 });
+  const deals = (dealsQ.data ?? []) as any[];
+  const callsQ = trpc.voiceAgents.listCalls.useQuery({ limit: 50 });
+  const calls = (callsQ.data ?? []) as any[];
+  const attentionQ = trpc.attention.summary.useQuery();
+  const attention = attentionQ.data as any;
   const stageLabel = useStageLabel();
-  const ctx: Ctx = { accent, nav: setLocation, people, companies, tasks, sequences, metrics, replies, deals, calls, convStats, attention, stageLabel };
+  const { timezone: timeZone } = useWorkspaceTimezone();
+  const ctx: Ctx = { accent, people, companies, tasks, sequences, metrics, replies, deals, calls, convStats, attention, stageLabel, timeZone, now: Date.now() };
+  // Until a card's figures are here it says so: "No open tasks. Nice." flashed
+  // by on every load, and stayed when the load had failed.
+  const cardStates: Record<string, CardState> = {
+    recommendations: cardState(metricsQ), people: cardState(peopleQ), companies: cardState(companiesQ), tasks: cardState(tasksQ),
+    "recent-replies": cardState(repliesQ), "email-stats": cardState(attentionQ, convStatsQ, metricsQ), "call-stats": cardState(callsQ),
+    "pending-deals": cardState(dealsQ), "sequence-stats": cardState(sequencesQ), "data-health": cardState(metricsQ),
+  };
 
   const current = editing ? draft : layout;
 
@@ -302,7 +333,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
           ) : (
             <>
               <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={startEdit}><Pencil className="size-3.5" /> Edit layout</Button>
-              <Button size="sm" className="h-8 gap-1.5" style={{ backgroundColor: `color-mix(in srgb, ${accent} 85%, black)` }} onClick={() => setLocation("/are")}><Sparkles className="size-3.5" /> Generate Pipeline</Button>
+              <Button size="sm" className="h-8 gap-1.5" style={{ ...accentFill(accent), backgroundColor: `color-mix(in srgb, ${accent} 85%, black)` }} onClick={() => setLocation("/are")}><Sparkles className="size-3.5" /> Generate Pipeline</Button>
             </>
           )}
         </PageTitleRow>
@@ -311,15 +342,15 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
         {!editing && (
           <div className="shrink-0 grid grid-cols-3 gap-2 px-4 py-2.5 border-b border-border/70 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 md:px-6"
             style={{ background: `linear-gradient(90deg, ${accent}14, transparent 65%)` }}>
-            <HeroChip label="Meetings today" value={trend?.meetings?.[6] ?? 0} series={trend?.meetings} color="#10B981" onClick={() => setLocation("/v2/meetings")} />
+            <HeroChip label="Meetings today" value={trend ? trend.meetings?.[6] ?? 0 : null} series={trend?.meetings} color="#10B981" onClick={() => setLocation("/v2/meetings")} />
             {/* Server-computed, not recounted here. This filtered on
                 `dueAt <= endOfToday` with NO lower bound, so all 144 overdue
                 tasks were counted as due today (186 shown against a true 0),
                 and it used new Date().setHours(...) — the BROWSER's day, the
                 same UTC-day bug activities.ts records having fixed server-side
                 using the workspace timezone. Two copies, one fixed. */}
-            <HeroChip label="Tasks due today" value={taskStats?.dueToday ?? 0} series={trend?.activities} color="#F59E0B" onClick={() => setLocation("/v2/tasks?view=today")} />
-            <HeroChip label="Replies to answer" value={convStats?.unhandled ?? 0} series={trend?.replies} color="#8B5CF6" onClick={() => setLocation("/v2/inbox")} />
+            <HeroChip label="Tasks due today" value={taskStats ? taskStats.dueToday ?? 0 : null} series={trend?.activities} color="#F59E0B" onClick={() => setLocation("/v2/tasks?view=today")} />
+            <HeroChip label="Replies to answer" value={convStats ? convStats.unhandled ?? 0 : null} series={trend?.replies} color="#8B5CF6" onClick={() => setLocation("/v2/inbox?filter=unhandled")} />
             <div className="hidden flex-1 sm:block" />
             <button type="button" onClick={() => setLocation("/v2/inbox?tab=notifications")} className="hidden lg:flex min-w-0 max-w-md items-center gap-2 text-left">
               <span className="shrink-0 size-1.5 rounded-full animate-pulse" style={{ backgroundColor: accent }} />
@@ -378,6 +409,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
                       {editing && <GripVertical className="size-4 text-muted-foreground/60 shrink-0" />}
                       <Icon className="size-4 shrink-0" style={{ color: accent }} />
                       <h2 className="text-sm font-semibold flex-1">{w.title}</h2>
+                      {!editing && w.all && <Link href={w.all.href} className="shrink-0 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline">{w.all.label}</Link>}
                       {editing && <button onClick={() => removeWidget(key)} className="p-1 rounded text-muted-foreground hover:text-destructive" title="Remove widget"><Trash2 className="size-4" /></button>}
                     </div>
                     <div
@@ -385,7 +417,9 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
                       style={{ height: h ? `${h}px` : undefined, resize: editing ? "vertical" : "none" }}
                       onMouseUp={(e) => { if (!editing) return; const ht = (e.currentTarget as HTMLElement).clientHeight; setDraftHeights((d) => ({ ...d, [key]: ht })); }}
                     >
-                      {w.render(ctx)}
+                      {cardStates[key] === "loading" ? <EmptyHint text="Loading…" />
+                        : cardStates[key] === "failed" ? <EmptyHint text="This couldn't be loaded. Reload the page to try again." />
+                        : w.render(ctx)}
                     </div>
                   </div>
                 );
@@ -525,7 +559,7 @@ function Sparkline({ series, color }: { series?: number[]; color: string }) {
 }
 
 /** On a phone the three share one row, number over label: stacked, with the sparklines, they took a fifth of the screen. */
-function HeroChip({ label, value, series, color, onClick }: { label: string; value: number; series?: number[]; color: string; onClick: () => void }) {
+function HeroChip({ label, value, series, color, onClick }: { label: string; /** null until it has arrived: a 0 would be a guess. */ value: number | null; series?: number[]; color: string; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -533,7 +567,7 @@ function HeroChip({ label, value, series, color, onClick }: { label: string; val
       className="flex min-w-0 flex-col items-start rounded-lg border bg-card px-2.5 py-1.5 shadow-sm transition-colors hover:bg-muted/60 sm:flex-row sm:items-center sm:gap-2.5 sm:px-3"
       style={{ borderColor: `${color}55` }}
     >
-      <span className="text-lg font-semibold tabular-nums" style={{ color: `color-mix(in srgb, ${color} 60%, var(--foreground))` }}>{value}</span>
+      <span className="text-lg font-semibold tabular-nums" style={{ color: `color-mix(in srgb, ${color} 60%, var(--foreground))` }}>{value ?? "–"}</span>
       <span className="text-[11px] leading-tight text-muted-foreground text-left">{label}<span className="hidden sm:inline"><br />7-day trend</span></span>
       <span className="hidden sm:block"><Sparkline series={series} color={color} /></span>
     </button>

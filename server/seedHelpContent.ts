@@ -204,7 +204,7 @@ A time the prospect picked themselves through your **booking link** is booked st
 
 **One page for each job (November 7 and 8)**
 - **One Inbox.** Replies, Mailbox, LinkedIn & social, Calls and Notifications are tabs of **Inbox**. The old Inbox, My Mailbox, Conversations and Unified Inbox links open the matching tab. See "The Inbox: replies, mailbox, social chats, calls and notifications".
-- **One home page.** Home has a **Today** view and a **Pipeline** view. The Pipeline view replaced the separate Dashboard, and **Set as home** chooses which one opens first.
+- **One home page.** Home has a **Today** view and a **Pipeline** view. The Pipeline view replaced the separate Dashboard, and **Set as home** chooses which one opens first. On Today, press any line of a card to open that task, reply, person, company or deal.
 - **One deal board.** The Deals page folded into **Pipeline**, which gained the Deal Autopilot dial, a move menu on every card, **Owner** and **Close date** filters and folding closed columns. See "Managing your pipeline".
 - **One task page.** **Tasks** has Queue, Today, Overdue, Upcoming, Done and All views. A task can be assigned to a teammate, and the queue filters by assignee.
 - **One sequence editor.** The canvas was retired. The editor has A/B tests, Add contacts, the daily send cap and the reply pause. See "Build a sequence".
