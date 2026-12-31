@@ -162,7 +162,7 @@ A time the prospect picked themselves through your **booking link** is booked st
 - **The audit log** now records Approve & send, Propose meeting, Find meetings with AI, task completion and AI drafts, reply actions, deal analysis, and sequence template changes.
 
 **Prospecting and LinkedIn**
-- **Choose the sources for each run** on People → Net new: web discovery has a "Sources for this run" row, and the search by role, company and place has a checkbox per vendor. See "Find Prospects: discovery" and "Source search: vendors, the waterfall and the budget ledger".
+- **Choose the sources for each run** on People → Net new: web discovery has a "Sources for this run" row, and the search by role, company and place has a checkbox per vendor. See "Find Prospects: discovery" and "Prospect sources: vendors, the waterfall and the budget ledger".
 - **LinkedIn people searches** pass the same activity limits as invites and messages; **LinkedIn limits** (a strip link on the LinkedIn page) names the LinkedIn profile each limit belongs to.
 - **Prospect source registry**: prospect databases as pluggable sources, shown as Source 1, Source 2 and so on, with a budget ledger.
 - **A prospect without an email never enters a campaign queue**, and rejected people are never enriched.
@@ -597,7 +597,7 @@ Every engine has the same three-way switch, and they all live on one screen: the
   {
     slug: "prospect-source-registry",
     categorySlug: "prospecting",
-    title: "Source search: vendors, the waterfall and the budget ledger",
+    title: "Prospect sources: vendors, the waterfall and the budget ledger",
     summary: "How Velocity searches your data vendors in order, previews for free, dedupes before spending, and meters every vendor's allowance.",
     readingTimeMinutes: 5,
     tags: ["prospecting", "warmysender", "quickenrich", "apollo", "leadocean", "budget", "waterfall"],

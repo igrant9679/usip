@@ -77,7 +77,7 @@ export function PrimarySourceCard() {
         <div className="flex-1">
           <h2 className="text-[15px] font-semibold">Primary prospect source</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            The source this workspace tries first when it looks for new people: in Revenue Engine campaigns, Source search and the Search box lookup. The others are fallbacks, tried in order when the primary cannot fill a search. When two sources find the same person, the primary's record is the one kept.
+            The source this workspace tries first when it looks for new people: in Revenue Engine campaigns, on People → Net new and in the Search box lookup. The others are fallbacks, tried in order when the primary cannot fill a search. When two sources find the same person, the primary's record is the one kept.
           </p>
         </div>
       </div>

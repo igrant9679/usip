@@ -142,7 +142,7 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
             <span className="font-medium">{enabled ? "Enabled" : "Disabled"}</span>
             <span className="text-muted-foreground">
               {enabled
-                ? ": a campaign or a Source search that ticks it may use this source."
+                ? ": a campaign or a search on People → Net new that ticks it may use this source."
                 : ": campaigns and searches skip it even when ticked. The key is kept."}
             </span>
           </div>
@@ -217,9 +217,9 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
 
       <div className="rounded-lg border border-border/70 bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
         <p><span className="font-medium text-foreground">Every row and every lookup counts.</span> A search row is one record and the lookup for its address another, so a person costs two. Velocity asks LeadOcean first, for free, whether it will apply every filter, and buys nothing if it will not.</p>
-        <p><span className="font-medium text-foreground">It never starts on its own.</span> Saving a key adds LeadOcean to no campaign. Tick it on a campaign's Sources tab, or on Source search.</p>
+        <p><span className="font-medium text-foreground">It never starts on its own.</span> Saving a key adds LeadOcean to no campaign. Tick it on a campaign's Sources tab, or on People → Net new.</p>
         <p><span className="font-medium text-foreground">States are approximate.</span> LeadOcean filters on the employer's headquarters, so Velocity checks each person's own place afterwards. On a campaign, someone it can show is elsewhere is not looked up, unless that campaign's territory check is off.</p>
-        <p><span className="font-medium text-foreground">A person is pulled once.</span> LeadOcean keeps a list of who this workspace has seen, so a person dropped by one campaign's filters does not come back for another. People you previewed stay on that search: reopen it on Source search to promote them.</p>
+        <p><span className="font-medium text-foreground">A person is pulled once.</span> LeadOcean keeps a list of who this workspace has seen, so a person dropped by one campaign's filters does not come back for another. People you previewed stay on that search: reopen it on People → Net new to promote them.</p>
       </div>
 
       {isAdmin ? (

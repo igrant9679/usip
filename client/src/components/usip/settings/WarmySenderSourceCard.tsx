@@ -123,7 +123,7 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
             <span className="font-medium">{enabled ? "Enabled" : "Disabled"}</span>
             <span className="text-muted-foreground">
               {enabled
-                ? " — campaigns and Source search may use this source."
+                ? " — campaigns and searches on People → Net new may use this source."
                 : " — campaigns and searches skip this source; the key and ledger history are kept."}
             </span>
           </div>
@@ -203,7 +203,7 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
       )}
 
       <div className="rounded-lg border border-border/70 bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
-        <p><span className="font-medium text-foreground">Searching is free and masked.</span> Campaigns with the "WarmySender leads" source ticked, and the Source search page, preview matches at no cost; one lead unit is spent per <em>net-new</em> person acquired — never for someone already in People or a campaign queue, and never for a record without an email.</p>
+        <p><span className="font-medium text-foreground">Searching is free and masked.</span> Campaigns with the "WarmySender leads" source ticked, and searches on People → Net new, preview matches at no cost; one lead unit is spent per <em>net-new</em> person acquired — never for someone already in People or a campaign queue, and never for a record without an email.</p>
         <p><span className="font-medium text-foreground">Coverage is US and Canada, business phones only.</span> {titleNative === undefined ? "Job-title filtering is confirmed on Test connection." : titleNative ? "Their search tool filters on job title natively." : "Their search tool has no native title filter — titles are keyword-matched and this source ranks below title-capable sources for title-led searches."}</p>
         <p>Every acquired address still goes through the same verification gate as any other before it can be promoted or mailed.</p>
       </div>

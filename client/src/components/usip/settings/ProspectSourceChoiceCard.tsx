@@ -41,7 +41,7 @@ export function ProspectSourceChoiceCard() {
         <div className="flex-1 min-w-0">
           <h2 className="text-[15px] font-semibold">Prospect source</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            On your plan, new people are found through one source at a time: in Revenue Engine campaigns, Find prospects, Source search and the Search box. Choose any source below; you can change it at any time. Email lookups for people you already have are not affected.
+            On your plan, new people are found through one source at a time: in Revenue Engine campaigns, on People → Net new and in the Search box. Choose any source below; you can change it at any time. Email lookups for people you already have are not affected.
           </p>
         </div>
       </div>
