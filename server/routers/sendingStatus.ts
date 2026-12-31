@@ -5,8 +5,9 @@
  */
 import { router } from "../_core/trpc";
 import { workspaceProcedure } from "../_core/workspace";
+import { seesVendorNames } from "../services/prospectPool";
 import { sendingStatus } from "../services/sendingStatus";
 
 export const sendingStatusRouter = router({
-  current: workspaceProcedure.query(({ ctx }) => sendingStatus(ctx.workspace.id)),
+  current: workspaceProcedure.query(({ ctx }) => sendingStatus(ctx.workspace.id, new Date(), { seesNames: seesVendorNames(ctx) })),
 });

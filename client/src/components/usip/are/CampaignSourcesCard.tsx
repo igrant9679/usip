@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ARE_SOURCES, DISCOVERY_OFF_NOTE, campaignSources, toggledSources } from "@shared/areSources";
+import { sourceChoices, useSourceNames } from "@/lib/sourceNames";
+import { DISCOVERY_OFF_NOTE, campaignSources, toggledSources } from "@shared/areSources";
 import { Globe, Zap } from "lucide-react";
 
 /**
@@ -13,6 +14,7 @@ export function CampaignSourcesCard({ stored, draft, onChange }: {
   draft: string[] | null;
   onChange: (next: string[]) => void;
 }) {
+  const names = useSourceNames();
   const active: readonly string[] = draft ?? campaignSources(stored);
   return (
     <Card className="bg-card border">
@@ -27,7 +29,7 @@ export function CampaignSourcesCard({ stored, draft, onChange }: {
           Where discovery finds new prospects for this campaign. Discovery runs on every engine tick while this campaign has fewer working prospects than its target, so a change applies on the next run.
         </p>
         <div className="space-y-2">
-          {ARE_SOURCES.map((s) => (
+          {sourceChoices(names).map((s) => (
             <label key={s.id} className="flex items-start gap-2.5 cursor-pointer">
               <Checkbox
                 className="mt-0.5"

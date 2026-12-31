@@ -36,14 +36,13 @@ export type SourceName = {
 };
 
 /**
- * Spellings our own text and the adapters' messages use for the four vendors
- * that predate this file. Hunter and Lemlist are stubs, never pooled, whose
+ * Spellings our own text and the adapters' messages use for the vendors that
+ * predate this file (Apollo's are below: it is an ordinary company name too). Hunter and Lemlist are stubs, never pooled, whose
  * names are ordinary words ("Hunter Smith"): they are never rewritten.
  */
 const KNOWN_SPELLINGS: Record<string, string> = {
   warmysender: String.raw`\bwarmy[\s-]?sender(?:\s+leads)?(?:'s)?\b`,
   quickenrich: String.raw`\bquick[\s-]?enrich(?:'s)?\b`,
-  apollo: String.raw`\bapollo(?:\.io)?(?:'s)?\b`,
   leadocean: String.raw`\blead[\s-]?ocean(?:'s)?\b`,
   // "A-Leads" or "aleads"; never "a leads", which is ordinary English.
   aleads: String.raw`\ba-?leads(?:\.co)?(?:'s)?\b`,
@@ -52,11 +51,25 @@ const KNOWN_SPELLINGS: Record<string, string> = {
 };
 const NEVER_REWRITTEN = new Set(["hunter", "lemlist"]);
 
+/**
+ * "Apollo" is a prospect source and also what real companies are called
+ * ("Apollo Theatre", jane@apollo.example): their names went through this
+ * replacement too, and a member read "Source 4 Theatre" (2026-12-31). So the
+ * word is left alone in another site's address and in front of another
+ * capitalised word. Text ABOUT companies (a reply notice, Elsie's answer from
+ * the CRM) asks for `idOnly`: there a capitalised "Apollo" is a company, and
+ * only the source's id and its own address are replaced.
+ */
+const NOT_ANOTHER_ADDRESS = String.raw`(?!\.[a-z]{2,})`;
+const APOLLO_THE_SOURCE = new RegExp(String.raw`\b(?:[Aa]pollo|APOLLO)(?:\.io)?(?:'s)?\b${NOT_ANOTHER_ADDRESS}(?!\s+(?!People Search\b)[A-Z][a-z])`, "g");
+const APOLLO_THE_ID = new RegExp(String.raw`\b(?:apollo|[Aa]pollo\.io)(?:'s)?\b${NOT_ANOTHER_ADDRESS}`, "g");
+
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, (m) => `\\${m}`);
 
 /** The pattern that finds a vendor's name in a sentence, or null when it is never rewritten. */
-export function vendorPattern(slug: string, displayName?: string | null): RegExp | null {
+export function vendorPattern(slug: string, displayName?: string | null, idOnly = false): RegExp | null {
   if (NEVER_REWRITTEN.has(slug)) return null;
+  if (slug === "apollo") return new RegExp(idOnly ? APOLLO_THE_ID : APOLLO_THE_SOURCE);
   if (KNOWN_SPELLINGS[slug]) return new RegExp(KNOWN_SPELLINGS[slug], "gi");
   // "CluGTM" → clu[\s-]?gtm, "A-Leads" → a[\s-]?leads; and the slug itself.
   const words = String(displayName ?? "")
@@ -104,11 +117,15 @@ export function numberSources(
 /** One vendor as text sanitizing needs it: how its name is spelled, and what replaces it. */
 export type VendorLabel = { slug: string; displayName?: string | null; label: string };
 
-/** Replace every vendor name in a sentence with what the viewer may read ("Source N"). */
-export function anonymizeVendorText(text: string, vendors: readonly VendorLabel[]): string {
+/**
+ * Replace every vendor name in a sentence with what the viewer may read
+ * ("Source N"). `aboutCompanies`: the sentence names companies from the CRM, so
+ * a capitalised "Apollo" is one of them, not the source.
+ */
+export function anonymizeVendorText(text: string, vendors: readonly VendorLabel[], opts: { aboutCompanies?: boolean } = {}): string {
   let out = String(text ?? "");
   for (const v of vendors) {
-    const re = vendorPattern(v.slug, v.displayName);
+    const re = vendorPattern(v.slug, v.displayName, opts.aboutCompanies);
     if (!re) continue;
     out = out.replace(re, (m) => (/'s$/i.test(m) ? `${v.label}'s` : v.label));
   }

@@ -118,8 +118,9 @@ describe("LinkedIn, caps and discovery (U1)", () => {
     rows("are_scrape_jobs").push({ id: 1, workspaceId: WS, sourceType: "apollo", resultCount: 10, scrapedAt: new Date(MIDDAY.getTime() - 3600_000) });
     expect(await keys(MIDDAY)).toEqual([]);
     settings().apolloApiKeyEnc = "enc:xxx";
-    const s = await sendingStatus(WS, MIDDAY);
-    expect(s.blocks).toEqual([expect.objectContaining({ key: "apollo_cap", label: "Apollo cap reached", surfaces: ["are"] })]);
+    // As a person who may read the names; server/sourceNamesInWords.test.ts reads it as a member.
+    const s = await sendingStatus(WS, MIDDAY, { seesNames: true });
+    expect(s.blocks).toEqual([expect.objectContaining({ key: "apollo_cap", label: expect.stringMatching(/^Apollo\S* cap reached$/), surfaces: ["are"] })]);
   });
 
   it("a source's current allowance used up, unless credits remain; a rolled period is history", async () => {
@@ -128,8 +129,8 @@ describe("LinkedIn, caps and discovery (U1)", () => {
     ledger({ granularity: "monthly", periodKey: "2026-10", unitsLimit: 500, unitsConsumed: 500, resetsAt: new Date("2026-11-01T00:00:00Z") });
     // Another source whose only full row is last month's: nothing to say.
     ledger({ sourceSlug: "leadocean", granularity: "monthly", periodKey: "2026-10", unitsLimit: 100, unitsConsumed: 100, resetsAt: new Date("2026-11-01T00:00:00Z") });
-    const s = await sendingStatus(WS, MIDDAY);
-    expect(s.blocks).toEqual([expect.objectContaining({ key: "source_cap:warmysender", label: "WarmySender cap reached", surfaces: ["are"] })]);
+    const s = await sendingStatus(WS, MIDDAY, { seesNames: true });
+    expect(s.blocks).toEqual([expect.objectContaining({ key: "source_cap:warmysender", label: expect.stringMatching(/^WarmySender.* cap reached$/), surfaces: ["are"] })]);
     ledger({ granularity: "credits", periodKey: "all", unitsLimit: 100, unitsConsumed: 40, resetsAt: null });
     expect(await keys(MIDDAY)).toEqual([]);
   });

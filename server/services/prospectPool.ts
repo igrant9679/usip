@@ -36,7 +36,8 @@ import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import { platformSettings, prospectPoolSources, prospectPoolUsage, workspaces } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { affectedRowsOf } from "../_core/claim";
-import { PROSPECT_DATABASE_SLUGS, type ProspectSourceSlug } from "@shared/prospectSources";
+import { ARE_SOURCES } from "@shared/areSources";
+import { PROSPECT_DATABASE_SLUGS, isProspectDatabase, type ProspectSourceSlug } from "@shared/prospectSources";
 import { allowancePeriod } from "@shared/prospectAllowance";
 import { isAdminRole } from "@shared/roleRank";
 import { ALWAYS_LAST_SOURCES, SHARED_BY_DEFAULT, seedFor } from "./prospectPoolSeed";
@@ -112,7 +113,9 @@ export async function poolConfig(): Promise<PoolConfig> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache.value;
   try {
     const db = await getDb();
-    if (!db) return EMPTY;
+    // No database reads like a failed read: nothing shared, and the names still known,
+    // or a vendor's name would pass through forMembers untouched.
+    if (!db) return { ...EMPTY, sources: buildSources([]) };
     const [setting] = await db.select({ value: platformSettings.value }).from(platformSettings)
       .where(eq(platformSettings.settingKey, POOL_SETTING_KEY)).limit(1);
     const id = Number((setting?.value as { workspaceId?: unknown } | null)?.workspaceId);
@@ -284,12 +287,22 @@ export async function memberVendorLabels(): Promise<VendorLabel[]> {
  * run logs, notes, notification bodies). Never throws: on a failed read the
  * names are replaced by the seeded numbers.
  */
-export async function forMembers(text: string): Promise<string> {
+export async function forMembers(text: string, opts: { aboutCompanies?: boolean } = {}): Promise<string> {
   try {
-    return anonymizeVendorText(text, await memberVendorLabels());
+    return anonymizeVendorText(text, await memberVendorLabels(), opts);
   } catch {
-    return anonymizeVendorText(text, Object.values(buildSources([])).map((s) => ({ slug: s.slug, label: anonSourceLabel(s.number) })));
+    return anonymizeVendorText(text, Object.values(buildSources([])).map((s) => ({ slug: s.slug, label: anonSourceLabel(s.number) })), opts);
   }
+}
+
+/**
+ * A campaign's sources in words, as this viewer reads them: our own channels
+ * by name, a prospect database as sourceNamesFor calls it. For a sentence that
+ * lists them; the ids themselves are vendor names.
+ */
+export async function sourceListFor(ids: readonly string[], viewer: { seesNames: boolean }): Promise<string[]> {
+  const names = new Map((await sourceNamesFor(viewer)).map((n) => [n.slug, n.label]));
+  return ids.map((id) => names.get(id) ?? (isProspectDatabase(id) ? "a prospect source" : ARE_SOURCES.find((s) => s.id === id)?.label ?? id));
 }
 
 /* ─── The platform owner's settings ─────────────────────────────────────── */

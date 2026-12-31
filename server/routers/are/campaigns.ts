@@ -1719,7 +1719,7 @@ export const campaignsRouter = router({
       const [campaign] = await db.select().from(areCampaigns)
         .where(and(eq(areCampaigns.id, input.id), eq(areCampaigns.workspaceId, ctx.workspace.id))).limit(1);
       if (!campaign) throw new TRPCError({ code: "NOT_FOUND" });
-      const r = await campaignPreflight(db, ctx.workspace.id, campaign);
+      const r = await campaignPreflight(db, ctx.workspace.id, campaign, { seesNames: seesVendorNames(ctx) });
       return { ...r, archived: !!campaign.archivedAt, canActivate: r.blockers.length === 0 && !campaign.archivedAt };
     }),
 

@@ -46,6 +46,8 @@ import {
 } from "../services/assistantTools";
 import { buildEntityCatalog, runExplorerQuery } from "../services/assistantDataExplorer";
 import { AUTONOMY_DIALS, COMMUNICATIONS_SWITCH_PATH, LOOKUP_SAVE_PATH, catalogRowForModel, describeGenericAction, getAction, getActionCatalog, invokeCallerPath, redactForModel, refusesUnattended, searchCatalog } from "../services/assistantActionCatalog";
+import { asElsieMaySay, sourcesLine } from "../services/elsieSources";
+import { seesVendorNames } from "../services/prospectPool";
 import { describeScreen, screenLine } from "@shared/assistantScreen";
 import type { LookupSave } from "@shared/recordLookup";
 import { PRODUCT_KNOWLEDGE } from "../productKnowledge";
@@ -495,8 +497,10 @@ export const assistantRouter = router({
       await db.insert(aiHelpMessages).values({ conversationId: input.conversationId, role: "user", body: input.message });
 
       const caller = await getCaller(ctx);
+      // Prospect sources by the names this user may read (services/elsieSources).
+      const viewer = { seesNames: seesVendorNames(ctx) };
       const messages: Message[] = [
-        { role: "system", content: SYSTEM_PROMPT(input.pageKey, screenLine(describeScreen(input.pagePath))) },
+        { role: "system", content: `${SYSTEM_PROMPT(input.pageKey, screenLine(describeScreen(input.pagePath)))}\n\n${await sourcesLine(viewer)}` },
         ...prior.map((m) => ({ role: m.role as "user" | "assistant", content: m.body })),
         { role: "user", content: input.message },
       ];
@@ -589,6 +593,7 @@ export const assistantRouter = router({
                 description = await describeLookupSave(ctx.workspace.id, (args.input as { save: LookupSave }).save);
               }
             }
+            description = await asElsieMaySay(description, JSON.stringify(args), viewer);
             const nonce = randomBytes(24).toString("base64url");
             const expiresAt = new Date(Date.now() + PROPOSAL_TTL_MS);
             await db.insert(aiAssistantProposals).values({
@@ -649,6 +654,15 @@ export const assistantRouter = router({
       }
 
       if (!answer) answer = "I couldn't produce an answer — try rephrasing.";
+
+      // Everything this user reads, once more against the names they may not:
+      // what she worked from says whether an "Apollo" in it is a company.
+      const from = messages.slice(1).map((m) => (typeof m.content === "string" ? m.content : "")).join("\n");
+      const say = (text: string) => asElsieMaySay(text, from, viewer);
+      answer = await say(answer);
+      if (question) question = { text: await say(question.text), options: await Promise.all(question.options.map(say)) };
+      for (const n of navigations) n.label = await say(n.label);
+      for (const t of toolEvents) t.summary = await say(t.summary);
 
       // Store the answer PLUS a tool digest: later turns rebuild context from
       // stored messages, and ids the model looked up this turn must survive
@@ -970,6 +984,7 @@ export const assistantRouter = router({
         throw e;
       }
 
+      summary = await asElsieMaySay(summary, summary, { seesNames: seesVendorNames(ctx) });
       await db.update(aiAssistantProposals)
         .set({ resultSummary: summary.slice(0, 2000) } as never)
         .where(eq(aiAssistantProposals.id, proposal.id));

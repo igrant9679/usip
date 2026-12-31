@@ -11,7 +11,7 @@
  * Google Business keep their plain labels from @shared/areSources.
  */
 import { trpc } from "@/lib/trpc";
-import { ARE_SOURCES } from "@shared/areSources";
+import { ARE_SOURCES, type AreSourceId } from "@shared/areSources";
 import { PROSPECT_DATABASE_SLUGS, isProspectDatabase } from "@shared/prospectSources";
 import { anonymizeVendorText, type SourceName } from "@shared/sourceNames";
 
@@ -54,6 +54,16 @@ export function makeSourceNamer(data: { seesNames: boolean; sources: SourceName[
       return anonymizeVendorText(s, vendors);
     },
   };
+}
+
+/**
+ * The boxes that pick a campaign's sources, each under the name this viewer
+ * reads. The shared list calls every prospect database "Prospect source", so a
+ * screen that printed its labels showed four boxes nobody could tell apart, and
+ * the wizard's review printed the ids, which are the vendors (2026-12-31).
+ */
+export function sourceChoices(names: Pick<SourceNamer, "label">): Array<{ id: AreSourceId; label: string; description: string }> {
+  return ARE_SOURCES.map((s) => ({ id: s.id, label: names.label(s.id), description: s.description }));
 }
 
 /**

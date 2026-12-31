@@ -142,8 +142,9 @@ export async function areNotify(opts: AreNotifyOptions): Promise<void> {
       userId: recipient,
       kind: "are_event",
       // Read by members: "Source N", never a vendor's name (services/prospectPool).
-      title: await (await import("../../services/prospectPool")).forMembers(opts.title),
-      body: opts.body == null ? opts.body : await (await import("../../services/prospectPool")).forMembers(opts.body),
+      // These notices are about people and their companies, one of which may be called Apollo.
+      title: await (await import("../../services/prospectPool")).forMembers(opts.title, { aboutCompanies: true }),
+      body: opts.body == null ? opts.body : await (await import("../../services/prospectPool")).forMembers(opts.body, { aboutCompanies: true }),
       relatedType: opts.relatedType ?? "are_campaign",
       relatedId: opts.relatedId ?? null,
     });

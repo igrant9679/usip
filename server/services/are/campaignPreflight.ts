@@ -28,6 +28,7 @@ import { campaignSources } from "@shared/areSources";
 import { pickLinkedInAccount } from "./linkedinStep";
 import { getReoonKey } from "../reoon";
 import { isOutboundPaused } from "../outboundPause";
+import { sourceListFor } from "../prospectPool";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -51,7 +52,8 @@ export interface PreflightCampaign {
   prospectSources: unknown;
 }
 
-export async function campaignPreflight(db: Db, workspaceId: number, c: PreflightCampaign): Promise<{ checks: PreflightCheck[]; blockers: PreflightCheck[] }> {
+/** `viewer`: whether the person reading this sees the prospect sources' true names (prospectPool seesVendorNames). */
+export async function campaignPreflight(db: Db, workspaceId: number, c: PreflightCampaign, viewer: { seesNames: boolean } = { seesNames: false }): Promise<{ checks: PreflightCheck[]; blockers: PreflightCheck[] }> {
   const email = campaignChannelOn(c.channelsEnabled, "email");
   const linkedin = campaignChannelOn(c.channelsEnabled, "linkedin");
   const checks: PreflightCheck[] = [];
@@ -123,11 +125,13 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
       people = Number(r?.n ?? 0);
     } catch { people = 0; }
     const ok = sources.length > 0 || people > 0;
+    let listed: string[] = [];
+    try { listed = await sourceListFor(sources, viewer); } catch { listed = [`${sources.length} ${sources.length === 1 ? "source" : "sources"}`]; }
     checks.push({
       key: "sources", label: "Sources", ok,
       blocking: !ok,
       detail: sources.length > 0
-        ? `Discovery searches ${sources.join(", ")}${people > 0 ? `; ${people.toLocaleString("en-US")} ${people === 1 ? "person is" : "people are"} already in it` : ""}.`
+        ? `Discovery searches ${listed.join(", ")}${people > 0 ? `; ${people.toLocaleString("en-US")} ${people === 1 ? "person is" : "people are"} already in it` : ""}.`
         : people > 0
           ? `Discovery is off; the ${people.toLocaleString("en-US")} ${people === 1 ? "person" : "people"} already in it go through it.`
           : "Discovery is off and nobody is in this campaign, so there is no one to send to. Tick a source, or add people.",
