@@ -1413,7 +1413,7 @@ The page reads the numbers once when it opens. Press **Refresh** to read them ag
 
 **Engines.** One row for each background engine, counted since the server last started: its state, when it last ran, how long that took, its last success, and its runs, failures and skipped overlaps. The state is **OK**, **Running**, **Failing** or **Not run yet**. A failing engine shows its last error under its name.
 
-**Queues in this workspace.** What is waiting, what is due now, what is stuck, what failed today, and the oldest item still due. The queues are approved emails waiting to send, sequence enrolments, Revenue Engine steps, background jobs and LinkedIn lookups. Each row says which engine works through it.
+**Queues in this workspace.** What is waiting, what is due now, what is stuck, what failed today, and the oldest item still due. Steps of a campaign or sequence that isn't running are **On hold**: they count as waiting, not as due. The queues are approved emails waiting to send, sequence enrolments, Revenue Engine steps, background jobs and LinkedIn lookups. Each row says which engine works through it.
 
 **Automatic tasks today.** Each source of automatic tasks files at most its daily cap, which is set on the Tasks page. The table shows how many each source filed, its cap, and how many were held back for tomorrow.
 

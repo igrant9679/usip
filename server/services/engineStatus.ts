@@ -10,8 +10,8 @@
  * in the caller's workspace only; client errors from client_errors (this
  * workspace); slow queries from _core/slowQuery.ts.
  */
-import { and, count, desc, eq, gte, inArray, isNotNull, lt, lte } from "drizzle-orm";
-import { areExecutionQueue, bulkJobs, clientErrors, emailDrafts, enrollments, linkedinEnrichmentBatchRows } from "../../drizzle/schema";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
+import { areCampaigns, areExecutionQueue, bulkJobs, clientErrors, emailDrafts, enrollments, linkedinEnrichmentBatchRows, sequences, workspaceSettings } from "../../drizzle/schema";
 import { engineRunStatuses } from "../_core/cronGuard";
 import { slowQueryStats } from "../_core/slowQuery";
 import type { getDb } from "../db";
@@ -25,8 +25,14 @@ export interface QueueStatus {
   /** What drains it, in words. */
   drainedBy: string;
   waiting: number;
-  /** Waiting and already due (null where the queue has no due time). */
+  /** Waiting, already due and free to go (null where the queue has no due time). */
   dueNow: number | null;
+  /**
+   * Waiting where no engine will take it, and why (2026-12-31). A paused
+   * campaign's steps keep the times they had, so they counted as due: 1,379 of
+   * them, the oldest from May, read as an engine that had stopped.
+   */
+  onHold: { count: number; why: string } | null;
   /** Claimed or running but not finished within the stated time (null where not tracked). */
   stuck: number | null;
   failed24h: number | null;
@@ -54,19 +60,30 @@ export async function workspaceQueues(db: Db, workspaceId: number, now: Date = n
     db.select({ at: emailDrafts.createdAt }).from(emailDrafts).where(and(draftsWs, eq(emailDrafts.status, "approved"))).orderBy(emailDrafts.createdAt).limit(1),
   ]);
 
-  const enrWs = eq(enrollments.workspaceId, workspaceId);
-  const [enrActive, enrDue, oldestEnr] = await Promise.all([
-    n(db.select({ n: count() }).from(enrollments).where(and(enrWs, eq(enrollments.status, "active")))),
-    n(db.select({ n: count() }).from(enrollments).where(and(enrWs, eq(enrollments.status, "active"), lte(enrollments.nextActionAt, now)))),
-    db.select({ at: enrollments.nextActionAt }).from(enrollments).where(and(enrWs, eq(enrollments.status, "active"), lte(enrollments.nextActionAt, now))).orderBy(enrollments.nextActionAt).limit(1),
+  // Which ones the engine takes is sequenceEngine.ts's own rule: a paused or
+  // draft sequence holds its people, an archived one still ends them.
+  const enrGoing = and(eq(enrollments.workspaceId, workspaceId), eq(enrollments.status, "active"), inArray(sequences.status, ["active", "archived"]));
+  const itsSequence = and(eq(sequences.id, enrollments.sequenceId), eq(sequences.workspaceId, enrollments.workspaceId));
+  const [enrActive, enrFree, enrDue, oldestEnr] = await Promise.all([
+    n(db.select({ n: count() }).from(enrollments).where(and(eq(enrollments.workspaceId, workspaceId), eq(enrollments.status, "active")))),
+    n(db.select({ n: count() }).from(enrollments).innerJoin(sequences, itsSequence).where(enrGoing)),
+    n(db.select({ n: count() }).from(enrollments).innerJoin(sequences, itsSequence).where(and(enrGoing, or(isNull(enrollments.nextActionAt), lte(enrollments.nextActionAt, now))))),
+    db.select({ at: enrollments.nextActionAt }).from(enrollments).innerJoin(sequences, itsSequence).where(and(enrGoing, lte(enrollments.nextActionAt, now))).orderBy(enrollments.nextActionAt).limit(1),
   ]);
 
   const areWs = eq(areExecutionQueue.workspaceId, workspaceId);
-  const [areWaiting, areDue, areFailed, oldestAre] = await Promise.all([
+  // areEngine.ts dispatches for campaigns that are active, and for none while
+  // outbound is paused for the whole workspace.
+  const areGoing = and(areWs, eq(areExecutionQueue.status, "scheduled"), eq(areCampaigns.status, "active"));
+  const itsCampaign = and(eq(areCampaigns.id, areExecutionQueue.campaignId), eq(areCampaigns.workspaceId, areExecutionQueue.workspaceId));
+  const [outbound] = await db.select({ pausedAt: workspaceSettings.outboundPausedAt }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, workspaceId)).limit(1);
+  const allHeld = !!outbound?.pausedAt;
+  const [areWaiting, areFree, areDue, areFailed, oldestAre] = await Promise.all([
     n(db.select({ n: count() }).from(areExecutionQueue).where(and(areWs, eq(areExecutionQueue.status, "scheduled")))),
-    n(db.select({ n: count() }).from(areExecutionQueue).where(and(areWs, eq(areExecutionQueue.status, "scheduled"), lte(areExecutionQueue.scheduledAt, now)))),
+    allHeld ? 0 : n(db.select({ n: count() }).from(areExecutionQueue).innerJoin(areCampaigns, itsCampaign).where(areGoing)),
+    allHeld ? 0 : n(db.select({ n: count() }).from(areExecutionQueue).innerJoin(areCampaigns, itsCampaign).where(and(areGoing, lte(areExecutionQueue.scheduledAt, now)))),
     n(db.select({ n: count() }).from(areExecutionQueue).where(and(areWs, eq(areExecutionQueue.status, "failed"), gte(areExecutionQueue.executedAt, dayAgo)))),
-    db.select({ at: areExecutionQueue.scheduledAt }).from(areExecutionQueue).where(and(areWs, eq(areExecutionQueue.status, "scheduled"), lte(areExecutionQueue.scheduledAt, now))).orderBy(areExecutionQueue.scheduledAt).limit(1),
+    allHeld ? [] : db.select({ at: areExecutionQueue.scheduledAt }).from(areExecutionQueue).innerJoin(areCampaigns, itsCampaign).where(and(areGoing, lte(areExecutionQueue.scheduledAt, now))).orderBy(areExecutionQueue.scheduledAt).limit(1),
   ]);
 
   const jobWs = eq(bulkJobs.workspaceId, workspaceId);
@@ -84,12 +101,13 @@ export async function workspaceQueues(db: Db, workspaceId: number, now: Date = n
     db.select({ at: linkedinEnrichmentBatchRows.createdAt }).from(linkedinEnrichmentBatchRows).where(and(liWs, eq(linkedinEnrichmentBatchRows.rowStatus, "pending"))).orderBy(linkedinEnrichmentBatchRows.createdAt).limit(1),
   ]);
 
+  const held = (all: number, free: number, why: string) => (all > free ? { count: all - free, why } : null);
   return [
-    { key: "email_drafts", label: "Approved emails waiting to send", drainedBy: "the sequence engine and Send approved", waiting: draftWaiting, dueNow: null, stuck: draftStuck, failed24h: draftFailed, oldestDueAt: oldestDraft[0]?.at ?? null },
-    { key: "enrollments", label: "Sequence enrolments", drainedBy: "the sequence engine (every 5 minutes)", waiting: enrActive, dueNow: enrDue, stuck: null, failed24h: null, oldestDueAt: oldestEnr[0]?.at ?? null },
-    { key: "are_execution_queue", label: "Revenue Engine steps", drainedBy: "the Revenue Engine tick", waiting: areWaiting, dueNow: areDue, stuck: null, failed24h: areFailed, oldestDueAt: oldestAre[0]?.at ?? null },
-    { key: "bulk_jobs", label: "Background jobs", drainedBy: "the job runner", waiting: jobQueued, dueNow: null, stuck: jobStuck, failed24h: jobFailed, oldestDueAt: oldestJob[0]?.at ?? null },
-    { key: "linkedin_lookups", label: "LinkedIn lookups", drainedBy: "the LinkedIn lookup queue (every 10 minutes)", waiting: liPending, dueNow: null, stuck: null, failed24h: liFailed, oldestDueAt: oldestLi[0]?.at ?? null },
+    { key: "email_drafts", label: "Approved emails waiting to send", drainedBy: "the sequence engine and Send approved", waiting: draftWaiting, dueNow: null, onHold: null, stuck: draftStuck, failed24h: draftFailed, oldestDueAt: oldestDraft[0]?.at ?? null },
+    { key: "enrollments", label: "Sequence enrolments", drainedBy: "the sequence engine (every 5 minutes)", waiting: enrActive, dueNow: enrDue, onHold: held(enrActive, enrFree, "because the sequence isn't running"), stuck: null, failed24h: null, oldestDueAt: oldestEnr[0]?.at ?? null },
+    { key: "are_execution_queue", label: "Revenue Engine steps", drainedBy: "the Revenue Engine tick", waiting: areWaiting, dueNow: areDue, onHold: held(areWaiting, areFree, allHeld ? "while outbound is paused for the workspace" : "because the campaign isn't running"), stuck: null, failed24h: areFailed, oldestDueAt: oldestAre[0]?.at ?? null },
+    { key: "bulk_jobs", label: "Background jobs", drainedBy: "the job runner", waiting: jobQueued, dueNow: null, onHold: null, stuck: jobStuck, failed24h: jobFailed, oldestDueAt: oldestJob[0]?.at ?? null },
+    { key: "linkedin_lookups", label: "LinkedIn lookups", drainedBy: "the LinkedIn lookup queue (every 10 minutes)", waiting: liPending, dueNow: null, onHold: null, stuck: null, failed24h: liFailed, oldestDueAt: oldestLi[0]?.at ?? null },
   ];
 }
 
