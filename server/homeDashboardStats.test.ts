@@ -55,8 +55,10 @@ describe("dashboards read the send log the ARE campaigns write (owner report 202
 });
 
 describe("Home's prospects query clears the server's validation floor", () => {
-  it("perPage in Home.tsx >= the zod minimum in prospects.list", () => {
-    const homeMatch = /trpc\.prospects\.list\.useQuery\(\{ page: 1, perPage: (\d+) \}/.exec(home);
+  it("perPage in Home's Pipeline view >= the zod minimum in prospects.list", () => {
+    // The Today view asks prospects.suggested since 2026-12-31.
+    const pipeline = readFileSync(join(__dirname, "..", "client/src/pages/usip/Dashboard.tsx"), "utf8");
+    const homeMatch = /trpc\.prospects\.list\.useQuery\(\{ page: 1, perPage: (\d+) \}/.exec(pipeline);
     expect(homeMatch, "Home's prospects.list call shape moved — re-anchor").toBeTruthy();
     const floorMatch = /perPage: z\.number\(\)\.int\(\)\.min\((\d+)\)/.exec(prospectsRouter);
     expect(floorMatch, "prospects.list perPage zod floor moved — re-anchor").toBeTruthy();

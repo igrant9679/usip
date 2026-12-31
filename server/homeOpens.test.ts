@@ -85,13 +85,13 @@ describe("each line opens what it names", () => {
   });
 
   it("a person, a company, a deal and a recommendation", () => {
-    h.queries["prospects.list"] = got({ data: [{ id: 5, firstName: "Cal", lastName: "Orr" }] });
+    h.queries["prospects.suggested"] = got({ basis: "fit", people: [{ id: 5, name: "Cal Orr", title: null, company: null, fit: "good" }] });
     h.queries["accounts.list"] = got([{ id: 6, name: "Hillside Schools" }]);
     h.queries["opportunities.recent"] = got([{ id: 7, name: "Website", stage: "won", value: 10 }]);
     h.queries["dataHealth.getMetrics"] = got({ total: 10, pctWithEmail: 60 });
     const html = page();
-    expect(links(card(html, "Suggested leads"))).toEqual(["/v2/people", "/prospects/5"]);
-    expect(links(card(html, "Top companies"))).toEqual(["/v2/companies", "/v2/companies/6"]);
+    expect(links(card(html, "People to reach out to"))).toEqual(["/v2/people", "/prospects/5"]);
+    expect(links(card(html, "Recently updated companies"))).toEqual(["/v2/companies", "/v2/companies/6"]);
     expect(links(card(html, "Pending deals"))).toEqual(["/pipeline", "/opportunities/7"]);
     expect(links(card(html, "Recommendations"))).toEqual(["/v2/data-enrichment"]);
     // Every one of them is a page.
@@ -111,6 +111,32 @@ describe("each line opens what it names", () => {
       expect(src, f).toContain("taskRecordHref(");
       expect(src, f).not.toMatch(/case "opportunity": return/);
     }
+  });
+});
+
+describe("a card's name and words match what it lists", () => {
+  const withPeople = (basis: string, fit: string | null) => {
+    h.queries["prospects.suggested"] = got({ basis, people: [{ id: 5, name: "Cal Orr", title: "Clerk", company: "Pine County", fit }] });
+    return card(page(), "People to reach out to");
+  };
+  it("the people to reach out to say why they are there", () => {
+    const best = withPeople("fit", "excellent");
+    expect(best).toContain("Your best fits with a checked address that nobody is working on yet: no email, open task, campaign or sequence.");
+    expect(best).toContain(">Excellent fit<");
+    expect(best).toContain("Clerk · Pine County");
+    // No fit score: it doesn't claim one.
+    const newest = withPeople("newest", null);
+    expect(newest).toContain("Your newest people with a checked address");
+    expect(newest).not.toMatch(/ fit<|best fits/);
+    h.queries["prospects.suggested"] = got({ basis: "fit", people: [] });
+    expect(card(page(), "People to reach out to")).toContain("Nobody new to suggest.");
+  });
+  it("nothing is called top, suggested or yours that isn't", () => {
+    const home = read("client/src/pages/usip/Home.tsx");
+    expect([...home.matchAll(/^    title: "([^"]+)"/gm)].map((m) => m[1])).toEqual([
+      "Recommendations", "People to reach out to", "Recently updated companies", "Your tasks", "Replies to answer", "Email stats", "Call stats", "Pending deals", "Sequence stats", "Data health",
+    ]);
+    expect(home).not.toContain("trpc.prospects.list.");
   });
 });
 
@@ -148,7 +174,7 @@ describe("your tasks start with today", () => {
 describe("a card says nothing it doesn't know yet", () => {
   it("while it loads, and when it couldn't", () => {
     const loading = page();
-    for (const claim of ["No open tasks", "No replies to answer", "No prospects yet", "No accounts yet", "No open deals", "Nothing to recommend"]) expect(loading).not.toContain(claim);
+    for (const claim of ["No open tasks", "No replies to answer", "Nobody new to suggest", "No accounts yet", "No open deals", "Nothing to recommend"]) expect(loading).not.toContain(claim);
     expect(loading.match(/Loading…/g)).toHaveLength(ALL.length);
     expect(loading.match(/>–<\/span>/g), "the three figures at the top").toHaveLength(3);
     h.queries["tasks.list"] = { data: undefined, isError: true };

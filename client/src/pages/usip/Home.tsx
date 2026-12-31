@@ -52,7 +52,7 @@ const LS_HEIGHTS = "velocity_home_heights_v1";
 
 type Ctx = {
   accent: string;
-  people: any[];
+  suggested: { basis: "fit" | "newest"; people: Array<{ id: number; name: string; title: string | null; company: string | null; fit: keyof typeof FIT_WORDS | null }> } | undefined;
   companies: any[];
   tasks: any[];
   sequences: any[];
@@ -106,6 +106,8 @@ function statRow(items: { l: string; v: string | number }[], accent: string) {
   );
 }
 
+const FIT_WORDS = { excellent: "Excellent fit", good: "Good fit", fair: "Fair fit" } as const;
+
 const WIDGETS: Record<string, WidgetDef> = {
   recommendations: {
     title: "Recommendations", category: "Recommended", icon: Lightbulb,
@@ -126,13 +128,28 @@ const WIDGETS: Record<string, WidgetDef> = {
     },
   },
   people: {
-    title: "Suggested leads", category: "Execution", icon: Users, all: { label: "All people", href: "/v2/people" },
-    render: (c) => c.people.length === 0 ? <EmptyHint text="No prospects yet." /> : (
-      <div>{c.people.slice(0, 5).map((p) => <MiniRow key={p.id} href={`/prospects/${p.id}`} primary={`${p.firstName} ${p.lastName}`} secondary={[p.title, p.company].filter(Boolean).join(" · ")} right={p.email ? <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1"><Mail className="size-3" /> email</span> : <span className="text-[11px] text-muted-foreground">no email</span>} />)}</div>
-    ),
+    // Called "Suggested leads" until 2026-12-31, and listed the five newest
+    // rows of People, whoever they were (services/suggestedPeople.ts).
+    title: "People to reach out to", category: "Execution", icon: Users, all: { label: "All people", href: "/v2/people" },
+    render: (c) => {
+      const { basis, people } = c.suggested ?? { basis: "newest", people: [] };
+      return people.length === 0
+        ? <EmptyHint text="Nobody new to suggest. People with a checked address show up here until somebody starts on them." />
+        : (
+          <div>
+            <p className="pb-1 text-[11px] text-muted-foreground">
+              {basis === "fit" ? "Your best fits" : "Your newest people"} with a checked address that nobody is working on yet: no email, open task, campaign or sequence.
+            </p>
+            {people.map((p) => (
+              <MiniRow key={p.id} href={`/prospects/${p.id}`} primary={p.name} secondary={[p.title, p.company].filter(Boolean).join(" · ") || undefined}
+                right={p.fit ? <span className="shrink-0 text-[11px] text-muted-foreground">{FIT_WORDS[p.fit]}</span> : undefined} />
+            ))}
+          </div>
+        );
+    },
   },
   companies: {
-    title: "Top companies", category: "Execution", icon: Building2, all: { label: "All companies", href: "/v2/companies" },
+    title: "Recently updated companies", category: "Execution", icon: Building2, all: { label: "All companies", href: "/v2/companies" },
     render: (c) => c.companies.length === 0 ? <EmptyHint text="No accounts yet." /> : (
       <div>{c.companies.slice(0, 5).map((a) => <MiniRow key={a.id} href={`/v2/companies/${a.id}`} primary={a.name} secondary={[a.industry, a.region].filter(Boolean).join(" · ") || a.domain} />)}</div>
     ),
@@ -171,7 +188,7 @@ const WIDGETS: Record<string, WidgetDef> = {
       ),
   },
   "email-stats": {
-    title: "Your email stats", category: "Summary", icon: Mail,
+    title: "Email stats", category: "Summary", icon: Mail,
     render: (c) => statRow([
       { l: "Sent (24h)", v: c.attention?.digest24h.emailsSent ?? 0 },
       { l: "Replies (24h)", v: c.attention?.digest24h.repliesReceived ?? 0 },
@@ -262,9 +279,8 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
   // leads" rendered "No prospects yet." against 1,190 real People (owner
   // screenshot 2026-08-26). A filter either narrows the view or it lies —
   // and so does a silently-defaulted error.
-  const peopleQ = trpc.prospects.list.useQuery({ page: 1, perPage: 10 });
-  const people = ((peopleQ.data as any)?.data ?? []) as any[];
-  // The "Top companies" card shows five.
+  const suggestedQ = trpc.prospects.suggested.useQuery();
+  // The companies card shows five, the last changed first.
   const companiesQ = trpc.accounts.list.useQuery({ limit: 5 });
   const companies = (companiesQ.data ?? []) as any[];
   // "Your tasks" listed everyone's (audit 2026-10-20, G57).
@@ -293,11 +309,11 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
   const attention = attentionQ.data as any;
   const stageLabel = useStageLabel();
   const { timezone: timeZone } = useWorkspaceTimezone();
-  const ctx: Ctx = { accent, people, companies, tasks, sequences, metrics, replies, deals, calls, convStats, attention, stageLabel, timeZone, now: Date.now() };
+  const ctx: Ctx = { accent, suggested: suggestedQ.data, companies, tasks, sequences, metrics, replies, deals, calls, convStats, attention, stageLabel, timeZone, now: Date.now() };
   // Until a card's figures are here it says so: "No open tasks. Nice." flashed
   // by on every load, and stayed when the load had failed.
   const cardStates: Record<string, CardState> = {
-    recommendations: cardState(metricsQ), people: cardState(peopleQ), companies: cardState(companiesQ), tasks: cardState(tasksQ),
+    recommendations: cardState(metricsQ), people: cardState(suggestedQ), companies: cardState(companiesQ), tasks: cardState(tasksQ),
     "recent-replies": cardState(repliesQ), "email-stats": cardState(attentionQ, convStatsQ, metricsQ), "call-stats": cardState(callsQ),
     "pending-deals": cardState(dealsQ), "sequence-stats": cardState(sequencesQ), "data-health": cardState(metricsQ),
   };
