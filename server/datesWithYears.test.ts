@@ -52,7 +52,6 @@ const ALWAYS_NEAR: Record<string, string> = {
   "client/src/components/usip/AreBulkActionBar.tsx": "the steps of an enrolment made today",
   "client/src/components/usip/SequenceTimelinePreview.tsx": "the steps of an enrolment made now",
   "client/src/pages/usip/SequenceEditor.tsx": "when a step would go out if it started now",
-  "client/src/components/usip/WhatsNew.tsx": "the newest changes",
   "client/src/pages/BookingManagePage.tsx": "times on offer",
   "client/src/pages/BookingPage.tsx": "times on offer",
   "client/src/pages/ChatPage.tsx": "times on offer",

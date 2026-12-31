@@ -1,18 +1,20 @@
 /**
  * What's new (owner, 2026-12-09): a banner under the top bar listing what
- * changed in Velocity since this person last looked (the last seven days for
- * someone who never has), and a dialog with Since your last visit and This
+ * changed in Velocity since this person last looked (for someone who never
+ * has, the last seven days, but nothing from before they joined), and a dialog with Since your last visit and This
  * week. Got it, or closing the dialog, marks it seen until the next change.
+ * A long list opens with its main entries, the smaller ones folded below.
  * The entries live in shared/whatsNew.ts.
  */
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { Sparkles } from "lucide-react";
+import { ChevronDown, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { trpc } from "@/lib/trpc";
 import { tablistProps, tabProps } from "@/lib/tabs";
-import { WHATS_NEW, WHATS_NEW_WEEK_MS, whatsNewSince, whatsNewThisWeek, type WhatsNewEntry } from "@shared/whatsNew";
+import { clearYear } from "@shared/clearYear";
+import { WHATS_NEW, WHATS_NEW_WEEK_MS, whatsNewParts, whatsNewSince, whatsNewThisWeek, type WhatsNewEntry } from "@shared/whatsNew";
 
 /** Opens the dialog from anywhere (the Help drawer's What's new link). */
 export const WHATS_NEW_EVENT = "velocity:whats-new";
@@ -20,21 +22,48 @@ export function openWhatsNew() { window.dispatchEvent(new Event(WHATS_NEW_EVENT)
 
 const live = (now: number) => WHATS_NEW.filter((e) => new Date(e.at).getTime() <= now);
 
-/** What the banner lists: newer than the last look, or the last week for someone who never looked. */
-export function unseenEntries(seenAt: Date | string | null | undefined, now = Date.now()): WhatsNewEntry[] {
-  return whatsNewSince(seenAt ?? new Date(now - WHATS_NEW_WEEK_MS), live(now));
+/**
+ * What the banner lists: newer than the last look. For someone who never
+ * looked, the last week, and only from the day they joined: on a first day all
+ * of Velocity is new, and "115 changes this week" was the first thing it said.
+ */
+export function unseenEntries(seenAt: Date | string | null | undefined, now = Date.now(), joinedAt?: Date | string | null): WhatsNewEntry[] {
+  const from = seenAt ?? new Date(Math.max(now - WHATS_NEW_WEEK_MS, joinedAt ? new Date(joinedAt).getTime() : 0));
+  return whatsNewSince(from, live(now));
 }
 
-export function bannerSummary(entries: WhatsNewEntry[]): string {
+/** The two that matter most, by name, and how many more. */
+export function bannerSummary(all: WhatsNewEntry[]): string {
+  const { first, smaller } = whatsNewParts(all);
+  const entries = [...first, ...smaller];
   if (entries.length === 1) return entries[0].title;
   if (entries.length === 2) return `${entries[0].title} and ${entries[1].title}`;
   return `${entries[0].title}, ${entries[1].title} and ${entries.length - 2} more`;
 }
 
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", ...clearYear(new Date(iso)) });
 
-function EntryList({ entries, onOpen }: { entries: WhatsNewEntry[]; onOpen: () => void }) {
+/** One tab's entries: the main ones, and the smaller ones once asked for. */
+export function EntryList({ entries, onOpen }: { entries: WhatsNewEntry[]; onOpen: () => void }) {
+  const [all, setAll] = useState(false);
+  const { first, smaller } = whatsNewParts(entries);
   if (!entries.length) return <p className="py-6 text-center text-sm text-muted-foreground">Nothing new here yet.</p>;
+  return (
+    <div>
+      <Entries entries={first} onOpen={onOpen} />
+      {smaller.length > 0 && (
+        <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all}
+          className="flex w-full items-center gap-1.5 border-t py-3 text-left text-sm font-medium text-muted-foreground hover:text-foreground">
+          <ChevronDown className={`size-4 shrink-0 transition-transform ${all ? "rotate-180" : ""}`} aria-hidden="true" />
+          {smaller.length} smaller improvement{smaller.length === 1 ? "" : "s"}
+        </button>
+      )}
+      {all && <Entries entries={smaller} onOpen={onOpen} />}
+    </div>
+  );
+}
+
+function Entries({ entries, onOpen }: { entries: WhatsNewEntry[]; onOpen: () => void }) {
   return (
     <ul className="divide-y">
       {entries.map((e) => (
@@ -70,7 +99,7 @@ export function WhatsNewDialog({ open, onOpenChange, sinceLast }: { open: boolea
             </button>
           ))}
         </div>
-        <EntryList entries={shown} onOpen={() => onOpenChange(false)} />
+        <EntryList key={tab} entries={shown} onOpen={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
@@ -80,10 +109,10 @@ export function WhatsNewBanner() {
   const utils = trpc.useUtils();
   const status = trpc.whatsNew.status.useQuery(undefined, { staleTime: 5 * 60_000 });
   // Silent on failure: the banner is already hidden for this visit, and it simply shows again next time.
-  const markSeen = trpc.whatsNew.markSeen.useMutation({ meta: { silentError: true }, onSuccess: (d) => utils.whatsNew.status.setData(undefined, { seenAt: d.seenAt }) });
+  const markSeen = trpc.whatsNew.markSeen.useMutation({ meta: { silentError: true }, onSuccess: (d) => utils.whatsNew.status.setData(undefined, (was) => ({ joinedAt: was?.joinedAt ?? null, seenAt: d.seenAt })) });
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const unseen = useMemo(() => (status.data ? unseenEntries(status.data.seenAt) : []), [status.data]);
+  const unseen = useMemo(() => (status.data ? unseenEntries(status.data.seenAt, Date.now(), status.data.joinedAt) : []), [status.data]);
   const seen = () => { setHidden(true); markSeen.mutate(); };
   useEffect(() => {
     const show = () => setOpen(true);
