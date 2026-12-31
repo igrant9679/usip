@@ -11,6 +11,7 @@
  * it (the browser asks first), and so does signing out.
  */
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { isEmptyEmailBody } from "@shared/emailBody";
 
 const kept = new Map<string, string>();
 const watchers = new Set<() => void>();
@@ -76,6 +77,33 @@ function listenForReload() {
 export function useHasKeptEmail(key: string): boolean {
   return useSyncExternalStore(watch, () => emails.has(key), () => false);
 }
+
+/**
+ * The subject and body written in a lead's or contact's own email form, kept
+ * under whom it is for. `key` names them: one record, or the leads ticked.
+ */
+export function useKeptLetter(key: string) {
+  const [subject, setSubject] = useKeptDraft(`${key}:subject`);
+  const [body, setRaw] = useKeptDraft(`${key}:body`);
+  // An emptied rich editor still says "<p></p>".
+  const setBody = useCallback((html: string) => {
+    const blank = isEmptyEmailBody(html);
+    setRaw(blank ? "" : html);
+    if (blank) keepDraft(`${key}:ai`, "");
+  }, [key, setRaw]);
+  // Whether AI wrote it, for the sent email's record: true of this letter only, also after the form was closed.
+  const byAi = useSyncExternalStore(watch, () => keptDraft(`${key}:ai`) !== "", () => false);
+  const setByAi = useCallback(() => keepDraft(`${key}:ai`, "yes"), [key]);
+  return { subject, setSubject, body, setBody, byAi, setByAi };
+}
+
+/** That letter went out, or was thrown away. */
+export function dropLetter(key: string) {
+  for (const part of ["subject", "body", "ai"]) keepDraft(`${key}:${part}`, "");
+}
+
+/** The leads ticked, whatever order they were ticked in. */
+export const lettersToLeads = (ids: readonly number[]) => `leads:${[...ids].sort((a, b) => a - b).join(",")}`;
 
 /** The browser asks before a reload or a closed tab takes away what is on the screen. */
 export function useWarnBeforeReload(on: boolean) {

@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "letters-to-leads-wait", at: "2026-12-31T10:30:00Z",
+    title: "An email to a lead stays with that lead",
+    body: "On Leads, an email you started and cancelled was still in the box when you ticked other leads and pressed Send email again. Now each email belongs to the leads it was written for, and waits for them. The Send Email and LinkedIn tabs of a lead or contact keep what you wrote too, and Send Email says (draft).",
+    href: "/leads",
+  },
+  {
     id: "unfinished-emails-wait", at: "2026-12-31T10:20:00Z",
     title: "An email you didn't finish waits for you",
     body: "In Inbox → Mailbox, closing the email box threw away what you had written. Now it's kept, attachments and all, while the tab stays open: the button reads Continue reply, Continue forward or Continue email until you send it or press Discard. The box also shows which mailbox the email goes out from.",

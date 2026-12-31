@@ -281,7 +281,7 @@ describe("R5 · one capped request, a result per lead", () => {
     const src = read("client/src/pages/usip/Leads.tsx");
     const modal = src.slice(src.indexOf("function SendEmailModal("), src.indexOf("/* ─── Main Leads page"));
     expect(modal).toContain("trpc.leads.sendAdHocEmailBulk.useMutation");
-    expect(modal).toContain("send.mutate({ leadIds, subject, body, aiGenerated: compose.isSuccess });");
+    expect(modal).toContain("send.mutate({ leadIds, subject, body, aiGenerated: byAi });");
     expect(modal).not.toContain("for (const leadId of leadIds)");
     expect(modal).toContain("disabled={!subject || isEmptyEmailBody(body) || sending || tooMany}");
     expect(src).toContain("const LEAD_BULK_SEND_MAX = 50;");
