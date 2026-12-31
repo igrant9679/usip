@@ -368,6 +368,20 @@ describe("catching up after a save", () => {
     expect(await catchUpScores(WS)).toBe(0);
     expect(await caller().scoring.fitProgress({ object: "person" })).toEqual({ total: 1, waiting: 0 });
   });
+  it("nor has one whose set holds no rule; the first rules saved over it score everybody", async () => {
+    rows("score_models").push({ id: 70, workspaceId: WS, objectType: "person", isPrimary: true, status: "active", name: "Ideal buyer fit", updatedAt: new Date(0), excellentMin: 80, goodMin: 60, fairMin: 35, notFitMax: 34 });
+    // Another workspace's rules are not this set's.
+    rows("score_criteria").push({ id: 1, workspaceId: OTHER, scoreModelId: 70, groupId: 1, fieldName: "title", operator: "mentions", valueJson: ["clerk"], points: 5, criterionType: "stackable" });
+    person(1); person(2);
+    rows("score_results").push({ id: 1, workspaceId: WS, scoreModelId: 70, objectType: "person", objectId: 1, normalizedScore: "97.00", rating: "excellent", isDisqualified: false, calculatedAt: new Date(0) });
+    expect(await caller().scoring.fitProgress({ object: "person" })).toEqual({ total: 2, waiting: 0 });
+    const { active, earlier } = await caller().scoring.fitRules({ object: "person" });
+    expect([active!.rules.sections, earlier]).toEqual([[], []]);
+    await caller().scoring.saveFitRules({ object: "person", name: "Ours", rules: set([rule({ value: ["dean"] })]), version: active!.version });
+    await settle();
+    expect([scoreOf(1), scoreOf(2)]).toEqual([[0, "not_a_fit"], [0, "not_a_fit"]]);
+    expect((await caller().scoring.fitRules({ object: "person" })).earlier).toEqual([]);
+  });
 });
 
 it("a rule can't be hung on another workspace's set", async () => {

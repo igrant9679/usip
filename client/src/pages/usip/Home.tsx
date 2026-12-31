@@ -32,6 +32,7 @@ import { PageTitleRow } from "@/components/usip/PageTitleRow";
 import { AttentionPanel } from "@/components/usip/AttentionPanel";
 import { SetupChecklist } from "@/components/usip/SetupChecklist";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -45,14 +46,15 @@ import { ResponsiveRail } from "@/components/usip/ResponsiveRail";
 import { useStageLabel } from "@/lib/stageLabels";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
 import { taskRecordHref } from "@/lib/taskRecord";
-import { cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome, type CardState } from "@/lib/homeCards";
+import { UNCONFIRMED_FITS_HREF, cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome, type CardState } from "@/lib/homeCards";
 
 const LS_KEY = "velocity_home_layout_v1";
 const LS_HEIGHTS = "velocity_home_heights_v1";
 
 type Ctx = {
   accent: string;
-  suggested: { basis: keyof typeof SUGGESTED_BECAUSE; people: Array<{ id: number; name: string; title: string | null; company: string | null; fit: keyof typeof FIT_WORDS | null }> } | undefined;
+  isManager: boolean;
+  suggested: { basis: keyof typeof SUGGESTED_BECAUSE; people: Array<{ id: number; name: string; title: string | null; company: string | null; fit: keyof typeof FIT_WORDS | null }>; unconfirmed?: number } | undefined;
   companies: any[];
   tasks: any[];
   sequences: any[];
@@ -133,9 +135,19 @@ const WIDGETS: Record<string, WidgetDef> = {
     // rows of People, whoever they were (services/suggestedPeople.ts).
     title: "People to reach out to", category: "Execution", icon: Users, all: { label: "All people", href: "/v2/people?sort=fit" },
     render: (c) => {
-      const { basis, people } = c.suggested ?? { basis: "newest" as const, people: [] };
+      const { basis, people, unconfirmed = 0 } = c.suggested ?? { basis: "newest" as const, people: [] };
+      // Said here because nothing else does: they are in no list of problems,
+      // they just never come up.
+      const more = unconfirmed > 0 && (
+        <p className="pt-2 text-xs text-muted-foreground">
+          {unconfirmed.toLocaleString()} good {unconfirmed === 1 ? "fit has" : "fits have"} an email address that isn't confirmed, so campaigns leave them out.{" "}
+          <Link href={UNCONFIRMED_FITS_HREF} className="font-medium text-foreground underline underline-offset-2">Show them</Link>
+          {/* Only a manager's toolbar has it (SelectionToolbar.tsx). */}
+          {c.isManager ? ", select them, and choose Enrich, then Verify emails." : ". A manager can verify the addresses."}
+        </p>
+      );
       return people.length === 0
-        ? <EmptyHint text="Nobody new to suggest. People with a checked address show up here until somebody starts on them." />
+        ? <><EmptyHint text="Nobody new to suggest. People with a checked address show up here until somebody starts on them." />{more}</>
         : (
           <div>
             <p className="pb-1 text-[11px] text-muted-foreground">
@@ -145,6 +157,7 @@ const WIDGETS: Record<string, WidgetDef> = {
               <MiniRow key={p.id} href={`/prospects/${p.id}`} primary={p.name} secondary={[p.title, p.company].filter(Boolean).join(" · ") || undefined}
                 right={<span className="shrink-0 text-[11px] text-muted-foreground">{p.fit ? FIT_WORDS[p.fit] : "Not scored yet"}</span>} />
             ))}
+            {more}
           </div>
         );
     },
@@ -265,6 +278,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
   const [, setLocation] = useLocation();
   const accent = useAccentColor();
   const { user } = useAuth();
+  const { isManager } = useWorkspaceRole();
 
   const [editing, setEditing] = useState(false);
   const [layout, setLayout] = useState<string[]>(loadLayout);
@@ -310,7 +324,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
   const attention = attentionQ.data as any;
   const stageLabel = useStageLabel();
   const { timezone: timeZone } = useWorkspaceTimezone();
-  const ctx: Ctx = { accent, suggested: suggestedQ.data, companies, tasks, sequences, metrics, replies, deals, calls, convStats, attention, stageLabel, timeZone, now: Date.now() };
+  const ctx: Ctx = { accent, isManager, suggested: suggestedQ.data, companies, tasks, sequences, metrics, replies, deals, calls, convStats, attention, stageLabel, timeZone, now: Date.now() };
   // Until a card's figures are here it says so: "No open tasks. Nice." flashed
   // by on every load, and stayed when the load had failed.
   const cardStates: Record<string, CardState> = {

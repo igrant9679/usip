@@ -9,7 +9,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 
-const h = vi.hoisted(() => ({ queries: {} as Record<string, unknown>, layout: null as string | null }));
+const h = vi.hoisted(() => ({ queries: {} as Record<string, unknown>, layout: null as string | null, isManager: true }));
 vi.mock("@/lib/trpc", () => {
   const proc = (path: string) => ({ useQuery: () => h.queries[path] ?? { data: undefined, isError: false }, useMutation: () => ({ mutate: () => {} }) });
   return { trpc: new Proxy({ useUtils: () => ({}) } as Record<string, unknown>, { get: (t, r: string) => (r in t ? t[r] : new Proxy({}, { get: (_u, p: string) => proc(`${r}.${p}`) })) }) };
@@ -25,6 +25,7 @@ vi.mock("@/components/usip/SetupChecklist", () => ({ SetupChecklist: () => null 
 vi.mock("@/components/usip/QueryState", () => ({ FailedLoadsBanner: () => null }));
 vi.mock("@/components/usip/ResponsiveRail", () => ({ ResponsiveRail: () => null }));
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: 21, name: "Rita Rep" } }) }));
+vi.mock("@/hooks/useWorkspaceRole", () => ({ useWorkspaceRole: () => ({ isManager: h.isManager }) }));
 vi.mock("@/hooks/useHomeView", () => ({ useHomeView: () => ({ homeView: "today", setHomeView: () => {} }) }));
 vi.mock("@/hooks/useWorkspaceTimezone", () => ({ useWorkspaceTimezone: () => ({ timezone: "UTC" }) }));
 
@@ -32,7 +33,7 @@ import Home from "../client/src/pages/usip/Home";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { SEED_FINGERPRINT } from "./seed";
 import { orphanSeedTasks } from "./services/sampleData";
-import { cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome } from "../client/src/lib/homeCards";
+import { UNCONFIRMED_FITS_HREF, cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome } from "../client/src/lib/homeCards";
 import { taskRecordHref } from "../client/src/lib/taskRecord";
 import { inboxStateFrom, replyFilterFrom } from "../client/src/lib/inboxTabs";
 
@@ -51,7 +52,7 @@ const links = (html: string) => [...html.matchAll(/<a href="([^"]+)"/g)].map((m)
 const page = () => renderToStaticMarkup(createElement(Home));
 
 beforeEach(() => {
-  h.queries = {};
+  h.queries = {}; h.isManager = true;
   vi.stubGlobal("localStorage", { getItem: (k: string) => (k === "velocity_home_layout_v1" ? JSON.stringify(ALL) : null), setItem: () => {} });
 });
 
@@ -132,6 +133,22 @@ describe("a card's name and words match what it lists", () => {
     expect(withPeople("both", null)).toContain("Your best fits, then your newest people, with a checked address that nobody is working on yet");
     h.queries["prospects.suggested"] = got({ basis: "fit", people: [] });
     expect(card(page(), "People to reach out to")).toContain("Nobody new to suggest.");
+  });
+  it("good fits with an unconfirmed address are counted, and opened, whether or not there is somebody to suggest", () => {
+    const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
+    for (const people of [[], [{ id: 5, name: "Cal Orr", title: null, company: null, fit: "good" }]]) {
+      h.queries["prospects.suggested"] = got({ basis: "fit", people, unconfirmed: 1114 });
+      const html = card(page(), "People to reach out to");
+      expect(text(html)).toContain("1,114 good fits have an email address that isn't confirmed, so campaigns leave them out. Show them, select them, and choose Enrich, then Verify emails.");
+      expect(links(html)).toContain(UNCONFIRMED_FITS_HREF.replace(/&/g, "&amp;"));
+    }
+    h.queries["prospects.suggested"] = got({ basis: "fit", people: [], unconfirmed: 1 });
+    expect(text(card(page(), "People to reach out to"))).toContain("1 good fit has an email address that isn't confirmed, so campaigns leave them out. Show them, select them,");
+    // Verifying is a manager's: nobody else is sent to look for a button they don't have.
+    h.isManager = false;
+    expect(text(card(page(), "People to reach out to"))).toContain("Show them. A manager can verify the addresses.");
+    h.queries["prospects.suggested"] = got({ basis: "fit", people: [], unconfirmed: 0 });
+    expect(text(card(page(), "People to reach out to"))).not.toContain("confirmed");
   });
   it("nothing is called top, suggested or yours that isn't", () => {
     const home = read("client/src/pages/usip/Home.tsx");

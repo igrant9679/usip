@@ -120,7 +120,10 @@ export async function fitProgress(db: Db, ws: number, object: FitObject): Promis
 async function progress(db: Db, ws: number, object: FitObject, model: Model | null): Promise<{ total: number; waiting: number }> {
   const subject = object === "company" ? accounts : prospects;
   const [{ n: total }] = await db.select({ n: count() }).from(subject).where(eq(subject.workspaceId, ws));
-  if (!model) return { total: Number(total), waiting: 0 };
+  // A set without a single rule scores nobody (keepScores.ts), so nobody waits
+  // for it. The sample data comes with one.
+  const [{ n: rules }] = model ? await db.select({ n: count() }).from(scoreCriteria).where(and(eq(scoreCriteria.workspaceId, ws), eq(scoreCriteria.scoreModelId, model.id))) : [{ n: 0 }];
+  if (!model || Number(rules) === 0) return { total: Number(total), waiting: 0 };
   const result = and(eq(scoreResults.objectId, subject.id), eq(scoreResults.workspaceId, ws), eq(scoreResults.scoreModelId, model.id), eq(scoreResults.objectType, object));
   const [{ n: never }] = await db.select({ n: count() }).from(subject).leftJoin(scoreResults, result).where(and(eq(subject.workspaceId, ws), isNull(scoreResults.id)));
   const [{ n: before }] = await db.select({ n: count() }).from(subject).innerJoin(scoreResults, result).where(and(eq(subject.workspaceId, ws), lte(scoreResults.calculatedAt, model.updatedAt)));

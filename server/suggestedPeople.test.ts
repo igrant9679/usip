@@ -17,14 +17,17 @@ vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: as
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { DO_NOT_CONTACT_FLAG } from "./services/doNotContactCompanies";
+import { UNCONFIRMED_FITS } from "./services/suggestedPeople";
+import { UNCONFIRMED_FITS_HREF } from "../client/src/lib/homeCards";
 
 const WS = 2, OTHER = 5, ME = 1, MODEL = 11;
 const rows = (t: string) => h.db.rowsOf(t) as any[];
-const suggested = () => appRouter.createCaller({
+const api = () => appRouter.createCaller({
   user: { id: ME, openId: "u", email: "a@lsi.example", name: "A", loginMethod: "password", role: "user", createdAt: new Date(), updatedAt: new Date(), lastSignedIn: new Date() },
   req: { protocol: "https", headers: { "x-workspace-id": String(WS), host: "app.example" } },
   res: { clearCookie: () => {} },
-} as unknown as TrpcContext).prospects.suggested();
+} as unknown as TrpcContext);
+const suggested = () => api().prospects.suggested();
 const ids = async () => (await suggested()).people.map((p) => p.id);
 
 let nextId = 1000;
@@ -170,7 +173,7 @@ describe("who is suggested", () => {
   });
 
   it("a model that has scored nobody is no basis either; and nobody at all is an empty list", async () => {
-    expect(await suggested()).toEqual({ basis: "newest", people: [] });
+    expect(await suggested()).toEqual({ basis: "newest", people: [], unconfirmed: 0 });
     const a = person(null);
     expect(await suggested()).toMatchObject({ basis: "newest", people: [{ id: a.id }] });
   });
@@ -179,6 +182,25 @@ describe("who is suggested", () => {
     const a = person(60, { firstName: "Ada", lastName: "Example, PMP" }), b = person(50, { firstName: null, lastName: null });
     expect((await suggested()).people.map((p) => p.name)).toEqual(["Ada Example", b.email]);
     expect(a.id).toBeTruthy();
+  });
+
+  it("counts the good fits whose address isn't confirmed, as the list it opens does", async () => {
+    const a = person(90, { emailStatus: null }), b = person(35, { emailStatus: "unknown" });
+    person(20, { emailStatus: null }); // only a fair fit
+    person(null, { emailStatus: null }); person(90); person(90, { emailStatus: "invalid" }); person(90, { emailStatus: "accept_all" });
+    person(90, { emailStatus: null, email: null }); person(90, { emailStatus: null, email: "" });
+    person(90, { emailStatus: null, verificationStatus: "rejected" }); person(90, { emailStatus: null, workspaceId: OTHER });
+    expect((await suggested()).unconfirmed).toBe(2);
+    // The address the card links to is the same filter, read as the People page reads it.
+    const at = new URLSearchParams(UNCONFIRMED_FITS_HREF.split("?")[1]);
+    expect({ fits: at.get("fit")!.split(","), emailStatus: at.get("emailStatus"), hasEmail: at.get("hasEmail") === "1" }).toEqual(UNCONFIRMED_FITS);
+    expect((await api().prospects.list({ page: 1, perPage: 50, ...UNCONFIRMED_FITS } as never)).data.map((p: any) => p.id).sort()).toEqual([a.id, b.id]);
+  });
+
+  it("counts none where there are no fit rules", async () => {
+    person(90, { emailStatus: null });
+    h.db.rowsOf("score_models").length = 0;
+    expect((await suggested()).unconfirmed).toBe(0);
   });
 
   it("changes nothing", async () => {
