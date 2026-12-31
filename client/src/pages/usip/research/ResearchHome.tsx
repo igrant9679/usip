@@ -92,7 +92,7 @@ export default function ResearchHome() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 @5xl/page:grid-cols-3">
           {rows.map((m) => (
             // The title is the card's link, stretched over it; Reports sits above it.
             <Card key={m.id} className="relative h-full transition hover:bg-accent/40">

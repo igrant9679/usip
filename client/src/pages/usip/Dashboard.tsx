@@ -442,7 +442,7 @@ export function DashboardOverview() {
         </div>
 
         {/* ── Row 1: Live stat cards with goal progress ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4" data-tour-id="dashboard-kpi-grid">
+        <div className="grid grid-cols-1 sm:grid-cols-2 @2xl/page:grid-cols-3 @5xl/page:grid-cols-5 gap-4" data-tour-id="dashboard-kpi-grid">
           <Link href="/pipeline">
             <MBStatCard
               label="Pipeline Value"
@@ -529,9 +529,9 @@ export function DashboardOverview() {
         </div>
 
         {/* ── Row 2: Revenue chart + Win/Loss donut ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 @3xl/page:grid-cols-3 gap-4">
           {/* Revenue chart — 2/3 width */}
-          <div className="lg:col-span-2 rounded-xl border bg-card" data-tour-id="dashboard-revenue-chart">
+          <div className="@3xl/page:col-span-2 rounded-xl border bg-card" data-tour-id="dashboard-revenue-chart">
             <div className="px-5 py-4 border-b flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <TrendingUp className="size-4" style={{ color: accent }} />

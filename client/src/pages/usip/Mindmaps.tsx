@@ -105,7 +105,7 @@ export default function Mindmaps() {
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 @2xl/page:grid-cols-3 @5xl/page:grid-cols-4 gap-4">
             {maps.map((map) => (
               <div
                 key={map.id}

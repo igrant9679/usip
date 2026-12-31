@@ -162,7 +162,7 @@ export function AttentionPanel() {
         <Digest d={s.digest24h} />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 @5xl/page:grid-cols-3 gap-3">
         {s.aiDrafts.fresh > 0 && (
           <QueueCard icon={<Sparkles className="size-4" />} tint="#9333EA" title="AI drafts to review"
             count={s.aiDrafts.fresh} cta="Review queue" href="/v2/emails?status=awaiting&source=ai_draft">
