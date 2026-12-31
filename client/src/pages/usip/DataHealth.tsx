@@ -344,7 +344,7 @@ function SplitPeopleSection({ canLinkAll }: { canLinkAll: boolean }) {
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
                 <CardTitle className="text-sm font-medium">
-                  {data?.total ? `${data.total} people exist twice` : "Nothing split"}
+                  {data?.total ? `${data.total.toLocaleString()} ${data.total === 1 ? "person exists" : "people exist"} twice` : "Nothing split"}
                 </CardTitle>
                 <p className="text-xs text-muted-foreground max-w-2xl">
                   The same person as a People record and a CRM contact, with no link between them.

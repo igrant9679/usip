@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "emails-as-read", at: "2026-12-31T18:45:00Z",
+    title: "Scheduled campaign emails read the way they will arrive",
+    body: "The Emails page and the campaign's message preview showed {{company}} and {{first name}} where the person's company and name will be. Now you read what they will read. An email that hasn't gone out says its mailbox is picked when it goes, and its date is no longer called Sent. Renewals and QBRs also open faster.",
+    href: "/v2/emails",
+  },
+  {
     id: "held-not-due", at: "2026-12-31T18:25:00Z",
     title: "Engine status no longer calls paused work due",
     body: "Steps of a paused campaign or sequence counted as due, some for months, as if an engine had stopped. Now only what an engine will really take counts as due. The rest is listed as on hold, with the reason: the campaign or sequence isn't running, or outbound is paused for the workspace.",

@@ -197,7 +197,7 @@ export default function Deliverability() {
                       // Null is "not enough recipients to say", NOT zero — see pct().
                       const bouncePct = r?.bounceRate == null ? null : pctNum(r.bounceRate);
                       const spamPct = r?.spamRate == null ? null : pctNum(r.spamRate);
-                      const unrated = `${r?.recipients ?? 0} recipients in the last ${windowDays} days — ${minRecipients} needed to rate`;
+                      const unrated = `${r?.recipients ?? 0} ${r?.recipients === 1 ? "recipient" : "recipients"} in the last ${windowDays} days — ${minRecipients} needed to rate`;
                       return (
                       <tr key={a.id} className="border-b border-border/60 last:border-0 hover:bg-muted/40">
                         <td className="px-3 py-2">

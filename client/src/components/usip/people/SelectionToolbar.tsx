@@ -428,7 +428,7 @@ export function AddToListMenu({ selectedIds, trigger, matching, of = "people" }:
     onError: (e) => toast.error(e.message),
   });
   const addMatching = (listId: number, name: string) => confirmAction({
-    title: `Add ${count.toLocaleString()} people to "${name}"?`,
+    title: `Add ${count.toLocaleString()} ${count === 1 ? "person" : "people"} to "${name}"?`,
     count: { n: count, one: "person", many: "people" },
     description: `Everyone matching the filters: ${count.toLocaleString()} ${count === 1 ? "person" : "people"}. Anyone already on the list stays once.`,
     confirmLabel: `Add ${count.toLocaleString()}`,

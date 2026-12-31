@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, desc, eq, like, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, like, sql } from "drizzle-orm";
 import { calendarDayFrom } from "../services/calendarDeadline";
 import { currentRanges, customerArrTotals } from "../services/dealMetrics";
 import { getWorkspaceTimezone } from "../services/workspaceTimezone";
@@ -51,13 +51,19 @@ export function qbrWhen(scheduledAt: string, durationMinutes?: number): { schedu
   return { scheduledAt: day, durationMinutes: null };
 }
 
+/** The companies behind these customers. Reading every company in the workspace for them took three seconds at 4,810. */
+async function accountsOf(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, cs: Array<{ accountId: number }>) {
+  const ids = Array.from(new Set(cs.map((c) => c.accountId)));
+  const rows = ids.length ? await db.select().from(accounts).where(and(eq(accounts.workspaceId, workspaceId), inArray(accounts.id, ids))) : [];
+  return new Map(rows.map((a) => [a.id, a]));
+}
+
 export const csRouter = router({
   list: workspaceProcedure.query(async ({ ctx }) => {
     const db = await getDb();
     if (!db) return [];
     const cs = await db.select().from(customers).where(eq(customers.workspaceId, ctx.workspace.id)).orderBy(customers.healthScore);
-    const accs = await db.select().from(accounts).where(eq(accounts.workspaceId, ctx.workspace.id));
-    const accMap = new Map(accs.map((a) => [a.id, a]));
+    const accMap = await accountsOf(db, ctx.workspace.id, cs);
     return cs.map((c) => ({ ...withStage(c), account: accMap.get(c.accountId) ?? null }));
   }),
 
@@ -179,8 +185,7 @@ export const csRouter = router({
     const db = await getDb();
     if (!db) return [];
     const cs = await db.select().from(customers).where(eq(customers.workspaceId, ctx.workspace.id));
-    const accs = await db.select().from(accounts).where(eq(accounts.workspaceId, ctx.workspace.id));
-    const accMap = new Map(accs.map((a) => [a.id, a]));
+    const accMap = await accountsOf(db, ctx.workspace.id, cs);
     return cs.map((c) => ({ ...withStage(c), account: accMap.get(c.accountId) ?? null }));
   }),
 

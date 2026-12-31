@@ -34,7 +34,7 @@ import {
   Inbox, Megaphone, ListOrdered, User, FileText, Bell, CornerUpLeft, CalendarClock,
   ExternalLink, Ban, ArrowLeftRight, Activity, Layers,
 } from "lucide-react";
-import { EMAIL_SOURCES, emailSourceLabel, type EmailFeedRow } from "@shared/emailActivity";
+import { EMAIL_SOURCES, dateWord, emailSourceLabel, mailboxToCome, type EmailFeedRow } from "@shared/emailActivity";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
 import { AiComposeDialog, DraftEditorTools } from "@/components/usip/emails/DraftEditorTools";
 import { pressable } from "@/lib/pressable";
@@ -159,6 +159,8 @@ function EmailDetail({ row, onClose }: { row: EmailFeedRow | null; onClose: () =
                       {d?.accountEmail || row.fromEmail}
                       {d?.accountName ? <span className="text-muted-foreground"> · {d.accountName}</span> : null}
                     </>
+                  ) : mailboxToCome(row) ? (
+                    <span className="text-muted-foreground">{mailboxToCome(row)}</span>
                   ) : (
                     /* The sender pool picks a mailbox per send and nothing
                        stored the choice until migration 0166, so past campaign
@@ -183,7 +185,7 @@ function EmailDetail({ row, onClose }: { row: EmailFeedRow | null; onClose: () =
                   {statusLabel(row)}
                 </span>
               </Fact>
-              <Fact label={row.direction === "inbound" ? "Received" : row.status === "scheduled" ? "Scheduled" : "Sent"}>
+              <Fact label={dateWord(row)}>
                 <span title={fmtExact(row.at)}>{fmt(row.at)}</span>
               </Fact>
               {d?.userName ? <Fact label="Triggered by">{d.userName}</Fact> : null}

@@ -67,7 +67,7 @@ import { pickAccountForAction, recordLinkedInAction } from "./services/linkedin/
 import { randomUUID } from "node:crypto";
 import { SEND_STATE_UNKNOWN, sendWorkspaceEmail, sendCampaignEmailViaPool } from "./emailDelivery";
 import { dispatchLinkedInStep, HEALABLE_NO_LINKEDIN } from "./services/are/linkedinStep";
-import { injectTracking, isDeferredSenderToken, renderSequenceOptOut, resolveSenderTokens, scrubForSend } from "./mergeVars";
+import { injectTracking, renderSequenceOptOut, resolveSenderTokens, scrubForSend } from "./mergeVars";
 import { resolveBookingUrl } from "./mergeVars";
 import { campaignSources, resolveSourceOrder, type AreSourceId } from "@shared/areSources";
 import { isAllowanceVendor } from "@shared/prospectAllowance";
@@ -97,6 +97,8 @@ import { mergeOwnRequestContext, mergeRequestContext } from "./_core/requestCont
 import { queueIdentityIndexFor, queueIdentityKeys } from "./services/are/queueIdentity";
 import { promoteApprovedProspects } from "./services/are/approvePromotion";
 import { areNotify } from "./routers/are/notify";
+import { applyMerge, underCurrentName } from "./services/are/stepText";
+export { applyMerge };
 import {
   buildQuickenrichFilters,
   quickenrichGeoCoverage,
@@ -136,9 +138,8 @@ import { noticeCampaignFinished } from "./services/are/campaignFinished";
 import { recountCampaignCounters } from "./services/are/campaignCounters";
 import { addressHeld, addressReady, adoptVerifiedAddresses, enrolmentHeldForAddress, isAddressHeld } from "./services/are/emailGate";
 import { parseTargetPlaces, placeFit, placeStringOf } from "./services/placeFit";
-import { cleanScrapedField, printableName } from "@shared/fieldHygiene";
+import { cleanScrapedField } from "@shared/fieldHygiene";
 import { titleMatchLength, titleSpellings, titleWordings } from "@shared/jobTitles";
-import { buildMergeLookup, isEmptyLinkToken, parseMergeToken, resolveMergeName, stripEmptyLinkCarriers } from "@shared/mergeKeys";
 import { affectedRowsOf } from "./_core/claim";
 
 /* ─── Per-tick bounds (keep LLM cost + wall-time predictable) ───────────── */
@@ -239,68 +240,6 @@ export interface AreEngineResult {
 }
 
 /* ─── Helpers ───────────────────────────────────────────────────────────── */
-
-/**
- * Resolve {{merge tags}} in an outreach body against the real prospect.
- *
- * Matching is @shared/mergeKeys, the same rule as every other substitution
- * path. The literal `firstName`/`lastName` regexes this used to carry were
- * case-insensitive but not separator-tolerant, so `{{first_name}}` — which the
- * sibling renderers resolve — fell through to the strip pass below and left a
- * hole in the sentence. This body is written by an LLM and mailed to a stranger
- * without a human in the loop, so it is the worst of the four places to
- * disagree about what a token means.
- *
- * The STRIP policy on unresolved tags is kept: it is the one implementation
- * that cannot leak braces to a prospect, and that is deliberate.
- */
-export function applyMerge(text: string, p: Prospect, bookingUrl = ""): string {
-  /**
-   * Placeholder hygiene at the merge seam (owner-approved fix 2026-08-21,
-   * after a live send). The queue row's companyName held the literal scraper
-   * token "<UNKNOWN>" — truthy, so `?? "your company"` waved it through and a
-   * prospect received "Grants administration at <UNKNOWN>" as a subject line.
-   * An EMPTY string is the same class from the other side: not null, so no
-   * fallback, and the tag vanishes leaving a hole mid-sentence ("…at .").
-   * The ONE cleaner (shared/fieldHygiene) decides what counts as data;
-   * placeholders and empties now fall back exactly like null. Substitution
-   * happens at send time, so this covers every already-queued step too —
-   * 20 in-sequence prospects carried an empty or placeholder company when
-   * this shipped.
-   */
-  const firstName = printableName(p.firstName).slice(0, 100);
-  const lastName = printableName(p.lastName).slice(0, 100);
-  const company = cleanScrapedField(p.companyName, 200);
-  const title = cleanScrapedField(p.title, 200);
-  const lookup = buildMergeLookup(Object.entries({
-    firstName: firstName || "there",
-    lastName,
-    company: company ?? "your company",
-    companyName: company ?? "your company",
-    title: title ?? "",
-    bookingLink: bookingUrl,
-  }));
-  /**
-   * A dead {{bookingLink}} takes its sentence with it, rather than sending a
-   * stranger "Book a time here: ". Runs BEFORE substitution — afterwards the
-   * token is gone and its carrier can no longer be found.
-   */
-  const carried = stripEmptyLinkCarriers(String(text ?? ""), (tok) =>
-    isEmptyLinkToken(tok, lookup),
-  );
-
-  return carried.replace(/\{\{([^}]+)\}\}/g, (match, inner: string) => {
-    const { name, fallback } = parseMergeToken(inner);
-    const hit = name ? resolveMergeName(lookup, name) : undefined;
-    // Sender tokens are DEFERRED, not stripped: which mailbox sends is the
-    // pool's decision at send time, and emailDelivery fills them against
-    // the chosen account. Stripping them here is what signed every campaign
-    // email "Best," / blank line / "CommunityForce" (owner report
-    // 2026-09-03). Every other unresolved tag is still stripped.
-    if (hit === undefined) return name && isDeferredSenderToken(name) ? match : "";
-    return hit || fallback || hit;
-  });
-}
 
 /** Plain-text outreach body → minimal HTML for the email send. */
 function textToHtml(text: string): string {
@@ -3566,8 +3505,7 @@ export async function withCurrentName(db: NonNullable<Awaited<ReturnType<typeof 
   if (!p.personProspectId) return p;
   const [person] = await db.select({ firstName: peopleTable.firstName, lastName: peopleTable.lastName }).from(peopleTable)
     .where(and(eq(peopleTable.id, p.personProspectId), eq(peopleTable.workspaceId, workspaceId))).limit(1);
-  const firstName = cleanScrapedField(person?.firstName, 100);
-  return firstName ? { ...p, firstName, lastName: cleanScrapedField(person?.lastName, 100) ?? p.lastName } : p;
+  return underCurrentName(p, person);
 }
 
 export function territoryModeOf(icpOverrides: unknown): TerritoryMode {

@@ -47,9 +47,9 @@ export function CampaignProposals() {
   });
   const generate = trpc.are.campaigns.generateProposals.useMutation({
     onSuccess: (r) => {
-      if (r.created > 0) toast.success(`${r.created} campaign${r.created === 1 ? "" : "s"} proposed from ${r.unplaced} people no campaign fits`);
+      if (r.created > 0) toast.success(`${r.created} campaign${r.created === 1 ? "" : "s"} proposed from ${r.unplaced} ${r.unplaced === 1 ? "person" : "people"} no campaign fits`);
       else if (r.skippedPending > 0) toast.info("Decide the pending proposals first — the queue holds three at a time");
-      else toast.info(r.unplaced === 0 ? "Everyone with an email already fits a campaign or is in one" : `${r.unplaced} people fit no campaign, but no group is big enough (8+) to be one yet`);
+      else toast.info(r.unplaced === 0 ? "Everyone with an email already fits a campaign or is in one" : `${r.unplaced} ${r.unplaced === 1 ? "person fits" : "people fit"} no campaign, but no group is big enough (8+) to be one yet`);
       refresh();
     },
     onError: (e) => toast.error(forbiddenMessage(e, "Only admins can run the analysis")),

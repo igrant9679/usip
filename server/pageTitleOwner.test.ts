@@ -67,7 +67,7 @@ describe("who owns the title", () => {
     expect(shell).toContain("const titleOwned = useContext(ShellTitleOwnedContext);\n  usePageTitle(title, !titleOwned);");
   });
 
-  it("the module hubs and Data tools' LinkedIn tab own it; the Settings hub does not", () => {
+  it("the module hubs, Data tools' LinkedIn tab and the Settings hub own it", () => {
     const hub = read("client/src/components/usip/ModuleHub.tsx");
     const hubBody = hub.slice(hub.indexOf("<ShellEmbedContext.Provider value={true}>"), hub.indexOf("</ShellEmbedContext.Provider>"));
     expect(hubBody).toContain("<ShellTitleOwnedContext.Provider value={true}>");
@@ -78,7 +78,12 @@ describe("who owns the title", () => {
     const panel = de.slice(start, de.indexOf('{tab === "Job change alerts" && (', start));
     expect(panel).toContain("<ShellTitleOwnedContext.Provider value={true}>");
     expect(panel).toContain("<LinkedInEnrichmentImport />");
-    // The Settings hub has no Shell of its own, so its sections must keep naming the tab.
-    expect(read("client/src/pages/usip/SettingsHub.tsx")).not.toContain("ShellTitleOwnedContext");
+    // The Settings hub says which section is open ("Suppressions · Settings").
+    // Its pages load later and put their own title over it, or the default
+    // one where they gave none (2026-12-31).
+    const settings = read("client/src/pages/usip/SettingsHub.tsx");
+    const embedded = settings.slice(settings.indexOf("function Embedded("), settings.indexOf("export default function SettingsHub("));
+    expect(embedded).toMatch(/<ShellEmbedContext\.Provider value=\{true\}>\s*<ShellTitleOwnedContext\.Provider value=\{true\}>[\s\S]*\{children\}/);
+    expect(settings).toContain('usePageTitle(unknownSection || section === "overview" ? "Settings" : `${sectionLabel} · Settings`);');
   });
 });

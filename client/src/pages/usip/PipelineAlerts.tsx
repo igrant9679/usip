@@ -68,7 +68,7 @@ const ALERT_CONFIG: Record<
     color: "text-red-600 dark:text-red-400",
     bg: "bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800",
     description: (d) =>
-      `Closing in ${d?.daysUntilClose ?? "?"} days with only ${d?.winProb ?? "?"}% win probability`,
+      `Closing in ${d?.daysUntilClose ?? "?"} ${d?.daysUntilClose === 1 ? "day" : "days"} with only ${d?.winProb ?? "?"}% win probability`,
   },
   // A close date that has passed — it was counted as "closing soon" (R38).
   past_close_date: {

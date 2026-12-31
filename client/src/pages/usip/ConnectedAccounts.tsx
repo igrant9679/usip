@@ -372,7 +372,7 @@ export default function ConnectedAccounts() {
   }, {});
 
   return (
-    <Shell>
+    <Shell title="Connected Accounts">
       <PageHeader
         title="Connected Accounts"
         description="Connect your LinkedIn, email, and social accounts to power outreach, engagement tracking, and automated follow-ups. New mail and messages arrive as the provider pushes them; LinkedIn connection changes can take a few hours to show."

@@ -203,7 +203,7 @@ function MessageBubble({ msg }: { msg: MessageItem }) {
 /** Retired page wrapper (F25): the redirect sends /unified-inbox to the reply workspace. */
 export default function UnifiedInbox() {
   return (
-    <Shell>
+    <Shell title="Unified Inbox">
       <PageHeader
         title="Unified Inbox"
         description="Your LinkedIn, WhatsApp and other social conversations from the accounts you connected, in one list. Read a thread and reply from here. Email replies are in Conversations and My Mailbox."

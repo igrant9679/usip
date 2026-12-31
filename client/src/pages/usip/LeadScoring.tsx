@@ -110,7 +110,7 @@ export default function LeadScoring() {
   });
   const recomputeAll = trpc.leadScoring.recomputeAll.useMutation({
     onSuccess: (r) => {
-      toast.success(r.existing ? "Leads are already being re-scored — progress is shown below." : `Re-scoring ${r.total.toLocaleString()} leads in the background.`);
+      toast.success(r.existing ? "Leads are already being re-scored — progress is shown below." : `Re-scoring ${r.total.toLocaleString()} ${r.total === 1 ? "lead" : "leads"} in the background.`);
       utils.leadScoring.recomputeJob.invalidate();
     },
     onError: (e) => toast.error(e.message),
@@ -386,7 +386,7 @@ function WhatIfHistogram({ cfg, saved }: { cfg: Cfg; saved: Cfg }) {
     <div className="lg:col-span-3 rounded-xl border bg-card p-4">
       <div className="text-sm font-medium mb-1 flex items-center gap-2"><BarChart3 className="size-4" /> What if: leads by tier</div>
       <div className="text-xs text-muted-foreground mb-3">
-        {data ? `The newest ${sample.length.toLocaleString()} of ${data.totalLeads.toLocaleString()} leads, scored here with the weights above against the saved ones. Each lead's AI fit is its last assessment.` : "The newest leads, scored with the weights above against the saved ones."}
+        {data ? `The newest ${sample.length.toLocaleString()} of ${data.totalLeads.toLocaleString()} ${data.totalLeads === 1 ? "lead" : "leads"}, scored here with the weights above against the saved ones. Each lead's AI fit is its last assessment.` : "The newest leads, scored with the weights above against the saved ones."}
       </div>
       {error ? (
         <QueryError compact what="the leads to score" message={error.message} onRetry={() => refetch()} />
