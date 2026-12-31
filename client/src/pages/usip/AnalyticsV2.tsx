@@ -288,17 +288,17 @@ export default function AnalyticsV2() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <section>
               <h2 className="text-sm font-semibold mb-2 flex items-center gap-2"><Mail className="size-4" style={{ color: accent }} /> Outreach performance</h2>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {/* "Sent" sat six inches under the funnel's Contacted band and
                     was two to three times larger, because it counts every
                     email the workspace transmits. Named and split, so the gap
                     reads as two different questions instead of a contradiction. */}
-                <StatCard size="sm" label="Emails transmitted" value={outreach.sent} hint={`${outreach.outreachSent.toLocaleString()} outreach · rest notifications, proposals, tests`} />
+                <StatCard size="sm" className="col-span-2 sm:col-span-1" label="Emails transmitted" value={outreach.sent} hint={`${outreach.outreachSent.toLocaleString()} outreach · rest notifications, proposals, tests`} />
                 <StatCard size="sm" label="Open rate" value={`${outreach.openRate}%`} />
                 <StatCard size="sm" label="Click rate" value={`${outreach.clickRate}%`} />
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-3">
-                <StatCard size="sm" label="Enrolled (sequences)" value={outreach.enrolled} />
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <StatCard size="sm" className="col-span-2 sm:col-span-1" label="Enrolled (sequences)" value={outreach.enrolled} />
                 <StatCard size="sm" label="AI tasks open" value={(taskStats.data as any)?.aiOpen ?? 0} color={AI} />
                 <StatCard size="sm" label="Replies to handle" value={(convStats.data as any)?.unhandled ?? 0} color={AI} />
               </div>

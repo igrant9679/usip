@@ -190,7 +190,7 @@ function PersonaResultsDialog({ personaId, name, onClose }: { personaId: number;
   const q = trpc.research.results.persona.useQuery({ id: personaId });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Results: {name}</DialogTitle>
           <DialogDescription>What happened to the prospects whose Revenue Engine copy this persona shaped.</DialogDescription>

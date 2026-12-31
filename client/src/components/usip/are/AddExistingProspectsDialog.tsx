@@ -258,7 +258,7 @@ export function AddExistingProspectsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* sm:max-w-* (not bare max-w-*): DialogContent's default ends with sm:max-w-lg. */}
-      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-5xl max-h-[88vh] flex flex-col p-0 gap-0">
+      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-5xl max-h-[88dvh] flex flex-col p-0 gap-0">
         <div className="px-6 pt-6 pb-3 border-b border-border">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -272,7 +272,7 @@ export function AddExistingProspectsDialog({
           <StepIndicator current={result ? 4 : step} />
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4">
+        <div className="flex-1 min-h-40 overflow-y-auto px-6 py-4">
           {step === 1 && (
             <SelectStep
               source={source} setSource={(s) => { setSource(s); setListId(null); }}

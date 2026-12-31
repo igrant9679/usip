@@ -155,7 +155,7 @@ function ImportDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenCha
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-3xl max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Import from Downstream</DialogTitle>
           <DialogDescription>Choose the file from Downstream's Export for Velocity. You see what it would do before anything is imported; nothing is sent or launched.</DialogDescription>
@@ -314,7 +314,7 @@ function LinkSettingsDialog({ link, onClose, onSaved }: { link: any; onClose: ()
   });
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{link.name}: your targeting</DialogTitle>
           <DialogDescription>Narrow Downstream's market to your own. These apply to every imported segment and persona from the next import.</DialogDescription>

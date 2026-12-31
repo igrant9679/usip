@@ -113,7 +113,7 @@ function DuplicateReview() {
         <GitMerge className="size-3.5" /> Review duplicates
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl max-h-[80dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Duplicate companies</DialogTitle>
             <DialogDescription>

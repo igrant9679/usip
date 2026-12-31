@@ -74,7 +74,7 @@ export function AreMessageDialog({
 
   return (
     <Dialog open={!!executionQueueId} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="sm:max-w-3xl max-h-[88vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-3xl max-h-[88dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-base pr-6 break-words">
             {q.isLoading ? "Loading message…" : (m?.subject || "(no subject)")}

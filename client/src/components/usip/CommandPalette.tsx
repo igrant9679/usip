@@ -209,7 +209,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
             placeholder="A name, a company or an email address — or a page"
             data-record-search-input
           />
-          <CommandList>
+          <CommandList className="max-h-[min(300px,calc(100dvh-6rem))]">
             {typed ? (
               <>
                 {data && data.people.length > 0 ? (

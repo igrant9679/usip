@@ -105,7 +105,7 @@ export default function Playbooks() {
       </div>
 
       <Dialog open={!!open} onOpenChange={(o) => { if (!o) show(null); }}>
-        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl max-h-[90dvh] overflow-y-auto">
           {open && Panel && (
             <>
               <DialogHeader>

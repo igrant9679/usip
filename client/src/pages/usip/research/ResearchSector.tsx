@@ -437,7 +437,7 @@ export default function ResearchSector() {
       <StartRunDialog target={{ kind: "sector", sectorId: id, name: sector.content.name }} open={runOpen} onOpenChange={setRunOpen} />
 
       <Dialog open={pOpen} onOpenChange={setPOpen}>
-        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{pEditing ? "Edit persona" : "New persona"}</DialogTitle>
             <DialogDescription>In {sector.content.name}.</DialogDescription>

@@ -57,7 +57,7 @@ export function WhatsNewDialog({ open, onOpenChange, sinceLast }: { open: boolea
   const shown = tab === "since" ? sinceLast : week;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto" data-whats-new-dialog="">
+      <DialogContent className="sm:max-w-lg max-h-[85dvh] overflow-y-auto" data-whats-new-dialog="">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Sparkles className="size-4 text-primary" /> What's new in Velocity</DialogTitle>
           <DialogDescription>Changes to the app, newest first.</DialogDescription>

@@ -328,7 +328,7 @@ function TestLeadDialog({ open, onOpenChange, members }: { open: boolean; onOpen
   const picked = result?.pick ? result.rules.find((r) => r.ruleId === result.pick!.ruleId) : null;
   return (
     <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setResult(null); }}>
-      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl max-h-[90dvh] overflow-y-auto">
         <DialogHeader><DialogTitle>Test a lead</DialogTitle></DialogHeader>
         <p className="text-xs text-muted-foreground">Runs the saved rules against one lead and shows who would get it. Nothing changes: no owner is set, no round-robin turn is used, no match is counted.</p>
         <div className="flex gap-2 text-sm" role="radiogroup" aria-label="Which lead">
