@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "verify-once", at: "2026-12-31T17:35:00Z",
+    title: "An address several people share is verified once",
+    body: "Verify emails on People paid one credit for each person, also when two of them had the same address. It checks each address once now and gives everybody with that address the result, also when you verify one person. Somebody set aside because they left stays set aside until you verify them yourself.",
+    href: "/v2/people",
+  },
+  {
     id: "left-or-not", at: "2026-12-31T17:15:00Z",
     title: "Somebody who left a committee hasn't left their job",
     body: "A reply like \"I'm no longer part of the purchasing committee\" was read as having left the job, and their address was marked invalid though it still works. That is told apart now. And when somebody really has left, every person in People with that address is set aside, not only the one the reply was filed under. A shared inbox such as office@ stays in use for the others.",

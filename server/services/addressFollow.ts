@@ -318,6 +318,45 @@ async function setWorkAddressAside(
   } as never);
 }
 
+/**
+ * What a check's verdict makes of a People row: the columns to write, and
+ * whether an address set aside because they left is theirs again. It stays set
+ * aside until it is replaced, or a check passes it.
+ */
+export function afterVerdict(provenance: unknown, verdict: AddressVerdict, replaced = false) {
+  const ledger = { ...((provenance ?? {}) as Record<string, unknown>) } as Record<string, { source?: string; confidence?: number; leftCompany?: string } | undefined>;
+  const { status } = verdict, was = ledger.email;
+  const confidence = status === "valid" ? (replaced ? CONFIDENCE.user : Math.max(was?.confidence ?? 0, CONFIDENCE.patternReoonValid))
+    : status === "accept_all" ? CONFIDENCE.emailAcceptAll
+    : status === "risky" ? CONFIDENCE.emailRisky
+    : status === "invalid" ? 0
+    : CONFIDENCE.emailUnknown;
+  const left = was?.leftCompany, stillLeft = !!left && !replaced && status !== "valid";
+  const email = {
+    source: replaced ? "user" : (was?.source ?? "user_verify"), confidence, verification: status, at: verdict.at.toISOString(), ...(stillLeft ? { leftCompany: left } : {}),
+  };
+  return { patch: { emailStatus: status, emailVerifiedAt: verdict.at, fieldProvenance: { ...ledger, email } }, confidence, returned: !!left && !replaced && !stillLeft };
+}
+
+/**
+ * The verdict is the address's, so the workspace's other People rows with it
+ * get it too, and nobody pays to check it again. A check that settled nothing
+ * takes no verdict away, and somebody set aside because they left stays so: to
+ * bring them back is a decision about them. Returns whose rows were written.
+ */
+export async function shareVerdict(db: Db, workspaceId: number, checked: { id: number; email: string }, verdict: AddressVerdict): Promise<number[]> {
+  const others = await db.select({ id: prospects.id, emailStatus: prospects.emailStatus, fieldProvenance: prospects.fieldProvenance }).from(prospects)
+    .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.email, checked.email), ne(prospects.id, checked.id))).limit(50);
+  const written: number[] = [];
+  for (const o of others) {
+    if (verdict.status === "unknown" && o.emailStatus && o.emailStatus !== "unknown") continue;
+    if ((o.fieldProvenance as { email?: { leftCompany?: unknown } } | null)?.email?.leftCompany) continue;
+    await db.update(prospects).set(afterVerdict(o.fieldProvenance, verdict).patch as never).where(and(eq(prospects.id, o.id), eq(prospects.workspaceId, workspaceId)));
+    written.push(o.id);
+  }
+  return written;
+}
+
 /** Someone verified the old work address again and it passed: the notes this file made about it go. */
 export async function returnOldWorkAddress(db: Db, workspaceId: number, personId: number, verdict: AddressVerdict): Promise<void> {
   const [person] = await db.select({ id: prospects.id, email: prospects.email, linkedContactId: prospects.linkedContactId, linkedLeadId: prospects.linkedLeadId })

@@ -9,8 +9,9 @@
  * `prospects.verifyEmail`, as the person who started it: the same role check,
  * the same Reoon key choke point (getReoonKey: own key, or the shared key
  * only when allowed and under its cap), the same ledger and audit row. One
- * Reoon daily credit per person with an address; people without one are left
- * out before anything is queued, so they cost nothing.
+ * Reoon daily credit per address; people without one are left out before
+ * anything is queued, so they cost nothing, and an address several of them
+ * hold is checked once: verifyEmail gives each of them the verdict.
  */
 import { and, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { prospects, scoreModels, scoreResults } from "../../drizzle/schema";
@@ -52,18 +53,24 @@ registerJobKind<Payload>(PEOPLE_VERIFY_JOB, {
   },
 });
 
-/** The selection's people who have an address, in the order given. */
-export async function peopleWithEmail(workspaceId: number, ids: number[]): Promise<number[]> {
+/**
+ * The selection's people who have an address, in the order given: how many,
+ * and one for each address. Of LSI Media's 229 good fits without a confirmed
+ * one, ten held somebody else's (2026-12-31), and each was paid for twice.
+ */
+export async function peopleWithEmail(workspaceId: number, ids: number[]): Promise<{ people: number; ids: number[] }> {
   const db = await getDb();
-  if (!db || ids.length === 0) return [];
-  const rows = await db.select({ id: prospects.id }).from(prospects).where(and(
+  if (!db || ids.length === 0) return { people: 0, ids: [] };
+  const rows = await db.select({ id: prospects.id, email: prospects.email }).from(prospects).where(and(
     eq(prospects.workspaceId, workspaceId),
     inArray(prospects.id, ids),
     isNotNull(prospects.email),
     ne(prospects.email, ""),
   ));
-  const have = new Set(rows.map((r) => r.id));
-  return ids.filter((id) => have.has(id));
+  const addressOf = new Map(rows.map((r) => [r.id, r.email!.trim().toLowerCase()]));
+  const seen = new Set<string>();
+  const one = ids.filter((id) => { const a = addressOf.get(id); return !!a && !seen.has(a) && !!seen.add(a); });
+  return { people: rows.length, ids: one };
 }
 
 /**
