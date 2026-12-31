@@ -305,7 +305,10 @@ describe("the sweep runs on the existing sequence tick", () => {
     // (callInsights), which touches only voice_calls, tasks and notifications.
     // 50 since 2026-12-29: the emails about an ended membership
     // (membershipNotices), which writes only membership_notices.
-    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(50);
+    // 51 since 2026-12-31: the Sent folder read (sentFromMailbox), which writes
+    // unipile_emails_cache and fills in a missing Message-ID on email_drafts
+    // and email_log; no sequence table, and it sends nothing.
+    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(51);
   });
 });
 

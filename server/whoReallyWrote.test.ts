@@ -226,6 +226,33 @@ describe("Waiting on you lists people", () => {
     stored(2, { subject: "A question about the contract" });
     expect((await listed())[0]).toEqual(["pat@pike.example", "Can you call me?"]);
   });
+  describe("an answer from Outlook or Gmail itself", () => {
+    const sent = (hoursAgo: number, over: Record<string, unknown> = {}) => rows("unipile_emails_cache").push({
+      id: 900 + rows("unipile_emails_cache").length, workspaceId: 2, unipileAccountId: "acc1", subject: "Re: A question", role: "sent", lastEvent: "mail_sent",
+      toJson: [{ identifier: "Pat@Pike.example" }], ccJson: null, emailDate: new Date(Date.now() - hoursAgo * HOUR), ...over,
+    });
+    beforeEach(() => { rows("unipile_accounts").push({ id: 1, workspaceId: 2, userId: 1, unipileAccountId: "acc1" }, { id: 2, workspaceId: 4, userId: 9, unipileAccountId: "acc9" }); stored(5, {}); });
+    it("takes them off the list, sent to them or copying them in, moved to a folder since or not", async () => {
+      expect(await listed()).toHaveLength(1);
+      sent(4);
+      expect(await listed()).toEqual([]);
+      rows("unipile_emails_cache").length = 0;
+      sent(4, { toJson: [{ identifier: "ann@elm.example" }], ccJson: [{ identifier: "pat@pike.example" }], role: "archive" });
+      expect(await listed()).toEqual([]);
+      rows("unipile_emails_cache").length = 0;
+      sent(4, { lastEvent: "mail_moved" });
+      expect(await listed()).toEqual([]);
+    });
+    it("but not an email sent before theirs, to someone else, by an away message, by them, or in another workspace", async () => {
+      sent(6);
+      sent(4, { toJson: [{ identifier: "ann@elm.example" }] });
+      sent(4, { subject: "Automatic reply: A question" });
+      sent(4, { role: "inbox", lastEvent: "mail_received" });
+      sent(4, { workspaceId: 4, unipileAccountId: "acc9" });
+      sent(4, { toJson: "nonsense", ccJson: [null, {}] });
+      expect(await listed()).toHaveLength(1);
+    });
+  });
   it("Done on an answer closes its conversation through an [EXTERNAL] tag too", async () => {
     stored(1, { subject: "RE : [EXTERNAL] Re: Pricing", handledAt: new Date() });
     stored(2, { subject: "Pricing" });

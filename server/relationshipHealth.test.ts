@@ -176,6 +176,17 @@ describe("health reads every touch at the company, in this workspace only", () =
     expect(pike.inputs.theyWroteLast).toBe(false);
   });
 
+  it("an email sent to them from Outlook or Gmail itself is a touch; what Velocity sent through that mailbox counts once", async () => {
+    rows("unipile_accounts").push({ id: 1, workspaceId: 2, userId: ME, unipileAccountId: "acc1" });
+    const sent = (at: Date) => ({ workspaceId: 2, unipileAccountId: "acc1", role: "sent", lastEvent: "mail_sent", subject: "Lunch?", toJson: [{ identifier: "pat@pike.example" }], emailDate: at });
+    rows("unipile_emails_cache").push({ id: 1, ...sent(ago(4)) });
+    const [pike] = await healthForAccounts(h.db, 2, [30], NOW);
+    expect([pike.daysSinceTouch, pike.quiet, pike.inputs.theyWroteLast, pike.inputs.touches60d]).toEqual([4, false, false, 2]);
+    rows("email_log").push({ id: 1, workspaceId: 2, toEmail: "pat@pike.example", status: "sent", sentAt: new Date(ago(2).getTime() - 20_000) });
+    rows("unipile_emails_cache").push({ id: 2, ...sent(ago(2)) });
+    expect((await healthForAccounts(h.db, 2, [30], NOW))[0].inputs.touches60d).toBe(3);
+  });
+
   it("a recent proposal and an open task count; a draft proposal does not", async () => {
     rows("proposals").push({ id: 1, workspaceId: 2, accountId: 30, status: "draft", sentAt: null });
     expect((await healthForAccounts(h.db, 2, [30], NOW))[0].inputs.proposal90d).toBe(false);

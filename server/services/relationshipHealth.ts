@@ -2,7 +2,7 @@
  * The facts relationship health is scored from (shared/relationshipHealth.ts),
  * read for many companies at once (step 4). A touch is anything either way:
  * an activity on the company, its people or its deals, an email from them,
- * or an email to them.
+ * or an email to them, from Velocity or from the mailbox itself.
  */
 import { and, desc, eq, gte, inArray, isNotNull, ne, or } from "drizzle-orm";
 import { accounts, activities, contacts, emailLog, emailReplies, meetings, opportunities, opportunityContactRoles, proposals, tasks } from "../../drizzle/schema";
@@ -13,6 +13,7 @@ import { replyAccountFor, slotLabel, type ReplyDraft } from "./introductions";
 import type { getDb } from "../db";
 import { stageIndexFor } from "../_core/stageSemantics";
 import { notABounce, notACopy } from "./replyScope";
+import { sentFromMailboxes } from "./sentFromMailbox";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import { printableName } from "@shared/fieldHygiene";
 import { heldMeetingStatuses } from "@shared/meetingStatus";
@@ -67,7 +68,7 @@ export async function healthForAccounts(db: Db, workspaceId: number, accountIds:
   const accountOf = (type: string | null, id: number | null) =>
     type === "account" ? id : type === "contact" ? accountOfContact.get(id ?? 0) ?? null : type === "opportunity" ? accountOfDeal.get(id ?? 0) ?? null : null;
 
-  const [acts, inbound, outbound, meets, openTasks, props] = await Promise.all([
+  const [acts, inbound, outbound, elsewhere, meets, openTasks, props] = await Promise.all([
     db.select({ relatedType: activities.relatedType, relatedId: activities.relatedId, type: activities.type, at: activities.occurredAt })
       .from(activities).where(and(eq(activities.workspaceId, workspaceId), gte(activities.occurredAt, since365), relatedTo(activities))).limit(5000),
     db.select({ accountId: emailReplies.accountId, contactId: emailReplies.contactId, at: emailReplies.receivedAt }).from(emailReplies)
@@ -77,6 +78,7 @@ export async function healthForAccounts(db: Db, workspaceId: number, accountIds:
       ? db.select({ to: emailLog.toEmail, at: emailLog.sentAt }).from(emailLog)
         .where(and(eq(emailLog.workspaceId, workspaceId), eq(emailLog.status, "sent"), gte(emailLog.sentAt, since365), inArray(emailLog.toEmail, emails))).limit(5000)
       : Promise.resolve([] as Array<{ to: string | null; at: Date }>),
+    sentFromMailboxes(db, workspaceId, emails, since365),
     db.select({ relatedType: meetings.relatedType, relatedId: meetings.relatedId, at: meetings.scheduledAt }).from(meetings)
       .where(and(eq(meetings.workspaceId, workspaceId), gte(meetings.scheduledAt, since60), inArray(meetings.status, heldMeetingStatuses()), relatedTo(meetings))).limit(2000),
     db.select({ relatedType: tasks.relatedType, relatedId: tasks.relatedId }).from(tasks)
@@ -101,7 +103,10 @@ export async function healthForAccounts(db: Db, workspaceId: number, accountIds:
     if ((x.type === "meeting" || x.type === "call") && x.at && new Date(x.at).getTime() >= since60.getTime() && acc != null) per.get(acc)!.meet = true;
   }
   for (const x of inbound) touch(x.accountId ?? accountOfContact.get(x.contactId ?? 0), x.at, "in");
-  for (const x of outbound) touch(accountOfEmail.get(String(x.to ?? "").toLowerCase()), x.at, "out");
+  // What Velocity sent through a connected mailbox is in both, a moment apart: one touch.
+  const sentAt = new Set(outbound.map((x) => `${String(x.to ?? "").toLowerCase()}|${Math.round(new Date(x.at).getTime() / 600_000)}`));
+  const alreadyCounted = (x: { to: string; at: Date }) => { const t = Math.round(new Date(x.at).getTime() / 600_000); return [t - 1, t, t + 1].some((k) => sentAt.has(`${x.to}|${k}`)); };
+  for (const x of [...outbound, ...elsewhere.filter((e) => !alreadyCounted(e))]) touch(accountOfEmail.get(String(x.to ?? "").toLowerCase()), x.at, "out");
   for (const x of meets) {
     const acc = accountOf(x.relatedType, x.relatedId);
     if (acc != null && x.at && new Date(x.at).getTime() <= now) per.get(acc)!.meet = true;

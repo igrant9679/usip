@@ -21,6 +21,7 @@ import { openSlotsForOwner } from "./meetingScheduler";
 import { replyText } from "./emailText";
 import { bareSubject, isAcceptance, isMailing } from "./mailings";
 import { notACopy } from "./replyScope";
+import { sentFromMailboxes } from "./sentFromMailbox";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -72,15 +73,17 @@ export async function waitingOnYou(db: Db, workspaceId: number, opts: { userId?:
   if (!theirs.size) return [];
   const addrs = [...theirs.keys()];
 
-  // Anything we've sent them since: a reviewed draft or anything in the sitewide log.
-  const [drafts, logged] = await Promise.all([
+  // Anything we've sent them since: a reviewed draft, anything in the sitewide
+  // log, or an answer from Outlook or Gmail itself.
+  const [drafts, logged, elsewhere] = await Promise.all([
     db.select({ to: emailDrafts.toEmail, at: emailDrafts.sentAt }).from(emailDrafts)
       .where(and(eq(emailDrafts.workspaceId, workspaceId), eq(emailDrafts.status, "sent"), inArray(emailDrafts.toEmail, addrs), gte(emailDrafts.sentAt, since))),
     db.select({ to: emailLog.toEmail, at: emailLog.sentAt }).from(emailLog)
       .where(and(eq(emailLog.workspaceId, workspaceId), eq(emailLog.status, "sent"), inArray(emailLog.toEmail, addrs), gte(emailLog.sentAt, since))),
+    sentFromMailboxes(db, workspaceId, addrs, since),
   ]);
   const lastSent = new Map<string, number>();
-  for (const s of [...drafts, ...logged]) {
+  for (const s of [...drafts, ...logged, ...elsewhere]) {
     const k = String(s.to ?? "").toLowerCase();
     const t = s.at ? new Date(s.at).getTime() : 0;
     if (t > (lastSent.get(k) ?? 0)) lastSent.set(k, t);

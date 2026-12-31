@@ -19,7 +19,7 @@
  * The bridged sending_accounts row's `unipileAccountId` column points at the
  * underlying Unipile account UUID. All API calls scope to that account.
  */
-import { and, desc, eq, like, or } from "drizzle-orm";
+import { and, desc, eq, isNull, like, ne, or } from "drizzle-orm";
 import { getDb } from "./db";
 import { unipileEmailsCache, type SendingAccount } from "../drizzle/schema";
 import type {
@@ -42,6 +42,7 @@ import {
   type UnipileFolder,
 } from "./lib/unipile";
 import { replyText, textOrWords } from "./services/emailText";
+import { SENT_FOLDER_ROW } from "./services/sentFromMailbox";
 
 /** The start of what an email says, for its line in the list. */
 function snippetOf(plain: string | null | undefined, html: string | null | undefined, maxLen = 140): string {
@@ -76,6 +77,9 @@ function attendeesFromCsv(csv: string | undefined): UnipileAttendee[] {
  */
 
 type CacheRow = typeof unipileEmailsCache.$inferSelect;
+
+/** An email that can be shown: a row kept only for whom it went to has no subject or text. */
+const canBeShown = or(isNull(unipileEmailsCache.lastEvent), ne(unipileEmailsCache.lastEvent, SENT_FOLDER_ROW));
 
 /** Stringify a Unipile attendee JSON column into "email1, email2". */
 function attendeesJsonToCsv(json: unknown): string {
@@ -381,7 +385,7 @@ export class UnipileMailAdapter implements EmailAdapter {
     const rows = await db
       .select()
       .from(unipileEmailsCache)
-      .where(eq(unipileEmailsCache.unipileAccountId, this.unipileAccountId))
+      .where(and(eq(unipileEmailsCache.unipileAccountId, this.unipileAccountId), canBeShown))
       .orderBy(desc(unipileEmailsCache.emailDate))
       .limit(maxResults * 4);
 
@@ -461,6 +465,7 @@ export class UnipileMailAdapter implements EmailAdapter {
         .where(
           and(
             eq(unipileEmailsCache.unipileAccountId, this.unipileAccountId),
+            canBeShown,
             or(
               like(unipileEmailsCache.subject, likeQ),
               like(unipileEmailsCache.fromEmail, likeQ),
@@ -537,6 +542,7 @@ export class UnipileMailAdapter implements EmailAdapter {
       .where(
         and(
           eq(unipileEmailsCache.unipileAccountId, this.unipileAccountId),
+          canBeShown,
           or(
             eq(unipileEmailsCache.threadId, threadId),
             eq(unipileEmailsCache.emailId, threadId),
