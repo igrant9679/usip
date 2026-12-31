@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "verify-in-turn", at: "2026-12-31T16:25:00Z",
+    title: "Verify a long list, the best fits first",
+    body: "Verify emails on People was switched off for more than 200 people. Managers can now press it on up to 5,000: it verifies 200 at a time, starting with the addresses nobody has verified and the best fits among them, and says how many are left. Press it again to go on. You still confirm the credits first. On a phone, People, Companies and Leads now let you select a whole page in one tap.",
+    href: "/v2/people",
+  },
+  {
     id: "unconfirmed-fits", at: "2026-12-31T16:00:00Z",
     title: "Good fits a campaign can't write to",
     body: "Campaigns only write to email addresses that are confirmed, so good fits with an address nobody has verified were left out without a word. People to reach out to on Home now says how many there are and opens exactly those people, so a manager can select them and choose Enrich, then Verify emails.",

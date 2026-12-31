@@ -522,6 +522,8 @@ export default function Companies() {
                   checked={(a) => checked.has(a.id)}
                   onCheck={(a) => setChecked((p) => { const n = new Set(p); n.has(a.id) ? n.delete(a.id) : n.add(a.id); return n; })}
                   checkLabel="Select company"
+                  allChecked={allChecked}
+                  onCheckAll={toggleAll}
                 />
               ) : (
                 <ListTable busy={isPlaceholderData}>

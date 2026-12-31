@@ -22,6 +22,7 @@ const h = vi.hoisted(() => {
 });
 vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: async () => h.db, checkPermission: async () => {} }));
 vi.mock("./audit", async (a) => ({ ...(await a<typeof import("./audit")>()), recordAudit: async (x: any) => { h.audits.push(x); } }));
+vi.mock("./services/reoon", async (a) => ({ ...(await a<typeof import("./services/reoon")>()), getReoonKey: async () => "own-key" }));
 vi.mock("./services/enrichment/comprehensivePass", async (a) => ({
   ...(await a<typeof import("./services/enrichment/comprehensivePass")>()),
   runComprehensiveEnrichment: async (o: { prospectId: number }) => { h.enriched.push(o.prospectId); return { ok: true, email: null, emailStatus: null, credits: { quick: 0, power: 0 }, phases: { pattern: "skipped" } }; },
@@ -116,11 +117,11 @@ describe("Select all N matching acts on exactly the people the list counts (F30)
     expect(rows("record_list_members").map((m) => [m.listId, m.recordId])).toEqual([[30, 5], [30, 6]]);
   });
 
-  it("verify keeps its 200-at-a-time limit", async () => {
+  it("verify spends on 200 at a time at most, and says how many are left", async () => {
     for (let id = 100; id < 302; id++) person(id, { company: "Gamma" });
-    const r = await refusal(caller().prospects.bulkByFilter({ action: "verify", filter: { companyQ: "gamma" }, expectedTotal: 202 }));
-    expect(r.code).toBe("BAD_REQUEST");
-    expect(r.message).toContain("at most 200 people at a time");
+    const r = await caller().prospects.bulkByFilter({ action: "verify", filter: { companyQ: "gamma" }, expectedTotal: 202 });
+    expect(r).toMatchObject({ verify: true, queued: 200, left: 2 });
+    expect(rows("bulk_jobs").at(-1).payload.prospectIds).toHaveLength(200);
   });
 
   it("each slice runs as the person who started it: a role lost since stops the job instead of failing everyone", async () => {
