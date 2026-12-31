@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "elsie-home-agrees", at: "2026-12-31T15:00:00Z",
+    title: "Elsie and Home now give the same numbers",
+    body: "Elsie's suggestions on Home count what came in during the last 30 days, the same as the cards beside them. On a phone, the three numbers at the top of Home share one row, so there is more room for the list.",
+    href: "/v2/home?view=today",
+  },
+  {
     id: "clear-old-task-drafts", at: "2026-12-31T14:00:00Z",
     title: "Clear old AI-drafted tasks in one press",
     body: "On Tasks, a button now dismisses every AI draft older than 30 days, with an Undo. Nothing is sent, and dismissed drafts are kept in the All view. When you dismiss a suggestion, the autopilot leaves that person alone for 90 days, or that deal until something new happens on it. It used to suggest them again on its next run.",
