@@ -149,7 +149,9 @@ describe("on a phone", () => {
   });
   it("a button that is only an icon there has a name, and Back shows wherever the folders stepped aside", () => {
     const view = page.slice(page.indexOf("function ThreadView("), page.indexOf("export function MailboxPanel"));
-    for (const n of ["Reply", "Reply all", "Forward", "Move", "Delete"]) expect(view).toContain(`aria-label="${n}"`);
+    for (const n of ["Move", "Delete"]) expect(view).toContain(`aria-label="${n}"`);
+    for (const n of ["Reply", "Reply all", "Forward"]) expect(view).toContain(`<AnswerButton label="${n}"`);
+    expect(page).toContain("aria-label={says}");
     expect(view).toContain('onClick={onBack} className="@5xl:hidden shrink-0"');
   });
 });
