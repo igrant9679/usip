@@ -6,6 +6,7 @@
  *
  * `?start=<key>` opens one directly, so a link or Elsie can point at it.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { trpc } from "@/lib/trpc";
@@ -65,7 +66,7 @@ export default function Playbooks() {
               return (
                 <section key={p.key} aria-labelledby={`pb-${p.key}`} className="rounded-xl border bg-card p-5 shadow-sm flex flex-col gap-3">
                   <div className="flex items-start gap-3">
-                    <span className="shrink-0 size-10 rounded-xl text-white dark:text-primary-foreground flex items-center justify-center" style={{ backgroundColor: accent }}><Icon className="size-5" /></span>
+                    <span className="shrink-0 size-10 rounded-xl flex items-center justify-center" style={accentFill(accent)}><Icon className="size-5" /></span>
                     <div className="min-w-0">
                       <h2 id={`pb-${p.key}`} className="text-base font-semibold leading-tight">{p.name}</h2>
                       <p className="text-xs text-muted-foreground mt-0.5">{MAKES[p.makes]}</p>
@@ -124,7 +125,7 @@ export default function Playbooks() {
                   <div className="rounded-md bg-muted/40 p-3 text-sm space-y-2">
                     <ol className="grid gap-2 sm:grid-cols-3">
                       {open.steps.map((s, i) => (
-                        <li key={s} className="flex gap-2"><span className="shrink-0 size-5 rounded-full text-[11px] font-semibold flex items-center justify-center text-white dark:text-primary-foreground" style={{ backgroundColor: accent }}>{i + 1}</span> <span>{s}</span></li>
+                        <li key={s} className="flex gap-2"><span className="shrink-0 size-5 rounded-full text-[11px] font-semibold flex items-center justify-center" style={accentFill(accent)}>{i + 1}</span> <span>{s}</span></li>
                       ))}
                     </ol>
                     <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">You get:</span> {open.result}</p>

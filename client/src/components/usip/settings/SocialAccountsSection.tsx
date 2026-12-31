@@ -21,6 +21,7 @@
  *     Social Autopilot draw from any LinkedIn account in the workspace, not
  *     just the caller's own.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
@@ -283,8 +284,8 @@ export function SocialAccountsSection() {
                     <div key={a.id ?? a.unipileAccountId} className="rounded-lg border border-border/70 bg-background p-4 space-y-3">
                       <div className="flex flex-wrap items-start gap-3">
                         <span
-                          className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
-                          style={{ backgroundColor: meta.color }}
+                          className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-bold"
+                          style={accentFill(meta.color)}
                           aria-hidden
                         >
                           {meta.label.slice(0, 2)}

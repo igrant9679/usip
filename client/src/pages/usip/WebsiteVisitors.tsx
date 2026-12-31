@@ -14,6 +14,7 @@
  * verified. An unsigned id is still a claim anyone with the snippet could make,
  * and shows as one.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
@@ -118,7 +119,7 @@ export default function WebsiteVisitors() {
           {/* connect tracking — collapses to a thin reminder once connected */}
           <div className="rounded-xl border bg-card p-5 shadow-sm">
             <div className="flex items-start gap-3">
-              <span className="shrink-0 size-10 rounded-xl text-white dark:text-primary-foreground flex items-center justify-center" style={{ backgroundColor: accent }}><Globe className="size-5" /></span>
+              <span className="shrink-0 size-10 rounded-xl flex items-center justify-center" style={accentFill(accent)}><Globe className="size-5" /></span>
               <div className="min-w-0 flex-1">
                 <h2 className="text-base font-semibold">Website tracking snippet</h2>
                 <p className="text-sm text-muted-foreground mt-0.5">Add this before <code>&lt;/head&gt;</code> on every page. Velocity counts visits and flags the pages that show buying intent, such as pricing, demo and contact.</p>
@@ -128,7 +129,7 @@ export default function WebsiteVisitors() {
                 </p>
                 <div className="mt-3 rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all">{snippet}</div>
                 <div className="mt-3 flex items-center gap-2">
-                  <Button size="sm" className="gap-1.5" style={{ backgroundColor: accent }} onClick={copy}>
+                  <Button size="sm" className="gap-1.5" style={accentFill(accent)} onClick={copy}>
                     {copied ? <Check className="size-4" /> : <Copy className="size-4" />} {copied ? "Copied" : "Copy snippet"}
                   </Button>
                   <span className="text-[11px] text-muted-foreground">Anonymous company de-anonymization requires an IP-intelligence add-on.</span>

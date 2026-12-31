@@ -18,6 +18,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "button-labels-readable", at: "2027-01-01T01:30:00Z",
+    title: "Button labels are easier to read",
+    body: "On pages with a blue, violet, slate or teal accent, the main button had dark words on a dark colour. Each label is now light or dark to suit its button, in every colour theme, and on your chat page and landing pages too. The colours themselves haven't changed.",
+  },
+  {
     id: "campaign-start-says-the-same", at: "2027-01-01T01:00:00Z",
     title: "Starting a campaign says the same everywhere",
     body: "Start on the Autopilots page, and Elsie's card when you ask her to start a campaign, now say what the campaign page says: who it writes to, when, how many a day, and anything to know first. If something would make it fail, you are told what to fix and it isn't offered.",

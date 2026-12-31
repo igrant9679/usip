@@ -19,6 +19,7 @@
  * Changes are refused by the server while the sequence is active or archived;
  * the buttons say so instead of failing.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Activity, FlaskConical, Pencil, Plus, Trash2, Trophy } from "lucide-react";
@@ -135,7 +136,7 @@ export function SequenceAbTests({ sequenceId, steps, locked, accent }: {
               ))}
             </select>
           </label>
-          <Button size="sm" className="h-8 gap-1.5" style={{ backgroundColor: accent }} disabled={!!locked} title={locked ?? undefined}
+          <Button size="sm" className="h-8 gap-1.5" style={accentFill(accent)} disabled={!!locked} title={locked ?? undefined}
             onClick={() => setDraft({ variantLabel: "", subject: "", body: "", splitPct: "50" })}>
             <Plus className="size-3.5" /> Add variant
           </Button>
@@ -272,7 +273,7 @@ export function SequenceAbTests({ sequenceId, steps, locked, accent }: {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDraft(null)}>Cancel</Button>
-            <Button style={{ backgroundColor: accent }} disabled={saving} onClick={submit}>{saving ? "Saving…" : "Save variant"}</Button>
+            <Button style={accentFill(accent)} disabled={saving} onClick={submit}>{saving ? "Saving…" : "Save variant"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

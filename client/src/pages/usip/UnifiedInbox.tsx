@@ -7,6 +7,7 @@
  * renders SocialChatsPanel from this file. The page wrapper stays for a
  * one-line undo of the redirect.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useState, useRef, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { Shell, PageHeader } from "@/components/usip/Shell";
@@ -82,8 +83,8 @@ function ProviderBadge({ provider }: { provider: string }) {
   const emoji = PROVIDER_EMOJI[provider] ?? "📩";
   return (
     <span
-      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium text-white"
-      style={{ backgroundColor: color }}
+      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
+      style={accentFill(color)}
     >
       {emoji} {label}
     </span>
@@ -175,10 +176,10 @@ function MessageBubble({ msg }: { msg: MessageItem }) {
       <div
         className={`max-w-[70%] rounded-2xl px-4 py-2 ${
           msg.is_sender
-            ? "text-white rounded-br-sm"
+            ? "rounded-br-sm"
             : "bg-muted text-foreground rounded-bl-sm"
         }`}
-        style={msg.is_sender ? { backgroundColor: color } : {}}
+        style={msg.is_sender ? accentFill(color) : {}}
       >
         {!msg.is_sender && (
           <p className="text-xs font-semibold mb-1" style={{ color }}>

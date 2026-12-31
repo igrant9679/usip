@@ -2,6 +2,7 @@
  * Pieces of Data Enrichment › "Job change alerts", in their own file so tests
  * render them.
  */
+import { accentFill } from "@/lib/accentFill";
 import { Button } from "@/components/ui/button";
 import { Briefcase, CheckCircle2 } from "lucide-react";
 
@@ -45,7 +46,7 @@ export function JobChangeAction({ jc, accent, pending, onReengage }: {
     );
   }
   return (
-    <Button size="sm" className="h-7 shrink-0" style={{ backgroundColor: accent }} disabled={pending} onClick={() => onReengage(jc.prospectId)}>
+    <Button size="sm" className="h-7 shrink-0" style={accentFill(accent)} disabled={pending} onClick={() => onReengage(jc.prospectId)}>
       Re-engage
     </Button>
   );
@@ -71,7 +72,7 @@ export function JobChangeEmptyState({ accent, onEnrich }: { accent: string; onEn
         up to 250 a day, and only as fast as your connected LinkedIn account's limits allow. When one of them
         changes company or title, it appears here so you can re-engage them.
       </p>
-      <Button size="sm" className="mt-4" style={{ backgroundColor: accent }} onClick={onEnrich}>Enrich people from LinkedIn</Button>
+      <Button size="sm" className="mt-4" style={accentFill(accent)} onClick={onEnrich}>Enrich people from LinkedIn</Button>
     </div>
   );
 }

@@ -9,6 +9,7 @@
  * The mode selector here is the real control; the Autonomy Control Center's
  * single "Inbound Chat" row is a bulk shortcut over the same field.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
@@ -214,7 +215,7 @@ export default function ChatAgents() {
             <MessageSquare className="size-4" style={{ color: accent }} />
             <span className="text-sm font-semibold">Chat agents</span>
             <div className="flex-1" />
-            <Button size="sm" className="h-7 gap-1 text-white dark:text-primary-foreground" style={{ backgroundColor: accent }}
+            <Button size="sm" className="h-7 gap-1" style={accentFill(accent)}
               disabled={create.isPending} onClick={() => create.mutate({ name: "Website chat" } as any)}>
               <Plus className="size-3.5" /> New
             </Button>
@@ -256,7 +257,7 @@ export default function ChatAgents() {
                 {form.status === "published" ? (
                   <Button variant="outline" size="sm" className="h-8" onClick={() => setField("status", "draft")}>Unpublish</Button>
                 ) : (
-                  <Button size="sm" className="h-8 gap-1 text-white dark:text-primary-foreground" style={{ backgroundColor: accent }} onClick={() => setField("status", "published")}><Globe className="size-3.5" /> Publish</Button>
+                  <Button size="sm" className="h-8 gap-1" style={accentFill(accent)} onClick={() => setField("status", "published")}><Globe className="size-3.5" /> Publish</Button>
                 )}
                 <Button size="sm" className="h-8" disabled={update.isPending} onClick={save}>Save</Button>
               </div>
@@ -341,7 +342,7 @@ export default function ChatAgents() {
                       size="sm"
                       variant={form.followUpMode === m ? "default" : "outline"}
                       className="h-8 flex-1 text-xs"
-                      style={form.followUpMode === m ? { backgroundColor: accent } : undefined}
+                      style={form.followUpMode === m ? accentFill(accent) : undefined}
                       onClick={() => setField("followUpMode", m)}
                     >
                       {m === "off" ? "Off" : m === "approval" ? "Draft for me" : "Send it"}
@@ -508,7 +509,7 @@ export default function ChatAgents() {
                   )}>
                   <Trash2 className="size-4" /> Delete agent
                 </Button>
-                <Button size="sm" disabled={update.isPending} onClick={save} style={{ backgroundColor: accent }} className="text-white dark:text-primary-foreground">Save changes</Button>
+                <Button size="sm" disabled={update.isPending} onClick={save} style={accentFill(accent)}>Save changes</Button>
               </div>
             </div>
           )}
@@ -648,7 +649,7 @@ function KnowledgeSection({ agentId, accent }: { agentId: number; accent: string
               onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
           </Field>
           <div className="flex gap-2">
-            <Button size="sm" className="h-8 text-white dark:text-primary-foreground" style={{ backgroundColor: accent }}
+            <Button size="sm" className="h-8" style={accentFill(accent)}
               disabled={!draft.title.trim() || !draft.body.trim() || save.isPending}
               onClick={() => save.mutate({ id: draft.id, agentId, title: draft.title.trim(), body: draft.body.trim(), sortOrder: rows.length })}>
               Save

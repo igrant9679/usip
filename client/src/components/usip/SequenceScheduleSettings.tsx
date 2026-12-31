@@ -5,6 +5,7 @@
  * go to the canvas for these. Saved through updateMeta, which merges into the
  * stored settings; no zone of its own clears back to the workspace's.
  */
+import { accentFill } from "@/lib/accentFill";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
@@ -60,7 +61,7 @@ export function SequenceScheduleSettings({ sequenceId, settings, accent, disable
       <div className="flex justify-end">
         <Button
           size="sm"
-          style={{ backgroundColor: accent }}
+          style={accentFill(accent)}
           disabled={disabled || !dirty || !valid || save.isPending}
           onClick={() => save.mutate({ id: sequenceId, settings: { timezone: zone, sendWindowStart: start, sendWindowEnd: end, skipWeekends } })}
         >

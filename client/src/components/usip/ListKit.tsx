@@ -27,6 +27,7 @@
  * The filter counts use the page's accent through --list-accent, which
  * ListPage sets (People sets --people-accent, which it falls back to).
  */
+import { ACCENT_VAR as ACCENT, accentFill, accentVarFill, accentVars } from "@/lib/accentFill";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Filter, Lock, Pin, PinOff, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,6 @@ import { pageRange } from "@/lib/listPaging";
 import { tabProps, tablistProps } from "@/lib/tabs";
 import { cn } from "@/lib/utils";
 
-const ACCENT = "var(--list-accent, var(--people-accent, var(--foreground)))";
 
 /** The column beside the filter rail: toolbar, bars, results, pager. */
 export const LIST_SECTION = "flex-1 min-w-0 flex flex-col min-h-0";
@@ -48,7 +48,7 @@ export const LIST_BODY = "flex-1 min-h-0 overflow-auto";
 /** The page's frame: full height, and the accent the filter counts use. */
 export function ListPage({ accent, tourId, children }: { accent: string; tourId?: string; children: ReactNode }) {
   return (
-    <div data-tour-id={tourId} data-list-page className="flex flex-col h-full min-h-0" style={{ ["--list-accent" as string]: accent } as CSSProperties}>
+    <div data-tour-id={tourId} data-list-page className="flex flex-col h-full min-h-0" style={accentVars("list", accent)}>
       {children}
     </div>
   );
@@ -101,7 +101,7 @@ export function ListViews<V extends string>({ label, views, value, onChange, acc
             {t.label}
             {t.count != null && t.count > 0 && <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{t.count.toLocaleString()}</span>}
             {t.badge != null && t.badge > 0 && (
-              <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full text-white dark:text-primary-foreground tabular-nums" style={{ backgroundColor: accent }}>{t.badge}</span>
+              <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full tabular-nums" style={accentFill(accent)}>{t.badge}</span>
             )}
           </span>
           {value === t.id && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full" style={{ backgroundColor: accent }} />}
@@ -186,8 +186,8 @@ export function FilterGroup({
           <span className="truncate text-left">{label}</span>
           {count ? (
             <span
-              className="ml-0.5 inline-flex items-center justify-center rounded-full text-white dark:text-primary-foreground text-[10px] font-semibold size-4 shrink-0"
-              style={{ backgroundColor: ACCENT }}
+              className="ml-0.5 inline-flex items-center justify-center rounded-full text-[10px] font-semibold size-4 shrink-0"
+              style={accentVarFill}
             >
               {count}
             </span>

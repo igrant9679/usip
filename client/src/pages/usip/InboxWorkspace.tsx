@@ -20,6 +20,7 @@
  * there is one implementation of reading and sending mail, and replying keeps
  * the mailbox's own pause, suppression and claim checks. This page adds none.
  */
+import { accentFill } from "@/lib/accentFill";
 import { Link, useLocation, useSearch } from "wouter";
 import { Inbox as InboxIcon, FileText, Plug } from "lucide-react";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
@@ -76,8 +77,8 @@ export default function InboxWorkspace() {
                   {...tabProps(tab === t.key)}
                   key={t.key}
                   onClick={() => go(t.key)}
-                  className={cn("h-7 rounded-md px-2.5 text-xs font-medium inline-flex items-center gap-1.5", tab === t.key ? "text-white dark:text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-muted/60")}
-                  style={tab === t.key ? { backgroundColor: accent } : undefined}
+                  className={cn("h-7 rounded-md px-2.5 text-xs font-medium inline-flex items-center gap-1.5", tab === t.key ? "" : "text-muted-foreground hover:text-foreground hover:bg-muted/60")}
+                  style={tab === t.key ? accentFill(accent) : undefined}
                 >
                   {t.label}
                   {(badge[t.key] ?? 0) > 0 && (
@@ -108,8 +109,8 @@ export default function InboxWorkspace() {
                 <div role="radiogroup" aria-label="Social view" className="inline-flex rounded-md border bg-card p-0.5">
                   {(["replies", "chats"] as const).map((v) => (
                     <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => go("social", v)}
-                      className={cn("h-6 px-2.5 rounded text-xs font-medium", view === v ? "text-white dark:text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
-                      style={view === v ? { backgroundColor: accent } : undefined}>
+                      className={cn("h-6 px-2.5 rounded text-xs font-medium", view === v ? "" : "text-muted-foreground hover:text-foreground")}
+                      style={view === v ? accentFill(accent) : undefined}>
                       {v === "replies" ? "Replies to our outreach" : "All chats"}
                     </button>
                   ))}
