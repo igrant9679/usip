@@ -152,6 +152,31 @@ export function capForModel(value: unknown): unknown {
   return { truncated: true, note: `The result is ${text.length} characters; this is the first ${MODEL_RESULT_CHARS}. Narrow the request if what you need is missing.`, text: text.slice(0, MODEL_RESULT_CHARS) };
 }
 
+/** The most rows a report hands the model, whatever would fit. */
+const MODEL_REPORT_ROWS = 100;
+
+/**
+ * A report for the model: how many rows match, the totals over all of them, and
+ * as many WHOLE rows as fit. The old form cut the first 50 rows' JSON at 6,000
+ * characters and parsed what was left, so any report of about 40 rows or more
+ * failed outright: contacts, people, emails and activities (2026-12-31).
+ */
+export function reportForModel(r: { rows?: unknown[]; total?: number; totals?: Record<string, number | null> } | null | undefined): Record<string, unknown> {
+  const all = Array.isArray(r?.rows) ? r.rows : [];
+  const total = r?.total ?? all.length;
+  const totals = r?.totals && Object.keys(r.totals).length > 0 ? { totals: r.totals } : {};
+  const note = (n: number) => `These are the first ${n} of ${total} rows; total and totals cover all of them. Filter, group or sort the report to see others, or send the user to Reports for the full list.`;
+  const rows: unknown[] = [];
+  let left = MODEL_RESULT_CHARS - JSON.stringify({ total, ...totals, shown: MODEL_REPORT_ROWS, note: note(MODEL_REPORT_ROWS), rows: [] }).length;
+  for (const row of all.slice(0, MODEL_REPORT_ROWS)) {
+    const text = JSON.stringify(row);
+    left -= text.length + 1;
+    if (left < 0) break;
+    rows.push(JSON.parse(text));
+  }
+  return { total, ...totals, shown: rows.length, ...(rows.length < total ? { note: note(rows.length) } : {}), rows };
+}
+
 /** A guided tour the chat offers as a "Show me" button. */
 export type TourOffer = { id: number; name: string; description: string | null; pageKey: string | null; estimatedMinutes: number | null };
 
@@ -232,7 +257,7 @@ async function runReadTool(
     case "whats_waiting": {
       const s = await caller.attention.summary();
       // Bound the context cost — the summary is small, but never trust that.
-      return { result: JSON.parse(JSON.stringify(s).slice(0, 4000)), summary: "Fetched the attention summary" };
+      return { result: capForModel(s), summary: "Fetched the attention summary" };
     }
     case "deals_pipeline": {
       const board = (await caller.opportunities.board()) as Array<Record<string, unknown>>;
@@ -393,15 +418,11 @@ async function runReadTool(
     }
     case "list_report_fields": {
       const s = await caller.reports.schema();
-      return { result: JSON.parse(JSON.stringify(s).slice(0, 6000)), summary: "Listed the report objects and columns" };
+      return { result: capForModel(s), summary: "Listed the report objects and columns" };
     }
     case "run_report": {
-      const r = (await caller.reports.run(args as never)) as { rows?: unknown[]; total?: number };
-      const rows = Array.isArray(r?.rows) ? r.rows : (Array.isArray(r) ? (r as unknown[]) : []);
-      return {
-        result: JSON.parse(JSON.stringify({ total: r?.total ?? rows.length, rows: rows.slice(0, 50) }).slice(0, 6000)),
-        summary: `Ran a ${String(args.object)} report — ${rows.length} row(s)`,
-      };
+      const result = reportForModel(await caller.reports.run(args as never));
+      return { result, summary: `Ran a ${String(args.object)} report — ${Number(result.total).toLocaleString("en-US")} row(s)` };
     }
     default:
       return { result: { error: "unknown tool" }, summary: `Unknown tool ${name}` };
