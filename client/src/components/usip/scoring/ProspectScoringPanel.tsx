@@ -11,6 +11,7 @@ import { trpc } from "@/lib/trpc";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { Button } from "@/components/ui/button";
 import { RefreshCw, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { Link } from "wouter";
 import { ScoreBadge, type Rating, type ObjectType } from "./ScoreBadge";
 import { toast } from "sonner";
 
@@ -71,7 +72,7 @@ export function ProspectScoringPanel({ objectType, objectId }: { objectType: Obj
 
       {noModel ? (
         <div className="rounded border bg-muted/30 p-2 text-[11px] text-muted-foreground">
-          No primary {objectType} score model is active. An admin can install or activate one in scoring settings.
+          Nothing says yet what a good fit is, so there is no score. An admin can write the rules in <Link href={`/v2/settings/fit-rules${objectType === "company" ? "?for=companies" : ""}`} className="underline">Settings → Fit rules</Link>.
         </div>
       ) : (
         <>
@@ -87,7 +88,7 @@ export function ProspectScoringPanel({ objectType, objectId }: { objectType: Obj
           </div>
           {(modelName || calculatedAt) && (
             <div className="text-[10px] text-muted-foreground">
-              {modelName ? `Model: ${modelName}` : ""}{modelName && calculatedAt ? " · " : ""}{calculatedAt ? `Updated ${calculatedAt}` : ""}
+              {modelName ? <>By the rules <Link href={`/v2/settings/fit-rules${objectType === "company" ? "?for=companies" : ""}`} className="underline">{modelName}</Link></> : ""}{modelName && calculatedAt ? " · " : ""}{calculatedAt ? `Updated ${calculatedAt}` : ""}
             </div>
           )}
 

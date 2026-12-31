@@ -21,14 +21,14 @@ export type Operator =
   | "greater_than" | "greater_than_or_equal"
   | "less_than" | "less_than_or_equal"
   | "exists" | "not_exists"
-  | "fuzzy_match" | "regex_match"
+  | "fuzzy_match" | "regex_match" | "mentions"
   | "date_within_last" | "date_older_than"
   | "score_above" | "score_below";
 
 export const OPERATORS: Operator[] = [
   "equals", "not_equals", "contains", "not_contains", "starts_with", "ends_with",
   "in", "not_in", "range", "greater_than", "greater_than_or_equal", "less_than",
-  "less_than_or_equal", "exists", "not_exists", "fuzzy_match", "regex_match",
+  "less_than_or_equal", "exists", "not_exists", "fuzzy_match", "regex_match", "mentions",
   "date_within_last", "date_older_than", "score_above", "score_below",
 ];
 

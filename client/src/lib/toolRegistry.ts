@@ -305,6 +305,8 @@ export const TOOLS: Tool[] = [
   { href: "/v2/settings/linkedin-limits", label: "LinkedIn limits", icon: Linkedin, group: "Settings and help", tabOf: "/v2/settings",
     description: "Per-account caps, pacing, working hours and the Paused switch that keep LinkedIn accounts safe.",
     keywords: ["throttle", "rate limit", "invites", "ban", "restriction", "warmup", "pause", "search"] },
+  { href: "/v2/settings/fit-rules", label: "Fit rules", icon: Target, group: "Settings and help", tabOf: "/v2/settings",
+    description: "Say who is a good fit; every person and company is scored by it.", keywords: ["fit score", "scoring", "ideal customer", "icp"] },
   { href: "/v2/settings/lead-scoring", label: "Lead scoring", icon: Target, group: "Settings and help", tabOf: "/v2/settings",
     description: "Tune the grade thresholds that rank leads, with routing and territories beside it.", keywords: ["lead handling"] },
   { href: "/v2/settings/lead-routing", label: "Lead routing", icon: Sparkles, group: "Settings and help", tabOf: "/v2/settings",

@@ -132,7 +132,11 @@ describe("assistant product knowledge digest", () => {
     // (owner ask 2026-12-29). Asked "can a caller reach a human?", the old
     // paragraph had no answer. Two sentences of about 205 characters; the
     // full article is "AI voice agents (Grok)".
-    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(16250);
+    //
+    // 2026-12-31: 16250 → 16330. Fit rules is a new settings page. Asked "why
+    // is this person a bad fit?", Elsie knew the score and no place to change
+    // it. One bracket of 69 characters; the digest had 4 left.
+    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(16330);
   });
 
   it("says where Settings is, and names every section the hub has", () => {

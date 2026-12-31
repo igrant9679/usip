@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "fit-rules", at: "2026-12-31T15:15:00Z",
+    title: "Say who is a good fit",
+    body: "The rules behind the Fit score have a page now: Settings, Fit rules. Write them in plain words, such as job title mentions superintendent or principal, and say how much each one counts. You see at once how your own people would come out, before anything is saved. When an admin saves, everyone is scored again, and earlier rules can be put back.",
+    href: "/v2/settings/fit-rules",
+  },
+  {
     id: "scores-keep-up", at: "2026-12-31T14:15:00Z",
     title: "Fit scores keep up by themselves",
     body: "Most people said Not scored, because a fit score was only worked out when somebody pressed Recalculate. Velocity now scores new people and companies within about ten minutes by your workspace's fit rules, and again when they or the rules change. People can be sorted by Fit score. Press a score to see what it is made of.",

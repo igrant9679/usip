@@ -7,6 +7,7 @@
  */
 import type { Operator } from "./types";
 import { canonicalTokens } from "@shared/canonicalText";
+import { wordsFound } from "@shared/fitRules";
 
 const s = (v: unknown): string => (v == null ? "" : String(v)).toLowerCase().trim();
 const num = (v: unknown): number | null => {
@@ -130,6 +131,9 @@ export function evaluateOperator(
         if (!pattern || pattern.length > 200) return false; // cap to limit backtracking risk
         return new RegExp(pattern, "i").test(s(fieldValue));
       }
+
+      // Any of these words or phrases, whole words only (the Fit rules page).
+      case "mentions": return wordsFound(fieldValue, criterionValue).length > 0;
 
       case "date_within_last": {
         const d = toDate(fieldValue); const days = num(criterionValue);

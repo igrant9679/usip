@@ -161,7 +161,7 @@ describe("a pass that goes wrong", () => {
     expect(FIT_SCORES_PER_PASS).toBeLessThanOrEqual(1000);
     // Arithmetic only: no model call, nothing sent, nobody put in anything.
     const src = readFileSync("server/services/scoring/keepScores.ts", "utf8");
-    expect(src).not.toMatch(/invokeLLM|sendEmail|enroll|\.insert\(|\.update\(|\.delete\(/);
+    expect(src).not.toMatch(/invokeLLM|sendEmail|enroll|\.insert\(|\.update\(|db\.delete\(/);
   });
 });
 

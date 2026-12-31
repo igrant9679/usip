@@ -13,6 +13,7 @@ import {
   scoreResults, scoreResultBreakdowns, scoreHistory, scoreModels,
   scoreCriteria, scoreCriteriaGroups,
 } from "../../../drizzle/schema";
+import { wordsFound } from "@shared/fitRules";
 import { evaluateOperator } from "./operators";
 import { resolveField, displayValue, type ScoringContext } from "./fieldResolver";
 import {
@@ -45,7 +46,7 @@ function categoryOf(c: CriterionRow): string {
   return c.categoryKey?.trim() || `group:${c.groupId}`;
 }
 
-function defaultExplanation(c: CriterionRow, groupName: string, applied: number): string {
+function defaultExplanation(c: CriterionRow, groupName: string, applied: number, found?: string[]): string {
   if (c.explanationTemplate && c.explanationTemplate.trim()) return c.explanationTemplate.trim();
   const field = HUMAN_FIELD[c.fieldName] ?? c.fieldName.replace(/_/g, " ");
   const raw = c.valueJson as unknown;
@@ -61,6 +62,11 @@ function defaultExplanation(c: CriterionRow, groupName: string, applied: number)
   const sign = applied > 0 ? `+${applied}` : `${applied}`;
   if (c.operator === "exists") return `${sign} ${field} present`;
   if (c.operator === "not_exists") return `${field} missing`;
+  // The words that were found, or the ones that weren't: never all hundred.
+  if (c.operator === "mentions") {
+    const words = found?.length ? found : Array.isArray(raw) ? raw.map(String) : [val];
+    return `${sign} ${field} ${found?.length ? "mentions" : "doesn't mention"} ${words.slice(0, 4).join(", ")}${words.length > 4 ? ` or ${words.length - 4} more` : ""}`;
+  }
   return `${sign} ${field} ${op}${val ? ` "${val}"` : ""}`.trim();
 }
 
@@ -108,11 +114,12 @@ export function computeScore(
     const gName = groupName.get(c.groupId) ?? "Criteria";
     const hit = matched.get(c.id) ?? false;
     const curVal = displayValue(resolveField(ctx, c.fieldName));
+    const found = hit && c.operator === "mentions" ? wordsFound(resolveField(ctx, c.fieldName), c.valueJson) : undefined;
 
     if (isDisq(c)) {
       if (hit) {
         isDisqualified = true;
-        const reason = defaultExplanation(c, gName, 0);
+        const reason = defaultExplanation(c, gName, 0, found);
         disqualificationReasons.push(reason);
         breakdown.push({ criterionId: c.id, groupName: gName, fieldName: c.fieldName, matched: true, pointsAwarded: 0, kind: "disqualifier", explanation: reason, currentValue: curVal });
       }
@@ -123,7 +130,7 @@ export function computeScore(
       // negative criteria don't raise the ceiling
       if (hit) {
         raw += c.points;
-        breakdown.push({ criterionId: c.id, groupName: gName, fieldName: c.fieldName, matched: true, pointsAwarded: c.points, kind: "negative", explanation: defaultExplanation(c, gName, c.points), currentValue: curVal });
+        breakdown.push({ criterionId: c.id, groupName: gName, fieldName: c.fieldName, matched: true, pointsAwarded: c.points, kind: "negative", explanation: defaultExplanation(c, gName, c.points, found), currentValue: curVal });
       }
       continue;
     }
@@ -133,9 +140,9 @@ export function computeScore(
       const isWinner = meWinner.get(categoryOf(c)) === c.id;
       if (hit && isWinner) {
         raw += c.points;
-        breakdown.push({ criterionId: c.id, groupName: gName, fieldName: c.fieldName, matched: true, pointsAwarded: c.points, kind: "matched", explanation: defaultExplanation(c, gName, c.points), currentValue: curVal });
+        breakdown.push({ criterionId: c.id, groupName: gName, fieldName: c.fieldName, matched: true, pointsAwarded: c.points, kind: "matched", explanation: defaultExplanation(c, gName, c.points, found), currentValue: curVal });
       } else {
-        breakdown.push({ criterionId: c.id, groupName: gName, fieldName: c.fieldName, matched: false, pointsAwarded: 0, kind: "missed", explanation: hit ? `${defaultExplanation(c, gName, c.points)} (superseded)` : defaultExplanation(c, gName, c.points), currentValue: curVal });
+        breakdown.push({ criterionId: c.id, groupName: gName, fieldName: c.fieldName, matched: false, pointsAwarded: 0, kind: "missed", explanation: hit ? `${defaultExplanation(c, gName, c.points, found)} (superseded)` : defaultExplanation(c, gName, c.points, found), currentValue: curVal });
       }
       continue;
     }
@@ -144,9 +151,9 @@ export function computeScore(
     maxPossible += Math.max(c.points, 0);
     if (hit) {
       raw += c.points;
-      breakdown.push({ criterionId: c.id, groupName: gName, fieldName: c.fieldName, matched: true, pointsAwarded: c.points, kind: "matched", explanation: defaultExplanation(c, gName, c.points), currentValue: curVal });
+      breakdown.push({ criterionId: c.id, groupName: gName, fieldName: c.fieldName, matched: true, pointsAwarded: c.points, kind: "matched", explanation: defaultExplanation(c, gName, c.points, found), currentValue: curVal });
     } else {
-      breakdown.push({ criterionId: c.id, groupName: gName, fieldName: c.fieldName, matched: false, pointsAwarded: 0, kind: "missed", explanation: defaultExplanation(c, gName, c.points), currentValue: curVal });
+      breakdown.push({ criterionId: c.id, groupName: gName, fieldName: c.fieldName, matched: false, pointsAwarded: 0, kind: "missed", explanation: defaultExplanation(c, gName, c.points, found), currentValue: curVal });
     }
   }
 
