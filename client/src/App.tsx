@@ -3,7 +3,7 @@ import { UpdateBar } from "@/components/UpdateBar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { WorkspaceProvider } from "@/contexts/WorkspaceContext";
+import { FreshPerWorkspace, WorkspaceProvider } from "@/contexts/WorkspaceContext";
 import { Reconnecting } from "@/components/usip/Reconnecting";
 import { WorkspaceAccessGate } from "@/components/usip/WorkspaceAccessGate";
 import NotFound from "@/pages/NotFound";
@@ -540,7 +540,7 @@ function PageBoundary({ children }: { children: React.ReactNode }) {
   const [path] = useLocation();
   return (
     <ErrorBoundary resetKey={path} inline wrap={(content) => <Suspense fallback={content}><LazyShell>{content}</LazyShell></Suspense>}>
-      {children}
+      <FreshPerWorkspace>{children}</FreshPerWorkspace>
     </ErrorBoundary>
   );
 }

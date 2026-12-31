@@ -489,7 +489,7 @@ Return a JSON object with this exact shape:
     { "type": "header", "props": { "headline": "string", "subheadline": "string", "bgColor": "#14B89A", "textColor": "#ffffff" } },
     { "type": "text",   "props": { "content": "string - 2-4 paragraphs of HTML-safe plain text", "fontSize": 14, "color": "#1a1a1a" } },
     { "type": "button", "props": { "label": "string", "url": "#", "bgColor": "#14B89A", "textColor": "#ffffff", "align": "center", "borderRadius": 4 } },
-    { "type": "footer", "props": { "content": "\u00a9 2025 {{senderCompany}}. All rights reserved.", "bgColor": "#f9fafb", "textColor": "#6b7280", "unsubscribeUrl": "" } }
+    { "type": "footer", "props": { "content": "\u00a9 {{senderCompany}}. All rights reserved.", "bgColor": "#f9fafb", "textColor": "#6b7280", "unsubscribeUrl": "" } }
   ]
 }
 Rules:
@@ -497,6 +497,7 @@ Rules:
 - Use {{firstName}}, {{company}}, {{senderName}} merge tags where natural
 - includeHeader: ${input.includeHeader} - if false, omit the header block
 - includeCta: ${input.includeCta} - if false, omit the button block
+- The footer names no year and no street address: a template is used for years, and the address is not known here
 - Return ONLY valid JSON, no markdown fences, no extra text`;
 
       // Inject the seller's own company + brand voice (migration 0125) so the

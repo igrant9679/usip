@@ -15,14 +15,15 @@ import { ReoonVerifierCard } from "@/components/usip/settings/ReoonVerifierCard"
 import { QuickEnrichSourceCard } from "@/components/usip/settings/QuickEnrichSourceCard";
 import { WarmySenderSourceCard } from "@/components/usip/settings/WarmySenderSourceCard";
 import { LeadOceanSourceCard } from "@/components/usip/settings/LeadOceanSourceCard";
-import { ARE_SEQUENCE_TEMPLATES, DEFAULT_ARE_SEQUENCE_TEMPLATE } from "@shared/areSequenceTemplates";
+import { ARE_SEQUENCE_TEMPLATES } from "@shared/areSequenceTemplates";
 import { UNSENDABLE_CHANNEL_REASON } from "@shared/areSequenceSteps";
 import { APPROVE_THRESHOLD_EXPLAINER, APPROVE_THRESHOLD_START, approveThresholdSummary } from "@shared/areApproveThreshold";
-import { ARE_SOURCES, ARE_SOURCE_IDS, resolveSourceOrder } from "@shared/areSources";
+import { ARE_SOURCES } from "@shared/areSources";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
+import { useFormFrom } from "@/hooks/useFormFrom";
 import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import {
   AlertTriangle,
@@ -50,7 +51,7 @@ import {
   Sparkles,
   Zap, Settings2, MailCheck, Radar, ChevronUp, ChevronDown, Flame, Waves
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect } from "react";
 import { areSettingsDraft, changedAreSettings, type AreSettingsDraft } from "./areSettingsModel";
 import { Link } from "wouter";
 import { toast } from "sonner";
@@ -158,67 +159,38 @@ function Toggle({ checked, onChange, label, color = "bg-primary" }: { checked: b
 }
 
 /* --- Main page ------------------------------------------------------------ */
+const UNTOUCHED = areSettingsDraft({});
+
 export default function ARESettings() {
   const sourceNames = useSourceNames();
   const utils = trpc.useUtils();
   const { data: settings, isLoading, error: loadError, refetch } = trpc.settings.getAreSettings.useQuery();
 
-  // Local draft state — mirrors the actual schema columns
-  const [autonomyMode, setAutonomyMode] = useState<AutonomyMode>("batch_approval");
-  const [dailySendCap, setDailySendCap] = useState(50);
-  const [autoApproveThreshold, setAutoApproveThreshold] = useState<number | null>(null);
-  const [signalToOpportunity, setSignalToOpportunity] = useState(false);
-  const [channels, setChannels] = useState<Record<string, boolean>>({ email: true, linkedin: false, sms: false, voice: false });
-  const [maxConcurrent, setMaxConcurrent] = useState(5);
-  const [notifyMeeting, setNotifyMeeting] = useState(true);
-  const [notifyAutoApprove, setNotifyAutoApprove] = useState(false);
-  const [notifyIcpUpdate, setNotifyIcpUpdate] = useState(true);
-  // New settings
-  const [sequenceTemplate, setSequenceTemplate] = useState(DEFAULT_ARE_SEQUENCE_TEMPLATE);
-  // Keys come from the shared ARE_SOURCES vocabulary — the same ids the wizard
-  // shows and the engine dispatches on. All on by default: a new campaign
-  // sources from everything unless the user narrows it.
-  const [scraperSources, setScraperSources] = useState<Record<string, boolean>>(
-    Object.fromEntries(ARE_SOURCE_IDS.map((id) => [id, true])),
-  );
-  // Checking order — the engine's dedup priority, through the ONE resolver
-  // (mask {} so disabled sources stay visible/reorderable on this card).
-  const [sourceOrder, setSourceOrder] = useState<string[]>(
-    resolveSourceOrder(null, {}, ARE_SOURCE_IDS),
-  );
-  // "daily" both here and at the hydrate below: a workspace that never touched
-  // this card stores NULL and the cron runs it daily, so displaying "Weekly"
-  // was showing a cadence nothing was on (2026-09-20).
-  const [icpRegenSchedule, setIcpRegenSchedule] = useState<IcpRegenSchedule>("daily");
-  const [dirty, setDirty] = useState(false);
+  // Filled when the settings arrive and after each save (areSettingsModel, A60).
+  // The defaults it starts from are the ones an untouched workspace runs on:
+  // the ICP refresh reads "daily", which is what the cron does for it.
+  const { form, known, set, setForm, dirty, fill, saved, discard } = useFormFrom<AreSettingsDraft>(UNTOUCHED);
+  const {
+    areDefaultAutonomyMode: autonomyMode,
+    areDefaultDailySendCap: dailySendCap,
+    areDefaultAutoApproveThreshold: autoApproveThreshold,
+    areDefaultSignalToOpportunity: signalToOpportunity,
+    areDefaultChannels: channels,
+    areMaxConcurrentCampaigns: maxConcurrent,
+    areNotifyOnMeetingBooked: notifyMeeting,
+    areNotifyOnAutoApprove: notifyAutoApprove,
+    areNotifyOnIcpUpdate: notifyIcpUpdate,
+    areDefaultSequenceTemplate: sequenceTemplate,
+    areScraperSources: scraperSources,
+    areSourceOrder: sourceOrder,
+    areIcpRegenSchedule: icpRegenSchedule,
+  } = form;
+  useEffect(() => { if (settings) fill(areSettingsDraft(settings as Record<string, any>)); }, [settings, fill]);
   useUnsavedChangesGuard(dirty);
-
-  // The form from the loaded settings (areSettingsModel, A60). Discard calls
-  // this directly: refetching relied on an effect that never ran when the
-  // refetch came back unchanged, so Discard reverted nothing.
-  const hydrate = (d: AreSettingsDraft) => {
-    setAutonomyMode(d.areDefaultAutonomyMode);
-    setDailySendCap(d.areDefaultDailySendCap);
-    setAutoApproveThreshold(d.areDefaultAutoApproveThreshold);
-    setSignalToOpportunity(d.areDefaultSignalToOpportunity);
-    setChannels(d.areDefaultChannels);
-    setMaxConcurrent(d.areMaxConcurrentCampaigns);
-    setNotifyMeeting(d.areNotifyOnMeetingBooked);
-    setNotifyAutoApprove(d.areNotifyOnAutoApprove);
-    setNotifyIcpUpdate(d.areNotifyOnIcpUpdate);
-    setSequenceTemplate(d.areDefaultSequenceTemplate);
-    setScraperSources(d.areScraperSources);
-    setSourceOrder(d.areSourceOrder);
-    setIcpRegenSchedule(d.areIcpRegenSchedule);
-    setDirty(false);
-  };
-  const loaded = useMemo(() => (settings ? areSettingsDraft(settings as Record<string, any>) : null), [settings]);
-  useEffect(() => { if (loaded) hydrate(loaded); }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = trpc.settings.updateAreSettings.useMutation({
     onSuccess: () => {
       toast.success("Revenue Engine settings saved");
-      setDirty(false);
       utils.settings.getAreSettings.invalidate();
     },
     onError: (e) => toast.error(e.message),
@@ -227,24 +199,9 @@ export default function ARESettings() {
   // Only what changed (A60): writing every field put back values someone
   // else had changed since this page loaded.
   const handleSave = () => {
-    if (!loaded) return;
-    const patch = changedAreSettings(loaded, {
-      areDefaultAutonomyMode: autonomyMode,
-      areDefaultDailySendCap: dailySendCap,
-      areDefaultAutoApproveThreshold: autoApproveThreshold,
-      areDefaultSignalToOpportunity: signalToOpportunity,
-      areDefaultChannels: channels,
-      areMaxConcurrentCampaigns: maxConcurrent,
-      areNotifyOnMeetingBooked: notifyMeeting,
-      areNotifyOnAutoApprove: notifyAutoApprove,
-      areNotifyOnIcpUpdate: notifyIcpUpdate,
-      areDefaultSequenceTemplate: sequenceTemplate,
-      areScraperSources: scraperSources,
-      areSourceOrder: sourceOrder,
-      areIcpRegenSchedule: icpRegenSchedule,
-    });
-    if (Object.keys(patch).length === 0) { setDirty(false); return; }
-    save.mutate(patch);
+    const patch = changedAreSettings(known, form);
+    if (Object.keys(patch).length === 0) return;
+    save.mutate(patch, { onSuccess: () => saved(form) });
   };
 
   // Reset All (A60): it only ever showed an error toast. Now it sets
@@ -258,8 +215,6 @@ export default function ARESettings() {
     },
     onError: (e) => toast.error(e.message),
   });
-
-  const mark = () => setDirty(true);
 
   if (isLoading) {
     return (
@@ -306,7 +261,7 @@ export default function ARESettings() {
             {AUTONOMY_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
-                onClick={() => { setAutonomyMode(opt.value); mark(); }}
+                onClick={() => { set("areDefaultAutonomyMode", opt.value); }}
                 className={`w-full text-left rounded-xl border px-4 py-3 transition-all ${
                   autonomyMode === opt.value
                     ? opt.color + " border-current shadow-sm"
@@ -347,7 +302,7 @@ export default function ARESettings() {
                 )}
                 <Button
                   size="sm" variant="outline" className="h-6 px-2 text-[10px]"
-                  onClick={() => { setAutoApproveThreshold(autoApproveThreshold === null ? APPROVE_THRESHOLD_START : null); mark(); }}
+                  onClick={() => { set("areDefaultAutoApproveThreshold", autoApproveThreshold === null ? APPROVE_THRESHOLD_START : null); }}
                 >
                   {autoApproveThreshold === null ? "Enable" : "Disable"}
                 </Button>
@@ -358,7 +313,7 @@ export default function ARESettings() {
                 <input aria-label="Auto-approve threshold"
                   type="range" min={0} max={100} step={5}
                   value={autoApproveThreshold}
-                  onChange={(e) => { setAutoApproveThreshold(parseInt(e.target.value)); mark(); }}
+                  onChange={(e) => { set("areDefaultAutoApproveThreshold", parseInt(e.target.value)); }}
                   className="w-full accent-emerald-500"
                 />
                 <div className="flex justify-between text-[10px] text-muted-foreground">
@@ -395,7 +350,7 @@ export default function ARESettings() {
             <input aria-label="Daily send cap"
               type="range" min={10} max={500} step={10}
               value={dailySendCap}
-              onChange={(e) => { setDailySendCap(parseInt(e.target.value)); mark(); }}
+              onChange={(e) => { set("areDefaultDailySendCap", parseInt(e.target.value)); }}
               className="w-full accent-primary"
             />
             <div className="flex justify-between text-[10px] text-muted-foreground">
@@ -425,8 +380,7 @@ export default function ARESettings() {
                   title={sendable ? undefined : UNSENDABLE_CHANNEL_REASON[key]}
                   onClick={() => {
                     if (!sendable) return;
-                    setChannels((prev) => ({ ...prev, [key]: !prev[key] }));
-                    mark();
+                    setForm((f) => ({ ...f, areDefaultChannels: { ...f.areDefaultChannels, [key]: !f.areDefaultChannels[key] } }));
                   }}
                   className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs transition-all ${
                     !sendable
@@ -473,7 +427,7 @@ export default function ARESettings() {
                 The default for new campaigns. A booked meeting always adds the person to your CRM as a contact, with their company; with this on, a discovery-stage opportunity pre-filled from the intelligence dossier is opened too.
               </div>
             </div>
-            <Toggle label="Auto-create opportunity on meeting booked" checked={signalToOpportunity} onChange={() => { setSignalToOpportunity(!signalToOpportunity); mark(); }} color="bg-violet-500" />
+            <Toggle label="Auto-create opportunity on meeting booked" checked={signalToOpportunity} onChange={() => { set("areDefaultSignalToOpportunity", !signalToOpportunity); }} color="bg-violet-500" />
           </div>
         </Section>
 
@@ -498,7 +452,7 @@ export default function ARESettings() {
             <input aria-label="Maximum concurrent campaigns"
               type="range" min={1} max={50} step={1}
               value={maxConcurrent}
-              onChange={(e) => { setMaxConcurrent(parseInt(e.target.value)); mark(); }}
+              onChange={(e) => { set("areMaxConcurrentCampaigns", parseInt(e.target.value)); }}
               className="w-full accent-primary"
             />
             <div className="flex justify-between text-[10px] text-muted-foreground">
@@ -523,9 +477,9 @@ export default function ARESettings() {
         >
           <div className="space-y-2">
             {[
-              { key: "meeting", label: "Meeting booked via signal", icon: Zap, color: "text-violet-500", checked: notifyMeeting, toggle: () => { setNotifyMeeting(!notifyMeeting); mark(); } },
-              { key: "autoApprove", label: "Prospect auto-approved", icon: CheckCircle2, color: "text-emerald-500", checked: notifyAutoApprove, toggle: () => { setNotifyAutoApprove(!notifyAutoApprove); mark(); } },
-              { key: "icpUpdate", label: "ICP profile updated or restored", icon: Brain, color: "text-blue-500", checked: notifyIcpUpdate, toggle: () => { setNotifyIcpUpdate(!notifyIcpUpdate); mark(); } },
+              { key: "meeting", label: "Meeting booked via signal", icon: Zap, color: "text-violet-500", checked: notifyMeeting, toggle: () => { set("areNotifyOnMeetingBooked", !notifyMeeting); } },
+              { key: "autoApprove", label: "Prospect auto-approved", icon: CheckCircle2, color: "text-emerald-500", checked: notifyAutoApprove, toggle: () => { set("areNotifyOnAutoApprove", !notifyAutoApprove); } },
+              { key: "icpUpdate", label: "ICP profile updated or restored", icon: Brain, color: "text-blue-500", checked: notifyIcpUpdate, toggle: () => { set("areNotifyOnIcpUpdate", !notifyIcpUpdate); } },
             ].map(({ key, label, icon: Icon, color, checked, toggle }) => (
               <div key={key} className="flex items-center justify-between p-2.5 rounded-lg border bg-muted/20">
                 <div className="flex items-center gap-2.5 text-xs">
@@ -561,7 +515,7 @@ export default function ARESettings() {
               return (
                 <button
                   key={value}
-                  onClick={() => { setSequenceTemplate(value); mark(); }}
+                  onClick={() => { set("areDefaultSequenceTemplate", value); }}
                   className={`text-left rounded-xl border px-3 py-2.5 transition-all ${
                     sequenceTemplate === value
                       ? "border-primary/50 bg-primary/5 shadow-sm"
@@ -644,15 +598,14 @@ export default function ARESettings() {
               const { icon: Icon, color } = iconFor[key] ?? { icon: Database, color: "text-slate-500" };
               const active = !!scraperSources[key];
               const move = (dir: -1 | 1) => {
-                setSourceOrder((prev) => {
-                  const i = prev.indexOf(key);
+                setForm((f) => {
+                  const next = [...f.areSourceOrder];
+                  const i = next.indexOf(key);
                   const j = i + dir;
-                  if (i < 0 || j < 0 || j >= prev.length) return prev;
-                  const next = [...prev];
+                  if (i < 0 || j < 0 || j >= next.length) return f;
                   [next[i], next[j]] = [next[j], next[i]];
-                  return next;
+                  return { ...f, areSourceOrder: next };
                 });
-                mark();
               };
               return (
                 <div key={key} className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all ${
@@ -676,7 +629,7 @@ export default function ARESettings() {
                     <div className="text-xs font-medium">{meta.label}</div>
                     <div className="text-[10px] text-muted-foreground">{ARE_SOURCE_DESC[key]}</div>
                   </div>
-                  <Toggle label={meta.label} checked={active} onChange={() => { setScraperSources(prev => ({ ...prev, [key]: !prev[key] })); mark(); }} />
+                  <Toggle label={meta.label} checked={active} onChange={() => { setForm((f) => ({ ...f, areScraperSources: { ...f.areScraperSources, [key]: !f.areScraperSources[key] } })); }} />
                 </div>
               );
             })}
@@ -750,7 +703,7 @@ export default function ARESettings() {
             ] as { value: IcpRegenSchedule; label: string; desc: string; icon: typeof Clock }[]).map(({ value, label, desc, icon: Icon }) => (
               <button
                 key={value}
-                onClick={() => { setIcpRegenSchedule(value); mark(); }}
+                onClick={() => { set("areIcpRegenSchedule", value); }}
                 className={`text-left rounded-xl border px-3 py-2.5 transition-all ${
                   icpRegenSchedule === value
                     ? "border-primary/50 bg-primary/5 shadow-sm"
@@ -782,7 +735,7 @@ export default function ARESettings() {
             {dirty && (
               <Button
                 variant="ghost" size="sm" className="text-xs text-muted-foreground"
-                onClick={() => { if (loaded) hydrate(loaded); }}
+                onClick={discard}
               >
                 Discard
               </Button>

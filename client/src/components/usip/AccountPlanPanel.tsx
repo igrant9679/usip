@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
+import { useFormFrom } from "@/hooks/useFormFrom";
 import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { invalidateTaskReads } from "@/lib/entityCache";
 import { downloadAccountPlanDocx, type PlanForExport } from "@/lib/accountPlanDocx";
@@ -38,20 +39,20 @@ function ListEditor({ label, items, onChange, max }: { label: string; items: str
 export function AccountPlanPanel({ accountId, companyName }: { accountId: number; companyName: string }) {
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.accountPlans.get.useQuery({ accountId });
-  const [plan, setPlan] = useState<Plan>(EMPTY);
-  const [dirty, setDirty] = useState(false);
+  const { form: plan, setForm, dirty, fill, saved, discard } = useFormFrom<Plan>(EMPTY, accountId);
   useUnsavedChangesGuard(dirty, "Your changes to this company's plan aren't saved yet. Leave without saving them?");
   const [picked, setPicked] = useState<number[]>([]);
-  useEffect(() => { if (data && !dirty) setPlan(data.content as Plan); }, [data, dirty]);
-  const edit = (p: Partial<Plan>) => { setPlan((x) => ({ ...x, ...p })); setDirty(true); };
+  useEffect(() => { if (data !== undefined) fill((data?.content as Plan | undefined) ?? EMPTY); }, [data, fill]);
+  useEffect(() => { setPicked([]); }, [accountId]);
+  const edit = (p: Partial<Plan>) => setForm((x) => ({ ...x, ...p }));
   const refresh = () => utils.accountPlans.get.invalidate({ accountId });
   const generate = trpc.accountPlans.generate.useMutation({
-    onSuccess: () => { toast.success("Plan written from the records"); setDirty(false); refresh(); },
+    onSuccess: () => { toast.success("Plan written from the records"); refresh(); },
     onError: (e) => toast.error(e.message),
   });
-  const save = trpc.accountPlans.save.useMutation({ onSuccess: () => { toast.success("Plan saved"); setDirty(false); refresh(); }, onError: (e) => toast.error(e.message) });
+  const save = trpc.accountPlans.save.useMutation({ onSuccess: () => { toast.success("Plan saved"); refresh(); }, onError: (e) => toast.error(e.message) });
   const toTasks = trpc.accountPlans.toTasks.useMutation({
-    onSuccess: (d) => { toast.success(d.made ? `${d.made} ${d.made === 1 ? "task" : "tasks"} added` : "Those are already tasks"); setPicked([]); setDirty(false); refresh(); invalidateTaskReads(utils); },
+    onSuccess: (d) => { toast.success(d.made ? `${d.made} ${d.made === 1 ? "task" : "tasks"} added` : "Those are already tasks"); setPicked([]); refresh(); invalidateTaskReads(utils); },
     onError: (e) => toast.error(e.message),
   });
   async function exportDocx(audience: "internal" | "client") {
@@ -130,8 +131,8 @@ export function AccountPlanPanel({ accountId, companyName }: { accountId: number
           </div>
           {dirty && (
             <div className="flex justify-end gap-2">
-              <Button size="sm" variant="ghost" onClick={() => { setDirty(false); setPlan(data!.content as Plan); }}>Discard</Button>
-              <Button size="sm" disabled={save.isPending} onClick={() => save.mutate({ accountId, content: { ...plan, objectives: plan.objectives.filter((x) => x.trim()), risks: plan.risks.filter((x) => x.trim()) } })}>
+              <Button size="sm" variant="ghost" onClick={discard}>Discard</Button>
+              <Button size="sm" disabled={save.isPending} onClick={() => save.mutate({ accountId, content: { ...plan, objectives: plan.objectives.filter((x) => x.trim()), risks: plan.risks.filter((x) => x.trim()) } }, { onSuccess: () => saved(plan) })}>
                 {save.isPending ? "Saving…" : "Save plan"}
               </Button>
             </div>

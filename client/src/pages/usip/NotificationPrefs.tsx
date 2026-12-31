@@ -3,9 +3,10 @@ import { Switch } from "@/components/ui/switch";
 import { Field, Section } from "@/components/usip/Common";
 import { PageHeader, Shell } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
+import { useFormFrom } from "@/hooks/useFormFrom";
 import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { Bell, BellRing, Mail } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import { NOTIFY_EVENTS } from "@shared/notifyPolicy";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
@@ -31,21 +32,21 @@ const PREF_ITEMS = NOTIFY_EVENTS;
 type PrefKey = string;
 type ChannelPref = { inApp: boolean; email: boolean };
 
+const NO_PREFS: { email: string; prefs: Record<PrefKey, ChannelPref> } = { email: "", prefs: {} };
+
 export default function NotificationPrefs() {
   const me = trpc.team.getNotifPrefs.useQuery();
   const update = trpc.team.updateNotifPrefs.useMutation({
-    onSuccess: () => { setDirty(false); me.refetch(); toast.success("Preferences saved"); },
+    onSuccess: () => { me.refetch(); toast.success("Preferences saved"); },
     onError: (e) => toast.error(e.message),
   });
 
-  const [email, setEmail] = useState("");
-  const [prefs, setPrefs] = useState<Record<PrefKey, ChannelPref>>({} as any);
-  const [dirty, setDirty] = useState(false);
+  const { form, setForm, set, dirty, fill, saved } = useFormFrom<{ email: string; prefs: Record<PrefKey, ChannelPref> }>(NO_PREFS);
+  const { email, prefs } = form;
   useUnsavedChangesGuard(dirty);
 
   useEffect(() => {
     if (me.data) {
-      setEmail(me.data.notifEmail ?? "");
       const loaded = (me.data.notifPrefs ?? {}) as Record<string, ChannelPref>;
       const merged: Record<PrefKey, ChannelPref> = {} as any;
       PREF_ITEMS.forEach(({ key }) => {
@@ -54,22 +55,20 @@ export default function NotificationPrefs() {
           email: loaded[key]?.email !== false,
         };
       });
-      setPrefs(merged);
-      setDirty(false);
+      fill({ email: me.data.notifEmail ?? "", prefs: merged });
     }
-  }, [me.data]);
+  }, [me.data, fill]);
 
   const allowed = (key: PrefKey, channel: keyof ChannelPref) => me.data?.allowed?.[key]?.[channel] ?? true;
 
   const toggle = (key: PrefKey, channel: keyof ChannelPref) => {
-    setPrefs((p) => ({ ...p, [key]: { ...p[key], [channel]: !p[key]?.[channel] } }));
-    setDirty(true);
+    setForm((f) => ({ ...f, prefs: { ...f.prefs, [key]: { ...f.prefs[key], [channel]: !f.prefs[key]?.[channel] } } }));
   };
 
   const handleSave = () => {
     // null clears the address. A blank box used to be sent as "unchanged", so
     // it said saved and alerts kept going to the old one (sweep 2026-12-12).
-    update.mutate({ notifEmail: email.trim() || null, notifPrefs: prefs as any });
+    update.mutate({ notifEmail: email.trim() || null, notifPrefs: prefs as any }, { onSuccess: () => saved(form) });
   };
 
   return (
@@ -95,7 +94,7 @@ export default function NotificationPrefs() {
               label="Notification email (optional)"
               type="email"
               value={email}
-              onChange={(e: any) => { setEmail(e.target.value); setDirty(true); }}
+              onChange={(e: any) => set("email", e.target.value)}
               placeholder="you@company.com"
             />
           </div>

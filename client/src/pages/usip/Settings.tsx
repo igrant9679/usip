@@ -27,6 +27,7 @@ import { useTheme, PALETTES } from "@/contexts/ThemeContext";
 import { SignaturePointer } from "@/components/usip/settings/SignatureSection";
 import { cn } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
+import { useFormFrom } from "@/hooks/useFormFrom";
 import { toast } from "sonner";
 import { CommunicationsCard } from "@/components/usip/CommunicationsSwitch";
 import { confirmPaidLookup } from "@/components/usip/SpendPreview";
@@ -338,6 +339,8 @@ export function LegacySettingsSection({ tab, title }: { tab: TabId; title: strin
 
 /* ─── Tabs ─────────────────────────────────────────────────────────────── */
 
+const NO_SMTP = { host: "", port: "587", secure: false, username: "", fromName: "", fromEmail: "", replyTo: "", enabled: true };
+
 function SmtpTab({ canEdit }: { canEdit: boolean }) {
   const utils = trpc.useUtils();
   const cfg = trpc.smtpConfig.get.useQuery();
@@ -350,29 +353,20 @@ function SmtpTab({ canEdit }: { canEdit: boolean }) {
     onError: (e) => toast.error(e.message),
   });
 
-  const [host, setHost] = useState("");
-  const [port, setPort] = useState("587");
-  const [secure, setSecure] = useState(false);
-  const [username, setUsername] = useState("");
+  const { form, set, fill, saved } = useFormFrom(NO_SMTP);
+  const { host, port, secure, username, fromName, fromEmail, replyTo, enabled } = form;
   const [password, setPassword] = useState("");
-  const [fromName, setFromName] = useState("");
-  const [fromEmail, setFromEmail] = useState("");
-  const [replyTo, setReplyTo] = useState("");
-  const [enabled, setEnabled] = useState(true);
   const [testEmail, setTestEmail] = useState("");
 
   useEffect(() => {
+    if (cfg.data === null) fill(NO_SMTP);
     if (cfg.data) {
-      setHost(cfg.data.host ?? "");
-      setPort(String(cfg.data.port ?? 587));
-      setSecure(cfg.data.secure ?? false);
-      setUsername(cfg.data.username ?? "");
-      setFromName(cfg.data.fromName ?? "");
-      setFromEmail(cfg.data.fromEmail ?? "");
-      setReplyTo(cfg.data.replyTo ?? "");
-      setEnabled(cfg.data.enabled ?? true);
+      fill({
+        host: cfg.data.host ?? "", port: String(cfg.data.port ?? 587), secure: cfg.data.secure ?? false, username: cfg.data.username ?? "",
+        fromName: cfg.data.fromName ?? "", fromEmail: cfg.data.fromEmail ?? "", replyTo: cfg.data.replyTo ?? "", enabled: cfg.data.enabled ?? true,
+      });
     }
-  }, [cfg.data]);
+  }, [cfg.data, fill]);
 
   return (
     <Section title="Email Delivery (SMTP)" description="Configure outbound SMTP so approved email drafts are sent via your own mail server.">
@@ -387,21 +381,21 @@ function SmtpTab({ canEdit }: { canEdit: boolean }) {
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
             <Label>SMTP Host</Label>
-            <Input aria-label="SMTP Host" placeholder="mail.yourdomain.com" value={host} onChange={(e) => setHost(e.target.value)} disabled={!canEdit} />
+            <Input aria-label="SMTP Host" placeholder="mail.yourdomain.com" value={host} onChange={(e) => set("host", e.target.value)} disabled={!canEdit} />
           </div>
           <div>
             <Label>Port</Label>
-            <Input aria-label="Port" type="number" placeholder="587" value={port} onChange={(e) => setPort(e.target.value)} disabled={!canEdit} />
+            <Input aria-label="Port" type="number" placeholder="587" value={port} onChange={(e) => set("port", e.target.value)} disabled={!canEdit} />
           </div>
           <div className="flex items-end gap-2">
             <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input type="checkbox" checked={secure} onChange={(e) => setSecure(e.target.checked)} disabled={!canEdit} className="rounded" />
+              <input type="checkbox" checked={secure} onChange={(e) => set("secure", e.target.checked)} disabled={!canEdit} className="rounded" />
               TLS/SSL (port 465)
             </label>
           </div>
           <div className="col-span-2">
             <Label>Username / Email</Label>
-            <Input aria-label="Username / Email" placeholder="you@example.com" value={username} onChange={(e) => setUsername(e.target.value)} disabled={!canEdit} />
+            <Input aria-label="Username / Email" placeholder="you@example.com" value={username} onChange={(e) => set("username", e.target.value)} disabled={!canEdit} />
           </div>
           <div className="col-span-2">
             <Label>Password {cfg.data ? "(leave blank to keep existing)" : ""}</Label>
@@ -409,22 +403,22 @@ function SmtpTab({ canEdit }: { canEdit: boolean }) {
           </div>
           <div>
             <Label>From Name</Label>
-            <Input aria-label="From Name" placeholder="Acme Sales" value={fromName} onChange={(e) => setFromName(e.target.value)} disabled={!canEdit} />
+            <Input aria-label="From Name" placeholder="Acme Sales" value={fromName} onChange={(e) => set("fromName", e.target.value)} disabled={!canEdit} />
           </div>
           <div>
             <Label>From Email</Label>
-            <Input aria-label="From Email" placeholder="sales@acme.com" value={fromEmail} onChange={(e) => setFromEmail(e.target.value)} disabled={!canEdit} />
+            <Input aria-label="From Email" placeholder="sales@acme.com" value={fromEmail} onChange={(e) => set("fromEmail", e.target.value)} disabled={!canEdit} />
           </div>
           <div className="col-span-2">
             <Label>Reply-To (optional)</Label>
-            <Input aria-label="Reply-To (optional)" placeholder="replies@acme.com" value={replyTo} onChange={(e) => setReplyTo(e.target.value)} disabled={!canEdit} />
+            <Input aria-label="Reply-To (optional)" placeholder="replies@acme.com" value={replyTo} onChange={(e) => set("replyTo", e.target.value)} disabled={!canEdit} />
           </div>
         </div>
         {canEdit && (
           <div className="flex gap-2 flex-wrap">
             <Button
               size="sm"
-              onClick={() => save.mutate({ host, port: parseInt(port) || 587, secure, username, password: password || undefined, fromName: fromName || undefined, fromEmail, replyTo: replyTo || undefined, enabled })}
+              onClick={() => save.mutate({ host, port: parseInt(port) || 587, secure, username, password: password || undefined, fromName: fromName || undefined, fromEmail, replyTo: replyTo || undefined, enabled }, { onSuccess: () => saved(form) })}
               disabled={save.isPending || !host || !username || !fromEmail}
             >
               {save.isPending ? <Loader2 className="size-4 animate-spin mr-1" /> : null}
@@ -1670,6 +1664,8 @@ function ProposalsTab({ settings, save, canEdit }: { settings: any; save: (patch
   );
 }
 
+const NO_MESSAGING = { slackUrl: "", teamsUrl: "", systemSenderId: "" };
+
 function WorkspaceMessagingSection({ isAdmin }: { isAdmin: boolean }) {
   const utils = trpc.useUtils();
   const settingsQ = trpc.settings.get.useQuery();
@@ -1679,24 +1675,21 @@ function WorkspaceMessagingSection({ isAdmin }: { isAdmin: boolean }) {
     onError: (e) => toast.error(e.message),
   });
 
-  const [slackUrl, setSlackUrl] = useState("");
-  const [teamsUrl, setTeamsUrl] = useState("");
-  const [systemSenderId, setSystemSenderId] = useState<string>("");
+  const { form, set, fill, saved } = useFormFrom(NO_MESSAGING);
+  const { slackUrl, teamsUrl, systemSenderId } = form;
 
   useEffect(() => {
     if (!settingsQ.data) return;
     const s = settingsQ.data as any;
-    setSlackUrl(s.slackWebhookUrl ?? "");
-    setTeamsUrl(s.teamsWebhookUrl ?? "");
-    setSystemSenderId(s.systemSenderAccountId ? String(s.systemSenderAccountId) : "");
-  }, [settingsQ.data]);
+    fill({ slackUrl: s.slackWebhookUrl ?? "", teamsUrl: s.teamsWebhookUrl ?? "", systemSenderId: s.systemSenderAccountId ? String(s.systemSenderAccountId) : "" });
+  }, [settingsQ.data, fill]);
 
   const handleSave = () => {
     saveMut.mutate({
       slackWebhookUrl: slackUrl || null,
       teamsWebhookUrl: teamsUrl || null,
       systemSenderAccountId: systemSenderId ? Number(systemSenderId) : null,
-    } as any);
+    } as any, { onSuccess: () => saved(form) });
   };
 
   const accounts = (sendingAccountsQ.data ?? []) as any[];
@@ -1719,7 +1712,7 @@ function WorkspaceMessagingSection({ isAdmin }: { isAdmin: boolean }) {
           <Label>Slack Incoming Webhook URL</Label>
           <Input aria-label="Slack Incoming Webhook URL"
             value={slackUrl}
-            onChange={(e) => setSlackUrl(e.target.value)}
+            onChange={(e) => set("slackUrl", e.target.value)}
             disabled={!isAdmin}
             placeholder={!isAdmin && (settingsQ.data as any)?.hasSlackWebhook ? "Configured — visible to admins only" : "https://hooks.slack.com/services/..."}
             type="url"
@@ -1730,7 +1723,7 @@ function WorkspaceMessagingSection({ isAdmin }: { isAdmin: boolean }) {
           <Label>Microsoft Teams Incoming Webhook URL</Label>
           <Input aria-label="Microsoft Teams Incoming Webhook URL"
             value={teamsUrl}
-            onChange={(e) => setTeamsUrl(e.target.value)}
+            onChange={(e) => set("teamsUrl", e.target.value)}
             disabled={!isAdmin}
             placeholder={!isAdmin && (settingsQ.data as any)?.hasTeamsWebhook ? "Configured — visible to admins only" : "https://outlook.office.com/webhook/..."}
             type="url"
@@ -1742,7 +1735,7 @@ function WorkspaceMessagingSection({ isAdmin }: { isAdmin: boolean }) {
           <select aria-label="System Sender Account"
             className="w-full rounded-md border bg-transparent px-3 py-2 text-sm"
             value={systemSenderId}
-            onChange={(e) => setSystemSenderId(e.target.value)}
+            onChange={(e) => set("systemSenderId", e.target.value)}
             disabled={!isAdmin}
           >
             <option value="">— None (invitation emails disabled) —</option>

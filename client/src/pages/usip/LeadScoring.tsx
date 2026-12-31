@@ -17,6 +17,7 @@ import { componentsWhatIf, DEFAULT_SCORE_CONFIG, tierHistogram, tierMoves, TIER_
 import { AiFitDetails } from "@/components/usip/AiFitDetails";
 import { Loader2, RefreshCw, Save, Sparkles, Target, Gauge, RotateCcw, BarChart3 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useFormFrom } from "@/hooks/useFormFrom";
 import { toast } from "sonner";
 import { invalidateLeadReads } from "@/lib/entityCache";
 
@@ -68,7 +69,7 @@ const BAND_COLOR: Record<string, string> = { Cold: "#64748b", Warm: "#eab308", H
 
 export default function LeadScoring() {
   const { data: serverCfg, isLoading, error: cfgError, refetch: refetchCfg } = trpc.leadScoring.getConfig.useQuery();
-  const [cfg, setCfg] = useState<Cfg>(DEFAULTS);
+  const { form: cfg, setForm: setCfg, fill, saved } = useFormFrom<Cfg>(DEFAULTS);
   const utils = trpc.useUtils();
   // Save, Recompute all and Cancel are an admin's on the server (P120). Anyone
   // may still try weights here and see the preview.
@@ -76,7 +77,7 @@ export default function LeadScoring() {
 
   useEffect(() => {
     if (serverCfg) {
-      setCfg({
+      fill({
         firmoOrgTypeWeight: serverCfg.firmoOrgTypeWeight ?? 15,
         firmoTitleWeight: serverCfg.firmoTitleWeight ?? 15,
         firmoCompletenessWeight: serverCfg.firmoCompletenessWeight ?? 10,
@@ -96,7 +97,7 @@ export default function LeadScoring() {
         notifyOnSalesReady: (serverCfg as any).notifyOnSalesReady ?? true,
       });
     }
-  }, [serverCfg]);
+  }, [serverCfg, fill]);
 
   const save = trpc.leadScoring.saveConfig.useMutation({
     onSuccess: () => { toast.success("Scoring rules saved"); utils.leadScoring.getConfig.invalidate(); },
@@ -175,7 +176,7 @@ export default function LeadScoring() {
             {/* Live only once the saved weights are loaded (P35): before that, or
                 after a failed load, cfg is the defaults and Save would write them
                 over the real ones. */}
-            <Button onClick={() => save.mutate(cfg)} disabled={save.isPending || !serverCfg || !!tierProblem} title={tierProblem ?? undefined}><Save className="size-4" /> Save</Button>
+            <Button onClick={() => save.mutate(cfg, { onSuccess: () => saved(cfg) })} disabled={save.isPending || !serverCfg || !!tierProblem} title={tierProblem ?? undefined}><Save className="size-4" /> Save</Button>
           </>
         )}
       </PageHeader>

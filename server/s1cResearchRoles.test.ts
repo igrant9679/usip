@@ -185,7 +185,7 @@ describe("P120: Scoring and Routing show admin controls to admins only", () => {
     expect(src).toContain("const isAdmin = useWorkspaceRole().isAdmin;");
     const header = block(src, "<PageHeader", "</PageHeader>");
     expect(block(header, "{isAdmin && (", "</>")).toContain("Recompute all");
-    expect(block(header, "{isAdmin && (", "</>")).toContain("save.mutate(cfg)");
+    expect(block(header, "{isAdmin && (", "</>")).toContain("save.mutate(cfg, { onSuccess: () => saved(cfg) })");
     expect(src).toContain("{isAdmin && <Button size=\"sm\" variant=\"ghost\" className=\"h-6\" disabled={cancelRecompute.isPending}");
   });
 

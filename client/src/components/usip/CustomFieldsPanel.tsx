@@ -14,8 +14,9 @@
  * Renders nothing at all when the workspace has defined no fields for this
  * entity type — an empty "Custom fields" card on every record would be noise.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
+import { useFormFrom } from "@/hooks/useFormFrom";
 import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,6 +37,8 @@ type FieldDef = {
   required: boolean;
   sortOrder: number;
 };
+
+const NOTHING: Record<string, any> = {};
 
 /** Normalise a stored value into what the input element expects. */
 function toInputValue(def: FieldDef, raw: unknown): string | boolean | string[] {
@@ -66,24 +69,21 @@ export function CustomFieldsPanel({
     [defs],
   );
 
-  const [draft, setDraft] = useState<Record<string, any>>({});
-  const [dirty, setDirty] = useState(false);
+  const { form: draft, set, dirty, fill, saved } = useFormFrom<Record<string, any>>(NOTHING, `${entityType}:${entityId}`);
   useUnsavedChangesGuard(dirty, "The custom fields you changed aren't saved yet. Leave without saving them?");
 
-  // Reset the draft whenever the record or its stored values change, so
-  // switching records doesn't carry edits across.
+  // Filled again whenever the record or its stored values change. Switching
+  // records carries no edits across.
   useEffect(() => {
     if (!values || fields.length === 0) return;
     const next: Record<string, any> = {};
     for (const f of fields) next[f.fieldKey] = toInputValue(f, (values as any)[f.fieldKey]);
-    setDraft(next);
-    setDirty(false);
-  }, [values, fields, entityId]);
+    fill(next);
+  }, [values, fields, fill]);
 
   const save = trpc.customFields.setValues.useMutation({
     onSuccess: () => {
       utils.customFields.getValues.invalidate({ entityType, entityId });
-      setDirty(false);
       toast.success("Custom fields saved");
     },
     // The server validates required fields and returns a message naming the
@@ -92,11 +92,6 @@ export function CustomFieldsPanel({
   });
 
   if (fields.length === 0) return null;
-
-  const set = (key: string, v: any) => {
-    setDraft((d) => ({ ...d, [key]: v }));
-    setDirty(true);
-  };
 
   return (
     <Card>
@@ -121,7 +116,7 @@ export function CustomFieldsPanel({
                     ? (v === "" || v === undefined ? null : Number(v))
                     : v ?? "";
               }
-              save.mutate({ entityType, entityId, values: payload });
+              save.mutate({ entityType, entityId, values: payload }, { onSuccess: () => saved(draft) });
             }}
             className="gap-1.5"
           >

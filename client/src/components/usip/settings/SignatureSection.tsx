@@ -19,15 +19,18 @@
  *
  * Nothing about which signature a send uses changed; only where you edit it.
  */
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { useFormFrom } from "@/hooks/useFormFrom";
 import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Section } from "@/components/usip/Common";
+
+const NO_TEXT = { text: "" };
 
 export function SignatureSection({ isAdmin }: { isAdmin: boolean }) {
   const [, navigate] = useLocation();
@@ -35,8 +38,9 @@ export function SignatureSection({ isAdmin }: { isAdmin: boolean }) {
 
   // Yours.
   const mine = trpc.profile.getMySignature.useQuery();
-  const [sig, setSig] = useState("");
-  useEffect(() => { if (mine.data) setSig(mine.data.emailSignature ?? ""); }, [mine.data]);
+  const own = useFormFrom(NO_TEXT);
+  const sig = own.form.text;
+  useEffect(() => { if (mine.data) own.fill({ text: mine.data.emailSignature ?? "" }); }, [mine.data, own.fill]);
   const saveMine = trpc.profile.updateMySignature.useMutation({
     onSuccess: () => { utils.profile.getMySignature.invalidate(); toast.success("Your signature is saved"); },
     onError: (e) => toast.error(e.message),
@@ -44,8 +48,9 @@ export function SignatureSection({ isAdmin }: { isAdmin: boolean }) {
 
   // The workspace default.
   const settings = trpc.settings.get.useQuery();
-  const [wsSig, setWsSig] = useState("");
-  useEffect(() => { if (settings.data) setWsSig((settings.data as { emailSignature?: string | null }).emailSignature ?? ""); }, [settings.data]);
+  const shared = useFormFrom(NO_TEXT);
+  const wsSig = shared.form.text;
+  useEffect(() => { if (settings.data) shared.fill({ text: (settings.data as { emailSignature?: string | null }).emailSignature ?? "" }); }, [settings.data, shared.fill]);
   const saveWs = trpc.settings.save.useMutation({
     onSuccess: () => { utils.settings.get.invalidate(); toast.success("Workspace default saved"); },
     onError: (e) => toast.error(e.message),
@@ -74,7 +79,7 @@ export function SignatureSection({ isAdmin }: { isAdmin: boolean }) {
           title="Your signature"
           description="Overrides the workspace default for emails you send. Leave it blank to use the workspace default."
           right={
-            <Button size="sm" onClick={() => saveMine.mutate({ emailSignature: sig })} disabled={saveMine.isPending}>
+            <Button size="sm" onClick={() => saveMine.mutate({ emailSignature: sig }, { onSuccess: () => own.saved({ text: sig }) })} disabled={saveMine.isPending}>
               {saveMine.isPending ? <Loader2 className="size-3 mr-1 animate-spin" /> : null} Save
             </Button>
           }
@@ -84,7 +89,7 @@ export function SignatureSection({ isAdmin }: { isAdmin: boolean }) {
             <textarea id="sig-mine"
               className="w-full min-h-32 rounded-md border bg-transparent px-3 py-2 text-sm font-mono"
               value={sig}
-              onChange={(e) => setSig(e.target.value)}
+              onChange={(e) => own.set("text", e.target.value)}
               placeholder={workspaceSignature || "Best,\nYour Name\nYour Title, Your Company"}
             />
             <p className="text-xs text-muted-foreground">
@@ -97,7 +102,7 @@ export function SignatureSection({ isAdmin }: { isAdmin: boolean }) {
           title="Workspace default"
           description={isAdmin ? "Used by anyone in this workspace who has not set their own." : "Used when you have not set your own. Only workspace admins can change it."}
           right={isAdmin ? (
-            <Button size="sm" onClick={() => saveWs.mutate({ emailSignature: wsSig.trim() || null })} disabled={saveWs.isPending}>
+            <Button size="sm" onClick={() => saveWs.mutate({ emailSignature: wsSig.trim() || null }, { onSuccess: () => shared.saved({ text: wsSig }) })} disabled={saveWs.isPending}>
               {saveWs.isPending ? <Loader2 className="size-3 mr-1 animate-spin" /> : null} Save
             </Button>
           ) : null}
@@ -107,7 +112,7 @@ export function SignatureSection({ isAdmin }: { isAdmin: boolean }) {
             <textarea id="sig-workspace"
               className="w-full min-h-28 rounded-md border bg-transparent px-3 py-2 text-sm"
               value={wsSig}
-              onChange={(e) => setWsSig(e.target.value)}
+              onChange={(e) => shared.set("text", e.target.value)}
               disabled={!isAdmin}
               placeholder={"Best,\nJane Doe\nAE, Acme Inc."}
             />
