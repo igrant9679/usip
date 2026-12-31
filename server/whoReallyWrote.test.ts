@@ -83,7 +83,8 @@ describe("the notification says what arrived", () => {
     expect(rows("email_replies")).toHaveLength(4);
   });
   it("a reply to us rings even when it carries an unsubscribe link", async () => {
-    expect(await mail({ fromEmail: "ann@elm.example", fromName: "Ann Elm", subject: "Re: Hello", bodyText: "", bodyHtml: NEWSLETTER })).toHaveLength(1);
+    // Even with no "Re:", which is what a mailing looks like.
+    expect(await mail({ fromEmail: "ann@elm.example", fromName: "Ann Elm", subject: "Hello", bodyText: "", bodyHtml: NEWSLETTER })).toEqual(["Reply from Ann Elm | Hello"]);
   });
 });
 
@@ -161,9 +162,9 @@ describe("Waiting on you lists people", () => {
   it("a mailing is left out, and the person's own email before it still shows, newest first", async () => {
     stored(1, { subject: "Our news", bodyText: "", bodyHtml: NEWSLETTER });
     stored(2, { subject: "More news", bodyText: "", bodyHtml: NEWSLETTER });
-    stored(9, {});
+    stored(3, {});
     stored(4, { fromEmail: "lee@oak.example", contactId: null, accountId: 60, bodyText: "", bodyHtml: "<p>See you <b>Friday</b></p>" });
     stored(1, { fromEmail: "digest@oak.example", contactId: null, accountId: 60, bodyText: "", bodyHtml: NEWSLETTER });
-    expect(await listed()).toEqual([["lee@oak.example", "See you Friday"], ["pat@pike.example", "Can you call me?"]]);
+    expect(await listed()).toEqual([["pat@pike.example", "Can you call me?"], ["lee@oak.example", "See you Friday"]]);
   });
 });
