@@ -124,6 +124,23 @@ export function failureReasonFor(status: string, reason: string | null | undefin
   return withoutQueryText(reason) || UNEXPECTED_ERR_MSG;
 }
 
+/**
+ * What the row's date is. A draft's is when it was written, a campaign step's
+ * is when it is due until it was tried: both were called "Sent" (2026-12-31).
+ */
+export function dateWord(row: Pick<EmailFeedRow, "direction" | "kind" | "status">): string {
+  if (row.direction === "inbound") return "Received";
+  if (row.kind === "draft") return "Written";
+  if (row.kind === "queued") return row.status === "scheduled" || row.status === "paused" ? "Scheduled" : "Stopped";
+  return row.status === "failed" ? "Tried" : "Sent";
+}
+
+/** What stands for the mailbox of an email that hasn't gone out; null for one that has, whose mailbox was not recorded. */
+export function mailboxToCome(row: Pick<EmailFeedRow, "kind" | "status">): string | null {
+  if (row.kind === "log" || row.status === "sent" || row.status === "bounced") return null;
+  return ["failed", "skipped", "rejected"].includes(row.status) ? "None: it didn't go out" : "Picked when it goes out";
+}
+
 /** A row is "engaged" when the recipient did something with it. */
 export function isEngaged(row: EmailFeedRow): boolean {
   return (row.openCount ?? 0) > 0 || (row.clickCount ?? 0) > 0 || !!row.repliedAt;

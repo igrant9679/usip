@@ -43,6 +43,7 @@ import {
   emailReplies,
   enrollments,
   prospectQueue,
+  prospects,
   sendingAccounts,
   sequences,
   users,
@@ -60,6 +61,7 @@ const heldDraft = () => or(inArray(enrollments.status, ["paused", "exited"]), in
 const AUTO_SEND_HELD = "Not sent automatically:%";
 import { alias } from "drizzle-orm/mysql-core";
 import { getDb } from "../db";
+import { readerColumns, readerOf, stepAsRead } from "../services/are/stepText";
 import { genuineReplyScope } from "../services/replyScope";
 import { replyText, textsOf } from "../services/emailText";
 import { createSlots } from "../_core/slots";
@@ -382,16 +384,19 @@ export const emailActivityRouter = {
           openCount: areExecutionQueue.openCount,
           openedAt: areExecutionQueue.openedAt,
           toEmail: prospectQueue.email,
+          ...readerColumns,
           campaignName: areCampaigns.name,
         })
         .from(areExecutionQueue)
         .leftJoin(prospectQueue, and(eq(prospectQueue.id, areExecutionQueue.prospectQueueId), eq(prospectQueue.workspaceId, areExecutionQueue.workspaceId)))
+        .leftJoin(prospects, and(eq(prospects.id, prospectQueue.personProspectId), eq(prospects.workspaceId, areExecutionQueue.workspaceId)))
         .leftJoin(areCampaigns, and(eq(areCampaigns.id, areExecutionQueue.campaignId), eq(areCampaigns.workspaceId, areExecutionQueue.workspaceId)))
         .where(and(eq(areExecutionQueue.workspaceId, wsId), inArray(areExecutionQueue.id, page.map((p) => p.id))));
 
       // mergeFeed puts them in order.
       return rows.map((r): EmailFeedRow => {
         const mc = (r.messageContent ?? null) as { subject?: string; body?: string } | null;
+        const reader = readerOf(r);
         return {
           key: `queued:${r.id}`,
           kind: "queued",
@@ -399,8 +404,8 @@ export const emailActivityRouter = {
           direction: "outbound",
           source: "campaign",
           sourceLabel: r.campaignName ?? null,
-          subject: mc?.subject ?? null,
-          preview: mc?.body ?? null,
+          subject: stepAsRead(mc?.subject, reader),
+          preview: stepAsRead(mc?.body, reader),
           fromEmail: null,
           fromName: null,
           toEmail: r.toEmail,
@@ -815,10 +820,12 @@ export const emailActivityRouter = {
           .select({
             q: areExecutionQueue,
             toEmail: prospectQueue.email,
+            ...readerColumns,
             campaignName: areCampaigns.name,
           })
           .from(areExecutionQueue)
           .leftJoin(prospectQueue, and(eq(prospectQueue.id, areExecutionQueue.prospectQueueId), eq(prospectQueue.workspaceId, areExecutionQueue.workspaceId)))
+          .leftJoin(prospects, and(eq(prospects.id, prospectQueue.personProspectId), eq(prospects.workspaceId, areExecutionQueue.workspaceId)))
           .leftJoin(areCampaigns, and(eq(areCampaigns.id, areExecutionQueue.campaignId), eq(areCampaigns.workspaceId, areExecutionQueue.workspaceId)))
           .where(and(eq(areExecutionQueue.id, input.id), eq(areExecutionQueue.workspaceId, wsId)))
           .limit(1);
@@ -826,8 +833,8 @@ export const emailActivityRouter = {
         const mc = (row.q.messageContent ?? null) as { subject?: string; body?: string } | null;
         return {
           ...row.q,
-          subject: mc?.subject ?? null,
-          body: mc?.body ?? null,
+          subject: stepAsRead(mc?.subject, readerOf(row)),
+          body: stepAsRead(mc?.body, readerOf(row)),
           toEmail: row.toEmail ?? null,
           campaignName: row.campaignName ?? null,
           sequenceName: null,

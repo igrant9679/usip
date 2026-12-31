@@ -329,7 +329,7 @@ export default function Personas() {
     );
 
   return (
-    <Shell>
+    <Shell title="Personas">
       <PageHeader
         icon={<Users className="size-5" />}
         title="Personas"

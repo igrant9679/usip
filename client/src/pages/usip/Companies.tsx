@@ -244,7 +244,7 @@ export default function Companies() {
   useClearOnChange({ filters, sort, page }, () => { setChecked(new Set()); setMatchingAll(false); });
   const [matchingJob, setMatchingJob] = useState<number | null>(null);
   const enrichMatching = trpc.companies.bulkByFilter.useMutation({
-    onSuccess: (r) => { setMatchingJob(r.jobId); toast.info(`Enriching ${r.total.toLocaleString()} companies in the background.`); },
+    onSuccess: (r) => { setMatchingJob(r.jobId); toast.info(`Enriching ${r.total.toLocaleString()} ${r.total === 1 ? "company" : "companies"} in the background.`); },
     onError: (e) => toast.error(e.message),
   });
   const matchingJobQ = trpc.prospects.bulkJob.useQuery({ jobId: matchingJob ?? 0 }, {
@@ -325,7 +325,7 @@ export default function Companies() {
         if (r.remainingWithoutDomain >= prev && r.adopted.filled === 0 && r.sweep.applied === 0) break;
         prev = r.remainingWithoutDomain;
       }
-      toast.success(`Brands resolved — ${filled + applied} companies got a domain, ${renamed} names repaired (${searched} searches over ${passes} passes)`, { id: t });
+      toast.success(`Brands resolved — ${filled + applied} ${filled + applied === 1 ? "company" : "companies"} got a domain, ${renamed} name${renamed === 1 ? "" : "s"} repaired (${searched} search${searched === 1 ? "" : "es"} over ${passes} pass${passes === 1 ? "" : "es"})`, { id: t });
       invalidateCompanyReads(utils);
     } catch (e) {
       toast.error((e as Error).message || "Brand resolution failed", { id: t });

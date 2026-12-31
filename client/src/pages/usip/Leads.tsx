@@ -220,7 +220,7 @@ export default function Leads() {
   const matchReady = !!matchQ.data && !matchQ.data.capped && matchQ.data.total === total;
   const [deleteJob, setDeleteJob] = useState<number | null>(null);
   const deleteMatching = trpc.leads.bulkByFilter.useMutation({
-    onSuccess: (r) => { setDeleteJob(r.jobId); setMatchingAll(false); setSelectedIds(new Set()); toast.info(`Deleting ${r.total.toLocaleString()} leads in the background.`); },
+    onSuccess: (r) => { setDeleteJob(r.jobId); setMatchingAll(false); setSelectedIds(new Set()); toast.info(`Deleting ${r.total.toLocaleString()} ${r.total === 1 ? "lead" : "leads"} in the background.`); },
     onError: (e) => toast.error(e.message),
   });
   const deleteJobQ = trpc.prospects.bulkJob.useQuery({ jobId: deleteJob ?? 0 }, {

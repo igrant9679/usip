@@ -37,10 +37,12 @@ import {
   opportunities,
   prospectQueue,
   prospectIntelligence,
+  prospects,
   sendingAccounts,
 } from "../../../drizzle/schema";
 import { getDb } from "../../db";
 import { resolveSenderTokens, senderDisplayName } from "../../mergeVars";
+import { readerColumns, readerOf, stepAsRead } from "../../services/are/stepText";
 import { choosePoolAccount } from "../../emailDelivery";
 import { openingStageFor } from "../../_core/stageSemantics";
 import { findOrCreateAccount } from "../../services/crmMatching";
@@ -901,6 +903,7 @@ export const executionRouter = router({
           companyName: prospectQueue.companyName,
           linkedContactId: prospectQueue.linkedContactId,
           personProspectId: prospectQueue.personProspectId,
+          ...readerColumns,
           campaignName: areCampaigns.name,
           accountName: sendingAccounts.name,
           accountFromName: sendingAccounts.fromName,
@@ -909,6 +912,7 @@ export const executionRouter = router({
         .from(areExecutionQueue)
         .leftJoin(prospectQueue, and(eq(prospectQueue.id, areExecutionQueue.prospectQueueId), eq(prospectQueue.workspaceId, areExecutionQueue.workspaceId)))
         .leftJoin(areCampaigns, and(eq(areCampaigns.id, areExecutionQueue.campaignId), eq(areCampaigns.workspaceId, areExecutionQueue.workspaceId)))
+        .leftJoin(prospects, and(eq(prospects.id, prospectQueue.personProspectId), eq(prospects.workspaceId, areExecutionQueue.workspaceId)))
         .leftJoin(sendingAccounts, and(eq(sendingAccounts.id, areExecutionQueue.sendingAccountId), eq(sendingAccounts.workspaceId, areExecutionQueue.workspaceId)))
         .where(and(
           eq(areExecutionQueue.id, input.executionQueueId),
@@ -945,7 +949,8 @@ export const executionRouter = router({
        * the send's own rule, so this is the real next pick and not a guess;
        * with no accounts, the Email-Delivery SMTP config the fallback uses.
        * The tokens are filled here with the same resolveSenderTokens the
-       * send boundary applies, so preview and wire cannot disagree.
+       * send boundary applies, and the person's with the engine's own
+       * applyMerge (stepText.ts), so preview and wire cannot disagree.
        */
       let sender: { name: string; email: string | null; source: "sent" | "pool" | "smtp" } | null = null;
       if (row.q.sendingAccountId && row.accountEmail) {
@@ -965,7 +970,11 @@ export const executionRouter = router({
         }
       }
       const senderShape = sender ? { fromName: sender.name, fromEmail: sender.email } : null;
-      const fill = (s: string | null | undefined) => (s && senderShape ? resolveSenderTokens(s, senderShape) : s ?? null);
+      const reader = readerOf(row);
+      const fill = (s: string | null | undefined) => {
+        const text = stepAsRead(s, reader);
+        return text && senderShape ? resolveSenderTokens(text, senderShape) : text;
+      };
 
       return {
         id: row.q.id,

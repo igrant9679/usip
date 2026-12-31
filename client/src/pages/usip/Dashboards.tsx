@@ -442,7 +442,7 @@ export default function Dashboards() {
   const cols = gridWidth >= 1200 ? 12 : gridWidth >= 800 ? 9 : gridWidth >= 600 ? 6 : 3;
 
   return (
-    <Shell>
+    <Shell title="Dashboards">
       <PageHeader title="Dashboards" description="Build custom dashboards with KPI widgets and charts, computed from your CRM data each time the dashboard loads. Share them with your team, or schedule one to email itself." pageKey="dashboards"
         icon={<LayoutGrid className="size-5" />}
       >

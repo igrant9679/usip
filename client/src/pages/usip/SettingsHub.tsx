@@ -36,7 +36,7 @@ import { Suspense, useEffect, useMemo, useState, type ComponentType, type ReactN
 import { lazyChunk } from "@/lib/lazyChunk";
 import { useLocation, useParams, useSearch } from "wouter";
 import { usePageTitle } from "@/lib/usePageTitle";
-import { Shell, ShellEmbedContext } from "@/components/usip/Shell";
+import { Shell, ShellEmbedContext, ShellTitleOwnedContext } from "@/components/usip/Shell";
 import { SignatureSection } from "@/components/usip/settings/SignatureSection";
 import { HUB_SECTION_ALIASES, PROFILE_TAB_IDS, profileTabFrom, settingsMatches, type ProfileTabId } from "@/lib/settingsSearch";
 import { trpc } from "@/lib/trpc";
@@ -306,13 +306,15 @@ const EMBEDDED_PAGES: Record<string, ComponentType> = {
 /** The sections that show a whole page, for the tests. */
 export const EMBEDDED_SECTION_IDS = Object.keys(EMBEDDED_PAGES);
 
-/** A whole page, shown in the hub's content panel without its own frame. */
+/** A whole page, shown in the hub's content panel without its own frame. The hub names the browser's tab. */
 function Embedded({ children }: { children: ReactNode }) {
   return (
     <ShellEmbedContext.Provider value={true}>
-      <Suspense fallback={<div className="p-6"><div className="h-40 rounded-xl bg-muted/50 animate-pulse" /></div>}>
-        <div className="flex-1 min-h-0 flex flex-col">{children}</div>
-      </Suspense>
+      <ShellTitleOwnedContext.Provider value={true}>
+        <Suspense fallback={<div className="p-6"><div className="h-40 rounded-xl bg-muted/50 animate-pulse" /></div>}>
+          <div className="flex-1 min-h-0 flex flex-col">{children}</div>
+        </Suspense>
+      </ShellTitleOwnedContext.Provider>
     </ShellEmbedContext.Provider>
   );
 }
