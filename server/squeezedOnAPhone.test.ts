@@ -91,7 +91,7 @@ describe("text keeps its width on a phone", () => {
     const row = replies.slice(replies.indexOf("<button key={r.id} onClick={() => open(r)}"), replies.indexOf("{fmtDate(r.receivedAt)}</span>"));
     expect(row).toContain("flex flex-wrap sm:flex-nowrap");
     expect(row).toContain('<span className="flex w-full shrink-0 items-center gap-3 pl-11 sm:w-auto sm:pl-0">');
-    expect(row.indexOf("<ClassChip"), "the label is in that line").toBeGreaterThan(row.indexOf("flex w-full shrink-0"));
+    expect(row.indexOf("<ReplyChips"), "the label is in that line").toBeGreaterThan(row.indexOf("flex w-full shrink-0"));
   });
 
   it("a call does the same", () => {

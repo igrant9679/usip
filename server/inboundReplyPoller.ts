@@ -46,6 +46,8 @@ import { isDuplicateKeyError } from "./services/dbWriteError";
 import { isMailing, isNoReplyAddress } from "./services/mailings";
 import { notifyOrThrow } from "./services/policyNotify";
 import { handledOrRetried } from "./services/handledOrRetried";
+import { inviteAnswerOf } from "./services/inviteAnswers";
+import { inviteStep } from "@shared/inviteAnswer";
 import { markAreProspectReplied } from "./services/are/stepHold";
 import { businessDomainFromEmail, isConsumerDomain } from "./services/company/normalize";
 
@@ -585,6 +587,12 @@ export async function processInboundReply(received: InboundReplyData) {
     console.error("[InboundReplyPoller] ARE queue match failed:", e);
   }
 
+  // Their calendar's answer to our invite (2026-12-31). With nothing written in
+  // it there is nothing to answer, so it does not wait under "Need an answer";
+  // the bell still says what they did.
+  const isReply = !!matchedDraft || !!matchedQueueRow;
+  const invite = inviteAnswerOf(data);
+
   // 3. Insert email_reply row (capture the id so the notification can
   //    deep-link "Open in Mailbox" straight to this conversation)
   const saved = await saveOnce(db, {
@@ -612,6 +620,7 @@ export async function processInboundReply(received: InboundReplyData) {
     campaignId: matchedQueueRow?.campaignId ?? null,
     imapUid: data.imapUid,
     receivedAt: data.receivedAt,
+    ...(isReply && inviteStep(invite, null) === "nothing" ? { handledAt: new Date(), handledBy: "system", autoActionTaken: `invite_${invite!.kind}` } : {}),
   });
   if (!saved) return;
   const emailReplyId = saved.id;
@@ -638,7 +647,6 @@ export async function processInboundReply(received: InboundReplyData) {
   //    gets it, because a reply nobody is told about is an unhandled reply
   //    (audit 2026-09-20; same rule as _core/activeMembers everywhere else).
   //    Tried again when it fails, for the same reason.
-  const isReply = !!matchedDraft || !!matchedQueueRow;
   const fromAList = !isReply && (isNoReplyAddress(data.fromEmail) || isMailing(data));
   let notifyUserId: number | null = null;
   await handledOrRetried(`[InboundReplyPoller] telling someone about reply ${emailReplyId}`, async () => {
@@ -650,12 +658,13 @@ export async function processInboundReply(received: InboundReplyData) {
     // Settings → Notifications. A reply to us always counts as one, whatever its
     // address or footer.
     const who = data.fromName || data.fromEmail;
+    const answered = invite && `${who} ${invite.kind === "tentative" ? "answered maybe to" : invite.kind} the invite`;
     const ring = isReply
-      ? { event: "emailReply", title: `Reply from ${who}` }
+      ? { event: "emailReply", title: answered || `Reply from ${who}` }
       : fromAList
         ? null
         : matchedContactId || matchedLeadId || matchedProspectId || await atKnownCompany(db, data.workspaceId, data.fromEmail, matchedByCompanyOnly)
-          ? { event: "emailFromKnown", title: `Email from ${who}` }
+          ? { event: "emailFromKnown", title: answered || `Email from ${who}` }
           : { event: "emailFromOthers", title: `Email from ${who}` };
     if (notifyUserId && ring) {
       await notifyOrThrow({

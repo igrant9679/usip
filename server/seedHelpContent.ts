@@ -140,6 +140,8 @@ export const ARTICLES: ArticleSeed[] = [
 
 A time the prospect picked themselves through your **booking link** is booked straight away, because they chose it on your calendar. A time agreed on an **AI phone call** is emailed to them as a single link to confirm, like any other proposal. Invites sent before this change (October 6, 2026) work as before: they show **Awaiting response** until the prospect answers on the calendar.
 
+**When someone declines by email.** Some calendars don't report the answer back, so Velocity also reads the "Declined: …" email it sends you. An upcoming meeting is marked declined within 15 minutes and gets no reminder, and if it was already booked, its owner is notified. The event stays on your calendar until you remove it. The email shows in **Inbox → Replies** with the meeting it answers. With nothing written in it, it doesn't wait under **Need an answer**; with a note, it does. An "Accepted: …" email is shown the same way, and the meeting counts as booked once the calendar shows the yes.
+
 **The send window does not hold Approve & send.** Clicking it emails the prospect immediately (unless outbound is paused); Autonomous waits for the window.`,
   },
   {

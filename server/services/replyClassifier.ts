@@ -19,6 +19,8 @@ import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle
 import { cancelWakeForReply } from "./replierEnrollments";
 import { AUTO_REPLY_CLASS, genuineReplyScope, notAnAutoReply } from "./replyScope";
 import { saysTheyLeft } from "./namedInReply";
+import { inviteAnswerOf } from "./inviteAnswers";
+import { inviteStep, type InviteAnswer } from "@shared/inviteAnswer";
 import { replyText } from "./emailText";
 import { areSuppressionList, emailReplies, emailSuppressions, enrollments, prospects, tasks, unipileAccounts, unipileMessages, workspaceSettings } from "../../drizzle/schema";
 import { inSendWindow } from "./sendWindow";
@@ -65,6 +67,13 @@ function truncate(s: string | null | undefined, n: number): string {
 
 const escHtml = escapeHtml; // one escaper — @shared/escapeHtml
 
+/** A bare calendar answer says one thing. The rest of the email is our own invite, which the model read as theirs. */
+const BARE_ANSWER: Record<InviteAnswer["kind"], ReplyClassification> = {
+  declined: { replyClass: "not_interested", sentiment: "negative", confidence: 100, reasoning: "They declined the calendar invite and wrote nothing with it.", suggestedReply: "", returnsAt: "" },
+  accepted: { replyClass: "willing_to_meet", sentiment: "positive", confidence: 100, reasoning: "They accepted the calendar invite.", suggestedReply: "", returnsAt: "" },
+  tentative: { replyClass: "none_of_the_above", sentiment: "neutral", confidence: 100, reasoning: "They answered maybe to the calendar invite.", suggestedReply: "", returnsAt: "" },
+};
+
 /** Classify a single reply and persist the classification. Returns it (or null). */
 export async function classifyReply(workspaceId: number, reply: any): Promise<ReplyClassification | null> {
   const db = await getDb();
@@ -98,7 +107,9 @@ Return: {
 }`;
 
   let cls: ReplyClassification = { replyClass: "none_of_the_above", sentiment: "neutral", confidence: 50, reasoning: "", suggestedReply: "", returnsAt: "" };
-  try {
+  const invite = inviteAnswerOf(reply);
+  if (invite && !invite.note) cls = BARE_ANSWER[invite.kind];
+  else try {
     const res = await invokeLLM({
       task: "replies",
       sendersBrand: true,
@@ -296,7 +307,15 @@ export async function applyReplyAction(workspaceId: number, reply: any, byUser: 
     }
   }
 
-  switch (cls) {
+  // Their calendar's answer to an invite we sent. A yes is no request for a
+  // second meeting: it used to get another proposal, and on Auto a booking link.
+  const invite = inviteAnswerOf(reply);
+  const step = inviteStep(invite, cls);
+  if (step === "nothing") action = `invite_${invite!.kind}`;
+  else if (step === "read") {
+    await createReplyTask(db, workspaceId, reply, `Read ${name}'s note on the invite (${invite!.kind === "tentative" ? "maybe" : invite!.kind})`, "normal", "follow_up", invite!.note!);
+    action = "task_created";
+  } else switch (cls) {
     case "willing_to_meet": {
       meetingId = await createMeetingProposal(workspaceId, {
         // Same active-membership rule as createReplyTask: never propose a

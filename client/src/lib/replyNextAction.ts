@@ -1,3 +1,5 @@
+import { inviteStep, type InviteAnswer } from "@shared/inviteAnswer";
+
 /**
  * The next thing a classified reply needs, in the words of what "Apply action"
  * does for its class (server/services/replyClassifier.ts applyReplyAction, run
@@ -5,6 +7,8 @@
  * 2026-10-20, F25), so a list of replies reads as a list of things to do.
  */
 export type ReplyLike = {
+  /** Their calendar's answer to an invite, when the reply is one. */
+  invite?: InviteAnswer | null;
   replyClass?: string | null;
   classifiedAt?: string | Date | null;
   handledAt?: string | Date | null;
@@ -37,12 +41,15 @@ const APPLY: Record<string, string> = {
 };
 
 export function applyLabelFor(r: ReplyLike): string | null {
+  if (inviteStep(r.invite, r.replyClass)) return null;
   if (!r.classifiedAt || !r.replyClass) return "Classify and act";
   return APPLY[r.replyClass] ?? null;
 }
 
 export function nextActionFor(r: ReplyLike): string {
   if (r.handledAt) return "Handled";
+  const step = inviteStep(r.invite, r.replyClass);
+  if (step) return step === "read" ? "Read their note" : "Nothing to answer";
   if (r.autoActionTaken && r.autoActionTaken !== "none") return `Done: ${r.autoActionTaken.replace(/_/g, " ")}`;
   if (!r.classifiedAt || !r.replyClass) return "Classify it";
   return NEXT[r.replyClass] ?? "Read and decide";

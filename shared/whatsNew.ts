@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "invite-answers", at: "2026-12-31T12:45:00Z",
+    title: "A declined invite is read as one",
+    body: "When someone declines your meeting invite by email, the upcoming meeting is now marked declined and they get no reminder. Inbox shows which meeting they answered and any note they wrote. An answer with no note no longer waits under Need an answer, and someone who accepted isn't offered a second meeting.",
+    href: "/v2/inbox",
+  },
+  {
     id: "away-notes-apart", at: "2026-12-31T12:30:00Z",
     title: "Away notes no longer count as replies to answer",
     body: "\"Replies to answer\" on Home and in Inbox now counts what a person wrote. Automatic out-of-office notes are listed apart, and one press on Resume when they're back lets each of those people carry on from the day they return, instead of opening the notes one by one.",
