@@ -158,7 +158,7 @@ A time the prospect picked themselves through your **booking link** is booked st
 - **Send window**: everything Velocity sends to prospects on its own waits for a per-workspace window, 6 AM–5 PM weekdays by default, in Settings → Workspace overview. What you click still sends at once. See "The send window".
 - **Meeting invites** carry a Teams link (or your own link per proposal), send from the proposal owner's calendar, can be reassigned in one click, and a workspace can choose who owns new proposals. See "Meeting invites: who sends them, the link, and when it counts as booked".
 - **Offered times** avoid the owner's live calendar and are spread across proposals; sending never double-books, never invites someone without an email, never books outside 9 AM–4 PM, and never invites the same person twice.
-- **A meeting counts as booked when the prospect accepts**, read back from the calendar every 15 minutes; reminders and Revenue Engine credit wait for that too.
+- **A meeting counts as booked when the prospect accepts**, read back every 15 minutes from the calendar and from the "Accepted" email their calendar sends; reminders and Revenue Engine credit wait for that too.
 - **Meeting Autopilot** is Off, Approve or Autonomous; proposals can be edited, regenerated one at a time or all at once, and approved in bulk.
 - **Data Health** can merge every duplicate-People group shown in one confirmed click (**Merge all**), by shared email or by shared LinkedIn profile.
 - **The audit log** now records Approve & send, Propose meeting, Find meetings with AI, task completion and AI drafts, reply actions, deal analysis, and sequence template changes.
