@@ -26,6 +26,7 @@ import { invokeLLM } from "../_core/llm";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "./humanCopy";
 import { buildBrandContext } from "./brandContext";
 import { upsertPersonForRow } from "./personLink";
+import { replyText } from "./emailText";
 import { printableName, usableEmailOrNull } from "../../shared/fieldHygiene";
 
 export interface ReferralOutcome {
@@ -36,12 +37,6 @@ export interface ReferralOutcome {
   personCreated?: boolean;
   draftId?: number | null;
   detail: string;
-}
-
-function bodyOf(reply: { bodyText?: string | null; bodyHtml?: string | null }): string {
-  const t = (reply.bodyText ?? "").trim();
-  if (t) return t.slice(0, 4000);
-  return (reply.bodyHtml ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 4000);
 }
 
 /**
@@ -65,7 +60,7 @@ export async function handleReferralReply(
 ): Promise<ReferralOutcome> {
   const db = await getDb();
   if (!db) return { handled: false, detail: "db unavailable" };
-  const body = bodyOf(reply);
+  const body = replyText(reply).slice(0, 4000);
   if (!body) return { handled: false, detail: "empty reply body" };
 
   // 1 — grounded extraction.

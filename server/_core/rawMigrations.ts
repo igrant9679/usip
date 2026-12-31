@@ -5955,6 +5955,19 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
     name: "0477_email_replies_received_index.sql",
     statements: ["CREATE INDEX `ix_er_ws_received` ON `email_replies` (`workspaceId`, `receivedAt`)"],
   },
+  {
+    // One email, one row (the mail service can announce the same email twice in
+    // the same instant). Empty columns only, a release ahead of the code that
+    // reads and writes them: migrations run a few seconds after the server
+    // starts taking mail, and an insert naming a column that isn't there yet
+    // would lose that email.
+    name: "0478_email_replies_one_copy_columns.sql",
+    statements: [
+      "ALTER TABLE `email_replies` ADD COLUMN `emailKey` varchar(64) NULL",
+      "ALTER TABLE `email_replies` ADD COLUMN `copyOf` int NULL",
+      "CREATE UNIQUE INDEX `ux_er_email_key` ON `email_replies` (`workspaceId`, `emailKey`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

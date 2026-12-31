@@ -29,6 +29,7 @@ import {
 } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { genuineReplyScope } from "./replyScope";
+import { replyText } from "./emailText";
 import { notDismissed } from "./meetingStanding";
 import { cleanFact } from "./voiceCallScript";
 import { parseCallInsights } from "@shared/callInsights";
@@ -123,12 +124,12 @@ export async function buildPersonHistory(workspaceId: number, prospectId: number
     }
 
     // Their replies: genuine replies only (the table holds every synced inbox message).
-    const replies = await db.select({ receivedAt: emailReplies.receivedAt, bodyText: emailReplies.bodyText, replyClass: emailReplies.replyClass })
+    const replies = await db.select({ receivedAt: emailReplies.receivedAt, bodyText: emailReplies.bodyText, bodyHtml: emailReplies.bodyHtml, replyClass: emailReplies.replyClass })
       .from(emailReplies)
       .where(and(eq(emailReplies.workspaceId, workspaceId), eq(emailReplies.prospectId, prospectId), genuineReplyScope()))
       .orderBy(desc(emailReplies.receivedAt)).limit(3);
     for (const r of replies) {
-      lines.push(`They replied ${day(r.receivedAt)}${r.replyClass ? ` (${cleanFact(r.replyClass, 30)})` : ""}: ${plain(r.bodyText, 240)}`);
+      lines.push(`They replied ${day(r.receivedAt)}${r.replyClass ? ` (${cleanFact(r.replyClass, 30)})` : ""}: ${plain(replyText(r), 240)}`);
     }
 
     // Their deal(s): through the CRM contact made from this person.

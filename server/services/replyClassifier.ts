@@ -18,6 +18,7 @@ import { activeOwnerOrNull } from "../_core/activeMembers";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { cancelWakeForReply } from "./replierEnrollments";
 import { AUTO_REPLY_CLASS, genuineReplyScope, notAnAutoReply } from "./replyScope";
+import { replyText } from "./emailText";
 import { areSuppressionList, emailReplies, emailSuppressions, enrollments, prospects, tasks, unipileAccounts, unipileMessages, workspaceSettings } from "../../drizzle/schema";
 import { inSendWindow } from "./sendWindow";
 import { getDb } from "../db";
@@ -68,7 +69,7 @@ export async function classifyReply(workspaceId: number, reply: any): Promise<Re
   const db = await getDb();
   if (!db) return null;
 
-  const body = truncate(reply.bodyText || reply.bodyHtml, 2000);
+  const body = truncate(replyText(reply), 2000);
   const prompt = `You are a B2B sales reply analyser. Classify this inbound email reply and draft a suggested response. Return JSON only.
 
 From: ${reply.fromName ?? ""} <${reply.fromEmail}>
@@ -293,7 +294,7 @@ export async function applyReplyAction(workspaceId: number, reply: any, byUser: 
         relatedId: rel.relatedId,
         name,
         email: reply.fromEmail,
-        descriptor: `replied with interest: "${truncate(reply.bodyText || reply.bodyHtml, 200)}"`,
+        descriptor: `replied with interest: "${truncate(replyText(reply), 200)}"`,
         source: "inbound",
       });
       action = "meeting_proposed";
@@ -346,7 +347,7 @@ export async function applyReplyAction(workspaceId: number, reply: any, byUser: 
         console.error(`[ReplyClassifier] referral handling failed for reply ${reply.id}:`, e);
         action = "task_created";
       }
-      const refSnippet = truncate(reply.bodyText || reply.bodyHtml, 240);
+      const refSnippet = truncate(replyText(reply), 240);
       await createReplyTask(
         db, workspaceId, reply,
         action === "referral_drafted" ? `Referral from ${name} — review the intro draft` : `Referral from ${name}`,
@@ -369,7 +370,7 @@ export async function applyReplyAction(workspaceId: number, reply: any, byUser: 
         console.error(`[ReplyClassifier] wrong-person handling failed for reply ${reply.id}:`, e);
       }
       if (action !== "contact_flagged_departed") action = "task_created";
-      const wpSnippet = truncate(reply.bodyText || reply.bodyHtml, 240);
+      const wpSnippet = truncate(replyText(reply), 240);
       await createReplyTask(
         db, workspaceId, reply,
         `Re-verify contact — ${name} may have left`,

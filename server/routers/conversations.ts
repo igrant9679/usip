@@ -17,6 +17,13 @@ import { applyReplyAction, classifyReply, runConversationAutopilotForWorkspace, 
 import { genuineReplyScope, genuineSocialReplyScope, notOurOutreachScope } from "../services/replyScope";
 import { replySummary } from "../services/activityMetrics";
 import { draftWaitingReply, waitingOnYou } from "../services/waitingOnYou";
+import { replyText } from "../services/emailText";
+
+/** A reply as a person reads it: its words. The HTML stays here; the page never shows it, and 300 of them are megabytes. */
+function asRead(r: typeof emailReplies.$inferSelect) {
+  const { bodyHtml, ...rest } = r;
+  return { ...rest, bodyText: replyText({ bodyText: r.bodyText, bodyHtml }) };
+}
 
 export const conversationsRouter = router({
   list: workspaceProcedure
@@ -65,7 +72,7 @@ export const conversationsRouter = router({
           .where(and(eq(emailDrafts.workspaceId, ctx.workspace.id), inArray(emailDrafts.id, draftIds)));
         for (const d of drafts) seqByDraft.set(d.id, d.sequenceId ?? null);
       }
-      return rows.map((r) => ({ ...r, sequenceId: r.draftId != null ? seqByDraft.get(r.draftId) ?? null : null }));
+      return rows.map((r) => ({ ...asRead(r), sequenceId: r.draftId != null ? seqByDraft.get(r.draftId) ?? null : null }));
     }),
 
   /**
@@ -79,7 +86,7 @@ export const conversationsRouter = router({
     if (!db) return null;
     const [row] = await db.select().from(emailReplies)
       .where(and(eq(emailReplies.id, input.id), eq(emailReplies.workspaceId, ctx.workspace.id), genuineReplyScope()));
-    return row ?? null;
+    return row ? asRead(row) : null;
   }),
 
   stats: workspaceProcedure.query(async ({ ctx }) => {
