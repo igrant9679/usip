@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "home-opens", at: "2026-12-31T13:30:00Z",
+    title: "Home opens what it shows",
+    body: "Press a task, reply, lead, company or deal on Home and that one opens. Before, most did nothing, and Open beside a reply took you to the whole Inbox. Your tasks starts with what is due today, then what slipped most recently, and says when each is due. Recent replies is now called Replies to answer, and shows who wrote.",
+    href: "/v2/home?view=today",
+  },
+  {
     id: "phone-names", at: "2026-12-31T13:15:00Z",
     title: "Names have room on a phone",
     body: "On a phone, the people in a campaign showed as a score and a row of buttons, with no name. Their name, title and address show now, with the buttons underneath. The same goes for rejected people, lists, mind maps, imported files and a record's tasks. Search boxes are wide enough to read what you type, and no button runs off the edge.",

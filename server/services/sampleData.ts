@@ -19,7 +19,7 @@
  * audit row), NOT here: without it, deleting every demo account flips the
  * "seeded" count check back to false and the next login resurrects the data.
  */
-import { and, eq, inArray, like, sql } from "drizzle-orm";
+import { and, eq, inArray, like, lt, or, sql } from "drizzle-orm";
 import { getDb } from "../db";
 import {
   accounts,
@@ -103,6 +103,21 @@ async function demoAreCampaignIds(db: NonNullable<Awaited<ReturnType<typeof getD
   return rows.map((r) => r.id);
 }
 
+/**
+ * Sample tasks whose deal is already gone, so nothing they hang on finds them:
+ * a title only the seeder writes, or one of the older script's from its days.
+ * One predicate for the count and the removal.
+ */
+export function orphanSeedTasks(ws: number) {
+  const old = SEED_FINGERPRINT.oldScriptTasks;
+  return and(
+    eq(tasks.workspaceId, ws),
+    or(inArray(tasks.title, [...SEED_FINGERPRINT.taskTitles]), and(inArray(tasks.title, [...old.titles]), lt(tasks.createdAt, old.before))),
+    eq(tasks.relatedType, "opportunity"),
+    sql`NOT EXISTS (SELECT 1 FROM \`opportunities\` \`o\` WHERE \`o\`.\`id\` = ${tasks.relatedId} AND \`o\`.\`workspaceId\` = ${ws})`,
+  );
+}
+
 /** Counts only — powers the Danger-zone card so the button says what it will do. */
 export async function sampleDataStatus(workspaceId: number): Promise<SampleDataCounts> {
   const db = await getDb();
@@ -136,12 +151,7 @@ export async function sampleDataStatus(workspaceId: number): Promise<SampleDataC
     c.areQueueRows = await count(db.select({ c: sql<number>`count(*)` }).from(prospectQueue).where(and(eq(prospectQueue.workspaceId, ws), inArray(prospectQueue.campaignId, areIds))));
   }
   // Orphaned seed tasks — same predicate the remover uses.
-  c.tasks += await count(db.select({ c: sql<number>`count(*)` }).from(tasks).where(and(
-    eq(tasks.workspaceId, ws),
-    inArray(tasks.title, SEED_FINGERPRINT.taskTitles as unknown as string[]),
-    eq(tasks.relatedType, "opportunity"),
-    sql`NOT EXISTS (SELECT 1 FROM \`opportunities\` \`o\` WHERE \`o\`.\`id\` = ${tasks.relatedId} AND \`o\`.\`workspaceId\` = ${ws})`,
-  )));
+  c.tasks += await count(db.select({ c: sql<number>`count(*)` }).from(tasks).where(orphanSeedTasks(ws)));
   return c;
 }
 
@@ -228,12 +238,7 @@ export async function removeSampleData(workspaceId: number): Promise<SampleDataC
      survived because only 6 of the seeder's 32 opportunities still
      existed). A seed-titled, opportunity-typed task whose relatedId no
      longer resolves is unambiguously seed residue. ─────────────────────── */
-  counts.tasks += affectedRowsOf(await db.delete(tasks).where(and(
-    eq(tasks.workspaceId, ws),
-    inArray(tasks.title, SEED_FINGERPRINT.taskTitles as unknown as string[]),
-    eq(tasks.relatedType, "opportunity"),
-    sql`NOT EXISTS (SELECT 1 FROM \`opportunities\` \`o\` WHERE \`o\`.\`id\` = ${tasks.relatedId} AND \`o\`.\`workspaceId\` = ${ws})`,
-  )));
+  counts.tasks += affectedRowsOf(await db.delete(tasks).where(orphanSeedTasks(ws)));
 
   /* ── Seed-named singletons ────────────────────────────────────────── */
   const seqRows = await db.select({ id: sequences.id }).from(sequences)

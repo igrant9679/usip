@@ -564,10 +564,10 @@ function ProspectRow({
           {[displayTitle, displayCompany].filter(Boolean).join(" · ") || "—"}
         </div>
         {(displayEmail || displayPhone) && (
-          <div className="mt-0.5 flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground">
+          <div className="mt-0.5 flex min-w-0 flex-wrap sm:flex-nowrap items-center gap-x-2 text-[11px] text-muted-foreground">
             {displayEmail ? (
-              <span className="flex min-w-0 items-center gap-1">
-                <span className="min-w-0 truncate" title={displayEmail}>{displayEmail}</span>
+              <span className="flex min-w-0 max-w-full flex-wrap sm:flex-nowrap items-center gap-x-1">
+                <span className="min-w-0 max-w-full truncate" title={displayEmail}>{displayEmail}</span>
                 {person ? emailStatusBadge(person.emailStatus) : null}
                 {genericInboxBadge(displayEmail)}
                 {p.addressOnHold ? <AddressHoldBadge /> : null}

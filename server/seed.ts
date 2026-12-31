@@ -88,6 +88,10 @@ export const SEED_FINGERPRINT = {
   productSkus: [...SEED_PRODUCT_SKUS],
   dashboardName: SEED_DASHBOARD_NAME,
   taskTitles: [...SEED_TASK_TITLES],
+  // scripts/seed_demo.py filled the first workspaces in April 2026 with three
+  // more titles, and sixteen of those tasks outlived "Remove sample data". A
+  // person could write one of them today, so only ones that old are samples.
+  oldScriptTasks: { titles: ["Follow up on POC results", "Prepare exec briefing", "Send contract redlines"], before: new Date("2026-05-01T00:00:00Z") },
 } as const;
 
 export function computeHealth(input: { productUsage: number; engagement: number; supportHealth: number; npsScore: number }): number {

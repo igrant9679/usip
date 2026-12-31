@@ -31,6 +31,7 @@ import {
   AudioLines, PhoneIncoming, PhoneOutgoing, ChevronDown, Settings2,
 } from "lucide-react";
 import { invalidateTaskReads } from "@/lib/entityCache";
+import { taskRecordHref } from "@/lib/taskRecord";
 import { callsRefreshMs } from "@shared/callInsights";
 
 type Task = {
@@ -52,18 +53,6 @@ const DONE_MAX = 500;
 /** The AI call log, the same way (the server's ceiling is 500). */
 const AI_CALLS_STEP = 50;
 const AI_CALLS_MAX = 500;
-
-function recordHref(t: Task): string | null {
-  if (!t.relatedType || !t.relatedId) return null;
-  switch (t.relatedType) {
-    case "account": return `/accounts/${t.relatedId}`;
-    case "contact": return `/contacts/${t.relatedId}`;
-    case "lead": return `/leads/${t.relatedId}`;
-    case "opportunity": return `/opportunities/${t.relatedId}`;
-    case "prospect": return `/prospects/${t.relatedId}`;
-    default: return null;
-  }
-}
 
 function fmtDue(d?: string | Date | null): string {
   if (!d) return "No due date";
@@ -287,7 +276,7 @@ export default function Calls() {
   const priorityCount = (p: string) => open.filter((t) => (t.priority ?? "normal") === p).length;
 
   const Row = ({ c }: { c: Task }) => {
-    const href = recordHref(c);
+    const href = taskRecordHref(c);
     const isOverdue = c.status === "open" && c.dueAt && new Date(c.dueAt).getTime() < now;
     return (
       <div data-call-row={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40 sm:flex-nowrap">

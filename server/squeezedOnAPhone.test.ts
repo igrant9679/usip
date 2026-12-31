@@ -216,6 +216,10 @@ describe("text keeps its width on a phone", () => {
       expect(classesBefore(row, '<div className="flex min-w-0 items-center gap-1.5">\n          <span className="text-sm font-medium truncate">{fullName}</span>', 1)).toBe("flex-1 min-w-44");
       expect(row).toContain('<div className="flex w-full items-center justify-end gap-1 shrink-0 sm:w-auto" onClick={(e) => e.stopPropagation()}>');
       expect(row, "the arrow would take a line of its own").toContain('<ChevronRight className="hidden sm:block');
+      // The address, its checks and the phone number shared one line: the address got 48 px.
+      expect(classesBefore(row, "{displayEmail}</span>", 1)).toBe("min-w-0 max-w-full truncate");
+      expect(row).toContain('<div className="mt-0.5 flex min-w-0 flex-wrap sm:flex-nowrap items-center gap-x-2 text-[11px] text-muted-foreground">');
+      expect(row).toContain('<span className="flex min-w-0 max-w-full flex-wrap sm:flex-nowrap items-center gap-x-1">');
     });
     it("someone a campaign rejected, with the reason under them", () => {
       const row = between(campaign, "className={`flex flex-wrap sm:flex-nowrap items-start gap-x-3 gap-y-1 rounded-xl border", "{rejectionKindLabel(item.rejectionKind)}</div>");

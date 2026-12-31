@@ -361,6 +361,9 @@ export function DashboardOverview() {
   // Newest first, six of them, not the whole board in no order (G53, G58).
   const { data: recentOpps = [] } = trpc.opportunities.recent.useQuery({ limit: 6 });
   const { data: unipileMetrics } = trpc.unipile.metrics.useQuery();
+  // Someone with LinkedIn connected was told to connect a channel (2026-12-31).
+  const { data: channels } = trpc.unipile.listConnectedAccounts.useQuery();
+  const noChannel = channels !== undefined && !channels.some((a) => a.status === "OK");
   // Funnel-strip top-of-funnel count (Prospects). perPage minimal — we only read .total.
   const { data: prospectsData } = trpc.prospects.list.useQuery({ page: 1, perPage: 10 });
   const prospectsTotal = prospectsData?.total ?? 0;
@@ -773,7 +776,8 @@ export function DashboardOverview() {
             {/* Provider breakdown bar chart */}
             {(unipileMetrics?.byProvider ?? []).length === 0 ? (
               <div className="text-sm text-muted-foreground text-center py-2">
-                No outbound messages yet. <Link href="/v2/settings/connected-accounts" className="underline" style={{ color: accent }}>Connect a channel</Link> to start.
+                {unipileMetrics ? "No messages sent in the last 30 days." : "Loading…"}
+                {noChannel && <>{" "}<Link href="/v2/settings/connected-accounts" className="underline" style={{ color: accent }}>Connect a channel</Link> to start.</>}
               </div>
             ) : (
               <div className="space-y-2">

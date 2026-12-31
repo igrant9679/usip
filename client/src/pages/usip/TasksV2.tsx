@@ -54,6 +54,7 @@ import { HeaderActions } from "@/components/usip/HeaderActions";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
+import { taskRecordHref } from "@/lib/taskRecord";
 import { RelatedRecordPicker, type RelatedRecord } from "@/components/usip/RelatedRecordPicker";
 import { bucketTasks, recentlyClosed, seesAllTasks, taskDueState } from "@shared/taskRules";
 import { ATTENTION_DAYS } from "@shared/attentionQueues";
@@ -117,18 +118,6 @@ const TASK_TYPE_OPTIONS = [
   { value: "crm_update", label: "CRM update" },
   { value: "generic_action", label: "Other" },
 ];
-
-function recordHref(t: Task): string | null {
-  if (!t.relatedType || !t.relatedId) return null;
-  switch (t.relatedType) {
-    case "account": return `/accounts/${t.relatedId}`;
-    case "contact": return `/contacts/${t.relatedId}`;
-    case "lead": return `/leads/${t.relatedId}`;
-    case "opportunity": return `/opportunities/${t.relatedId}`;
-    case "prospect": return `/prospects/${t.relatedId}`;
-    default: return null;
-  }
-}
 
 function fmtDue(d?: string | Date | null): string {
   if (!d) return "No due date";
@@ -479,7 +468,7 @@ export default function TasksV2() {
   // every render, which re-made each row, closing its open menu and dropping
   // the keyboard's place on a tick.
   const queueRow = (t: Task) => {
-    const href = recordHref(t);
+    const href = taskRecordHref(t);
     // The shared rule (R72), the one /tasks and the stat cards use.
     const isOverdue = taskDueState(t.dueAt, now, timezone) === "overdue";
     const isCall = t.type === "call";
@@ -597,7 +586,7 @@ export default function TasksV2() {
   };
 
   const DraftRow = ({ t }: { t: Task }) => {
-    const href = recordHref(t);
+    const href = taskRecordHref(t);
     const Icon = TYPE_ICON[(t.type ?? "todo")] ?? ListTodo;
     return (
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 px-3 py-2.5 border-b border-border/60 last:border-0 sm:flex-nowrap">
