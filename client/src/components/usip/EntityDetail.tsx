@@ -18,6 +18,7 @@
  */
 import { ReactNode, useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { draftSent, useKeptDraft } from "@/lib/keptDrafts";
 import { insertMention, mentionCandidates, mentionQueryAt, mentionsAsText } from "@/lib/mentions";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -169,12 +170,12 @@ function NotesTab({ entityType, entityId, also }: { entityType: CrmEntityType; e
   const data = also && linked?.length
     ? [...(own ?? []), ...linked].sort((a, b) => Number(b.pinned) - Number(a.pinned) || byNewest((n) => n.createdAt)(a, b))
     : own;
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useKeptDraft(`note:${entityType}:${entityId}`);
   const invalidate = () => {
     void utils.crmNotes.list.invalidate({ entityType, entityId });
     if (also) void utils.crmNotes.list.invalidate({ entityType: also.entityType, entityId: also.entityId });
   };
-  const create = trpc.crmNotes.create.useMutation({ onSuccess: () => { setDraft(""); invalidate(); }, onError: (e) => toast.error(e.message) });
+  const create = trpc.crmNotes.create.useMutation({ onSuccess: (_r, sent) => { draftSent(`note:${sent.entityType}:${sent.entityId}`, sent.body); invalidate(); }, onError: (e) => toast.error(e.message) });
   const update = trpc.crmNotes.update.useMutation({ onSuccess: invalidate, onError: (e) => toast.error(e.message) });
   const del = trpc.crmNotes.delete.useMutation({ onSuccess: invalidate, onError: (e) => toast.error(e.message) });
 

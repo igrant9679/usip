@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "replies-stay-with-their-person", at: "2026-12-31T10:00:00Z",
+    title: "A reply you started stays with its person",
+    body: "In Inbox → Social → All chats, text typed to one person was still in the box when you opened someone else's chat. Now each chat keeps its own, marked Draft in the list, and messages go out as plain text. A note you started on a record also waits there when you look at another tab, and never turns up on somebody else's record.",
+    href: "/v2/inbox?tab=social&view=chats",
+  },
+  {
     id: "asks-before-leaving", at: "2026-12-31T09:40:00Z",
     title: "Velocity asks before you leave unsaved changes",
     body: "Moving to another page used to drop changes you hadn't saved in a proposal, a workflow, your signature, the brand voice, lead scoring and most Settings pages. Now a link, a menu, a shortcut or your browser's Back button asks first. So does another tab of a proposal, or another rule in Workflows. Choose Stay to go back and save.",
