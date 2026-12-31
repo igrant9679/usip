@@ -61,9 +61,12 @@ export function makeSourceNamer(data: { seesNames: boolean; sources: SourceName[
  * reads. The shared list calls every prospect database "Prospect source", so a
  * screen that printed its labels showed four boxes nobody could tell apart, and
  * the wizard's review printed the ids, which are the vendors (2026-12-31).
+ * Our own channels first, then the databases in the order of their numbers.
  */
-export function sourceChoices(names: Pick<SourceNamer, "label">): Array<{ id: AreSourceId; label: string; description: string }> {
-  return ARE_SOURCES.map((s) => ({ id: s.id, label: names.label(s.id), description: s.description }));
+export function sourceChoices(names: Pick<SourceNamer, "label" | "list">): Array<{ id: AreSourceId; label: string; description: string }> {
+  const place = (id: string) => (isProspectDatabase(id) ? 1 + (names.list.find((n) => n.slug === id)?.number ?? 0) : 0);
+  return ARE_SOURCES.map((s) => ({ id: s.id, label: names.label(s.id), description: s.description }))
+    .sort((a, b) => place(a.id) - place(b.id));
 }
 
 /**

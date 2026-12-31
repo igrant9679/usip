@@ -921,7 +921,7 @@ export default function ARECampaigns() {
                   <div><dt>Places</dt><dd>{form.targetGeographies.join(", ") || <span className="text-muted-foreground italic">—</span>}</dd></div>
                   <div><dt>Company size</dt><dd>{form.employeeBand === "persona" ? `${form.personaEmployeeMin ?? "any"}–${form.personaEmployeeMax ?? "any"} (from the persona)` : EMPLOYEE_BANDS.find((b) => b.value === form.employeeBand)?.label}</dd></div>
                   <div><dt>Keywords</dt><dd>{form.keywords.join(", ") || <span className="text-muted-foreground italic">—</span>}</dd></div>
-                  <div><dt>Sources</dt><dd>{form.prospectSources.map(sourceNames.label).join(", ") || <span className="text-muted-foreground italic">none, so discovery is off</span>}</dd></div>
+                  <div><dt>Sources</dt><dd>{sourceChoices(sourceNames).filter((s) => form.prospectSources.includes(s.id)).map((s) => s.label).join(", ") || <span className="text-muted-foreground italic">none, so discovery is off</span>}</dd></div>
                   <div><dt>Target / Daily cap</dt><dd>{form.targetProspectCount} prospects · {form.dailySendCap}/day for this campaign, within the workspace's Revenue Engine cap</dd></div>
                   <div><dt>Auto-approve</dt><dd>{form.autonomyMode === "full" ? approveThresholdSummary(form.autoApproveThreshold) : "None: you approve every prospect"}</dd></div>
                 </dl>

@@ -111,7 +111,11 @@ describe("the boxes that pick a campaign's sources", () => {
 
   it("every box has its own name, and a member reads no vendor", () => {
     const member = sourceChoices(makeSourceNamer(namer(false)));
-    expect(member.map((s) => s.id)).toEqual(ARE_SOURCES.map((s) => s.id));
+    // Our own channels, then Source 1, 2, 3…: the shared list's order read "Source 6, 2, 3, 1".
+    expect(member.map((s) => s.label)).toEqual(["Internal CRM", "Google Business", "LinkedIn", "News & trigger events", "Source 1", "Source 2", "Source 3", "Source 4"]);
+    expect(member.map((s) => s.id).sort()).toEqual(ARE_SOURCES.map((s) => s.id).sort());
+    // Before the names arrive, the shared list's own order.
+    expect(sourceChoices(makeSourceNamer(undefined)).map((s) => s.id)).toEqual(ARE_SOURCES.map((s) => s.id));
     expect(new Set(member.map((s) => s.label)).size).toBe(member.length);
     for (const s of member) expect(`${s.label} ${s.description}`, s.id).not.toMatch(VENDORS);
     expect(sourceChoices(makeSourceNamer(namer(true))).find((s) => s.id === "leadocean")!.label).toBe("Vendor leadocean");
@@ -130,7 +134,7 @@ describe("the boxes that pick a campaign's sources", () => {
   it("the wizard's boxes and its review use the same names", () => {
     const src = read("client/src/pages/usip/ARECampaigns.tsx");
     expect(src).toContain("{sourceChoices(sourceNames).map((s) => (");
-    expect(src).toContain("<div><dt>Sources</dt><dd>{form.prospectSources.map(sourceNames.label).join(\", \")");
+    expect(src).toContain("<div><dt>Sources</dt><dd>{sourceChoices(sourceNames).filter((s) => form.prospectSources.includes(s.id)).map((s) => s.label).join(\", \")");
   });
 
   it("no code joins source ids into words, or prints the shared list's one label for four databases", () => {
