@@ -22,7 +22,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "people-to-reach", at: "2026-12-31T13:45:00Z",
     title: "Home suggests people worth reaching out to",
-    body: "The Suggested leads card listed whoever was added last. It is now People to reach out to: your best fits with a checked address that nobody is working on yet. Anyone already in a campaign or sequence, written to, given a task, unsubscribed or set aside is left out. Press a name to open that person. Nothing is sent.",
+    body: "The Suggested leads card listed whoever was added last. It is now People to reach out to: your best fits with a checked address that nobody is working on yet, then your newest people without a score. Anyone already in a campaign or sequence, written to, given a task, unsubscribed or set aside is left out. Press a name to open that person. Nothing is sent.",
     href: "/v2/home?view=today",
   },
   {

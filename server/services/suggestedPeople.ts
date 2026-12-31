@@ -1,6 +1,6 @@
 /**
  * suggestedPeople.ts — Home's "People to reach out to": the best fits nobody
- * is working on yet.
+ * is working on yet, then the newest people without a fit score.
  *
  * The card was called "Suggested leads" and listed the five newest rows of
  * People, whoever they were: in a campaign already, without an address, or
@@ -9,10 +9,9 @@
  * Someone is suggested when they have an address marked valid and pass the
  * screen every playbook uses (stop lists, archived or set aside, "do not
  * contact now" companies), and nobody has begun: they are not saved as a lead
- * or contact, linked or under the same address,
- * have never been in a campaign or sequence (someone a campaign screened out
- * stays out), have no open task, and have had no email from Velocity or a
- * connected mailbox, nor sent one.
+ * or contact (linked or under the same address), have never been in a campaign
+ * or sequence (someone a campaign screened out stays out), have no open task,
+ * and have had no email from Velocity or a connected mailbox, nor sent one.
  */
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { contacts, emailLog, emailReplies, enrollments, leads, prospectQueue, prospects, scoreResults, tasks } from "../../drizzle/schema";
@@ -27,8 +26,8 @@ import { SENT_LOOKBACK_DAYS, sentFromMailboxes } from "./sentFromMailbox";
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 export type Fit = "excellent" | "good" | "fair";
 export type SuggestedPerson = { id: number; name: string; title: string | null; company: string | null; fit: Fit | null };
-/** "fit": best first. "newest": no fit score to go by. */
-export type Suggestions = { basis: "fit" | "newest"; people: SuggestedPerson[] };
+/** "fit": best fits, best first. "newest": nobody scored is free, so the newest people without a score. "both": fits, then those. */
+export type Suggestions = { basis: "fit" | "newest" | "both"; people: SuggestedPerson[] };
 
 const FITS: Fit[] = ["excellent", "good", "fair"];
 /** How far down the ranking is read, and how many of those left are screened at once. */
@@ -37,26 +36,28 @@ const DAY = 86_400_000;
 
 type Row = { id: number; firstName: string | null; lastName: string | null; title: string | null; company: string | null; companyDomain: string | null; email: string | null; linkedinUrl: string | null; fit?: string | null };
 
-async function ranked(db: Db, workspaceId: number): Promise<{ basis: Suggestions["basis"]; rows: Row[] }> {
-  const cols = {
-    id: prospects.id, firstName: prospects.firstName, lastName: prospects.lastName, title: prospects.title, company: prospects.company,
-    companyDomain: prospects.companyDomain, email: prospects.email, linkedinUrl: prospects.linkedinUrl,
-  };
-  const usable = [
-    eq(prospects.workspaceId, workspaceId), eq(prospects.emailStatus, "valid"), isNotNull(prospects.email),
-    isNull(prospects.linkedLeadId), isNull(prospects.linkedContactId),
-  ];
-  const model = await getPrimaryModel(workspaceId, "person");
-  if (model) {
-    const rows = await db.select({ ...cols, fit: scoreResults.rating }).from(scoreResults)
-      .innerJoin(prospects, eq(prospects.id, scoreResults.objectId))
-      .where(and(eq(scoreResults.workspaceId, workspaceId), eq(scoreResults.scoreModelId, model.id), eq(scoreResults.objectType, "person"),
-        eq(scoreResults.isDisqualified, false), inArray(scoreResults.rating, FITS), ...usable))
-      .orderBy(desc(scoreResults.normalizedScore), desc(prospects.id)).limit(READ);
-    if (rows.length) return { basis: "fit", rows };
-  }
-  return { basis: "newest", rows: await db.select(cols).from(prospects).where(and(...usable)).orderBy(desc(prospects.id)).limit(READ) };
-}
+const cols = {
+  id: prospects.id, firstName: prospects.firstName, lastName: prospects.lastName, title: prospects.title, company: prospects.company,
+  companyDomain: prospects.companyDomain, email: prospects.email, linkedinUrl: prospects.linkedinUrl,
+};
+const usable = (workspaceId: number) => [
+  eq(prospects.workspaceId, workspaceId), eq(prospects.emailStatus, "valid"), isNotNull(prospects.email),
+  isNull(prospects.linkedLeadId), isNull(prospects.linkedContactId),
+];
+const resultOf = (workspaceId: number, modelId: number) =>
+  and(eq(scoreResults.objectId, prospects.id), eq(scoreResults.workspaceId, workspaceId), eq(scoreResults.scoreModelId, modelId), eq(scoreResults.objectType, "person"));
+
+const bestFits = (db: Db, workspaceId: number, modelId: number): Promise<Row[]> =>
+  db.select({ ...cols, fit: scoreResults.rating }).from(prospects).innerJoin(scoreResults, resultOf(workspaceId, modelId))
+    .where(and(eq(scoreResults.isDisqualified, false), inArray(scoreResults.rating, FITS), ...usable(workspaceId)))
+    .orderBy(desc(scoreResults.normalizedScore), desc(prospects.id)).limit(READ);
+
+/** Nobody has scored these. Someone scored "not a fit" is not among them. */
+const newestUnscored = (db: Db, workspaceId: number, modelId: number | null): Promise<Row[]> =>
+  modelId === null
+    ? db.select(cols).from(prospects).where(and(...usable(workspaceId))).orderBy(desc(prospects.id)).limit(READ)
+    : db.select(cols).from(prospects).leftJoin(scoreResults, resultOf(workspaceId, modelId))
+      .where(and(isNull(scoreResults.id), ...usable(workspaceId))).orderBy(desc(prospects.id)).limit(READ);
 
 /** Everyone who is or was in a campaign or a sequence, as a person or by address. */
 async function everEngaged(db: Db, workspaceId: number): Promise<(r: Row) => boolean> {
@@ -93,23 +94,31 @@ function nameOf(r: Row): string {
 }
 
 export async function suggestedPeople(db: Db, workspaceId: number, limit = 5, now = Date.now()): Promise<Suggestions> {
-  const { basis, rows } = await ranked(db, workspaceId);
-  const people: SuggestedPerson[] = [];
-  if (rows.length === 0) return { basis, people };
+  const model = await getPrimaryModel(workspaceId, "person");
   const engaged = await everEngaged(db, workspaceId);
-  const fresh = rows.filter((r) => normalizeSuppressionEmail(r.email) && !engaged(r));
-  for (let at = 0; at < Math.min(fresh.length, SCREEN * MAX_SCREENS) && people.length < limit; at += SCREEN) {
-    const part = fresh.slice(at, at + SCREEN);
-    const candidates = part.map((r): SequenceCandidate => ({
-      type: "prospect", id: r.id, personId: r.id, name: nameOf(r),
-      title: r.title, company: r.company, email: r.email, linkedinUrl: r.linkedinUrl, companyDomain: r.companyDomain,
-    }));
-    const [verdicts, begun] = await Promise.all([screenForSequence(db, workspaceId, candidates), alreadyBegun(db, workspaceId, part, now)]);
-    candidates.forEach((c, i) => {
-      if (people.length < limit && verdicts.get(c) === "ready" && !begun.has(c.id)) {
+  const people: SuggestedPerson[] = [];
+  const addresses = new Set<string>();
+  const take = async (rows: Row[]) => {
+    const fresh = rows.filter((r) => normalizeSuppressionEmail(r.email) && !engaged(r));
+    for (let at = 0; at < Math.min(fresh.length, SCREEN * MAX_SCREENS) && people.length < limit; at += SCREEN) {
+      const part = fresh.slice(at, at + SCREEN);
+      const candidates = part.map((r): SequenceCandidate => ({
+        type: "prospect", id: r.id, personId: r.id, name: nameOf(r),
+        title: r.title, company: r.company, email: r.email, linkedinUrl: r.linkedinUrl, companyDomain: r.companyDomain,
+      }));
+      const [verdicts, begun] = await Promise.all([screenForSequence(db, workspaceId, candidates), alreadyBegun(db, workspaceId, part, now)]);
+      candidates.forEach((c, i) => {
+        const address = normalizeSuppressionEmail(c.email);
+        if (people.length >= limit || verdicts.get(c) !== "ready" || begun.has(c.id) || addresses.has(address)) return;
+        addresses.add(address);
         people.push({ id: c.id, name: c.name, title: c.title, company: c.company, fit: (part[i]!.fit as Fit | undefined) ?? null });
-      }
-    });
-  }
-  return { basis, people };
+      });
+    }
+  };
+  // Of LSI Media's 732 usable people, 63 had been scored (2026-12-31): the
+  // best fits alone would run out with hundreds of people waiting.
+  if (model) await take(await bestFits(db, workspaceId, model.id));
+  const fits = people.length;
+  if (fits < limit) await take(await newestUnscored(db, workspaceId, model?.id ?? null));
+  return { basis: fits === 0 ? "newest" : fits === people.length ? "fit" : "both", people };
 }

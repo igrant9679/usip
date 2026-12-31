@@ -128,6 +128,8 @@ describe("a card's name and words match what it lists", () => {
     const newest = withPeople("newest", null);
     expect(newest).toContain("Your newest people with a checked address");
     expect(newest).not.toMatch(/ fit<|best fits/);
+    expect(newest).toContain(">Not scored yet<");
+    expect(withPeople("both", null)).toContain("Your best fits, then your newest people, with a checked address that nobody is working on yet");
     h.queries["prospects.suggested"] = got({ basis: "fit", people: [] });
     expect(card(page(), "People to reach out to")).toContain("Nobody new to suggest.");
   });

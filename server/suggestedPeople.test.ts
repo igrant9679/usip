@@ -81,8 +81,8 @@ describe("who is suggested", () => {
     expect(await ids()).toEqual([fine.id]);
   });
 
-  it("not somebody the fit model rules out, scored by another model, or in another workspace", async () => {
-    person(90, {}, { isDisqualified: true }); person(90, {}, { rating: "not_a_fit" }); person(90, {}, { scoreModelId: 12 }); person(90, {}, { workspaceId: OTHER });
+  it("not somebody the fit model rules out, or in another workspace", async () => {
+    person(90, {}, { isDisqualified: true }); person(90, {}, { rating: "not_a_fit" });
     person(90, { workspaceId: OTHER });
     const fine = person(40);
     expect(await ids()).toEqual([fine.id]);
@@ -143,6 +143,30 @@ describe("who is suggested", () => {
     expect(got.basis).toBe("newest");
     expect(got.people.map((p) => [p.id, p.fit])).toEqual([[b.id, null], [a.id, null]]);
     expect(got.people.map((p) => p.id)).not.toContain(c.id);
+  });
+
+  it("too few good fits: the newest without a score follow, and never somebody scored as not a fit", async () => {
+    const a = person(null), b = person(null), best = person(50);
+    person(90, {}, { rating: "not_a_fit" }); person(90, {}, { isDisqualified: true });
+    // Scored by another model, or in another workspace, is not scored here.
+    const elsewhere = person(90, {}, { scoreModelId: 12 }), theirs = person(90, {}, { workspaceId: OTHER });
+    // Nor is a company that happens to have the same number.
+    rows("score_results").push({ id: 9001, workspaceId: WS, scoreModelId: MODEL, objectType: "company", objectId: a.id, normalizedScore: 99, rating: "excellent", isDisqualified: false });
+    const got = await suggested();
+    expect(got.basis).toBe("both");
+    expect(got.people.map((p) => [p.id, p.fit])).toEqual([[best.id, "excellent"], [theirs.id, null], [elsewhere.id, null], [b.id, null], [a.id, null]]);
+  });
+
+  it("the best fits are all taken: the newest, and it doesn't call them fits", async () => {
+    const taken = person(90), free = person(null);
+    rows("tasks").push({ id: 1, workspaceId: WS, relatedType: "prospect", relatedId: taken.id, status: "open" });
+    expect(await suggested()).toMatchObject({ basis: "newest", people: [{ id: free.id, fit: null }] });
+  });
+
+  it("the same address twice is one suggestion, the scored one", async () => {
+    const scored = person(60);
+    person(null, { email: String(scored.email).toUpperCase() });
+    expect(await ids()).toEqual([scored.id]);
   });
 
   it("a model that has scored nobody is no basis either; and nobody at all is an empty list", async () => {

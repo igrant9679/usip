@@ -52,7 +52,7 @@ const LS_HEIGHTS = "velocity_home_heights_v1";
 
 type Ctx = {
   accent: string;
-  suggested: { basis: "fit" | "newest"; people: Array<{ id: number; name: string; title: string | null; company: string | null; fit: keyof typeof FIT_WORDS | null }> } | undefined;
+  suggested: { basis: keyof typeof SUGGESTED_BECAUSE; people: Array<{ id: number; name: string; title: string | null; company: string | null; fit: keyof typeof FIT_WORDS | null }> } | undefined;
   companies: any[];
   tasks: any[];
   sequences: any[];
@@ -106,6 +106,7 @@ function statRow(items: { l: string; v: string | number }[], accent: string) {
   );
 }
 
+const SUGGESTED_BECAUSE = { fit: "Your best fits", newest: "Your newest people", both: "Your best fits, then your newest people," } as const;
 const FIT_WORDS = { excellent: "Excellent fit", good: "Good fit", fair: "Fair fit" } as const;
 
 const WIDGETS: Record<string, WidgetDef> = {
@@ -132,17 +133,17 @@ const WIDGETS: Record<string, WidgetDef> = {
     // rows of People, whoever they were (services/suggestedPeople.ts).
     title: "People to reach out to", category: "Execution", icon: Users, all: { label: "All people", href: "/v2/people" },
     render: (c) => {
-      const { basis, people } = c.suggested ?? { basis: "newest", people: [] };
+      const { basis, people } = c.suggested ?? { basis: "newest" as const, people: [] };
       return people.length === 0
         ? <EmptyHint text="Nobody new to suggest. People with a checked address show up here until somebody starts on them." />
         : (
           <div>
             <p className="pb-1 text-[11px] text-muted-foreground">
-              {basis === "fit" ? "Your best fits" : "Your newest people"} with a checked address that nobody is working on yet: no email, open task, campaign or sequence.
+              {SUGGESTED_BECAUSE[basis]} with a checked address that nobody is working on yet: no email, open task, campaign or sequence.
             </p>
             {people.map((p) => (
               <MiniRow key={p.id} href={`/prospects/${p.id}`} primary={p.name} secondary={[p.title, p.company].filter(Boolean).join(" · ") || undefined}
-                right={p.fit ? <span className="shrink-0 text-[11px] text-muted-foreground">{FIT_WORDS[p.fit]}</span> : undefined} />
+                right={<span className="shrink-0 text-[11px] text-muted-foreground">{p.fit ? FIT_WORDS[p.fit] : "Not scored yet"}</span>} />
             ))}
           </div>
         );
