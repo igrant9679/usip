@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useLocation, useParams, Link } from "wouter";
+import { clearYear } from "@shared/clearYear";
 import { deadlineDayOf } from "@/lib/localDay";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
 import { zonedDayKey } from "@shared/availability";
@@ -1761,7 +1762,7 @@ function ScoreSparkline({ proposalId }: { proposalId: number }) {
   const chartData = [...history].reverse().map((h, i) => ({
     day: i + 1,
     score: h.score,
-    date: new Date(h.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+    date: new Date(h.createdAt).toLocaleDateString(undefined, { ...clearYear(h.createdAt), month: "short", day: "numeric" }),
   }));
 
   return (

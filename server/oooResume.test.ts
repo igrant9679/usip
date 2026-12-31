@@ -17,7 +17,7 @@
  * applyReplyAction is the row read BEFORE classification, so the extracted
  * return date is only reachable if both call sites carry it forward.
  */
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { beforeAll, describe, expect, it, vi, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -42,6 +42,9 @@ vi.mock("./_core/workspaceArchive", () => ({
   invalidateArchivedWorkspaceCache: vi.fn(),
   isWorkspaceArchived: vi.fn().mockResolvedValue(false),
 }));
+
+// Loading it takes about 3 s, more on a busy machine: here, not in the first test's 5.
+beforeAll(async () => { await import("./services/replyClassifier"); }, 60_000);
 
 function selectChain(rows: any[]) {
   const chain: any = {

@@ -11,6 +11,7 @@
  * unlink). All data comes from the real sending-accounts backend.
  */
 import { useMemo, useState } from "react";
+import { clearYear } from "@shared/clearYear";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
@@ -362,7 +363,7 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
       </td>
       {/* Last synced */}
       <td className={cn(cell, "text-muted-foreground")}>
-        {a.lastTestedAt ? new Date(a.lastTestedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—"}
+        {a.lastTestedAt ? new Date(a.lastTestedAt).toLocaleString(undefined, { ...clearYear(a.lastTestedAt), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—"}
       </td>
       {/* Hourly limit */}
       <td className={cn(cell, "tabular-nums")}>{a.hourlySendLimit ?? 6}</td>

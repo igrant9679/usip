@@ -14,6 +14,7 @@
  * verified. An unsigned id is still a claim anyone with the snippet could make,
  * and shows as one.
  */
+import { clearYear } from "@shared/clearYear";
 import { accentFill } from "@/lib/accentFill";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
@@ -39,7 +40,7 @@ function fmt(d?: string | Date | null): string {
   if (!d) return "";
   const date = new Date(d);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return date.toLocaleDateString(undefined, { ...clearYear(date), month: "short", day: "numeric" }) + " " + date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
 export default function WebsiteVisitors() {

@@ -13,6 +13,7 @@
  */
 
 import { useEffect, useId, useState } from "react";
+import { clearYear } from "@shared/clearYear";
 import { confirmAction } from "@/components/usip/Common";
 import { trpc } from "@/lib/trpc";
 import { Link, useLocation } from "wouter";
@@ -878,7 +879,7 @@ function RecentRuns({ activeRunId, onOpen }: { activeRunId: number | null; onOpe
   if (isLoading || runs.length === 0) return null;
   const when = (d: unknown) => {
     const dt = new Date(d as string);
-    return Number.isNaN(dt.getTime()) ? "" : dt.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    return Number.isNaN(dt.getTime()) ? "" : dt.toLocaleString(undefined, { ...clearYear(dt), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   };
   return (
     <Card>

@@ -21,6 +21,7 @@
  * scope and "recently closed" rules are @shared/taskRules.
  */
 import { useEffect, useMemo, useState } from "react";
+import { clearYear } from "@shared/clearYear";
 import { SHOW_MORE_STEP, useShowMore } from "@/hooks/useShowMore";
 import { useRowSelection } from "@/hooks/useRowSelection";
 import { forbiddenMessage } from "@/lib/forbidden";
@@ -123,7 +124,7 @@ function fmtDue(d?: string | Date | null): string {
   if (!d) return "No due date";
   const date = new Date(d);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " +
+  return date.toLocaleDateString(undefined, { ...clearYear(date), month: "short", day: "numeric" }) + " " +
     date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 

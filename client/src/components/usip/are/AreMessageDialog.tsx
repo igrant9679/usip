@@ -8,6 +8,7 @@
  * Everything here comes from `are.execution.getMessage`, assembled server-side,
  * so the modal cannot show a different open count from the tab behind it.
  */
+import { clearYear } from "@shared/clearYear";
 import { trpc } from "@/lib/trpc";
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +29,7 @@ function fmt(d?: string | Date | null): string {
   const date = new Date(d);
   if (Number.isNaN(date.getTime())) return "—";
   return date.toLocaleString(undefined, {
-    month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    ...clearYear(date), month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
   });
 }
 

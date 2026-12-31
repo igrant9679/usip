@@ -17,6 +17,7 @@
  *   - A/B variant cards with reply-rate comparison bars
  *   - Signal feed with sentiment colour coding and action badges
  */
+import { clearYear } from "@shared/clearYear";
 import { chipStyle, chipText } from "@/lib/chipText";
 import { Shell, PageHeader, StatCard, EmptyState } from "@/components/usip/Shell";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
@@ -944,7 +945,7 @@ function ProspectNotes({ prospectId, campaignId }: { prospectId: number; campaig
                   {catLabel(note.category ?? "general")}
                 </span>
                 <span className="text-[10px] text-muted-foreground">
-                  {new Date(note.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                  {new Date(note.createdAt).toLocaleString([], { ...clearYear(note.createdAt), month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                   {note.editedAt && <span className="ml-1 opacity-60">(edited)</span>}
                 </span>
               </div>
@@ -2272,7 +2273,7 @@ function SignalRow({ s, onOpen, selected, onToggleSelect }: { s: SignalFeedRow; 
           </div>
           <div className="text-[10px] text-muted-foreground tabular-nums">
             {new Date(s.processedAt).toLocaleString(undefined, {
-              month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+              ...clearYear(s.processedAt), month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
             })}
           </div>
           {via ? <div className="mt-0.5 text-[10px] text-muted-foreground max-w-[150px]">{via}</div> : null}
@@ -3417,7 +3418,7 @@ function ARECampaignDetailPage() {
                         <div className="text-right shrink-0">
                           <div className="text-sm font-semibold tabular-nums">{job.resultCount}</div>
                           <div className="text-[11px] text-muted-foreground">
-                            {new Date(job.scrapedAt ?? job.createdAt).toLocaleDateString([], { month: "short", day: "numeric" })}
+                            {new Date(job.scrapedAt ?? job.createdAt).toLocaleDateString([], { ...clearYear(job.scrapedAt ?? job.createdAt), month: "short", day: "numeric" })}
                           </div>
                         </div>
                       </div>
@@ -3485,7 +3486,7 @@ function ARECampaignDetailPage() {
                   const filtered = isFiltered(perf);
                   const stepAgg = new Map((abVariants ?? []).map((v) => [v.stepIndex, v]));
                   const when = (d: Date | string | null | undefined) =>
-                    d ? new Date(d).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—";
+                    d ? new Date(d).toLocaleString([], { ...clearYear(d), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—";
                   const outcome = (d: (typeof list)[number]) => {
                     const o = outcomeOf(d);
                     return o === "meeting" ? <Badge className="text-[10px] px-1.5 py-0 h-4 bg-emerald-600 text-white border-0">Meeting</Badge>
@@ -4244,7 +4245,7 @@ function ARECampaignDetailPage() {
                                 </div>
                               </div>
                               <span className="text-[10px] text-muted-foreground shrink-0">
-                                {new Date(run.runAt).toLocaleDateString([], { month: "short", day: "numeric" })}
+                                {new Date(run.runAt).toLocaleDateString([], { ...clearYear(run.runAt), month: "short", day: "numeric" })}
                                 {" "}{new Date(run.runAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                               </span>
                             </div>
@@ -4356,7 +4357,7 @@ function ARECampaignDetailPage() {
                       )}
                       {item.rejectedAt && (
                         <div className="text-[10px] text-muted-foreground">
-                          {new Date(item.rejectedAt).toLocaleDateString([], { month: "short", day: "numeric" })}
+                          {new Date(item.rejectedAt).toLocaleDateString([], { ...clearYear(item.rejectedAt), month: "short", day: "numeric" })}
                         </div>
                       )}
                       {isManager && (

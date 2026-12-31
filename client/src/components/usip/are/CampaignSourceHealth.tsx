@@ -23,6 +23,7 @@
  * And "last success or error" is shown as LAST ATTEMPT, because no per-source
  * success time is stored anywhere — see the server procedure's note.
  */
+import { clearYear } from "@shared/clearYear";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
@@ -34,7 +35,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 function when(iso: string): string {
   try {
-    return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+    return new Intl.DateTimeFormat(undefined, { ...clearYear(iso), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
       .format(new Date(iso));
   } catch {
     return iso.slice(0, 16).replace("T", " ") + " UTC";

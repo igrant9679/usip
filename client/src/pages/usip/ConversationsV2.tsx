@@ -14,6 +14,7 @@
  * VoiceCallsChannel from this file. The default export stays for a one-line
  * undo of the redirect.
  */
+import { clearYear } from "@shared/clearYear";
 import { accentFill } from "@/lib/accentFill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
@@ -113,7 +114,7 @@ function fmtDate(d?: string | Date | null): string {
   if (!d) return "";
   const date = new Date(d);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return date.toLocaleDateString(undefined, { ...clearYear(date), month: "short", day: "numeric" }) + " " + date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
 function recordHref(r: Reply): string | null {

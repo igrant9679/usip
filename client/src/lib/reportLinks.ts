@@ -2,6 +2,7 @@
  * The Reports page's deep links and a scheduled report's last-send status
  * (audit 2026-10-20, F45). Pure, so the page and the tests share them.
  */
+import { clearYear } from "@shared/clearYear";
 
 /** /reports?report=<saved id> or /reports?report=preset:<key>. */
 export function reportHref(r: { id?: number | null; preset?: string | null }): string {
@@ -19,7 +20,7 @@ type Scheduled = {
   scheduleLastSentTo?: number | null;
 };
 
-const when = (v: string | Date) => new Date(v).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const when = (v: string | Date) => new Date(v).toLocaleString(undefined, { ...clearYear(v), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 /**
  * What to say about a report's emailing, or null when it has never been tried

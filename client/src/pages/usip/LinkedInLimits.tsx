@@ -10,6 +10,7 @@
  * The page leads with what each account has ALREADY done, because the limit
  * that matters is the trailing week and nobody can hold that in their head.
  */
+import { clearYear } from "@shared/clearYear";
 import { chipText } from "@/lib/chipText";
 import { useEffect, useMemo, useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
@@ -55,7 +56,7 @@ function fmt(d?: string | Date | null): string {
   if (!d) return "never";
   const date = new Date(d);
   if (Number.isNaN(date.getTime())) return "never";
-  return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return date.toLocaleString(undefined, { ...clearYear(date), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 /** A used/cap bar that turns amber then red as the budget runs out. */

@@ -7,6 +7,7 @@
  * `dataHealth.getMetrics` query (contact email/phone completeness + freshness);
  * the other tabs are connect/upsell landings (no backend yet).
  */
+import { clearYear } from "@shared/clearYear";
 import { accentFill } from "@/lib/accentFill";
 import { Suspense, useEffect, useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
@@ -211,7 +212,7 @@ export default function DataEnrichment() {
   const fmtWhen = (d: any) => {
     if (!d) return "";
     const dt = new Date(d);
-    return Number.isNaN(dt.getTime()) ? "" : dt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    return Number.isNaN(dt.getTime()) ? "" : dt.toLocaleDateString(undefined, { ...clearYear(dt), month: "short", day: "numeric" });
   };
 
   const stat = (icon: any, label: string, value: string, hint?: string) => {
