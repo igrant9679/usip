@@ -20,6 +20,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "typed-text-is-kept", at: "2026-12-31T09:21:00Z",
+    title: "A stray tap no longer loses what you typed",
+    body: "Tapping beside a pop-up box used to close it, and often what you had typed was gone. Now the box stays open and tells you the text is still there. Tap outside again, or press Esc, to close it anyway. The X, Cancel and Save work as before, and a box you typed nothing in still closes on the first tap.",
+  },
+  {
     id: "dialogs-fit-any-screen", at: "2026-12-31T09:20:00Z",
     title: "Every pop-up box fits your screen",
     body: "On a phone held sideways, a small window or a zoomed-in page, a pop-up box could run past the top and bottom with its buttons out of reach. Now every box stays on the screen and scrolls, so Save and Cancel can always be reached.",
