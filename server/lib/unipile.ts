@@ -753,6 +753,8 @@ export interface UnipileEmail {
   }>;
   /** Server-assigned thread id used by GET /emails?thread_id=… */
   thread_id?: string;
+  /** On mail sent through the API: the id its send was answered with. */
+  tracking_id?: string;
   headers?: Array<{ name: string; value: string }>;
 }
 

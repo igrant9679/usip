@@ -599,6 +599,18 @@ async function startServer() {
   setTimeout(runInviteResponses, 3 * 60 * 1000); // first run 3 minutes after boot
   setInterval(runInviteResponses, 15 * 60 * 1000); // every 15 minutes
 
+  // What each connected mailbox has sent, from Outlook or a phone too, so that
+  // "Waiting on you" and "Going quiet" know who was answered (2026-12-31).
+  const runSentMail = guardOverlap("SentMail", () =>
+    import("../services/sentFromMailbox")
+      .then((m) => m.syncSentMail())
+      .then((r) => {
+        if (r.added || r.failed) console.log(`[SentMail] mailboxes=${r.mailboxes} added=${r.added} failed=${r.failed}`);
+      }),
+  );
+  setTimeout(runSentMail, 100 * 1000);
+  setInterval(runSentMail, 10 * 60 * 1000); // every 10 minutes
+
   // Voice agent calls whose bridge was lost (a restart mid-call) keep running,
   // and billing, inside xAI until hung up. This finds them past the per-call
   // cap, hangs them up, and closes the row (security audit 2026-10-04).

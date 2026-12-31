@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "answers-from-outlook-count", at: "2026-12-31T06:00:00Z",
+    title: "Answers you send from Outlook or Gmail count",
+    body: "\"Waiting on you\" and \"Going quiet\" only knew about emails sent from Velocity, so someone you had answered from Outlook, Gmail or your phone stayed on the list. With a connected Outlook or Gmail mailbox, those answers now count within about ten minutes. The company's health score and check-in reminders use them too.",
+    href: "/v2/inbox",
+  },
+  {
     id: "invitation-answers-are-from-people", at: "2026-12-31T05:00:00Z",
     title: "An answer to your invitation counts as a person writing",
     body: "Someone who declined a calendar invitation could be mistaken for a newsletter, and so left out of your notifications and \"Waiting on you\". Now they show. An acceptance needs no answer, so it isn't listed as waiting. A newsletter from a company you work with no longer makes its deal look active.",
