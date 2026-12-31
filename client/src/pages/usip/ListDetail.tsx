@@ -329,7 +329,7 @@ export default function ListDetail() {
               options" used to sit here with no onClick and no backing state —
               four buttons that did nothing when clicked. Removed rather than
               left as decoration; the controls that remain all work. */}
-          <div className="flex items-center gap-2 px-2.5 h-7 rounded-md border bg-background text-sm min-w-0 flex-1 max-w-xs">
+          <div className="flex items-center gap-2 px-2.5 h-7 rounded-md border bg-background text-sm min-w-44 flex-1 max-w-xs">
             <Search className="size-4 text-muted-foreground shrink-0" />
             <input aria-label="Search this list" value={search} onChange={(e) => setSearch(e.target.value)} className="bg-transparent outline-none flex-1 min-w-0 text-[13px]" placeholder="Search this list" />
             {search && <button aria-label="Clear search" onClick={() => setSearch("")}><X className="size-3.5 text-muted-foreground" /></button>}

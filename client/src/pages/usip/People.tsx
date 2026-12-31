@@ -1082,7 +1082,7 @@ export default function People() {
           {/* ── centre column ── */}
           <section className="flex-1 min-w-0 flex flex-col min-h-0">
             {/* toolbar */}
-            <div className="@container/tb shrink-0 border-b border-border px-3 py-1.5 flex items-center gap-0.5 flex-nowrap min-w-0 overflow-x-auto bg-card/40 [&_button]:h-7 [&_button]:px-1.5 [&_button]:gap-1 [&_button]:text-[11px] [&_button]:shrink-0 [&_button]:whitespace-nowrap [&_button_svg]:size-3">
+            <div className="@container/tb shrink-0 border-b border-border px-3 py-1.5 flex items-center gap-x-0.5 gap-y-1 flex-wrap sm:flex-nowrap min-w-0 overflow-x-auto bg-card/40 [&_button]:h-7 [&_button]:px-1.5 [&_button]:gap-1 [&_button]:text-[11px] [&_button]:shrink-0 [&_button]:whitespace-nowrap [&_button_svg]:size-3">
               <DefaultViewMenu
                 views={views}
                 activeViewId={activeViewId}
@@ -1096,7 +1096,7 @@ export default function People() {
                 <Filter className="size-4" /> {phone ? "Filters" : `${hideFilters ? "Show" : "Hide"} filters`}{activeCount ? ` (${activeCount})` : ""}
               </Button>
 
-              <div className="flex items-center gap-1.5 px-2 h-7 rounded-md border bg-background text-[11px] min-w-[104px] flex-1 max-w-[160px]">
+              <div className="flex items-center gap-1.5 px-2 h-7 rounded-md border bg-background text-[11px] min-w-36 sm:min-w-[104px] flex-1 max-w-none sm:max-w-[160px]">
                 <Search className="size-4 text-muted-foreground shrink-0" />
                 <input aria-label="Search people"
                   value={search}

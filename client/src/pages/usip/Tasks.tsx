@@ -81,13 +81,13 @@ function TaskItem({ t, onToggle, onCancel, members }: { t: TaskRow; onToggle: ()
   const owner = members.find((m) => m.userId === t.ownerUserId);
   const href = entityHref(t);
   return (
-    <li className="p-3 flex items-center gap-3">
+    <li className="p-3 flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1.5">
       <button aria-label={t.status === "done" ? "Mark not done" : "Mark done"} onClick={onToggle} className="tap size-5 rounded-md border flex items-center justify-center shrink-0">
         {t.status === "done" && <Check className="size-3" />}
       </button>
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-44">
         <div className={`text-sm ${t.status === "done" ? "line-through text-muted-foreground" : "font-medium"}`}>{t.title}</div>
-        <div className="flex items-center gap-2 mt-0.5 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-2 mt-0.5 text-[11px] text-muted-foreground">
           {owner && <span className="flex items-center gap-1"><User className="size-3" />{owner.name ?? "—"}</span>}
           {href && <Link href={href} className="flex items-center gap-1 hover:underline"><LinkIcon className="size-3" />{t.relatedType}</Link>}
           {t.type && t.type !== "todo" && <span>{t.type}</span>}
@@ -95,7 +95,7 @@ function TaskItem({ t, onToggle, onCancel, members }: { t: TaskRow; onToggle: ()
         {t.description && <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{t.description}</div>}
       </div>
       <StatusPill tone={PRIORITY_TONE[t.priority] ?? "muted"}>{t.priority}</StatusPill>
-      <div className="text-xs text-muted-foreground w-24 text-right">{fmtDate(t.dueAt as any)}</div>
+      <div className="text-xs text-muted-foreground sm:w-24 sm:text-right">{fmtDate(t.dueAt as any)}</div>
       <button onClick={onCancel} className="tap text-muted-foreground hover:text-foreground" title="Cancel">
         <X className="size-4" />
       </button>

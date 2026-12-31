@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "phone-names", at: "2026-12-31T13:15:00Z",
+    title: "Names have room on a phone",
+    body: "On a phone, the people in a campaign showed as a score and a row of buttons, with no name. Their name, title and address show now, with the buttons underneath. The same goes for rejected people, lists, mind maps, imported files and a record's tasks. Search boxes are wide enough to read what you type, and no button runs off the edge.",
+    href: "/are/campaigns",
+  },
+  {
     id: "past-meetings", at: "2026-12-31T13:00:00Z",
     title: "Past meetings ask how it went",
     body: "Once a booked meeting's time has gone by, Meetings, Past asks whether it took place. Say they didn't come and a task to book them again is made for you. Invites nobody answered in time used to vanish from the page: they are listed there now, and Offer new times writes a fresh proposal for you to review.",
