@@ -149,7 +149,7 @@ describe("R72: one scope rule", () => {
     const v2 = read("client/src/pages/usip/TasksV2.tsx");
     expect(v2).toContain("const active = trpc.tasks.list.useQuery({ mine: true });");
     expect(v2).toContain("const stats = trpc.tasks.stats.useQuery({ mine: true });");
-    expect(block(v2, "{seesAll && <>", "</>}")).toContain(`id="queue-assignee"`);
+    expect(block(v2, "{seesAll && <span className=\"flex items-center gap-2\">", "</span>}")).toContain(`id="queue-assignee"`);
   });
 });
 
