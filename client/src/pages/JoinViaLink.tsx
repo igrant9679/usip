@@ -31,7 +31,6 @@ const INVALID_REASON: Record<string, string> = {
   not_found: "This activation link is not valid.",
   used: "This activation link has already been used.",
   expired: "This activation link has expired.",
-  unavailable: "Something went wrong. Please try again shortly.",
 };
 
 export default function JoinViaLink() {
@@ -100,8 +99,9 @@ export default function JoinViaLink() {
           <CardHeader className="text-center">
             <XCircle className="size-10 text-rose-500 mx-auto mb-2" />
             <CardTitle role="heading" aria-level={1}>Invalid link</CardTitle>
-            <CardDescription>This activation link is missing a token.</CardDescription>
+            <CardDescription>Part of this link is missing. Open the whole link again, or ask whoever shared it to send you a fresh one.</CardDescription>
           </CardHeader>
+          <CardContent className="text-center"><GoToSignIn /></CardContent>
         </Card>
       </Shell>
     );
@@ -121,6 +121,25 @@ export default function JoinViaLink() {
     );
   }
 
+  // ── No answer: a hiccup, not a bad link ────────────────────────────
+  if ((preview.error && preview.error.data?.code !== "BAD_REQUEST") || (preview.data && !preview.data.valid && preview.data.reason === "unavailable")) {
+    return (
+      <Shell>
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <CardTitle role="heading" aria-level={1}>We couldn't check this link</CardTitle>
+            <CardDescription>Velocity isn't answering right now. Try again in a moment.</CardDescription>
+          </CardHeader>
+          <CardContent className="text-center">
+            <Button onClick={() => void preview.refetch()} disabled={preview.isFetching}>
+              {preview.isFetching ? <><Loader2 className="mr-2 size-4 animate-spin" /> Checking…</> : "Try again"}
+            </Button>
+          </CardContent>
+        </Card>
+      </Shell>
+    );
+  }
+
   // ── Invalid / used / expired ───────────────────────────────────────
   if (!preview.data || !preview.data.valid) {
     const reason = (preview.data && "reason" in preview.data ? preview.data.reason : undefined) ?? "not_found";
@@ -132,8 +151,11 @@ export default function JoinViaLink() {
             <CardTitle role="heading" aria-level={1}>Link unavailable</CardTitle>
             <CardDescription>{INVALID_REASON[reason] ?? INVALID_REASON.not_found}</CardDescription>
           </CardHeader>
-          <CardContent className="text-center">
-            <p className="text-xs text-muted-foreground">Ask whoever shared the link to send you a fresh one.</p>
+          <CardContent className="space-y-4 text-center">
+            <p className="text-xs text-muted-foreground">
+              {reason === "used" ? "If it was you, sign in as usual. If not, ask" : "Ask"} whoever shared the link to send you a fresh one.
+            </p>
+            <GoToSignIn />
           </CardContent>
         </Card>
       </Shell>
@@ -207,6 +229,8 @@ export default function JoinViaLink() {
     </Shell>
   );
 }
+
+const GoToSignIn = () => <Button variant="outline" onClick={() => { window.location.href = "/"; }}>Go to sign in</Button>;
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
