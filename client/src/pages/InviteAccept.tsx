@@ -33,6 +33,9 @@ const ROLE_LABELS: Record<string, string> = {
   rep: "Sales Rep",
 };
 
+/** The server's own answer about this invitation. Anything else is a hiccup, and trying again may work. */
+const isAnswer = (code?: string) => !!code && ["BAD_REQUEST", "NOT_FOUND", "FORBIDDEN", "CONFLICT"].includes(code);
+
 export default function InviteAccept() {
   usePageTitle("Accept invitation");
   const [, navigate] = useLocation();
@@ -124,6 +127,12 @@ export default function InviteAccept() {
     },
   });
 
+  const [finalised, setFinalised] = useState(false);
+  const [finalResult, setFinalResult] = useState<{ workspaceName: string; role: string } | null>(null);
+  const [finaliseError, setFinaliseError] = useState<string | null>(null);
+  const [mayRetry, setMayRetry] = useState(false);
+  const [autoFinaliseAttempted, setAutoFinaliseAttempted] = useState(false);
+
   // Step 3: finalise mutation (protected — only called after password step for new invites)
   const finaliseMutation = trpc.team.finaliseAcceptance.useMutation({
     onSuccess: (data) => {
@@ -134,13 +143,9 @@ export default function InviteAccept() {
     },
     onError: (err) => {
       setFinaliseError(err.message);
+      setMayRetry(!isAnswer(err.data?.code));
     },
   });
-
-  const [finalised, setFinalised] = useState(false);
-  const [finalResult, setFinalResult] = useState<{ workspaceName: string; role: string } | null>(null);
-  const [finaliseError, setFinaliseError] = useState<string | null>(null);
-  const [autoFinaliseAttempted, setAutoFinaliseAttempted] = useState(false);
 
   // Somebody who signs in to Velocity already: no password step, they accept.
   const hasAccount = previewQuery.data?.hasAccount === true;
@@ -180,8 +185,11 @@ export default function InviteAccept() {
           <CardHeader className="text-center">
             <XCircle className="mx-auto h-12 w-12 text-destructive mb-2" />
             <CardTitle role="heading" aria-level={1}>Invalid Invite Link</CardTitle>
-            <CardDescription>This invite link is missing a token. Please use the link from your invitation email.</CardDescription>
+            <CardDescription>Part of this link is missing. Open it from your invitation email again.</CardDescription>
           </CardHeader>
+          <CardContent className="text-center">
+            <Button variant="outline" onClick={() => navigate("/")}>Go to sign in</Button>
+          </CardContent>
         </Card>
       </div>
     );
@@ -200,6 +208,24 @@ export default function InviteAccept() {
 
   if (previewQuery.error) {
     const msg = previewQuery.error.message;
+    // A hiccup used to be told as a bad invitation, with "ask for a new one".
+    if (!isAnswer(previewQuery.error.data?.code)) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-background p-4">
+          <Card className="w-full max-w-md">
+            <CardHeader className="text-center">
+              <CardTitle role="heading" aria-level={1}>We couldn't check your invitation</CardTitle>
+              <CardDescription>Velocity isn't answering right now, so we can't tell yet. Try again in a moment.</CardDescription>
+            </CardHeader>
+            <CardContent className="text-center">
+              <Button onClick={() => void previewQuery.refetch()} disabled={previewQuery.isFetching}>
+                {previewQuery.isFetching ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Checking…</> : "Try again"}
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-4">
         <Card className="w-full max-w-md">
@@ -208,8 +234,9 @@ export default function InviteAccept() {
             <CardTitle role="heading" aria-level={1}>Invite Link Problem</CardTitle>
             <CardDescription>{msg}</CardDescription>
           </CardHeader>
-          <CardContent className="text-center text-sm text-muted-foreground">
-            Please contact your workspace administrator for a new invitation.
+          <CardContent className="space-y-4 text-center text-sm text-muted-foreground">
+            <p>If you've already joined, sign in as usual. If not, ask your workspace administrator for a new invitation.</p>
+            <Button variant="outline" onClick={() => navigate("/")}>Go to sign in</Button>
           </CardContent>
         </Card>
       </div>
@@ -250,7 +277,8 @@ export default function InviteAccept() {
             <CardTitle role="heading" aria-level={1}>Could Not Accept Invitation</CardTitle>
             <CardDescription>{finaliseError}</CardDescription>
           </CardHeader>
-          <CardContent className="text-center">
+          <CardContent className="flex flex-wrap justify-center gap-2">
+            {mayRetry && <Button onClick={() => { setFinaliseError(null); finaliseMutation.mutate({ token }); }}>Try again</Button>}
             <Button variant="outline" onClick={() => navigate("/")}>
               Go to Dashboard
             </Button>

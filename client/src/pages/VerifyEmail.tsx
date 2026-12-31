@@ -10,8 +10,9 @@
  * confirmed, run out (with a button for a new link) or a link that doesn't
  * work. They all used to be one error above a button that would fail again.
  */
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Bad, GoTo, Good, linkPagePrimary as primary } from "@/components/usip/LinkPage";
 import { Loader2, Mail, MailCheck } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { usePageTitle } from "@/lib/usePageTitle";
@@ -24,19 +25,6 @@ type Outcome =
   | { kind: "dead"; message: string }
   /** A new link was asked for. */
   | { kind: "resent"; message: string };
-
-const primary = "w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold";
-
-function Good({ children }: { children: ReactNode }) {
-  return <p role="status" className="text-sm text-white/80 bg-primary/10 border border-primary/30 rounded-md px-3 py-2 break-words">{children}</p>;
-}
-function Bad({ children }: { children: ReactNode }) {
-  return <p role="alert" className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-md px-3 py-2">{children}</p>;
-}
-/** The home page: the app for someone signed in, the sign-in form for everyone else. */
-function GoTo({ label }: { label: string }) {
-  return <Button className={primary} onClick={() => { window.location.href = "/"; }}>{label}</Button>;
-}
 
 export default function VerifyEmail() {
   usePageTitle("Confirm your email");

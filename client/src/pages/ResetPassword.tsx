@@ -8,13 +8,19 @@
  * It deliberately does NOT log the user in. The server issues no session here:
  * an account with an authenticator app must still pass it, and a reset that
  * signed you straight in would be a way around MFA.
+ *
+ * A link that has run out takes the form away and says where to get another:
+ * typing the password again can't help (2026-12-31).
  */
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Bad, GoTo, Good, linkPagePrimary } from "@/components/usip/LinkPage";
 import { Eye, EyeOff, Loader2, KeyRound } from "lucide-react";
 import { usePageTitle } from "@/lib/usePageTitle";
+
+const NEW_LINK = "Press Forgot password? on the sign-in page to get a new one.";
 
 export default function ResetPassword() {
   usePageTitle("Choose a new password");
@@ -24,6 +30,8 @@ export default function ResetPassword() {
   const [confirm, setConfirm] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Used, run out or not ours. */
+  const [dead, setDead] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -47,6 +55,11 @@ export default function ResetPassword() {
         credentials: "include",
       });
       const data = await res.json().catch(() => ({}));
+      // The password's own rule was checked above, so a 400 is about the link.
+      if (res.status === 400) {
+        setDead(data.error ?? "That reset link is invalid or has expired.");
+        return;
+      }
       if (!res.ok) {
         setError(data.error ?? "Could not reset your password. Request a new link and try again.");
         return;
@@ -71,20 +84,19 @@ export default function ResetPassword() {
         </div>
 
         {!token ? (
-          <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-md px-3 py-2">
-            This link is missing its token. Request a new reset link from the sign-in page.
-          </p>
+          <div className="space-y-4">
+            <Bad>Part of this link is missing. Open it from the email again. {NEW_LINK}</Bad>
+            <GoTo label="Go to sign in" />
+          </div>
+        ) : dead ? (
+          <div className="space-y-4">
+            <Bad>{dead} {NEW_LINK}</Bad>
+            <GoTo label="Go to sign in" />
+          </div>
         ) : done ? (
           <div className="space-y-4">
-            <p className="text-sm text-white/80 bg-primary/10 border border-primary/30 rounded-md px-3 py-2">
-              Your password has been changed. Sign in with it now.
-            </p>
-            <Button
-              className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
-              onClick={() => { window.location.href = "/"; }}
-            >
-              Go to sign in
-            </Button>
+            <Good>Your password has been changed. Sign in with it now.</Good>
+            <GoTo label="Go to sign in" />
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-4">
@@ -124,14 +136,10 @@ export default function ResetPassword() {
                 disabled={loading}
               />
             </div>
-            {error && (
-              <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-md px-3 py-2">
-                {error}
-              </p>
-            )}
+            {error && <Bad>{error}</Bad>}
             <Button
               type="submit"
-              className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
+              className={linkPagePrimary}
               disabled={loading}
             >
               {loading

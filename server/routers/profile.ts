@@ -215,7 +215,8 @@ export const profileRouter = router({
    * while the account still has the old one, so it works once.
    */
   confirmEmailChange: publicProcedure
-    .input(z.object({ token: z.string().min(10).max(2000) }))
+    // No shortest length: half a link is "invalid or has expired" like any other.
+    .input(z.object({ token: z.string().max(2000) }))
     .mutation(async ({ input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });

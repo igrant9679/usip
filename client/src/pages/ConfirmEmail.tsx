@@ -6,21 +6,30 @@
  * PUBLIC, like /reset-password: the link may be opened in a browser that is
  * not signed in. It acts on a button press, not on load, so a mail scanner
  * that fetches the link changes nothing.
+ *
+ * A link that can't work any more leads to the place to ask again, where the
+ * same button used to be offered for another failure (2026-12-31).
  */
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Bad, GoTo, Good, linkPagePrimary } from "@/components/usip/LinkPage";
 import { Loader2, MailCheck } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { usePageTitle } from "@/lib/usePageTitle";
+
+/** Where the change is asked for. Somebody who isn't signed in signs in on the way. */
+const AskAgain = () => <GoTo label="Open my profile settings" to="/v2/settings/profile" />;
 
 export default function ConfirmEmail() {
   usePageTitle("Confirm your new email");
   const token = new URLSearchParams(window.location.search).get("token") ?? "";
   const [done, setDone] = useState<string | null>(null);
+  /** Used, run out or not ours: pressing again won't help. */
+  const [dead, setDead] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const confirm = trpc.profile.confirmEmailChange.useMutation({
     onSuccess: (r) => setDone(r.email),
-    onError: (e) => setError(e.message),
+    onError: (e) => (e.data?.code === "BAD_REQUEST" ? setDead(e.message) : setError(e.message)),
   });
 
   return (
@@ -31,25 +40,25 @@ export default function ConfirmEmail() {
           <p className="text-[#A5B4FC] text-sm tracking-wide">Confirm your new sign-in email</p>
         </div>
         {!token ? (
-          <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-md px-3 py-2">
-            This link is missing its token. Ask for the change again from Settings → Profile.
-          </p>
+          <div className="space-y-4">
+            <Bad>Part of this link is missing. Open it from the email again, or ask for the change again in Settings → Profile.</Bad>
+            <AskAgain />
+          </div>
         ) : done ? (
           <div className="space-y-4">
-            <p className="text-sm text-white/80 bg-primary/10 border border-primary/30 rounded-md px-3 py-2">
-              Done. Sign in with {done} from now on.
-            </p>
-            <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold" onClick={() => { window.location.href = "/"; }}>
-              Go to Velocity
-            </Button>
+            <Good>Done. Sign in with {done} from now on.</Good>
+            <GoTo label="Go to Velocity" />
+          </div>
+        ) : dead ? (
+          <div className="space-y-4">
+            <Bad>{dead}</Bad>
+            <AskAgain />
           </div>
         ) : (
           <div className="space-y-4">
-            {error && (
-              <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-md px-3 py-2">{error}</p>
-            )}
+            {error && <Bad>{error}</Bad>}
             <Button
-              className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
+              className={linkPagePrimary}
               disabled={confirm.isPending}
               onClick={() => { setError(null); confirm.mutate({ token }); }}
             >
