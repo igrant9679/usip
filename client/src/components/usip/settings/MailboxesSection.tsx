@@ -6,9 +6,8 @@
  * progress, warmup toggle, live daily-limit usage (sentToday from the shared
  * per-mailbox send budget), deliverability (connection from
  * sendingAccounts.testConnection, reputation DERIVED by
- * sendingAccounts.deliverability), aliases popover, header tooltips, and a
- * row action menu (refresh aliases / configure / check deliverability /
- * unlink). All data comes from the real sending-accounts backend.
+ * sendingAccounts.deliverability), header tooltips, and a row action menu
+ * (configure / check deliverability / unlink). All data comes from the real sending-accounts backend.
  */
 import { useMemo, useState } from "react";
 import { clearYear } from "@shared/clearYear";
@@ -18,7 +17,6 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { confirmAction } from "@/components/usip/Common";
 import { hourlyLimitText } from "@shared/mailboxLimits";
@@ -34,15 +32,12 @@ import {
   Search,
   Info,
   Link2,
-  ChevronDown,
   MoreHorizontal,
-  RefreshCw,
   Settings2,
   Activity,
   Star,
   Trash2,
   Loader2,
-  SearchX,
 } from "lucide-react";
 import {
   GuidedMailboxSetup,
@@ -65,9 +60,6 @@ const HEADER_TIPS: Record<string, string> = {
   "Hourly Limit": "The most this mailbox sends in any 60 minutes. \"Not set\" means only its daily limit holds it back.",
 };
 
-const ALIAS_HELP =
-  "Add alternate email addresses (email aliases) in Gmail under Account > Settings > Send mail as. After adding, you'll need to refresh the aliases here.";
-
 export function MailboxesSection() {
   const utils = trpc.useUtils();
   const accountsQ = trpc.sendingAccounts.list.useQuery();
@@ -85,15 +77,7 @@ export function MailboxesSection() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return accounts;
-    return accounts.filter((a) => {
-      const aliases = Array.isArray(a.aliases) ? (a.aliases as string[]) : [];
-      return (
-        String(a.fromEmail).toLowerCase().includes(q) ||
-        String(a.provider).toLowerCase().includes(q) ||
-        String(a.fromName ?? "").toLowerCase().includes(q) ||
-        aliases.some((al) => al.toLowerCase().includes(q))
-      );
-    });
+    return accounts.filter((a) => [a.fromEmail, a.provider, a.fromName ?? ""].some((x) => String(x).toLowerCase().includes(q)));
   }, [accounts, query]);
 
   const openSetup = () => setWizard({ open: true, account: null, step: "provider" });
@@ -224,24 +208,12 @@ export function MailboxesSection() {
 
 function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excellent" | "good" | "fair" | "poor" | null; onConfigure: () => void }) {
   const utils = trpc.useUtils();
-  const aliases = Array.isArray(a.aliases) ? (a.aliases as string[]) : [];
   const progress = setupProgress(a);
   const warmupOn = a.warmupStatus === "in_progress" || a.warmupStatus === "complete";
 
   const update = trpc.sendingAccounts.update.useMutation({
     onSuccess: () => utils.sendingAccounts.list.invalidate(),
     onError: (e: any) => toast.error(e?.message ?? "Could not save"),
-  });
-  const refreshAliases = trpc.sendingAccounts.refreshAliases.useMutation({
-    onSuccess: (r: any) => {
-      utils.sendingAccounts.list.invalidate();
-      toast.info(
-        r.providerSynced
-          ? `Aliases refreshed — ${r.aliases.length} found`
-          : "Aliases re-read — provider alias sync needs an OAuth connection (not set up yet)",
-      );
-    },
-    onError: (e: any) => toast.error(e?.message ?? "Could not refresh aliases"),
   });
   const checkDeliv = trpc.sendingAccounts.testConnection.useMutation({
     onSuccess: (r: any) => {
@@ -298,7 +270,8 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
               )}
               <SharedMark by={a.sharedBy} with={a.sharedWith} />
             </div>
-            <AliasesPopover a={a} aliases={aliases} refreshing={refreshAliases.isPending} onRefresh={() => refreshAliases.mutate({ id: a.id })} />
+            {/* The name people see. "0 email aliases" stood here, with a refresh that could never find one. */}
+            {a.fromName && <div className="truncate text-xs text-muted-foreground">{a.fromName}</div>}
           </div>
         </div>
       </td>
@@ -387,9 +360,6 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuItem disabled={refreshAliases.isPending} onClick={() => refreshAliases.mutate({ id: a.id })}>
-              {refreshAliases.isPending ? <Loader2 className="size-4 mr-2 animate-spin" /> : <RefreshCw className="size-4 mr-2" />} Refresh aliases
-            </DropdownMenuItem>
             <DropdownMenuItem onClick={onConfigure}>
               <Settings2 className="size-4 mr-2" /> Configure mailbox
             </DropdownMenuItem>
@@ -417,65 +387,5 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
         </DropdownMenu>
       </td>
     </tr>
-  );
-}
-
-/* ───────────────────────── aliases popover ────────────────────────────── */
-
-function AliasesPopover({
-  a, aliases, refreshing, onRefresh,
-}: {
-  a: MailboxAccount;
-  aliases: string[];
-  refreshing: boolean;
-  onRefresh: () => void;
-}) {
-  return (
-    <Popover>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <button type="button" className="inline-flex items-center gap-0.5 text-xs font-medium text-sky-700 hover:underline dark:text-sky-400">
-              {aliases.length} email alias{aliases.length === 1 ? "" : "es"}
-              <ChevronDown className="size-3.5" />
-            </button>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="max-w-xs text-center leading-relaxed">{ALIAS_HELP}</TooltipContent>
-      </Tooltip>
-      <PopoverContent align="start" className="w-80 p-0">
-        {aliases.length === 0 ? (
-          <div className="flex flex-col items-center px-5 py-7 text-center">
-            <SearchX className="size-9 text-orange-500" strokeWidth={1.75} />
-            <div className="mt-3 text-[13px] font-semibold">No email aliases found.</div>
-            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{ALIAS_HELP}</p>
-            <button
-              type="button"
-              disabled={refreshing}
-              onClick={onRefresh}
-              className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-sky-700 hover:underline disabled:opacity-60 dark:text-sky-400"
-            >
-              {refreshing ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} Refresh aliases
-            </button>
-          </div>
-        ) : (
-          <div className="p-2">
-            <div className="px-2 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-              Aliases for {a.fromEmail}
-            </div>
-            {aliases.map((al) => (
-              <div key={al} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px]">
-                <Mail className="size-3.5 text-muted-foreground" /> {al}
-              </div>
-            ))}
-            <div className="border-t border-border/70 p-1.5">
-              <Button variant="outline" size="sm" className="w-full gap-1.5" disabled={refreshing} onClick={onRefresh}>
-                {refreshing ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} Refresh aliases
-              </Button>
-            </div>
-          </div>
-        )}
-      </PopoverContent>
-    </Popover>
   );
 }

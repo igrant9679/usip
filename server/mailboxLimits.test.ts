@@ -75,6 +75,9 @@ describe("the hourly limit", () => {
     expect(between(read("server/sendLimits.ts"), "export async function assertSendAllowed", "hit its hourly limit")).toContain("const hourly = hourlyLimitOf(acct);");
     expect(between(read("server/emailDelivery.ts"), "3b. ", "hourlyBlocked++")).toContain("const limit = hourlyLimitOf(cand.a);");
     const table = read("client/src/components/usip/settings/MailboxesSection.tsx");
+    // Nothing ever found an alias, so nothing counts or refreshes them.
+    for (const f of ["client/src/components/usip/settings/MailboxesSection.tsx", "client/src/components/usip/settings/GuidedMailboxSetup.tsx", "server/routers/sendingAccounts.ts", "server/seedHelpContent.ts"]) expect(read(f), f).not.toMatch(/refresh ?aliases|email alias\{/i);
+    expect(table).toContain('{a.fromName && <div className="truncate text-xs text-muted-foreground">{a.fromName}</div>}');
     expect(table).toContain("hourlyLimitText(a)");
     expect(table).not.toMatch(/a\.hourlySendLimit|orwarding/);
     expect(table).toContain('colSpan={9}');

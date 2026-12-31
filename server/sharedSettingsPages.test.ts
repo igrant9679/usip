@@ -162,6 +162,10 @@ describe("where a SendGrid mailbox's answers go, on its form", () => {
     expect(sendgridAnswers("pat@lender.example", off)!.text).toMatch(/leave Reply-to blank and set a reply domain/);
     expect(sendgridAnswers("", off)!.text).toMatch(/go to the From address/);
     expect(sendgridAnswers("", undefined)).toBeNull();
+    // With an inbox entered on the form, Velocity reads it; an address or the reply domain still comes first.
+    expect(sendgridAnswers("", off, true)).toMatchObject({ here: true, text: expect.stringMatching(/Velocity reads the inbox entered below/) });
+    expect(sendgridAnswers("pat@lender.example", off, true)!.here).toBe(false);
+    expect(sendgridAnswers("", on, true)!.text).toBe("Answers come to your Inbox in Velocity.");
   });
 
   it("and the page no longer says the opposite", () => {

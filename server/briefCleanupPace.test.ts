@@ -18,6 +18,7 @@ vi.mock("./audit", () => ({ recordAudit: async () => undefined }));
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { elapsedPctOf, paceStatus } from "@shared/quotaPace";
+import { targetName } from "../client/src/lib/targetName";
 import { briefText, buildMondayBrief, isMondayMorning, runMondayBriefsAllWorkspaces } from "./services/mondayBrief";
 
 const read = (rel: string) => readFileSync(join(__dirname, "..", rel), "utf8").replace(/\r\n/g, "\n");
@@ -70,6 +71,22 @@ describe("pace marker", () => {
     const q = read("client/src/pages/usip/Quota.tsx");
     expect(q.match(/elapsedPct=\{progress\.elapsedPct\}/g)).toHaveLength(3);
     expect(q).toContain("style={{ left: `${elapsedPct}%` }}");
+  });
+});
+
+describe("whose target it is", () => {
+  const team = [{ userId: 1, name: "Ann Rowe", deactivatedAt: null }, { userId: 2, name: "Ben Hale", deactivatedAt: new Date() }, { userId: 3, name: null, email: "cy@example.com" }];
+  it("names somebody deactivated, and never shows a number", () => {
+    expect(targetName(team, 1)).toBe("Ann Rowe");
+    expect(targetName(team, 2)).toBe("Ben Hale (deactivated)");
+    expect(targetName(team, 3)).toBe("cy@example.com");
+    expect(targetName(team, 9)).toBe("Somebody no longer in this workspace");
+    expect(targetName([], 1, true)).toBe("…");
+    const q = read("client/src/pages/usip/Quota.tsx");
+    expect(q).not.toContain("User #${");
+    // Editing it: the box names the person, though only active people can be given a new target.
+    expect(q).toContain("const choices = editTarget ? members.filter((m: any) => m.userId === editTarget.userId) : activeMembers;");
+    expect(q).toContain("{choices.map((m: any) => (");
   });
 });
 

@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "mailbox-list-sender-names", at: "2026-12-31T22:58:00Z",
+    title: "Your mailbox list shows the name people see",
+    body: "Under each address in Settings, Mailboxes you now see the sender name on its emails. It replaces an email alias count that always said 0. Also, a sales target keeps the name of somebody who was deactivated, and Save on the Email signature page wakes up only when there is something to save.",
+    href: "/v2/settings/mailboxes",
+  },
+  {
     id: "mailboxes-with-any-workspace", at: "2026-12-31T22:35:00Z",
     title: "Share any mailbox with any of your workspaces",
     body: "Settings, Sharing now shows every mailbox with a tick for each workspace you run, laid out like shared keys, and one tick for all of them. Mailboxes whose inbox Velocity reads can be shared too: each answer goes to the Inbox of the workspace that sent the email it answers, also after you stop sharing.",

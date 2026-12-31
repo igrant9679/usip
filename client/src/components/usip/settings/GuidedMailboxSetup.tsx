@@ -1318,7 +1318,6 @@ function CsvImportDialog({
 
 function LinkedStep({ acct, onCloseWizard }: { acct: MailboxAccount; onCloseWizard: () => void }) {
   const [, navigate] = useLocation();
-  const aliases = Array.isArray(acct.aliases) ? acct.aliases : [];
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
       <h1 className="text-2xl font-bold tracking-tight">Great job! Your mailbox has been linked</h1>
@@ -1344,9 +1343,7 @@ function LinkedStep({ acct, onCloseWizard }: { acct: MailboxAccount; onCloseWiza
         <ProviderTile provider={acct.provider} email={acct.fromEmail} className="size-8 text-[13px]" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-semibold">{acct.fromEmail}</div>
-          <span className="inline-flex items-center gap-0.5 text-xs font-medium text-sky-700 dark:text-sky-400">
-            {aliases.length} email alias{aliases.length === 1 ? "" : "es"} <ChevronDown className="size-3.5" />
-          </span>
+          {acct.fromName && <div className="truncate text-xs text-muted-foreground">{acct.fromName}</div>}
         </div>
         {acct.isDefault && (
           <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-medium text-indigo-900 dark:bg-indigo-900/40 dark:text-indigo-200">Default</span>

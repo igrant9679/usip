@@ -225,6 +225,16 @@ describe("G51: the signature lives in one place", () => {
     expect(html).toContain("No signature of its own");
     expect(html).toContain("Thanks,\nLSI");
   });
+  it("Save has nothing to do until something is typed", () => {
+    const html = renderToStaticMarkup(createElement(SignatureSection, { isAdmin: true }));
+    const saves = [...html.matchAll(/<button[^>]*>(?:(?!<\/button>).)* ?Save<\/button>/g)].map((m) => m[0]);
+    expect(saves).toHaveLength(2);
+    for (const b of saves) expect(b).toMatch(/ disabled=""/);
+    const src = read("client/src/components/usip/settings/SignatureSection.tsx");
+    expect(src).toContain("const mineChanged = own.dirty;");
+    expect(src).toContain("disabled={saveMine.isPending || !mineChanged}");
+    expect(src).toContain("disabled={saveWs.isPending || !wsChanged}");
+  });
   it("only an admin can change the workspace default", () => {
     const html = renderToStaticMarkup(createElement(SignatureSection, { isAdmin: false }));
     expect(html).toMatch(/<textarea id="sig-workspace"[^>]*disabled=""/);
