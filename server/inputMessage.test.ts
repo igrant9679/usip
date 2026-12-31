@@ -79,6 +79,7 @@ describe("the sentences", () => {
   it("nothing a person typed: reload the page", () => {
     expect(say(z.object({ a: z.string() }), undefined)).toBe("This page may be out of date. Reload it and try again.");
     expect(say(z.object({}).strict(), { extra: 1 })).toBe("This page may be out of date. Reload it and try again.");
+    expect(field("item", z.object({}).strict(), { extra: 1 })).toBe("This page may be out of date. Reload it and try again.");
     expect(inputMessage([])).toBe("This page may be out of date. Reload it and try again.");
   });
 
