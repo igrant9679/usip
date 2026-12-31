@@ -175,7 +175,7 @@ function IndustryPicks({ value, onPick }: { value: string; onPick: (v: string) =
             type="button"
             aria-pressed={on}
             onClick={() => onPick(on ? "" : name)}
-            className={cn("min-h-6 max-w-full rounded-full border px-2 py-0.5 text-left text-[12px] leading-snug", on ? "border-primary bg-primary/10 font-medium text-foreground" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground")}
+            className={cn("min-h-6 max-w-full rounded-full border px-2 py-0.5 text-left text-xs leading-snug", on ? "border-primary bg-primary/10 font-medium text-foreground" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground")}
           >
             {name}
           </button>
