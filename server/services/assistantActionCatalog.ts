@@ -102,7 +102,7 @@ export const ALLOWED_GROUPS: Record<string, { group: string; description: string
   notifications: { group: "Daily", description: "Inbox notifications" },
   attention: { group: "Daily", description: "What needs a human" },
   mindmaps: { group: "Analytics", description: "Planning canvases" },
-  discovery: { group: "Prospecting", description: "Find Prospects searches" },
+  discovery: { group: "Prospecting", description: "Searches for new people (People → Net new)" },
   dataHealth: { group: "Prospecting", description: "Duplicates, gaps and import audits" },
   emailVerification: { group: "Prospecting", description: "Email verification jobs" },
   helpCenter: { group: "Help", description: "Help articles (read)" },

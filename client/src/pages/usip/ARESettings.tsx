@@ -620,7 +620,7 @@ export default function ARESettings() {
         <Section
           icon={Search}
           title="Prospect Sources & Checking Order"
-          description="Sources are checked top-to-bottom: when two find the same person, the higher one's record wins. A source toggled off never runs anywhere in this workspace — discovery, Find prospects, or campaigns — whatever a campaign selected. New campaigns start with the enabled sources pre-selected, except a source that bills its previews, which a person ticks per campaign. On a membership plan, people are found through the one source chosen on Settings → Data sources."
+          description="Sources are checked top-to-bottom: when two find the same person, the higher one's record wins. A source toggled off never runs anywhere in this workspace — People → Net new, or campaigns — whatever a campaign selected. New campaigns start with the enabled sources pre-selected, except a source that bills its previews, which a person ticks per campaign. On a membership plan, people are found through the one source chosen on Settings → Data sources."
         >
           <div className="space-y-2">
             {sourceOrder.map((key, idx) => {
@@ -723,7 +723,7 @@ export default function ARESettings() {
         <Section
           icon={Waves}
           title="Your own LeadOcean key (optional)"
-          description="This workspace's own LeadOcean key. Every search row and lookup counts as a record, so it runs only on a campaign or a Source search that ticks it."
+          description="This workspace's own LeadOcean key. Every search row and lookup counts as a record, so it runs only on a campaign or a search on People → Net new that ticks it."
         >
           <LeadOceanSourceCard variant="bare" />
         </Section>

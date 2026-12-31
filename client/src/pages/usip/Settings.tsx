@@ -1300,7 +1300,7 @@ function PlacesBudgetSection({ isAdmin }: { isAdmin: boolean }) {
   return (
     <Section
       title="Google Places Budget"
-      description="Caps monthly Google Places API spend for the Find Prospects search. New searches are blocked when usage reaches 100%; admins are alerted in-app and by email at the threshold."
+      description="Caps monthly Google Places API spend for web discovery on People → Net new. New searches are blocked when usage reaches 100%; admins are alerted in-app and by email at the threshold."
     >
       <div className="space-y-4">
         {/* Live meter */}

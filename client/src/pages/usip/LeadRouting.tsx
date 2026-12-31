@@ -5,7 +5,6 @@ import { Label } from "@/components/ui/label";
 import { EmptyState, PageHeader, QueryError, Shell, SubNav, TableSkeleton } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { LEAD_ASSIGNMENT_NAV } from "@/lib/leadAssignmentNav";
-import { readableErrorMessage } from "@/lib/trpcErrorMessage";
 import {
   blankRoutingConditions, normalizeRoutingConditions, ROUTING_FIELDS, ROUTING_OPS, ROUTING_STRATEGY_LABEL,
   routingConditionsProblem, routingFieldType,
@@ -192,7 +191,7 @@ export default function LeadRouting() {
 function RuleEditor({ rule, position, members, onClose, onSaved }: { rule: Rule | null; position: number; members: Member[]; onClose: () => void; onSaved: () => void }) {
   const [draft, setDraft] = useState<Rule | null>(rule);
   useEffect(() => setDraft(rule), [rule]);
-  const save = trpc.leadRouting.save.useMutation({ onSuccess: () => { toast.success("Rule saved"); onSaved(); }, onError: (e) => toast.error(readableErrorMessage(e)) });
+  const save = trpc.leadRouting.save.useMutation({ onSuccess: () => { toast.success("Rule saved"); onSaved(); }, onError: (e) => toast.error(e.message) });
   if (!draft) return null;
   const problem = routingConditionsProblem(draft.conditions);
   // Leavers aren't offered; one still ticked on this rule is listed so it can be removed (P115).
@@ -321,7 +320,7 @@ function TestLeadDialog({ open, onOpenChange, members }: { open: boolean; onOpen
     try {
       setResult(await utils.leadRouting.testLead.fetch(mode === "saved" ? { leadId: leadId ?? undefined } : { lead: testLeadInput(values) as never }));
     } catch (e: any) {
-      toast.error(readableErrorMessage(e));
+      toast.error(e.message);
     } finally {
       setRunning(false);
     }

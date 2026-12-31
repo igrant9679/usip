@@ -145,7 +145,7 @@ export async function sendingStatus(workspaceId: number, now: Date = new Date())
       if (used >= cap) {
         blocks.push({
           key: "apollo_cap", label: "Apollo cap reached", tone: "wait", surfaces: ["are"],
-          detail: `Apollo's daily record cap is used (${used}/${cap}); Find prospects and campaign discovery take no more Apollo records until midnight UTC.`,
+          detail: `Apollo's daily record cap is used (${used}/${cap}); People → Net new and campaign discovery take no more Apollo records until midnight UTC.`,
           href: "/are/settings",
         });
       }

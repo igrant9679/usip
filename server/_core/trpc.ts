@@ -1,15 +1,22 @@
-import { NOT_ADMIN_ERR_MSG, SESSION_CHECK_ERR_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
+import { NOT_ADMIN_ERR_MSG, SESSION_CHECK_ERR_MSG, UNAUTHED_ERR_MSG, UNEXPECTED_ERR_MSG } from '@shared/const';
+import { inputMessage } from "@shared/inputMessage";
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
 import { mergeRequestContext } from "./requestContext";
 import { clientIpOf } from "./clientIp";
-import { memberMessage } from "./memberError";
+import { checkerIssues, memberMessage } from "./memberError";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
   // Database text and the language's own errors stay on the server (memberError.ts).
-  errorFormatter: ({ shape, error }) => ({ ...shape, message: memberMessage(error) }),
+  // A refused form is a sentence; a page that knows its fields by better names
+  // words the list itself (client/src/lib/trpcErrorMessage.ts).
+  errorFormatter: ({ shape, error }) => {
+    const failed = checkerIssues(error);
+    const message = !failed ? memberMessage(error) : failed.refused ? inputMessage(failed.issues) : UNEXPECTED_ERR_MSG;
+    return { ...shape, message, data: { ...shape.data, inputIssues: failed?.refused ? failed.issues.slice(0, 20) : null } };
+  },
 });
 
 export const router = t.router;

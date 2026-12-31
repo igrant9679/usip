@@ -105,7 +105,7 @@ export function ProspectSourceRegistryCard() {
 
       <div className="space-y-2">
         <div className="text-xs font-medium">Recent searches</div>
-        {(runs.data ?? []).length === 0 ? <p className="text-xs text-muted-foreground">No staged searches yet — run one from Data Enrichment → Source search.</p> : (
+        {(runs.data ?? []).length === 0 ? <p className="text-xs text-muted-foreground">No searches yet. Run one on People → Net new.</p> : (
           <div className="space-y-1">
             {(runs.data ?? []).map((r) => {
               const per = (r.perSource ?? {}) as Record<string, any>;
