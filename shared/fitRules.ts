@@ -75,6 +75,16 @@ export const FIT_RATINGS = [
   { id: "excellent", label: "Excellent" }, { id: "good", label: "Good" }, { id: "fair", label: "Fair" }, { id: "not_a_fit", label: "Not a fit" },
 ] as const;
 
+/** How People can be filtered by fit: the ratings, and whoever has no score. */
+export const FIT_FILTERS = [...FIT_RATINGS, { id: "none", label: "Not scored yet" }] as const;
+export type FitFilter = (typeof FIT_FILTERS)[number]["id"];
+export const FIT_FILTER_IDS = FIT_FILTERS.map((f) => f.id) as [FitFilter, ...FitFilter[]];
+/** Only what is a fit filter, once each: an address or a saved view can hold anything. */
+export const fitFilters = (v: Iterable<unknown>): FitFilter[] => {
+  const asked = new Set(v);
+  return FIT_FILTER_IDS.filter((id) => asked.has(id));
+};
+
 /** What a rule can be worth, in words. Any other number a set already holds is kept and shown as it is. */
 export const FIT_WORTH: Array<{ id: string; label: string; kind: FitKind; points: number }> = [
   { id: "adds:20", label: "Very important (+20)", kind: "adds", points: 20 },

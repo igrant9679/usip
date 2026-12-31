@@ -20,6 +20,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "fit-filter", at: "2026-12-31T15:45:00Z",
+    title: "Show only the good fits",
+    body: "People can be filtered by Fit score: excellent, good, fair, not a fit or not scored yet. It works with the other filters, stays in a saved search, and Select all takes everyone it matches, so the best people go into a list or a sequence in one go. Asking Elsie for good fits now goes by that score too, not by how complete a record is.",
+    href: "/v2/people?fit=excellent,good&sort=fit",
+  },
+  {
     id: "fit-rules", at: "2026-12-31T15:15:00Z",
     title: "Say who is a good fit",
     body: "The rules behind the Fit score have a page now: Settings, Fit rules. Write them in plain words, such as job title mentions superintendent or principal, and say how much each one counts. You see at once how your own people would come out, before anything is saved. When an admin saves, everyone is scored again, and earlier rules can be put back.",

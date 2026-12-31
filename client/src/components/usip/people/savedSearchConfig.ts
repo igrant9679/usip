@@ -2,7 +2,7 @@
  * savedSearchConfig — the shape of a People saved search, and the two pure
  * functions that make a STORED one safe to apply.
  *
- * Plain .ts with no imports on purpose. peopleShared.tsx cannot be loaded from
+ * Plain .ts, importing nothing but shared words, on purpose. peopleShared.tsx cannot be loaded from
  * a node test (its first JSX literal throws "React is not defined" under the
  * classic runtime), and the normalizer below is precisely the code that has to
  * be tested, so it lives where a test can reach it. peopleShared re-exports
@@ -13,6 +13,7 @@
  * tri-state → a boolean), so the vocabulary here is the one the removable
  * filter pills speak.
  */
+import { fitFilters, type FitFilter } from "@shared/fitRules";
 
 /** Every column COLUMN_REGISTRY can render, in registry order. SOURCE OF TRUTH
  *  for ColumnKey — the union is derived from this tuple, so the two can never
@@ -61,6 +62,8 @@ export type ViewFilters = {
   hasPhone?: boolean;
   hasLinkedin?: boolean;
   tiers?: TierValue[];
+  /** How good a fit by the workspace's rules (2026-12-31). */
+  fits?: FitFilter[];
   seniorities?: string[];
   /** One company's people (?companyId=, audit 2026-10-20, F36). */
   companyId?: number;
@@ -160,6 +163,8 @@ export function normalizeViewConfig(raw: unknown): ViewConfig {
   if (rawF.enrolled === "yes" || rawF.enrolled === "no") filters.enrolled = rawF.enrolled;
   const tiers = stringsOf(rawF.tiers, 40, 3).filter((t) => TIER_VALUES.indexOf(t as TierValue) >= 0) as TierValue[];
   if (tiers.length) filters.tiers = tiers;
+  const fits = Array.isArray(rawF.fits) ? fitFilters(rawF.fits) : [];
+  if (fits.length) filters.fits = fits;
   const seniorities = stringsOf(rawF.seniorities, 40, 12);
   if (seniorities.length) filters.seniorities = seniorities;
   if (Number.isInteger(rawF.companyId) && rawF.companyId > 0) filters.companyId = rawF.companyId;

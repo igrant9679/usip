@@ -7,11 +7,12 @@
  * action on "all matching" touches, and the confirmation's count is the
  * list's total.
  */
-import { and, asc, eq, inArray, isNull, like, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, isNull, like, ne, notExists, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { prospects } from "../../drizzle/schema";
+import { prospects, scoreModels, scoreResults } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { levelRule } from "@shared/managementLevel";
+import { FIT_FILTER_IDS, type FitFilter } from "@shared/fitRules";
 
 /**
  * A People search term as a LIKE pattern that means what was typed: % and _
@@ -40,9 +41,12 @@ export const PEOPLE_FILTER_SHAPE = {
   linkedinQ: z.string().trim().max(500).optional(),
   tiers: z.array(z.enum(["high", "medium", "low"])).optional(),
   seniorities: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
+  /** How good a fit by the workspace's own rules (Settings → Fit rules); any of these. "none": no score yet. */
+  fits: z.array(z.enum(FIT_FILTER_IDS)).max(FIT_FILTER_IDS.length).optional(),
 };
 export const PEOPLE_FILTER = z.object(PEOPLE_FILTER_SHAPE);
 export type PeopleFilter = z.infer<typeof PEOPLE_FILTER>;
+type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
 export function emailStatusCondition(status: string): SQL {
   return status === "unknown"
@@ -68,11 +72,33 @@ export function seniorityCondition(level: string): SQL {
 }
 
 /**
+ * People whose score by the workspace's active rules has one of these ratings.
+ * Without rules nobody is a good fit, and everybody is unscored: the list used
+ * to drop a score filter there and answer with everyone, so Elsie's "add the
+ * excellent ones" meant the whole workspace.
+ */
+export function fitCondition(db: Db, ws: number, fits: FitFilter[]): SQL {
+  const scored = (ratings: Array<Exclude<FitFilter, "none">> | null) => db.select({ id: scoreResults.id }).from(scoreResults).where(and(
+    eq(scoreResults.objectId, prospects.id), eq(scoreResults.objectType, "person"), eq(scoreResults.workspaceId, ws),
+    ratings ? inArray(scoreResults.rating, ratings) : undefined,
+    exists(db.select({ id: scoreModels.id }).from(scoreModels).where(and(
+      eq(scoreModels.id, scoreResults.scoreModelId), eq(scoreModels.workspaceId, ws), eq(scoreModels.objectType, "person"),
+      eq(scoreModels.isPrimary, true), eq(scoreModels.status, "active"),
+    ))),
+  ));
+  const ratings = fits.filter((f) => f !== "none") as Array<Exclude<FitFilter, "none">>;
+  return or(
+    ratings.length ? exists(scored(ratings)) : undefined,
+    fits.includes("none") ? notExists(scored(null)) : undefined,
+  )!;
+}
+
+/**
  * The WHERE of the People list. `promotedConds` is kept apart so the list's
  * Total / Net new / Saved tiles can count across the whole filtered set
  * whichever tile is active; anything acting on the list applies both.
  */
-export function peopleFilterConditions(ws: number, input: PeopleFilter): { conditions: SQL[]; promotedConds: SQL[] } {
+export function peopleFilterConditions(db: Db, ws: number, input: PeopleFilter): { conditions: SQL[]; promotedConds: SQL[] } {
   const conditions: SQL[] = [eq(prospects.workspaceId, ws)];
   if (input.emailStatus) conditions.push(emailStatusCondition(input.emailStatus));
   // '' counts as missing on BOTH sides: imports write empty strings, and
@@ -133,6 +159,7 @@ export function peopleFilterConditions(ws: number, input: PeopleFilter): { condi
     const s = contains(input.locationQ);
     conditions.push(or(like(prospects.city, s), like(prospects.state, s), like(prospects.country, s))!);
   }
+  if (input.fits?.length) conditions.push(fitCondition(db, ws, input.fits));
   if (input.tiers?.length) conditions.push(inArray(prospects.confidenceTier, input.tiers));
   if (input.seniorities?.length) {
     conditions.push(or(...input.seniorities.map(seniorityCondition))!);
@@ -147,7 +174,7 @@ export const PEOPLE_MATCH_MAX = 5000;
 export async function matchingPeopleIds(ws: number, filter: PeopleFilter, cap = PEOPLE_MATCH_MAX): Promise<{ ids: number[]; total: number }> {
   const db = await getDb();
   if (!db) return { ids: [], total: 0 };
-  const { conditions, promotedConds } = peopleFilterConditions(ws, filter);
+  const { conditions, promotedConds } = peopleFilterConditions(db, ws, filter);
   const where = and(...conditions, ...promotedConds);
   const [rows, [{ total }]] = await Promise.all([
     db.select({ id: prospects.id }).from(prospects).where(where).orderBy(asc(prospects.id)).limit(cap),

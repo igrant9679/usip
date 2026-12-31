@@ -32,7 +32,7 @@
 import { accentFill, accentVarFill, accentVars } from "@/lib/accentFill";
 import { useSourceNames } from "@/lib/sourceNames";
 import { useEffect, useMemo, useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { ListPageHeader } from "@/components/usip/ListKit";
 import { ProspectAvatar } from "@/components/usip/ProspectAvatar";
@@ -94,7 +94,9 @@ import {
   ImagePlus,
   Settings2,
   SlidersHorizontal,
+  Gauge,
 } from "lucide-react";
+import { FIT_FILTERS, fitFilters, type FitFilter } from "@shared/fitRules";
 import {
   type Prospect,
   type ColumnKey,
@@ -147,7 +149,7 @@ import { SORT_FIELD_VALUES } from "@/components/usip/people/savedSearchConfig";
 const PEOPLE_URL_KEYS = [
   "emailStatus", "hasEmail", "missingEmail", "q", "companyId",
   "verification", "promoted", "page", "title", "company", "location", "industry", "education", "linkedin",
-  "enrolled", "hasPhone", "hasLinkedin", "tier", "seniority", "sort", "dir", "person",
+  "enrolled", "hasPhone", "hasLinkedin", "tier", "fit", "seniority", "sort", "dir", "person",
   // Saved or Net new (layout step 2). Not a filter: it is left out below, so
   // ?tab=net-new does not stop the remembered search from being restored.
   "tab",
@@ -290,6 +292,10 @@ export default function People() {
   const [hasLinkedin, setHasLinkedin] = useUrlState("hasLinkedin", urlParam.bool());
   const [tiers, setTiers] = useUrlState("tier", urlParam.set());
   const [seniorities, setSeniorities] = useUrlState("seniority", urlParam.set());
+  // Only ratings there are: the server refuses the whole list over a word it doesn't know.
+  const [fitWords, setFitWords] = useUrlState("fit", urlParam.set());
+  const fits = useMemo(() => fitFilters(fitWords), [fitWords]);
+  const toggleFit = (id: FitFilter) => { setFitWords(new Set(fits.includes(id) ? fits.filter((f) => f !== id) : [...fits, id])); };
 
   // ── sort (field + direction, applied by the Sort popover) ──
   const [sortField, setSortField] = useUrlState<SortField>("sort", urlParam.oneOf(SORT_FIELD_VALUES, "relevance"));
@@ -339,7 +345,7 @@ export default function People() {
   });
   const [pinned, setPinned] = useState<Set<string>>(new Set(["emailStatus", "jobTitles"]));
   const [openGroups, setOpenGroups] = useState<Set<string>>(
-    new Set(["quick", "emailStatus", "jobTitles", "fit", ...(urlParams?.get("companyId") ? ["company"] : [])]),
+    new Set(["quick", "fitScore", "emailStatus", "jobTitles", ...(urlParams?.get("companyId") ? ["company"] : [])]),
   );
 
   const toggleGroup = (id: string) =>
@@ -388,7 +394,7 @@ export default function People() {
   };
   // Tier / seniority / sort are whole-dataset (server) filters — reset paging
   // whenever they change so Total + page 1 reflect the new query.
-  useEffect(() => { setPage(1); }, [tiers, seniorities, sortField, sortDir]);
+  useEffect(() => { setPage(1); }, [tiers, seniorities, fits, sortField, sortDir]);
   const listQuery = {
     page,
     perPage,
@@ -409,6 +415,7 @@ export default function People() {
     linkedinQ: qText.linkedinQ || undefined,
     tiers: tiers.size ? ([...tiers] as ("high" | "medium" | "low")[]) : undefined,
     seniorities: seniorities.size ? [...seniorities] : undefined,
+    fits: fits.length ? fits : undefined,
     hasPhone: hasPhone || undefined,
     hasLinkedin: hasLinkedin || undefined,
     sortField: SERVER_SORT[sortField],
@@ -483,6 +490,7 @@ export default function People() {
   // whether any *server-backed* filter is set — distinguishes "no results for
   // this query" (show the adjust-filters state) from "empty workspace".
   const serverFilterActive = !!(
+    fits.length || tiers.size || seniorities.size || missingEmail || hasPhone || hasLinkedin ||
     emailStatus || hasEmail || verification || promoted !== "all" || enrolled !== "all" || companyId ||
     qText.search || qText.titleQ || qText.companyQ || qText.locationQ || qText.industryQ || qText.educationQ || qText.linkedinQ
   );
@@ -509,6 +517,7 @@ export default function People() {
     (hasPhone ? 1 : 0) +
     (hasLinkedin ? 1 : 0) +
     tiers.size +
+    fits.length +
     seniorities.size;
 
   // applied filters for the Search-settings → Filters panel (removable pills)
@@ -530,16 +539,18 @@ export default function People() {
     if (qText.linkedinQ) f.push({ id: "linkedinQ", group: "Work URLs", label: qText.linkedinQ });
     if (hasPhone) f.push({ id: "hasPhone", group: "Contact info", label: "Has phone" });
     if (hasLinkedin) f.push({ id: "hasLinkedin", group: "Contact info", label: "Has LinkedIn" });
+    fits.forEach((r) => f.push({ id: `fit:${r}`, group: "Fit score", label: FIT_FILTERS.find((x) => x.id === r)!.label }));
     tiers.forEach((t) => f.push({ id: `tier:${t}`, group: "Data confidence", label: cap(t) }));
     seniorities.forEach((s) => f.push({ id: `sen:${s}`, group: "Management level", label: cap(s) }));
     return f;
-  }, [emailStatus, hasEmail, missingEmail, verification, promoted, companyId, companyName, enrolled, qText, hasPhone, hasLinkedin, tiers, seniorities]);
+  }, [emailStatus, hasEmail, missingEmail, verification, promoted, companyId, companyName, enrolled, qText, hasPhone, hasLinkedin, tiers, fits, seniorities]);
 
   const removeFilter = (id: string) => {
     // Dropping a filter means the table is no longer the saved search, so the
     // picker must stop claiming it is. A button reading "Q4 VPs" over a list
     // that is not Q4 VPs is a promise the screen is not keeping.
     setActiveViewId("default");
+    if (id.startsWith("fit:")) { setFitWords(new Set(fits.filter((f) => f !== id.slice(4)))); return; }
     if (id.startsWith("tier:")) { const v = id.slice(5); setTiers((p) => { const n = new Set(p); n.delete(v); return n; }); return; }
     if (id.startsWith("sen:")) { const v = id.slice(4); setSeniorities((p) => { const n = new Set(p); n.delete(v); return n; }); return; }
     switch (id) {
@@ -566,7 +577,7 @@ export default function People() {
     setEmailStatus(""); setHasEmail(false); setMissingEmail(false); setVerification(""); setPromoted("all"); setCompanyId(null);
     setSearch(""); setTitleQ(""); setCompanyQ(""); setLocationQ(""); setIndustryQ(""); setEducationQ("");
     setLinkedinQ(""); setEnrolled("all");
-    setHasPhone(false); setHasLinkedin(false); setTiers(new Set()); setSeniorities(new Set());
+    setHasPhone(false); setHasLinkedin(false); setTiers(new Set()); setFitWords(new Set()); setSeniorities(new Set());
     setPage(1);
     // Same reason as removeFilter: an unfiltered table is not the saved search.
     setActiveViewId("default");
@@ -621,9 +632,10 @@ export default function People() {
     if (hasPhone) filters.hasPhone = true;
     if (hasLinkedin) filters.hasLinkedin = true;
     // Array.from, never [...set] — a Set spread is TS2802 at this target.
-    // The ICP-fit checkboxes are the only writers, so the cast is safe here
+    // The Data confidence checkboxes are the only writers, so the cast is safe here
     // the same way the prospects.list call's is.
     if (tiers.size) filters.tiers = Array.from(tiers) as TierValue[];
+    if (fits.length) filters.fits = fits;
     if (seniorities.size) filters.seniorities = Array.from(seniorities);
     if (companyId) filters.companyId = companyId;
     return { columns: visibleColumns, filters, sort: { field: sortField, dir: sortDir } };
@@ -650,6 +662,7 @@ export default function People() {
     setHasPhone(!!f.hasPhone);
     setHasLinkedin(!!f.hasLinkedin);
     setTiers(new Set(f.tiers ?? []));
+    setFitWords(new Set(f.fits ?? []));
     setSeniorities(new Set(f.seniorities ?? []));
     setCompanyId(f.companyId ?? null);
     setSearch(f.search ?? "");
@@ -742,7 +755,7 @@ export default function People() {
   };
 
   /* ── pinned groups render first ── */
-  const groupOrder = ["quick", "sequence", "emailStatus", "verification", "saved", "jobTitles", "seniority", "company", "location", "industry", "education", "linkedinUrl", "fit", "contactInfo"];
+  const groupOrder = ["quick", "fitScore", "sequence", "emailStatus", "verification", "saved", "jobTitles", "seniority", "company", "location", "industry", "education", "linkedinUrl", "fit", "contactInfo"];
 
   // More Filters "+" → open THAT group in the rail and scroll to it. The
   // dialog used to be a static catalogue whose + icons did nothing.
@@ -896,6 +909,17 @@ export default function People() {
           <FilterGroup key={id} {...common} label="Education" icon={GraduationCap} count={educationQ ? 1 : 0}>
             <Input aria-label="Education" value={educationQ} onChange={(e) => setEducationQ(e.target.value)} placeholder="School or university…" className="h-7 text-[13px]" />
             <p className="text-[11px] text-muted-foreground">Matches the prospect's school/university. Populated as prospects are enriched.</p>
+          </FilterGroup>
+        );
+      case "fitScore":
+        return (
+          <FilterGroup key={id} {...common} label="Fit score" icon={Gauge} count={fits.length}>
+            <div className="space-y-0.5">
+              {FIT_FILTERS.map((o) => <CheckRow key={o.id} checked={fits.includes(o.id)} onChange={() => toggleFit(o.id)} label={o.label} />)}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              How good a fit by your workspace's own rules. <Link href="/v2/settings/fit-rules" className="underline underline-offset-2">See the fit rules</Link>
+            </p>
           </FilterGroup>
         );
       case "fit":
@@ -1751,7 +1775,7 @@ function MoreFiltersDialog({ open, onClose, count, onPick }: { open: boolean; on
     {
       title: "Engagement",
       items: [
-        { label: "Data confidence", group: "fit" }, { label: "Lead or contact", group: "saved" },
+        { label: "Fit score", group: "fitScore" }, { label: "Data confidence", group: "fit" }, { label: "Lead or contact", group: "saved" },
         { label: "Stage", group: "verification" },
         { label: "Sequence", group: "sequence" },
       ],

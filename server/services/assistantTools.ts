@@ -67,9 +67,9 @@ export function describePeopleFilter(f: PeopleFilter): string {
   if (f.hasPhone) parts.push("has a phone");
   if (f.hasLinkedin) parts.push("has LinkedIn");
   if (f.emailStatus) parts.push(`email status ${f.emailStatus}`);
-  if (f.tiers?.length) parts.push(`${f.tiers.join("/")} fit`);
+  if (f.tiers?.length) parts.push(`${f.tiers.join("/")} data confidence`);
   if (f.seniorities?.length) parts.push(`seniority ${f.seniorities.join("/")}`);
-  if (f.scoreMinRating) parts.push(`score ${f.scoreMinRating}+`);
+  if (f.scoreMinRating) parts.push(`fit score ${f.scoreMinRating}${f.scoreMinRating === "excellent" ? "" : " or better"}`);
   return parts.join(", ") || "no filter";
 }
 
@@ -464,9 +464,9 @@ const FILTER_SCHEMA = {
     hasPhone: { type: "boolean" },
     hasLinkedin: { type: "boolean" },
     emailStatus: { type: "string", description: "e.g. 'valid'" },
-    tiers: { type: "array", items: { type: "string", enum: ["high", "medium", "low"] }, description: "ICP fit tier(s)" },
+    tiers: { type: "array", items: { type: "string", enum: ["high", "medium", "low"] }, description: "Data confidence: how complete and well-sourced the record is. NOT how good a fit someone is; that is scoreMinRating" },
     seniorities: { type: "array", items: { type: "string" }, description: "Seniority tokens, e.g. ['vp','c-level']" },
-    scoreMinRating: { type: "string", enum: ["fair", "good", "excellent"], description: "Minimum fit-score rating" },
+    scoreMinRating: { type: "string", enum: ["fair", "good", "excellent"], description: "How good a fit, at least, by the workspace's own fit rules. Use this for 'good fits', 'best prospects', 'high fit'. Matches nobody in a workspace without fit rules (Settings → Fit rules)" },
   },
 };
 

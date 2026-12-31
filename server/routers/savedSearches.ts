@@ -24,6 +24,7 @@ import { z } from "zod";
 import { getDb } from "../db";
 import { savedSearches } from "../../drizzle/schema";
 import { and, desc, eq } from "drizzle-orm";
+import { FIT_FILTER_IDS } from "@shared/fitRules";
 
 /** Mirrors COLUMN_KEYS in client/src/components/usip/people/savedSearchConfig.ts
  *  (which derives ColumnKey from it) and therefore COLUMN_REGISTRY. A key this
@@ -68,6 +69,7 @@ const viewFiltersSchema = z
     hasPhone: z.boolean().optional(),
     hasLinkedin: z.boolean().optional(),
     tiers: z.array(z.enum(["high", "medium", "low"])).max(3).optional(),
+    fits: z.array(z.enum(FIT_FILTER_IDS)).max(FIT_FILTER_IDS.length).optional(),
     seniorities: z.array(z.string().max(40)).max(12).optional(),
     // One company's people (2026-11-07, F36): a pill the page shows is a
     // filter a search can store. Checked as this workspace's on save.
