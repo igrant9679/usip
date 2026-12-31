@@ -936,6 +936,11 @@ function LoadOlder({ failed, loading, onClick }: { failed: boolean; loading: boo
   );
 }
 
+/** Under search results that leave older ones out. */
+function MoreMatches() {
+  return <p className="p-3 text-[11px] text-center text-muted-foreground">These are the newest matches. Add a word to find older ones.</p>;
+}
+
 // ─── Single-account thread list ────────────────────────────────────────────────
 
 function SingleAccountThreadList({ accountId, folder, selectedId, onSelect, initialSearch }: {
@@ -971,7 +976,7 @@ function SingleAccountThreadList({ accountId, folder, selectedId, onSelect, init
     onError: (e) => toast.error("Refresh failed: " + e.message),
   });
   const { data: searchData, isLoading: searchLoading, error: searchError } = trpc.mailbox.searchThreads.useQuery(
-    { accountId, query: debouncedQuery, folder, maxResults: 30 },
+    { accountId, query: debouncedQuery, folder, maxResults: 100 },
     { enabled: !!accountId && !!debouncedQuery }
   );
 
@@ -1018,6 +1023,7 @@ function SingleAccountThreadList({ accountId, folder, selectedId, onSelect, init
             <ThreadRow key={t.threadId} thread={t} selected={selectedId === t.threadId}
               showAccountBadge={false} onSelect={() => onSelect(t.threadId)} />
           ))}
+          {!!debouncedQuery && searchData?.more && <MoreMatches />}
           {!debouncedQuery && list.hasOlder && <LoadOlder failed={list.olderFailed} loading={list.loadingOlder} onClick={list.loadOlder} />}
         </ScrollArea>
       )}
@@ -1045,11 +1051,11 @@ function CentralInboxThreadList({ accounts, selectedId, onSelect }: {
   const q2 = useFolderThreads(accounts[2]?.id, "INBOX", 30, !debouncedQuery);
   const q3 = useFolderThreads(accounts[3]?.id, "INBOX", 30, !debouncedQuery);
   const q4 = useFolderThreads(accounts[4]?.id, "INBOX", 30, !debouncedQuery);
-  const s0 = trpc.mailbox.searchThreads.useQuery({ accountId: accounts[0]?.id ?? 0, query: debouncedQuery, folder: "INBOX" }, { enabled: !!accounts[0] && !!debouncedQuery });
-  const s1 = trpc.mailbox.searchThreads.useQuery({ accountId: accounts[1]?.id ?? 0, query: debouncedQuery, folder: "INBOX" }, { enabled: !!accounts[1] && !!debouncedQuery });
-  const s2 = trpc.mailbox.searchThreads.useQuery({ accountId: accounts[2]?.id ?? 0, query: debouncedQuery, folder: "INBOX" }, { enabled: !!accounts[2] && !!debouncedQuery });
-  const s3 = trpc.mailbox.searchThreads.useQuery({ accountId: accounts[3]?.id ?? 0, query: debouncedQuery, folder: "INBOX" }, { enabled: !!accounts[3] && !!debouncedQuery });
-  const s4 = trpc.mailbox.searchThreads.useQuery({ accountId: accounts[4]?.id ?? 0, query: debouncedQuery, folder: "INBOX" }, { enabled: !!accounts[4] && !!debouncedQuery });
+  const s0 = trpc.mailbox.searchThreads.useQuery({ accountId: accounts[0]?.id ?? 0, query: debouncedQuery, folder: "INBOX", maxResults: 100 }, { enabled: !!accounts[0] && !!debouncedQuery });
+  const s1 = trpc.mailbox.searchThreads.useQuery({ accountId: accounts[1]?.id ?? 0, query: debouncedQuery, folder: "INBOX", maxResults: 100 }, { enabled: !!accounts[1] && !!debouncedQuery });
+  const s2 = trpc.mailbox.searchThreads.useQuery({ accountId: accounts[2]?.id ?? 0, query: debouncedQuery, folder: "INBOX", maxResults: 100 }, { enabled: !!accounts[2] && !!debouncedQuery });
+  const s3 = trpc.mailbox.searchThreads.useQuery({ accountId: accounts[3]?.id ?? 0, query: debouncedQuery, folder: "INBOX", maxResults: 100 }, { enabled: !!accounts[3] && !!debouncedQuery });
+  const s4 = trpc.mailbox.searchThreads.useQuery({ accountId: accounts[4]?.id ?? 0, query: debouncedQuery, folder: "INBOX", maxResults: 100 }, { enabled: !!accounts[4] && !!debouncedQuery });
   const qs = [q0, q1, q2, q3, q4].slice(0, accounts.length);
   // As the single list: the server keeps each inbox briefly (L8), and Refresh reads them again.
   const refreshAll = trpc.mailbox.refresh.useMutation({
@@ -1098,6 +1104,7 @@ function CentralInboxThreadList({ accounts, selectedId, onSelect }: {
             <ThreadRow key={t.accountId + "-" + t.threadId} thread={t} selected={selectedId === t.threadId}
               showAccountBadge={true} onSelect={() => onSelect(t.threadId, t.accountId!)} />
           ))}
+          {!!debouncedQuery && ss.some((q) => q.data?.more) && <MoreMatches />}
           {!debouncedQuery && older.length > 0 && <LoadOlder failed={older.some((q) => q.olderFailed)} loading={older.some((q) => q.loadingOlder)} onClick={() => older.forEach((q) => q.loadOlder())} />}
         </ScrollArea>
       )}

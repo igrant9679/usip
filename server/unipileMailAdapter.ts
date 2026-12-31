@@ -295,6 +295,26 @@ export class UnipileMailAdapter implements EmailAdapter {
     this.unipileAccountId = account.unipileAccountId;
   }
 
+  /** The addresses of people whose name or address has these words, those heard from last first. Your own is no answer: it is on every email. */
+  private async addressesNamed(q: string): Promise<string[]> {
+    if (q.length < 3) return [];
+    const db = await getDb();
+    if (!db) return [];
+    const rows = await db
+      .select({ email: unipileEmailsCache.fromEmail })
+      .from(unipileEmailsCache)
+      .where(and(this.keptCopies(), or(like(unipileEmailsCache.fromName, contains(q)), like(unipileEmailsCache.fromEmail, contains(q)))))
+      .orderBy(desc(unipileEmailsCache.emailDate))
+      .limit(300);
+    const own = (this.account.fromEmail ?? "").toLowerCase();
+    const found = new Set<string>();
+    for (const r of rows) {
+      const e = (r.email ?? "").trim().toLowerCase();
+      if (e && e !== own && !e.includes(",")) found.add(e);
+    }
+    return [...found].slice(0, 10);
+  }
+
   /** This mailbox's kept copies. The workspace comes first in the table's
    *  index; without it every mailbox's rows were read. */
   private keptCopies() {
@@ -439,7 +459,12 @@ export class UnipileMailAdapter implements EmailAdapter {
    * by the mail service's own search of subjects and texts. The open folder is
    * asked by itself too, for deleted mail and junk, which show only from
    * there, and because a mailbox on plain IMAP can only be searched one folder
-   * at a time. The newest hundred are also matched on the sender's name.
+   * at a time.
+   *
+   * The service looks at no names, so someone's emails are asked for by the
+   * addresses the kept copies have for that name; the newest hundred are
+   * matched on the name as well, for a mailbox connected a short while ago.
+   * `more`: there are matches older than these.
    *
    * Until 2026-12-31 words were looked for in the newest 30 emails only, and
    * further back just when none of those had them: older ones went missing.
@@ -447,8 +472,8 @@ export class UnipileMailAdapter implements EmailAdapter {
   async searchThreads(
     query: string,
     folder?: string,
-    maxResults = 50,
-  ): Promise<{ threads: EmailThread[] }> {
+    maxResults = 100,
+  ): Promise<{ threads: EmailThread[]; more?: boolean }> {
     const q = query.trim();
     const lower = q.toLowerCase();
     const isAddress = /^[^\s@]+@[^\s@]+$/.test(q);
@@ -456,18 +481,22 @@ export class UnipileMailAdapter implements EmailAdapter {
     const ask = async (more: Partial<Parameters<typeof listEmails>[0]>) =>
       (await listEmails({ accountId: this.unipileAccountId, limit: maxResults, metaOnly: true, ...more })).items;
     const what = isAddress ? { any_email: q } : { search: q };
-    const [inFolder, everywhere, newest] = await Promise.allSettled([
+    const [inFolder, everywhere, newest, people] = await Promise.allSettled([
       ask({ ...here, ...what }),
       folder ? ask(what) : [],
       isAddress ? [] : ask({ ...here, limit: 100 }),
+      isAddress ? [] : this.addressesNamed(q).then((a) => (a.length ? ask({ any_email: a.join(",") }) : [])),
     ]);
     const got = (r: PromiseSettledResult<UnipileEmail[]>) => (r.status === "fulfilled" ? r.value : []);
     const found = [
       ...got(inFolder),
-      ...got(everywhere).filter((e) => !SET_ASIDE.has(e.role)),
+      ...[...got(everywhere), ...got(people)].filter((e) => !SET_ASIDE.has(e.role)),
       ...got(newest).filter((e) => [e.subject, e.from_attendee?.display_name, e.from_attendee?.identifier].some((v) => (v ?? "").toLowerCase().includes(lower))),
     ];
-    if (found.length > 0) return { threads: threadsOf(found).slice(0, maxResults) };
+    if (found.length > 0) {
+      const threads = threadsOf(found);
+      return { threads: threads.slice(0, maxResults), more: threads.length > maxResults || [inFolder, everywhere, people].some((r) => got(r).length >= maxResults) };
+    }
 
     // Nothing there: the copies kept here, which go back to when the mailbox
     // was connected and are matched on the sender too.

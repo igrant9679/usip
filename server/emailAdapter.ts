@@ -184,7 +184,8 @@ export function newRfcMessageId(fromEmail: string | null | undefined): string {
 
 export interface EmailAdapter {
   listThreads(folder: string, pageToken?: string, maxResults?: number): Promise<{ threads: EmailThread[]; nextPageToken?: string }>;
-  searchThreads(query: string, folder?: string, maxResults?: number): Promise<{ threads: EmailThread[] }>;
+  /** `more`: there are matches older than these. */
+  searchThreads(query: string, folder?: string, maxResults?: number): Promise<{ threads: EmailThread[]; more?: boolean }>;
   getThread(threadId: string, folder?: string): Promise<EmailMessage[]>;
   getAttachment(messageId: string, attachmentId: string): Promise<{ data: Buffer; contentType: string; filename: string }>;
   sendEmail(input: SendEmailInput): Promise<SendEmailResult>;
@@ -345,7 +346,7 @@ export class ImapSmtpAdapter implements EmailAdapter {
     });
   }
 
-  async searchThreads(query: string, folder = "INBOX", maxResults = 20): Promise<{ threads: EmailThread[] }> {
+  async searchThreads(query: string, folder = "INBOX", maxResults = 20): Promise<{ threads: EmailThread[]; more?: boolean }> {
     return this.withImap(folder, async (client) => {
       const lock = await client.getMailboxLock(folder);
       try {
@@ -364,7 +365,8 @@ export class ImapSmtpAdapter implements EmailAdapter {
             messageCount: 1, labels: [...(msg.flags ?? [])],
           });
         }
-        return { threads };
+        threads.sort((a, b) => Number(b.threadId) - Number(a.threadId)); // newest first, whatever order they came in
+        return { threads, more: uids.length > recent.length };
       } finally { lock.release(); }
     });
   }
