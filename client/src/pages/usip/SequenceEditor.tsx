@@ -417,10 +417,10 @@ export default function SequenceEditor() {
                           <span
                             className="shrink-0 size-7 rounded-lg flex items-center justify-center text-[11px] font-bold"
                             style={retired
-                              ? { backgroundColor: "hsl(var(--muted))", color: "hsl(var(--muted-foreground))" }
+                              ? { backgroundColor: "var(--muted)", color: "var(--muted-foreground)" }
                               : { backgroundColor: `${accent}1f`, color: accent }}
                           >{i + 1}</span>
-                          <Icon className="size-4 shrink-0" style={{ color: retired ? "hsl(var(--muted-foreground))" : accent }} />
+                          <Icon className="size-4 shrink-0" style={{ color: retired ? "var(--muted-foreground)" : accent }} />
                           <div className="min-w-0 flex-1">
                             <div className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
                               {meta.label}

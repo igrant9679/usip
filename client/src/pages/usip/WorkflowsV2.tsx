@@ -370,7 +370,7 @@ export default function WorkflowsV2() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {g.rows.map((a) => (
                       <div key={a.key} className="rounded-xl border bg-card p-3 shadow-sm flex flex-wrap items-center gap-3">
-                        <span className="shrink-0 size-9 rounded-full flex items-center justify-center" style={{ backgroundColor: a.mode === "off" ? "hsl(var(--muted))" : "#7c3aed1f", color: a.mode === "off" ? undefined : "#7c3aed" }}>
+                        <span className="shrink-0 size-9 rounded-full flex items-center justify-center" style={{ backgroundColor: a.mode === "off" ? "var(--muted)" : "#7c3aed1f", color: a.mode === "off" ? undefined : "#7c3aed" }}>
                           {a.mode === "auto" ? <Zap className="size-4" /> : <a.icon className="size-4" />}
                         </span>
                         <div className="min-w-44 flex-1">
@@ -390,7 +390,7 @@ export default function WorkflowsV2() {
                     {/* Email auto-send is a switch, not a mode, and it sends: it belongs here. */}
                     {g.effect === "sends" && (
                   <div className="rounded-xl border bg-card p-3 shadow-sm flex items-center gap-3">
-                    <span className="shrink-0 size-9 rounded-full flex items-center justify-center" style={{ backgroundColor: (emailAuto.data as any)?.aiAutoSendEnabled ? "#7c3aed1f" : "hsl(var(--muted))", color: (emailAuto.data as any)?.aiAutoSendEnabled ? "#7c3aed" : undefined }}>
+                    <span className="shrink-0 size-9 rounded-full flex items-center justify-center" style={{ backgroundColor: (emailAuto.data as any)?.aiAutoSendEnabled ? "#7c3aed1f" : "var(--muted)", color: (emailAuto.data as any)?.aiAutoSendEnabled ? "#7c3aed" : undefined }}>
                       {(emailAuto.data as any)?.aiAutoSendEnabled ? <Zap className="size-4" /> : <Mail className="size-4" />}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -460,7 +460,7 @@ export default function WorkflowsV2() {
                 safest mode is batch approval, where nothing is approved
                 without a human; pause a campaign to stop its sends). */}
             <div className="rounded-xl border bg-card p-3 shadow-sm flex flex-wrap items-center gap-3 mb-3">
-              <span className="shrink-0 size-9 rounded-full flex items-center justify-center" style={{ backgroundColor: areSettings.data?.areDefaultAutonomyMode === "full" ? "#7c3aed1f" : "hsl(var(--muted))", color: areSettings.data?.areDefaultAutonomyMode === "full" ? "#7c3aed" : undefined }}>
+              <span className="shrink-0 size-9 rounded-full flex items-center justify-center" style={{ backgroundColor: areSettings.data?.areDefaultAutonomyMode === "full" ? "#7c3aed1f" : "var(--muted)", color: areSettings.data?.areDefaultAutonomyMode === "full" ? "#7c3aed" : undefined }}>
                 <Bot className="size-4" />
               </span>
               <div className="min-w-48 flex-1">

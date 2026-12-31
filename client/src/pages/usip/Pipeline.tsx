@@ -859,7 +859,7 @@ export default function Pipeline() {
 
         {/* The Deal Autopilot's strip: what the current mode does (R43). */}
         <div className="rounded-lg border bg-card px-4 py-2.5 flex items-center gap-3 shadow-sm">
-          <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: mode === "off" ? "hsl(var(--muted))" : "#7c3aed1f", color: mode === "off" ? undefined : "#7c3aed" }}>
+          <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: mode === "off" ? "var(--muted)" : "#7c3aed1f", color: mode === "off" ? undefined : "#7c3aed" }}>
             {mode === "auto" ? <Zap className="size-4" /> : <Bot className="size-4" />}
           </span>
           <div className="min-w-0 flex-1">

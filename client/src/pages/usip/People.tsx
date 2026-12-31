@@ -193,7 +193,7 @@ function FilterGroup({
           {count ? (
             <span
               className="ml-0.5 inline-flex items-center justify-center rounded-full text-white dark:text-primary-foreground text-[10px] font-semibold size-4 shrink-0"
-              style={{ backgroundColor: "var(--people-accent, hsl(var(--foreground)))" }}
+              style={{ backgroundColor: "var(--people-accent, var(--foreground))" }}
             >
               {count}
             </span>
@@ -1253,7 +1253,7 @@ export default function People() {
                       >
                         <td className="sticky left-0 z-10 w-10 min-w-10 border-b border-border/60 bg-inherit px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
                           {selectedId === p.id && (
-                            <span aria-hidden className="absolute inset-y-0 left-0 w-[3px]" style={{ backgroundColor: "var(--people-accent, hsl(var(--foreground)))" }} />
+                            <span aria-hidden className="absolute inset-y-0 left-0 w-[3px]" style={{ backgroundColor: "var(--people-accent, var(--foreground))" }} />
                           )}
                           <Checkbox aria-label="Select person"
                             checked={matchingAll || checked.has(p.id)}
@@ -1410,7 +1410,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
     >
       {/* panel header */}
       <div className="relative shrink-0 flex h-11 items-center justify-between border-b border-border px-4">
-        <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: "var(--people-accent, hsl(var(--foreground)))" }} />
+        <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: "var(--people-accent, var(--foreground))" }} />
         <span className="text-sm font-semibold">Quick Preview</span>
         <button onClick={onClose} className="rounded-md p-1 text-muted-foreground hover:text-foreground" aria-label="Close preview">
           <X className="size-4" />
@@ -1454,7 +1454,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
                     <span
                       aria-hidden
                       className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", i > 0 && "bg-border")}
-                      style={i === 0 ? { backgroundColor: "var(--people-accent, hsl(var(--foreground)))" } : undefined}
+                      style={i === 0 ? { backgroundColor: "var(--people-accent, var(--foreground))" } : undefined}
                     />
                     <div className="min-w-0">
                       <div className="truncate text-xs leading-snug" title={a.label}>{a.label}</div>
@@ -1662,7 +1662,7 @@ function AiEmptyState({
     <div className="max-w-2xl mx-auto px-4 py-14 text-center">
       <div
         className="mx-auto size-12 rounded-xl text-white flex items-center justify-center mb-4 shadow-sm"
-        style={{ backgroundColor: "var(--people-accent, hsl(var(--foreground)))" }}
+        style={{ backgroundColor: "var(--people-accent, var(--foreground))" }}
       >
         <Sparkles className="size-6" />
       </div>

@@ -477,7 +477,7 @@ export default function EmailsV2() {
               <div className="p-4 space-y-4 border-b border-border">
               {/* AI auto-send control */}
               <div className="rounded-lg border bg-card px-4 py-3 flex items-center gap-3 shadow-sm">
-                <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: s?.aiAutoSendEnabled ? "#7c3aed1f" : "hsl(var(--muted))", color: s?.aiAutoSendEnabled ? "#7c3aed" : undefined }}>
+                <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: s?.aiAutoSendEnabled ? "#7c3aed1f" : "var(--muted)", color: s?.aiAutoSendEnabled ? "#7c3aed" : undefined }}>
                   {s?.aiAutoSendEnabled ? <Zap className="size-4" /> : <Bot className="size-4" />}
                 </span>
                 <div className="min-w-0 flex-1">

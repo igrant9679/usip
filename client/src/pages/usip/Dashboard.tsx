@@ -567,9 +567,9 @@ export function DashboardOverview() {
                         <stop offset="95%" stopColor="#C084FC" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                    <YAxis tickFormatter={fmtAxis} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} width={56} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} />
+                    <YAxis tickFormatter={fmtAxis} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} width={56} />
                     <Tooltip content={<RevenueTooltip />} />
                     <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 12 }} />
                     <Area type="monotone" dataKey="revenue"  name="Total Revenue"      stroke={accent}    strokeWidth={2.5} fill="url(#gradRevenue)"  dot={false} activeDot={{ r: 4 }} />
@@ -651,10 +651,10 @@ export function DashboardOverview() {
               ) : (
                 <ResponsiveContainer width="100%" height={200}>
                   <BarChart data={funnel ?? []} layout="vertical" margin={{ top: 0, right: 16, left: 0, bottom: 0 }}>
-                    <XAxis type="number" tickFormatter={fmtAxis} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                    <YAxis type="category" dataKey="stage" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} width={80} />
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
-                    <Tooltip content={<FunnelTooltip />} cursor={{ fill: "hsl(var(--muted))", opacity: 0.3 }} />
+                    <XAxis type="number" tickFormatter={fmtAxis} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} />
+                    <YAxis type="category" dataKey="stage" tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} width={80} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
+                    <Tooltip content={<FunnelTooltip />} cursor={{ fill: "var(--muted)", opacity: 0.3 }} />
                     <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={22}>
                       {(funnel ?? []).map((entry, i) => (
                         <Cell key={i} fill={STAGE_COLORS[entry.stage] ?? accent} />

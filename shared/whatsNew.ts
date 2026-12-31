@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "charts-in-dark-theme", at: "2026-12-31T17:00:00Z",
+    title: "Charts can be read on the dark theme",
+    body: "Chart labels, gridlines and pop-up boxes now use the theme's own colours. On the dark theme the labels were black on a dark background and could not be seen. On the light theme they are now the same grey as other small text.",
+    href: "/v2/home?view=pipeline",
+  },
+  {
     id: "tasks-on-a-phone", at: "2026-12-31T16:00:00Z",
     title: "Tasks can be read on a phone",
     body: "On a phone, the Tasks page now shows each task's whole title, with its priority and due date on the line below. Titles used to be cut to their first few letters. AI drafts and items waiting for your approval got the same room.",

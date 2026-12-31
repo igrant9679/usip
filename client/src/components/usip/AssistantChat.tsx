@@ -245,7 +245,7 @@ function MessageRow({ m, index, accent, loading, onConfirm, onDecline, onPick }:
 }) {
   return (
     <div className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-      <div className="max-w-[92%] rounded-2xl px-3.5 py-2 text-sm" style={m.role === "user" ? { backgroundColor: accent, color: "white" } : { backgroundColor: "hsl(var(--muted))" }}>
+      <div className="max-w-[92%] rounded-2xl px-3.5 py-2 text-sm" style={m.role === "user" ? { backgroundColor: accent, color: "white" } : { backgroundColor: "var(--muted)" }}>
         {m.role === "assistant" && (m.toolEvents?.length ?? 0) > 0 && (
           <div className="mb-1.5 flex flex-wrap gap-1">
             {m.toolEvents!.map((t, j) => (
