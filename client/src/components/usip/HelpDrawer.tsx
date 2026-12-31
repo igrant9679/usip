@@ -302,7 +302,7 @@ function TourCard({
     <div className="rounded-lg border border-border bg-card px-3 py-2.5 flex items-start gap-3">
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-xs text-violet-500 font-medium">
+          <span className="text-xs text-violet-600 dark:text-violet-400 font-medium">
             {TOUR_TYPE_LABEL[tour.type] ?? tour.type}
           </span>
           {isCompleted && (
@@ -452,7 +452,7 @@ export function HelpDrawer({ onClose }: { onClose: () => void }) {
         <div className="px-4 py-2 border-t border-border flex items-center justify-between">
           <a
             href="/help"
-            className="text-xs text-violet-500 hover:text-violet-700 font-medium"
+            className="text-xs text-violet-600 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 font-medium"
           >
             Open full Help Center →
           </a>

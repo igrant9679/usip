@@ -58,7 +58,7 @@ const ALERT_CONFIG: Record<
   no_activity: {
     label: "No Activity",
     icon: Clock,
-    color: "text-orange-600",
+    color: "text-orange-700 dark:text-orange-400",
     bg: "bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800",
     description: (d) => `No activity logged in the past ${d?.daysSinceActivity ?? 14} days`,
   },
@@ -82,7 +82,7 @@ const ALERT_CONFIG: Record<
   amount_change: {
     label: "Amount Changed",
     icon: DollarSign,
-    color: "text-yellow-600",
+    color: "text-yellow-700 dark:text-yellow-400",
     bg: "bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800",
     description: (d) =>
       d?.previousAmount && d?.currentAmount
@@ -198,7 +198,7 @@ function StuckDealCard({ deal, onAction }: { deal: any; onAction: () => void }) 
               </p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <Badge variant="outline" className="text-xs text-amber-600 border-amber-400">Stuck Deal</Badge>
+              <Badge variant="outline" className="text-xs text-amber-700 dark:text-amber-400 border-amber-400">Stuck Deal</Badge>
               <Badge variant="secondary" className="text-xs">{stageLabel(deal.stage)}</Badge>
             </div>
           </div>
@@ -206,10 +206,10 @@ function StuckDealCard({ deal, onAction }: { deal: any; onAction: () => void }) 
             {deal.value && <span className="text-xs text-muted-foreground">${Number(deal.value).toLocaleString()}</span>}
             {deal.ownerName && <span className="text-xs text-muted-foreground">Owner: {deal.ownerName}</span>}
             <div className="ml-auto flex gap-2">
-              <Button size="sm" variant="ghost" className="h-6 text-xs px-2 text-blue-600 hover:text-blue-700" onClick={() => setLogOpen(true)}>
+              <Button size="sm" variant="ghost" className="h-6 text-xs px-2 text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300" onClick={() => setLogOpen(true)}>
                 <MessageSquarePlus className="h-3 w-3 mr-1" />Log Activity
               </Button>
-              <Button size="sm" variant="ghost" className="h-6 text-xs px-2 text-emerald-600 hover:text-emerald-700" onClick={() => setMoveOpen(true)}>
+              <Button size="sm" variant="ghost" className="h-6 text-xs px-2 text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300" onClick={() => setMoveOpen(true)}>
                 <ArrowRightCircle className="h-3 w-3 mr-1" />Move Stage
               </Button>
               <Link href="/pipeline"><Button size="sm" variant="ghost" className="h-6 text-xs px-2">View</Button></Link>
@@ -531,12 +531,12 @@ export default function PipelineAlerts() {
       {/* Summary KPI row */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {[
-          { type: "no_activity", label: "No Activity", icon: Clock, color: "text-orange-600" },
+          { type: "no_activity", label: "No Activity", icon: Clock, color: "text-orange-700 dark:text-orange-400" },
           { type: "closing_soon_regression", label: "Closing Soon", icon: TrendingDown, color: "text-red-600 dark:text-red-400" },
           { type: "past_close_date", label: "Past Close", icon: CalendarX, color: "text-rose-700" },
           { type: "no_champion", label: "No Champion", icon: UserX, color: "text-purple-600" },
-          { type: "amount_change", label: "Amount Changed", icon: DollarSign, color: "text-yellow-600" },
-          { type: "deal_stuck", label: "Stuck Deals", icon: Timer, color: "text-amber-600", stuckCount: true },
+          { type: "amount_change", label: "Amount Changed", icon: DollarSign, color: "text-yellow-700 dark:text-yellow-400" },
+          { type: "deal_stuck", label: "Stuck Deals", icon: Timer, color: "text-amber-700 dark:text-amber-400", stuckCount: true },
         ].map(({ type, label, icon: Icon, color, stuckCount }) => (
           <Card
             key={type}

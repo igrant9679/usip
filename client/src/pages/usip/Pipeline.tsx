@@ -222,9 +222,9 @@ function DealCard({
           <div className="flex items-start gap-1.5">
             <Zap
               className={`size-3 mt-0.5 shrink-0 ${
-                topNba.priority === "high" ? "text-red-500"
-                  : topNba.priority === "medium" ? "text-amber-500"
-                  : "text-blue-500"
+                topNba.priority === "high" ? "text-red-600 dark:text-red-400"
+                  : topNba.priority === "medium" ? "text-amber-700 dark:text-amber-400"
+                  : "text-blue-600 dark:text-blue-400"
               }`}
             />
             <p className="text-[10px] text-foreground/80 line-clamp-2 leading-relaxed">{topNba.action}</p>
@@ -744,7 +744,7 @@ export default function Pipeline() {
           <span className="text-amber-700 dark:text-amber-300 font-medium">Showing deals for {ownerName ?? "one rep"}.</span>
           <button
             onClick={() => setFilterParam("owner", null)}
-            className="ml-auto flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 hover:underline"
+            className="ml-auto flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400 hover:underline"
           >
             <X className="size-3" /> Clear filter
           </button>

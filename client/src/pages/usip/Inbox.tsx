@@ -104,7 +104,7 @@ export function NotificationsPanel() {
               {f === "all" && unreadCount > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px]">{unreadCount}</Badge>}
               {f === "email_reply" && replyCount > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px]">{replyCount}</Badge>}
               {f === "are_event" && areCount > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px] bg-violet-500/20 text-violet-600">{areCount}</Badge>}
-              {f === "mention" && mentionCount > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px] bg-blue-500/20 text-blue-600">{mentionCount}</Badge>}
+              {f === "mention" && mentionCount > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px] bg-blue-500/20 text-blue-700 dark:text-blue-400">{mentionCount}</Badge>}
             </button>
           ))}
           <div className="flex-1" />
@@ -190,7 +190,7 @@ export function NotificationsPanel() {
                         </Link>
                       )}
                       {isVoiceCall && (
-                        <Link href="/v2/calls" className="text-[11px] text-sky-600 hover:underline flex items-center gap-1">
+                        <Link href="/v2/calls" className="text-[11px] text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1">
                           <Phone className="size-3" /> View call
                         </Link>
                       )}

@@ -375,7 +375,7 @@ function SmtpTab({ canEdit }: { canEdit: boolean }) {
     <Section title="Email Delivery (SMTP)" description="Configure outbound SMTP so approved email drafts are sent via your own mail server.">
       <div className="grid gap-4 max-w-xl">
         {cfg.data?.lastTestStatus && (
-          <div className={`flex items-center gap-2 text-sm px-3 py-2 rounded-md ${cfg.data.lastTestStatus === "ok" ? "bg-green-500/10 text-green-600" : "bg-red-500/10 text-red-600"}`}>
+          <div className={`flex items-center gap-2 text-sm px-3 py-2 rounded-md ${cfg.data.lastTestStatus === "ok" ? "bg-green-500/10 text-green-700 dark:text-green-400" : "bg-red-500/10 text-red-600"}`}>
             {cfg.data.lastTestStatus === "ok" ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" />}
             Last test: {cfg.data.lastTestStatus === "ok" ? "Connection verified" : cfg.data.lastTestError ?? "Error"}
             {cfg.data.lastTestedAt && <span className="ml-auto text-xs text-muted-foreground">{new Date(cfg.data.lastTestedAt).toLocaleString()}</span>}
@@ -1158,7 +1158,7 @@ function IntegrationsTab() {
                     </div>
                     <div className="text-xs text-muted-foreground">{meta.hint}</div>
                     {row?.lastTestResult && (
-                      <div className={`text-xs mt-0.5 ${row.status === "error" ? "text-red-500" : "text-muted-foreground"}`}>
+                      <div className={`text-xs mt-0.5 ${row.status === "error" ? "text-red-600 dark:text-red-400" : "text-muted-foreground"}`}>
                         Last test: {row.lastTestResult}
                       </div>
                     )}
@@ -1328,7 +1328,7 @@ function PlacesBudgetSection({ isAdmin }: { isAdmin: boolean }) {
             </div>
           )}
           {data.thresholdAlertSentAt && !data.capReached && (
-            <div className="mt-2 text-xs text-amber-600">
+            <div className="mt-2 text-xs text-amber-700 dark:text-amber-400">
               Threshold alert sent {new Date(data.thresholdAlertSentAt).toLocaleString()}.
             </div>
           )}
@@ -1876,7 +1876,7 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">Block invalid emails from sequences</div>
             <div className="text-xs text-muted-foreground mt-0.5">
-              When enabled, people and contacts whose email was checked and came back <span className="font-mono text-rose-600 dark:text-rose-400">invalid</span> cannot be enrolled in any sequence, by hand or by a rule. Those with <span className="font-mono text-yellow-600">risky</span> or <span className="font-mono text-yellow-600">accept_all</span> status are still allowed.
+              When enabled, people and contacts whose email was checked and came back <span className="font-mono text-rose-600 dark:text-rose-400">invalid</span> cannot be enrolled in any sequence, by hand or by a rule. Those with <span className="font-mono text-yellow-700 dark:text-yellow-400">risky</span> or <span className="font-mono text-yellow-700 dark:text-yellow-400">accept_all</span> status are still allowed.
             </div>
           </div>
           <label className="flex items-center gap-2 shrink-0 pt-0.5 cursor-pointer">
@@ -1940,11 +1940,11 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
               <div className="flex flex-col gap-1.5 pt-0.5">
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
                   <input type="checkbox" checked={reverifyRisky} onChange={(e) => setReverifyRisky(e.target.checked)} disabled={!isAdmin || reverifyInterval === "disabled"} className="size-3.5" />
-                  <span className="text-orange-600 font-medium">Risky</span>
+                  <span className="text-orange-700 dark:text-orange-400 font-medium">Risky</span>
                 </label>
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
                   <input type="checkbox" checked={reverifyAcceptAll} onChange={(e) => setReverifyAcceptAll(e.target.checked)} disabled={!isAdmin || reverifyInterval === "disabled"} className="size-3.5" />
-                  <span className="text-yellow-600 font-medium">Accept-All</span>
+                  <span className="text-yellow-700 dark:text-yellow-400 font-medium">Accept-All</span>
                 </label>
               </div>
             </div>
@@ -2218,7 +2218,7 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
                 </div>
               )}
               {sampleQ.data && sampleTotal === 0 && (
-                <div className="mt-1 text-xs text-emerald-600">No sample data in this workspace.</div>
+                <div className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">No sample data in this workspace.</div>
               )}
             </div>
             <Button

@@ -52,7 +52,7 @@ export function ActionCard({
         className={cn(
           "flex size-7 items-center justify-center rounded-full border transition-colors",
           completed
-            ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+            ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
             : "border-border bg-muted/40 text-muted-foreground",
         )}
       >
@@ -60,7 +60,7 @@ export function ActionCard({
       </span>
       <span className="text-[13px] font-medium leading-tight">{label}</span>
       {sublabel && (
-        <span className={cn("text-[11px] leading-tight", completed ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
+        <span className={cn("text-[11px] leading-tight", completed ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>
           {sublabel}
         </span>
       )}

@@ -555,7 +555,7 @@ function RuleEditor({ rule, options, onSave, onTest, isSaving }: { rule: any; op
                     <ConditionValue field={c.field} op={c.op} value={String(c.value ?? "")} options={options} ariaLabel={`Condition ${i + 1} value`}
                       onChange={(v) => setConds(conds.map((x, j) => j === i ? { ...x, value: v } : x))} />
                   </div>
-                  <button aria-label="Remove condition" onClick={() => setConds(conds.filter((_, j) => j !== i))} className="col-span-1 text-muted-foreground hover:text-rose-600 flex items-center justify-center"><Trash2 className="size-3.5" /></button>
+                  <button aria-label="Remove condition" onClick={() => setConds(conds.filter((_, j) => j !== i))} className="col-span-1 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center"><Trash2 className="size-3.5" /></button>
                 </div>
               ))}
             </div>
@@ -582,7 +582,7 @@ function RuleEditor({ rule, options, onSave, onTest, isSaving }: { rule: any; op
                       <option key={v} value={v}>{actionSupportsEntity(v, entity) ? l : `${l} — not supported on a ${entity}`}</option>
                     ))}
                   </select>
-                  <button aria-label="Remove action" onClick={() => setActs(acts.filter((_, j) => j !== i))} className="text-muted-foreground hover:text-rose-600"><Trash2 className="size-3.5" /></button>
+                  <button aria-label="Remove action" onClick={() => setActs(acts.filter((_, j) => j !== i))} className="text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400"><Trash2 className="size-3.5" /></button>
                 </div>
                 <ActionParams act={a} index={i} entity={entity} options={options}
                   onChange={(params) => setActs(acts.map((x, j) => j === i ? { ...x, params } : x))} />

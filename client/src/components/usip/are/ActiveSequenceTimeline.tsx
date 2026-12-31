@@ -28,9 +28,9 @@ export interface ExecRow {
 }
 
 const STATE = {
-  sent: { icon: Check, cls: "text-emerald-600 dark:text-emerald-400", ring: "border-emerald-500/40 bg-emerald-500/10" },
+  sent: { icon: Check, cls: "text-emerald-700 dark:text-emerald-400", ring: "border-emerald-500/40 bg-emerald-500/10" },
   scheduled: { icon: Clock, cls: "text-muted-foreground", ring: "border-border bg-muted/40" },
-  paused: { icon: Pause, cls: "text-amber-600 dark:text-amber-400", ring: "border-amber-500/40 bg-amber-500/10" },
+  paused: { icon: Pause, cls: "text-amber-700 dark:text-amber-400", ring: "border-amber-500/40 bg-amber-500/10" },
   failed: { icon: AlertTriangle, cls: "text-rose-600 dark:text-rose-400", ring: "border-rose-500/40 bg-rose-500/10" },
   skipped: { icon: Ban, cls: "text-muted-foreground/70", ring: "border-border bg-muted/20" },
 } as const;

@@ -513,7 +513,7 @@ function FormEnrichmentTab() {
               <div className="text-xs text-muted-foreground truncate">{[r.email, r.company].filter(Boolean).join(" · ") || "—"}</div>
             </div>
             {r.bridged ? (
-              <a href={`/prospects/${r.prospectId}`} className="text-xs text-sky-600 hover:underline shrink-0">
+              <a href={`/prospects/${r.prospectId}`} className="text-xs text-sky-700 dark:text-sky-400 hover:underline shrink-0">
                 Prospect #{r.prospectId}
               </a>
             ) : (

@@ -151,7 +151,7 @@ export function ProspectScoringPanel({ objectType, objectId }: { objectType: Obj
                   const prev = h.previousScore == null ? null : Number(h.previousScore);
                   const next = Number(h.newScore);
                   const Icon = prev == null || next === prev ? Minus : next > prev ? TrendingUp : TrendingDown;
-                  const color = prev == null || next === prev ? "text-muted-foreground" : next > prev ? "text-emerald-600" : "text-red-600 dark:text-red-400";
+                  const color = prev == null || next === prev ? "text-muted-foreground" : next > prev ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400";
                   return (
                     <div key={h.id} className="flex items-center gap-2 text-[11px]">
                       <Icon className={`size-3 ${color}`} />

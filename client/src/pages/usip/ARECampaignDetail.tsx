@@ -37,7 +37,7 @@ import { NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
  *  client/ — a class string it cannot see is never generated. */
 const ENRICHMENT_TONE_CLASS: Record<EnrichmentErrorTone, string> = {
   info: "text-[#8B5A2B] dark:text-[#C08457]",
-  warn: "text-amber-600 dark:text-amber-500",
+  warn: "text-amber-700 dark:text-amber-500",
   error: "text-destructive/90",
 };
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -633,14 +633,14 @@ function ProspectRow({
       {/* Actions */}
       <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
         {p.enrichmentStatus === "pending" && (
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-blue-500 hover:text-blue-600"
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300"
             title="Enrich"
             onClick={() => confirmAction({ title: "Enrich this prospect?", cost: { kind: "areEnrich", people: 1 }, confirmLabel: "Spend and enrich", destructive: false }, () => enrich.mutate({ prospectId: p.id }))} disabled={enrich.isPending}>
             {enrich.isPending ? <Loader2 className="size-3 animate-spin" /> : <FlaskConical className="size-3" />}
           </Button>
         )}
         {p.enrichmentStatus === "failed" && (
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-amber-600 hover:text-amber-700"
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300"
             title="Retry enrichment"
             onClick={() => confirmAction({ title: "Enrich this prospect?", cost: { kind: "areEnrich", people: 1 }, confirmLabel: "Spend and enrich", destructive: false }, () => enrich.mutate({ prospectId: p.id }))} disabled={enrich.isPending}>
             {enrich.isPending ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
@@ -649,7 +649,7 @@ function ProspectRow({
         {p.enrichmentStatus === "complete" && (p.sequenceStatus === "pending" || p.sequenceStatus === "canceled") && (
           <Button
             size="sm" variant="ghost"
-            className="h-7 px-2 text-xs text-violet-500 hover:text-violet-600 gap-1"
+            className="h-7 px-2 text-xs text-violet-600 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 gap-1"
             onClick={() => genSeq.mutate({ prospectId: p.id, campaignId })}
             disabled={genSeq.isPending}
             title={genSeq.isPending ? `Generating… ${elapsed}s` : "Generate sequence"}
@@ -663,7 +663,7 @@ function ProspectRow({
           </Button>
         )}
         {p.enrichmentStatus === "complete" && (p.sequenceStatus === "pending" || p.sequenceStatus === "canceled") && (
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] gap-1 text-emerald-600 hover:text-emerald-700"
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] gap-1 text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300"
             title="Approve for sequencing"
             onClick={() => approve.mutate({ prospectId: p.id })} disabled={approve.isPending}>
             {approve.isPending ? <Loader2 className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />} Approve
@@ -729,9 +729,9 @@ function ProspectNotes({ prospectId, campaignId }: { prospectId: number; campaig
 
   const CATEGORIES = [
     { value: "general", label: "General", color: "bg-muted text-muted-foreground" },
-    { value: "qualification", label: "Qualification", color: "bg-blue-500/10 text-blue-600" },
+    { value: "qualification", label: "Qualification", color: "bg-blue-500/10 text-blue-700 dark:text-blue-400" },
     { value: "objection", label: "Objection", color: "bg-red-500/10 text-red-600" },
-    { value: "follow_up", label: "Follow-up", color: "bg-amber-500/10 text-amber-600" },
+    { value: "follow_up", label: "Follow-up", color: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
     { value: "intel", label: "Intel", color: "bg-violet-500/10 text-violet-600" },
   ];
   const catColor = (cat: string) => CATEGORIES.find(c => c.value === cat)?.color ?? "bg-muted text-muted-foreground";
@@ -1391,7 +1391,7 @@ function SequencesTab({ campaignId, campaign, focus, onOpenSettings }: { campaig
                   const off = sanitizeDayOffsets(r.cadenceDayOffsets);
                   return off ? (
                     <span
-                      className="text-[10px] px-1.5 py-0.5 rounded-full border border-sky-400/40 bg-sky-400/10 text-sky-600 dark:text-sky-400 shrink-0"
+                      className="text-[10px] px-1.5 py-0.5 rounded-full border border-sky-400/40 bg-sky-400/10 text-sky-700 dark:text-sky-400 shrink-0"
                       title={`Custom timeline — steps on day ${off.join(", ")}`}
                     >
                       custom timing
@@ -1580,7 +1580,7 @@ function SequenceDrawer({ row, campaignGapDays, onClose, refetch }: { row: any; 
                       skipped forever; the viewer showed it exactly like a step
                       that sends. 2026-09-20. */}
                   {!isSendableChannel(s.channel ?? "email") && (
-                    <span className="text-amber-600" title={UNSENDABLE_CHANNEL_REASON[String(s.channel ?? "").toLowerCase()]}>
+                    <span className="text-amber-700 dark:text-amber-400" title={UNSENDABLE_CHANNEL_REASON[String(s.channel ?? "").toLowerCase()]}>
                       · will not send
                     </span>
                   )}
@@ -2251,7 +2251,7 @@ function SignalRow({ s, onOpen, selected, onToggleSelect }: { s: SignalFeedRow; 
           {/* What VELOCITY did about it — attributed to the engine, not the
               person, so "added to the suppression list" can't read as theirs. */}
           {action ? (
-            <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+            <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-700 dark:text-emerald-400">
               <Bot className="size-3 shrink-0" />
               Velocity {action.charAt(0).toLowerCase() + action.slice(1)}
             </div>
@@ -2872,9 +2872,9 @@ function ARECampaignDetailPage() {
 
   const statusColor = campaign.status === "active" ? "#34D399" : campaign.status === "paused" ? "#F59E0B" : "#94A3B8";
   const autonomyColor =
-    campaign.autonomyMode === "full" ? "border-emerald-500/30 text-emerald-600 bg-emerald-500/10"
-    : campaign.autonomyMode === "batch_approval" ? "border-blue-500/30 text-blue-600 bg-blue-500/10"
-    : "border-amber-500/30 text-amber-600 bg-amber-500/10";
+    campaign.autonomyMode === "full" ? "border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10"
+    : campaign.autonomyMode === "batch_approval" ? "border-blue-500/30 text-blue-700 dark:text-blue-400 bg-blue-500/10"
+    : "border-amber-500/30 text-amber-700 dark:text-amber-400 bg-amber-500/10";
 
   return (
     <Shell title={campaign.name}>
@@ -3378,9 +3378,9 @@ function ARECampaignDetailPage() {
                 <div className="rounded-xl border divide-y">
                   {scrapeJobs.map((job) => {
                     const statusColor =
-                      job.status === "complete" ? "text-emerald-500"
+                      job.status === "complete" ? "text-emerald-700 dark:text-emerald-400"
                       : job.status === "failed" ? "text-destructive"
-                      : job.status === "running" ? "text-blue-500"
+                      : job.status === "running" ? "text-blue-600 dark:text-blue-400"
                       : "text-muted-foreground";
                     const StatusIcon =
                       job.status === "complete" ? CheckCircle2
@@ -3482,7 +3482,7 @@ function ARECampaignDetailPage() {
                     const o = outcomeOf(d);
                     return o === "meeting" ? <Badge className="text-[10px] px-1.5 py-0 h-4 bg-emerald-600 text-white border-0">Meeting</Badge>
                       : o === "replied" ? <Badge className="text-[10px] px-1.5 py-0 h-4 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">Replied</Badge>
-                        : o === "opened" ? <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-blue-500/30 text-blue-600">Opened</Badge>
+                        : o === "opened" ? <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-blue-500/30 text-blue-600 dark:text-blue-400">Opened</Badge>
                           : <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 text-muted-foreground">{OUTCOME_LABEL[o]}</Badge>;
                   };
                   // A column header is the sort button: click to sort by it,
@@ -3589,7 +3589,7 @@ function ARECampaignDetailPage() {
                                       {agg ? <> · {agg.replies} replied · {agg.meetings} meeting{agg.meetings === 1 ? "" : "s"}</> : null}
                                     </span>
                                     {agg && agg.sent > 0 && !agg.sampleSufficient && (
-                                      <span className="text-[10px] text-amber-600 dark:text-amber-500">too few sends to judge the step yet</span>
+                                      <span className="text-[10px] text-amber-700 dark:text-amber-500">too few sends to judge the step yet</span>
                                     )}
                                   </div>
                                 </TableCell>
@@ -3870,7 +3870,7 @@ function ARECampaignDetailPage() {
                       </div>
                     )}
                     {respacePlan?.applied && (
-                      <p className="text-[11px] text-emerald-600">Re-spaced {respacePlan.rowsMoved} step{respacePlan.rowsMoved === 1 ? "" : "s"} across {respacePlan.prospectsTouched} prospect{respacePlan.prospectsTouched === 1 ? "" : "s"} onto the {respacePlan.gapDays}-day cadence.</p>
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400">Re-spaced {respacePlan.rowsMoved} step{respacePlan.rowsMoved === 1 ? "" : "s"} across {respacePlan.prospectsTouched} prospect{respacePlan.prospectsTouched === 1 ? "" : "s"} onto the {respacePlan.gapDays}-day cadence.</p>
                     )}
                   </div>
                 </CardContent>
@@ -4223,7 +4223,7 @@ function ARECampaignDetailPage() {
                                 <div className="flex items-center gap-1.5">
                                   <span className="font-medium tabular-nums">
                                     {run.requalified > 0 ? (
-                                      <span className="text-emerald-600 dark:text-emerald-400">{run.requalified} re-qualified</span>
+                                      <span className="text-emerald-700 dark:text-emerald-400">{run.requalified} re-qualified</span>
                                     ) : (
                                       <span className="text-muted-foreground">0 re-qualified</span>
                                     )}
@@ -4288,7 +4288,7 @@ function ARECampaignDetailPage() {
                         Consider updating your ICP profile to better match your target market, or lower the auto-approve threshold for a more permissive sweep.
                       </p>
                       <div className="flex items-center gap-3 mt-2">
-                        <Link href="/are/icp" className="text-[11px] text-amber-600 dark:text-amber-400 hover:underline font-medium flex items-center gap-1">
+                        <Link href="/are/icp" className="text-[11px] text-amber-700 dark:text-amber-400 hover:underline font-medium flex items-center gap-1">
                           <Brain className="size-3" /> Update ICP Profile
                         </Link>
                         <button
@@ -4355,7 +4355,7 @@ function ARECampaignDetailPage() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="text-[10px] h-6 px-2 gap-1 text-violet-600 hover:text-violet-700 hover:bg-violet-500/10 mt-0.5"
+                        className="text-[10px] h-6 px-2 gap-1 text-violet-600 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 hover:bg-violet-500/10 mt-0.5"
                         onClick={() => reEvaluate.mutate({ prospectId: item.id })}
                         disabled={reEvaluate.isPending}
                       >
@@ -4649,7 +4649,7 @@ function ARECampaignDetailPage() {
                   )}
                 </span>
               </span>
-              <span className="block text-amber-600 dark:text-amber-400">
+              <span className="block text-amber-700 dark:text-amber-400">
                 This action cannot be undone.
               </span>
             </AlertDialogDescription>

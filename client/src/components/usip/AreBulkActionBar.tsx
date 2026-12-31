@@ -362,7 +362,7 @@ export function AreBulkActionBar({ campaignId, selection, actions, onDone, timel
                   <Label className="text-xs">Note (optional)</Label>
                   <Input aria-label="Note (optional)" value={reason} onChange={(e) => setReason(e.target.value)} className="h-8 text-sm" />
                 </div>
-                <p className="text-[11px] text-amber-600">Adds each email to the campaigns' suppression list and the site-wide email suppressions, and cancels anything scheduled for them in this campaign. No sender in Velocity will email them again.</p>
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">Adds each email to the campaigns' suppression list and the site-wide email suppressions, and cancels anything scheduled for them in this campaign. No sender in Velocity will email them again.</p>
               </>
             )}
             {pending?.params === "regenerate" && (
@@ -432,7 +432,7 @@ export function AreBulkActionBar({ campaignId, selection, actions, onDone, timel
                   <p className="text-[11px] text-destructive">The last step lands more than a year out — shorten the gaps.</p>
                 )}
                 {(timeline?.withoutSequence ?? 0) > 0 && (
-                  <p className="text-[11px] text-amber-600">
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400">
                     {timeline!.withoutSequence} of the selected prospect{timeline!.withoutSequence === 1 ? " has" : "s have"} no
                     generated sequence yet — the timing still saves and applies once their sequence is generated.
                   </p>

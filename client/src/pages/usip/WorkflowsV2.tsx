@@ -508,12 +508,12 @@ export default function WorkflowsV2() {
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium truncate">{c.name}</div>
                       <div className="text-[11px] text-muted-foreground">
-                        {(c.prospectsDiscovered ?? 0)} found · {(c.prospectsContacted ?? 0)} contacted · {(c.prospectsReplied ?? 0)} replied · <b className="text-emerald-600 dark:text-emerald-400">{(c.meetingsBooked ?? 0)} meetings</b>
+                        {(c.prospectsDiscovered ?? 0)} found · {(c.prospectsContacted ?? 0)} contacted · {(c.prospectsReplied ?? 0)} replied · <b className="text-emerald-700 dark:text-emerald-400">{(c.meetingsBooked ?? 0)} meetings</b>
                       </div>
                     </div>
                     <span className="shrink-0 text-[10px] rounded px-1.5 py-0.5 bg-secondary text-muted-foreground capitalize">{c.status}</span>
                     {c.status === "active" ? (
-                      <Button size="icon" variant="ghost" className="size-7" title="Pause" disabled={campaignSwitch.isPending} onClick={() => campaignSwitch.pause(c.id)}><Pause className="size-3.5" /></Button>
+                      <Button size="icon" variant="ghost" className="size-7" title="Pause" aria-label={`Pause ${c.name}`} disabled={campaignSwitch.isPending} onClick={() => campaignSwitch.pause(c.id)}><Pause className="size-3.5" /></Button>
                     ) : c.status === "paused" || c.status === "draft" ? (
                       <Button size="icon" variant="ghost" className="size-7" title="Start" aria-label={`Start ${c.name}`} disabled={campaignSwitch.isPending} onClick={() => campaignSwitch.start(c)}><Play className="size-3.5" /></Button>
                     ) : null}

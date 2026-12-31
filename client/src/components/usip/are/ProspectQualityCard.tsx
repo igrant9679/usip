@@ -146,7 +146,7 @@ export function ProspectQualityCard() {
   const issues = a.missingName + a.badLinkedinUrl + a.badSourceUrl + a.unlinkedPerson + a.duplicateRows + a.unreconcilable;
   const stat = (label: string, value: number, warn: boolean) => (
     <div className="flex items-center gap-1.5 text-xs">
-      <span className={warn && value > 0 ? "font-semibold text-amber-600" : "font-semibold"}>{value}</span>
+      <span className={warn && value > 0 ? "font-semibold text-amber-700 dark:text-amber-400" : "font-semibold"}>{value}</span>
       <span className="text-muted-foreground">{label}</span>
     </div>
   );

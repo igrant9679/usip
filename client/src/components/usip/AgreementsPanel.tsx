@@ -16,8 +16,8 @@ import { toast } from "sonner";
 const KIND_LABEL: Record<string, string> = { nda: "NDA", msa: "Master agreement", sow: "Statement of work", contract: "Contract", other: "Other" };
 const STATUS_STYLE: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
-  sent: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  signed: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  sent: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  signed: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
   expired: "bg-red-500/15 text-red-600 dark:text-red-400",
   cancelled: "bg-muted text-muted-foreground line-through",
 };
@@ -61,7 +61,7 @@ export function AgreementsPanel({ accountId, opportunityId }: { accountId?: numb
                   <span className="font-medium text-foreground">{a.title}</span>
                   <span className="text-muted-foreground">{KIND_LABEL[a.kind] ?? a.kind}</span>
                   <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${STATUS_STYLE[a.status] ?? ""}`}>{a.status}</span>
-                  {ending && <span className="text-[11px] text-amber-600 dark:text-amber-400">ends soon</span>}
+                  {ending && <span className="text-[11px] text-amber-700 dark:text-amber-400">ends soon</span>}
                 </div>
                 <p className="text-muted-foreground">
                   {[a.sentAt && `Sent ${day(a.sentAt)}`, a.signedAt && `Signed ${day(a.signedAt)}${a.signedName ? ` by ${a.signedName}` : ""}`,

@@ -401,11 +401,11 @@ export function VoiceCallsChannel({ accent }: { accent: string }) {
   const activeAgents = ((agents.data ?? []) as Record<string, any>[]).filter((a) => a.status === "active").length;
 
   const tone: Record<string, string> = {
-    completed: "text-emerald-600 dark:text-emerald-400",
-    in_progress: "text-sky-600 dark:text-sky-400",
-    ringing: "text-sky-600 dark:text-sky-400",
+    completed: "text-emerald-700 dark:text-emerald-400",
+    in_progress: "text-sky-700 dark:text-sky-400",
+    ringing: "text-sky-700 dark:text-sky-400",
     failed: "text-rose-600 dark:text-rose-400",
-    no_answer: "text-amber-600 dark:text-amber-400",
+    no_answer: "text-amber-700 dark:text-amber-400",
     queued: "text-muted-foreground",
   };
   return (
@@ -511,7 +511,7 @@ function SocialDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Repl
             {reply.bodyText || "(no message text)"}
           </div>
           {reply.meetingId && (
-            <Link href="/v2/meetings" className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 hover:underline">
+            <Link href="/v2/meetings" className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
               <CalendarClock className="size-3.5" /> Meeting auto-proposed — open Meetings
             </Link>
           )}

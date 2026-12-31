@@ -106,7 +106,7 @@ export default function LeadDetail() {
           meta={<>
             {lead.title && <span className="inline-flex items-center gap-1"><Briefcase className="size-3.5" />{lead.title}</span>}
             {lead.company && <span className="inline-flex items-center gap-1"><Building2 className="size-3.5" />{lead.company}</span>}
-            {lead.email && <a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1 text-blue-600 hover:underline"><Mail className="size-3.5" />{lead.email}</a>}
+            {lead.email && <a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Mail className="size-3.5" />{lead.email}</a>}
           </>}
           actions={<>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditing(true)}><Pencil className="size-3.5" /> Edit</Button>

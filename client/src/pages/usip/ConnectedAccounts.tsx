@@ -86,10 +86,10 @@ const EXPIRED_STATUSES = new Set(["CREDENTIALS", "ERROR", "STOPPED"]);
 
 function StatusBadge({ status }: { status: string }) {
   if (status === "OK" || status === "CONNECTED") {
-    return <Badge className="bg-green-500/15 text-green-600 border-green-500/30 gap-1"><CheckCircle2 className="h-3 w-3" />Connected</Badge>;
+    return <Badge className="bg-green-500/15 text-green-700 dark:text-green-400 border-green-500/30 gap-1"><CheckCircle2 className="h-3 w-3" />Connected</Badge>;
   }
   if (status === "CONNECTING" || status === "PENDING") {
-    return <Badge className="bg-amber-500/15 text-amber-600 border-amber-500/30 gap-1"><Loader2 className="h-3 w-3 animate-spin" />Connecting</Badge>;
+    return <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 gap-1"><Loader2 className="h-3 w-3 animate-spin" />Connecting</Badge>;
   }
   if (status === "CREDENTIALS") {
     return <Badge className="bg-amber-500/15 text-amber-700 border-amber-500/30 gap-1"><TriangleAlert className="h-3 w-3" />Credentials expired</Badge>;
@@ -478,7 +478,7 @@ export default function ConnectedAccounts() {
         <div className="mx-6 mt-4 flex items-center gap-3 rounded-lg border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700">
           <Loader2 className="h-4 w-4 animate-spin shrink-0" />
           <span className="font-medium">Connecting...</span>
-          <span className="text-amber-600">Complete the authentication in the new tab. This page will update automatically when the connection is established.</span>
+          <span className="text-amber-700 dark:text-amber-400">Complete the authentication in the new tab. This page will update automatically when the connection is established.</span>
           <Button
             variant="ghost"
             size="sm"
@@ -553,7 +553,7 @@ export default function ConnectedAccounts() {
               <div className="flex items-center gap-3">
                 <Wifi className="h-8 w-8 text-violet-500" />
                 <div>
-                  <p className="text-2xl font-bold text-violet-500">{accounts.filter(a => a.status === "OK" || a.status === "CONNECTED").length}</p>
+                  <p className="text-2xl font-bold text-violet-600 dark:text-violet-400">{accounts.filter(a => a.status === "OK" || a.status === "CONNECTED").length}</p>
                   <p className="text-xs text-muted-foreground">Active connections</p>
                 </div>
               </div>
@@ -564,7 +564,7 @@ export default function ConnectedAccounts() {
               <div className="flex items-center gap-3">
                 <Loader2 className="h-8 w-8 text-amber-500" />
                 <div>
-                  <p className="text-2xl font-bold text-amber-500">{accounts.filter(a => a.status === "CONNECTING" || a.status === "PENDING").length}</p>
+                  <p className="text-2xl font-bold text-amber-700 dark:text-amber-400">{accounts.filter(a => a.status === "CONNECTING" || a.status === "PENDING").length}</p>
                   <p className="text-xs text-muted-foreground">Connecting</p>
                 </div>
               </div>
@@ -575,7 +575,7 @@ export default function ConnectedAccounts() {
               <div className="flex items-center gap-3">
                 <WifiOff className="h-8 w-8 text-red-500" />
                 <div>
-                  <p className="text-2xl font-bold text-red-500">{accounts.filter(a => a.status !== "OK" && a.status !== "CONNECTED" && a.status !== "CONNECTING" && a.status !== "PENDING").length}</p>
+                  <p className="text-2xl font-bold text-red-600 dark:text-red-400">{accounts.filter(a => a.status !== "OK" && a.status !== "CONNECTED" && a.status !== "CONNECTING" && a.status !== "PENDING").length}</p>
                   <p className="text-xs text-muted-foreground">Needs attention</p>
                 </div>
               </div>
@@ -682,7 +682,7 @@ export default function ConnectedAccounts() {
                             </Button>
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                <Button aria-label="Disconnect account" variant="outline" size="sm" className="text-red-500 hover:text-red-600 hover:border-red-300">
+                                <Button aria-label="Disconnect account" variant="outline" size="sm" className="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 hover:border-red-300">
                                   <Trash2 className="h-3 w-3" />
                                 </Button>
                               </AlertDialogTrigger>

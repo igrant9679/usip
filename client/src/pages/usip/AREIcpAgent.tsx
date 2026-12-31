@@ -488,7 +488,7 @@ function VersionRow({ v, isActive, onRestore, isRestoring }: { v: any; isActive:
             {isActive && (
               <Badge
                 variant="outline"
-                className="text-[10px] px-1.5 py-0 h-4 border-emerald-500/30 text-emerald-600 bg-emerald-500/10"
+                className="text-[10px] px-1.5 py-0 h-4 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10"
               >
                 Active
               </Badge>
@@ -831,7 +831,7 @@ export default function AREIcpAgent() {
               {history.length >= 2 && (
                 <div className="flex items-center gap-2">
                   <button
-                    className="text-xs text-violet-500 hover:text-violet-400 underline underline-offset-2"
+                    className="text-xs text-violet-600 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 underline underline-offset-2"
                     onClick={() => {
                       const sorted = [...history].sort((a, b) => b.version - a.version);
                       setDiffPair(diffPair ? null : [sorted[1], sorted[0]]);

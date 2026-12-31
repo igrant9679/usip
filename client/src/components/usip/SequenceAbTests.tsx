@@ -189,7 +189,7 @@ export function SequenceAbTests({ sequenceId, steps, locked, accent }: {
                 <tr key={v.id} className="border-b last:border-0">
                   <td className="px-3 py-2 font-mono font-semibold">
                     {v.variantLabel}
-                    {v.isWinner && <span className="ml-1.5 inline-flex items-center gap-0.5 text-amber-600"><Trophy className="size-3" /> Winner</span>}
+                    {v.isWinner && <span className="ml-1.5 inline-flex items-center gap-0.5 text-amber-700 dark:text-amber-400"><Trophy className="size-3" /> Winner</span>}
                   </td>
                   <td className="px-2 py-2 max-w-[200px] truncate" title={v.subject}>{v.subject}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{splitTotal > 0 ? `${Math.round((v.splitPct / splitTotal) * 100)}%` : "—"}</td>

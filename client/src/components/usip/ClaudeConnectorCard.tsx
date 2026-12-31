@@ -55,7 +55,7 @@ export function ClaudeConnectorCard() {
                 <span className="font-medium text-foreground">{a.name}</span>
                 <span className="text-muted-foreground">· since {new Date(a.createdAt).toLocaleDateString()}</span>
                 <span className="text-muted-foreground">· {a.lastUsedAt ? `last used ${new Date(a.lastUsedAt).toLocaleDateString()}` : "not used yet"}</span>
-                <ConfirmButton ariaLabel={`Disconnect ${a.name}`} variant="ghost" size="sm" className="ml-auto h-7 text-red-500 hover:text-red-600"
+                <ConfirmButton ariaLabel={`Disconnect ${a.name}`} variant="ghost" size="sm" className="ml-auto h-7 text-red-500 hover:text-red-800 dark:hover:text-red-300"
                   title={`Disconnect "${a.name}"?`} description="It loses access straight away. Your data is not touched." confirmLabel="Disconnect"
                   onConfirm={() => disconnect.mutate({ id: a.id })}>Disconnect</ConfirmButton>
               </li>
@@ -83,7 +83,7 @@ export function ClaudeConnectorCard() {
               <span className="text-muted-foreground">ends …{t.tokenHint}</span>
               <span className="text-muted-foreground">· made {new Date(t.createdAt).toLocaleDateString()}</span>
               <span className="text-muted-foreground">· {t.lastUsedAt ? `last used ${new Date(t.lastUsedAt).toLocaleDateString()}` : "not used yet"}</span>
-              <ConfirmButton ariaLabel={`Revoke ${t.name}`} variant="ghost" size="sm" className="ml-auto h-7 text-red-500 hover:text-red-600"
+              <ConfirmButton ariaLabel={`Revoke ${t.name}`} variant="ghost" size="sm" className="ml-auto h-7 text-red-500 hover:text-red-800 dark:hover:text-red-300"
                 title={`Revoke "${t.name}"?`} description="Claude loses access with this token straight away. Your data is not touched." confirmLabel="Revoke"
                 onConfirm={() => revoke.mutate({ id: t.id })}>Revoke</ConfirmButton>
             </li>

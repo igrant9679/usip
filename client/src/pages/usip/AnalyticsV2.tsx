@@ -262,7 +262,7 @@ export default function AnalyticsV2() {
                 <div className="flex items-end gap-4">
                   <div className="flex-1">
                     <div className="text-[11px] text-muted-foreground">Won</div>
-                    <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">{wl.won ?? 0}</div>
+                    <div className="text-2xl font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">{wl.won ?? 0}</div>
                     <div className="text-[11px] text-muted-foreground">{money(wl.wonValue)}</div>
                   </div>
                   <div className="flex-1">

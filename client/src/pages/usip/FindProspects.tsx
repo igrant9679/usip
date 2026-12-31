@@ -827,7 +827,7 @@ function RunDetail({ runId }: { runId: number }) {
             logs.map((l: any) => (
               <div key={l.id} className="flex gap-2">
                 <span className="text-muted-foreground shrink-0">{new Date(l.createdAt).toLocaleTimeString()}</span>
-                <span className={`shrink-0 ${l.level === "error" ? "text-red-500" : l.level === "warn" ? "text-amber-500" : "text-emerald-500"}`}>[{l.phase}]</span>
+                <span className={`shrink-0 ${l.level === "error" ? "text-red-700 dark:text-red-400" : l.level === "warn" ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>[{l.phase}]</span>
                 <span className="truncate" title={l.message}>{l.message}</span>
               </div>
             ))
@@ -901,7 +901,7 @@ function RecentRuns({ activeRunId, onOpen }: { activeRunId: number | null; onOpe
               <span className="min-w-0 flex-1 truncate text-muted-foreground">
                 {r.rawFindCount ?? 0} raw · {r.prospectsCreated ?? 0} new · {r.prospectsUpdated ?? 0} updated · {r.highConfidenceCount ?? 0}H {r.mediumConfidenceCount ?? 0}M {r.lowConfidenceCount ?? 0}L
               </span>
-              <span className={`shrink-0 ${r.status === "failed" ? "text-red-500" : r.status === "running" ? "text-amber-600" : "text-muted-foreground"}`}>{r.status}</span>
+              <span className={`shrink-0 ${r.status === "failed" ? "text-red-600 dark:text-red-400" : r.status === "running" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>{r.status}</span>
               <span className="shrink-0 text-muted-foreground">{when(r.startedAt)}</span>
             </button>
           ))}

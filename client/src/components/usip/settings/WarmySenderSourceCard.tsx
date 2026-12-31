@@ -230,7 +230,7 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
             {validate.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null} Test connection
           </Button>
           {configured && (
-            <Button variant="outline" size="sm" className="text-rose-600 hover:text-rose-600" disabled={remove.isPending}
+            <Button variant="outline" size="sm" className="text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300" disabled={remove.isPending}
               onClick={() => confirmAction({ title: "Remove this workspace's WarmySender key?", description: "Campaigns and searches stop using WarmySender until a key is saved again. Ledger history is kept.", confirmLabel: "Remove" }, () => remove.mutate({ slug: "warmysender" }))}>
               Remove key
             </Button>

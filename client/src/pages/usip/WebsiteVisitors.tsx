@@ -97,7 +97,7 @@ export default function WebsiteVisitors() {
               <span className="size-2 rounded-full bg-amber-500" /> Status unknown
             </span>
           ) : (
-            <span className={cn("text-[11px] inline-flex items-center gap-1", connected ? "text-emerald-600" : "text-muted-foreground")}>
+            <span className={cn("text-[11px] inline-flex items-center gap-1", connected ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>
               <span className={cn("size-2 rounded-full", connected ? "bg-emerald-500" : "bg-muted-foreground/40")} /> {connected ? "Receiving traffic" : "Not connected"}
             </span>
           )}

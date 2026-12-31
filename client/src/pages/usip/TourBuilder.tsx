@@ -68,7 +68,7 @@ function RecorderPanel({ onUse }: { onUse: (steps: RecordedStep[]) => void }) {
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <p className="text-sm font-semibold text-violet-800 dark:text-violet-200">
-              Record Mode {recording && <span className="text-red-500">· recording ({steps.length})</span>}
+              Record Mode {recording && <span className="text-red-600 dark:text-red-400">· recording ({steps.length})</span>}
             </p>
             <div className="flex items-center gap-2">
               {!recording ? (
@@ -171,7 +171,7 @@ function StepCard({
           </button>
           <button aria-label="Delete step"
             onClick={(e) => { e.stopPropagation(); onDelete(); }}
-            className="p-1 text-muted-foreground hover:text-red-500"
+            className="p-1 text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -461,7 +461,7 @@ export default function TourBuilderPage() {
         <div className="px-6 pb-8">
           <button
             onClick={() => { setEditing(null); setIsNew(false); }}
-            className="text-xs text-violet-500 hover:text-violet-700 mb-4 flex items-center gap-1"
+            className="text-xs text-violet-600 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 mb-4 flex items-center gap-1"
           >
             ← Back to tours
           </button>
@@ -552,7 +552,7 @@ export default function TourBuilderPage() {
                 <Button aria-label="Edit tour"
                   size="sm"
                   variant="ghost"
-                  className="h-8 w-8 p-0 text-muted-foreground hover:text-violet-600"
+                  className="h-8 w-8 p-0 text-muted-foreground hover:text-violet-600 dark:hover:text-violet-400"
                   onClick={() => { setEditing(tour); setIsNew(false); }}
                 >
                   <Edit className="h-3.5 w-3.5" />
@@ -560,7 +560,7 @@ export default function TourBuilderPage() {
                 <Button aria-label="Delete tour"
                   size="sm"
                   variant="ghost"
-                  className="h-8 w-8 p-0 text-muted-foreground hover:text-red-500"
+                  className="h-8 w-8 p-0 text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
                   onClick={() => {
                     confirmAction({ title: `Delete tour "${tour.name}"?`, description: "This product tour will be permanently deleted. This cannot be undone.", confirmLabel: "Delete" }, () => { deleteMut.mutate({ id: tour.id }); });
                   }}

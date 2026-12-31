@@ -444,7 +444,7 @@ export default function SequenceEditor() {
                           <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                             <Button
                               variant="ghost" size="icon-sm"
-                              className={retired ? "text-amber-600" : "text-muted-foreground"}
+                              className={retired ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}
                               title={retired ? "Restore this step — the engine will send it again" : "Retire this step — keeps its copy but stops sending it"}
                               onClick={() => toggleStepEnabled(i)}
                             >

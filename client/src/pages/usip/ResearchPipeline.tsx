@@ -329,7 +329,7 @@ export default function ResearchPipeline() {
                     {activePipeline?.emailDraftId && (
                       <div className="pt-2">
                         {/* AI drafts, by the router (P66: a plain <a> to the sequence filter reloaded the app and hid this draft). */}
-                        <Link href="/v2/emails?status=awaiting&source=ai_draft" className="inline-flex items-center gap-1.5 text-sm text-emerald-600 hover:underline">
+                        <Link href="/v2/emails?status=awaiting&source=ai_draft" className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400 hover:underline">
                           View in Email Drafts queue <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
                       </div>

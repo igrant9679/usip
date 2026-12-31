@@ -198,7 +198,7 @@ export function ComparisonWidget({ data }: { data: any }) {
           <div className="text-xl font-mono font-bold tabular-nums text-muted-foreground">{fmtValue(previous, format)}</div>
         </div>
       </div>
-      <div className={`flex items-center gap-1.5 text-sm font-semibold ${changePct === 0 ? "text-muted-foreground" : isUp ? "text-emerald-500" : "text-red-500"}`}>
+      <div className={`flex items-center gap-1.5 text-sm font-semibold ${changePct === 0 ? "text-muted-foreground" : isUp ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
         {changePct === 0 ? <Minus className="h-4 w-4" /> : isUp ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
         <span>
           {changePct === null ? "Up from nothing in the same days last month"
@@ -283,7 +283,7 @@ export function RepPerformanceWidget({ data }: { data: any }) {
               <td className="py-1.5 px-1 text-right tabular-nums font-mono">{fmtCurrency(r.revenue)}</td>
               <td className="py-1.5 px-1 text-right tabular-nums font-mono text-muted-foreground">{fmtCurrency(r.pipeline)}</td>
               <td className="py-1.5 px-1 text-right tabular-nums font-mono">
-                <span className={r.winRate >= 50 ? "text-emerald-500" : r.winRate >= 25 ? "text-amber-500" : "text-red-500"}>
+                <span className={r.winRate >= 50 ? "text-emerald-700 dark:text-emerald-400" : r.winRate >= 25 ? "text-amber-700 dark:text-amber-400" : "text-red-700 dark:text-red-400"}>
                   {r.winRate}%
                 </span>
               </td>

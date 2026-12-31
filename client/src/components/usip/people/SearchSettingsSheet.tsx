@@ -132,7 +132,7 @@ function MainView({
         {mode === "create" && (
           <div className="space-y-1.5">
             <label className="text-[13px] font-medium">
-              Saved search name <span className="text-rose-500">*</span>
+              Saved search name <span className="text-rose-600 dark:text-rose-400">*</span>
             </label>
             <Input aria-label="Saved search name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Choose a search name" className="h-9" />
           </div>

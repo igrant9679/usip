@@ -290,7 +290,7 @@ export default function Reports() {
                           type="button"
                           aria-label={`Schedule ${r.name}`}
                           title={status ? status.text : r.scheduleFreq && r.scheduleFreq !== "none" ? `Emailed ${r.scheduleFreq}` : "Schedule email"}
-                          className={cn("shrink-0 rounded p-0.5", status?.failed ? "text-rose-600 dark:text-rose-400" : r.scheduleFreq && r.scheduleFreq !== "none" ? "text-sky-600" : "text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}
+                          className={cn("shrink-0 rounded p-0.5", status?.failed ? "text-rose-600 dark:text-rose-400" : r.scheduleFreq && r.scheduleFreq !== "none" ? "text-sky-700 dark:text-sky-400" : "text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}
                           onClick={() => setSchedFor(r)}
                         >
                           <Clock className="size-3" />
@@ -298,7 +298,7 @@ export default function Reports() {
                         <button
                           type="button"
                           aria-label={`Delete ${r.name}`}
-                          className="shrink-0 rounded-md p-0.5 text-muted-foreground opacity-0 hover:text-rose-600 group-hover:opacity-100 group-focus-within:opacity-100"
+                          className="shrink-0 rounded-md p-0.5 text-muted-foreground opacity-0 hover:text-rose-600 dark:hover:text-rose-400 group-hover:opacity-100 group-focus-within:opacity-100"
                           onClick={() => { confirmAction({ title: `Delete report "${r.name}"?`, description: "This saved report and its schedule will be permanently deleted. This cannot be undone.", confirmLabel: "Delete" }, () => { remove.mutate({ id: r.id }); }); }}
                         >
                           <Trash2 className="size-3" />
@@ -362,7 +362,7 @@ export default function Reports() {
                           }} className={cn(selectCls, "min-w-0 flex-1")}>
                             {columnsMeta.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
                           </select>
-                          <button type="button" aria-label="Remove filter" className="shrink-0 rounded-md p-1 text-muted-foreground hover:text-rose-600" onClick={() => setSpec((s) => ({ ...s, filters: s.filters.filter((_, j) => j !== i) }))}>
+                          <button type="button" aria-label="Remove filter" className="shrink-0 rounded-md p-1 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400" onClick={() => setSpec((s) => ({ ...s, filters: s.filters.filter((_, j) => j !== i) }))}>
                             <X className="size-3.5" />
                           </button>
                         </div>

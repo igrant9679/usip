@@ -217,7 +217,7 @@ function ReviewPanel() {
                 )}
                 {it.candidate.location && <div className="text-muted-foreground truncate">{it.candidate.location}</div>}
                 {it.candidate.profileUrl && (
-                  <a href={it.candidate.profileUrl} target="_blank" rel="noreferrer" className="text-sky-600 hover:underline truncate block">{it.candidate.profileUrl}</a>
+                  <a href={it.candidate.profileUrl} target="_blank" rel="noreferrer" className="text-sky-700 dark:text-sky-400 hover:underline truncate block">{it.candidate.profileUrl}</a>
                 )}
               </div>
             ) : (
@@ -231,7 +231,7 @@ function ReviewPanel() {
               <Button size="sm" variant="ghost" className="h-6" disabled={busyId != null} onClick={() => onSkip(it)}>Skip</Button>
               <a
                 href={`/prospects/${it.prospectId}`}
-                className="text-[11px] text-sky-600 hover:underline ml-auto"
+                className="text-[11px] text-sky-700 dark:text-sky-400 hover:underline ml-auto"
               >
                 Open prospect
               </a>

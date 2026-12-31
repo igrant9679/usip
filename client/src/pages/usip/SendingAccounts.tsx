@@ -433,7 +433,7 @@ function AccountFormDialog({
               <div className="space-y-3 border rounded-lg p-3 bg-muted/30">
                 <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">OAuth credentials</p>
                 {editId && (
-                  <p className="text-xs text-amber-600">Leave blank to keep existing tokens. Only fill in to replace them.</p>
+                  <p className="text-xs text-amber-700 dark:text-amber-400">Leave blank to keep existing tokens. Only fill in to replace them.</p>
                 )}
                 <div className="space-y-1.5">
                   <Label>Access token</Label>
@@ -586,7 +586,7 @@ function AccountFormDialog({
                 <span className="text-xs text-muted-foreground">Used to detect replies</span>
               </div>
               {form.provider === "outlook_oauth" && (
-                <p className="text-xs text-blue-600 bg-blue-50 rounded px-2 py-1">
+                <p className="text-xs text-blue-700 dark:text-blue-400 bg-blue-50 rounded px-2 py-1">
                   Office 365: host <strong>outlook.office365.com</strong>, port <strong>993</strong>, SSL on. Use an App Password if MFA is enabled.
                 </p>
               )}

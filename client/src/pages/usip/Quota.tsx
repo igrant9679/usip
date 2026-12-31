@@ -37,8 +37,8 @@ function AttainmentBar({ label, pct, elapsedPct }: { label: string; pct: number 
       <div className="flex justify-between text-xs text-muted-foreground">
         <span>{label}</span>
         <span>
-          {pace && pace !== "done" && <span className={pace === "behind" ? "text-red-500" : pace === "ahead" ? "text-emerald-600" : ""}>{PACE_LABEL[pace]} · </span>}
-          <span className={pct >= 100 ? "text-emerald-600 font-semibold" : ""}>{pct}%</span>
+          {pace && pace !== "done" && <span className={pace === "behind" ? "text-red-600 dark:text-red-400" : pace === "ahead" ? "text-emerald-700 dark:text-emerald-400" : ""}>{PACE_LABEL[pace]} · </span>}
+          <span className={pct >= 100 ? "text-emerald-700 dark:text-emerald-400 font-semibold" : ""}>{pct}%</span>
         </span>
       </div>
       <div className="relative h-2 rounded-full bg-muted overflow-hidden">
@@ -250,7 +250,7 @@ function QuotaCard({ target, name, workspaceId, period, onEdit, onRemove }: any)
           <div className="flex gap-1 shrink-0">
             <Button aria-label="Edit quota" variant="ghost" size="icon" className="h-7 w-7" onClick={onEdit}><Pencil className="h-3.5 w-3.5" /></Button>
             {/* Asks first (R76, R102): one click removed the target. */}
-            <ConfirmButton ariaLabel="Delete quota" variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-600"
+            <ConfirmButton ariaLabel="Delete quota" variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-800 dark:hover:text-red-300"
               title={`Delete ${name}'s ${target.periodType} target?`}
               description={`The ${fiscalQuotaPeriodLabel(target.period, fyStart)} target is removed and its attainment stops showing here. Deals and activities are not touched.`}
               confirmLabel="Delete" onConfirm={onRemove}><Trash2 className="h-3.5 w-3.5" /></ConfirmButton>

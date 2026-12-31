@@ -88,7 +88,7 @@ export function SubjectABPanel({ draftId, onChanged }: { draftId: number; onChan
                       Use
                     </Button>
                   )}
-                  {v.isSelected && <span className="text-emerald-600 font-semibold">✓ Active</span>}
+                  {v.isSelected && <span className="text-emerald-700 dark:text-emerald-400 font-semibold">✓ Active</span>}
                 </div>
               </div>
               {v.spamFlags && v.spamFlags.length > 0 && (
@@ -201,7 +201,7 @@ function PreviewResolvedModal({ draftId, open, onClose }: { draftId: number | nu
         ) : data ? (
           <div className="space-y-4">
             {data.unresolvedTokens.length > 0 && (
-              <div className="flex items-start gap-2 rounded-md border border-yellow-500/30 bg-yellow-500/10 p-3 text-sm text-yellow-600 dark:text-yellow-400">
+              <div className="flex items-start gap-2 rounded-md border border-yellow-500/30 bg-yellow-500/10 p-3 text-sm text-yellow-700 dark:text-yellow-400">
                 <AlertTriangle className="size-4 mt-0.5 shrink-0" />
                 <div>
                   <span className="font-medium">Unresolved tokens: </span>

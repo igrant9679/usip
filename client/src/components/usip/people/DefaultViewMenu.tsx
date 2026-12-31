@@ -112,7 +112,7 @@ export function DefaultViewMenu({
                     type="button"
                     title="Delete this saved search"
                     onClick={(e) => { e.stopPropagation(); onRemove(v); }}
-                    className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-rose-600 group-hover/row:opacity-100"
+                    className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-rose-600 dark:hover:text-rose-400 group-hover/row:opacity-100"
                     aria-label={`Delete ${v.name}`}
                   >
                     <Trash2 className="size-3.5" />

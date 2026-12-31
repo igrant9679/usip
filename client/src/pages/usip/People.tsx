@@ -1475,7 +1475,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
             <Field icon={Phone} label="Phone" value={d.phone} />
             <Field icon={MapPin} label="Location" value={loc || null} />
             {d.linkedinUrl ? (
-              <a href={d.linkedinUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-blue-600 hover:underline">
+              <a href={d.linkedinUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:underline">
                 <ExternalLink className="size-4 shrink-0" /> <span className="truncate">LinkedIn profile</span>
               </a>
             ) : null}

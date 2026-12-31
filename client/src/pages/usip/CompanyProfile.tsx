@@ -106,7 +106,7 @@ export default function CompanyProfile() {
   // A failed load and a missing company are different facts (audit X1.6).
   if (error && !c && !isNotFoundError(error)) return <Shell title="Company"><QueryError what="this company" message={error.message} onRetry={() => { void refetch(); }} /></Shell>;
   if (isLoading) return <Shell title="Company"><div className="p-6 space-y-3">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-16 rounded-lg bg-muted/50 animate-pulse" />)}</div></Shell>;
-  if (!c) return <Shell title="Company"><div className="p-10 text-center text-sm text-muted-foreground">Company not found. <button className="text-blue-600 hover:underline" onClick={() => setLocation("/v2/companies")}>Back to companies</button></div></Shell>;
+  if (!c) return <Shell title="Company"><div className="p-10 text-center text-sm text-muted-foreground">Company not found. <button className="text-blue-600 dark:text-blue-400 hover:underline" onClick={() => setLocation("/v2/companies")}>Back to companies</button></div></Shell>;
 
   const score = c.score as { value: number | null; rating: string | null } | undefined;
 
@@ -127,8 +127,8 @@ export default function CompanyProfile() {
             {(c as any).archivedAt && <Badge variant="outline" className="text-[11px] border-amber-500/50 text-amber-700">Archived</Badge>}
           </>}
           meta={<>
-            {c.domain && <a href={`https://${c.domain}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline"><Globe className="size-3.5" />{c.domain}</a>}
-            {c.linkedinCompanyUrl && <a href={c.linkedinCompanyUrl.startsWith("http") ? c.linkedinCompanyUrl : `https://${c.linkedinCompanyUrl}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline"><Link2 className="size-3.5" />LinkedIn</a>}
+            {c.domain && <a href={`https://${c.domain}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Globe className="size-3.5" />{c.domain}</a>}
+            {c.linkedinCompanyUrl && <a href={c.linkedinCompanyUrl.startsWith("http") ? c.linkedinCompanyUrl : `https://${c.linkedinCompanyUrl}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Link2 className="size-3.5" />LinkedIn</a>}
             {c.industry && <span className="inline-flex items-center gap-1"><Briefcase className="size-3.5" />{c.industry}</span>}
             <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{c.contactCount} contact{c.contactCount === 1 ? "" : "s"}</span>
           </>}
@@ -417,7 +417,7 @@ export function CustomerHealthCard({ accountId, accountName }: { accountId: numb
         <HeartPulse className="size-4 text-muted-foreground" />
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Customer</div>
         <StatusPill tone={tone}>{cust.healthTier.replace("_", " ")}</StatusPill>
-        <Link href="/customers" className="ml-auto text-xs text-blue-600 hover:underline">Open in Customers</Link>
+        <Link href="/customers" className="ml-auto text-xs text-blue-600 dark:text-blue-400 hover:underline">Open in Customers</Link>
       </div>
       <div className="grid grid-cols-2 gap-3 text-[13px]">
         <Detail icon={Gauge} label="Health score" value={`${cust.healthScore} / 100`} />

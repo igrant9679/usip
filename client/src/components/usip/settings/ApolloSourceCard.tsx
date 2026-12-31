@@ -157,7 +157,7 @@ export function ApolloSourceCard({
                   save.mutate({ apiKey: "" });
                 });
               }}
-              className="text-rose-600 hover:text-rose-600"
+              className="text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300"
             >
               Remove key
             </Button>

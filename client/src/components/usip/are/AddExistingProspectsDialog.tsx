@@ -532,7 +532,7 @@ function SelectStep(props: {
                       <div className="text-[13px] font-medium">{nameOf(p)}</div>
                       {p.linkedinUrl && (
                         <a href={p.linkedinUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
-                          className="flex items-center gap-0.5 text-[11px] text-blue-600 hover:underline">
+                          className="flex items-center gap-0.5 text-[11px] text-blue-600 dark:text-blue-400 hover:underline">
                           <ExternalLink className="size-2.5" /> LinkedIn
                         </a>
                       )}
@@ -599,11 +599,11 @@ function VerifyStep(props: {
   const counts = props.counts;
   const tiles: Array<{ key: "all" | PreviewVerdict; label: string; value: number; tone: string }> = [
     { key: "all", label: "Selected", value: props.allRows.length, tone: "text-foreground" },
-    { key: "ready", label: "Ready", value: counts?.ready ?? 0, tone: "text-emerald-600 dark:text-emerald-400" },
-    { key: "already_here", label: "Already here", value: counts?.already_here ?? 0, tone: "text-amber-600 dark:text-amber-400" },
+    { key: "ready", label: "Ready", value: counts?.ready ?? 0, tone: "text-emerald-700 dark:text-emerald-400" },
+    { key: "already_here", label: "Already here", value: counts?.already_here ?? 0, tone: "text-amber-700 dark:text-amber-400" },
     { key: "other_campaign", label: "In another campaign", value: counts?.other_campaign ?? 0, tone: "text-red-600 dark:text-red-400" },
     { key: "active_sequence", label: "In a sequence", value: counts?.active_sequence ?? 0, tone: "text-red-600 dark:text-red-400" },
-    { key: "duplicate", label: "Duplicates", value: counts?.duplicate ?? 0, tone: "text-amber-600 dark:text-amber-400" },
+    { key: "duplicate", label: "Duplicates", value: counts?.duplicate ?? 0, tone: "text-amber-700 dark:text-amber-400" },
     { key: "unidentifiable", label: "Unidentifiable", value: counts?.unidentifiable ?? 0, tone: "text-muted-foreground" },
   ];
   return (
