@@ -29,9 +29,13 @@ import {
 } from "../services/scoring/recalculationService";
 import { scoreMapForObjects, priorityMapForObjects } from "../services/scoring/searchFilter";
 import { installDefaultModels } from "../services/scoring/defaults";
+import { fitProgress, readFitRules, saveFitRules, tryFitRules } from "../services/scoring/fitRules";
+import { catchUpScores } from "../services/scoring/keepScores";
+import { OPERATORS } from "../services/scoring/types";
+import { FIT_LIMITS, type FitRules } from "@shared/fitRules";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "../db";
-import { priorityScoreResults, scoreModels, scoreResults } from "../../drizzle/schema";
+import { priorityScoreResults, scoreCriteriaGroups, scoreModels, scoreResults } from "../../drizzle/schema";
 import { assertInWorkspace } from "../services/foreignIds";
 
 /** A score model named by an input must be this workspace's (audit 2026-10-20, X1.1). */
@@ -75,7 +79,51 @@ async function resolveModelId(ws: number, ot: "person" | "company", modelId?: nu
   return m?.id ?? null;
 }
 
+/** A set of rules as the Fit rules page sends it. */
+const fitRules = z.object({
+  sections: z.array(z.object({
+    name: z.string().max(FIT_LIMITS.name),
+    best: z.boolean(),
+    rules: z.array(z.object({
+      field: z.string().min(1).max(80),
+      op: z.string().refine((v) => (OPERATORS as string[]).includes(v), "Choose how the rule compares."),
+      value: z.unknown().refine((v) => JSON.stringify(v ?? null).length <= 10_000, "That rule holds too many words."),
+      points: z.number().int().min(-20).max(20),
+      kind: z.enum(["adds", "against", "never"]),
+      note: z.string().max(400).nullable(),
+    }).refine((r) => (r.kind === "against" ? r.points < 0 : r.points >= 0), "A rule that counts against takes points off; any other doesn't.")).max(FIT_LIMITS.rules),
+  })).max(FIT_LIMITS.sections),
+  excellent: z.number().int(), good: z.number().int(), fair: z.number().int(),
+});
+async function database() {
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The database can't be reached. Try again in a moment." });
+  return db;
+}
+
 export const scoringRouter = router({
+  /* ── the Fit rules page: anybody reads and tries, an admin saves ── */
+  fitRules: workspaceProcedure.input(z.object({ object: objectType }))
+    .query(async ({ ctx, input }) => readFitRules(await database(), ctx.workspace.id, input.object)),
+
+  fitProgress: workspaceProcedure.input(z.object({ object: objectType }))
+    .query(async ({ ctx, input }) => fitProgress(await database(), ctx.workspace.id, input.object)),
+
+  /** Writes nothing. A mutation because a full set of rules is too long for an address. */
+  tryFitRules: workspaceProcedure.input(z.object({ object: objectType, rules: fitRules }))
+    .mutation(async ({ ctx, input }) => tryFitRules(await database(), ctx.workspace.id, input.object, input.rules as FitRules)),
+
+  saveFitRules: workspaceProcedure
+    .input(z.object({ object: objectType, name: z.string().trim().min(1).max(160), rules: fitRules, version: z.string().max(64).nullable() }))
+    .mutation(async ({ ctx, input }) => {
+      requireRole(ctx.member.role, "admin");
+      const db = await database();
+      const { modelId } = await saveFitRules(db, { ws: ctx.workspace.id, userId: ctx.user.id, object: input.object, name: input.name, rules: input.rules as FitRules, version: input.version });
+      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: input.version ? "update" : "create", entityType: "score_model", entityId: modelId, after: { name: input.name, rules: input.rules } });
+      void catchUpScores(ctx.workspace.id).catch((e) => console.error("[FitScores] catching up failed:", (e as Error)?.message ?? e));
+      return { modelId };
+    }),
+
   /* ── models ── */
   listModels: workspaceProcedure.query(async ({ ctx }) => {
     const models = await listScoreModels(ctx.workspace.id);
@@ -210,6 +258,8 @@ export const scoringRouter = router({
       requireRole(ctx.member.role, "manager");
       const errors = validateCriterion(input);
       if (errors.length) throw new TRPCError({ code: "BAD_REQUEST", message: errors.join("; ") });
+      await modelHere(ctx.workspace.id, input.modelId);
+      await assertInWorkspace(await database(), scoreCriteriaGroups, input.groupId, ctx.workspace.id, "group of rules");
       const criterionId = await createCriterion(ctx.workspace.id, input.modelId, input);
       return { criterionId };
     }),

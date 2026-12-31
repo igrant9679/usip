@@ -31,20 +31,23 @@ export interface ScoringContext {
 
 const camel = (s: string) => s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
 
-async function suppressionFlags(ws: number, email: string | null | undefined) {
-  const out = { isUnsubscribed: false, isHardBounced: false, isSuppressed: false };
-  if (!email) return out;
+/** What the do-not-contact list says about one address. A rejected prospect counts as suppressed: never enriched or scored for outreach. */
+export function suppressionFlagsFrom(reasons: string[], verificationStatus?: unknown) {
+  return {
+    isUnsubscribed: reasons.includes("unsubscribe"),
+    isHardBounced: reasons.includes("bounce"),
+    isSuppressed: verificationStatus === "rejected" || reasons.some((r) => r === "unsubscribe" || r === "spam_complaint" || r === "manual"),
+  };
+}
+
+async function suppressionReasons(ws: number, email: string | null | undefined): Promise<string[]> {
+  if (!email) return [];
   const db = await getDb();
-  if (!db) return out;
+  if (!db) return [];
   const rows = await db.select({ reason: emailSuppressions.reason })
     .from(emailSuppressions)
     .where(and(eq(emailSuppressions.workspaceId, ws), eq(emailSuppressions.email, email)));
-  for (const r of rows) {
-    if (r.reason === "unsubscribe") { out.isUnsubscribed = true; out.isSuppressed = true; }
-    if (r.reason === "bounce") { out.isHardBounced = true; }
-    if (r.reason === "spam_complaint" || r.reason === "manual") { out.isSuppressed = true; }
-  }
-  return out;
+  return rows.map((r) => r.reason);
 }
 
 /** Best-effort Company Fit rating for a person's company (matched by domain). */
@@ -85,9 +88,7 @@ export async function loadScoringContext(
     }
     if (!row) return null;
     const email = (row.email as string | null) ?? null;
-    const flags = await suppressionFlags(workspaceId, email);
-    // Compliance: a rejected prospect is treated as suppressed (never enriched/scored for outreach).
-    if (row.verificationStatus === "rejected") flags.isSuppressed = true;
+    const flags = suppressionFlagsFrom(await suppressionReasons(workspaceId, email), row.verificationStatus);
     const companyFitRating = await companyFitForDomain(workspaceId, row.companyDomain as string | null);
     return { objectType, objectId, workspaceId, object: row, nowMs, ...flags, companyFitRating };
   }

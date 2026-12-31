@@ -19,12 +19,16 @@ const insertId = (res: unknown): number => Number((res as { insertId?: number }[
 export async function scoreObjectWithModel(
   ws: number, modelId: number, objectType: ObjectType, objectId: number, reason?: string,
 ): Promise<ScoreComputation | null> {
+  // A score is as old as what it read. Rules or a record changed while it was
+  // worked out must find it older than the change (keepScores.ts), or it would
+  // pass for a new one.
+  const asOf = new Date();
   const bundle = await loadModelBundle(ws, modelId);
   if (!bundle || bundle.model.objectType !== objectType) return null;
   const ctx = await loadScoringContext(ws, objectType, objectId);
   if (!ctx) return null;
   const comp = computeScore(bundle.model, bundle.groups, bundle.criteria, ctx);
-  await persistScoreResult({ workspaceId: ws, scoreModelId: modelId, objectType, objectId, comp, changeReason: reason });
+  await persistScoreResult({ workspaceId: ws, scoreModelId: modelId, objectType, objectId, comp, asOf, changeReason: reason });
   return comp;
 }
 

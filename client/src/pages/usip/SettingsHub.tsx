@@ -241,6 +241,7 @@ const GROUPS: HubGroup[] = [
     description: "How deals move, how leads are ranked and assigned, and your own fields.",
     items: [
       { id: "pipelines", label: "Pipelines", icon: KanbanSquare, internal: true, description: "The stages deals move through, per sales motion.", keywords: ["stages", "deal stages", "won", "lost"] },
+      { id: "fit-rules", label: "Fit rules", icon: Target, internal: true, description: "Who is a good fit: the rules behind the Fit score.", keywords: ["fit score", "scoring", "ideal customer", "icp", "best prospects", "rank people"] },
       { id: "lead-scoring", label: "Lead scoring", icon: Target, internal: true, description: "The grade thresholds that rank leads.", keywords: ["lead handling", "grades", "score"] },
       { id: "lead-routing", label: "Lead routing", icon: Sparkles, internal: true, description: "Rules that assign each new lead to a rep.", keywords: ["lead handling", "assignment", "round robin"] },
       { id: "territories", label: "Territories", icon: Globe, internal: true, description: "Regions and segments that routing uses.", keywords: ["lead handling", "region", "territory"] },
@@ -273,6 +274,7 @@ const EmbeddedSuppressions = lazyChunk(() => import("@/pages/usip/EmailSuppressi
 const EmbeddedConnectedAccounts = lazyChunk(() => import("@/pages/usip/ConnectedAccounts"));
 const EmbeddedLinkedInLimits = lazyChunk(() => import("@/pages/usip/LinkedInLimits"));
 const EmbeddedPipelines = lazyChunk(() => import("@/pages/usip/SettingsPipelines"));
+const EmbeddedFitRules = lazyChunk(() => import("@/pages/usip/FitRules"));
 const EmbeddedLeadScoring = lazyChunk(() => import("@/pages/usip/LeadScoring"));
 const EmbeddedLeadRouting = lazyChunk(() => import("@/pages/usip/LeadRouting"));
 const EmbeddedTerritories = lazyChunk(() => import("@/pages/usip/Territories"));
@@ -293,6 +295,7 @@ const EMBEDDED_PAGES: Record<string, ComponentType> = {
   "connected-accounts": EmbeddedConnectedAccounts,
   "linkedin-limits": EmbeddedLinkedInLimits,
   "pipelines": EmbeddedPipelines,
+  "fit-rules": EmbeddedFitRules,
   "lead-scoring": EmbeddedLeadScoring,
   "lead-routing": EmbeddedLeadRouting,
   "territories": EmbeddedTerritories,

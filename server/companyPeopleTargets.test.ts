@@ -206,7 +206,7 @@ describe("R10 · controls follow the workspace role", () => {
   });
 
   it("the scoring panel's Recalculate follows the workspace role too", () => {
-    const panel = () => renderToStaticMarkup(createElement(ProspectScoringPanel, { objectType: "person", objectId: 1 }));
+    const panel = () => renderToStaticMarkup(createElement(Router, { ssrPath: "/v2/people" }, createElement(ProspectScoringPanel, { objectType: "person", objectId: 1 })));
     h.wsRole = "manager"; h.platformRole = "user";
     expect(panel()).toContain("Recalculate");
     h.wsRole = "rep"; h.platformRole = "admin";
