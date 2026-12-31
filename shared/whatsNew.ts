@@ -14,11 +14,38 @@ export type WhatsNewEntry = {
   body: string;
   /** Where to see it, an in-app path. */
   href?: string;
+  /**
+   * Worth stopping for: something new to do, or something that now happens (or
+   * no longer happens) by itself. Few of them: a busy week had 140 entries, and
+   * these are what the banner names and the list opens with (2026-12-31).
+   */
+  main?: true;
 };
+
+/** Up to here a list needs no folding. */
+export const WHATS_NEW_SHORT = 6;
+
+/** What a list opens with, and what it keeps behind "smaller improvements". Newest first, both. */
+export function whatsNewParts(entries: WhatsNewEntry[]): { first: WhatsNewEntry[]; smaller: WhatsNewEntry[] } {
+  if (entries.length <= WHATS_NEW_SHORT) return { first: entries, smaller: [] };
+  const first = entries.filter((e) => e.main);
+  if (first.length) return { first, smaller: entries.filter((e) => !e.main) };
+  return { first: entries.slice(0, WHATS_NEW_SHORT), smaller: entries.slice(WHATS_NEW_SHORT) };
+}
 
 export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: "what-matters-first", at: "2026-12-31T20:00:00Z",
+    title: "What's new starts with what matters",
+    body: "The list had grown too long to read. It now opens with the changes worth knowing about, and keeps the smaller improvements together below them.",
+  },
+  {
+    id: "assist-off-the-page", at: "2026-12-31T19:55:00Z",
+    title: "Elsie Assist no longer covers the page by itself",
+    body: "On a wide screen the pane sits beside the page and stays as you left it. On a phone or a small window it lies over the page, so it now opens only when you press its button, and goes away when you follow one of its suggestions.",
+  },
   {
     id: "dates-with-years", at: "2026-12-31T19:40:00Z",
     title: "Older dates say their year",
@@ -30,7 +57,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     body: "Your browser asked about every part of Velocity again on each visit. It now keeps each part until an update changes it, so a page you have opened before opens without that wait.",
   },
   {
-    id: "smaller-downloads", at: "2026-12-31T19:10:00Z",
+    id: "smaller-downloads", main: true, at: "2026-12-31T19:10:00Z",
     title: "Pages download a fraction of what they did",
     body: "What Velocity sends to your browser is compressed now, so a page downloads three to ten times less. In a large workspace Tasks went from 576 KB to 54, and the Revenue Engine from 359 to 65. You will notice it most on a phone or a slow connection.",
   },
@@ -94,7 +121,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/v2/home?view=today",
   },
   {
-    id: "company-industry", at: "2026-12-31T15:50:00Z",
+    id: "company-industry", main: true, at: "2026-12-31T15:50:00Z",
     title: "Find people by their company's industry",
     body: "The Industry filter on People found almost nobody, because it read a field that is blank for nearly everyone. It now uses the industry of the company a person works at, and offers the most common ones to pick from. The Industries column, its sort, the export and a person's own page show it too, and an industry rule on Fit rules counts it, as scores are refreshed.",
     href: "/v2/people",
@@ -106,7 +133,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/v2/people?fit=excellent,good&sort=fit",
   },
   {
-    id: "fit-rules", at: "2026-12-31T15:15:00Z",
+    id: "fit-rules", main: true, at: "2026-12-31T15:15:00Z",
     title: "Say who is a good fit",
     body: "The rules behind the Fit score have a page now: Settings, Fit rules. Write them in plain words, such as job title mentions superintendent or principal, and say how much each one counts. You see at once how your own people would come out, before anything is saved. When an admin saves, everyone is scored again, and earlier rules can be put back.",
     href: "/v2/settings/fit-rules",
@@ -118,7 +145,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/v2/people?sort=fit",
   },
   {
-    id: "people-to-reach", at: "2026-12-31T13:45:00Z",
+    id: "people-to-reach", main: true, at: "2026-12-31T13:45:00Z",
     title: "Home suggests people worth reaching out to",
     body: "The Suggested leads card listed whoever was added last. It is now People to reach out to: your best fits with a checked address that nobody is working on yet, then your newest people without a score. Anyone already in a campaign or sequence, written to, given a task, unsubscribed or set aside is left out. Press a name to open that person. Nothing is sent.",
     href: "/v2/home?view=today",
@@ -136,7 +163,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/are/campaigns",
   },
   {
-    id: "past-meetings", at: "2026-12-31T13:00:00Z",
+    id: "past-meetings", main: true, at: "2026-12-31T13:00:00Z",
     title: "Past meetings ask how it went",
     body: "Once a booked meeting's time has gone by, Meetings, Past asks whether it took place. Say they didn't come and a task to book them again is made for you. Invites nobody answered in time used to vanish from the page: they are listed there now, and Offer new times writes a fresh proposal for you to review.",
     href: "/v2/meetings?view=past",
@@ -154,13 +181,13 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/v2/inbox",
   },
   {
-    id: "reply-names-somebody", at: "2026-12-31T12:15:00Z",
+    id: "reply-names-somebody", main: true, at: "2026-12-31T12:15:00Z",
     title: "When a reply names someone else, add them in one press",
     body: "\"I've left, please contact Dana Reyes\" now shows on the reply as \"Names Dana Reyes\", in away notes too. Open it, check the name and press Add to People: their company is filled in and the sentence is on their timeline. Whoever writes that they no longer work there isn't emailed again. And the button on a reply says what it will do.",
     href: "/v2/inbox",
   },
   {
-    id: "visitor-failures-told", at: "2026-12-31T12:00:00Z",
+    id: "visitor-failures-told", main: true, at: "2026-12-31T12:00:00Z",
     title: "You hear about it when a visitor couldn't get through",
     body: "If a booking, a form, a landing page, the website chat, an invitation, an agreement or a proposal fails for a visitor on Velocity's side, the workspace's owner now gets a notice, at most once a day for each. And a form that could not be saved asks the visitor to send it again instead of thanking them.",
     href: "/engine-status",
@@ -200,7 +227,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/leads",
   },
   {
-    id: "unfinished-emails-wait", at: "2026-12-31T10:20:00Z",
+    id: "unfinished-emails-wait", main: true, at: "2026-12-31T10:20:00Z",
     title: "An email you didn't finish waits for you",
     body: "In Inbox → Mailbox, closing the email box threw away what you had written. Now it's kept, attachments and all, while the tab stays open: the button reads Continue reply, Continue forward or Continue email until you send it or press Discard. The box also shows which mailbox the email goes out from.",
     href: "/v2/inbox?tab=mailbox",
@@ -223,7 +250,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     body: "Moving to another page used to drop changes you hadn't saved in a proposal, a workflow, your signature, the brand voice, lead scoring and most Settings pages. Now a link, a menu, a shortcut or your browser's Back button asks first. So does another tab of a proposal, or another rule in Workflows. Choose Stay to go back and save.",
   },
   {
-    id: "typed-text-is-kept", at: "2026-12-31T09:21:00Z",
+    id: "typed-text-is-kept", main: true, at: "2026-12-31T09:21:00Z",
     title: "A stray tap no longer loses what you typed",
     body: "Tapping beside a pop-up box used to close it, and often what you had typed was gone. Now the box stays open and tells you the text is still there. Tap outside again, or press Esc, to close it anyway. The X, Cancel and Save work as before, and a box you typed nothing in still closes on the first tap.",
   },
@@ -290,7 +317,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     body: "When something in a form isn't right, Velocity now tells you in a sentence, such as \"Fill in the job title\" or \"The daily limit must be 40 or less\". Most pages used to show a block of program text instead.",
   },
   {
-    id: "tasks-in-bulk", at: "2026-12-31T08:13:00Z",
+    id: "tasks-in-bulk", main: true, at: "2026-12-31T08:13:00Z",
     title: "Give or cancel many tasks at once",
     body: "On Tasks, press Select, tick the ones you mean or select them all, then give them to a colleague or cancel them. Filters count, so you can hand on every task no one has yet in one go. Your colleague gets one notification, and a cancel can be undone.",
     href: "/v2/tasks",
@@ -350,7 +377,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/reports",
   },
   {
-    id: "easier-on-a-phone-or-tablet", at: "2026-12-31T08:03:00Z",
+    id: "easier-on-a-phone-or-tablet", main: true, at: "2026-12-31T08:03:00Z",
     title: "Velocity is easier to read on a phone or a tablet",
     body: "On a small screen, Replies, Autopilots, Meetings and some Settings pages squeezed their text into a narrow strip beside the buttons. The text now has its room, with buttons and dates below it. On a tablet held upright, or in a narrow window, the menu now opens from the button at the top left, as on a phone. On a full-size screen it stays where it was.",
     href: "/v2/inbox",
@@ -368,7 +395,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/v2/inbox?tab=mailbox",
   },
   {
-    id: "mailbox-search-looks-everywhere", at: "2026-12-31T08:00:00Z",
+    id: "mailbox-search-looks-everywhere", main: true, at: "2026-12-31T08:00:00Z",
     title: "Mailbox search looks through all your email",
     body: "Searching in Inbox, Mailbox looked through the newest 30 emails, so older ones could be missing from the results without a word. With an Outlook or Gmail mailbox it now searches the subject and text of every email you have, sent ones too. Deleted and junk mail show only when you search in those folders.",
     href: "/v2/inbox?tab=mailbox",
@@ -380,7 +407,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/v2/inbox?tab=mailbox",
   },
   {
-    id: "answers-from-outlook-count", at: "2026-12-31T06:00:00Z",
+    id: "answers-from-outlook-count", main: true, at: "2026-12-31T06:00:00Z",
     title: "Answers you send from Outlook or Gmail count",
     body: "\"Waiting on you\" and \"Going quiet\" only knew about emails sent from Velocity, so someone you had answered from Outlook, Gmail or your phone stayed on the list. With a connected Outlook or Gmail mailbox, those answers now count within about ten minutes. The company's health score and check-in reminders use them too.",
     href: "/v2/inbox",
@@ -434,7 +461,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/v2/settings/connected-accounts",
   },
   {
-    id: "own-targeting-own-scoring", at: "2026-12-30T23:08:00Z",
+    id: "own-targeting-own-scoring", main: true, at: "2026-12-30T23:08:00Z",
     title: "Campaigns with their own targeting are scored on it",
     body: "The ICP page's anti-patterns, learned from past deals, no longer lower a prospect's score in a campaign that has its own job titles or industries. To leave people out of such a campaign, use Never target in its Settings. Scores already given stay as they are.",
     href: "/are/campaigns",
@@ -463,7 +490,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/v2/calls?view=ai",
   },
   {
-    id: "download-everything", at: "2026-12-29T23:50:00Z",
+    id: "download-everything", main: true, at: "2026-12-29T23:50:00Z",
     title: "Download everything in your workspace",
     body: "A super admin can now take away the whole workspace as one ZIP file: every record as spreadsheets, your attachments, and the newest PDF of each quote and account brief. It's in Settings, Danger Zone, and replaces the summary that only had counts.",
     href: "/v2/settings/danger",
@@ -481,7 +508,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/are/campaigns",
   },
   {
-    id: "voice-put-through", at: "2026-12-29T20:14:00Z",
+    id: "voice-put-through", main: true, at: "2026-12-29T20:14:00Z",
     title: "Voice agents can put a caller through to a person",
     body: "Give an agent a phone number under Settings, Voice agents and numbers. When a caller asks for a person, or it can't wait, the agent rings it and says who is calling and why. Press 1 to take the call. If nobody does, the agent comes back, takes a message and alerts you. It works on Plivo numbers, on weekdays from 9 to 5 unless you choose any time.",
     href: "/v2/calls?view=ai",
@@ -493,7 +520,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/v2/calls?view=ai",
   },
   {
-    id: "voice-call-summaries", at: "2026-12-29T20:12:00Z",
+    id: "voice-call-summaries", main: true, at: "2026-12-29T20:12:00Z",
     title: "Every AI call gets a summary, and promises become tasks",
     body: "After each AI call, Velocity writes down why the person called, their mood, how urgent it is and anything that was promised. Promises your side made become tasks for the owner, and urgent calls send an alert. Open a call in the call log to see it above the full transcript.",
     href: "/v2/calls?view=ai",
@@ -516,7 +543,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/settings",
   },
   {
-    id: "extra-workspaces-share", at: "2026-12-29T16:05:00Z",
+    id: "extra-workspaces-share", main: true, at: "2026-12-29T16:05:00Z",
     title: "Extra workspaces share your plan's prospect data",
     body: "On a membership plan, a workspace you make for a client now uses the same monthly prospect data as the one you made it from. You can make as many as you need, and the plan's number is what they have between them. Settings, Data sources says how many workspaces share it and what they've all used. Workspaces you already had haven't changed.",
     href: "/settings",
@@ -546,7 +573,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/playbooks",
   },
   {
-    id: "count-first", at: "2026-12-28T21:41:00Z",
+    id: "count-first", main: true, at: "2026-12-28T21:41:00Z",
     title: "See how many people match before you pay",
     body: "When a ticked prospect source charges for every person it lists, press Count first under your filters on People, Net new. It says how many people match that you haven't had from that source yet. Counting is free and saves nothing, so you can adjust the filters until the number looks right.",
     href: "/v2/people?tab=net-new",
@@ -588,7 +615,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/playbooks",
   },
   {
-    id: "playbook-in-the-news", at: "2026-12-28T01:30:00Z",
+    id: "playbook-in-the-news", main: true, at: "2026-12-28T01:30:00Z",
     title: "New playbook: In the news",
     body: "Find companies in your audience that just got funding, launched something or have a new leader. Velocity shows each headline with a link to the story, finds the right person there, and drafts a campaign whose emails open with the news. You see what a lookup can cost before it runs, and nothing is sent until you approve it.",
     href: "/playbooks",
@@ -600,19 +627,19 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/playbooks",
   },
   {
-    id: "playbooks", at: "2026-12-28T00:35:00Z",
+    id: "playbooks", main: true, at: "2026-12-28T00:35:00Z",
     title: "New: Playbooks, ready-made starting points",
     body: "Pick one of five: people who opened your emails but never replied, people who changed jobs, a new audience, the follow-up after an event, or the one after a meeting or proposal. Each shows who it would reach and who is left out, then makes tasks or a draft for you to review. Nothing is sent until you approve it. Playbooks is in the menu beside Campaigns.",
     href: "/playbooks",
   },
   {
-    id: "meeting-invites-valid-only", at: "2026-12-27T19:30:00Z",
+    id: "meeting-invites-valid-only", main: true, at: "2026-12-27T19:30:00Z",
     title: "Meeting invites go only to valid addresses",
     body: "Meeting proposals now follow the same rule as campaigns. If someone's email address isn't marked valid, their card says so and can't be approved. A manager can check the address with Verify on the person's page, and once People has a valid one, the proposal uses it. People who booked through your link, replied to you or agreed a time by phone aren't affected.",
     href: "/v2/meetings",
   },
   {
-    id: "booking-link-holidays", at: "2026-12-27T17:15:00Z",
+    id: "booking-link-holidays", main: true, at: "2026-12-27T17:15:00Z",
     title: "Your booking link no longer offers public holidays",
     body: "People can't book you on a public holiday any more. In a US time zone that means the federal holidays, and the weekday each is observed on when it falls on a weekend. Anywhere else it's New Year's Day and Christmas Day. To take bookings on those days, press Availability next to your booking link and switch off Block public holidays.",
     href: "/v2/meetings",
@@ -666,13 +693,13 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/v2/people",
   },
   {
-    id: "campaigns-skip-customers", at: "2026-12-26T22:23:00Z",
+    id: "campaigns-skip-customers", main: true, at: "2026-12-26T22:23:00Z",
     title: "Campaigns leave out your customers and open deals",
     body: "Whichever source finds them, people at a customer, people at a company with a deal open, and anyone named on an open deal are no longer added to a campaign. The campaign's log says how many were left out. Someone you add by hand still goes in. LinkedIn steps now send a message, not an invitation, to someone you are already connected to.",
     href: "/are/campaigns",
   },
   {
-    id: "addresses-follow-the-person", at: "2026-12-26T22:23:00Z",
+    id: "addresses-follow-the-person", main: true, at: "2026-12-26T22:23:00Z",
     title: "Correct an address once, and every record follows",
     body: "A new address on a person, contact or lead now replaces the old one on their other records and in the campaigns working them. When LinkedIn shows someone has changed companies, their old work address is marked invalid, so nothing more is sent to it. And one full mailbox no longer blocks an address for good: it takes three failed emails in 90 days.",
     href: "/v2/people",
@@ -708,7 +735,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     href: "/are/campaigns",
   },
   {
-    id: "valid-addresses-only", at: "2026-12-24T16:20:00Z",
+    id: "valid-addresses-only", main: true, at: "2026-12-24T16:20:00Z",
     title: "Campaigns email only addresses marked valid",
     body: "Anyone else waits under Address on hold on the campaign's Prospects tab until the address is confirmed or a manager chooses Email anyway. LinkedIn steps carry on. A campaign also picks up a newer valid address from People. And a message that could not be delivered now counts as a bounce, is not mailed again, and no longer sits in Replies.",
     href: "/are/campaigns",

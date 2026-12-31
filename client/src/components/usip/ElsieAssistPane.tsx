@@ -4,7 +4,8 @@
  * user is navigating … and asking if the user wants her to do those actions").
  *
  * A column of the Shell, closed until the user opens it and remembered on
- * their account. While it is closed it asks the server for no suggestions:
+ * their account. Below 1280 pixels there is no room for a column: it lies over
+ * the page, opens only when its button is pressed, and isn't remembered. While it is closed it asks the server for no suggestions:
  * only, once per page load, whether this account left it open.
  *
  * What it shows comes from rules over the same records the pages use
@@ -25,15 +26,22 @@ import { trpc } from "@/lib/trpc";
 import { addressOf } from "@/lib/lastPage";
 import { assistantStore } from "@/lib/assistantStore";
 import { assistPaneStore, useAssistPane } from "@/lib/assistPaneStore";
+import { useMinWidth } from "@/hooks/useMinWidth";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { ELSIE_NAME } from "@/components/usip/Elsie";
 import { ASSIST_KINDS, ASSIST_PLACE_LABEL, assistPlaceFor, type AssistSuggestion } from "@shared/elsieAssist";
 
-/** Saves the open/closed choice to the account; the pane has already moved. */
+/** From here on the pane is a column beside the page: the `xl:` of its classes. */
+const COLUMN_FROM = 1280;
+
+/** Whether it is on screen, and the switch. Beside the page that is saved to the account; over it, it is for now. */
 export function useAssistPaneToggle(): [boolean, () => void] {
-  const { open } = useAssistPane();
+  const { open: beside, over } = useAssistPane();
+  const column = useMinWidth(COLUMN_FROM);
+  const open = column ? beside : over;
   const save = trpc.elsieAssist.setPrefs.useMutation({ meta: { silentError: true } });
   const toggle = () => {
+    if (!column) { assistPaneStore.setOver(!assistPaneStore.get().over); return; }
     const next = !assistPaneStore.get().open;
     assistPaneStore.setOpen(next);
     save.mutate({ open: next });
@@ -66,8 +74,8 @@ export function ElsieAssistButton() {
 }
 
 export function ElsieAssistPane() {
-  const { open, dismissed } = useAssistPane();
-  const [, toggle] = useAssistPaneToggle();
+  const { dismissed } = useAssistPane();
+  const [open, toggle] = useAssistPaneToggle();
   const [location, navigate] = useLocation();
   const search = useSearch();
   const pagePath = addressOf(location, search);
@@ -103,6 +111,8 @@ export function ElsieAssistPane() {
   const passes = q.data?.passes;
 
   const act = (s: AssistSuggestion) => {
+    // Over the page, it would cover what the button leads to.
+    assistPaneStore.setOver(false);
     if (s.action.type === "navigate") navigate(s.action.href);
     else assistantStore.ask(s.action.prompt);
   };
