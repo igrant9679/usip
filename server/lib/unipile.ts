@@ -842,6 +842,10 @@ export async function listEmails(params: {
   metaOnly?: boolean;
   includeHeaders?: boolean;
   excludeFolders?: string[];
+  /** Words in the subject or the body, over the whole mailbox. Not together
+   *  with an address, a date or a thread filter; a mailbox on plain IMAP takes
+   *  it only with a folder or a role. */
+  search?: string;
   any_email?: string;
   to?: string;
   from?: string;
@@ -857,6 +861,7 @@ export async function listEmails(params: {
   if (params.after) qs.set("after", params.after);
   if (params.metaOnly !== undefined) qs.set("meta_only", String(params.metaOnly));
   if (params.includeHeaders !== undefined) qs.set("include_headers", String(params.includeHeaders));
+  if (params.search) qs.set("search", params.search);
   if (params.any_email) qs.set("any_email", params.any_email);
   if (params.to) qs.set("to", params.to);
   if (params.from) qs.set("from", params.from);

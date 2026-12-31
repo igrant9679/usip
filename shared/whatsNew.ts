@@ -18,6 +18,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "mailbox-search-looks-everywhere", at: "2026-12-31T08:00:00Z",
+    title: "Mailbox search looks through all your email",
+    body: "Searching in Inbox, Mailbox looked through the newest 30 emails, so older ones could be missing from the results without a word. With an Outlook or Gmail mailbox it now searches the subject and text of every email you have, sent ones too. Deleted and junk mail show only when you search in those folders.",
+    href: "/v2/inbox?tab=mailbox",
+  },
+  {
     id: "mailbox-shows-your-answers", at: "2026-12-31T07:00:00Z",
     title: "Your Mailbox scrolls, and shows your answers",
     body: "In Inbox, Mailbox, long emails and long message lists were cut off at the bottom and the right, with no way to scroll. They scroll now, and dates show in the list. With an Outlook or Gmail mailbox, a conversation also shows your own answers. Delete and Move still act only on the newest email in the open folder, and \"Mark unread\" stays unread.",
