@@ -49,8 +49,15 @@ describe("kept drafts", () => {
     expect(out.slice(out.indexOf("const logout = useCallback"))).toMatch(/finally \{\s*forgetDrafts\(\);/);
   });
 
-  it("nothing is written to the browser's storage", () => {
-    expect(code("client/src/lib/keptDrafts.ts")).not.toMatch(/localStorage|sessionStorage|indexedDB/);
+  it("is written down only for a reload of this tab, and taken out again (draftsOverReload.test.ts)", () => {
+    const lib = code("client/src/lib/keptDrafts.ts");
+    // Never where another tab, or tomorrow's visitor, could read it.
+    expect(lib).not.toMatch(/localStorage|indexedDB|document\.cookie/);
+    const between = (a: string, b: string) => { const i = lib.indexOf(a), j = lib.indexOf(b, i); expect(i, a).toBeGreaterThan(-1); expect(j, b).toBeGreaterThan(i); return lib.slice(i, j); };
+    const carry = between("function carry(", "function readCarried("), read = between("function readCarried(", "export function carryDraftsOverReloads(");
+    expect(lib.split("sessionStorage").length).toBe(carry.split("sessionStorage").length + read.split("sessionStorage").length - 1);
+    expect(read.indexOf("removeItem(CARRIED)")).toBeGreaterThan(-1);
+    expect(read.indexOf("removeItem(CARRIED)")).toBeLessThan(read.indexOf("JSON.parse"));
   });
 });
 

@@ -10,6 +10,7 @@ import { getLoginUrl } from "./const";
 import { IP_NOT_ALLOWED_EVENT, MFA_REQUIRED_EVENT, isIpNotAllowedError, isMfaRequiredError, returnPathFor, shouldRedirectToLogin } from "./lib/authRedirect";
 import { shouldRetryQuery } from "./lib/queryRetry";
 import { installClientErrorReporting } from "./lib/clientErrors";
+import { carryDraftsOverReloads } from "./lib/keptDrafts";
 import "./index.css";
 
 const queryClient = new QueryClient({
@@ -102,6 +103,8 @@ const trpcClient = trpc.createClient({
 
 // Uncaught errors and unhandled rejections reach the admin engine status page (F49).
 installClientErrorReporting();
+// Unfinished text comes back after a reload, before anything is drawn.
+carryDraftsOverReloads();
 
 createRoot(document.getElementById("root")!).render(
   <trpc.Provider client={trpcClient} queryClient={queryClient}>

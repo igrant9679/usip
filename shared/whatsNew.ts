@@ -20,6 +20,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "drafts-survive-an-update", at: "2026-12-31T10:45:00Z",
+    title: "Your drafts survive an update",
+    body: "When Velocity was updated while you worked, the next page could reload and take an unfinished reply, note or email with it. Now they come along, also when you press Reload yourself, and an email box that was open waits under Continue email. Signing out or closing the tab still clears them.",
+  },
+  {
     id: "letters-to-leads-wait", at: "2026-12-31T10:30:00Z",
     title: "An email to a lead stays with that lead",
     body: "On Leads, an email you started and cancelled was still in the box when you ticked other leads and pressed Send email again. Now each email belongs to the leads it was written for, and waits for them. The Send Email and LinkedIn tabs of a lead or contact keep what you wrote too, and Send Email says (draft).",

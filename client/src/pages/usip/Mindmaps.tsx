@@ -6,7 +6,7 @@
  * /mindmaps redirects there). The Companies page draws the tabs.
  */
 import { useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import { confirmAction } from "@/components/usip/Common";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 
 export default function Mindmaps() {
+  const [, setLocation] = useLocation();
   const { data: maps = [], refetch } = trpc.mindmaps.list.useQuery();
   const createMut = trpc.mindmaps.create.useMutation({ onSuccess: () => refetch() });
   const renameMut = trpc.mindmaps.rename.useMutation({ onSuccess: () => refetch() });
@@ -40,7 +41,7 @@ export default function Mindmaps() {
           setShowCreate(false);
           setNewName("");
           // Navigate to the new canvas
-          window.location.href = `/mindmaps/${data.id}`;
+          setLocation(`/mindmaps/${data.id}`);
         },
         onError: () => toast.error("Failed to create mindmap"),
       }

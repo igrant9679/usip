@@ -7,8 +7,9 @@
  * could turn up on the next record. Each now keeps its own: leave, come back,
  * and it is where you left it; open somebody else, and the box is empty.
  *
- * Kept in this browser tab's memory only: nothing is stored, a reload clears
- * it (the browser asks first), and so does signing out.
+ * Kept in this browser tab's memory only: closing the tab clears it (the
+ * browser asks first), and so do signing out and signing in. A reload carries it
+ * over (see "Over a reload" below).
  */
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { isEmptyEmailBody } from "@shared/emailBody";
@@ -33,6 +34,7 @@ export function draftSent(key: string, sent: string) {
 
 /** Signing out leaves nothing behind for whoever signs in next. */
 export function forgetDrafts() {
+  readCarried();
   if (kept.size === 0 && emails.size === 0) return;
   kept.clear();
   emails.clear();
@@ -65,12 +67,77 @@ export function keepEmail(key: string, email: KeptEmail | null) {
   tell();
 }
 
-const warnBeforeReload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+/** Not when Velocity itself reloads and everything comes along: then there is nothing to ask. */
+const warnBeforeReload = (e: BeforeUnloadEvent) => { if (!carriedByUs) { e.preventDefault(); e.returnValue = ""; } };
 /** A kept email is on no screen, so the warning can't hang on one. */
 function listenForReload() {
   if (typeof window === "undefined") return;
   window.removeEventListener("beforeunload", warnBeforeReload);
   if (emails.size > 0) window.addEventListener("beforeunload", warnBeforeReload);
+}
+
+/**
+ * Over a reload (2026-12-31). After an update the next page opened can be a file
+ * that is gone, and lib/lazyChunk reloads the tab to get the new version: every
+ * draft kept here went with it. What is kept is now written to this tab's session
+ * storage as the page goes, and taken out again the moment the new one starts.
+ * Only a reload gets it back: a sign-in, or a session that ended, is a new page
+ * load, so nothing is left for whoever comes next.
+ */
+const CARRIED = "usip_kept_over_reload";
+const CARRIED_FOR_MS = 2 * 60_000;
+let carriedByUs = false;
+
+/** A box that keeps its text as it closes doesn't close at a reload, so it is asked for it. Returns the undo. */
+const stillOpen = new Set<() => void>();
+export function keepAtReload(keep: () => void): () => void {
+  stillOpen.add(keep);
+  return () => { stillOpen.delete(keep); };
+}
+
+/** Write it down. False when it didn't all fit (large attachments) or can't be stored. */
+function carry(now: number = Date.now()): boolean {
+  for (const keep of stillOpen) keep();
+  const write = (some: Array<[string, KeptEmail]>) => sessionStorage.setItem(CARRIED, JSON.stringify({ at: now, kept: [...kept], emails: some }));
+  try {
+    sessionStorage.removeItem(CARRIED);
+    if (kept.size === 0 && emails.size === 0) return true;
+    try { write([...emails]); return true; } catch { /* too large: the rest still comes along */ }
+    write([...emails].filter(([, e]) => e.attachments.length === 0));
+  } catch { /* storage is blocked */ }
+  return false;
+}
+
+/** Take out what the page before this one wrote, and leave nothing behind. */
+function readCarried(): { at: number; kept: Array<[string, string]>; emails: Array<[string, KeptEmail]> } | null {
+  try {
+    const raw = sessionStorage.getItem(CARRIED);
+    if (raw === null) return null;
+    sessionStorage.removeItem(CARRIED);
+    return JSON.parse(raw);
+  } catch { return null; }
+}
+
+/** Once, before the app is drawn (main.tsx). `how` is the browser's word for how this page was opened. */
+export function carryDraftsOverReloads(
+  how: string | undefined = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type,
+  now: number = Date.now(),
+) {
+  const was = readCarried();
+  if (was && how === "reload" && now - was.at < CARRIED_FOR_MS) {
+    for (const [key, text] of was.kept) kept.set(key, text);
+    for (const [key, email] of was.emails) emails.set(key, email);
+    listenForReload();
+  }
+  window.addEventListener("pagehide", () => { carry(); });
+}
+
+/** Velocity's own reload, for a new version: drafts come along, and the browser asks only where they can't. */
+export function reloadKeepingDrafts() {
+  carriedByUs = carry();
+  // Somebody can still say no, to a question about something else on the page.
+  setTimeout(() => { carriedByUs = false; }, 3000);
+  window.location.reload();
 }
 
 /** Whether an unfinished email waits under this key. */
