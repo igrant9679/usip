@@ -122,7 +122,7 @@ describe("a card's name and words match what it lists", () => {
   };
   it("the people to reach out to say why they are there", () => {
     const best = withPeople("fit", "excellent");
-    expect(best).toContain("Your best fits with a checked address that nobody is working on yet: no email, open task, campaign or sequence.");
+    expect(best).toContain("Your best fits with a checked address that nobody is working on yet: no email, call, meeting, task, campaign or sequence.");
     expect(best).toContain(">Excellent fit<");
     expect(best).toContain("Clerk · Pine County");
     // No fit score: it doesn't claim one.
@@ -144,6 +144,13 @@ describe("a card's name and words match what it lists", () => {
     }
     h.queries["prospects.suggested"] = got({ basis: "fit", people: [], unconfirmed: 1 });
     expect(text(card(page(), "People to reach out to"))).toContain("1 good fit has an email address that isn't confirmed, so campaigns leave them out. Show them, select them,");
+    // Which of them nobody ever checked, where that isn't all of them.
+    const said = (unconfirmed: number, unchecked: number) => { h.queries["prospects.suggested"] = got({ basis: "fit", people: [], unconfirmed, unchecked }); return text(card(page(), "People to reach out to")); };
+    expect(said(1229, 63)).toContain("so campaigns leave them out. 63 were never checked; the other 1,166 gave no clear answer. Show them,");
+    expect(said(3, 1)).toContain("1 was never checked; the other 2 gave no clear answer. Show them,");
+    expect(said(4, 0)).toContain("All were checked and gave no clear answer. Show them,");
+    expect(said(1, 0)).toContain("It was checked and gave no clear answer. Show them,");
+    expect(said(5, 5)).toContain("so campaigns leave them out. Show them,");
     // Verifying is a manager's: nobody else is sent to look for a button they don't have.
     h.isManager = false;
     expect(text(card(page(), "People to reach out to"))).toContain("Show them. A manager can verify the addresses.");

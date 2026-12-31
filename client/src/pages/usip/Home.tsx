@@ -54,7 +54,7 @@ const LS_HEIGHTS = "velocity_home_heights_v1";
 type Ctx = {
   accent: string;
   isManager: boolean;
-  suggested: { basis: keyof typeof SUGGESTED_BECAUSE; people: Array<{ id: number; name: string; title: string | null; company: string | null; fit: keyof typeof FIT_WORDS | null }>; unconfirmed?: number } | undefined;
+  suggested: { basis: keyof typeof SUGGESTED_BECAUSE; people: Array<{ id: number; name: string; title: string | null; company: string | null; fit: keyof typeof FIT_WORDS | null }>; unconfirmed?: number; unchecked?: number } | undefined;
   companies: any[];
   tasks: any[];
   sequences: any[];
@@ -135,12 +135,17 @@ const WIDGETS: Record<string, WidgetDef> = {
     // rows of People, whoever they were (services/suggestedPeople.ts).
     title: "People to reach out to", category: "Execution", icon: Users, all: { label: "All people", href: "/v2/people?sort=fit" },
     render: (c) => {
-      const { basis, people, unconfirmed = 0 } = c.suggested ?? { basis: "newest" as const, people: [] };
+      const { basis, people, unconfirmed = 0, unchecked = unconfirmed } = c.suggested ?? { basis: "newest" as const, people: [] };
+      // Checking one again seldom says more: how many of them that is, before somebody pays for it.
+      const noAnswer = unconfirmed - unchecked;
       // Said here because nothing else does: they are in no list of problems,
       // they just never come up.
       const more = unconfirmed > 0 && (
         <p className="pt-2 text-xs text-muted-foreground">
           {unconfirmed.toLocaleString()} good {unconfirmed === 1 ? "fit has" : "fits have"} an email address that isn't confirmed, so campaigns leave them out.{" "}
+          {noAnswer > 0 && (unchecked > 0
+            ? `${unchecked.toLocaleString()} ${unchecked === 1 ? "was" : "were"} never checked; the other ${noAnswer.toLocaleString()} gave no clear answer. `
+            : unconfirmed === 1 ? "It was checked and gave no clear answer. " : "All were checked and gave no clear answer. ")}
           <Link href={UNCONFIRMED_FITS_HREF} className="font-medium text-foreground underline underline-offset-2">Show them</Link>
           {/* Only a manager's toolbar has it (SelectionToolbar.tsx). */}
           {c.isManager ? ", select them, and choose Enrich, then Verify emails." : ". A manager can verify the addresses."}
@@ -151,7 +156,7 @@ const WIDGETS: Record<string, WidgetDef> = {
         : (
           <div>
             <p className="pb-1 text-[11px] text-muted-foreground">
-              {SUGGESTED_BECAUSE[basis]} with a checked address that nobody is working on yet: no email, open task, campaign or sequence.
+              {SUGGESTED_BECAUSE[basis]} with a checked address that nobody is working on yet: no email, call, meeting, task, campaign or sequence.
             </p>
             {people.map((p) => (
               <MiniRow key={p.id} href={`/prospects/${p.id}`} primary={p.name} secondary={[p.title, p.company].filter(Boolean).join(" · ") || undefined}

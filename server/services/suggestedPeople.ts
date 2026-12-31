@@ -10,12 +10,13 @@
  * screen every playbook uses (stop lists, archived or set aside, "do not
  * contact now" companies), and nobody has begun: they are not saved as a lead
  * or contact (linked or under the same address), have never been in a campaign
- * or sequence (someone a campaign screened out stays out), have no open task,
- * and have had no email from Velocity or a connected mailbox, nor sent one.
+ * or sequence (someone a campaign screened out stays out), have no task that is
+ * open or done, no meeting whatever became of it, and no call, meeting or email
+ * on their timeline, and have had no email from Velocity or a connected mailbox,
+ * nor sent one.
  */
-import { and, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
-import { contacts, emailLog, emailReplies, enrollments, leads, prospectQueue, prospects, scoreResults, tasks } from "../../drizzle/schema";
-import { activeTaskStatuses } from "@shared/taskStatus";
+import { and, count, desc, eq, inArray, isNotNull, isNull, ne, type SQL } from "drizzle-orm";
+import { activities, contacts, emailLog, emailReplies, enrollments, leads, meetings, prospectQueue, prospects, scoreResults, tasks } from "../../drizzle/schema";
 import type { getDb } from "../db";
 import { normalizeSuppressionEmail } from "../unsubscribe";
 import { repairNamePair } from "./enrichment/personName";
@@ -32,19 +33,22 @@ export type Suggestions = {
   basis: "fit" | "newest" | "both"; people: SuggestedPerson[];
   /** Good fits nothing is suggested about, and no campaign writes to, only because their address isn't confirmed. */
   unconfirmed: number;
+  /** Those of them nobody ever checked. The others were checked, and no answer came: 166 of LSI Media's 229 (2026-12-31). */
+  unchecked: number;
 };
 
 /** Those, as People's own filter, so the number is the list it opens (lib/homeCards.ts, UNCONFIRMED_FITS_HREF). */
 export const UNCONFIRMED_FITS = { fits: ["excellent", "good"], emailStatus: "unknown", hasEmail: true } satisfies PeopleFilter;
-async function unconfirmedFits(db: Db, workspaceId: number): Promise<number> {
+async function unconfirmedFits(db: Db, workspaceId: number): Promise<Pick<Suggestions, "unconfirmed" | "unchecked">> {
   const { conditions } = peopleFilterConditions(db, workspaceId, UNCONFIRMED_FITS);
-  const [r] = await db.select({ n: count() }).from(prospects).where(and(...conditions));
-  return Number(r?.n ?? 0);
+  const n = async (...more: SQL[]) => Number((await db.select({ n: count() }).from(prospects).where(and(...conditions, ...more)))[0]?.n ?? 0);
+  const [unconfirmed, unchecked] = await Promise.all([n(), n(isNull(prospects.emailVerifiedAt))]);
+  return { unconfirmed, unchecked };
 }
 
 const FITS: Fit[] = ["excellent", "good", "fair"];
-/** How far down the ranking is read, and how many of those left are screened at once. */
-const READ = 2000, SCREEN = 40, MAX_SCREENS = 5;
+/** How far down the ranking is read, and how many of those nobody has begun with are screened at once. */
+const READ = 2000, SCREEN = 100;
 const DAY = 86_400_000;
 
 type Row = { id: number; firstName: string | null; lastName: string | null; title: string | null; company: string | null; companyDomain: string | null; email: string | null; linkedinUrl: string | null; fit?: string | null };
@@ -83,20 +87,33 @@ async function everEngaged(db: Db, workspaceId: number): Promise<(r: Row) => boo
   return (r) => ids.has(r.id) || emails.has(normalizeSuppressionEmail(r.email));
 }
 
-/** Of these, the ones somebody has begun with outside the engines: an email either way, a contact or lead under their address, or an open task. */
+/**
+ * Of these, the ones somebody has begun with outside the engines: an email
+ * either way, a contact or lead under their address, a task that is open or
+ * done, a meeting (one still waiting for a yes, and one that was dismissed,
+ * are both somebody's decision), or a call, meeting or email written on their
+ * timeline.
+ */
 async function alreadyBegun(db: Db, workspaceId: number, rows: Row[], now: number): Promise<Set<number>> {
+  if (!rows.length) return new Set();
   const ids = rows.map((r) => r.id), emails = rows.map((r) => normalizeSuppressionEmail(r.email));
-  const [sent, answered, byHand, asContact, asLead, open] = await Promise.all([
+  const [sent, answered, byHand, asContact, asLead, tasked, met, metByAddress, logged] = await Promise.all([
     db.select({ email: emailLog.toEmail }).from(emailLog).where(and(eq(emailLog.workspaceId, workspaceId), inArray(emailLog.toEmail, emails))),
     db.select({ email: emailReplies.fromEmail }).from(emailReplies).where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.fromEmail, emails))),
     sentFromMailboxes(db, workspaceId, emails, new Date(now - SENT_LOOKBACK_DAYS * DAY)),
     db.select({ email: contacts.email }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), inArray(contacts.email, emails))),
     db.select({ email: leads.email }).from(leads).where(and(eq(leads.workspaceId, workspaceId), inArray(leads.email, emails))),
     db.select({ id: tasks.relatedId }).from(tasks)
-      .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.relatedType, "prospect"), inArray(tasks.relatedId, ids), inArray(tasks.status, activeTaskStatuses()))),
+      .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.relatedType, "prospect"), inArray(tasks.relatedId, ids), ne(tasks.status, "cancelled"))),
+    db.select({ id: meetings.relatedId }).from(meetings)
+      .where(and(eq(meetings.workspaceId, workspaceId), eq(meetings.relatedType, "prospect"), inArray(meetings.relatedId, ids))),
+    db.select({ email: meetings.contactEmail }).from(meetings).where(and(eq(meetings.workspaceId, workspaceId), inArray(meetings.contactEmail, emails))),
+    // Not "linkedin": a profile looked up and a job change noticed are written there too.
+    db.select({ id: activities.relatedId }).from(activities)
+      .where(and(eq(activities.workspaceId, workspaceId), eq(activities.relatedType, "prospect"), inArray(activities.relatedId, ids), inArray(activities.type, ["call", "meeting", "email"]))),
   ]);
-  const known = new Set([...sent, ...answered, ...asContact, ...asLead].map((r) => r.email).concat(byHand.map((r) => r.to)).map((e) => normalizeSuppressionEmail(e)));
-  const busy = new Set(open.map((r) => Number(r.id)));
+  const known = new Set([...sent, ...answered, ...asContact, ...asLead, ...metByAddress].map((r) => r.email).concat(byHand.map((r) => r.to)).map((e) => normalizeSuppressionEmail(e)));
+  const busy = new Set([...tasked, ...met, ...logged].map((r) => Number(r.id)));
   return new Set(rows.filter((r) => busy.has(r.id) || known.has(normalizeSuppressionEmail(r.email))).map((r) => r.id));
 }
 
@@ -108,21 +125,25 @@ function nameOf(r: Row): string {
 
 export async function suggestedPeople(db: Db, workspaceId: number, limit = 5, now = Date.now()): Promise<Suggestions> {
   const model = await getPrimaryModel(workspaceId, "person");
-  const [engaged, unconfirmed] = await Promise.all([everEngaged(db, workspaceId), model ? unconfirmedFits(db, workspaceId) : 0]);
+  const [engaged, fitsLeftOut] = await Promise.all([everEngaged(db, workspaceId), model ? unconfirmedFits(db, workspaceId) : { unconfirmed: 0, unchecked: 0 }]);
   const people: SuggestedPerson[] = [];
   const addresses = new Set<string>();
   const take = async (rows: Row[]) => {
-    const fresh = rows.filter((r) => normalizeSuppressionEmail(r.email) && !engaged(r));
-    for (let at = 0; at < Math.min(fresh.length, SCREEN * MAX_SCREENS) && people.length < limit; at += SCREEN) {
+    const never = rows.filter((r) => normalizeSuppressionEmail(r.email) && !engaged(r));
+    // Asked of all of them at once, before the screen: it read 200 at most, so
+    // with 200 of the best begun already nobody further down ever came up.
+    const begun = await alreadyBegun(db, workspaceId, never, now);
+    const fresh = never.filter((r) => !begun.has(r.id));
+    for (let at = 0; at < fresh.length && people.length < limit; at += SCREEN) {
       const part = fresh.slice(at, at + SCREEN);
       const candidates = part.map((r): SequenceCandidate => ({
         type: "prospect", id: r.id, personId: r.id, name: nameOf(r),
         title: r.title, company: r.company, email: r.email, linkedinUrl: r.linkedinUrl, companyDomain: r.companyDomain,
       }));
-      const [verdicts, begun] = await Promise.all([screenForSequence(db, workspaceId, candidates), alreadyBegun(db, workspaceId, part, now)]);
+      const verdicts = await screenForSequence(db, workspaceId, candidates);
       candidates.forEach((c, i) => {
         const address = normalizeSuppressionEmail(c.email);
-        if (people.length >= limit || verdicts.get(c) !== "ready" || begun.has(c.id) || addresses.has(address)) return;
+        if (people.length >= limit || verdicts.get(c) !== "ready" || addresses.has(address)) return;
         addresses.add(address);
         people.push({ id: c.id, name: c.name, title: c.title, company: c.company, fit: (part[i]!.fit as Fit | undefined) ?? null });
       });
@@ -133,5 +154,5 @@ export async function suggestedPeople(db: Db, workspaceId: number, limit = 5, no
   if (model) await take(await bestFits(db, workspaceId, model.id));
   const fits = people.length;
   if (fits < limit) await take(await newestUnscored(db, workspaceId, model?.id ?? null));
-  return { basis: fits === 0 ? "newest" : fits === people.length ? "fit" : "both", people, unconfirmed };
+  return { basis: fits === 0 ? "newest" : fits === people.length ? "fit" : "both", people, ...fitsLeftOut };
 }
