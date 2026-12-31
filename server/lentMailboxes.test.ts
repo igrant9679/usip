@@ -140,6 +140,15 @@ describe("lending", () => {
     expect(own.find((m) => m.id === INBOX)).toMatchObject({ answers: { to: "inbox" }, cannot: null });
     expect(own.find((m) => m.id === 93)).toMatchObject({ answers: { to: "itself" }, cannot: null });
     expect(own.find((m) => m.id === 91)!.cannot).toMatch(/Somebody's own mailbox/);
+    // A SendGrid mailbox that names itself: nobody reads it, so its answers do not come to an Inbox,
+    // whatever the reply domain. What the page says is what the email carries.
+    box(BOX).replyTo = box(BOX).fromEmail;
+    const says = async () => (await caller(OWNER, CF).workspaceSharing.mailboxes()).own.find((m) => m.id === BOX)!.answers;
+    expect(await says()).toEqual({ to: "address", address: box(BOX).fromEmail, orInbox: true });
+    await send(await lend());
+    expect(h.posts[0]!.body.reply_to.email).toBe(box(BOX).fromEmail);
+    box(BOX).imapHost = "imap.lender.example";
+    expect(await says()).toEqual({ to: "inbox" });
   });
 });
 

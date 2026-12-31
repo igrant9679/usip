@@ -31,7 +31,7 @@ const count = (n: number) => `${n} mailbox${n === 1 ? "" : "es"}`;
 export function shareMailboxesQuestion(here: string, pausedHere: boolean, target: Target, boxes: Lendable[]) {
   const one = boxes.length === 1 ? boxes[0]! : null;
   const it = one ? "it" : "them";
-  const inbox = boxes.some((b) => b.answers.to === "address" && b.answers.orInbox) ? ` If it leaves the Reply-to blank, they come to its own Inbox in Velocity.` : "";
+  const inbox = boxes.some((b) => b.answers.to === "address" && b.answers.orInbox) ? ` Once ${target.name} clears that Reply-to on its Sending accounts page, they come to its own Inbox in Velocity.` : "";
   const answers = one
     ? one.answers.to === "address" ? `Answers go to ${one.answers.address}, as now, until ${target.name} sets its own Reply-to.${inbox}`
       : one.answers.to === "inbox" ? `Answers come to ${target.name}'s own Inbox in Velocity.`
