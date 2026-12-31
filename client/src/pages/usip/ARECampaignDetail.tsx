@@ -71,8 +71,7 @@ import { AreMessageDialog } from "@/components/usip/are/AreMessageDialog";
 import { IntelligenceDossier } from "@/components/usip/are/IntelligenceDossier";
 import { CampaignResearchCard } from "@/components/usip/are/CampaignResearchCard";
 import { CampaignStallPanel } from "@/components/usip/are/CampaignStallPanel";
-import { askLaunchOnUtc } from "@/components/usip/are/launchTimezone";
-import { useConfirmActivate } from "@/components/usip/are/activateConfirm";
+import { useCampaignSwitch } from "@/components/usip/are/activateConfirm";
 import { CampaignSourceHealth } from "@/components/usip/are/CampaignSourceHealth";
 import { PlaceVerdictBadge } from "@/components/usip/are/PlaceVerdictBadge";
 import { CampaignTargetingCard } from "@/components/usip/are/CampaignTargetingCard";
@@ -2742,21 +2741,8 @@ function ARECampaignDetailPage() {
     }
   };
 
-  // A first launch on the UTC default asks first (A31); a yes sends it again with confirmTimezone.
-  const retrySetStatus = useRef<((v: any) => void) | null>(null);
-  const setStatus = trpc.are.campaigns.setStatus.useMutation({
-    onSuccess: (_r, vars) => {
-      toast.success(vars.status === "active" ? "Campaign activated. The engine picks it up within 3 minutes." : vars.status === "paused" ? "Campaign paused. Nothing more is sent from it." : "Campaign updated");
-      invalidateCampaignReads(utils);
-    },
-    onError: (e, vars) => {
-      if (askLaunchOnUtc(e.message, () => retrySetStatus.current?.({ ...vars, confirmTimezone: true }))) return;
-      toast.error(e.message);
-    },
-  });
-  retrySetStatus.current = setStatus.mutate;
   // Activate starts real sending, so it asks first (A52), as the list does.
-  const confirmActivate = useConfirmActivate();
+  const campaignSwitch = useCampaignSwitch();
 
   // Archive instead of delete, clone as a draft, delete for admins (F15).
   const isAdmin = rankOf(useWorkspace().current?.role ?? "rep") >= rankOf("admin");
@@ -2950,9 +2936,9 @@ function ARECampaignDetailPage() {
         {/* On a phone Clone, Archive and Delete fold into More; the status button stays (audit U8). */}
         <HeaderActions keep={0} label="More campaign actions" pinnedAt="start" pinned={campaign.status === "active" ? (
           <Button size="sm" variant="outline" className="gap-1.5 text-xs"
-            onClick={() => setStatus.mutate({ id: campaignId, status: "paused" })}
-            disabled={setStatus.isPending}>
-            {setStatus.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Pause className="size-3.5" />}
+            onClick={() => campaignSwitch.pause(campaignId)}
+            disabled={campaignSwitch.isPending}>
+            {campaignSwitch.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Pause className="size-3.5" />}
             Pause
           </Button>
         ) : campaign.archivedAt ? (
@@ -2962,9 +2948,9 @@ function ARECampaignDetailPage() {
           </Button>
         ) : (
           <Button size="sm" className="gap-1.5 text-xs"
-            onClick={() => confirmActivate(campaign, () => setStatus.mutate({ id: campaignId, status: "active" }))}
-            disabled={setStatus.isPending}>
-            {setStatus.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
+            onClick={() => campaignSwitch.start(campaign)}
+            disabled={campaignSwitch.isPending}>
+            {campaignSwitch.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
             Activate
           </Button>
         )}>

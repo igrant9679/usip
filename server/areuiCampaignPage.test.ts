@@ -163,7 +163,7 @@ describe("A74: every action refreshes what it changed", () => {
     // 2026-11-08 (audit X1.7): each through the campaign family's helper,
     // which covers the stall panel and the step states with every `are` read.
     expect(block(p, "const updateCampaign = trpc.are.campaigns.update.useMutation({", "onError:")).toContain("invalidateCampaignReads(utils);");
-    expect(block(p, "const setStatus = trpc.are.campaigns.setStatus.useMutation({", "onError:")).toContain("invalidateCampaignReads(utils);");
+    expect(block(read("client/src/components/usip/are/activateConfirm.ts"), "const setStatus = trpc.are.campaigns.setStatus.useMutation({", "onError:")).toContain("invalidateCampaignReads(utils);");
     const respace = block(p, "const respace = trpc.are.campaigns.respaceSteps.useMutation({", "onError:");
     expect(respace).toContain("invalidateCampaignReads(utils);");
   });

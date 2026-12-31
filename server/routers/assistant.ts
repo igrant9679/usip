@@ -45,8 +45,9 @@ import {
   validateNavigateHref,
 } from "../services/assistantTools";
 import { buildEntityCatalog, runExplorerQuery } from "../services/assistantDataExplorer";
-import { AUTONOMY_DIALS, COMMUNICATIONS_SWITCH_PATH, LOOKUP_SAVE_PATH, catalogRowForModel, describeGenericAction, getAction, getActionCatalog, invokeCallerPath, redactForModel, refusesUnattended, searchCatalog } from "../services/assistantActionCatalog";
+import { AUTONOMY_DIALS, CAMPAIGN_STATUS_PATH, COMMUNICATIONS_SWITCH_PATH, LOOKUP_SAVE_PATH, catalogRowForModel, describeGenericAction, getAction, getActionCatalog, invokeCallerPath, redactForModel, refusesUnattended, searchCatalog } from "../services/assistantActionCatalog";
 import { asElsieMaySay, sourcesLine } from "../services/elsieSources";
+import { campaignStatusCard, type CampaignStatus } from "../services/are/campaignStart";
 import { seesVendorNames } from "../services/prospectPool";
 import { describeScreen, screenLine } from "@shared/assistantScreen";
 import type { LookupSave } from "@shared/recordLookup";
@@ -593,7 +594,20 @@ export const assistantRouter = router({
                 description = await describeLookupSave(ctx.workspace.id, (args.input as { save: LookupSave }).save);
               }
             }
-            description = await asElsieMaySay(description, JSON.stringify(args), viewer);
+            // A campaign's card is written from the campaign, whichever of the
+            // two tools proposed it: its name, whom starting it writes to, and
+            // what the Activate dialog warns of. One that can't start gets no
+            // card, and she is told why (2026-12-31).
+            const change = name === "set_campaign_status"
+              ? { id: Number(args.campaignId), status: args.status as CampaignStatus }
+              : args.path === CAMPAIGN_STATUS_PATH ? args.input as { id: number; status: CampaignStatus; confirmTimezone?: boolean } : null;
+            if (change) {
+              const card = await campaignStatusCard(db, ctx.workspace.id, change, viewer);
+              if ("refusal" in card) { messages.push({ role: "user", content: `[tool_result ${name}]: ${JSON.stringify({ error: await asElsieMaySay(card.refusal, card.refusal, viewer) })}` }); continue; }
+              description = card.description;
+            }
+            // The card's own words count as what she worked from: a campaign may be named after a company.
+            description = await asElsieMaySay(description, change ? description : JSON.stringify(args), viewer);
             const nonce = randomBytes(24).toString("base64url");
             const expiresAt = new Date(Date.now() + PROPOSAL_TTL_MS);
             await db.insert(aiAssistantProposals).values({

@@ -11,22 +11,6 @@ import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, 
 import { z } from "zod";
 import { areCampaigns, areEngineLogs, campaignRoutingSuggestions, personas, prospectIntelligence, prospectQueue, prospects, researchSectors, sequences, workspaceSettings } from "../../../drizzle/schema";
 
-/**
- * A first launch asks for the workspace's time zone while it is still the UTC
- * default (audit 2026-10-20, A31). The cap and the window moved to the
- * workspace's zone, but a workspace that never chose one still ran on UTC with
- * nothing saying so. A workspace that wants UTC launches with confirmTimezone.
- */
-async function assertTimezoneChosen(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number): Promise<void> {
-  const [row] = await db
-    .select({ timezone: workspaceSettings.timezone })
-    .from(workspaceSettings)
-    .where(eq(workspaceSettings.workspaceId, workspaceId))
-    .limit(1);
-  const tz = String(row?.timezone ?? "").trim();
-  if (!tz || tz === "UTC") throw new TRPCError({ code: "PRECONDITION_FAILED", message: TIMEZONE_UNSET_ON_LAUNCH });
-}
-
 /** The workspace's Revenue Engine daily cap (ARE Settings), as the engine reads it (A19). */
 async function workspaceAreCap(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number): Promise<number> {
   const [s] = await db.select({ cap: workspaceSettings.areDefaultDailySendCap }).from(workspaceSettings)
@@ -59,7 +43,7 @@ import "../../services/are/rewriteNotStarted";
 import { listUsableAccounts } from "../../services/linkedinLookup";
 import { getWorkspaceSendWindow } from "../../services/sendWindow";
 import { getWorkspaceTimezone, startOfLocalDay } from "../../services/workspaceTimezone";
-import { TIMEZONE_UNSET_ON_LAUNCH, describeSendWindow, isWithinSendWindow, nextSendWindowOpening } from "@shared/sendWindow";
+import { describeSendWindow, isWithinSendWindow, nextSendWindowOpening } from "@shared/sendWindow";
 import { promoteApprovedProspects } from "../../services/are/approvePromotion";
 import { respaceOverdueSteps } from "../../services/are/stepHold";
 import { recountCampaignCounters } from "../../services/are/campaignCounters";
@@ -75,6 +59,7 @@ import { describeSources } from "../../services/prospectSources/registry";
 import { spendDay } from "../../services/spend";
 import { assertInWorkspace, requireInWorkspace } from "../../services/foreignIds";
 import { campaignPreflight, preflightRefusal } from "../../services/are/campaignPreflight";
+import { assertMayStart, assertTimezoneChosen } from "../../services/are/campaignStart";
 import { addressHoldRows, campaignEmails } from "../../services/are/emailGate";
 import { icpProfiles } from "../../../drizzle/schema";
 import { affectedRowsOf, claimRow } from "../../_core/claim";
@@ -957,29 +942,9 @@ export const campaignsRouter = router({
         // Re-read first, scoped: a campaign that is ALREADY active occupies a
         // slot it is being counted against, so a no-op re-save (or a second
         // click on Start) would fail at exactly the limit and look like a bug.
-        const [current] = await db
-          .select({ status: areCampaigns.status, startedAt: areCampaigns.startedAt })
-          .from(areCampaigns)
-          .where(and(eq(areCampaigns.id, input.id), eq(areCampaigns.workspaceId, ctx.workspace.id)))
-          .limit(1);
-        // A first launch only: a campaign that has run before already ran in
-        // whatever zone the workspace has, and resuming it is not the moment.
-        if (current && !current.startedAt && current.status !== "active" && !input.confirmTimezone) {
-          await assertTimezoneChosen(db, ctx.workspace.id);
-        }
-        if (current && current.status !== "active") {
-          const h = await campaignHeadroom(ctx.workspace.id);
-          if (!h.hasRoom) throw new TRPCError({ code: "FORBIDDEN", message: campaignCapMessage(h) });
-          // Archived is out of service (F15): unarchive first, on purpose.
-          const [full] = await db.select().from(areCampaigns)
-            .where(and(eq(areCampaigns.id, input.id), eq(areCampaigns.workspaceId, ctx.workspace.id))).limit(1);
-          if (full?.archivedAt) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This campaign is archived. Unarchive it before activating it." });
-          // The pre-flight (F15): refused only for what would make it fail.
-          if (full) {
-            const { blockers } = await campaignPreflight(db, ctx.workspace.id, full);
-            if (blockers.length > 0) throw new TRPCError({ code: "PRECONDITION_FAILED", message: preflightRefusal(blockers) });
-          }
-        }
+        const [current] = await db.select().from(areCampaigns)
+          .where(and(eq(areCampaigns.id, input.id), eq(areCampaigns.workspaceId, ctx.workspace.id))).limit(1);
+        if (current) await assertMayStart(db, ctx.workspace.id, current, input);
       }
       const [prior] = await db.select({ status: areCampaigns.status }).from(areCampaigns)
         .where(and(eq(areCampaigns.id, input.id), eq(areCampaigns.workspaceId, ctx.workspace.id))).limit(1);

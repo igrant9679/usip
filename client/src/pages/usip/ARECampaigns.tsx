@@ -45,7 +45,7 @@ import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 import { confirmAction } from "@/components/usip/Common";
 import { askLaunchOnUtc } from "@/components/usip/are/launchTimezone";
-import { useConfirmActivate } from "@/components/usip/are/activateConfirm";
+import { useCampaignSwitch } from "@/components/usip/are/activateConfirm";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { ROLE_RANK, rankOf } from "@shared/roleRank";
 import { APPROVE_THRESHOLD_START, approveThresholdSummary } from "@shared/areApproveThreshold";
@@ -326,7 +326,6 @@ export default function ARECampaigns() {
 
   // A first launch on the UTC default asks first (A31); a yes sends it again with confirmTimezone.
   const retryCreate = useRef<((v: any) => void) | null>(null);
-  const retrySetStatus = useRef<((v: any) => void) | null>(null);
   const create = trpc.are.campaigns.create.useMutation({
     onSuccess: (data) => {
       toast.success(
@@ -347,19 +346,8 @@ export default function ARECampaigns() {
   });
   retryCreate.current = create.mutate;
 
-  const setStatus = trpc.are.campaigns.setStatus.useMutation({
-    onSuccess: (_r, vars) => {
-      toast.success(vars.status === "active" ? "Campaign activated. The engine picks it up within 3 minutes." : vars.status === "paused" ? "Campaign paused. Nothing more is sent from it." : "Campaign updated");
-      invalidateCampaignReads(utils);
-    },
-    onError: (e, vars) => {
-      if (askLaunchOnUtc(e.message, () => retrySetStatus.current?.({ ...vars, confirmTimezone: true }))) return;
-      toast.error(e.message);
-    },
-  });
-  retrySetStatus.current = setStatus.mutate;
   // The same confirm as the campaign page (A52): Activate starts real sending.
-  const confirmActivate = useConfirmActivate();
+  const campaignSwitch = useCampaignSwitch();
   // Delete is an admin's since F15 (archive is the everyday way out); the server refuses anyone else.
   const { current: currentWs } = useWorkspace();
   const canDelete = rankOf(currentWs?.role ?? "rep") >= ROLE_RANK.admin;
@@ -538,7 +526,7 @@ export default function ARECampaigns() {
                       size="sm"
                       variant="ghost"
                       className="text-amber-600 hover:text-amber-700 gap-1 text-xs"
-                      onClick={() => setStatus.mutate({ id: c.id, status: "paused" })}
+                      onClick={() => campaignSwitch.pause(c.id)}
                     >
                       <Pause className="size-3" /> Pause
                     </Button>
@@ -547,8 +535,8 @@ export default function ARECampaigns() {
                       size="sm"
                       variant="ghost"
                       className="text-emerald-600 hover:text-emerald-700 gap-1 text-xs"
-                      disabled={setStatus.isPending}
-                      onClick={() => confirmActivate(c, () => setStatus.mutate({ id: c.id, status: "active" }))}
+                      disabled={campaignSwitch.isPending}
+                      onClick={() => campaignSwitch.start(c)}
                     >
                       <Play className="size-3" /> Activate
                     </Button>

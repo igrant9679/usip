@@ -22,7 +22,7 @@ vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: as
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { existingClaim, workspaceQueueIdentityIndex } from "./services/are/queueIdentity";
-import { activateMessage } from "../client/src/components/usip/are/activateConfirm";
+import { activateMessage } from "@shared/campaignStart";
 
 const WS = 2, OTHER = 9;
 const read = (rel: string) => readFileSync(join(__dirname, "..", rel), "utf8").replace(/\r\n/g, "\n");
@@ -131,14 +131,13 @@ describe("Activate asks first (A52)", () => {
     expect(activateMessage({ ...c, autonomyMode: "full" }, undefined)).toContain("nothing is approved automatically");
   });
 
-  it("both Activate buttons go through the confirm before setStatus", () => {
-    const detail = read("client/src/pages/usip/ARECampaignDetail.tsx");
-    const list = read("client/src/pages/usip/ARECampaigns.tsx");
-    expect(detail).toContain('onClick={() => confirmActivate(campaign, () => setStatus.mutate({ id: campaignId, status: "active" }))}');
-    expect(list).toContain('onClick={() => confirmActivate(c, () => setStatus.mutate({ id: c.id, status: "active" }))}');
-    expect(detail).not.toContain('onClick={() => setStatus.mutate({ id: campaignId, status: "active" })}');
-    expect(list).not.toContain('onClick={() => setStatus.mutate({ id: c.id, status: "active" })}');
-    // And each says it worked.
-    for (const src of [detail, list]) expect(src).toContain("Campaign activated. The engine picks it up within 3 minutes.");
+  it("every Activate button goes through the confirm before setStatus", () => {
+    // One hook starts a campaign, from any page (campaignStartEverywhere.test.ts).
+    expect(read("client/src/pages/usip/ARECampaignDetail.tsx")).toContain("onClick={() => campaignSwitch.start(campaign)}");
+    expect(read("client/src/pages/usip/ARECampaigns.tsx")).toContain("onClick={() => campaignSwitch.start(c)}");
+    const hook = read("client/src/components/usip/are/activateConfirm.ts");
+    expect(hook).toContain('confirmActivate(c, () => setStatus.mutate({ id: c.id, status: "active" }))');
+    // And it says it worked.
+    expect(hook).toContain("Campaign activated. The engine picks it up within 3 minutes.");
   });
 });

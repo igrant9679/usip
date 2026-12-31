@@ -90,8 +90,7 @@ describe("the page uses it", () => {
 
   it("Start (a campaign) and Run now (enrolment) ask first", () => {
     const start = between('title="Start"', "<Play");
-    expect(start).toContain("confirmAction(");
-    expect(start).toContain('setCampaignStatus.mutate({ id: c.id, status: "active" })');
+    expect(start).toContain("campaignSwitch.start(c)"); // the campaign page's own confirm (campaignStartEverywhere.test.ts)
     const runNow = between("disabled={runSegRules.isPending}", "Run now</Button>");
     expect(runNow).toContain("confirmAction(");
     expect(runNow).toContain("() => runSegRules.mutate(),");

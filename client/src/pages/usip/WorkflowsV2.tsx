@@ -27,6 +27,7 @@ import { approvalHoldLine } from "@shared/approvalQueue";
 import { cn } from "@/lib/utils";
 import { groupByEffect } from "@/lib/autopilotEffects";
 import { CommunicationsCard } from "@/components/usip/CommunicationsSwitch";
+import { useCampaignSwitch } from "@/components/usip/are/activateConfirm";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -275,7 +276,8 @@ export default function WorkflowsV2() {
     onSuccess: () => { utils.settings.getAreSettings.invalidate(); toast.success("Engine autonomy saved"); },
     onError: (e: any) => toast.error(forbiddenMessage(e, "Only admins can change engine autonomy")),
   });
-  const setCampaignStatus = trpc.are.campaigns.setStatus.useMutation({ onSuccess: () => { invalidateCampaignReads(utils); }, onError: (e) => toast.error(e.message) });
+  // Start asks what the campaign page asks: until 2026-12-31 it said one vague line and skipped the check.
+  const campaignSwitch = useCampaignSwitch();
 
   // ── Workflow rules + AI suggestions ──
   const rules = trpc.workflows.list.useQuery(undefined as any, { retry: false });
@@ -511,12 +513,9 @@ export default function WorkflowsV2() {
                     </div>
                     <span className="shrink-0 text-[10px] rounded px-1.5 py-0.5 bg-secondary text-muted-foreground capitalize">{c.status}</span>
                     {c.status === "active" ? (
-                      <Button size="icon" variant="ghost" className="size-7" title="Pause" onClick={() => setCampaignStatus.mutate({ id: c.id, status: "paused" })}><Pause className="size-3.5" /></Button>
+                      <Button size="icon" variant="ghost" className="size-7" title="Pause" disabled={campaignSwitch.isPending} onClick={() => campaignSwitch.pause(c.id)}><Pause className="size-3.5" /></Button>
                     ) : c.status === "paused" || c.status === "draft" ? (
-                      <Button size="icon" variant="ghost" className="size-7" title="Start" aria-label={`Start ${c.name}`} onClick={() => confirmAction(
-                        { title: `Start "${c.name}"?`, description: "The campaign starts finding and contacting prospects at its own autonomy setting.", confirmLabel: "Start campaign" },
-                        () => setCampaignStatus.mutate({ id: c.id, status: "active" }),
-                      )}><Play className="size-3.5" /></Button>
+                      <Button size="icon" variant="ghost" className="size-7" title="Start" aria-label={`Start ${c.name}`} disabled={campaignSwitch.isPending} onClick={() => campaignSwitch.start(c)}><Play className="size-3.5" /></Button>
                     ) : null}
                   </div>
                 ))

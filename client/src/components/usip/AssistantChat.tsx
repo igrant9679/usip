@@ -275,7 +275,7 @@ function MessageRow({ m, index, accent, loading, onConfirm, onDecline, onPick }:
           return (
             <div key={a.nonce} className="mt-2 rounded-lg border bg-background/70 p-2.5" style={{ borderColor: `${accent}55` }}>
               <div className="flex items-center gap-1.5 text-xs font-medium"><ShieldCheck className="size-3.5" style={{ color: accent }} /> Proposed action</div>
-              <p className="mt-1 text-[13px]">{a.description}</p>
+              <p className="mt-1 text-[13px] whitespace-pre-line break-words">{a.description}</p>
               {state ? (
                 <p className="mt-1.5 text-[11px] text-muted-foreground">{state === "done" ? "Confirmed and run." : "Declined."}</p>
               ) : (

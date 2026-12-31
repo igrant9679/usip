@@ -124,6 +124,9 @@ export const ALLOWED_GROUPS: Record<string, { group: string; description: string
  */
 export const COMMUNICATIONS_SWITCH_PATH = "communications.setPaused";
 
+/** Starts, pauses or ends a campaign. The card is written from the campaign itself (services/are/campaignStart). */
+export const CAMPAIGN_STATUS_PATH = "are.campaigns.setStatus";
+
 /**
  * Saving a row an outside lookup found (owner, 2026-11-23: "offer to create a
  * record in the system"). Its card is written from the row itself

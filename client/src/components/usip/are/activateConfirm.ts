@@ -13,73 +13,19 @@
  * one to send to — is listed and Activate is not offered; what only weakens
  * it is listed beside the confirm. The server refuses the same blockers, so
  * a stale page cannot get past them.
+ *
+ * useCampaignSwitch is the whole of it: every Start and Pause in the app goes
+ * through that hook (2026-12-31), and the words are @shared/campaignStart's,
+ * which Elsie's card reads too.
  */
 import { createElement, type ReactNode } from "react";
 import { confirmAction } from "@/components/usip/Common";
 import { trpc } from "@/lib/trpc";
-import { describeSendWindow, normalizeSendWindow } from "@shared/sendWindow";
-import { approveThresholdSummary } from "@shared/areApproveThreshold";
-
-export interface ActivatingCampaign {
-  /** When given, the pre-flight is read before the confirm (F15). */
-  id?: number;
-  name: string;
-  autonomyMode: string | null;
-  autoApproveThreshold: number | null;
-  dailySendCap: number | null;
-}
-
-export interface SendWindowFacts {
-  sendWindowStartHour?: number | null;
-  sendWindowEndHour?: number | null;
-  sendWindowDays?: number[] | string | null;
-  timezone?: string | null;
-  outboundPausedAt?: string | Date | null;
-}
-
-/** One line of the pre-flight, as are.campaigns.preflight returns it. */
-export interface PreflightLine { key: string; label: string; ok: boolean; blocking: boolean; detail: string }
-
-/** What Activate will do, in words. `settings` is undefined when the workspace's could not be read. */
-export function activateMessage(c: ActivatingCampaign, settings: SendWindowFacts | null | undefined): string {
-  const mode = c.autonomyMode === "full"
-    ? c.autoApproveThreshold == null
-      ? "Fully autonomous, with no auto-approve threshold: nothing is approved automatically, so only the people you approve are sent."
-      : `Fully autonomous: ${approveThresholdSummary(c.autoApproveThreshold).toLowerCase()}, with no review before sending.`
-    : "Batch approval: only the people you approve are sequenced and sent.";
-  const window = settings
-    ? `inside the send window (${describeSendWindow(normalizeSendWindow({ startHour: settings.sendWindowStartHour, endHour: settings.sendWindowEndHour, days: settings.sendWindowDays }))}, ${settings.timezone || "UTC"})`
-    : "inside the workspace's send window";
-  const paused = settings?.outboundPausedAt
-    ? " Outbound is paused for this workspace right now, so nothing is sent until someone resumes it."
-    : " Nothing is sent while outbound is paused for the workspace.";
-  return `This starts real sending. The engine picks the campaign up within 3 minutes and emails its enrolled prospects ${window}, up to ${c.dailySendCap ?? 50} a day for this campaign and within the workspace's Revenue Engine cap. ${mode}${paused}`;
-}
-
-/**
- * The dialog Activate raises, given the pre-flight (or none, when it could
- * not be read: the server still refuses the blockers). Pure, for the tests.
- */
-export function activateDialog(c: ActivatingCampaign, settings: SendWindowFacts | null | undefined, checks: PreflightLine[] | null) {
-  const blockers = (checks ?? []).filter((x) => x.blocking);
-  const warnings = (checks ?? []).filter((x) => !x.ok && !x.blocking);
-  if (blockers.length > 0) {
-    return {
-      blocked: true as const,
-      title: `"${c.name}" can't start yet`,
-      lead: "Fix these first — each would make the campaign fail:",
-      lines: blockers.map((b) => `${b.label}: ${b.detail}`),
-      confirmLabel: "OK",
-    };
-  }
-  return {
-    blocked: false as const,
-    title: `Activate "${c.name}" and start sending?`,
-    lead: activateMessage(c, settings),
-    lines: warnings.map((w) => `${w.label}: ${w.detail}`),
-    confirmLabel: "Activate",
-  };
-}
+import { WORTH_KNOWING, activateDialog, type ActivatingCampaign, type PreflightLine, type SendWindowFacts } from "@shared/campaignStart";
+import { invalidateCampaignReads } from "@/lib/entityCache";
+import { askLaunchOnUtc } from "./launchTimezone";
+import { useRef } from "react";
+import { toast } from "sonner";
 
 function dialogBody(lead: string, lines: string[], heading?: string): ReactNode {
   if (lines.length === 0) return lead;
@@ -91,8 +37,8 @@ function dialogBody(lead: string, lines: string[], heading?: string): ReactNode 
   );
 }
 
-/** The confirm both Activate buttons raise; `onYes` runs only after a yes. */
-export function useConfirmActivate(): (c: ActivatingCampaign, onYes: () => void) => void {
+/** The confirm every Activate button raises; `onYes` runs only after a yes. */
+function useConfirmActivate(): (c: ActivatingCampaign, onYes: () => void) => void {
   const settings = trpc.settings.get.useQuery(undefined, { staleTime: 60_000 });
   const utils = trpc.useUtils();
   return (c, onYes) => {
@@ -104,7 +50,7 @@ export function useConfirmActivate(): (c: ActivatingCampaign, onYes: () => void)
       }
       confirmAction({
         title: d.title,
-        description: dialogBody(d.lead, d.lines, "Worth knowing before it starts:"),
+        description: dialogBody(d.lead, d.lines, WORTH_KNOWING),
         confirmLabel: d.confirmLabel,
         destructive: false,
       }, onYes);
@@ -112,5 +58,32 @@ export function useConfirmActivate(): (c: ActivatingCampaign, onYes: () => void)
     if (c.id == null) { ask(null); return; }
     // Fresh each time: a mailbox added a minute ago counts.
     utils.are.campaigns.preflight.fetch({ id: c.id }, { staleTime: 0 }).then((r) => ask(r.checks), () => ask(null));
+  };
+}
+
+/**
+ * Start or pause a campaign: the one way every page does it. Start asks first;
+ * a first launch on the UTC default asks about the zone (A31), and a yes sends
+ * it again with confirmTimezone. Pausing only ever sends less, so it just does.
+ */
+export function useCampaignSwitch() {
+  const utils = trpc.useUtils();
+  const confirmActivate = useConfirmActivate();
+  const retry = useRef<((v: { id: number; status: "active" | "paused"; confirmTimezone?: boolean }) => void) | null>(null);
+  const setStatus = trpc.are.campaigns.setStatus.useMutation({
+    onSuccess: (_r, vars) => {
+      toast.success(vars.status === "active" ? "Campaign activated. The engine picks it up within 3 minutes." : "Campaign paused. Nothing more is sent from it.");
+      invalidateCampaignReads(utils);
+    },
+    onError: (e, vars) => {
+      if (askLaunchOnUtc(e.message, () => retry.current?.({ id: vars.id, status: "active", confirmTimezone: true }))) return;
+      toast.error(e.message);
+    },
+  });
+  retry.current = setStatus.mutate;
+  return {
+    isPending: setStatus.isPending,
+    start: (c: ActivatingCampaign & { id: number }) => confirmActivate(c, () => setStatus.mutate({ id: c.id, status: "active" })),
+    pause: (id: number) => setStatus.mutate({ id, status: "paused" }),
   };
 }
