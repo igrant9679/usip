@@ -629,7 +629,7 @@ function EnrichMenu({ selectedIds, matching, lookupIds }: { selectedIds: number[
     toast.info(r.existing
       ? "These people are already being verified; following that job."
       : `Verifying ${r.queued.toLocaleString()} ${r.queued === 1 ? "address" : "addresses"} in the background${r.noEmail ? ` (${r.noEmail.toLocaleString()} with no address skipped)` : ""}.`,
-    r.left ? { description: `${r.left.toLocaleString()} more are left for the next time you press it.` } : undefined);
+    r.left ? { description: `${r.left.toLocaleString()} more ${r.left === 1 ? "is" : "are"} left for the next time you press it.` } : undefined);
   };
   const verifyBulk = trpc.prospects.verifyEmailBulk.useMutation({ onSuccess: followVerify, onError: (e) => toast.error(e.message) });
   const verifyJob = trpc.prospects.verifyJob.useQuery({ jobId: verifyJobId ?? 0 }, {

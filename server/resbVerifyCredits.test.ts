@@ -130,6 +130,8 @@ describe("verify People from the screen (F39)", () => {
       many(203, 205, { emailStatus: "unknown" });
       person(206, null);
       score(204, 40); score(205, 90); score(203, 95, { isDisqualified: true }); score(202, 99); score(5, 0); score(191, 100);
+      // Not by these rules: another workspace's, and a set since replaced.
+      rows("score_models").push({ id: 8, workspaceId: WS, objectType: "person", isPrimary: false, status: "archived" });
       score(9, 99, { workspaceId: 3 }); score(10, 99, { scoreModelId: 8 });
       const r = await caller().prospects.verifyEmailBulk({ ids: all() });
       expect(r).toMatchObject({ queued: 200, left: 5, noEmail: 1, existing: false });
@@ -150,6 +152,13 @@ describe("verify People from the screen (F39)", () => {
       expect(new Set([...a, ...b, ...c]).size).toBe(450);
       await expect(caller().prospects.verifyEmailBulk({ ids: all() })).rejects.toThrow(/being verified already/);
       expect(rows("bulk_jobs")).toHaveLength(3);
+    });
+
+    it("somebody a finished run had can be verified again", async () => {
+      many(1, 201);
+      await caller().prospects.verifyEmailBulk({ ids: all() });
+      rows("bulk_jobs")[0].status = "done";
+      expect(await caller().prospects.verifyEmailBulk({ ids: all() })).toMatchObject({ queued: 200, left: 1 });
     });
 
     it("exactly 200 are all taken, as before", async () => {
