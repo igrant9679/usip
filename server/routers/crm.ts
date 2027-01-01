@@ -90,6 +90,8 @@ import { readableMentions } from "@shared/mentions";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { addVisitorIdsToEmail } from "../services/visitorLinks";
 import { putOnDeal, putOnDealQuietly } from "../services/dealPeople";
+import { creditTheCampaign, whoTheyMet } from "../services/meetingDeals";
+import { aCampaignWroteTo, atThisCompany, dealsOfPerson } from "../services/pageDeals";
 import { leadsBehind } from "../services/enquiries";
 import { LEAD_GRADES, LEAD_LIST_COLUMNS, LEAD_ORDER, LEAD_STATUSES, leadWhere, searchLeads } from "../services/leadSearch";
 import { affectedRowsOf } from "../_core/claim";
@@ -2151,6 +2153,43 @@ export const opportunitiesRouter = router({
     const [row] = await db.select().from(opportunities).where(and(eq(opportunities.id, input.id), eq(opportunities.workspaceId, ctx.workspace.id)));
     return row ?? null;
   }),
+
+  /** The deals somebody in People is on, and the open ones at their company, for their page. */
+  ofPerson: workspaceProcedure.input(z.object({ prospectId: z.number().int().positive() })).query(async ({ ctx, input }) => {
+    const db = await getDb();
+    return db ? dealsOfPerson(db, ctx.workspace.id, input.prospectId) : { theirs: [], atCompany: [] };
+  }),
+
+  /** A deal started on a person's or a company's page: in the pipeline's first open stage (2027-01-01). */
+  start: repProcedure
+    .input(z.object({
+      person: z.object({ kind: z.enum(["prospect", "contact"]), id: z.number().int().positive() }).optional(),
+      accountId: z.number().int().positive().optional(),
+      name: z.string().trim().min(1).max(200), value: z.number().min(0).default(0), closeDate: z.string().max(40).optional(),
+    }))
+    // Its type is written out: it calls the router this one is part of.
+    .mutation(async ({ ctx, input }): Promise<{ id: number }> => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const ws = ctx.workspace.id;
+      if (!input.person && !input.accountId) throw new TRPCError({ code: "BAD_REQUEST", message: "Say who the deal is with." });
+      const first = await openingStageFor(db, ws);
+      if (!first) throw new TRPCError({ code: "BAD_REQUEST", message: "Your pipeline has no open stage to start a deal in. An admin can add one in Settings." });
+      const p = input.person;
+      const found = p ? await whoTheyMet(db, ws, ctx.user.id, { relatedType: p.kind, relatedId: p.id, contactEmail: null, contactName: null }, "") : { accountId: input.accountId!, contactId: null };
+      atThisCompany(input.accountId, found);
+      // Through the one place a deal is made: its checks, its record, its rules.
+      const { appRouter } = await import("../routers");
+      const { id } = await appRouter.createCaller(ctx).opportunities.create({
+        name: input.name, accountId: found.accountId, contactId: found.contactId ?? undefined, value: input.value,
+        stage: first.key, pipelineId: first.pipelineId ?? undefined, closeDate: input.closeDate,
+      });
+      if (p?.kind === "prospect") {
+        try { if (await aCampaignWroteTo(db, ws, p.id)) await creditTheCampaign(db, ws, { relatedType: "prospect", relatedId: p.id }, { id, contactId: found.contactId }); }
+        catch (e) { console.error("[deals] the campaign's count of deals:", (e as Error).message); }
+      }
+      return { id };
+    }),
 
   create: repProcedure
     .input(

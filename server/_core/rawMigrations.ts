@@ -6064,6 +6064,17 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE INDEX `ix_er_ws_listed` ON `email_replies` (`workspaceId`, `draftId`, `campaignId`, `answersLogId`, `receivedAt`, `replyClass`, `copyOf`)",
     ],
   },
+
+  // ── 0487: The Replies list finds its rows through an index each ─────────
+  // The list asks for emails that answer a draft, a campaign, or an email
+  // written by hand. The first two columns each start an index, and the
+  // database joins what those give. With the third in the middle of 0486's
+  // index only, it read every stored email: 7 to 12 seconds (2027-01-01).
+  // A release ahead of the code that asks for the third. Additive.
+  {
+    name: "0487_email_replies_answers_index.sql",
+    statements: ["CREATE INDEX `ix_er_answers` ON `email_replies` (`answersLogId`)"],
+  },
 ];
 
 // ---------------------------------------------------------------------------
