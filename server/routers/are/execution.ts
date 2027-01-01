@@ -250,7 +250,7 @@ export async function promoteProspectToCrm(
       ? [timing.dayOfWeek, timing.hourOfDay != null ? `${timing.hourOfDay}:00` : null, timing.timezone].filter(Boolean).join(" ")
       : "";
     const aiNote = [
-      `ARE Campaign: ${campaign.name}`,
+      `Campaign: ${campaign.name}`,
       hooks.length > 0 ? `Hooks: ${hooks.slice(0, 2).map(h => h.hook).join(" | ")}` : null,
       pains.length > 0 ? `Pain signals: ${pains.slice(0, 2).map(p => p.signal).join(", ")}` : null,
       timingStr ? `Best timing: ${timingStr}` : null,
@@ -260,7 +260,7 @@ export async function promoteProspectToCrm(
     const [newOpp] = await db.insert(opportunities).values({
       workspaceId,
       accountId,
-      name: `${companyName} — ARE Meeting`,
+      name: `${companyName}: first meeting`.slice(0, 200),
       pipelineId: opening?.pipelineId ?? undefined,
       stage: opening?.key ?? "discovery",
       value: "0",

@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "meeting-leads-to-deal",
+    at: "2027-01-01T11:20:00Z",
+    title: "A meeting that took place leads to its deal",
+    body: "Home now asks how your past meetings went. Under Meetings, Past, one that took place has “Start a deal”: it is made with the person and company you met. A deal's page lists its meetings, and their minutes and tasks are kept on the deal. A converted lead's deal no longer needs a value.",
+    href: "/v2/meetings?view=past",
+  },
+  {
     id: "proposal-from-the-deal",
     at: "2027-01-01T11:15:00Z",
     title: "Start a proposal from the deal",

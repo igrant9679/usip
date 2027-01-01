@@ -22,11 +22,14 @@ export function ConvertLeadDialog({
   leadId,
   onOpenChange,
   onConverted,
+  dealToo = false,
 }: {
   /** The lead to convert; null keeps the dialog closed. */
   leadId: number | null;
   onOpenChange: (open: boolean) => void;
   onConverted?: (r: Converted) => void;
+  /** Opened to start a deal: that box begins ticked. */
+  dealToo?: boolean;
 }) {
   const open = leadId != null;
   const utils = trpc.useUtils();
@@ -48,7 +51,7 @@ export function ConvertLeadDialog({
     if (!d) return;
     setAccount(d.accountMatches[0] ? String(d.accountMatches[0].id) : "new");
     setContact(d.contactMatch ? String(d.contactMatch.id) : "new");
-    setWithDeal(false);
+    setWithDeal(dealToo);
     setDealName(`${d.newAccountName} – New deal`);
     setDealValue("");
     setOwner("lead");
@@ -69,8 +72,9 @@ export function ConvertLeadDialog({
   const d = preview.data;
   const submit = () => {
     if (!leadId) return;
-    if (withDeal && (dealValue.trim() === "" || !Number.isFinite(Number(dealValue)) || Number(dealValue) < 0)) {
-      toast.error("Enter the deal's value (0 is fine if it is not known yet).");
+    // Left empty it is not known yet, as in the other deal boxes (2027-01-01).
+    if (withDeal && !(Number(dealValue) >= 0)) {
+      toast.error("The deal's value has to be a number, or empty if it isn't known yet.");
       return;
     }
     convert.mutate({
@@ -133,7 +137,7 @@ export function ConvertLeadDialog({
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="convert-deal-value">Value ($)</Label>
-                    <Input id="convert-deal-value" type="number" step="0.01" min="0" inputMode="decimal" value={dealValue} onChange={(e) => setDealValue(e.target.value)} placeholder="0.00" />
+                    <Input id="convert-deal-value" type="number" step="0.01" min="0" inputMode="decimal" value={dealValue} onChange={(e) => setDealValue(e.target.value)} placeholder="If known" />
                   </div>
                   <p className="col-span-2 text-xs text-muted-foreground">Goes in the default pipeline's first stage.</p>
                 </div>

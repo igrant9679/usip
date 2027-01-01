@@ -24,7 +24,7 @@ import { assertOutboundNotPaused, assertOutboundNotPausedFor, isOutboundPaused }
 import { deleteMeetingEvent, hasCalendarEvent, moveMeetingEvent, type CalendarOutcome } from "../services/meetingCalendarEvent";
 import { cancelSentInvites } from "../services/cancelInvites";
 import { firstBookable } from "../services/bookableCalendar";
-import { DISMISSED_PROPOSAL, liveMeetingStatuses, MEETING_STATUSES, remindableMeetingStatuses } from "@shared/meetingStatus";
+import { BOOKED_MEETING_STATUSES, DISMISSED_PROPOSAL, liveMeetingStatuses, MEETING_STATUSES, remindableMeetingStatuses } from "@shared/meetingStatus";
 import { INVITE_OVERRIDES } from "@shared/meetingInviteRefusal";
 import { nameOnlyOffered } from "@shared/proposalDates";
 import { publicHolidayAt } from "@shared/publicHolidays";
@@ -32,6 +32,8 @@ import { usableEmailOrNull } from "@shared/fieldHygiene";
 import { approvalHold, type ApprovalHold } from "@shared/approvalQueue";
 import { proposalsWaiting } from "../services/approvalQueue";
 import { emailedAnswersFor } from "../services/inviteAnswers";
+import { creditTheCampaign, dealsOfMeetings, meetingsOfDeal, unconvertedLeads, whoTheyMet } from "../services/meetingDeals";
+import { openingStageFor } from "../_core/stageSemantics";
 import { addressHeld, notDismissed, proposalStanding } from "../services/meetingStanding";
 import { normalizeSuppressionEmail } from "../unsubscribe";
 import { newestEmailVerdicts, isBadPeopleEmail } from "../services/personStanding";
@@ -216,8 +218,14 @@ export const meetingsRouter = router({
       // Invites whose time went by unanswered on the calendar: their email may have the answer (2026-12-31).
       const answered = await emailedAnswersFor(db, ctx.workspace.id,
         rows.filter((m) => m.status === "invited" && m.scheduledAt && +new Date(m.scheduledAt) < Date.now()));
+      // What an agreed or held meeting is about, and whether its lead has to be converted first (2027-01-01).
+      const agreed = rows.filter((m) => m.scheduledAt && BOOKED_MEETING_STATUSES.includes(m.status));
+      const deals = await dealsOfMeetings(db, ctx.workspace.id, agreed);
+      const unconverted = await unconvertedLeads(db, ctx.workspace.id, agreed.filter((m) => m.relatedType === "lead" && !deals.has(m.id)).map((m) => m.relatedId!));
       return rows.map(({ minutes, ...m }) => ({
         ...m, hasMinutes: minutes != null, sourceReplyId: sourceByMeeting.get(m.id) ?? null,
+        deal: deals.get(m.id) ?? null,
+        convertFirst: m.relatedType === "lead" && unconverted.has(m.relatedId!),
         answeredByEmail: answered.get(m.id) ?? null,
         // Where the invite would go: their valid address in People, when the
         // proposal's own can't be used (sending puts it on the proposal).
@@ -690,6 +698,44 @@ export const meetingsRouter = router({
         ? await createMeetingReboundTask(db, ctx.workspace.id, m, "no_show")
         : null;
       return { ok: true, reboundTaskId };
+    }),
+
+  /** A deal from a meeting: with the company and person they met, in the pipeline's first stage (2027-01-01). */
+  startDeal: repProcedure
+    .input(z.object({ id: z.number().int().positive(), name: z.string().trim().min(1).max(200), value: z.number().min(0).default(0), closeDate: z.string().max(40).optional(),
+      /** For a meeting linked to nobody: the company it was with. */
+      company: z.string().trim().max(200).optional() }))
+    // Its type is written out: it calls the router this one is part of.
+    .mutation(async ({ ctx, input }): Promise<{ id: number; already: boolean }> => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const ws = ctx.workspace.id;
+      const [m] = await db.select().from(meetings).where(and(eq(meetings.id, input.id), eq(meetings.workspaceId, ws))).limit(1);
+      if (!m) throw new TRPCError({ code: "NOT_FOUND", message: "Meeting not found" });
+      // A colleague started it, or the campaign did: one open deal is enough.
+      const there = (await dealsOfMeetings(db, ws, [m])).get(m.id);
+      if (there && !there.closed) return { id: there.id, already: true };
+      const first = await openingStageFor(db, ws);
+      if (!first) throw new TRPCError({ code: "BAD_REQUEST", message: "Your pipeline has no open stage to start a deal in. An admin can add one in Settings." });
+      const { accountId, contactId } = await whoTheyMet(db, ws, ctx.user.id, m, input.company ?? "");
+      // Through the one place a deal is made: its checks, its record, its rules.
+      const { appRouter } = await import("../routers");
+      const { id } = await appRouter.createCaller(ctx).opportunities.create({
+        name: input.name, accountId, contactId: contactId ?? undefined, value: input.value,
+        stage: first.key, pipelineId: first.pipelineId ?? undefined, closeDate: input.closeDate,
+      });
+      // Typed in by hand, it is linked to nobody: to its deal from now on, so a second press finds it.
+      if (!m.relatedId) await db.update(meetings).set({ relatedType: "opportunity", relatedId: id }).where(and(eq(meetings.id, m.id), eq(meetings.workspaceId, ws)));
+      await creditTheCampaign(db, ws, m, { id, contactId }).catch((e) => console.error("[meetings] the campaign's count of deals:", (e as Error).message));
+      return { id, already: false };
+    }),
+
+  /** The meetings about one deal, latest first. */
+  ofDeal: workspaceProcedure
+    .input(z.object({ opportunityId: z.number().int().positive() }))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      return db ? meetingsOfDeal(db, ctx.workspace.id, input.opportunityId) : [];
     }),
 
   cancel: repProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {

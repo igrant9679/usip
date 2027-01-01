@@ -322,6 +322,7 @@ describe("minutes and the debrief", () => {
 
   it("is on the deal page and on each past meeting", () => {
     expect(read("client/src/pages/usip/OpportunityDetail.tsx")).toContain("<DebriefPanel opportunityId={o.id} />");
-    expect(read("client/src/pages/usip/MeetingsV2.tsx")).toContain("<DebriefPanel meetingId={minutesFor.id}");
+    expect(read("client/src/pages/usip/MeetingsV2.tsx")).toContain("<MinutesDialog meeting={minutesFor}");
+    expect(read("client/src/components/usip/MinutesDialog.tsx")).toContain("<DebriefPanel meetingId={meeting.id}");
   });
 });

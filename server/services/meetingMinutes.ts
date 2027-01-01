@@ -12,6 +12,7 @@ import { activities, meetings, opportunities, tasks } from "../../drizzle/schema
 import type { getDb } from "../db";
 import { contentText, invokeLLM } from "../_core/llm";
 import { insertIdOf } from "../_core/insertId";
+import { dealsOfMeetings, minutesSubject } from "./meetingDeals";
 import { changeOpportunityStage } from "./stageChange";
 import { laterOpenStages, quoteIsIn, type StageOption } from "./stageSuggestions";
 
@@ -35,7 +36,8 @@ export async function debriefContext(db: Db, workspaceId: number, ref: { opportu
   if (ref.meetingId) {
     [meeting] = await db.select().from(meetings).where(and(eq(meetings.id, ref.meetingId), eq(meetings.workspaceId, workspaceId))).limit(1);
     if (!meeting) throw new Error("Meeting not found");
-    if (!opportunityId && meeting.relatedType === "opportunity") opportunityId = meeting.relatedId;
+    // The deal its person is on, too (2027-01-01): what was agreed is the deal's news, and can move it on.
+    if (!opportunityId) opportunityId = (await dealsOfMeetings(db, workspaceId, [meeting])).get(meeting.id)?.id ?? null;
   }
   let deal: typeof opportunities.$inferSelect | null = null;
   if (opportunityId) {
@@ -121,7 +123,7 @@ export async function saveMinutes(db: Db, workspaceId: number, actor: { userId: 
   if (relatedType && relatedId && body) {
     const r = await db.insert(activities).values({
       workspaceId, type: "meeting", relatedType, relatedId, actorUserId: actor.userId, occurredAt: meeting?.scheduledAt ?? new Date(),
-      subject: meeting ? `Minutes: ${meeting.title}` : "Call debrief", body,
+      subject: meeting ? minutesSubject(meeting.title) : "Call debrief", body,
     } as never);
     activityId = insertIdOf(r) || null;
   }

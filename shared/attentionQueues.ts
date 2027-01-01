@@ -13,6 +13,8 @@
 export const ATTENTION_DAYS = 30;
 
 export const ATTENTION_QUEUES = {
+  // Agreed, its time gone by, and nobody has said how it went (2027-01-01): "new" is when it was to take place.
+  meetingsToClose: { href: "/v2/meetings?view=past", one: "past meeting without a result", many: "past meetings without a result" },
   proposedMeetings: { href: "/v2/meetings", one: "meeting to approve", many: "meetings to approve" },
   unhandledReplies: { href: "/v2/inbox", one: "reply to answer", many: "replies to answer" },
   awayNotes: { href: "/v2/inbox?filter=out_of_office", one: "away note", many: "away notes" },

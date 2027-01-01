@@ -18,11 +18,11 @@ import { trpc } from "@/lib/trpc";
 import { invalidateMeetingReads } from "@/lib/entityCache";
 import { meetingRefusalText } from "@shared/meetingInviteRefusal";
 import { ATTENTION_QUEUES, attentionLabel, type AttentionQueueKey } from "@shared/attentionQueues";
-import { confirmAction } from "@/components/usip/Common";
+import { confirmAction, fmtDate } from "@/components/usip/Common";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  CheckCircle2, Sparkles, CalendarDays, CalendarClock, MessageSquare, Bot,
+  CheckCircle2, Sparkles, CalendarCheck, CalendarDays, CalendarClock, MessageSquare, Bot,
   ListChecks, PauseCircle, Loader2, ChevronRight,
 } from "lucide-react";
 import { Fragment } from "react";
@@ -171,6 +171,19 @@ export function AttentionPanel() {
                 <li key={d.id} className="text-xs text-muted-foreground truncate">
                   <span className="text-foreground/90">{d.subject || "(no subject)"}</span>
                   {d.toEmail ? <span> → {d.toEmail}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </QueueCard>
+        )}
+
+        {s.meetingsToClose.fresh > 0 && (
+          <QueueCard icon={<CalendarCheck className="size-4" />} tint="#10B981" title={s.meetingsToClose.fresh === 1 ? "Did this meeting take place?" : "Did these meetings take place?"}
+            count={s.meetingsToClose.fresh} cta="Say how it went" href="/v2/meetings?view=past">
+            <ul className="space-y-1">
+              {s.meetingsToClose.items.map((m) => (
+                <li key={m.id} className="text-xs text-muted-foreground truncate">
+                  <span className="text-foreground/90">{m.title}</span>{m.scheduledAt ? <span> · {fmtDate(m.scheduledAt)}</span> : null}
                 </li>
               ))}
             </ul>

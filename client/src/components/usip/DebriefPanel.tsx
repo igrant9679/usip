@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
 import { useKeptDraft } from "@/lib/keptDrafts";
-import { invalidateDealReads } from "@/lib/entityCache";
+import { invalidateDealReads, invalidateTaskReads } from "@/lib/entityCache";
 import { ReplyComposer, type ReplyDraft } from "@/components/usip/ReplyComposer";
 import { FileUp, Mail, Mic, MicOff, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -66,6 +66,9 @@ export function DebriefPanel({ opportunityId, meetingId, onSaved }: { opportunit
     onSuccess: (r, v) => {
       toast.success(`Saved${r.taskIds.length ? `, with ${r.taskIds.length} ${r.taskIds.length === 1 ? "task" : "tasks"}` : ""}${r.stageChanged ? ", and the deal moved" : ""}`);
       invalidateDealReads(utils);
+      // Each action became a task.
+      if (r.taskIds.length) invalidateTaskReads(utils);
+      void utils.activities.invalidate();
       void utils.debrief.invalidate();
       setSaved({ summary: v.summary, decisions: v.decisions, actions: v.actions.map((a) => a.title) });
       setRead(null);

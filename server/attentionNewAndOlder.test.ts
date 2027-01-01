@@ -58,6 +58,7 @@ let id = 1;
 const add = (table: string, o: Record<string, unknown>) => { rows(table).push({ id: id++, workspaceId: WS, ...o }); return id - 1; };
 /** One waiting item of each kind, as its table holds it. */
 const PUT: Record<AttentionQueueKey, (at: Date, ws?: number) => number> = {
+  meetingsToClose: (at, ws = WS) => add("meetings", { workspaceId: ws, status: "scheduled", title: "Call", contactName: "Ida Test", scheduledAt: at, createdAt: OLD }),
   proposedMeetings: (at, ws = WS) => add("meetings", { workspaceId: ws, status: "proposed", title: "Intro", contactName: "Ada Test", contactEmail: "ada@example.org", createdAt: at }),
   unhandledReplies: (at, ws = WS) => add("email_replies", { workspaceId: ws, draftId: 1, campaignId: null, fromEmail: "pat@example.org", subject: "Re: Hello", receivedAt: at, handledAt: null, replyClass: null }),
   awayNotes: (at, ws = WS) => add("email_replies", { workspaceId: ws, draftId: 1, campaignId: null, fromEmail: "pat@example.org", subject: "Automatic reply", receivedAt: at, handledAt: null, replyClass: "out_of_office" }),

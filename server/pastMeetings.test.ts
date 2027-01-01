@@ -17,7 +17,7 @@ vi.mock("./services/meetingScheduler", async (a) => ({
 }));
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
-import { answerLabel, isOver, offeredAgain, toClose, unanswered, type PastMeeting } from "../client/src/lib/pastMeetings";
+import { answerLabel, isOver, offeredAgain, toClose, unanswered, type PastMeeting } from "@shared/pastMeetings";
 import { appRouter } from "./routers";
 
 const WS = 2, OTHER = 3, HOUR = 3_600_000, DAY = 24 * HOUR, NOW = Date.now();
