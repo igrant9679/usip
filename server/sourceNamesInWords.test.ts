@@ -20,7 +20,7 @@ import type { TrpcContext } from "./_core/context";
 
 const h = vi.hoisted(() => {
   if (!process.env.ENCRYPTION_KEY && !process.env.JWT_SECRET) process.env.ENCRYPTION_KEY = "9".repeat(64);
-  return { db: null as any, turns: [] as any[], sent: [] as any[], names: undefined as any };
+  return { db: null as any, turns: [] as any[], sent: [] as any[], names: undefined as any, plan: undefined as any };
 });
 vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: async () => h.db, checkPermission: async () => {} }));
 vi.mock("./audit", async (a) => ({ ...(await a<typeof import("./audit")>()), recordAudit: async () => {} }));
@@ -31,7 +31,7 @@ vi.mock("./_core/llm", async (a) => ({
     return { choices: [{ message: h.turns.shift() ?? { content: "Done." } }] };
   },
 }));
-vi.mock("@/lib/trpc", () => ({ trpc: { prospectSources: { names: { useQuery: () => ({ data: h.names }) } } } }));
+vi.mock("@/lib/trpc", () => ({ trpc: { prospectSources: { names: { useQuery: () => ({ data: h.names }) }, choices: { useQuery: () => ({ data: h.plan }) } } } }));
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
@@ -39,9 +39,9 @@ import { areNotify } from "./routers/are/notify";
 import { LSI_MEDIA_WORKSPACE_ID, forMembers, invalidatePoolCache, sourceListFor } from "./services/prospectPool";
 import { asElsieMaySay, sourcesLine } from "./services/elsieSources";
 import { anonymizeVendorText } from "@shared/sourceNames";
-import { ARE_SOURCES } from "@shared/areSources";
+import { ARE_SOURCES, campaignSources } from "@shared/areSources";
 import { isProspectDatabase } from "@shared/prospectSources";
-import { makeSourceNamer, sourceChoices } from "../client/src/lib/sourceNames";
+import { ONE_SOURCE_NOTE, makeSourceNamer, offeredSources, sourceChoices, sourceTicked, toggledOffered } from "../client/src/lib/sourceNames";
 import { CampaignSourcesCard } from "../client/src/components/usip/are/CampaignSourcesCard";
 
 const ROOT = join(__dirname, "..");
@@ -59,7 +59,7 @@ const caller = (wsId: number) => appRouter.createCaller({
 } as unknown as TrpcContext);
 
 beforeEach(() => {
-  h.turns = []; h.sent = []; h.names = undefined;
+  h.turns = []; h.sent = []; h.names = undefined; h.plan = undefined;
   h.db = makeSqlFakeDb({ realMembers: true });
   invalidatePoolCache();
   rows("users").push({ id: ME, name: "Me", email: "o@example.com" });
@@ -131,10 +131,46 @@ describe("the boxes that pick a campaign's sources", () => {
     expect(html).not.toMatch(VENDORS);
   });
 
+  it("a workspace on a plan is offered the one database it searches, and a tick there stands for it", () => {
+    const names = makeSourceNamer(namer(false));
+    const labels = (single: string | null) => offeredSources(names, single).map((s) => s.label);
+    const OWN = ["Internal CRM", "Google Business", "LinkedIn", "News & trigger events"];
+    expect(labels(null)).toEqual([...OWN, "Source 1", "Source 2", "Source 3", "Source 4"]);
+    expect(labels("leadocean")).toEqual([...OWN, "Source 2"]);
+    // One a campaign's own list can't name is still the one it searches.
+    expect(labels("aleads")).toEqual([...OWN, "Source 5"]);
+    for (const s of offeredSources(names, "aleads")) expect(`${s.label} ${s.description}`, s.id).not.toMatch(VENDORS);
+
+    const stored = ["internal", "quickenrich", "apollo"];
+    expect(sourceTicked(stored, "leadocean", "leadocean")).toBe(true);
+    expect(sourceTicked(stored, "leadocean", null)).toBe(false);
+    expect(sourceTicked(["internal"], "leadocean", "leadocean")).toBe(false);
+    expect(toggledOffered(stored, "leadocean", "leadocean")).toEqual(["internal"]);
+    expect(toggledOffered(["internal"], "leadocean", "leadocean")).toEqual(["internal", "leadocean"]);
+    expect(toggledOffered(["internal"], "internal", "leadocean")).toEqual([]);
+    expect(toggledOffered(stored, "apollo", null)).toEqual(["internal", "quickenrich"]);
+    // What is stored for it has to survive the server's own reading, or discovery would go off.
+    const put = toggledOffered(["internal"], "aleads", "aleads");
+    expect(campaignSources(put)).toHaveLength(2);
+    expect(sourceTicked(put, "aleads", "aleads")).toBe(true);
+
+    h.names = namer(false);
+    h.plan = { onPlan: true, current: "leadocean", choices: [] };
+    const html = renderToStaticMarkup(createElement(CampaignSourcesCard, { stored, draft: null, onChange: () => {} }));
+    expect(html).toContain(">Source 2<");
+    expect(html).not.toContain(">Source 1<");
+    expect(html).toContain(ONE_SOURCE_NOTE);
+    // On no plan nothing changes, and the note is not there.
+    h.plan = { onPlan: false, current: null, choices: [] };
+    const free = renderToStaticMarkup(createElement(CampaignSourcesCard, { stored, draft: null, onChange: () => {} }));
+    expect(free).toContain(">Source 1<");
+    expect(free).not.toContain("On your plan");
+  });
+
   it("the wizard's boxes and its review use the same names", () => {
     const src = read("client/src/pages/usip/ARECampaigns.tsx");
-    expect(src).toContain("{sourceChoices(sourceNames).map((s) => (");
-    expect(src).toContain("<div><dt>Sources</dt><dd>{sourceChoices(sourceNames).filter((s) => form.prospectSources.includes(s.id)).map((s) => s.label).join(\", \")");
+    expect(src).toContain("{offeredSources(sourceNames, singleSource).map((s) => (");
+    expect(src).toContain("<div><dt>Sources</dt><dd>{offeredSources(sourceNames, singleSource).filter((s) => sourceTicked(form.prospectSources, s.id, singleSource)).map((s) => s.label).join(\", \")");
   });
 
   it("no code joins source ids into words, or prints the shared list's one label for four databases", () => {

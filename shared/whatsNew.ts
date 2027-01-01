@@ -37,6 +37,24 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "say-who-you-sell-to", at: "2027-01-01T04:05:00Z", main: true,
+    title: "Say who you sell to yourself",
+    body: "The ICP page only worked once the AI had won deals to learn from. A manager can now write the first profile by hand: job titles, industries and places, or one sentence the AI turns into those. What you write is kept when the AI learns more later. The setup list on Home now shows on both Today and Pipeline.",
+    href: "/are/icp",
+  },
+  {
+    id: "launch-says-what-is-missing", at: "2027-01-01T04:04:00Z",
+    title: "A launch that can't go yet says how to fix it",
+    body: "When a new campaign can't start, the New campaign box keeps the reason on screen. With no mailbox, a button saves a draft and takes you to add one. With nobody to look for, a button goes back to Targeting; such a campaign used to start and find no one. On a plan, the box offers only the prospect source your plan uses.",
+    href: "/are/campaigns",
+  },
+  {
+    id: "goals-you-set", at: "2027-01-01T04:03:00Z",
+    title: "Goals on Home are yours to set",
+    body: "The cards on Home's Pipeline view used to start with goals nobody had chosen, such as $5.0M of pipeline. A card now has a goal only after you set one. Goals you set before are kept.",
+    href: "/v2/home?view=pipeline",
+  },
+  {
     id: "paused-campaign-waits", at: "2027-01-01T03:35:00Z",
     title: "A paused campaign's emails say they are waiting",
     body: "On Emails they read \"Waiting\" with the reason, where they used to read \"Scheduled\" with a date that had passed. The Scheduled box counts how many wait. The campaign's own page says its overdue steps go once it is started, and get new times then.",

@@ -6,11 +6,12 @@ import {
   getActiveWorkspaceId,
   keepAcrossWorkspaceSwitch,
   setActiveWorkspaceId,
+  tabMove,
 } from "@/lib/activeWorkspace";
 import { assistantStore } from "@/lib/assistantStore";
 import { askBeforeLeaving, dropUnsaved } from "@/lib/leaveGuard";
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, Fragment, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, Fragment, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 type WS = {
   id: number; name: string; slug: string; plan: string;
@@ -70,15 +71,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(WORKSPACE_UNAVAILABLE_EVENT, onUnavailable);
   }, [utils]);
 
+  // Set once the list has answered with nothing: signed up, not in a workspace yet.
+  const hadNone = useRef(false);
   useEffect(() => {
-    if (!data || data.length === 0) return;
-    const next = chooseWorkspace(data as WS[], currentId);
-    if (!next || next.id === currentId) return;
-    const moved = currentId != null;
-    setCurrentId(next.id);
-    setActiveWorkspaceId(next.id);
-    // A tab moved off a workspace it lost: what it holds is that workspace's.
-    if (moved) clearWorkspaceData();
+    if (!data) return;
+    if (data.length === 0) { hadNone.current = true; return; }
+    const { to, clear } = tabMove(data as WS[], currentId, hadNone.current);
+    hadNone.current = false;
+    if (to != null) {
+      setCurrentId(to);
+      setActiveWorkspaceId(to);
+    }
+    // Moved off a workspace it lost, or in the first one it ever had: what the
+    // tab holds is that workspace's, or the refusals from before there was one.
+    if (clear) clearWorkspaceData();
   }, [data, currentId, clearWorkspaceData]);
 
   const switchTo = useCallback(

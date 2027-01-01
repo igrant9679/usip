@@ -4,14 +4,15 @@
  * so a campaign with no mailbox to send from, or a LinkedIn-only campaign
  * whose owner has no LinkedIn account, was switched on and failed every step.
  *
- * Five things are read: a sender for email, the owner's LinkedIn account, a
- * Reoon key, where its people come from, and the workspace's time zone (plus
+ * Six things are read: a sender for email, the owner's LinkedIn account, a
+ * Reoon key, where its people come from, who they are, and the workspace's time zone (plus
  * the outbound pause, said for information). Only what would make the
  * campaign FAIL blocks activation:
  *   · email is its only channel and there is nothing to send email from
  *   · LinkedIn is its only channel and the owner has no LinkedIn account
  *     (the engine sends LinkedIn steps from the owner's own account only)
  *   · discovery is off and nobody is in the campaign — nothing to send to
+ *   · discovery has nobody to look for and nobody is in the campaign (2027-01-01)
  * Everything else is a warning the person reads and may go ahead past: a
  * missing Reoon key leaves found addresses unchecked, a second channel with
  * nothing behind it holds those steps, the UTC zone is asked about by the
@@ -27,14 +28,17 @@ import { areExecutionQueue, prospectQueue, sendingAccounts, smtpConfigs, workspa
 import type { getDb } from "../../db";
 import { campaignChannelOn } from "@shared/areSequenceSteps";
 import { campaignSources } from "@shared/areSources";
+import { CANT_START, LINKEDIN_HREF, NO_AUDIENCE, NO_LINKEDIN, NO_SENDER, SENDER_HREF } from "@shared/startRefusal";
+import { campaignAudience } from "./campaignAudience";
 import { pickLinkedInAccount } from "./linkedinStep";
 import { getReoonKey } from "../reoon";
 import { isOutboundPaused } from "../outboundPause";
 import { sourceListFor } from "../prospectPool";
+import { applySingleSource, singleSourceFor } from "../prospectSourceChoice";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
-export type PreflightKey = "sender" | "linkedin" | "reoon" | "sources" | "quiet" | "timezone" | "pause";
+export type PreflightKey = "sender" | "linkedin" | "reoon" | "sources" | "audience" | "quiet" | "timezone" | "pause";
 
 /** A person whose last step went out longer ago than this is named before the campaign starts again. */
 export const QUIET_DAYS = 30;
@@ -55,6 +59,8 @@ export interface PreflightCampaign {
   ownerUserId: number | null;
   channelsEnabled: unknown;
   prospectSources: unknown;
+  /** Its own targeting; what it leaves blank comes from the workspace. */
+  icpOverrides: unknown;
 }
 
 /** `viewer`: whether the person reading this sees the prospect sources' true names (prospectPool seesVendorNames). */
@@ -86,8 +92,8 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
         ? senders > 0 ? `${senders} sending account${senders === 1 ? "" : "s"} enabled.` : "No sending account, so email goes through the workspace's Email-Delivery settings."
         : linkedin
           ? "No sending account and no Email-Delivery settings: the email steps will fail; LinkedIn steps can still go."
-          : "No sending account and no Email-Delivery settings, so every email step would fail. Add a mailbox first.",
-      href: "/v2/settings/email-delivery",
+          : NO_SENDER,
+      href: SENDER_HREF,
     });
   }
 
@@ -102,8 +108,8 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
         ? "The campaign owner's LinkedIn account is connected."
         : email
           ? "The campaign owner has no LinkedIn account connected, so LinkedIn steps hold with that reason; email steps still go."
-          : "The campaign owner has no LinkedIn account connected, and LinkedIn is this campaign's only channel, so nothing could be sent.",
-      href: "/v2/settings/connected-accounts",
+          : NO_LINKEDIN,
+      href: LINKEDIN_HREF,
     });
   }
 
@@ -122,7 +128,8 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
 
   /* Where its people come from: discovery, or people already in it. */
   {
-    const sources = campaignSources(c.prospectSources);
+    // A workspace on a plan searches one prospect database, whatever is ticked.
+    const sources = applySingleSource(campaignSources(c.prospectSources), await singleSourceFor(workspaceId));
     let people = 0;
     try {
       const [r] = await db.select({ n: sql<number>`count(*)` }).from(prospectQueue)
@@ -141,6 +148,23 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
           ? `Discovery is off; the ${people.toLocaleString("en-US")} ${people === 1 ? "person" : "people"} already in it go through it.`
           : "Discovery is off and nobody is in this campaign, so there is no one to send to. Tick a source, or add people.",
     });
+
+    /* Who discovery looks for. With nobody to look for it is skipped, for good. */
+    if (sources.length > 0) {
+      const who = await campaignAudience(db, workspaceId, c.icpOverrides).catch(() => null);
+      if (who) {
+        const some = [...who.titles, ...who.industries, ...who.places].slice(0, 4).join(", ");
+        checks.push({
+          key: "audience", label: "Targeting", ok: who.from !== "none",
+          blocking: who.from === "none" && people === 0,
+          detail: who.from === "own" ? "It looks for the people its own Targeting describes."
+            : who.from === "workspace" ? `It has no Targeting of its own, so it looks for the people the workspace sells to${some ? ` (${some})` : ""}.`
+            : people > 0 ? "It has nobody new to look for: nothing under its Targeting, and the workspace hasn't said who it sells to. The people already in it go through it."
+            : NO_AUDIENCE,
+          href: "/are/icp",
+        });
+      }
+    }
   }
 
   /* A campaign back from a long pause goes on where it stopped: each person's
@@ -207,5 +231,5 @@ async function quietPeople(db: Db, workspaceId: number, campaignId: number, now:
 
 /** The refusal activation gives, naming what is missing. */
 export function preflightRefusal(blockers: PreflightCheck[]): string {
-  return `This campaign can't start yet: ${blockers.map((b) => b.detail).join(" ")}`;
+  return `${CANT_START}${blockers.map((b) => b.detail).join(" ")}`;
 }

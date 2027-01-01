@@ -135,9 +135,9 @@ describe("A36: the manager-only engine actions refuse a rep", () => {
     const icp = read("client/src/pages/usip/AREIcpAgent.tsx");
     // 2026-11-07 (audit F8): Regenerate asks first (one AI call); the
     // manager-only button is still the one that runs it.
-    expect(block(icp, "{canChange && (\n          <>", "</PageHeader>")).toContain("onClick={askRegenerate}");
+    expect(block(icp, "{canChange && icp && (\n          <>", "</PageHeader>")).toContain("onClick={askRegenerate}");
     expect(block(icp, "const askRegenerate = () => confirmAction({", "const [restoringId")).toContain("() => regenerate.mutate()");
-    expect(block(icp, "{canChange && (\n          <>", "</PageHeader>")).toContain("setOverrideOpen(true)");
+    expect(block(icp, "{canChange && icp && (\n          <>", "</PageHeader>")).toContain("setOverrideOpen(true)");
     expect(icp).toContain("onRestore={canChange ? () => { setRestoringId(v.id); restore.mutate({ id: v.id }); } : undefined}");
     const list = read("client/src/pages/usip/ARECampaigns.tsx");
     expect(block(list, "{canDelete && (", "</Button>")).toContain('aria-label="Delete campaign"');

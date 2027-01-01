@@ -27,6 +27,7 @@ const h = vi.hoisted(() => {
     /** Workspaces whose data source reads as configured. */
     sourceFor: new Set<number>(),
     status: undefined as any,
+    settings: undefined as any,
     wsRole: "admin" as string | null,
   };
 });
@@ -40,7 +41,8 @@ vi.mock("@/lib/trpc", () => {
   const noop: any = new Proxy(() => undefined, { get: () => noop, apply: () => undefined });
   const node = (path: string[]): any => new Proxy({}, {
     get(_t, key: string) {
-      if (key === "useQuery") return (_i: unknown, opts?: { enabled?: boolean }) => ({ data: opts?.enabled === false ? undefined : (path.join(".") === "setup.status" ? h.status : undefined) });
+      if (key === "useQuery") return (_i: unknown, opts?: { enabled?: boolean }) => ({ data: opts?.enabled === false ? undefined : ({ "setup.status": h.status, "settings.get": h.settings } as Record<string, unknown>)[path.join(".")] });
+      if (key === "useMutation") return () => ({ mutate: () => {}, isPending: false });
       if (key === "useUtils") return () => noop;
       return node([...path, key]);
     },

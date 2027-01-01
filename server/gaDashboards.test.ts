@@ -442,7 +442,7 @@ describe("the small things (G69)", () => {
 
   it("the Dashboard reads goals per workspace and dates 'Updated' from the data", () => {
     const src = read("client/src/pages/usip/Dashboard.tsx");
-    expect(src).toContain("setGoals(readGoals(localStorage, wsId, DEFAULT_GOALS))");
+    expect(src).toContain("setGoals(readGoals(localStorage, wsId, NO_GOALS))");
     expect(src).not.toContain('"velocity_dashboard_goals"');
     expect(src).toContain("<UpdatedAgo at={dataUpdatedAt} />");
     const tick = src.slice(src.indexOf("function UpdatedAgo("), src.indexOf("/* ─── Goal progress bar"));

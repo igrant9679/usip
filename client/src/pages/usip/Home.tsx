@@ -580,6 +580,9 @@ export default function Home() {
           <PageTitleRow title="Home" accent={accent} tabs={viewBar} />
           <div className="shrink-0 px-4 md:px-6 empty:hidden"><FailedLoadsBanner /></div>
           <div className="flex-1 min-h-0 overflow-auto" data-tour-id="home-pipeline">
+            {/* Here as well as on Today (2026-12-31): a new account opens on
+                this view, a page of zeros that said nothing about what to do. */}
+            <div className="px-4 md:px-5 pt-4 md:pt-5 empty:hidden"><SetupChecklist /></div>
             <DashboardOverview />
           </div>
         </div>

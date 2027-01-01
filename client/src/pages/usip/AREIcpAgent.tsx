@@ -193,6 +193,19 @@ const PIN_LABEL: Record<string, string> = {
   targetTechStack: "tech stack", antiPatterns: "anti-patterns", targetCompanySizeMin: "smallest size",
   targetCompanySizeMax: "largest size", targetRevenueMin: "lowest revenue", targetRevenueMax: "highest revenue",
 };
+/**
+ * Whether a person wrote this version and nothing was inferred for it: a
+ * confidence of 0% from 0 won deals would read as a bad score, when it is no
+ * score at all. An inferred version always has its reasoning.
+ */
+export const writtenByHand = (v: { confidenceScore?: number | null; sampleWonDeals?: number | null; aiRationale?: string | null } | null | undefined) =>
+  !!v && !v.confidenceScore && !v.sampleWonDeals && !v.aiRationale;
+
+/**
+ * Edits the profile, or writes the first one when `icp` is null (2026-12-31):
+ * "Say who you sell to" on a new workspace's setup list comes here, where
+ * there are no deals yet for the AI to learn from.
+ */
 function OverrideDialog({
   icp,
   open,
@@ -203,6 +216,7 @@ function OverrideDialog({
   onClose: () => void;
 }) {
   const utils = trpc.useUtils();
+  const first = !icp;
   const [industries, setIndustries] = useState(
     listOf(icp?.targetIndustries, "industry").join(", ")
   );
@@ -225,13 +239,35 @@ function OverrideDialog({
   // history refreshes too.
   const override = trpc.are.icp.override.useMutation({
     onSuccess: (r) => {
-      toast.success(r.pinned.length > 0 ? `ICP saved as version ${r.version}. Your edits are kept when it is regenerated.` : "The AI sets every field again from the next regeneration.");
+      toast.success(
+        first ? "Saved. Campaigns with no targeting of their own search for these people."
+        : r.pinned.length > 0 ? `ICP saved as version ${r.version}. Your edits are kept when it is regenerated.`
+        : "The AI sets every field again from the next regeneration.",
+      );
       invalidateCampaignReads(utils);
+      utils.setup.status.invalidate(); // a step of the setup list on Home
       onClose();
     },
     onError: (e) => toast.error(e.message),
   });
   const pinned = Object.keys((icp?.manualOverrides ?? {}) as Record<string, unknown>);
+
+  // The campaign wizard's helper: one sentence in, job titles, industries and places out.
+  const [audience, setAudience] = useState("");
+  const suggest = trpc.are.campaigns.generateTargeting.useMutation({
+    onSuccess: (t) => {
+      if (t.targetTitles.length + t.targetIndustries.length + t.targetGeographies.length === 0) {
+        toast.error("Nothing came back for that. Say a little more, for example who they are and where.");
+        return;
+      }
+      if (t.targetTitles.length) setTitles(t.targetTitles.join(", "));
+      if (t.targetIndustries.length) setIndustries(t.targetIndustries.join(", "));
+      if (t.targetGeographies.length) setGeos(t.targetGeographies.join("\n"));
+      toast.success("Filled in below. Read it through, change what isn't right, then save.");
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const empty = !industries.trim() && !titles.trim() && !geos.trim();
 
   function toArray(s: string, sep: string | RegExp = ",") {
     return s
@@ -243,7 +279,7 @@ function OverrideDialog({
   function handleSave() {
     override.mutate({
       // The version this dialog was opened on: a save over a newer one is refused.
-      baseProfileId: icp?.id,
+      baseProfileId: icp?.id ?? null,
       targetIndustries: toArray(industries),
       targetTitles: toArray(titles),
       targetGeographies: toArray(geos, /\n/),
@@ -259,16 +295,39 @@ function OverrideDialog({
       <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Pencil className="size-4 text-primary" /> Override ICP Profile
+            <Pencil className="size-4 text-primary" /> {first ? "Who do you sell to?" : "Override ICP Profile"}
           </DialogTitle>
           <p className="text-sm text-muted-foreground">
-            Manually adjust any ICP dimension. Comma-separate multiple values (geographies: one per line).
-            Values you keep keep their weight from the AI. Saving makes a new version, and the fields you
-            change are kept when the ICP is regenerated, until you let the AI set them again.
+            {first
+              ? "Campaigns with no targeting of their own search for these people. Fill in what you know and leave the rest empty; you can change it at any time."
+              : "Manually adjust any ICP dimension. Comma-separate multiple values (geographies: one per line). Values you keep keep their weight from the AI. Saving makes a new version, and the fields you change are kept when the ICP is regenerated, until you let the AI set them again."}
           </p>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
+          {first && (
+            <form
+              className="rounded-lg border bg-muted/30 p-3 space-y-1.5"
+              onSubmit={(e) => { e.preventDefault(); if (audience.trim().length >= 3 && !suggest.isPending) suggest.mutate({ description: audience.trim() }); }}
+            >
+              <Label htmlFor="icp-audience" className="text-xs font-medium">Say it in a sentence</Label>
+              <div className="flex gap-2 flex-wrap">
+                <Input
+                  id="icp-audience"
+                  value={audience}
+                  onChange={(e) => setAudience(e.target.value)}
+                  maxLength={500}
+                  placeholder="e.g. finance directors at colleges in Ohio"
+                  className="text-sm flex-1 min-w-48"
+                />
+                <Button type="submit" variant="outline" disabled={audience.trim().length < 3 || suggest.isPending} className="gap-1.5">
+                  {suggest.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+                  Fill in the boxes
+                </Button>
+              </div>
+              <p className="text-[11px] text-muted-foreground">The AI turns it into job titles, industries and places below. Nothing is saved until you press Save.</p>
+            </form>
+          )}
           <div className="space-y-1.5">
             <Label className="text-xs font-medium">Target Industries</Label>
             <Textarea aria-label="Target Industries"
@@ -353,13 +412,13 @@ function OverrideDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={override.isPending} className="gap-1.5">
+          <Button onClick={handleSave} disabled={override.isPending || (first && empty)} className="gap-1.5">
             {override.isPending ? (
               <Loader2 className="size-3.5 animate-spin" />
             ) : (
               <CheckCircle2 className="size-3.5" />
             )}
-            Save Override
+            {first ? "Save" : "Save Override"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -493,7 +552,7 @@ function VersionRow({ v, isActive, onRestore, isRestoring }: { v: any; isActive:
                 Active
               </Badge>
             )}
-            {v.confidenceScore != null && (
+            {v.confidenceScore != null && !writtenByHand(v) && (
               <ConfidenceBadge score={v.confidenceScore} />
             )}
             {Object.keys(v.manualOverrides ?? {}).length > 0 && (
@@ -580,6 +639,7 @@ export default function AREIcpAgent() {
     title: "Run ICP inference now?",
     description: aiCallText(1, icpBudgets.data?.ai, "over up to 200 won and 100 lost deals"),
     confirmLabel: "Run inference",
+    destructive: false,
   }, () => regenerate.mutate());
   const [restoringId, setRestoringId] = useState<number | null>(null);
   const [diffPair, setDiffPair] = useState<[any, any] | null>(null);
@@ -614,17 +674,17 @@ export default function AREIcpAgent() {
       
         icon={<Target className="size-5" />}
       >
-        {icp?.confidenceScore != null && (
+        {icp?.confidenceScore != null && !writtenByHand(icp) && (
           <ConfidenceBadge score={icp.confidenceScore} />
         )}
-        {canChange && (
+        {/* With no profile yet the two ways to get one are in the middle of the page. */}
+        {canChange && icp && (
           <>
             <Button
               variant="outline"
               size="sm"
               className="gap-1.5 text-xs"
               onClick={() => setOverrideOpen(true)}
-              disabled={!icp}
             >
               <Pencil className="size-3.5" /> Override
             </Button>
@@ -656,24 +716,21 @@ export default function AREIcpAgent() {
           </div>
         ) : !icp ? (
           <EmptyState
-            icon={Brain}
-            title="No ICP profile yet"
+            icon={Target}
+            title="Nobody has said who you sell to yet"
             description={canChange
-              ? "The ICP Agent needs at least a few won and lost deals in your CRM to infer a profile. Click Regenerate to run the first inference."
-              : "The ICP Agent needs at least a few won and lost deals in your CRM to infer a profile. A manager runs the first inference."}
+              ? "Write it yourself now. Once you have won and lost deals, the AI learns from them too, and keeps what you wrote."
+              : "A manager writes it here. Once there are won and lost deals, the AI learns from them too."}
             action={canChange &&
-              <Button
-                onClick={askRegenerate}
-                disabled={regenerate.isPending}
-                className="gap-1.5"
-              >
-                {regenerate.isPending ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Sparkles className="size-4" />
-                )}
-                Run ICP Inference
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button onClick={() => setOverrideOpen(true)} className="gap-1.5">
+                  <Pencil className="size-4" /> Describe who you sell to
+                </Button>
+                <Button variant="outline" onClick={askRegenerate} disabled={regenerate.isPending} className="gap-1.5">
+                  {regenerate.isPending ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                  Learn it from past deals
+                </Button>
+              </div>
             }
           />
         ) : (
@@ -681,7 +738,9 @@ export default function AREIcpAgent() {
             {/* ── Confidence + meta stats ── */}
             <section>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <StatCard
+                {writtenByHand(icp) ? (
+                  <StatCard label="Source" value="By hand" hint="the AI learns from your deals later" />
+                ) : <StatCard
                   label="Confidence Score"
                   value={`${icp.confidenceScore ?? 0}%`}
                   hint="AI inference quality"
@@ -692,7 +751,7 @@ export default function AREIcpAgent() {
                       ? "warning"
                       : "danger"
                   }
-                />
+                />}
                 <StatCard label="Version" value={icp.version ?? 1} hint="current profile version" />
                 <StatCard label="Industries" value={industries.length} hint="target verticals" />
                 <StatCard label="Job Titles" value={titles.length} hint="target personas" />
@@ -903,10 +962,10 @@ export default function AREIcpAgent() {
       </div>
 
       {/* ── Override dialog ── */}
-      {icp && (
+      {icp !== undefined && canChange && (
         // Keyed by version (A20): the form is built from the version it opened on,
         // so a new version means a new form, never stale values over it.
-        <OverrideDialog key={icp.id} icp={icp} open={overrideOpen} onClose={() => setOverrideOpen(false)} />
+        <OverrideDialog key={icp?.id ?? "first"} icp={icp} open={overrideOpen} onClose={() => setOverrideOpen(false)} />
       )}
     </Shell>
   );

@@ -308,7 +308,9 @@ describe("nothing forgotten", () => {
         const statement = src.slice(m.index!, end);
         const names = m[2] === "brandVoiceProfiles" || columns.some((c) => new RegExp(`\\b${c}\\b`).test(block));
         // `values({ workspaceId })`, a new row's defaults and the "last run" stamps change no setting.
-        const seedOnly = /values\(\{\s*workspaceId(: [\w.]+)?,?\s*\}\)/.test(statement) || /LastRunAt|LastAt/.test(statement) || block.startsWith("async function getOrSeedSettings(");
+        // A workspace being made has only its time zone, and nothing it could have borrowed yet.
+        const seedOnly = /values\(\{\s*workspaceId(: [\w.]+)?,?\s*\}\)/.test(statement) || /LastRunAt|LastAt/.test(statement) || block.startsWith("async function getOrSeedSettings(")
+          || (f === "server/services/workspaceCreation.ts" && /^\.?insert\(workspaceSettings\)\.values\(\{ workspaceId, timezone: [^}]*\}\)$/.test(statement));
         if (!names || seedOnly) continue;
         writes++;
         if (!/assertOwnSettings\(|borrowedGroups\(/.test(block)) unguarded.push(`${f}:${before.split("\n").length}`);

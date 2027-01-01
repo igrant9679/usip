@@ -247,7 +247,10 @@ describe("segments say they read CRM contacts, not People (P21), and counts can 
     // 2026-11-07 (audit P21): segments read People now; one not moved (no
     // subject, as these fixtures) still labels its count as CRM contacts.
     expect(page).toContain("12 CRM contacts");
-    expect(page).toContain("Segments read People (since 2026-11-07; they read CRM contacts before).");
+    // About segments that moved, so a list without one doesn't say it (2027-01-01).
+    expect(page).not.toContain("Segments read People");
+    h.queries["segments.list"] = { data: rows("audience_segments").map((s) => ({ ...s, movedToPeopleAt: new Date("2026-11-07T12:00:00Z") })), isLoading: false };
+    expect(html(createElement(Segments))).toContain("Segments read People (since 2026-11-07; they read CRM contacts before).");
     expect(page).not.toContain("Segments update automatically");
     expect(page).toContain("Counted ");
     const refresh = h.buttons.find((b) => textOf(b).includes("Refresh counts"));
@@ -269,6 +272,9 @@ describe("segments say they read CRM contacts, not People (P21), and counts can 
     // 2026-11-07 (audit P21): the decision this pinned (stay on contacts) was
     // the owner's to change, and is changed; the page says what is true now.
     h.queries["segmentRules.list"] = { data: [], isLoading: false };
+    h.queries["segments.list"] = { data: [{ id: 5, name: "Seg 5", movedToPeopleAt: null }], isLoading: false };
+    expect(html(createElement(SegmentRules))).not.toContain("Rules enrol People");
+    h.queries["segments.list"] = { data: [{ id: 5, name: "Seg 5", movedToPeopleAt: new Date("2026-11-07T12:00:00Z") }], isLoading: false };
     expect(html(createElement(SegmentRules))).toContain("Rules enrol People (segments moved from CRM contacts on 2026-11-07). Every rule on a moved segment was switched off");
   });
 

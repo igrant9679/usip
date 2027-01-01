@@ -292,7 +292,7 @@ export const campaignsRouter = router({
         // skipped (2026-12-24): it started, and every step failed. Nobody is
         // in it yet, hence no id.
         const { blockers } = await campaignPreflight(db, ctx.workspace.id, {
-          id: 0, ownerUserId: ctx.user.id, channelsEnabled: input.channelsEnabled, prospectSources: input.prospectSources,
+          id: 0, ownerUserId: ctx.user.id, channelsEnabled: input.channelsEnabled, prospectSources: input.prospectSources, icpOverrides,
         });
         if (blockers.length > 0) throw new TRPCError({ code: "PRECONDITION_FAILED", message: preflightRefusal(blockers) });
       }

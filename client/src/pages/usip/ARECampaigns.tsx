@@ -38,8 +38,9 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ARE_SOURCE_IDS, ARE_DEFAULT_SOURCES, DISCOVERY_OFF_NOTE, toggledSources } from "@shared/areSources";
-import { sourceChoices, useSourceNames } from "@/lib/sourceNames";
+import { ARE_SOURCE_IDS, ARE_DEFAULT_SOURCES, DISCOVERY_OFF_NOTE } from "@shared/areSources";
+import { startRefusal, type StartRefusal } from "@shared/startRefusal";
+import { ONE_SOURCE_NOTE, offeredSources, sourceTicked, toggledOffered, useSingleSource, useSourceNames } from "@/lib/sourceNames";
 import { isSendableChannel } from "@shared/areSequenceSteps";
 
 import { Link, useLocation } from "wouter";
@@ -232,6 +233,7 @@ export default function ARECampaigns() {
   const defaultsFailed = !wsSettings && !!wsSettingsQ.error;
   // What this person calls each prospect source ("Source N"); the boxes and the review use it.
   const sourceNames = useSourceNames();
+  const singleSource = useSingleSource(showCreate);
   const defaultSources = useMemo(() => {
     const saved = ((wsSettings as any)?.areScraperSources ?? null) as Record<string, boolean> | null;
     if (!saved) return [...ARE_DEFAULT_SOURCES];
@@ -309,6 +311,7 @@ export default function ARECampaigns() {
     if (showCreate) {
       setStep(1);
       setForm(blankForm());
+      setRefused(null);
     }
   }, [showCreate]);
   // Defaults that arrive after the wizard opened are applied while the person
@@ -327,6 +330,10 @@ export default function ARECampaigns() {
 
   // A first launch on the UTC default asks first (A31); a yes sends it again with confirmTimezone.
   const retryCreate = useRef<((v: any) => void) | null>(null);
+  // Why the last Launch was refused, and where "Save as draft and …" goes next.
+  const [refused, setRefused] = useState<StartRefusal | null>(null);
+  const goNext = useRef<string | null>(null);
+  useEffect(() => setRefused(null), [step]);
   const create = trpc.are.campaigns.create.useMutation({
     onSuccess: (data) => {
       toast.success(
@@ -334,15 +341,20 @@ export default function ARECampaigns() {
         // 10 minutes and round the clock.
         data.launched
           ? "Campaign launched. The engine runs it now and then every 3 minutes; email goes out only inside your send window."
-          : "Campaign saved as draft. Activate it whenever you're ready.",
+          : goNext.current
+            ? "Campaign saved as draft. Activate it from Campaigns once this is done."
+            : "Campaign saved as draft. Activate it whenever you're ready.",
       );
       invalidateCampaignReads(utils);
       setShowCreate(false);
-      navigate(`/are/campaigns/${data.id}`);
+      navigate(goNext.current ?? `/are/campaigns/${data.id}`);
     },
     onError: (e, vars) => {
       if (askLaunchOnUtc(e.message, () => retryCreate.current?.({ ...vars, confirmTimezone: true }))) return;
-      toast.error(e.message);
+      // What is missing stays in the box, with the way to put it right.
+      const why = startRefusal(e.message);
+      setRefused(why);
+      if (!why) toast.error(e.message);
     },
   });
   retryCreate.current = create.mutate;
@@ -386,12 +398,13 @@ export default function ARECampaigns() {
   });
 
   const toggleSource = (id: string) => {
-    setForm((f) => ({ ...f, prospectSources: toggledSources(f.prospectSources, id) }));
+    setForm((f) => ({ ...f, prospectSources: toggledOffered(f.prospectSources, id, singleSource) }));
   };
 
   // Build the create payload — folds the wizard's targeting fields into
   // icpOverrides (where the engine's discovery phase reads them).
-  const submitCampaign = (launch: boolean) => {
+  const submitCampaign = (launch: boolean, next: string | null = null) => {
+    goNext.current = next;
     const icpOverrides = {
       targetTitles: form.targetTitles,
       targetIndustries: form.targetIndustries,
@@ -778,16 +791,17 @@ export default function ARECampaigns() {
               <div>
                 <Label className="text-xs text-muted-foreground mb-2 block">Where to find prospects</Label>
                 <div className="grid grid-cols-2 gap-2">
-                  {sourceChoices(sourceNames).map((s) => (
+                  {offeredSources(sourceNames, singleSource).map((s) => (
                     <label key={s.id} className="flex items-center gap-2 cursor-pointer">
                       <Checkbox
-                        checked={form.prospectSources.includes(s.id)}
+                        checked={sourceTicked(form.prospectSources, s.id, singleSource)}
                         onCheckedChange={() => toggleSource(s.id)}
                       />
                       <span className="text-xs text-foreground">{s.label}</span>
                     </label>
                   ))}
                 </div>
+                {singleSource && <p className="mt-2 text-[11px] text-muted-foreground">{ONE_SOURCE_NOTE}</p>}
                 {form.prospectSources.length === 0 && (
                   <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{DISCOVERY_OFF_NOTE}</p>
                 )}
@@ -908,9 +922,12 @@ export default function ARECampaigns() {
                   <div><dt>Titles</dt><dd>{form.targetTitles.join(", ") || <span className="text-muted-foreground italic">—</span>}</dd></div>
                   <div><dt>Industries</dt><dd>{form.targetIndustries.join(", ") || <span className="text-muted-foreground italic">—</span>}</dd></div>
                   <div><dt>Places</dt><dd>{form.targetGeographies.join(", ") || <span className="text-muted-foreground italic">—</span>}</dd></div>
+                  {form.targetTitles.length + form.targetIndustries.length + form.targetGeographies.length + form.keywords.length === 0 && form.employeeBand === "any" && (
+                    <div><dt>Looks for</dt><dd>Whoever your workspace sells to (the ICP page), as nothing is filled in under Targeting</dd></div>
+                  )}
                   <div><dt>Company size</dt><dd>{form.employeeBand === "persona" ? `${form.personaEmployeeMin ?? "any"}–${form.personaEmployeeMax ?? "any"} (from the persona)` : EMPLOYEE_BANDS.find((b) => b.value === form.employeeBand)?.label}</dd></div>
                   <div><dt>Keywords</dt><dd>{form.keywords.join(", ") || <span className="text-muted-foreground italic">—</span>}</dd></div>
-                  <div><dt>Sources</dt><dd>{sourceChoices(sourceNames).filter((s) => form.prospectSources.includes(s.id)).map((s) => s.label).join(", ") || <span className="text-muted-foreground italic">none, so discovery is off</span>}</dd></div>
+                  <div><dt>Sources</dt><dd>{offeredSources(sourceNames, singleSource).filter((s) => sourceTicked(form.prospectSources, s.id, singleSource)).map((s) => s.label).join(", ") || <span className="text-muted-foreground italic">none, so discovery is off</span>}</dd></div>
                   <div><dt>Target / Daily cap</dt><dd>{form.targetProspectCount} prospects · {form.dailySendCap}/day for this campaign, within the workspace's Revenue Engine cap</dd></div>
                   <div><dt>Auto-approve</dt><dd>{form.autonomyMode === "full" ? approveThresholdSummary(form.autoApproveThreshold) : "None: you approve every prospect"}</dd></div>
                 </dl>
@@ -928,6 +945,21 @@ export default function ARECampaigns() {
                     : ` Prospects scoring ${form.autoApproveThreshold} or more are approved and sent with no review.`}
                 </span>
               </div>
+              {refused && (
+                <div role="alert" data-start-refused className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 space-y-2 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                  <p><strong>It can't start yet.</strong> {refused.why}</p>
+                  {refused.fixes.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {refused.fixes.map((f) => (
+                        <Button key={f.label} size="sm" variant="outline" className="h-7 text-xs" disabled={create.isPending}
+                          onClick={() => ("step" in f ? setStep(f.step) : submitCampaign(false, f.href))}>
+                          {"step" in f ? f.label : `Save as draft and ${f.label}`}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

@@ -25,7 +25,7 @@ const h = vi.hoisted(() => {
 vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: async () => h.db, checkPermission: async () => {} }));
 
 // The card asks what this person calls each source; sourceNamesInWords.test.ts reads the names.
-vi.mock("@/lib/trpc", () => ({ trpc: { prospectSources: { names: { useQuery: () => ({ data: undefined }) } } } }));
+vi.mock("@/lib/trpc", () => ({ trpc: { prospectSources: { names: { useQuery: () => ({ data: undefined }) }, choices: { useQuery: () => ({ data: undefined }) } } } }));
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
@@ -212,7 +212,7 @@ describe("what a campaign with no source says", () => {
     expect(src).toContain("{form.prospectSources.length === 0 && (");
     expect(src).toContain("{DISCOVERY_OFF_NOTE}</p>");
     expect(src).toContain("none, so discovery is off");
-    expect(src).toContain("toggledSources(f.prospectSources, id)");
+    expect(src).toContain("toggledOffered(f.prospectSources, id, singleSource)");
   });
 
   it("the page uses the card, and keeps no reading of its own", () => {

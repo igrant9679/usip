@@ -596,6 +596,8 @@ export async function selfServeStateFor(user: { id: number; emailVerifiedAt?: un
 export async function createOwnWorkspace(
   user: { id: number; email: string | null; name: string | null; emailVerifiedAt?: unknown; emailVerifyTokenHash?: unknown },
   name: string,
+  /** Their browser's time zone; the workspace starts on it. */
+  timezone?: string | null,
 ): Promise<{ id: number; name: string }> {
   const db = await requireDb();
   const { block } = await selfServeStateFor(user);
@@ -610,6 +612,7 @@ export async function createOwnWorkspace(
     workspace = await makeLinkedWorkspace(db, "app", externalId, SELF_SERVE_PLAN, {
       name,
       owner: { userId: user.id, title: "Owner" },
+      timezone,
       logTag: "membership.selfServe",
     });
   } catch {

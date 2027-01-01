@@ -586,11 +586,14 @@ function SegmentIndex() {
       {/* Auto-enroll rules is the tab beside this one on Lists (2026-12-07). */}
 
       <div className="p-4 md:p-6">
-        {/* Said here as well as in the header, whose text an admin can replace (P21). */}
-        <p className="text-xs text-muted-foreground mb-4">
-          Segments read People (since 2026-11-07; they read CRM contacts before). Segments that moved kept their rules, and the
-          auto-enroll rules on them were switched off: check each rule's dry run on Auto-enroll rules, then turn it on again.
-        </p>
+        {/* Said here as well as in the header, whose text an admin can replace (P21). Only where
+            segments did move: to a workspace made since, this is about nothing it has. */}
+        {segments?.some((s) => s.movedToPeopleAt) && (
+          <p className="text-xs text-muted-foreground mb-4">
+            Segments read People (since 2026-11-07; they read CRM contacts before). Segments that moved kept their rules, and the
+            auto-enroll rules on them were switched off: check each rule's dry run on Auto-enroll rules, then turn it on again.
+          </p>
+        )}
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {Array.from({ length: 6 }).map((_, i) => (

@@ -67,7 +67,9 @@ function makeDb(script: Script) {
       const resolve = (): Row[] => {
         let out: Row[] = [];
         if (table === workspaces) out = script.fleet;
-        else if (table === opportunities) out = fields && "n" in fields ? [script.closed] : [];
+        else if (table === opportunities) out = fields && "n" in fields ? [script.closed]
+          // The deals behind that count: since 2026-12-31 an inference with none to read is refused.
+          : Array.from({ length: script.closed.won }, (_, i) => ({ id: i + 1, name: `Deal ${i + 1}`, value: "1000.00", closeDate: null, createdAt: hoursAgo(900), accountId: null, industry: null, employeeBand: null, revenueBand: null, region: null, lostReason: null }));
         else if (table === icpProfiles) {
           // Step 6 of runIcpInference asks for the max version, not freshness.
           if (fields && "version" in fields) out = [{ version: 9 }];
