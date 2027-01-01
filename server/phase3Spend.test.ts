@@ -329,6 +329,8 @@ const icpJson = JSON.stringify({
 describe("ICP regeneration is metered, one at a time, and all-or-nothing (A39)", () => {
   it("bills the workspace, and a second run while one is going is refused", async () => {
     h.reply = icpJson;
+    // Something to learn from: with no evidence at all an inference is refused (2026-12-31).
+    rows("opportunities").push({ id: 1, workspaceId: LSI, name: "Won", stage: "won", value: "1000.00", createdAt: new Date("2026-09-01"), closeDate: new Date("2026-10-01") });
     const first = runIcpInference(LSI);
     const second = await refusal(runIcpInference(LSI));
     await first;

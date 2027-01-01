@@ -67,7 +67,6 @@ import { DossierActionBar, type DossierProspect } from "@/components/usip/are/Do
 import { ENRICHMENT_STATES, PROSPECT_VIEW_KEYS, PROSPECT_VIEW_LABEL, type EnrichmentState, type ProspectView } from "@shared/areProspectViews";
 import { trpc } from "@/lib/trpc";
 import { usePermissions } from "@/hooks/usePermissions";
-import { AddExistingProspectsDialog } from "@/components/usip/are/AddExistingProspectsDialog";
 import { ActiveSequenceTimeline } from "@/components/usip/are/ActiveSequenceTimeline";
 import { AreMessageDialog } from "@/components/usip/are/AreMessageDialog";
 import { IntelligenceDossier } from "@/components/usip/are/IntelligenceDossier";
@@ -163,7 +162,8 @@ import {
   XCircle,
   Zap,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazyChunk } from "@/lib/lazyChunk";
 import { Link, useParams, useLocation } from "wouter";
 import { toast } from "sonner";
 import { pressable } from "@/lib/pressable";
@@ -2285,6 +2285,8 @@ function SignalRow({ s, onOpen, selected, onToggleSelect }: { s: SignalFeedRow; 
 }
 
 /* ─── Main page ────────────────────────────────────────────────────────────── */
+const AddExistingProspectsDialog = lazyChunk(() => import("@/components/usip/are/AddExistingProspectsDialog").then((m) => ({ default: m.AddExistingProspectsDialog })));
+
 /**
  * Keyed by the campaign id (audit 2026-10-20, A48). The route does not remount
  * the page when the id changes, so moving from one campaign to another kept
@@ -2795,6 +2797,8 @@ function ARECampaignDetailPage() {
 
   // ── Push people who already exist in the CRM into this campaign ──────────
   const [addExistingOpen, setAddExistingOpen] = useState(false);
+  const addExistingUsed = useRef(false);
+  if (addExistingOpen) addExistingUsed.current = true;
 
   // ── CSV import (bring-your-own-list) ─────────────────────────────────────
   const [importOpen, setImportOpen] = useState(false);
@@ -4477,13 +4481,18 @@ function ARECampaignDetailPage() {
         </SheetContent>
       </Sheet>
 
-      <AddExistingProspectsDialog
-        open={addExistingOpen}
-        onOpenChange={setAddExistingOpen}
-        campaignId={campaignId}
-        campaignName={campaign.name}
-        onPushed={invalidateCampaign}
-      />
+      {/* Fetched when it is first opened; most visits to a campaign never open it. */}
+      {addExistingUsed.current && (
+        <Suspense fallback={null}>
+          <AddExistingProspectsDialog
+            open={addExistingOpen}
+            onOpenChange={setAddExistingOpen}
+            campaignId={campaignId}
+            campaignName={campaign.name}
+            onPushed={invalidateCampaign}
+          />
+        </Suspense>
+      )}
 
       {/* ── Import CSV Dialog ── */}
       <Dialog open={importOpen} onOpenChange={setImportOpen}>
