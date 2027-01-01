@@ -6102,6 +6102,30 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "UPDATE `contact_account_links` l JOIN `contacts` c ON c.`id` = l.`person_id` AND c.`workspaceId` = l.`workspaceId` JOIN `prospects` p ON p.`id` = c.`person_prospect_id` AND p.`workspaceId` = l.`workspaceId` SET l.`is_current` = 0 WHERE l.`person_type` = 'contact' AND l.`is_current` = 1 AND p.`account_id` IS NOT NULL AND p.`account_id` <> l.`account_id`",
     ],
   },
+
+  // ── 0490: Products and services with their own customers and knowledge ───
+  // One company, several things to sell, each to other people (owner,
+  // 2027-01-01). A product says what it is and who it is for; an ICP, a
+  // campaign, a sequence and a knowledge document can belong to one. Empty
+  // columns, a release ahead of the code that reads them (as 0478), so NULL
+  // means what it means today: the whole company's. Additive.
+  {
+    name: "0490_product_profiles.sql",
+    statements: [
+      "ALTER TABLE `products` ADD COLUMN `kind` varchar(16) NOT NULL DEFAULT 'product'",
+      "ALTER TABLE `products` ADD COLUMN `websiteUrl` varchar(500) NULL",
+      "ALTER TABLE `products` ADD COLUMN `valueProposition` text NULL",
+      "ALTER TABLE `products` ADD COLUMN `links` json NULL",
+      "ALTER TABLE `products` ADD COLUMN `priceOnRequest` tinyint(1) NOT NULL DEFAULT 0",
+      "ALTER TABLE `products` ADD COLUMN `knowledgeSummary` text NULL",
+      "ALTER TABLE `products` ADD COLUMN `knowledgeSummaryAt` timestamp NULL",
+      "ALTER TABLE `icp_profiles` ADD COLUMN `productId` int NULL",
+      "CREATE INDEX `ix_icp_ws_product` ON `icp_profiles` (`workspaceId`, `productId`, `isActive`)",
+      "ALTER TABLE `are_campaigns` ADD COLUMN `productId` int NULL",
+      "ALTER TABLE `sequences` ADD COLUMN `productId` int NULL",
+      "ALTER TABLE `knowledge_documents` ADD COLUMN `productId` int NULL",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------
