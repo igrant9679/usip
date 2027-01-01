@@ -421,6 +421,32 @@ export async function followCompanyEdit(before: EditedPerson, after: EditedPerso
 type EditedPerson = Parameters<typeof associateProspectToCompany>[0] & { accountId?: number | null; linkedContactId?: number | null };
 
 /**
+ * A company's own name or website was changed: its people carry both in words
+ * of their own, and the People list shows those (owner report 2026-08-26). By
+ * the link to the company, or by its website for somebody linked to none; never
+ * by a name alone, which may be another company's. A new website takes the
+ * place of the old one only; one of a person's own stays. Nobody's address
+ * changes.
+ */
+export async function carryCompanyEdit(workspaceId: number, accountId: number, to: { name?: string; domain?: { from: string | null; to: string } }): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  if (to.domain) {
+    const { from, to: domain } = to.domain;
+    const old = (col: typeof prospects.companyDomain | typeof contacts.companyDomain) => (from ? or(isNull(col), eq(col, from)) : isNull(col));
+    await db.update(prospects).set({ companyDomain: domain }).where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.accountId, accountId), old(prospects.companyDomain)));
+    await db.update(contacts).set({ companyDomain: domain }).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.accountId, accountId), old(contacts.companyDomain)));
+  }
+  if (to.name) {
+    const [acct] = await db.select({ normalizedDomain: accounts.normalizedDomain }).from(accounts)
+      .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.id, accountId))).limit(1);
+    const linked = acct?.normalizedDomain ? or(eq(prospects.accountId, accountId), and(isNull(prospects.accountId), eq(prospects.companyDomain, acct.normalizedDomain))) : eq(prospects.accountId, accountId);
+    await db.update(prospects).set({ company: to.name }).where(and(eq(prospects.workspaceId, workspaceId), linked));
+    await db.update(contacts).set({ companyName: to.name }).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.accountId, accountId)));
+  }
+}
+
+/**
  * The company a person is at is on their row; this writes the link its page
  * lists them by (2027-01-01). Without it they were at a company that didn't
  * show them.

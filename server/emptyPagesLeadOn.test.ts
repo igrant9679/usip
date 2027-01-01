@@ -40,7 +40,7 @@ describe("no customers yet", () => {
 
 describe("the other pages a newcomer opens", () => {
   it.each<[string, string, string]>([
-    ["Companies", "Companies come with the people you import or find.", 'setLocation("/v2/data-enrichment?tab=import-contacts")}><Upload className="size-4" /> Import people</Button>'],
+    ["Companies", "Companies come with the people you import or find, or you add one yourself.", 'setLocation("/v2/data-enrichment?tab=import-contacts")}><Upload className="size-4" /> Import people</Button>'],
     ["Leads", "land here. You can also add one by hand.", '<Link href="/v2/inbound/forms">Make a form</Link>'],
     ["Workflows", "A rule acts when something happens", 'action={<Button size="sm" onClick={() => setOpenNew(true)}>'],
   ])("%s has a first step", (name, words, step) => {

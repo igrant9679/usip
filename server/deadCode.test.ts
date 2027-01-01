@@ -136,7 +136,7 @@ const NO_CLIENT_CALLER: Record<string, string> = {
   ].map((p) => [`scoring.${p}`, NO_SCREEN("the Priority Score model editor (the scores themselves are shown)")])),
   ...Object.fromEntries([
     "companies.inferFirmographics", "companies.firmographicStatus", "companies.normalizeNames", "companies.runLogoBackfill", "companies.runNameVerification",
-    "companies.undoAssociation", "companies.repairBrandVerification", "accounts.hierarchy", "accounts.create", "accounts.update", "accounts.bulkDelete",
+    "companies.undoAssociation", "companies.repairBrandVerification", "accounts.hierarchy", "accounts.bulkDelete",
     "contacts.create", "contacts.update", "contacts.bulkDelete", "contacts.bulkAddToSequence", "opportunities.get", "opportunities.listRoles",
     "territories.update", "crmTerritoryRules.update", "prospects.normalizeNames", "prospects.normalizeCompanyNames",
     "prospects.delete", "prospects.promoteToContact", "prospects.promoteToLead", "prospects.findContactInfo", "prospects.backfillCompanies",

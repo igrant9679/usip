@@ -102,14 +102,19 @@ describe("the writers are wired (structural)", () => {
     // rename that stops at the accounts row is invisible there (owner report
     // 2026-08-26). The propagation must be inside the name branch, scoped to
     // this workspace, and keyed on accountId/companyDomain only.
+    // Shared with the company's own edit since 2027-01-01 (addByHand.test.ts
+    // runs it).
     const src = read("server/routers/companies.ts");
     const proc = src.slice(src.indexOf("setBrandOverride:"), src.indexOf("removeBrandOverride:"));
-    const block = proc.slice(proc.indexOf("if (input.name) {"));
-    expect(block).toContain("db.update(prospects).set({ company: input.name })");
-    expect(block).toContain("db.update(contacts).set({ companyName: input.name })");
-    expect(block).toContain("eq(prospects.workspaceId, ctx.workspace.id)");
-    expect(block).toContain("eq(contacts.workspaceId, ctx.workspace.id)");
-    expect(block).toContain("eq(prospects.accountId, input.accountId)");
+    expect(proc).toContain("if (input.name) await carryCompanyEdit(ctx.workspace.id, input.accountId, { name: input.name });");
+    const shared = read("server/services/company/associationService.ts");
+    const carry = shared.slice(shared.indexOf("export async function carryCompanyEdit("));
+    const block = carry.slice(carry.indexOf("if (to.name) {"), carry.indexOf("\n}\n"));
+    expect(block).toContain("db.update(prospects).set({ company: to.name })");
+    expect(block).toContain("db.update(contacts).set({ companyName: to.name })");
+    expect(block).toContain("eq(prospects.workspaceId, workspaceId)");
+    expect(block).toContain("eq(contacts.workspaceId, workspaceId)");
+    expect(block).toContain("eq(prospects.accountId, accountId)");
     // Name-string matching is the identity-source trap — it must not appear.
     expect(block).not.toMatch(/eq\(prospects\.company,/);
     expect(block).not.toMatch(/like\(/);

@@ -5,6 +5,7 @@ import { Shell, PageHeader, QueryError, SubNav } from "@/components/usip/Shell";
 import { OUTCOME_REASON_LABELS } from "@shared/proposalOutcome";
 import { clientLabel } from "@shared/proposalClient";
 import { extensionAnswered, extensionsAnswered } from "@/lib/extensionAnswered";
+import { extensionReason } from "@shared/proposalExtension";
 import { useState, useMemo } from "react";
 import { extendedExpiry } from "@/lib/localDay";
 import { zonedDayKey } from "@shared/availability";
@@ -661,7 +662,7 @@ export default function Proposals() {
                     </div>
                   </div>
                   {req.reason && (
-                    <p className="text-xs text-muted-foreground bg-muted/30 rounded p-2 leading-relaxed">{req.reason}</p>
+                    <p className="text-xs text-muted-foreground bg-muted/30 rounded p-2 leading-relaxed whitespace-pre-line break-words">{extensionReason(req.reason)}</p>
                   )}
                   <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground">
                     {req.expiresAt && <span>Current expiry: {new Date(req.expiresAt).toLocaleDateString()}</span>}

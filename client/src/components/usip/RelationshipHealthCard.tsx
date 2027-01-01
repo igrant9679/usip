@@ -29,16 +29,19 @@ export function RelationshipHealthCard({ accountId }: { accountId: number }) {
   const utils = trpc.useUtils();
   const h = q.data;
   if (!h) return null;
+  // Nobody has been in touch and no deal is open: "0 · At risk … we wrote last" said what never was (2027-01-01).
+  const fresh = h.daysSinceTouch == null && !h.quiet;
   return (
     <section className="rounded-xl border bg-card p-4 space-y-3" data-relationship-health="" aria-labelledby="relationship-health-title">
       <div className="flex items-center justify-between gap-2">
         <h3 id="relationship-health-title" className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
           <HeartPulse className="size-4 text-muted-foreground" /> Relationship health
         </h3>
-        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", BAND_STYLE[h.band])}>
+        {!fresh && <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", BAND_STYLE[h.band])}>
           {h.score} · {BAND_LABEL[h.band]}
-        </span>
+        </span>}
       </div>
+      {fresh ? <p className="text-xs text-muted-foreground">No contact with them yet. Once somebody writes, calls or meets them, this says how the relationship is doing.</p> : <>
       <ul className="space-y-1.5">
         {h.parts.map((p) => (
           <li key={p.key} className="text-xs">
@@ -54,6 +57,7 @@ export function RelationshipHealthCard({ accountId }: { accountId: number }) {
         ))}
       </ul>
       {h.nextStep && <p className="text-xs text-foreground"><span className="font-medium">Next step:</span> {h.nextStep}</p>}
+      </>}
       {h.quiet && (
         <div className="space-y-2" data-going-quiet="">
           <p className="text-xs text-amber-700 dark:text-amber-300">

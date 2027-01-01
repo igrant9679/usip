@@ -53,7 +53,7 @@ import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { invalidateStageIndex } from "./_core/stageSemantics";
 import { extensionAnswered, extensionsAnswered } from "../client/src/lib/extensionAnswered";
-import { EXTENSION_SUBJECT, extensionEventOf, openExtensionRequest } from "@shared/proposalExtension";
+import { EXTENSION_SUBJECT, extensionEventOf, extensionReason, openExtensionRequest } from "@shared/proposalExtension";
 
 const LSI = 2;
 const ADMIN = 20;
@@ -254,6 +254,31 @@ describe("extension requests (R23, R68)", () => {
     expect(extensionAnswered(true, { told: "unsure", why: null })).toEqual({ ok: false, text: "More time given. The email to the client may not have arrived." });
     expect(extensionsAnswered({ approved: 1, untold: 0, failed: [] })).toEqual({ ok: true, text: "1 extension approved" });
     expect(extensionsAnswered({ approved: 3, untold: 1, failed: [1] })).toEqual({ ok: false, text: "3 extensions approved, 1 failed. 1 client could not be told by email." });
+  });
+
+  it("one who has accepted since asking isn't waiting for more time, and is never told about it (2027-01-01)", async () => {
+    proposal(1, { clientEmail: "ann@acme.example", contactId: 701 });
+    await caller(null).proposals.requestExtension({ token: "tok-1", reason: "Board meets on the 12th" });
+    const waiting = async () => (await caller(ADMIN).proposals.listExtensionPending()).map((p) => p.id);
+    expect(await waiting()).toEqual([1]);
+    row("proposals", 1).status = "accepted";
+    expect(await waiting()).toEqual([]);
+    await expect(caller(ADMIN).proposals.approveExtension({ proposalId: 1, newExpiresAt: "2026-11-25" })).rejects.toThrow("has accepted this proposal already");
+    expect(row("proposals", 1).status).toBe("accepted");
+    expect(rows("activities").filter((a) => String(a.subject).includes("approved"))).toEqual([]);
+    expect(h.sent).toEqual([]);
+  });
+
+  it("is said at the top of the proposal, in the client's words, and the activity list has no buttons left (2027-01-01)", () => {
+    expect(extensionReason("Acme submitted an extension request via the proposal portal.\n\nReason: Board meets on the 12th.\nReason: holidays")).toBe("Board meets on the 12th.\nReason: holidays");
+    expect([extensionReason("Needs a week"), extensionReason(null)]).toEqual(["Needs a week", ""]);
+    const page = readFileSync(join(__dirname, "..", "client/src/pages/usip/ProposalDetail.tsx"), "utf8");
+    expect(page.indexOf("<ExtensionAsk proposal={proposal} />")).toBeGreaterThan(0);
+    expect(page.slice(page.indexOf("<ExtensionAsk proposal={proposal} />"))).toContain('<h2 className="text-lg font-semibold">{proposal.title}</h2>');
+    expect(page).not.toContain("approveExtension");
+    const card = readFileSync(join(__dirname, "..", "client/src/components/usip/ExtensionAsk.tsx"), "utf8");
+    expect(card).toContain('const waiting = proposal.status !== "accepted";');
+    expect(card).toContain("const ask = waiting ? openExtensionRequest(events ?? []) : null;");
   });
 
   it("a request is pending until answered, and a second request after an approval is pending again", async () => {

@@ -50,3 +50,8 @@ export function openExtensionRequest<T extends { subject: string | null; occurre
   const latest = ext[ext.length - 1];
   return latest && extensionEventOf(latest.subject) === "requested" ? latest : null;
 }
+
+/** Why they want it, in their own words: the activity's text says who asked first. */
+export function extensionReason(body: string | null | undefined): string {
+  return (body ?? "").replace(/^[\s\S]*?\bReason:\s*/i, "").trim();
+}
