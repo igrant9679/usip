@@ -258,12 +258,16 @@ export const contactsAiRouter = router({
       if (!contact) throw new TRPCError({ code: "NOT_FOUND" });
 
       // Pull recent activities
-      const recentActivities = await db
+      const own = await db
         .select({ type: activities.type, subject: activities.subject, createdAt: activities.createdAt })
         .from(activities)
         .where(and(eq(activities.workspaceId, ctx.workspace.id), eq(activities.relatedType, "contact"), eq(activities.relatedId, contact.id)))
         .orderBy(desc(activities.createdAt))
         .limit(10);
+      // The minutes of a meeting with them may be filed on their deal.
+      const { minutesOnTimeline } = await import("../services/meetingDeals");
+      const recentActivities = [...own, ...await minutesOnTimeline(db, ctx.workspace.id, "contact", contact.id)]
+        .sort((a, b) => +b.createdAt - +a.createdAt).slice(0, 10);
 
       const totalInteractions = recentActivities.length;
       const lastActivity = recentActivities[0];

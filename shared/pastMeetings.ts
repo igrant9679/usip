@@ -19,10 +19,11 @@ export type PastMeeting = {
   answeredByEmail?: "accepted" | "declined" | "tentative" | null;
 };
 
-const HOUR = 3_600_000;
+/** How long after its time a meeting counts as gone by. */
+export const OVER_AFTER_MS = 3_600_000;
 const ms = (d: string | Date | null | undefined) => (d ? new Date(d).getTime() || 0 : 0);
 /** Gone by for an hour: before that it is still under Upcoming. */
-export const isOver = (m: PastMeeting, now: number) => ms(m.scheduledAt) > 0 && ms(m.scheduledAt) < now - HOUR;
+export const isOver = (m: PastMeeting, now: number) => ms(m.scheduledAt) > 0 && ms(m.scheduledAt) < now - OVER_AFTER_MS;
 const latestFirst = (a: PastMeeting, b: PastMeeting) => ms(b.scheduledAt) - ms(a.scheduledAt);
 
 /** They had agreed, the time has gone by, and nobody has said whether it took place. */

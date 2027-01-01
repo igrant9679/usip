@@ -19,7 +19,7 @@
  * `draftId IS NOT NULL` — the rows provably tied to something we sent.
  * Dropping that predicate turns the badge into "your entire inbox".
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, like, or, sql, type Column, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, like, lt, or, sql, type Column, type SQL } from "drizzle-orm";
 import { getDb } from "../db";
 import {
   areCampaigns,
@@ -36,7 +36,8 @@ import {
 } from "../../drizzle/schema";
 import { workspaceProcedure } from "../_core/workspace";
 import { router } from "../_core/trpc";
-import { remindableMeetingStatuses } from "@shared/meetingStatus";
+import { confirmedMeetingStatuses, remindableMeetingStatuses } from "@shared/meetingStatus";
+import { OVER_AFTER_MS } from "@shared/pastMeetings";
 import { addressHeld, proposalStanding } from "../services/meetingStanding";
 import { awayNoteWaiting, genuineReplyScope, genuineSocialReplyScope, waitsForAnswer } from "../services/replyScope";
 import { countReplies, emailsSent } from "../services/activityMetrics";
@@ -52,6 +53,11 @@ const tally = (r: { n: number; fresh: number } | undefined): AttentionTally => (
  * The newest three proposals whose invite may go out (2026-12-27): each has an
  * Approve button on Home, which would only refuse for one whose address is held.
  */
+/** As the Meetings page's "Did these meetings take place?" (shared/pastMeetings): an emailed yes has made its invite "scheduled" by then. */
+const goneByUnmarked = (ws: number) => and(
+  eq(meetings.workspaceId, ws), inArray(meetings.status, confirmedMeetingStatuses()), lt(meetings.scheduledAt, new Date(Date.now() - OVER_AFTER_MS)),
+);
+
 async function meetingsToApprove(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, ws: number, cutoff: Date) {
   const open = await db.select({
     id: meetings.id, title: meetings.title, contactName: meetings.contactName, contactEmail: meetings.contactEmail,
@@ -71,6 +77,8 @@ const EMPTY = {
   older: { days: ATTENTION_DAYS, count: 0, queues: [] as { key: AttentionQueueKey; count: number }[] },
   // The items are fresh ones only, so a card never lists more than it counts.
   aiDrafts: { count: 0, fresh: 0, items: [] as { id: number; subject: string | null; toEmail: string | null }[] },
+  /** Agreed meetings whose time has gone by with nobody saying whether they took place, the latest three. */
+  meetingsToClose: { count: 0, fresh: 0, items: [] as { id: number; title: string; contactName: string | null; scheduledAt: Date | null }[] },
   proposedMeetings: { count: 0, fresh: 0, items: [] as { id: number; title: string; contactName: string | null }[] },
   unhandledReplies: { count: 0, fresh: 0, items: [] as { fromEmail: string; subject: string | null; receivedAt: Date }[] },
   /** Automatic replies: nobody to answer, and one press in Inbox resumes their senders. */
@@ -133,6 +141,8 @@ export const attentionRouter = router({
       routingByCampaign,
       [proposalAgg],
       [crmDraftAgg],
+      [closeAgg],
+      closeItems,
     ] = await Promise.all([
       // AI drafts, in the FEED's vocabulary (aiGenerated, not sequence-bound)
       // — the card used to count by status alone while its link filtered by
@@ -259,6 +269,11 @@ export const attentionRouter = router({
           eq(emailDrafts.aiGenerated, false),
           isNull(emailDrafts.sequenceId),
         )),
+      // Until somebody says how it went it counts as booked and never as held,
+      // and only the Meetings page's Past view asked (2027-01-01).
+      db.select(waiting(meetings.scheduledAt)).from(meetings).where(goneByUnmarked(ws)),
+      db.select({ id: meetings.id, title: meetings.title, contactName: meetings.contactName, scheduledAt: meetings.scheduledAt })
+        .from(meetings).where(and(goneByUnmarked(ws), gte(meetings.scheduledAt, cutoff))).orderBy(desc(meetings.scheduledAt)).limit(3),
     ]);
 
     // Campaign names for the ARE breakdown — one IN query, not a join in the
@@ -285,6 +300,7 @@ export const attentionRouter = router({
     });
     const aiDrafts = { ...tally(draftAgg), items: draftItems };
     const proposedMeetings = { ...tally(meetAgg), items: meetItems };
+    const meetingsToClose = { ...tally(closeAgg), items: closeItems };
     const unhandledReplies = { ...tally(replyAgg), items: replyItems };
     const awayNotes = tally(awayAgg);
     const areApprovals = inAll(areByCampaign.map((r) => ({
@@ -313,7 +329,7 @@ export const attentionRouter = router({
     }
 
     const split = splitAttention({
-      aiDrafts, proposedMeetings, unhandledReplies, awayNotes, areApprovals, draftTasks, sequenceDrafts, crmDrafts,
+      aiDrafts, meetingsToClose, proposedMeetings, unhandledReplies, awayNotes, areApprovals, draftTasks, sequenceDrafts, crmDrafts,
       socialReplies, optimizationRecs, chatFollowUps, routingSuggestions, campaignProposals,
     });
 
@@ -321,6 +337,7 @@ export const attentionRouter = router({
       totalNeedingYou: split.fresh + (prospectDataUsedUp ? 1 : 0),
       older: { days: ATTENTION_DAYS, ...split.older },
       aiDrafts,
+      meetingsToClose,
       proposedMeetings,
       unhandledReplies,
       awayNotes,

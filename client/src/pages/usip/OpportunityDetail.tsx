@@ -37,6 +37,7 @@ import { formatAmount, getDisplayCurrency } from "@shared/money";
 import { DebriefPanel } from "@/components/usip/DebriefPanel";
 import { AgreementsPanel } from "@/components/usip/AgreementsPanel";
 import { RecordProposals } from "@/components/usip/RecordProposals";
+import { RecordMeetings } from "@/components/usip/RecordMeetings";
 import { useStageLabel } from "@/lib/stageLabels";
 import { QualificationPanel } from "@/components/usip/QualificationPanel";
 import { IntroducedBy } from "@/components/usip/IntroducedBy";
@@ -389,6 +390,8 @@ export default function OpportunityDetail() {
         contact: people[0] ? { id: people[0].contactId, name: printableName(people[0].contact!.firstName, people[0].contact!.lastName) || people[0].contact!.email || "", email: people[0].contact!.email } : null,
       }} />
     </DetailSection>
+    {/* Who was met and what was said (2027-01-01). */}
+    <RecordMeetings opportunityId={o.id} />
     {/* Debrief a call (MissionForge review, step 5): say or type what
         happened; nothing is kept until it is ticked and saved. */}
     <DetailSection title="Debrief a call">

@@ -44,15 +44,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
 import {
   CalendarClock, CalendarCheck, CalendarX, Sparkles, Bot, Zap, Check, X, Clock, Video, Send,
-  MoreHorizontal, Plus, AlertTriangle, Link2, Undo2, Building2, MailWarning, Copy, ExternalLink, UserRound,
+  MoreHorizontal, Plus, AlertTriangle, CircleDollarSign, Link2, Undo2, Building2, MailWarning, Copy, ExternalLink, UserRound,
 } from "lucide-react";
 import { CLOSED_MEETING_STATUSES, liveMeetingStatuses } from "@shared/meetingStatus";
 import { bookingHolidayNote } from "@shared/publicHolidays";
 import { approvalHoldLine } from "@shared/approvalQueue";
 import { meetingRefusalShort, meetingRefusalText, type InviteOverride } from "@shared/meetingInviteRefusal";
 import { invalidateMeetingReads } from "@/lib/entityCache";
-import { DebriefPanel } from "@/components/usip/DebriefPanel";
-import { answerLabel, offeredAgain, toClose, unanswered, type PastMeeting } from "@/lib/pastMeetings";
+import { ConvertLeadDialog } from "@/components/usip/ConvertLeadDialog";
+import { MinutesDialog } from "@/components/usip/MinutesDialog";
+import { StartDealDialog } from "@/components/usip/StartDealDialog";
+import { answerLabel, offeredAgain, toClose, unanswered, type PastMeeting } from "@shared/pastMeetings";
 
 /** How many past meetings the page lists. */
 /** Past meetings fetched at first, and how many more each "Show more" adds. */
@@ -74,6 +76,9 @@ const CALENDAR_NOTE: Record<ProposalOwner["calendar"], string> = {
 type Meeting = {
   /** Minutes were saved for it (step 5). */
   hasMinutes?: boolean;
+  /** The deal it is about, and whether its lead has to be converted to start one (services/meetingDeals). */
+  deal?: { id: number; name: string; stage: string; closed: boolean } | null;
+  convertFirst?: boolean;
   id: number;
   title: string;
   status: string;
@@ -166,6 +171,9 @@ export default function MeetingsV2() {
   const [copied, setCopied] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [minutesFor, setMinutesFor] = useState<{ id: number; title: string } | null>(null);
+  // What came of a meeting that took place (2027-01-01): a deal, or its lead converted into one.
+  const [dealFor, setDealFor] = useState<Meeting | null>(null);
+  const [convertLead, setConvertLead] = useState<number | null>(null);
 
   const invalidateAll = () => {
     invalidateMeetingReads(utils);
@@ -295,7 +303,7 @@ export default function MeetingsV2() {
       } else if (m?.status === "no_show") {
         toast.success("Marked as held. If a task to book them again was made, it is still in Tasks");
       } else {
-        toast.success("Marked as held", m ? { action: { label: "Add minutes", onClick: () => setMinutesFor({ id: m.id, title: m.title }) } } : undefined);
+        toast.success("Marked as held", m ? { description: m.deal ? undefined : "It is in the list below, where you can start a deal.", action: { label: "Add minutes", onClick: () => setMinutesFor({ id: m.id, title: m.title }) } } : undefined);
       }
     },
     onError: (e) => toast.error(e.message),
@@ -388,7 +396,7 @@ export default function MeetingsV2() {
     meetings
       .filter((m) => m.status === "completed" || m.status === "no_show" || m.status === "cancelled"),
     [meetings]);
-  // Whose time has gone by with something still to say about them (lib/pastMeetings).
+  // Whose time has gone by with something still to say about them (shared/pastMeetings).
   const closeOut = useMemo(() => toClose(meetings, now), [meetings, now]);
   const noAnswer = useMemo(() => unanswered(meetings, now), [meetings, now]);
   const [allUnanswered, setAllUnanswered] = useState(false);
@@ -423,6 +431,7 @@ export default function MeetingsV2() {
         {m.company && <span className="inline-flex items-center gap-1"><Building2 className="size-3" /> {m.company}</span>}
         {href && <Link href={href} className="inline-flex items-center gap-1 hover:underline"><Link2 className="size-3" /> {m.relatedType}</Link>}
         {m.sourceReplyId && <Link href={`/v2/inbox?reply=${m.sourceReplyId}`} className="inline-flex items-center gap-1 hover:underline"><Link2 className="size-3" /> the reply that booked this</Link>}
+        {m.deal && <Link href={`/opportunities/${m.deal.id}`} className="inline-flex items-center gap-1 hover:underline"><CircleDollarSign className="size-3" /> Deal: {m.deal.name}</Link>}
       </div>
     );
   };
@@ -782,6 +791,11 @@ export default function MeetingsV2() {
                         {m.hasMinutes ? "Minutes ✓" : "Minutes"}
                       </Button>
                     )}
+                    {m.status === "completed" && !m.deal && (
+                      <Button variant="outline" size="sm" className="h-7 shrink-0 gap-1" onClick={() => (m.convertFirst ? setConvertLead(m.relatedId!) : setDealFor(m))}>
+                        <Plus className="size-3.5" /> Start a deal
+                      </Button>
+                    )}
                     {/* A wrong press can be put right. */}
                     {m.status !== "cancelled" && (
                       <DropdownMenu>
@@ -873,17 +887,9 @@ export default function MeetingsV2() {
         </div>
       </ListPage>
 
-      {/* Meeting minutes (MissionForge review, step 5): a transcript or notes
-          read into minutes, decisions and actions; nothing kept until ticked. */}
-      <Dialog open={!!minutesFor} onOpenChange={(o) => { if (!o) setMinutesFor(null); }}>
-        <DialogContent className="sm:max-w-2xl max-h-[85dvh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Minutes: {minutesFor?.title}</DialogTitle>
-            <DialogDescription>Paste or upload the transcript, or type your notes. You choose what is kept.</DialogDescription>
-          </DialogHeader>
-          {minutesFor && <DebriefPanel meetingId={minutesFor.id} onSaved={() => invalidateMeetingReads(utils)} />}
-        </DialogContent>
-      </Dialog>
+      <MinutesDialog meeting={minutesFor} onClose={() => setMinutesFor(null)} onSaved={() => invalidateMeetingReads(utils)} />
+      <StartDealDialog meeting={dealFor} onClose={() => setDealFor(null)} />
+      <ConvertLeadDialog leadId={convertLead} dealToo onOpenChange={(o) => { if (!o) setConvertLead(null); }} onConverted={() => invalidateMeetingReads(utils)} />
       <NewMeetingDialog open={newOpen} onOpenChange={setNewOpen} onCreate={(v) => create.mutate(v)} pending={create.isPending} />
     </Shell>
   );
