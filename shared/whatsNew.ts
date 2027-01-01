@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "phone-lists",
+    at: "2027-01-01T05:00:00Z",
+    title: "Mailboxes, customers and lists fit a phone",
+    body: "On a phone your mailboxes, your customers and the people on a list are cards now, with everything about one in one place and its buttons beside the name. Before, most of it sat past the right edge. Deal alerts show the whole name, and all their buttons fit.",
+    href: "/v2/settings/mailboxes",
+  },
+  {
     id: "asks-first",
     at: "2027-01-01T04:40:00Z",
     title: "Velocity asks before typed work is left behind",

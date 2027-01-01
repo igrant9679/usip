@@ -22,6 +22,9 @@ import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { pressable } from "@/lib/pressable";
 import { useClearOnChange } from "@/hooks/useClearOnChange";
+import { useIsMobile } from "@/hooks/useMobile";
+import { PINNED_ACTIONS } from "@/components/usip/ListKit";
+import { RecordCards } from "@/components/usip/RecordCards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -73,6 +76,10 @@ import { invalidateListReads } from "@/lib/entityCache";
 function fmtMoney(n: number) {
   return n ? formatAmount(n, { compact: true }) : "—";
 }
+type ListMember = { memberId: number; recordType: string; recordId: number; addedAt: string | Date; record: any };
+/** A member row opens its record (audit 2026-10-20, U19): the list was a table of plain text that led nowhere. */
+const memberHref = (m: ListMember) => (m.recordType === "account" ? `/v2/companies/${m.recordId}` : `/prospects/${m.recordId}`);
+const placeOf = (m: ListMember) => [m.record?.city, m.record?.state, m.record?.country].filter(Boolean).join(", ");
 function toNum(v: unknown) { const n = typeof v === "number" ? v : parseFloat(String(v ?? "0")); return Number.isFinite(n) ? n : 0; }
 
 /** "Added 3 to the list · 1 was already on it". */
@@ -190,7 +197,8 @@ export default function ListDetail() {
     },
     onError: (e) => toast.error(e.message),
   });
-  const rows = (membersQ.data?.rows ?? []) as { memberId: number; recordType: string; recordId: number; addedAt: string | Date; record: any }[];
+  const rows = (membersQ.data?.rows ?? []) as ListMember[];
+  const phone = useIsMobile();
   const total = membersQ.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   // Every person on the list, for "Add all to…" — ids only.
@@ -238,6 +246,19 @@ export default function ListDetail() {
       </Shell>
     );
   }
+
+  const allTicked = rows.length > 0 && rows.every((m) => selected.has(m.memberId));
+  const tickAll = () => setSelected(allTicked ? new Set() : new Set(rows.map((m) => m.memberId)));
+  const tick = (memberId: number) => setSelected((prev) => { const n = new Set(prev); n.has(memberId) ? n.delete(memberId) : n.add(memberId); return n; });
+  const personName = (m: ListMember) => (
+    <div className="flex items-center gap-1.5">
+      <span className={cn(!phone && "truncate")}>{m.record?.firstName} {m.record?.lastName}</span>
+      {liSummaryMap.get(m.recordId) ? <LinkedInUpdateIndicator summary={liSummaryMap.get(m.recordId)} /> : null}
+    </div>
+  );
+  const removeButton = (m: ListMember) => (
+    <Button variant="ghost" size="icon-sm" title="Remove from list" aria-label="Remove from list" className="text-muted-foreground hover:text-destructive" onClick={() => removeMut.mutate({ memberId: m.memberId })}><Trash2 className="size-3.5" /></Button>
+  );
 
   return (
     <Shell title={list?.name ?? "List"}>
@@ -393,7 +414,7 @@ export default function ListDetail() {
           ) : (
             <>
             {selected.size > 0 && (
-              <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-card px-3 py-1.5 text-xs">
+              <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-card px-3 py-1.5 text-xs" data-ticked-bar>
                 <span className="font-medium">{selected.size} selected</span>
                 <Button size="sm" variant="ghost" className="h-7" onClick={() => setSelected(new Set())}>Clear</Button>
                 {!isCompanies && (
@@ -409,13 +430,36 @@ export default function ListDetail() {
                 </Button>
               </div>
             )}
+            {phone ? (
+              <RecordCards label={isCompanies ? "Companies on this list" : "People on this list"} rows={rows} rowKey={(m) => m.memberId}
+                onOpen={(m) => setLocation(memberHref(m))} selected={(m) => selected.has(m.memberId)}
+                checked={(m) => selected.has(m.memberId)} onCheck={(m) => tick(m.memberId)}
+                allChecked={allTicked} onCheckAll={tickAll}
+                primary={(m) => (
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">{isCompanies ? m.record?.name : personName(m)}</div>
+                    <span className="-my-1 shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{removeButton(m)}</span>
+                  </div>
+                )}
+                fields={isCompanies ? [
+                  { key: "domain", label: "Website", render: (m) => m.record?.domain },
+                  { key: "industry", label: "Industry", render: (m) => m.record?.industry },
+                  { key: "location", label: "Location", render: (m) => m.record?.region },
+                  { key: "arr", label: "ARR", render: (m) => (toNum(m.record?.arr) ? fmtMoney(toNum(m.record?.arr)) : null) },
+                ] : [
+                  { key: "title", label: "Title", render: (m) => m.record?.title },
+                  { key: "company", label: "Company", render: (m) => m.record?.company },
+                  { key: "email", label: "Email", render: (m) => m.record?.email },
+                  { key: "location", label: "Location", render: (m) => placeOf(m) },
+                ]} />
+            ) : (
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-card border-b border-border">
                 <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                   <th className="w-8 px-3 py-1.5">
                     <Checkbox aria-label="Select every member on this page" className="size-3.5"
-                      checked={rows.length > 0 && rows.every((m) => selected.has(m.memberId))}
-                      onCheckedChange={() => setSelected((prev) => (rows.every((m) => prev.has(m.memberId)) ? new Set() : new Set(rows.map((m) => m.memberId))))} />
+                      checked={allTicked}
+                      onCheckedChange={tickAll} />
                   </th>
                   {isCompanies ? (
                     <>
@@ -433,22 +477,19 @@ export default function ListDetail() {
                       <th className="px-2 py-1.5 font-medium">Location</th>
                     </>
                   )}
-                  <th className="w-10 px-2 py-1.5" />
+                  <th className={cn(PINNED_ACTIONS, "w-10 bg-card px-2 py-1.5")}><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((m) => {
                   const r = m.record ?? {};
-                  // A member row opens its record (audit 2026-10-20, U19): the
-                  // list was a table of plain text that led nowhere.
-                  const href = m.recordType === "account" ? `/v2/companies/${m.recordId}` : `/prospects/${m.recordId}`;
                   return (
-                    <tr key={m.memberId} className={cn("border-b border-border/60 hover:bg-muted/40 cursor-pointer", selected.has(m.memberId) && "bg-muted/40")}
-                      {...pressable(() => setLocation(href), { row: true })}>
+                    <tr key={m.memberId} className={cn("border-b border-border/60 group/row hover:bg-muted/40 cursor-pointer", selected.has(m.memberId) && "bg-muted/40")}
+                      {...pressable(() => setLocation(memberHref(m)), { row: true })}>
                       <td className="w-8 px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
                         <Checkbox aria-label={`Select ${isCompanies ? r.name ?? "company" : `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim() || "person"}`} className="size-3.5"
                           checked={selected.has(m.memberId)}
-                          onCheckedChange={() => setSelected((prev) => { const n = new Set(prev); n.has(m.memberId) ? n.delete(m.memberId) : n.add(m.memberId); return n; })} />
+                          onCheckedChange={() => tick(m.memberId)} />
                       </td>
                       {isCompanies ? (
                         <>
@@ -463,25 +504,23 @@ export default function ListDetail() {
                       ) : (
                         <>
                           <td className="px-3 py-1.5 font-medium">
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate">{r.firstName} {r.lastName}</span>
-                              {liSummaryMap.get(m.recordId) ? <LinkedInUpdateIndicator summary={liSummaryMap.get(m.recordId)} /> : null}
-                            </div>
+                            {personName(m)}
                           </td>
                           <td className="px-2 py-1.5"><div className="max-w-[160px] truncate" title={r.title ?? undefined}>{r.title ?? "—"}</div></td>
                           <td className="px-2 py-1.5"><div className="max-w-[150px] truncate" title={r.company ?? undefined}>{r.company ?? "—"}</div></td>
                           <td className="px-2 py-1.5">{r.email ? <span className="text-xs inline-flex items-center gap-1"><Mail className="size-3 text-muted-foreground" /> <span className="truncate max-w-[180px]">{r.email}</span></span> : <span className="text-xs text-muted-foreground">—</span>}</td>
-                          <td className="px-2 py-1.5 text-xs text-muted-foreground"><div className="max-w-[140px] truncate">{[r.city, r.state, r.country].filter(Boolean).join(", ") || "—"}</div></td>
+                          <td className="px-2 py-1.5 text-xs text-muted-foreground"><div className="max-w-[140px] truncate">{placeOf(m) || "—"}</div></td>
                         </>
                       )}
-                      <td className="px-2 py-1.5 text-right" onClick={(e) => e.stopPropagation()}>
-                        <Button variant="ghost" size="icon-sm" title="Remove from list" aria-label="Remove from list" className="text-muted-foreground hover:text-destructive" onClick={() => removeMut.mutate({ memberId: m.memberId })}><Trash2 className="size-3.5" /></Button>
+                      <td className={cn(PINNED_ACTIONS, "bg-background group-hover/row:bg-muted px-2 py-1.5")} onClick={(e) => e.stopPropagation()}>
+                        {removeButton(m)}
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            )}
             </>
           )}
         </div>

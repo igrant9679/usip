@@ -9,11 +9,12 @@
  * sendingAccounts.deliverability), header tooltips, and a row action menu
  * (configure / check deliverability / unlink). All data comes from the real sending-accounts backend.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { clearYear } from "@shared/clearYear";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/useMobile";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -72,6 +73,7 @@ export function MailboxesSection() {
   const tierOf = (id: number) => ratesQ.data?.rows.find((r) => r.accountId === id)?.tier ?? null;
 
   const [query, setQuery] = useState("");
+  const phone = useIsMobile();
   const [wizard, setWizard] = useState<{ open: boolean; account?: MailboxAccount | null; step?: any }>({ open: false });
 
   const filtered = useMemo(() => {
@@ -137,6 +139,12 @@ export function MailboxesSection() {
                 </button>
               </div>
 
+              {phone ? (
+                <ul aria-label="Mailboxes" className="border-t border-border/60 divide-y divide-border/60">
+                  {filtered.length === 0 && <li className="px-4 py-10 text-center text-[13px] text-muted-foreground">No mailboxes match "{query}"</li>}
+                  {filtered.map((a) => <MailboxRow key={a.id} a={a} tier={tierOf(a.id)} card onConfigure={() => openConfigure(a)} />)}
+                </ul>
+              ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[960px] border-separate border-spacing-0 text-[13px]">
                   <thead>
@@ -185,6 +193,7 @@ export function MailboxesSection() {
                   </tbody>
                 </table>
               </div>
+              )}
             </div>
           )}
         </div>
@@ -206,7 +215,8 @@ export function MailboxesSection() {
 
 /* ─────────────────────────────── row ──────────────────────────────────── */
 
-function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excellent" | "good" | "fair" | "poor" | null; onConfigure: () => void }) {
+/** One mailbox: a row of the table, or with `card` the same on a phone, where the table showed the address and nothing else. */
+function MailboxRow({ a, tier, card, onConfigure }: { a: MailboxAccount; tier: "excellent" | "good" | "fair" | "poor" | null; card?: boolean; onConfigure: () => void }) {
   const utils = trpc.useUtils();
   const progress = setupProgress(a);
   const warmupOn = a.warmupStatus === "in_progress" || a.warmupStatus === "complete";
@@ -253,6 +263,123 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
           ? { label: "Not enough data", cls: "text-muted-foreground" }
           : { label: `${tier[0].toUpperCase()}${tier.slice(1)}`, cls: tier === "poor" ? "text-rose-600 dark:text-rose-400" : tier === "fair" ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400" };
 
+  const who = (
+    <div className="flex items-center gap-2.5">
+      <ProviderTile provider={a.provider} email={a.fromEmail} />
+      <div className="min-w-0">
+        <div className={cn("flex items-center gap-1.5", card && "flex-wrap")}>
+          <span className={cn("text-[13px] font-medium", card ? "break-all" : "truncate")}>{a.fromEmail}</span>
+          {a.isDefault && (
+            <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-medium text-indigo-900 dark:bg-indigo-900/40 dark:text-indigo-200">Default</span>
+          )}
+          <SharedMark by={a.sharedBy} with={a.sharedWith} />
+        </div>
+        {/* The name people see. "0 email aliases" stood here, with a refresh that could never find one. */}
+        {a.fromName && <div className="truncate text-xs text-muted-foreground">{a.fromName}</div>}
+      </div>
+    </div>
+  );
+  const setup = (
+    <div className="w-44">
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+        <div
+          className={cn("h-full rounded-full", progress === 100 ? "bg-emerald-500" : "bg-foreground")}
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+      <div className="mt-1.5 flex items-center justify-between gap-3 text-xs">
+        <button type="button" onClick={onConfigure} className="font-medium text-foreground hover:underline">
+          See details
+        </button>
+        <span className="text-muted-foreground">{progress}% Completed</span>
+      </div>
+    </div>
+  );
+  const warmup = (
+    <label className="flex cursor-pointer items-center gap-2">
+      <Switch
+        checked={warmupOn}
+        disabled={update.isPending || !!a.sharedBy}
+        title={a.sharedBy ? `${a.sharedBy} shares this mailbox and warms it up` : undefined}
+        onCheckedChange={(v) => update.mutate({ id: a.id, warmupStatus: v ? "in_progress" : "not_started" } as any)}
+      />
+      <span className="text-[13px] text-foreground">
+        {a.warmupStatus === "complete" ? (
+          <span className="font-medium text-emerald-700 dark:text-emerald-400">Warmed up</span>
+        ) : warmupOn && a.warmupStartedAt ? (
+          <>
+            Day {Math.max(1, Math.floor((Date.now() - new Date(a.warmupStartedAt).getTime()) / 86400000) + 1)}
+            <span className="text-muted-foreground"> · {a.warmupSentToday ?? 0} sent today</span>
+          </>
+        ) : warmupOn ? (
+          "Starting…"
+        ) : (
+          a.sharedBy ? "Not warming up" : "Start warm up"
+        )}
+      </span>
+    </label>
+  );
+  const reputation = deliverability ? (
+      <span className={cn("text-xs font-medium", deliverability.cls)}>{deliverability.label}</span>
+    ) : (
+      <span className="text-xs text-muted-foreground">No data available</span>
+    );
+  const hourly = a.sendingLimitsCompleted || a.sharedBy ? hourlyLimitText(a) : (
+      <button type="button" onClick={onConfigure} aria-label={`Set an hourly limit for ${a.fromEmail}`} className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
+        {hourlyLimitText(a)}
+      </button>
+    );
+  const menu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" aria-label={`Actions for ${a.fromEmail}`} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
+          <MoreHorizontal className="size-4" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem onClick={onConfigure}>
+          <Settings2 className="size-4 mr-2" /> Configure mailbox
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={checkDeliv.isPending} onClick={() => checkDeliv.mutate({ id: a.id })}>
+          {checkDeliv.isPending ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Activity className="size-4 mr-2" />} Check deliverability
+        </DropdownMenuItem>
+        {!a.isDefault && (
+          <DropdownMenuItem disabled={setDefault.isPending} onClick={() => setDefault.mutate({ id: a.id })}>
+            {setDefault.isPending ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Star className="size-4 mr-2" />} Set as default
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="text-rose-600 dark:text-rose-400 focus:text-rose-600 dark:focus:text-rose-400"
+          disabled={del.isPending}
+          onClick={() => {
+            confirmAction(removeMailboxQuestion({ ...a, fromEmail: a.fromEmail }, "Unlink"), () => {
+              del.mutate({ id: a.id });
+            });
+          }}
+        >
+          <Trash2 className="size-4 mr-2" /> {a.sharedBy ? "Stop using mailbox" : "Unlink mailbox"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  const used = `${a.sentToday ?? 0} / ${a.dailySendLimit ?? 50}`;
+  const tested = a.lastTestedAt ? new Date(a.lastTestedAt).toLocaleString(undefined, { ...clearYear(a.lastTestedAt), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—";
+  if (card) {
+    return (
+      <li className="bg-background px-4 py-3">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">{who}</div>
+          <div className="-mr-1.5 shrink-0">{menu}</div>
+        </div>
+        <dl className="mt-2.5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 text-xs">
+          {([["Daily limit", <span className="tabular-nums">{used}</span>], ["Hourly limit", hourly], ["Deliverability", reputation], ["Last synced", a.lastTestedAt ? tested : null], ["Warmup", warmup], ["Setup", setup]] as Array<[string, ReactNode]>).filter(([, value]) => value != null).map(([label, value]) => (
+            <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="min-w-0">{value}</dd></div>
+          ))}
+        </dl>
+      </li>
+    );
+  }
   const cell = "border-b border-border/60 px-3 py-2.5 align-middle whitespace-nowrap";
   // Solid row bg (incl. hover) so the sticky-right actions cell's bg-inherit
   // never lets scrolled content bleed through — see People.tsx sticky note.
@@ -260,20 +387,7 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
     <tr className="bg-background transition-colors hover:bg-muted">
       {/* Mailbox */}
       <td className={cell}>
-        <div className="flex items-center gap-2.5">
-          <ProviderTile provider={a.provider} email={a.fromEmail} />
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-[13px] font-medium">{a.fromEmail}</span>
-              {a.isDefault && (
-                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-medium text-indigo-900 dark:bg-indigo-900/40 dark:text-indigo-200">Default</span>
-              )}
-              <SharedMark by={a.sharedBy} with={a.sharedWith} />
-            </div>
-            {/* The name people see. "0 email aliases" stood here, with a refresh that could never find one. */}
-            {a.fromName && <div className="truncate text-xs text-muted-foreground">{a.fromName}</div>}
-          </div>
-        </div>
+        {who}
       </td>
       {/* Type */}
       <td className={cell}>
@@ -289,102 +403,29 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
       </td>
       {/* Setup */}
       <td className={cell}>
-        <div className="w-44">
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-            <div
-              className={cn("h-full rounded-full", progress === 100 ? "bg-emerald-500" : "bg-foreground")}
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <div className="mt-1.5 flex items-center justify-between gap-3 text-xs">
-            <button type="button" onClick={onConfigure} className="font-medium text-foreground hover:underline">
-              See details
-            </button>
-            <span className="text-muted-foreground">{progress}% Completed</span>
-          </div>
-        </div>
+        {setup}
       </td>
       {/* Warmup — engine sends ramped peer-to-peer volume (services/warmupEngine.ts) */}
       <td className={cell}>
-        <label className="flex cursor-pointer items-center gap-2">
-          <Switch
-            checked={warmupOn}
-            disabled={update.isPending || !!a.sharedBy}
-            title={a.sharedBy ? `${a.sharedBy} shares this mailbox and warms it up` : undefined}
-            onCheckedChange={(v) => update.mutate({ id: a.id, warmupStatus: v ? "in_progress" : "not_started" } as any)}
-          />
-          <span className="text-[13px] text-foreground">
-            {a.warmupStatus === "complete" ? (
-              <span className="font-medium text-emerald-700 dark:text-emerald-400">Warmed up</span>
-            ) : warmupOn && a.warmupStartedAt ? (
-              <>
-                Day {Math.max(1, Math.floor((Date.now() - new Date(a.warmupStartedAt).getTime()) / 86400000) + 1)}
-                <span className="text-muted-foreground"> · {a.warmupSentToday ?? 0} sent today</span>
-              </>
-            ) : warmupOn ? (
-              "Starting…"
-            ) : (
-              a.sharedBy ? "Not warming up" : "Start warm up"
-            )}
-          </span>
-        </label>
+        {warmup}
       </td>
       {/* Daily limit */}
-      <td className={cn(cell, "tabular-nums")}>{a.sentToday ?? 0} / {a.dailySendLimit ?? 50}</td>
+      <td className={cn(cell, "tabular-nums")}>{used}</td>
       {/* Deliverability */}
       <td className={cell}>
-        {deliverability ? (
-          <span className={cn("text-xs font-medium", deliverability.cls)}>{deliverability.label}</span>
-        ) : (
-          <span className="text-xs text-muted-foreground">No data available</span>
-        )}
+        {reputation}
       </td>
       {/* Last synced */}
       <td className={cn(cell, "text-muted-foreground")}>
-        {a.lastTestedAt ? new Date(a.lastTestedAt).toLocaleString(undefined, { ...clearYear(a.lastTestedAt), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—"}
+        {tested}
       </td>
       {/* Hourly limit */}
       <td className={cn(cell, "tabular-nums")}>
-        {a.sendingLimitsCompleted || a.sharedBy ? hourlyLimitText(a) : (
-          <button type="button" onClick={onConfigure} aria-label={`Set an hourly limit for ${a.fromEmail}`} className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
-            {hourlyLimitText(a)}
-          </button>
-        )}
+        {hourly}
       </td>
       {/* actions — pinned to the right edge */}
       <td className={cn(cell, "w-10 sticky right-0 z-10 bg-inherit border-l border-border/60")}>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button type="button" aria-label={`Actions for ${a.fromEmail}`} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
-              <MoreHorizontal className="size-4" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuItem onClick={onConfigure}>
-              <Settings2 className="size-4 mr-2" /> Configure mailbox
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={checkDeliv.isPending} onClick={() => checkDeliv.mutate({ id: a.id })}>
-              {checkDeliv.isPending ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Activity className="size-4 mr-2" />} Check deliverability
-            </DropdownMenuItem>
-            {!a.isDefault && (
-              <DropdownMenuItem disabled={setDefault.isPending} onClick={() => setDefault.mutate({ id: a.id })}>
-                {setDefault.isPending ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Star className="size-4 mr-2" />} Set as default
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="text-rose-600 dark:text-rose-400 focus:text-rose-600 dark:focus:text-rose-400"
-              disabled={del.isPending}
-              onClick={() => {
-                confirmAction(removeMailboxQuestion({ ...a, fromEmail: a.fromEmail }, "Unlink"), () => {
-                  del.mutate({ id: a.id });
-                });
-              }}
-            >
-              <Trash2 className="size-4 mr-2" /> {a.sharedBy ? "Stop using mailbox" : "Unlink mailbox"}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {menu}
       </td>
     </tr>
   );

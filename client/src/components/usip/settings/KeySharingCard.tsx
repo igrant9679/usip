@@ -118,7 +118,7 @@ export function KeySharingCard({ kinds }: { kinds?: ShareableKind[] }) {
           <table className="w-full text-[13px]">
             <thead>
               <tr className="border-b text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                <th className="py-2 pr-3 font-medium">Key</th>
+                <th className="sticky left-0 z-[1] bg-card py-2 pr-3 font-medium">Key</th>
                 <th className="py-2 pr-3 font-medium">In {here}</th>
                 {others.map((w) => (
                   <th key={w.id} className="py-2 px-3 font-medium text-center whitespace-nowrap">{w.name}</th>
@@ -130,7 +130,7 @@ export function KeySharingCard({ kinds }: { kinds?: ShareableKind[] }) {
                 const borrowing = !k.hasOwnKey && k.borrowedFrom;
                 return (
                   <tr key={k.kind} className="border-b last:border-0 align-middle">
-                    <td className="py-2 pr-3 font-medium whitespace-nowrap">{k.label}</td>
+                    <td className="sticky left-0 z-[1] bg-card py-2 pr-3 font-medium">{k.label}</td>
                     <td className="py-2 pr-3 text-xs text-muted-foreground">
                       {k.hasOwnKey ? (
                         <span className="text-foreground">Own key</span>
