@@ -128,7 +128,7 @@ export function LifecycleStepper({ stage, hrefs }: { stage: LifecycleStage; href
         );
         return (
           <span key={s} className="inline-flex items-center gap-1">
-            {href && done ? <button type="button" onClick={() => setLocation(href)} className="contents">{el}</button> : el}
+            {href && done ? <button type="button" title={`Open the ${labels[s].toLowerCase()}`} onClick={() => setLocation(href)} className="inline-flex rounded-full hover:underline">{el}</button> : el}
             {i < order.length - 1 && <span aria-hidden className="text-muted-foreground text-[10px]">›</span>}
           </span>
         );

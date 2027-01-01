@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "person-leads-to-company",
+    at: "2027-01-01T15:50:00Z",
+    title: "From a person straight to their company",
+    body: "The company's name at the top of a person's page now opens the company. The steps beside their name open the lead, the deal or the customer they stand for; Customer used to open the whole list.",
+    href: "/v2/people",
+  },
+  {
     id: "room-to-read-a-person",
     at: "2027-01-01T15:20:00Z",
     title: "More room to read a person, a company or a deal",
