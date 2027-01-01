@@ -18,6 +18,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { PublicLoadFailed } from "@/components/usip/PublicLoadFailed";
+import { isPassingFault } from "@/lib/queryRetry";
+import { publicFieldProps } from "@/lib/publicFields";
 
 type Field = { key: string; label: string; required?: boolean };
 
@@ -25,7 +28,7 @@ export default function PublicForm() {
   const [, params] = useRoute("/f/:publicId");
   const publicId = params?.publicId ?? "";
 
-  const form = trpc.forms.getByPublicId.useQuery({ publicId }, { enabled: !!publicId, retry: false, refetchOnWindowFocus: false });
+  const form = trpc.forms.getByPublicId.useQuery({ publicId }, { enabled: !!publicId, refetchOnWindowFocus: false });
   usePageTitle(form.data?.title);
   const submit = trpc.forms.submit.useMutation();
   const [values, setValues] = useState<Record<string, string>>({});
@@ -76,13 +79,13 @@ export default function PublicForm() {
     });
   };
 
-  const inputType = (key: string) => (key === "email" ? "email" : key === "phone" ? "tel" : "text");
-
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-muted/30 p-4">
       <div className="w-full max-w-md rounded-2xl border bg-card shadow-sm p-6">
         {form.isLoading ? (
           <div className="flex items-center justify-center py-12 text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>
+        ) : !form.data && isPassingFault(form.error) ? (
+          <PublicLoadFailed what="this form" query={form} />
         ) : !form.data ? (
           <div className="text-center py-10">
             <div className="text-sm font-medium">Form not available</div>
@@ -103,12 +106,12 @@ export default function PublicForm() {
             <div className="space-y-3">
               {fields.map((f) => (
                 <div key={f.key} className="space-y-1.5">
-                  <Label htmlFor={`f-${f.key}`}>{f.label}{f.required ? " *" : ""}</Label>
+                  <Label htmlFor={`f-${f.key}`} className="leading-snug">{f.label}{f.required ? " *" : ""}</Label>
                   {f.key === "message" ? (
                     <Textarea id={`f-${f.key}`} rows={3} required={f.required}
                       value={values[f.key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} />
                   ) : (
-                    <Input id={`f-${f.key}`} type={inputType(f.key)} required={f.required}
+                    <Input id={`f-${f.key}`} {...publicFieldProps(f.key)} required={f.required}
                       value={values[f.key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} />
                   )}
                 </div>
@@ -120,7 +123,7 @@ export default function PublicForm() {
             <Button type="submit" className="w-full" disabled={submit.isPending || guard.waiting}>
               {submit.isPending ? <><Loader2 className="size-4 animate-spin mr-1.5" /> Submitting…</> : "Submit"}
             </Button>
-            <p className="text-[10px] text-center text-muted-foreground">Powered by Velocity</p>
+            <p className="text-[10px] text-center text-muted-foreground">{form.data.from ? `Your answers go to ${form.data.from}. ` : ""}Powered by Velocity</p>
           </form>
         )}
       </div>

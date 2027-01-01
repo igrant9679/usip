@@ -18,7 +18,7 @@ import { adminWsProcedure, workspaceProcedure } from "../_core/workspace";
 import { activeOwnerOrNull, workspaceNotifyUserId } from "../_core/activeMembers";
 import { notifyLeadRouted } from "../services/policyNotify";
 import { getDb } from "../db";
-import { isWorkspaceLive } from "../_core/workspaceArchive";
+import { isWorkspaceLive, workspaceNameOf } from "../_core/workspaceArchive";
 import { clientIpOf } from "../_core/clientIp";
 import { landingPages, landingPageSubmissions, leads, enrollments } from "../../drizzle/schema";
 import { resolveBookingUrl } from "../mergeVars";
@@ -246,6 +246,7 @@ export const landingPagesRouter = router({
       } catch { /* best-effort */ }
     }
     return {
+      from: await workspaceNameOf(db, p.workspaceId),
       headline: p.headline,
       subheadline: p.subheadline,
       heroImageUrl: p.heroImageUrl,

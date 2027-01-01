@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "public-pages-kinder",
+    at: "2027-01-01T07:00:00Z",
+    title: "Your forms and booking pages keep more visitors",
+    body: "When a visitor's connection drops, your forms, booking, chat and proposal pages now offer to try again. They used to say the link was paused or invalid. Each page names your company, the browser can fill in a visitor's name and email, and a cancelled booking offers another time.",
+    href: "/v2/inbound",
+  },
+  {
     id: "client-answers-reach-you",
     at: "2027-01-01T06:30:00Z",
     title: "You hear it when a client answers your proposal",

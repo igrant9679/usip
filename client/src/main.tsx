@@ -9,6 +9,7 @@ import App from "./App";
 import { getLoginUrl } from "./const";
 import { IP_NOT_ALLOWED_EVENT, MFA_REQUIRED_EVENT, isIpNotAllowedError, isMfaRequiredError, returnPathFor, shouldRedirectToLogin } from "./lib/authRedirect";
 import { shouldRetryQuery } from "./lib/queryRetry";
+import { answerOf } from "./lib/serverAnswer";
 import { installClientErrorReporting } from "./lib/clientErrors";
 import { carryDraftsOverReloads } from "./lib/keptDrafts";
 import { showCutOffTitles } from "./lib/cutOffTitles";
@@ -92,11 +93,11 @@ const trpcClient = trpc.createClient({
         const wsId = getActiveWorkspaceId();
         const headers = new Headers(init?.headers);
         if (wsId) headers.set("x-workspace-id", wsId);
-        return globalThis.fetch(input, {
+        return answerOf(() => globalThis.fetch(input, {
           ...(init ?? {}),
           headers,
           credentials: "include",
-        });
+        }));
       },
     }),
   ],

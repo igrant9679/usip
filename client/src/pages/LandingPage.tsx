@@ -20,6 +20,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { CheckCircle2, Loader2, CalendarCheck } from "lucide-react";
 import ChatLauncher from "@/components/ChatLauncher";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { cn } from "@/lib/utils";
+import { PublicLoadFailed } from "@/components/usip/PublicLoadFailed";
+import { isPassingFault } from "@/lib/queryRetry";
+import { publicFieldProps } from "@/lib/publicFields";
 
 type Field = { key: string; label: string; required?: boolean };
 
@@ -27,7 +31,7 @@ export default function LandingPage() {
   const [, params] = useRoute("/l/:slug");
   const slug = params?.slug ?? "";
 
-  const page = trpc.landingPages.getBySlug.useQuery({ slug }, { enabled: !!slug, retry: false, refetchOnWindowFocus: false });
+  const page = trpc.landingPages.getBySlug.useQuery({ slug }, { enabled: !!slug, refetchOnWindowFocus: false });
   const submit = trpc.landingPages.submit.useMutation();
   const [values, setValues] = useState<Record<string, string>>({});
   const [done, setDone] = useState(false);
@@ -100,10 +104,11 @@ export default function LandingPage() {
     });
   };
 
-  const inputType = (key: string) => (key === "email" ? "email" : key === "phone" ? "tel" : "text");
-
   if (page.isLoading) {
     return <div className="min-h-screen flex items-center justify-center text-muted-foreground"><Loader2 className="size-6 animate-spin" /></div>;
+  }
+  if (!page.data && isPassingFault(page.error)) {
+    return <div className="min-h-screen flex items-center justify-center p-6"><PublicLoadFailed what="this page" query={page} /></div>;
   }
   if (!page.data) {
     return (
@@ -139,18 +144,17 @@ export default function LandingPage() {
         )}
       </header>
 
-      <main className="max-w-3xl mx-auto px-6 py-10 grid md:grid-cols-5 gap-10">
+      {/* With nothing written beside it, the form stands in the middle. */}
+      <main className={cn("mx-auto px-6 py-10", sections.length ? "max-w-3xl grid md:grid-cols-5 gap-10" : "max-w-md")}>
         {/* Content sections */}
-        <div className="md:col-span-3 space-y-6">
-          {sections.length === 0 ? (
-            <p className="text-slate-500 text-sm">&nbsp;</p>
-          ) : sections.map((s, i) => (
+        {sections.length > 0 && <div className="md:col-span-3 space-y-6">
+          {sections.map((s, i) => (
             <section key={i}>
               {s.heading && <h2 className="text-xl font-semibold tracking-tight mb-2">{s.heading}</h2>}
               {s.body && <div className="text-slate-600 whitespace-pre-wrap leading-relaxed">{s.body}</div>}
             </section>
           ))}
-        </div>
+        </div>}
 
         {/* Lead form */}
         <div className="md:col-span-2">
@@ -166,12 +170,12 @@ export default function LandingPage() {
                 <h3 className="text-base font-semibold">{page.data.formHeading}</h3>
                 {fields.map((f) => (
                   <div key={f.key} className="space-y-1.5">
-                    <Label htmlFor={`lp-${f.key}`} className="text-slate-700">{f.label}{f.required ? " *" : ""}</Label>
+                    <Label htmlFor={`lp-${f.key}`} className="leading-snug text-slate-700">{f.label}{f.required ? " *" : ""}</Label>
                     {f.key === "message" ? (
                       <Textarea id={`lp-${f.key}`} rows={3} required={f.required}
                         value={values[f.key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} />
                     ) : (
-                      <Input id={`lp-${f.key}`} type={inputType(f.key)} required={f.required}
+                      <Input id={`lp-${f.key}`} {...publicFieldProps(f.key)} required={f.required}
                         value={values[f.key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} />
                     )}
                   </div>
@@ -188,7 +192,7 @@ export default function LandingPage() {
         </div>
       </main>
 
-      <footer className="border-t border-slate-100 py-6 text-center text-[11px] text-slate-500">Powered by Velocity</footer>
+      <footer className="border-t border-slate-100 py-6 text-center text-[11px] text-slate-500">{page.data.from ? `${page.data.from} · ` : ""}Powered by Velocity</footer>
 
       {/* The second way off this page: a visitor who won't fill the form can ask. */}
       <ChatLauncher slug={page.data.chatSlug} color={accent} />

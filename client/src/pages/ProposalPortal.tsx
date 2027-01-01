@@ -39,6 +39,8 @@ import { Streamdown } from "@/components/usip/LazyStreamdown";
 import { sanitizeEmailHtml } from "@/lib/sanitizeHtml";
 import { expiryNotice } from "@/lib/proposalExpiry";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { PublicLoadFailed } from "@/components/usip/PublicLoadFailed";
+import { isPassingFault } from "@/lib/queryRetry";
 import { formatMoney } from "@shared/quoteTotals";
 
 /**
@@ -118,10 +120,8 @@ export default function ProposalPortal() {
   const token = params.token ?? "";
 
   // An answer reads the page again: the badge went on saying "Awaiting your review" after a yes.
-  const { data, isLoading, error, refetch } = trpc.proposals.getByShareToken.useQuery(
-    { token },
-    { enabled: !!token },
-  );
+  const view = trpc.proposals.getByShareToken.useQuery({ token }, { enabled: !!token });
+  const { data, isLoading, error, refetch } = view;
 
   usePageTitle(data?.proposal.title ?? "Proposal");
   // One visit recorded per page load (audit 2026-10-20, F48): the team sees
@@ -209,7 +209,11 @@ export default function ProposalPortal() {
     );
   }
 
-  if (error || !data) {
+  if (!data && isPassingFault(error)) {
+    return <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6"><PublicLoadFailed what="this proposal" query={view} /></div>;
+  }
+
+  if (!data) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center max-w-sm p-8">

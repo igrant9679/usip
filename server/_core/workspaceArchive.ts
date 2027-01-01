@@ -20,7 +20,7 @@
  * (they are all db-gated anyway), and a 60s-stale answer is fine — the cron
  * cadences are minutes, and archiving is a rare, human action.
  */
-import { isNotNull } from "drizzle-orm";
+import { eq, isNotNull } from "drizzle-orm";
 import { workspaces } from "../../drizzle/schema";
 import { getDb } from "../db";
 
@@ -64,4 +64,12 @@ export async function isWorkspaceArchived(workspaceId: number): Promise<boolean>
  */
 export async function isWorkspaceLive(workspaceId: number): Promise<boolean> {
   return !(await isWorkspaceArchived(workspaceId));
+}
+
+/** The company a public page is from, as its visitors read it; "" when it can't be read, and the page says nothing. */
+export async function workspaceNameOf(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number): Promise<string> {
+  try {
+    const [w] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
+    return w?.name ?? "";
+  } catch { return ""; }
 }

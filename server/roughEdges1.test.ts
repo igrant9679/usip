@@ -187,15 +187,14 @@ describe("the public meeting pages tell a failed load from a dead link (8)", () 
   ] as const) {
     it(`${file.split("/").pop()}: anything but NOT_FOUND offers Try again before the dead-link message`, () => {
       const src = read(file);
-      const failed = src.indexOf('!d && view.error && view.error.data?.code !== "NOT_FOUND" ? (');
+      const failed = src.indexOf("!d && isPassingFault(view.error) ? (");
       const dead = src.indexOf(deadLink);
       expect(failed).toBeGreaterThan(-1);
       expect(dead).toBeGreaterThan(-1);
       expect(failed).toBeLessThan(dead);
       const branch = src.slice(failed, dead);
-      expect(branch).toContain('data-load-failed=""');
-      expect(branch).toContain("onClick={() => view.refetch()}");
-      expect(branch).toContain("Try again");
+      // The shared box holds the words and the button (publicPages.test.ts).
+      expect(branch).toMatch(/<PublicLoadFailed what="[^"]+" query=\{view\} \/>/);
     });
   }
 });
