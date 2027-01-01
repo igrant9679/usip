@@ -17,7 +17,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, like, ne, notInArray, o
 import type { MySqlColumn } from "drizzle-orm/mysql-core";
 import { TRPCError } from "@trpc/server";
 import { router } from "../_core/trpc";
-import { adminWsProcedure, isAdminRole, requireMinRole, workspaceProcedure } from "../_core/workspace";
+import { adminWsProcedure, isAdminRole, repProcedure, requireMinRole, workspaceProcedure } from "../_core/workspace";
 import { checkPermission, getDb } from "../db";
 import { closedStageKeys, lostStageKeys } from "../_core/stageSemantics";
 import { accounts, contacts, leads, prospects, scoreResults, scoreModels, workspaceSettings, prospectLinkedinEnrichments, prospectFieldHistory } from "../../drizzle/schema";
@@ -43,6 +43,7 @@ import { promoteProspectRow } from "../services/prospectPromotion";
 import { describeWriteError } from "../services/dbWriteError";
 import { afterVerdict, carryCorrectedAddress, returnOldWorkAddress, shareVerdict } from "../services/addressFollow";
 import { followCompanyEdit } from "../services/company/associationService";
+import { addPersonByHand } from "../services/addedByHand";
 import { validZone } from "@shared/recipientTime";
 import { FIT_RATINGS } from "@shared/fitRules";
 import { commonIndustries, industryOf, industrySql, linkedCompanies } from "../services/personCompany";
@@ -550,6 +551,28 @@ export const prospectsRouter = router({
         after: { uploaded, failed: failed.length, source: "user_uploaded" },
       });
       return { uploaded, failed };
+    }),
+
+  /** Somebody typed in, one record each: services/addedByHand. */
+  addByHand: repProcedure
+    .input(z.object({
+      firstName: z.string().trim().min(1, "Type their first name.").max(80),
+      lastName: z.string().trim().max(80).optional(),
+      email: z.string().trim().max(320).optional(),
+      phone: z.string().trim().max(40).optional(),
+      title: z.string().trim().max(120).optional(),
+      linkedinUrl: z.string().trim().max(500).optional(),
+      accountId: z.number().int().positive().optional(),
+      company: z.string().trim().max(200).optional(),
+      /** Somebody by this name is here, and this is another person. */
+      anotherOne: z.boolean().optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const r = await addPersonByHand(db, ctx.workspace.id, input);
+      if (!r.existed) await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "prospect", entityId: r.id, after: input });
+      return r;
     }),
 
   /** Manual edit of any user-facing field. Persists who/when via audit log

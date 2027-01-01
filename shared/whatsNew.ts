@@ -37,6 +37,21 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "add-by-hand",
+    at: "2027-01-01T16:01:00Z",
+    title: "Add a person or a company yourself, and change a company",
+    body: "People and Companies have an Add button for somebody you met or a name from a call. If they are here already, you are told and nothing is doubled. A company's page has Edit for its name, website, phone, address and owner; a new name or website reaches its people too. In New deal you can add the company on the spot.",
+    href: "/v2/people",
+    main: true,
+  },
+  {
+    id: "more-time-on-top",
+    at: "2027-01-01T16:00:00Z",
+    title: "A client's request for more time is at the top of the proposal",
+    body: "Open the proposal and you read who asks and why, with Give more time and Decline beside it. It used to be a line at the end of the activity list. A client who has accepted since is no longer listed as waiting.",
+    href: "/proposals",
+  },
+  {
     id: "proposal-greets-by-name",
     at: "2027-01-01T15:59:00Z",
     title: "Emails about a proposal greet the person by name",

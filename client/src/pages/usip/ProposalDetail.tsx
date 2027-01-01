@@ -14,7 +14,7 @@ import { useStageLabel } from "@/lib/stageLabels";
 import { dealAmount, formatAmount } from "@shared/money";
 import { escapeHtml } from "@shared/escapeHtml";
 import { messageHtml } from "@shared/messageHtml";
-import { extensionAnswered } from "@/lib/extensionAnswered";
+import { ExtensionAsk } from "@/components/usip/ExtensionAsk";
 import { clientAbbr, clientLabel } from "@shared/proposalClient";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
@@ -267,6 +267,7 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
 
   return (
     <div className="space-y-6 max-w-2xl">
+      <ExtensionAsk proposal={proposal} />
       <div className="flex items-start justify-between">
         <div>
           <h2 className="text-lg font-semibold">{proposal.title}</h2>
@@ -2214,34 +2215,6 @@ function ActivityFeed({ proposalId, dealId }: { proposalId: number; dealId: numb
   // the feed never loaded (audit 2026-10-20, X3.5).
   const { current } = useWorkspace();
   const [activeFilter, setActiveFilter] = useState<string>("all");
-  const { timezone } = useWorkspaceTimezone();
-  const [approveOpen, setApproveOpen] = useState(false);
-  const [denyOpen, setDenyOpen] = useState(false);
-  const [approveDate, setApproveDate] = useState("");
-  const [approveNote, setApproveNote] = useState("");
-  const [denyReason, setDenyReason] = useState("");
-  const utils = trpc.useUtils();
-  const approveMutation = trpc.proposals.approveExtension.useMutation({
-    onSuccess: (r) => {
-      const said = extensionAnswered(true, r);
-      toast[said.ok ? "success" : "warning"](said.text);
-      setApproveOpen(false);
-      setApproveDate("");
-      setApproveNote("");
-      invalidateProposalReads(utils);
-    },
-    onError: (e) => toast.error(e.message),
-  });
-  const denyMutation = trpc.proposals.denyExtension.useMutation({
-    onSuccess: (r) => {
-      const said = extensionAnswered(false, r);
-      toast[said.ok ? "success" : "warning"](said.text);
-      setDenyOpen(false);
-      setDenyReason("");
-      invalidateProposalReads(utils);
-    },
-    onError: (e) => toast.error(e.message),
-  });
   const { data: events, isLoading } = trpc.proposals.listActivity.useQuery(
     { proposalId },
     { enabled: !!current },
@@ -2375,28 +2348,6 @@ function ActivityFeed({ proposalId, dealId }: { proposalId: number; dealId: numb
                   {ev.body && (
                     <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{ev.body}</p>
                   )}
-                  {(ev.subject ?? "").toLowerCase().includes("extension requested") && (
-                    <div className="flex gap-2 mt-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
-                        onClick={() => setApproveOpen(true)}
-                      >
-                        <CheckCircle2 className="size-3" />
-                        Approve
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs gap-1.5 border-red-500/40 text-red-700 dark:text-red-400 hover:bg-red-500/10"
-                        onClick={() => setDenyOpen(true)}
-                      >
-                        <XCircle className="size-3" />
-                        Decline
-                      </Button>
-                    </div>
-                  )}
                   <div className="flex items-center gap-2 mt-1">
                     <span className="text-xs text-muted-foreground">
                       {new Date(ev.occurredAt).toLocaleString()}
@@ -2414,66 +2365,6 @@ function ActivityFeed({ proposalId, dealId }: { proposalId: number; dealId: numb
           })}
         </div>
       )}
-    {/* Approve Extension Dialog */}
-    <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Approve Extension Request</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3 py-2">
-          <div>
-            <Label>New Expiry Date</Label>
-            <Input aria-label="New Expiry Date" type="date" value={approveDate} min={zonedDayKey(timezone, Date.now())} onChange={(e) => setApproveDate(e.target.value)} className="mt-1" />
-          </div>
-          <div>
-            <Label>Note to Client <span className="text-muted-foreground font-normal text-xs">(optional)</span></Label>
-            <Textarea aria-label="Note to Client"
-              value={approveNote}
-              onChange={(e) => setApproveNote(e.target.value)}
-              placeholder="e.g. We have extended the deadline to accommodate your review timeline."
-              className="mt-1 min-h-[70px]"
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setApproveOpen(false)}>Cancel</Button>
-          <Button
-            className="bg-emerald-600 hover:bg-emerald-700 text-white"
-            disabled={!approveDate || approveMutation.isPending}
-            onClick={() => approveMutation.mutate({ proposalId, newExpiresAt: approveDate, note: approveNote || undefined })}
-          >
-            {approveMutation.isPending ? "Approving..." : "Approve & Notify Client"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-    {/* Deny Extension Dialog */}
-    <Dialog open={denyOpen} onOpenChange={setDenyOpen}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Decline Extension Request</DialogTitle>
-        </DialogHeader>
-        <div className="py-2">
-          <Label>Reason <span className="text-muted-foreground font-normal text-xs">(optional)</span></Label>
-          <Textarea aria-label="Reason"
-            value={denyReason}
-            onChange={(e) => setDenyReason(e.target.value)}
-            placeholder="e.g. The proposal terms are time-sensitive and cannot be extended."
-            className="mt-1 min-h-[70px]"
-          />
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setDenyOpen(false)}>Cancel</Button>
-          <Button
-            variant="destructive"
-            disabled={denyMutation.isPending}
-            onClick={() => denyMutation.mutate({ proposalId, reason: denyReason || undefined })}
-          >
-            {denyMutation.isPending ? "Declining..." : "Decline & Notify Client"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
     </div>
   );
 }

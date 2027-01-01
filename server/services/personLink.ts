@@ -240,6 +240,8 @@ export async function upsertPersonForRow(
      * person's values into another's (audit 2026-10-20, P93).
      */
     keysOnly?: boolean;
+    /** Somebody said this is another person than the one with their name: only an address or a profile links. */
+    notByName?: boolean;
   },
 ): Promise<{ personId: number; created: boolean; tier: string } | null> {
   if (!hasPersonIdentity(row) && !opts?.allowNameOnly) return null;
@@ -247,7 +249,8 @@ export async function upsertPersonForRow(
   if (!db) return null;
   const now = new Date().toISOString();
 
-  const match = await findPersonForRow(workspaceId, row);
+  const found = await findPersonForRow(workspaceId, row);
+  const match: PersonMatch = opts?.notByName && found.tier !== "email" && found.tier !== "linkedin" ? { person: null, tier: "none" } : found;
   if (opts?.keysOnly && (match.tier === "name_domain" || match.tier === "name_company" || match.tier === "ambiguous")) return null;
   if (match.person) {
     // Existing person: contribute the row's data through the merge — the

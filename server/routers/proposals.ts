@@ -55,7 +55,7 @@ import { assertOutboundNotPaused } from "../services/outboundPause";
 import { assertRowInWorkspace } from "../services/foreignIds";
 import { acceptanceRecord, PORTAL_UNAVAILABLE, portalMilestone, portalPricing, portalSection, portalView, proposalShareEmailHtml, servedOnPortal } from "../services/proposalPortal";
 import { clientIpOf } from "../_core/clientIp";
-import { affectedRowsOf } from "../_core/claim";
+import { affectedRowsOf, claimRow } from "../_core/claim";
 import { recordAudit } from "../audit";
 import { letGoOf } from "../services/recordGone";
 import { currentPricing, writePricingVersion } from "../services/quoteFold";
@@ -2141,10 +2141,12 @@ Reason: ${input.reason}`,
       }
       // An expired proposal was marked Not Accepted by the expiry sweep; an
       // approved extension puts it back in front of the client (R68).
-      await db
+      // Unless they have accepted it by now: then nothing is written and nobody is told.
+      const given = await claimRow(db
         .update(proposals)
         .set({ expiresAt: newDate, updatedAt: new Date(), ...(proposal.status === "not_accepted" ? { status: "sent" as const } : {}) })
-        .where(and(eq(proposals.id, input.proposalId), eq(proposals.workspaceId, ctx.workspace.id)));
+        .where(and(eq(proposals.id, input.proposalId), eq(proposals.workspaceId, ctx.workspace.id), ne(proposals.status, "accepted"))));
+      if (!given) throw new TRPCError({ code: "BAD_REQUEST", message: "The client has accepted this proposal already." });
       // Log activity
       await logProposalActivity(db, {
         workspaceId: ctx.workspace.id,
@@ -2323,6 +2325,8 @@ ${input.reason?.trim() ? `<p>${messageHtml(input.reason)}</p>` : ""}
       reason: string | null;
     }> = [];
     for (const [proposalId, acts] of Array.from(byProposal.entries())) {
+      // They asked for time and then accepted: nothing is waiting, and "Approve all" wrote to them about it (2027-01-01).
+      if (proposalRows.find((p) => p.id === proposalId)?.status === "accepted") continue;
       // Open when the LATEST extension event is a request (R23): "ever
       // resolved" hid every request after the first answer.
       const req = openExtensionRequest(acts);

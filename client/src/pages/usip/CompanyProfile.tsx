@@ -37,7 +37,7 @@ import { CompanyResearchCard } from "@/components/usip/company/CompanyResearchCa
 import { confirmAction, StatusPill } from "@/components/usip/Common";
 import {
   Globe, Link2, ExternalLink, Users, Building2, MapPin, DollarSign, Briefcase,
-  RefreshCw, Archive, ArchiveRestore, ArrowLeft, Sparkles, Calendar, Gauge, BadgeCheck, Lock, HeartPulse,
+  RefreshCw, Archive, ArchiveRestore, ArrowLeft, Sparkles, Calendar, Gauge, BadgeCheck, Lock, HeartPulse, Pencil, Phone, Plus, UserRound,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { pressable } from "@/lib/pressable";
@@ -55,6 +55,9 @@ import { AccountPlanPanel } from "@/components/usip/AccountPlanPanel";
 import { IntroducedBy } from "@/components/usip/IntroducedBy";
 import { EmailAddress } from "@/components/usip/WriteEmail";
 import { CompanyStartDeal } from "@/components/usip/PersonDeals";
+import { CompanyDialog } from "@/components/usip/CompanyDialog";
+import { AddPersonDialog } from "@/components/usip/AddPersonDialog";
+import { useReadOnlyWorkspace } from "@/hooks/useReadOnlyWorkspace";
 
 const RATING_STYLE: Record<string, string> = {
   excellent: "bg-emerald-100 text-emerald-800", good: "bg-blue-100 text-blue-800",
@@ -88,6 +91,9 @@ export default function CompanyProfile() {
   const { data: companyOpps } = trpc.opportunities.list.useQuery({ accountId: id, limit: 1000 }, { enabled: Number.isFinite(id) && id > 0 });
   const opps = (companyOpps ?? []) as any[];
   const stageLabel = useStageLabel();
+  const readOnly = useReadOnlyWorkspace();
+  const [box, setBox] = useState<"edit" | "person" | null>(null);
+  const { data: team = [] } = trpc.team.list.useQuery();
   const { data: history } = trpc.companies.enrichmentHistory.useQuery({ accountId: id }, { enabled: Number.isFinite(id) });
   const [tab, setTab] = useUrlState("tab", urlParam.oneOf(COMPANY_TABS, "activities"));
 
@@ -138,6 +144,7 @@ export default function CompanyProfile() {
             <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{c.contactCount} contact{c.contactCount === 1 ? "" : "s"}</span>
           </>}
           actions={<>
+            {!readOnly && <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setBox("edit")}><Pencil className="size-3.5" /> Edit</Button>}
             {canManage && <Button size="sm" className="gap-1.5" disabled={enrich.isPending} onClick={() => enrich.mutate({ accountId: id })}><RefreshCw className={`size-3.5 ${enrich.isPending ? "animate-spin" : ""}`} /> Enrich</Button>}
             {/* Put this company's people into outreach from here (seams
                 audit, phase 2) — the profile could only "Find people" before,
@@ -163,7 +170,9 @@ export default function CompanyProfile() {
                 <Detail icon={Users} label="Employees" value={c.employeeCount ? c.employeeCount.toLocaleString() : c.employeeBand} />
                 <Detail icon={DollarSign} label="Revenue" value={fmtMoney(c.revenue == null ? null : Number(c.revenue)) ?? c.revenueBand} />
                 <Detail icon={MapPin} label="Headquarters" value={hq} />
-                <Detail icon={Globe} label="Website" value={c.websiteUrl} />
+                <Detail icon={Globe} label="Website" value={c.websiteUrl || c.domain} />
+                <Detail icon={Phone} label="Phone" value={c.companyPhone} />
+                <Detail icon={UserRound} label="Owner" value={team.find((m) => m.userId === c.ownerUserId)?.name} />
                 <Detail icon={Building2} label="Founded" value={c.foundedYear ? String(c.foundedYear) : null} />
                 <Detail icon={Gauge} label="Company score" value={score?.value != null ? `${Math.round(score.value)} (${score.rating?.replace("_", " ")})` : null} />
                 <Detail icon={Calendar} label="Last enriched" value={c.lastEnrichedAt ? new Date(c.lastEnrichedAt).toLocaleDateString() : null} />
@@ -219,7 +228,10 @@ export default function CompanyProfile() {
                     <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
                       <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">People at this company ({contacts?.length ?? 0})</div>
                       {/* People filtered to this company, with every People filter and bulk action (audit 2026-10-20, F36). */}
-                      <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setLocation(`/v2/people?companyId=${id}`)}>Open in People</Button>
+                      <div className="flex items-center gap-1.5">
+                        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setLocation(`/v2/people?companyId=${id}`)}>Open in People</Button>
+                        {!readOnly && !c.archivedAt && <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setBox("person")}><Plus className="size-3.5" /> Add a person</Button>}
+                      </div>
                     </div>
                     {contacts && contacts.length > 0 ? (
                       <div className="overflow-x-auto"><table className="w-full text-sm">
@@ -300,6 +312,8 @@ export default function CompanyProfile() {
           />
         </RecordLayout>
       </RecordPage>
+      {box === "edit" && <CompanyDialog company={c} onClose={() => setBox(null)} />}
+      {box === "person" && <AddPersonDialog company={{ id, name: c.name }} onClose={() => setBox(null)} />}
     </Shell>
   );
 }

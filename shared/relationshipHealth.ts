@@ -82,7 +82,7 @@ export function relationshipHealth(i: HealthInputs): Health {
     },
     {
       key: "two_way", label: "Two-way", max: 10, points: i.meetingOrCall60d || i.theyWroteLast ? 10 : 0,
-      reason: i.meetingOrCall60d || i.theyWroteLast ? null : "No meeting or call in 60 days, and we wrote last",
+      reason: i.meetingOrCall60d || i.theyWroteLast ? null : touch == null ? "Nothing from them yet" : "No meeting or call in 60 days, and we wrote last",
       nextStep: "Book a call",
     },
     {

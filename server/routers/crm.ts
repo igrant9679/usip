@@ -80,7 +80,9 @@ import { escapeHtml as sharedEscapeHtml } from "@shared/escapeHtml";
 import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
 import { printableName } from "@shared/fieldHygiene";
 import { renderMergeFields, resolveBookingUrl, scrubForSend } from "../mergeVars";
+import { carryCompanyEdit } from "../services/company/associationService";
 import { businessDomainFromEmail, normalizedAccountFields } from "../services/company/normalize";
+import { companyHere, isItsSite, typedByHand, websiteTyped } from "../services/addedByHand";
 import { accountMatchesForLead, findContactByEmail } from "../services/crmMatching";
 import { applyTerritoryRules } from "../services/companyRouting";
 import { companyPlace } from "@shared/places";
@@ -299,7 +301,7 @@ const optId = z.number().int().positive().nullable().optional();
 const optMoney = z.union([z.number().min(0), z.string().regex(/^\d+(\.\d{1,2})?$/)]).nullable().optional();
 
 export const ACCOUNT_PATCH = z.object({
-  name: z.string().min(1).max(200).optional(),
+  name: z.string().trim().min(1, "A company needs a name.").max(200).optional(),
   domain: optText(200),
   industry: optText(80),
   subIndustry: optText(80),
@@ -472,19 +474,35 @@ export const accountsRouter = router({
   create: repProcedure
     .input(
       z.object({
-        name: z.string().min(1),
-        domain: z.string().optional(),
-        industry: z.string().optional(),
-        region: z.string().optional(),
+        name: z.string().trim().min(1, "Type the company's name.").max(200),
+        domain: z.string().max(200).optional(),
+        industry: z.string().max(80).optional(),
+        region: z.string().max(80).optional(),
         employeeBand: z.string().optional(),
         revenueBand: z.string().optional(),
+        companyPhone: z.string().max(40).optional(),
+        linkedinCompanyUrl: z.string().max(2048).optional(),
+        hqCity: z.string().max(80).optional(),
+        hqState: z.string().max(80).optional(),
+        hqCountry: z.string().max(80).optional(),
+        description: z.string().max(20000).optional(),
         parentAccountId: z.number().optional(),
         territoryId: z.number().optional(),
+        /** One of this name is here, and this is another. */
+        anotherOne: z.boolean().optional(),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
+    .mutation(async ({ ctx, input: { anotherOne, ...typed } }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      // One company, one record (2027-01-01): the one that is here is named, and nothing is written.
+      const domain = websiteTyped(typed.domain);
+      const here = await companyHere(ctx.workspace.id, { name: typed.name, domain, linkedinCompanyUrl: typed.linkedinCompanyUrl });
+      if (here && (here.sure || !anotherOne)) {
+        const [c] = await db.select({ name: accounts.name }).from(accounts).where(and(eq(accounts.id, here.id), eq(accounts.workspaceId, ctx.workspace.id)));
+        return { id: here.id, name: c?.name ?? typed.name, existed: true, sure: here.sure };
+      }
+      const input = { ...typed, domain: domain ?? undefined, websiteUrl: domain ? `https://${domain}` : undefined, fieldProvenance: typedByHand(null, { name: typed.name, domain: domain ?? undefined }) };
       // Linked ids must be this workspace's (audit 2026-10-20, C7).
       await assertRowInWorkspace(db, "account", input.parentAccountId, ctx.workspace.id);
       await assertRowInWorkspace(db, "territory", input.territoryId, ctx.workspace.id);
@@ -513,10 +531,10 @@ export const accountsRouter = router({
           if (routedOwner) resolvedOwnerId = routedOwner;
         }
       }
-      const r = await db.insert(accounts).values({ ...input, ...normalizedAccountFields(input.name, (input as { domain?: string | null }).domain), workspaceId: ctx.workspace.id, territoryId: resolvedTerritoryId ?? undefined, ownerUserId: resolvedOwnerId });
+      const r = await db.insert(accounts).values({ ...input, ...normalizedAccountFields(input.name, input.domain), workspaceId: ctx.workspace.id, territoryId: resolvedTerritoryId ?? undefined, ownerUserId: resolvedOwnerId });
       const id = Number((r as any)[0]?.insertId ?? 0);
-      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "account", entityId: id, after: { ...input, territoryId: resolvedTerritoryId, ownerUserId: resolvedOwnerId } });
-      return { id };
+      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "account", entityId: id, after: { ...typed, territoryId: resolvedTerritoryId, ownerUserId: resolvedOwnerId } });
+      return { id, name: typed.name, existed: false, sure: false };
     }),
 
   update: repProcedure
@@ -535,14 +553,26 @@ export const accountsRouter = router({
       const patch: Record<string, unknown> = { ...input.patch };
       if (patch.revenue != null) patch.revenue = String(patch.revenue);
       if (patch.arr != null) patch.arr = String(patch.arr);
-      // The dedupe keys follow the name and domain they are derived from.
-      if (input.patch.name !== undefined || input.patch.domain !== undefined) {
-        Object.assign(patch, normalizedAccountFields(input.patch.name ?? before.name, input.patch.domain !== undefined ? input.patch.domain : before.domain));
+      const name = input.patch.name;
+      const domain = input.patch.domain === undefined ? undefined : websiteTyped(input.patch.domain);
+      if (name !== undefined || domain !== undefined) {
+        // The dedupe keys follow the name and domain they are derived from.
+        Object.assign(patch, name && { name }, domain !== undefined && { domain }, normalizedAccountFields(name ?? before.name, domain !== undefined ? domain : before.domain), { fieldProvenance: typedByHand(before.fieldProvenance, { name, domain }) });
+        // Its web address was that website's; a page of its own stays.
+        if (domain !== undefined && input.patch.websiteUrl === undefined && isItsSite(before.websiteUrl, before.domain)) patch.websiteUrl = domain ? `https://${domain}` : null;
+        // So were its logo and its verified mark.
+        if (domain !== undefined && domain !== (before.normalizedDomain ?? null)) Object.assign(patch, { brandVerifiedAt: null }, /^website_/.test(before.logoSourceType ?? "") && { logoUrl: null, logoSourceType: null, logoStatus: "unknown" });
+        // A pinned brand says what it was pinned to: that is this now.
+        const pin = before.brandOverride as { name?: string; domain?: string } | null;
+        if (pin) patch.brandOverride = { ...pin, ...(pin.name && name ? { name } : {}), ...(pin.domain && domain !== undefined ? { domain: domain ?? undefined } : {}), byUserId: ctx.user.id, at: new Date().toISOString() };
       }
-      if (Object.keys(patch).length === 0) return { ok: true };
+      if (Object.keys(patch).length === 0) return { ok: true, twin: null };
       await db.update(accounts).set(patch as never).where(and(eq(accounts.id, input.id), eq(accounts.workspaceId, ctx.workspace.id)));
+      await carryCompanyEdit(ctx.workspace.id, input.id, { name, domain: domain ? { from: before.normalizedDomain ?? null, to: domain } : undefined });
+      const [twin] = !domain ? [] : await db.select({ id: accounts.id, name: accounts.name }).from(accounts)
+        .where(and(eq(accounts.workspaceId, ctx.workspace.id), eq(accounts.normalizedDomain, domain), ne(accounts.id, input.id), isNull(accounts.archivedAt))).limit(1);
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "account", entityId: input.id, before, after: input.patch });
-      return { ok: true };
+      return { ok: true, twin: twin ?? null };
     }),
 
   delete: repProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {

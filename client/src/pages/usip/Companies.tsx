@@ -24,7 +24,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { CompanyAvatar } from "@/components/usip/company/CompanyAvatar";
 import {
   Search, Upload, Building2, Globe, Link2, Users, Briefcase,
-  MapPin, ArrowUpDown, RefreshCw, GitMerge, ListPlus, Sparkles, Gauge, Telescope, Archive, Loader2,
+  MapPin, ArrowUpDown, Plus, RefreshCw, GitMerge, ListPlus, Sparkles, Gauge, Telescope, Archive, Loader2,
 } from "lucide-react";
 import { confirmAction } from "@/components/usip/Common";
 import { isAdminRole } from "@shared/roleRank";
@@ -41,6 +41,8 @@ import { HeaderActions } from "@/components/usip/HeaderActions";
 import { RecordCards } from "@/components/usip/RecordCards";
 import { AddToListMenu } from "@/components/usip/people/SelectionToolbar";
 import { invalidateCompanyReads } from "@/lib/entityCache";
+import { CompanyDialog } from "@/components/usip/CompanyDialog";
+import { useReadOnlyWorkspace } from "@/hooks/useReadOnlyWorkspace";
 
 const RATING_STYLE: Record<string, string> = {
   excellent: "bg-emerald-100 text-emerald-800", good: "bg-blue-100 text-blue-800",
@@ -177,6 +179,8 @@ function DuplicateReview() {
 
 export default function Companies() {
   const [, setLocation] = useLocation();
+  const [adding, setAdding] = useState(false);
+  const canAdd = !useReadOnlyWorkspace();
   const accent = useAccentColor();
   const utils = trpc.useUtils();
 
@@ -351,6 +355,7 @@ export default function Companies() {
     <Shell title="Companies">
       <ListPage accent={accent} tourId="companies-table">
         <ListPageHeader icon={Building2} title="Find companies" accent={accent}>
+          {canAdd && <Button size="sm" className="h-7 gap-1.5" onClick={() => setAdding(true)}><Plus className="size-3.5" /> Add a company</Button>}
           {/* On a phone these fold into a More menu (audit U8). */}
           <HeaderActions keep={0} label="More company actions">
           <DuplicateReview />
@@ -484,7 +489,7 @@ export default function Companies() {
                 <ListEmpty
                   icon={Building2}
                   title={activeCount ? "No companies match these filters" : "No companies yet"}
-                  body={activeCount ? "Try loosening the filters." : "Companies come with the people you import or find."}
+                  body={activeCount ? "Try loosening the filters." : "Companies come with the people you import or find, or you add one yourself."}
                 >
                   {activeCount ? <Button variant="outline" size="sm" className="mt-3" onClick={clearAll}>Clear filters</Button>
                     : (
@@ -587,6 +592,7 @@ export default function Companies() {
           </section>
         </div>
       </ListPage>
+      {adding && <CompanyDialog onClose={() => setAdding(false)} onAdded={(c) => setLocation(`/v2/companies/${c.id}`)} />}
       <Dialog open={!!mergePair} onOpenChange={(o) => { if (!o) setMergePair(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>Merge two companies</DialogTitle></DialogHeader>

@@ -10,10 +10,12 @@
  * open stage; and an empty Win % takes that stage's default on the server.
  */
 import { useMemo, useState } from "react";
-import { Link } from "wouter";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { invalidateDealReads } from "@/lib/crmCache";
+import { invalidateCompanyReads } from "@/lib/entityCache";
+import { Button } from "@/components/ui/button";
 import { Field, FormDialog } from "@/components/usip/Common";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -92,6 +94,12 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, pipelineId, o
   });
 
   const noAccounts = !q && accounts.isSuccess && options.length === 0;
+  // A company nobody has here yet is added on the spot (2027-01-01); it said "Add a company first" and led to a page that couldn't.
+  const missing = !!q && q === search.trim() && accounts.isSuccess && !accounts.isFetching && options.length === 0 ? q : "";
+  const addCompany = trpc.accounts.create.useMutation({
+    onSuccess: async (r) => { await invalidateCompanyReads(utils); setSearch(r.name); setAccount(String(r.id)); if (!r.existed) toast.success(`${r.name} added to Companies`); },
+    onError: (e) => toast.error(e.message),
+  });
 
   return (
     <FormDialog
@@ -108,18 +116,16 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, pipelineId, o
       <Field name="name" label="Name" required />
       <div className="space-y-1">
         <Label htmlFor="accountId">Company</Label>
-        {noAccounts ? (
-          <p className="text-sm text-muted-foreground">
-            No companies yet. <Link href="/v2/companies" className="underline">Add a company</Link> first; a deal is always with one.
-          </p>
-        ) : (
-          <>
-            <Input aria-label="Search companies" placeholder="Search companies…" value={search} onChange={(e) => setSearch(e.target.value)} />
-            <select id="accountId" name="accountId" required className="w-full text-sm rounded-md border bg-background px-3 py-2 h-10" value={accountId} onChange={(e) => setAccount(e.target.value)}>
-              <option value="" disabled>{accounts.isLoading ? "Loading…" : options.length === 0 ? "No match" : "Choose a company…"}</option>
-              {options.map((a: any) => <option key={a.id} value={String(a.id)}>{a.name}{a.domain ? ` (${a.domain})` : ""}</option>)}
-            </select>
-          </>
+        <Input aria-label="Search companies" placeholder={noAccounts ? "No companies yet: type the first one's name" : "Search companies…"} value={search} onChange={(e) => setSearch(e.target.value)} />
+        {missing ? (
+          <Button type="button" variant="outline" size="sm" className="h-auto max-w-full gap-1.5 whitespace-normal py-1.5 text-left" disabled={addCompany.isPending} onClick={() => addCompany.mutate({ name: missing })}>
+            <Plus className="size-3.5 shrink-0" /> Add “{missing}” to Companies
+          </Button>
+        ) : !noAccounts && (
+          <select id="accountId" name="accountId" required className="w-full text-sm rounded-md border bg-background px-3 py-2 h-10" value={accountId} onChange={(e) => setAccount(e.target.value)}>
+            <option value="" disabled>{accounts.isLoading ? "Loading…" : options.length === 0 ? "No match" : "Choose a company…"}</option>
+            {options.map((a: any) => <option key={a.id} value={String(a.id)}>{a.name}{a.domain ? ` (${a.domain})` : ""}</option>)}
+          </select>
         )}
       </div>
       {people.length > 0 && (

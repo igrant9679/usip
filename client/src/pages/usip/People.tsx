@@ -38,6 +38,8 @@ import { ListPageHeader } from "@/components/usip/ListKit";
 import { ProspectAvatar } from "@/components/usip/ProspectAvatar";
 import { CompanyLogo } from "@/components/usip/company/CompanyLogo";
 import { BatchPhotoUpload } from "@/components/usip/BatchPhotoUpload";
+import { AddPersonDialog } from "@/components/usip/AddPersonDialog";
+import { useReadOnlyWorkspace } from "@/hooks/useReadOnlyWorkspace";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { confirmAction } from "@/components/usip/Common";
@@ -365,6 +367,8 @@ export default function People() {
   // The open person is in the address too (?person=), so a link opens them.
   const [selectedId, setSelectedId] = useUrlState("person", urlParam.id());
   const [photoBatchOpen, setPhotoBatchOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const canAdd = !useReadOnlyWorkspace();
   // Saved (in the workspace) or Net new (in the prospect sources), layout step 2.
   const [tab, setTab] = useUrlState("tab", urlParam.oneOf(["saved", "net-new"] as const, "saved"));
   // Discovery finds waiting for a decision: said on the Net new tab, where they are reviewed.
@@ -1044,6 +1048,7 @@ export default function People() {
             Every person you have imported or sourced: the database outreach draws on.
           </>}
         >
+          {canAdd && <Button size="sm" className="h-7 gap-1.5" onClick={() => setAdding(true)}><Plus className="size-3.5" /> Add a person</Button>}
           {/* The name search is the first thing on the Net new tab (layout step 2). */}
           <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => setTab("net-new")} data-people-name-lookup>
             <Search className="size-3.5" /> Look up by name
@@ -1404,6 +1409,7 @@ export default function People() {
 
       <MoreFiltersDialog open={moreOpen} onClose={() => setMoreOpen(false)} count={total} onPick={pickFilterGroup} />
       <BatchPhotoUpload open={photoBatchOpen} onClose={() => setPhotoBatchOpen(false)} />
+      {adding && <AddPersonDialog onClose={() => setAdding(false)} />}
       <SearchSettingsSheet
         open={settings.open}
         onOpenChange={(o) => setSettings((s) => ({ ...s, open: o }))}

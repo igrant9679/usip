@@ -335,8 +335,9 @@ describe("the screens use the workspace's days", () => {
   });
 
   it("the picker on the detail page does too", () => {
-    const src = detail();
-    expect(input(src, "New Expiry Date")).toContain("min={zonedDayKey(timezone, Date.now())}");
+    // The boxes that answer a request moved out of the page (2027-01-01).
+    const src = read("client/src/components/usip/ExtensionAsk.tsx");
+    expect(src).toContain('<Field name="until" label="Open until" type="date" required min={zonedDayKey(timezone, Date.now())}');
   });
 
   it("Edit fills the deadlines in when pressed, and waits for the zone", () => {
