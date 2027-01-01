@@ -5,7 +5,7 @@
  *
  *   checklist — the four steps Home lists for a new account until all are
  *     done: connect a mailbox, add a data source, say who you sell to,
- *     launch a campaign.
+ *     launch a campaign (one of its own: the sample one says nothing).
  *   inUse — whether a page the rail can tuck away has anything to show.
  *     A page counts as in use once it is set up OR holds work, so nothing
  *     with data on it is ever tucked away:
@@ -18,12 +18,13 @@
  * another workspace lends it, or the shared pool (credentialView resolves
  * all three through services/keyShares).
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, notLike } from "drizzle-orm";
 import {
   areCampaigns, chatAgents, customers, forms, icpProfiles, landingPages, leads,
   sendingAccounts, tasks, unipileAccounts, voiceAgents,
 } from "../../drizzle/schema";
 import { getDb } from "../db";
+import { SAMPLE_CAMPAIGN_LIKE } from "@shared/sampleCampaign";
 import { listSources } from "./prospectSources/registry";
 import { credentialView } from "./prospectSources/credentials";
 
@@ -74,7 +75,7 @@ export async function getSetupState(workspaceId: number): Promise<SetupState> {
     one(db, sendingAccounts),
     hasDataSource(ws),
     one(db, icpProfiles, eq(icpProfiles.isActive, true)),
-    one(db, areCampaigns, inArray(areCampaigns.status, [...LAUNCHED_CAMPAIGN_STATUSES])),
+    one(db, areCampaigns, inArray(areCampaigns.status, [...LAUNCHED_CAMPAIGN_STATUSES]), notLike(areCampaigns.name, SAMPLE_CAMPAIGN_LIKE)),
     one(db, voiceAgents),
     one(db, tasks, eq(tasks.type, "call")),
     one(db, unipileAccounts, eq(unipileAccounts.provider, "LINKEDIN")),

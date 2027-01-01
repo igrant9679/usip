@@ -111,17 +111,24 @@ describe("setup.status — what this workspace has set up", () => {
     h.sourceFor.add(WS);
     expect((await getSetupState(WS)).checklist).toEqual({ ...NONE, mailbox: true, dataSource: true });
     rows("icp_profiles").push({ id: 1, workspaceId: WS, isActive: true });
-    rows("are_campaigns").push({ id: 1, workspaceId: WS, status: "paused" });
+    rows("are_campaigns").push({ id: 1, workspaceId: WS, name: "Libraries", status: "paused" });
     expect((await getSetupState(WS)).checklist).toEqual({ mailbox: true, dataSource: true, icp: true, campaign: true });
   });
 
   it("a draft campaign was never launched and an inactive ICP says nothing", async () => {
-    rows("are_campaigns").push({ id: 1, workspaceId: WS, status: "draft" });
+    rows("are_campaigns").push({ id: 1, workspaceId: WS, name: "Libraries", status: "draft" });
     rows("icp_profiles").push({ id: 1, workspaceId: WS, isActive: false });
     const c = (await getSetupState(WS)).checklist;
     expect(c.campaign).toBe(false);
     expect(c.icp).toBe(false);
-    rows("are_campaigns").push({ id: 2, workspaceId: WS, status: "completed" });
+    rows("are_campaigns").push({ id: 2, workspaceId: WS, name: "Schools", status: "completed" });
+    expect((await getSetupState(WS)).checklist.campaign).toBe(true);
+  });
+
+  it("the sample campaign is not one of its own (2027-01-01)", async () => {
+    rows("are_campaigns").push({ id: 1, workspaceId: WS, name: "[Demo] Autonomous Outbound — SaaS RevOps VPs", status: "paused" });
+    expect((await getSetupState(WS)).checklist.campaign).toBe(false);
+    rows("are_campaigns").push({ id: 2, workspaceId: WS, name: "Demo requests from libraries", status: "paused" });
     expect((await getSetupState(WS)).checklist.campaign).toBe(true);
   });
 

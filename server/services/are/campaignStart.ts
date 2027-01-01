@@ -13,6 +13,7 @@ import { areCampaigns, workspaceSettings } from "../../../drizzle/schema";
 import type { getDb } from "../../db";
 import { TIMEZONE_UNSET_ON_LAUNCH } from "@shared/sendWindow";
 import { WORTH_KNOWING, activateDialog } from "@shared/campaignStart";
+import { SAMPLE_CANT_START, isSampleCampaign } from "@shared/sampleCampaign";
 import { campaignCapMessage, campaignHeadroom } from "./campaignConcurrency";
 import { campaignPreflight, preflightRefusal } from "./campaignPreflight";
 
@@ -39,6 +40,7 @@ export async function assertTimezoneChosen(db: Db, workspaceId: number): Promise
 /** Throws why this campaign may not start now. One that is active already may: starting it again changes nothing. */
 export async function assertMayStart(db: Db, workspaceId: number, c: Campaign, opts: { confirmTimezone?: boolean } = {}): Promise<void> {
   if (c.status === "active") return;
+  if (isSampleCampaign(c.name)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: SAMPLE_CANT_START });
   // A first launch only: a campaign that has run before already ran in
   // whatever zone the workspace has, and resuming it is not the moment.
   if (!c.startedAt && !opts.confirmTimezone) await assertTimezoneChosen(db, workspaceId);

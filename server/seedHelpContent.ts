@@ -1349,7 +1349,7 @@ Whichever key pays, every call counts against this workspace's monthly AI budget
 
 ## 2. Clear the demo, keep your bearings
 
-*Settings → Danger zone → Remove sample data* deletes the fictional records new workspaces ship with — it lists what it found before you press, and the samples never come back. Do this before importing so you never mistake a demo row for a real one.
+*Settings → Danger zone → Remove sample data* deletes the fictional records of a workspace made with **Add sample data** on, its sample campaign included — it lists what it found before you press, and the samples never come back. Do this before importing so you never mistake a demo row for a real one.
 
 ## 3. Get people in
 

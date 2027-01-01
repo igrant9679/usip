@@ -41,6 +41,7 @@ import { getQuickEnrichKey, quickenrichFindEmailByLinkedIn } from "./quickenrich
 import { promoteProspectRow } from "./prospectPromotion";
 import { describeSuppression, suppressionBlockingNewEmail } from "./suppression";
 import { clampSweepCap, SWEEP_DAILY_CAP_DEFAULT } from "@shared/enrichmentLimits";
+import { SAMPLE_CAMPAIGN_LIKE, isSampleCampaign } from "@shared/sampleCampaign";
 
 export type SweepMode = "off" | "approval" | "auto";
 
@@ -69,7 +70,7 @@ const QUICKENRICH_TRANSPORT_FAILURES = new Set(["http_error", "network_error", "
 export function isEnrichableCampaign(name?: string | null): boolean {
   const n = (name ?? "").trim();
   if (!n) return false; // orphaned prospect: no campaign, no reason to work it
-  return !/^\[demo\]/i.test(n);
+  return !isSampleCampaign(n);
 }
 
 /**
@@ -90,7 +91,7 @@ export function isEnrichableCampaign(name?: string | null): boolean {
  * disagree, the JS side wins and the structural test that pins both fails.
  */
 function enrichableCampaignSql() {
-  return [ne(areCampaigns.name, ""), notLike(areCampaigns.name, "[demo]%")];
+  return [ne(areCampaigns.name, ""), notLike(areCampaigns.name, SAMPLE_CAMPAIGN_LIKE)];
 }
 
 /**

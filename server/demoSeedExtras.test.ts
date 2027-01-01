@@ -14,7 +14,7 @@ describe("demo extras seeder", () => {
   it("is wired to a super-admin-only admin procedure that runs the ARE demo seeder first", () => {
     const proc = admin.slice(admin.indexOf("seedDemoExtras: adminWsProcedure"), admin.indexOf("sampleDataStatus: adminWsProcedure"));
     expect(proc).toContain('ctx.member.role !== "super_admin"');
-    expect(proc.indexOf("seedAreDemoForAllWorkspaces()")).toBeLessThan(proc.indexOf("seedDemoExtras(ctx.workspace.id"));
+    expect(proc.indexOf("seedAreDemo(ctx.workspace.id)")).toBeLessThan(proc.indexOf("seedDemoExtras(ctx.workspace.id"));
     expect(seeder).toContain("export async function seedDemoExtras(");
   });
 

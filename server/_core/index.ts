@@ -100,7 +100,6 @@ import { registerMailboxStreamRoutes } from "../mailboxStreamRoute";
 import { registerWorkspaceExportRoute } from "../workspaceExportRoute";
 import { seedToursForAllWorkspaces } from "../seedTours";
 import { seedHelpForAllWorkspaces } from "../seedHelpContent";
-import { seedAreDemoForAllWorkspaces } from "../seedAreDemo";
 import { runRawMigrations } from "./rawMigrations";
 import { configureTrustProxy } from "./clientIp";
 import { crossSiteCookieWriteGuard, trpcCsrfGuard } from "./csrf";
@@ -249,13 +248,6 @@ async function startServer() {
       console.error("[SeedHelp] startup seed failed:", e)
     );
   }, 20_000);
-  // Seed a populated demo ARE campaign for all workspaces (idempotent).
-  // 25s delay so the 0071 are_*/prospect_* migration has applied first.
-  setTimeout(() => {
-    seedAreDemoForAllWorkspaces().catch((e) =>
-      console.error("[SeedAreDemo] startup seed failed:", e)
-    );
-  }, 25_000);
 
   // Daily email verification maintenance: snapshot + auto re-verify
   // Run once on startup (catches up if server was down), then every 24h

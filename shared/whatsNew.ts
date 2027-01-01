@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "empty-workspace-is-empty",
+    at: "2027-01-01T09:30:00Z",
+    title: "A new workspace starts empty, as it says",
+    body: "A workspace made without sample data still got a sample campaign with made-up people a while later. It no longer does. The sample campaign that comes with sample data can't be started, and the setup list on Home counts only a campaign of your own. To remove sample data, open Settings → Danger zone.",
+    href: "/v2/settings/danger",
+  },
+  {
     id: "invites-name-offered-times",
     at: "2027-01-01T09:00:00Z",
     title: "A meeting invite never names a time that's gone",

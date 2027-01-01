@@ -468,7 +468,7 @@ describe("the manual sweep UI matches what the engine actually does", () => {
     // not a [demo] campaign.
     const helper = src.slice(src.indexOf("function enrichableCampaignSql()"), src.indexOf("function enrichableCampaignSql()") + 400);
     expect(helper.includes('ne(areCampaigns.name, "")')).toBe(true);
-    expect(helper.includes('notLike(areCampaigns.name, "[demo]%")')).toBe(true);
+    expect(helper.includes('notLike(areCampaigns.name, SAMPLE_CAMPAIGN_LIKE)')).toBe(true);
   });
 
   it("the result carries its own diagnosis: key presence and candidate counts", async () => {

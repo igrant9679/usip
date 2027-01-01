@@ -2735,8 +2735,8 @@ export const dangerZoneRouter = router({
         if (!m) throw new TRPCError({ code: "BAD_REQUEST", message: "ownerUserId is not a member of this workspace" });
         ownerUserId = input.ownerUserId;
       }
-      const { seedAreDemoForAllWorkspaces } = await import("../seedAreDemo");
-      await seedAreDemoForAllWorkspaces();
+      const { seedAreDemo } = await import("../seedAreDemo");
+      await seedAreDemo(ctx.workspace.id);
       const { seedDemoExtras } = await import("../demoSeedExtras");
       const r = await seedDemoExtras(ctx.workspace.id, ownerUserId, { ownerName: input?.ownerName, ownerEmail: input?.ownerEmail });
       return r;

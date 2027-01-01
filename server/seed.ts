@@ -482,6 +482,10 @@ export async function seedWorkspace(workspaceId: number, ownerUserId: number) {
   ]) {
     await db.insert(dashboardWidgets).values({ workspaceId, dashboardId: dashId, ...w });
   }
+
+  // The sample campaign, with the rest of what was asked for.
+  const { seedAreDemo } = await import("./seedAreDemo");
+  await seedAreDemo(workspaceId);
 }
 
 /**
