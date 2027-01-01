@@ -2133,7 +2133,7 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
             buttons were enabled for any admin and failed on click (audit
             2026-10-20, G48). `superOnly` is the one gate for them. */}
         {!isSuperAdmin && (
-          <p className="text-xs text-muted-foreground">You can see this card because you're an admin. Only a super admin can run these actions.</p>
+          <p className="text-xs text-muted-foreground">You can look at these, but only a super admin can run them.</p>
         )}
         {/* Everything, as one ZIP (services/workspaceExport). It was a file of
             counts, which is not an export (G48; owner 2026-12-29). */}

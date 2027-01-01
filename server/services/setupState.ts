@@ -20,8 +20,8 @@
  */
 import { and, eq, inArray, notLike } from "drizzle-orm";
 import {
-  areCampaigns, chatAgents, customers, forms, icpProfiles, landingPages, leads,
-  sendingAccounts, tasks, unipileAccounts, voiceAgents,
+  areCampaigns, calendarAccounts, chatAgents, customers, forms, icpProfiles, landingPages, leads,
+  sendingAccounts, tasks, unipileAccounts, users, voiceAgents, workspaceMembers, workspaceSettings,
 } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { SAMPLE_CAMPAIGN_LIKE } from "@shared/sampleCampaign";
@@ -52,6 +52,35 @@ async function hasDataSource(workspaceId: number): Promise<boolean> {
     }
   }
   return false;
+}
+
+/** How long somebody counts as new in a workspace. Counted from the invitation: the day it was accepted isn't kept. */
+export const NEW_FOR_DAYS = 30;
+export type MySetup = { isNew: boolean; steps: { profile: boolean; calendar: boolean; signature: boolean } };
+
+/** What a member has set up for themself here, for the short list Home shows somebody new (2027-01-01). */
+export async function getMySetup(workspaceId: number, userId: number): Promise<MySetup> {
+  const db = await getDb();
+  // Unknown is not "not set up", as below.
+  if (!db) return { isNew: false, steps: { profile: true, calendar: true, signature: true } };
+  const [[member], [person], [shared], calendar] = await Promise.all([
+    db.select({ title: workspaceMembers.title, since: workspaceMembers.createdAt }).from(workspaceMembers)
+      .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId))).limit(1),
+    db.select({ name: users.name, signature: users.emailSignature }).from(users).where(eq(users.id, userId)).limit(1),
+    db.select({ signature: workspaceSettings.emailSignature }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, workspaceId)).limit(1),
+    any(db.select({ id: calendarAccounts.id }).from(calendarAccounts)
+      .where(and(eq(calendarAccounts.workspaceId, workspaceId), eq(calendarAccounts.userId, userId))).limit(1)),
+  ]);
+  const written = (s: string | null | undefined) => !!s?.trim();
+  return {
+    isNew: !!member && Date.now() - +new Date(member.since) < NEW_FOR_DAYS * 86_400_000,
+    steps: {
+      profile: written(person?.name) && written(member?.title),
+      calendar,
+      // The workspace's own is used where a person has none, and is one.
+      signature: written(person?.signature) || written(shared?.signature),
+    },
+  };
 }
 
 export async function getSetupState(workspaceId: number): Promise<SetupState> {

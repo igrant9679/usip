@@ -201,10 +201,10 @@ const GROUPS: HubGroup[] = [
       { id: "branding", label: "Branding", icon: Palette, internal: true, description: "Logo and colours.", keywords: ["brand", "logo", "colours", "colors"] },
       // "Audit log", the page's own title: as "System activity" it read as a
       // different page (the Shell's admin menu made the same fix) (G51).
-      { id: "system-activity", label: "Audit log", icon: Activity, internal: true, description: "Who changed what, and when.", keywords: ["audit", "history", "activity log", "who changed", "system activity"] },
+      { id: "system-activity", label: "Audit log", icon: Activity, internal: true, adminOnly: true, description: "Who changed what, and when.", keywords: ["audit", "history", "activity log", "who changed", "system activity"] },
       { id: "engine-status", label: "Engine status", icon: Gauge, internal: true, adminOnly: true, description: "Is every engine running: last runs, queues and errors.", keywords: ["health", "monitoring", "errors", "cron", "queue", "engines"] },
-      { id: "tour-builder", label: "Tour builder", icon: Zap, href: "/tour-builder", description: "Write the guided tours (opens its own editor).", keywords: ["tours", "onboarding", "guide"] },
-      { id: "danger", label: "Danger zone", icon: AlertTriangle, internal: true, description: "Download everything in the workspace, transfer it or archive it.", keywords: ["delete workspace", "archive", "transfer", "export", "danger"] },
+      { id: "tour-builder", label: "Tour builder", icon: Zap, href: "/tour-builder", adminOnly: true, description: "Write the guided tours (opens its own editor).", keywords: ["tours", "onboarding", "guide"] },
+      { id: "danger", label: "Danger zone", icon: AlertTriangle, internal: true, adminOnly: true, description: "Download everything in the workspace, transfer it or archive it.", keywords: ["delete workspace", "archive", "transfer", "export", "danger"] },
     ],
   },
   {
@@ -348,7 +348,7 @@ export default function SettingsHub() {
   // "Billing and credits" is the one section behind a per-member permission
   // (access_billing). Granted by default — only an explicit deny row on the
   // Team page removes it — so for almost every member this filter is a no-op.
-  // SCIM and Engine status are for admins; their pages refuse anyone else too.
+  // The rows marked adminOnly are for admins; the server refuses anyone else.
   const { can } = usePermissions();
   const canBilling = can("access_billing");
   const { current: currentWorkspace } = useWorkspace();
@@ -449,11 +449,11 @@ export default function SettingsHub() {
             <p className="px-3 py-6 text-center text-xs text-muted-foreground">No settings match "{query}"</p>
           )}
         </nav>
-        <div className="shrink-0 border-t border-border p-3">
+        {isAdmin && <div className="shrink-0 border-t border-border p-3">
           <Button variant="outline" size="sm" className="w-full gap-1.5" onClick={() => navigate("/v2/settings/users-teams")}>
             <UserPlus className="size-4" /> Add Teammates
           </Button>
-        </div>
+        </div>}
       </ResponsiveRail>
 
       {/* ── content panel ── */}

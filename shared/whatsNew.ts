@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "first-steps-for-a-colleague",
+    at: "2027-01-01T11:25:00Z",
+    title: "New colleagues get their own first steps",
+    body: "For their first month in a workspace, somebody new sees three things on Home that are theirs to set up: their name and job title, their calendar and their email signature. Each is ticked off as it is done. Settings no longer offers members what only admins can use.",
+    href: "/v2/home",
+  },
+  {
     id: "meeting-leads-to-deal",
     at: "2027-01-01T11:20:00Z",
     title: "A meeting that took place leads to its deal",
