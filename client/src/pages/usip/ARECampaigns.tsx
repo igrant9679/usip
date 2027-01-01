@@ -4,7 +4,9 @@
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { accentText } from "@/lib/accentFill";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
-import { ProductSelect, useProductChoices } from "@/components/usip/ProductSelect";
+import { ProductSelect } from "@/components/usip/ProductSelect";
+import { ProductFilterGroup } from "@/components/usip/ProductSwitch";
+import { useProductView } from "@/hooks/useProductView";
 import { OutreachExplainer } from "@/components/usip/OutreachExplainer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,7 +29,6 @@ import {
   Loader2,
   Pause,
   Play,
-  Package,
   Plus,
   Radar,
   Rocket,
@@ -212,13 +213,13 @@ export default function ARECampaigns() {
   const [statusFilter, setStatusFilter] = useState<CampaignStatusFilter>("");
   const [statusOpen, setStatusOpen] = useState(true);
   // Which product's campaigns (owner, 2027-01-01): offered where there are products to choose from.
-  const products = useProductChoices();
-  const [productFilter, setProductFilter] = useState("");
+  const productView = useProductView();
+  const products = productView.products;
+  const productFilter = productView.productId;
   const [productOpen, setProductOpen] = useState(true);
-  const productChoices = [["", "Any product"], ...products.all.filter((p) => p.active || String(p.id) === productFilter).map((p) => [String(p.id), p.name])] as [string, string][];
-  const filters = { archived: showArchived, ...(statusFilter ? { status: statusFilter } : {}), ...(productFilter ? { productId: Number(productFilter) } : {}) };
-  const filterCount = (statusFilter ? 1 : 0) + (productFilter ? 1 : 0);
-  const clearFilters = () => { setStatusFilter(""); setProductFilter(""); };
+  const filters = { archived: showArchived, ...(statusFilter ? { status: statusFilter } : {}), ...(productFilter != null ? { productId: productFilter } : {}) };
+  const filterCount = (statusFilter ? 1 : 0) + (productFilter != null ? 1 : 0);
+  const clearFilters = () => { setStatusFilter(""); if (productFilter != null) productView.set(null); };
   useEffect(() => setListPage(1), [showArchived, statusFilter, productFilter]);
   const { data: campaigns, isLoading, isPlaceholderData } = trpc.are.campaigns.list.useQuery(
     { limit: CAMPAIGN_PAGE, offset: (listPage - 1) * CAMPAIGN_PAGE, ...filters },
@@ -308,7 +309,7 @@ export default function ARECampaigns() {
     // From an applied persona (A62): its id, and its size when no band fits it.
     personaId: null as number | null,
     /** What it sells; its blanks come from that product's own customers. */
-    productId: startProduct.current as number | null,
+    productId: startProduct.current ?? productView.startOn,
     personaEmployeeMin: null as number | null,
     personaEmployeeMax: null as number | null,
   });
@@ -553,7 +554,7 @@ export default function ARECampaigns() {
   );
 
   return (
-    <Shell title="Campaigns">
+    <Shell title="Campaigns" byProduct>
       <ListPage accent={accent}>
         <ListPageHeader
           icon={Megaphone}
@@ -589,11 +590,7 @@ export default function ARECampaigns() {
               <FilterGroup id="status" label="Status" icon={Activity} count={statusFilter ? 1 : 0} open={statusOpen} onToggle={() => setStatusOpen((o) => !o)}>
                 <ChoiceRows value={statusFilter} options={CAMPAIGN_STATUS_CHOICES} onChange={setStatusFilter} />
               </FilterGroup>
-              {products.any && (
-                <FilterGroup id="product" label="What it sells" icon={Package} count={productFilter ? 1 : 0} open={productOpen} onToggle={() => setProductOpen((o) => !o)}>
-                  <ChoiceRows value={productFilter} options={productChoices} onChange={setProductFilter} />
-                </FilterGroup>
-              )}
+              <ProductFilterGroup open={productOpen} onToggle={() => setProductOpen((o) => !o)} />
             </FilterRail>
           )}
 
@@ -609,7 +606,7 @@ export default function ARECampaigns() {
                 <ListLoading />
               ) : !campaigns || campaigns.length === 0 ? (
                 filterCount > 0 ? (
-                  <ListEmpty icon={Megaphone} title="No campaigns match this filter" body={productFilter ? "Try another product, or another status." : "Try another status."}>
+                  <ListEmpty icon={Megaphone} title="No campaigns match this filter" body={productFilter != null ? "Try another product, or another status." : "Try another status."}>
                     <Button variant="outline" size="sm" className="mt-3" onClick={clearFilters}>Clear filter</Button>
                   </ListEmpty>
                 ) : showArchived ? (

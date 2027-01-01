@@ -175,8 +175,8 @@ describe("what the retired canvas saved loads and saves unchanged in the v2 edit
     // Loaded from what is stored, with the engine's defaults when unset.
     expect(schedule).toContain('const [start, setStart] = useState(s.sendWindowStart || "08:00");');
     expect(schedule).toContain("const [skipWeekends, setSkipWeekends] = useState(s.skipWeekends !== false);");
-    expect(EDITOR).toContain('patch: { name: name.trim(), description: description.trim() || null, dailyCap: dailyCap.trim() === "" ? null : Math.round(Number(dailyCap)) }');
-    expect(EDITOR).toContain('dailyCap: seq.dailyCap != null ? String(seq.dailyCap) : "" } : null');
+    expect(EDITOR).toContain('patch: { name: name.trim(), description: description.trim() || null, dailyCap: dailyCap.trim() === "" ? null : Math.round(Number(dailyCap)), productId }');
+    expect(EDITOR).toContain('dailyCap: seq.dailyCap != null ? String(seq.dailyCap) : "", productId: seq.productId ?? null } : null');
     expect(EDITOR).toContain("onCheckedChange={(on) => saveReplyDetection.mutate({ id, settings: { replyDetection: on } })}");
     expect(EDITOR).toContain("checked={(seq.settings as { replyDetection?: boolean } | null)?.replyDetection !== false}");
   });

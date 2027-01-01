@@ -102,6 +102,7 @@ import { EmailVerificationBanner } from "@/components/usip/EmailVerificationBann
 import { ReadOnlyBanner } from "@/components/usip/ReadOnlyBanner";
 import { WhatsNewBanner } from "@/components/usip/WhatsNew";
 import { PageTitleRow } from "@/components/usip/PageTitleRow";
+import { ProductSwitch } from "@/components/usip/ProductSwitch";
 // ── Accent colour context ────────────────────────────────────────────────────
 const AccentContext = createContext<string | null>(null);
 
@@ -463,7 +464,11 @@ function resolveAccent(loc: string, isDark: boolean): string {
   return isDark ? BRAND_BLUE.d : BRAND_BLUE.c;
 }
 
-export function Shell({ children, title, actions }: { children: ReactNode; title?: string; actions?: ReactNode }) {
+export function Shell({ children, title, actions, byProduct }: {
+  children: ReactNode; title?: string; actions?: ReactNode;
+  /** The page shows one product's records at a time when asked: the top bar holds the switch. */
+  byProduct?: boolean;
+}) {
   const [location] = useLocation();
   const titleOwned = useContext(ShellTitleOwnedContext);
   usePageTitle(title, !titleOwned);
@@ -907,6 +912,7 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
           </div>
 
           {title && <div className="hidden md:block text-sm text-muted-foreground truncate" title={title}>/ {title}</div>}
+          {byProduct && <ProductSwitch />}
           <div className="flex-1" />
 
           {/* Elsie: one helper (2026-11-15). This button opens her drawer (also

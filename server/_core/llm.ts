@@ -1644,7 +1644,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
   const workspaceId = params.workspaceId ?? getRequestWorkspaceId();
   if (params.sendersBrand && workspaceId) {
     const { withSendersBrand } = await import("../services/brandContext");
-    params = { ...params, messages: await withSendersBrand(workspaceId, params.messages, { campaignId: params.research?.campaignId }) };
+    params = { ...params, messages: await withSendersBrand(workspaceId, params.messages, { campaignId: params.research?.campaignId, productId: params.research?.productId }) };
   }
   if (params.research && workspaceId) {
     const { withResearch } = await import("../services/research/context");

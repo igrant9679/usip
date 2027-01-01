@@ -527,7 +527,7 @@ export async function* streamLLM(params: StreamParams): AsyncGenerator<string> {
   // Same contract as invokeLLM's sendersBrand (see InvokeParams).
   if (params.sendersBrand && workspaceId) {
     const { withSendersBrand } = await import("../services/brandContext");
-    params = { ...params, messages: await withSendersBrand(workspaceId, params.messages, { campaignId: params.research?.campaignId }) };
+    params = { ...params, messages: await withSendersBrand(workspaceId, params.messages, { campaignId: params.research?.campaignId, productId: params.research?.productId }) };
   }
   // Same contract as invokeLLM's research (see InvokeParams).
   if (params.research && workspaceId) {

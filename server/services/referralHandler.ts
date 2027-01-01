@@ -159,8 +159,8 @@ export async function handleReferralReply(
         .where(eq(workspaces.id, workspaceId)).limit(1);
       const senderCompany = wsRow?.name?.trim() || "our team";
       // They are introduced to what the person who named them was written to about.
-      const { campaignId } = await researchUseFor(workspaceId, "outreach", { prospectQueueId: reply.prospectQueueId, prospectId: reply.prospectId, contactId: reply.contactId });
-      const brandBlock = await buildBrandContext(workspaceId, { campaignId });
+      const { campaignId, productId } = await researchUseFor(workspaceId, "outreach", { prospectQueueId: reply.prospectQueueId, prospectId: reply.prospectId, contactId: reply.contactId });
+      const brandBlock = await buildBrandContext(workspaceId, { campaignId, productId });
       const referrer = reply.fromName || reply.fromEmail || "a colleague of yours";
       let subject = `Intro via ${referrer}`.slice(0, 240);
       let draftBody =

@@ -157,7 +157,7 @@ async function draftFollowUp(opts: {
   /** The visitor's market, when the address they left belongs to a record (2026-11-14). */
   research?: ResearchUse;
 }): Promise<{ subject: string; body: string } | null> {
-  const brand = await buildBrandContext(opts.workspaceId, { campaignId: opts.research?.campaignId }).catch(() => "");
+  const brand = await buildBrandContext(opts.workspaceId, { campaignId: opts.research?.campaignId, productId: opts.research?.productId }).catch(() => "");
   const prompt = `You are ${opts.displayName}. A visitor chatted with you on our website, gave their email, and then left without booking a meeting. Write ONE short follow-up email to bring them back.
 
 ${brand ? `About us:\n${brand}\n` : ""}${opts.persona ? `Additional instructions:\n${opts.persona}\n` : ""}

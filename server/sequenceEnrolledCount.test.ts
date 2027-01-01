@@ -63,14 +63,15 @@ describe("list and get consume the live count (source-pinned)", () => {
     );
   });
 
-  it("list overrides the stored column for every row, BEFORE the rep-visibility filter", () => {
+  it("list overrides the stored column for every row it returns, whoever asks", () => {
     const listStart = src.indexOf("list: workspaceProcedure");
     const listEnd = src.indexOf("listTemplates:", listStart);
     expect(listStart).toBeGreaterThan(-1);
     const body = src.slice(listStart, listEnd);
     expect(body).toContain("liveEnrolledCounts(db, ctx.workspace.id)");
     expect(body).toContain("enrolledCount: enrolled.get(s.id) ?? 0");
-    expect(body.indexOf("enrolledCount: enrolled.get(s.id)"), "count must be mapped before the role branch returns").toBeLessThan(body.indexOf('roleRank("manager")'));
+    // One way out of it besides "no database", and the count is on it (seesSequence holds the roles).
+    expect(body.match(/return [^;]*/g)).toEqual(["return []", expect.stringMatching(/^return rows\s+\.filter\(\(s\) => seesSequence\([^\n]*\n\s+\.map\(\(s\) => \(\{ \.\.\.s, enrolledCount: /)]);
   });
 
   it("get overrides the stored column too (the editor header reads it)", () => {

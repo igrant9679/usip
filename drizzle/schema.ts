@@ -974,6 +974,8 @@ export const sequences = mysqlTable(
     visibility: mysqlEnum("visibility", ["private", "team"]).default("team").notNull(),
     sourceTemplateId: int("sourceTemplateId"),                    // provenance: forked from this template
     assignedToUserId: int("assignedToUserId"),                    // the rep this sequence/template is assigned to
+    /** The product or service it sells (owner, 2027-01-01); null = the company as a whole. */
+    productId: int("productId"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },
@@ -1009,6 +1011,9 @@ export const enrollments = mysqlTable(
     bySeq: index("ix_enr_seq").on(t.sequenceId),
     byProspect: index("ix_enr_prospect").on(t.prospectId),
     byResume: index("ix_enr_resume").on(t.status, t.resumeAt),
+    // Migration 0492: which sequence a contact or lead is in, asked for every message written to them.
+    byContact: index("ix_enr_contact").on(t.contactId),
+    byLead: index("ix_enr_lead").on(t.leadId),
   }),
 );
 

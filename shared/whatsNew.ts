@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "sequences-per-product",
+    title: "A sequence can sell one product, and you can look at one at a time",
+    body: "Choose what a sequence sells when you make it, or under its Settings. Its AI steps, and the AI's answers to people in it, are then about that product alone. With more than one product, a switch at the top of Sequences and Campaigns shows one product's or all of them, and remembers your choice.",
+    href: "/v2/sequences",
+    at: "2027-01-01T23:25:00Z",
+  },
+  {
     id: "this-week",
     title: "Your week on one page",
     body: "Home has a new view, This week: what slipped, what is due each day, your meetings and the ones to write up, who waits for an answer, and which deals moved. Finish a task, put it off or hand it on right there, or type a new one with its day, like \"call the bank friday\". Managers can open anybody's week, and Set as home makes it the page Velocity opens on.",

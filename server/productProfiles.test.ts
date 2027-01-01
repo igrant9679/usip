@@ -288,7 +288,7 @@ describe("the catalog", () => {
     });
     expect(await caller().products.get({ id: AUDITS })).toMatchObject({ icp: null, campaigns: [] });
     expect(await caller().products.get({ id: THEIRS })).toBeNull();
-    expect(await caller().products.usage()).toEqual({ described: [LEDGER], campaigns: [{ productId: LEDGER, n: 1 }] });
+    expect(await caller().products.usage()).toEqual({ described: [LEDGER], campaigns: [{ productId: LEDGER, n: 1 }], sequences: [] });
   });
 
   it("one that a campaign sells can't be deleted, an archived campaign's included; otherwise its profile goes with it", async () => {
@@ -413,7 +413,8 @@ describe("the screens", () => {
 
   it("a workspace with no products is asked nothing new", () => {
     const list = read("client/src/pages/usip/ARECampaigns.tsx");
-    expect(list).toContain("{products.any && (\n                <FilterGroup id=\"product\"");
+    expect(list).toContain("<ProductFilterGroup open=");
+    expect(read("client/src/components/usip/ProductSwitch.tsx").split("if (!view.products.any) return null;")).toHaveLength(3);
     expect(list).toContain("{products.any && (\n                <div>\n                  <Label htmlFor=\"campaign-product\"");
     expect(read("client/src/components/usip/are/CampaignProductCard.tsx")).toContain("if (!products.any && campaign.productId == null) return null;");
     expect(read("client/src/pages/usip/AREIcpAgent.tsx")).toContain("{(products.any || productId != null) && (");
@@ -428,6 +429,7 @@ describe("the screens", () => {
 
   it("a product's page starts a campaign on it, that once", () => {
     expect(read("client/src/pages/usip/ProductDetail.tsx")).toContain("href={`/are/campaigns?new=1&product=${p.id}`}");
+    expect(read("client/src/pages/usip/ProductDetail.tsx")).toContain("href={`/v2/sequences?new=1&product=${p.id}`}");
     const list = read("client/src/pages/usip/ARECampaigns.tsx");
     expect(list).toContain('.get("product")) || null);');
     expect(list).toContain("} else startProduct.current = null;\n  }, [showCreate]);");

@@ -27,6 +27,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/usip/RichTextEditor";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { ProductSelect, useProductChoices } from "@/components/usip/ProductSelect";
 import { toast } from "sonner";
 import { useSettingsForm } from "@/hooks/useSettingsForm";
 import { askBeforeLeaving } from "@/lib/leaveGuard";
@@ -237,8 +239,9 @@ export default function SequenceEditor() {
   );
 
   // settings draft
-  const meta = useSettingsForm({ name: "", description: "", dailyCap: "" }, seq ? { name: seq.name ?? "", description: seq.description ?? "", dailyCap: seq.dailyCap != null ? String(seq.dailyCap) : "" } : null, true, id);
-  const { name, description, dailyCap } = meta.form;
+  const meta = useSettingsForm({ name: "", description: "", dailyCap: "", productId: null as number | null }, seq ? { name: seq.name ?? "", description: seq.description ?? "", dailyCap: seq.dailyCap != null ? String(seq.dailyCap) : "", productId: seq.productId ?? null } : null, true, id);
+  const { name, description, dailyCap, productId } = meta.form;
+  const products = useProductChoices();
 
   useEffect(() => {
     if (seq) {
@@ -316,6 +319,11 @@ export default function SequenceEditor() {
             <h1 className="text-base font-semibold tracking-tight truncate max-w-[300px]">{seq.name}</h1>
             <Star className="size-4 shrink-0 text-muted-foreground" />
             {statusBadge}
+            {products.nameOf(seq.productId) && (
+              <Link href={`/products/${seq.productId}`} className="min-w-0">
+                <Badge variant="outline" data-sequence-product className="max-w-40 text-[10px]" title={`Sells ${products.nameOf(seq.productId)}`}><span className="truncate">{products.nameOf(seq.productId)}</span></Badge>
+              </Link>
+            )}
            </div>
            <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" size="sm" className="h-7 gap-1.5"><Share2 className="size-3.5" /> Share</Button>
@@ -543,6 +551,13 @@ export default function SequenceEditor() {
                   <div className="text-xs font-medium mb-1">Description</div>
                   <textarea aria-label="Description" value={description} onChange={(e) => meta.set("description", e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2" style={{ ["--tw-ring-color" as any]: `${accent}55` }} />
                 </div>
+                {(products.any || seq.productId != null) && (
+                  <div>
+                    <Label htmlFor="sequence-product" className="text-xs font-medium mb-1">What it sells</Label>
+                    <ProductSelect id="sequence-product" value={productId} onChange={(v) => meta.set("productId", v)} none="Nothing in particular" className="w-full text-sm" />
+                    <p className="text-[11px] text-muted-foreground mt-1">With one chosen, its AI steps and the AI's answers to replies are about that product alone. Steps you wrote yourself, and drafts already written, keep their words.</p>
+                  </div>
+                )}
                 {/* The daily cap, from the legacy edit dialog (U14). The engine stops drafting from this sequence for the day once it is reached. */}
                 <div>
                   <div className="text-xs font-medium mb-1">Daily send cap</div>
@@ -551,7 +566,7 @@ export default function SequenceEditor() {
                 </div>
                 <div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Status:</span> {statusBadge}</div>
                 <div className="flex justify-end">
-                  <Button size="sm" style={accentFill(accent)} disabled={updateMeta.isPending || !meta.dirty || !name.trim() || (dailyCap.trim() !== "" && !(Number(dailyCap) >= 1 && Number(dailyCap) <= 10000))} onClick={() => updateMeta.mutate({ id, patch: { name: name.trim(), description: description.trim() || null, dailyCap: dailyCap.trim() === "" ? null : Math.round(Number(dailyCap)) } }, { onSuccess: () => { toast.success("Sequence settings saved"); meta.saved(meta.form, { name: name.trim(), description: description.trim(), dailyCap: dailyCap.trim() === "" ? "" : String(Math.round(Number(dailyCap))) }); } })}>
+                  <Button size="sm" style={accentFill(accent)} disabled={updateMeta.isPending || !meta.dirty || !name.trim() || (dailyCap.trim() !== "" && !(Number(dailyCap) >= 1 && Number(dailyCap) <= 10000))} onClick={() => updateMeta.mutate({ id, patch: { name: name.trim(), description: description.trim() || null, dailyCap: dailyCap.trim() === "" ? null : Math.round(Number(dailyCap)), productId } }, { onSuccess: () => { toast.success("Sequence settings saved"); meta.saved(meta.form, { name: name.trim(), description: description.trim(), dailyCap: dailyCap.trim() === "" ? "" : String(Math.round(Number(dailyCap))), productId }); } })}>
                     {updateMeta.isPending ? "Saving…" : "Update settings"}
                   </Button>
                 </div>

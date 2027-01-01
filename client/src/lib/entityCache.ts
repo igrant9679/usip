@@ -110,6 +110,8 @@ export function invalidateSequenceReads(utils: Utils): Promise<void> {
     utils.sequences.invalidate(),
     utils.sequenceAb.invalidate(),
     utils.sequenceTimeline.invalidate(),
+    utils.products.get.invalidate(),
+    utils.products.usage.invalidate(),
     utils.prospects.enrollmentsFor.invalidate(),
     utils.prospects.outreach.invalidate(),
     utils.emailActivity.sequenceDraftsWaiting.invalidate(),

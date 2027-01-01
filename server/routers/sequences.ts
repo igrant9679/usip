@@ -1,11 +1,12 @@
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { inSendWindow } from "../services/sendWindow";
 import { TRPCError } from "@trpc/server";
-import { assertOwnerInWorkspace } from "../services/foreignIds";
+import { assertInWorkspace, assertOwnerInWorkspace } from "../services/foreignIds";
+import { seesSequence } from "../services/sequenceSight";
 import { createHash } from "crypto";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { accounts, activities, chatAgents, contacts, emailDrafts, emailReplies, enrollments, forms, landingPages, leads, priorityScoreResults, prospects, segmentSequenceRules, senderPoolMembers, sendingAccounts, sequenceAbVariants, sequenceEdges, sequenceNodes, sequences, users, workspaceMembers, workspaces, workspaceSettings } from "../../drizzle/schema";
+import { accounts, activities, chatAgents, contacts, emailDrafts, emailReplies, enrollments, forms, landingPages, leads, priorityScoreResults, products, prospects, segmentSequenceRules, senderPoolMembers, sendingAccounts, sequenceAbVariants, sequenceEdges, sequenceNodes, sequences, users, workspaceMembers, workspaces, workspaceSettings } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
 import { checkPermission, getDb } from "../db";
 import { createEmailAdapter } from "../emailAdapter";
@@ -792,10 +793,9 @@ export const sequencesRouter = router({
       .where(and(eq(sequences.workspaceId, ctx.workspace.id), eq(sequences.isTemplate, false)))
       .orderBy(desc(sequences.updatedAt));
     const enrolled = await liveEnrolledCounts(db, ctx.workspace.id);
-    const withLive = rows.map((s) => ({ ...s, enrolledCount: enrolled.get(s.id) ?? 0 }));
-    if (roleRank(ctx.member.role) >= roleRank("manager")) return withLive;
-    const me = ctx.user.id;
-    return withLive.filter((s) => s.visibility === "team" || s.ownerUserId === me || s.assignedToUserId === me);
+    return rows
+      .filter((s) => seesSequence({ role: ctx.member.role, userId: ctx.user.id }, s))
+      .map((s) => ({ ...s, enrolledCount: enrolled.get(s.id) ?? 0 }));
   }),
 
   /** The shared template library (admin-published master sequences reps fork). */
@@ -829,11 +829,18 @@ export const sequencesRouter = router({
     return { clicks: await sequenceClickReporting(db, ctx.workspace.id, row) };
   }),
 
-  create: repProcedure.input(z.object({ name: z.string().min(1), description: z.string().optional(), steps: z.array(stepSchema).default([]) })).mutation(async ({ ctx, input }) => {
+  create: repProcedure.input(z.object({
+    name: z.string().min(1),
+    description: z.string().optional(),
+    steps: z.array(stepSchema).default([]),
+    /** The product or service it sells; none is the company as a whole. */
+    productId: z.number().int().positive().nullable().optional(),
+  })).mutation(async ({ ctx, input }) => {
     await checkPermission(ctx, "manage_sequences");
     assertBranchesValid(input.steps);
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    await assertInWorkspace(db, products, input.productId, ctx.workspace.id, "Product");
     const r = await db.insert(sequences).values({ ...input, workspaceId: ctx.workspace.id, ownerUserId: ctx.user.id, status: "draft" });
     return { id: Number((r as any)[0]?.insertId ?? 0) };
   }),
@@ -858,10 +865,16 @@ export const sequencesRouter = router({
   }),
 
   /** A rep forks a template into their OWN editable, private sequence. */
-  fork: repProcedure.input(z.object({ templateId: z.number(), name: z.string().optional() })).mutation(async ({ ctx, input }) => {
+  fork: repProcedure.input(z.object({
+    templateId: z.number(),
+    name: z.string().optional(),
+    /** What the copy sells; not said, what the template does. */
+    productId: z.number().int().positive().nullable().optional(),
+  })).mutation(async ({ ctx, input }) => {
     await checkPermission(ctx, "manage_sequences");
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    await assertInWorkspace(db, products, input.productId, ctx.workspace.id, "Product");
     const [tpl] = await db.select().from(sequences).where(and(eq(sequences.id, input.templateId), eq(sequences.workspaceId, ctx.workspace.id)));
     if (!tpl) throw new TRPCError({ code: "NOT_FOUND" });
     const me = ctx.user.id;
@@ -883,6 +896,7 @@ export const sequencesRouter = router({
       isTemplate: false,
       visibility: "private",
       sourceTemplateId: tpl.id,
+      productId: input.productId ?? tpl.productId,
     } as never);
     const id = Number((r as any)[0]?.insertId ?? 0);
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: me, action: "create", entityType: "sequence", entityId: id, after: { op: "fork_template", sourceTemplateId: tpl.id } });
@@ -936,6 +950,7 @@ export const sequencesRouter = router({
       name: z.string().min(1).max(200).optional(),
       description: z.string().max(2000).nullable().optional(),
       dailyCap: z.number().int().min(0).max(10000).nullable().optional(),
+      productId: z.number().int().positive().nullable().optional(),
     }).strict(),
   })).mutation(async ({ ctx, input }) => {
     await checkPermission(ctx, "manage_sequences");
@@ -943,6 +958,7 @@ export const sequencesRouter = router({
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     await assertTemplateEditable(db, ctx, input.id);
     if (Object.keys(input.patch).length === 0) return { ok: true };
+    await assertInWorkspace(db, products, input.patch.productId, ctx.workspace.id, "Product");
     await db.update(sequences).set(input.patch).where(and(eq(sequences.id, input.id), eq(sequences.workspaceId, ctx.workspace.id)));
     return { ok: true };
   }),
@@ -2634,7 +2650,7 @@ export const emailDraftsRouter = router({
 
       // Seller's own company + brand voice (migration 0125); "" when unset.
       const research = await researchUseFor(ctx.workspace.id, "outreach", { contactId: input.toContactId, leadId: input.toLeadId });
-      const brandBlock = await buildBrandContext(ctx.workspace.id, { campaignId: research.campaignId });
+      const brandBlock = await buildBrandContext(ctx.workspace.id, { campaignId: research.campaignId, productId: research.productId });
 
       let subject = "Quick question";
       let body = "";

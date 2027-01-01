@@ -116,7 +116,7 @@ describe("Sequences draws the kit", () => {
 describe("Campaigns draws the kit and filters by status on the server", () => {
   const s = page("ARECampaigns");
   it("the status and product filters go to the list and to its count, and moving one starts again at page 1", () => {
-    expect(s).toContain("const filters = { archived: showArchived, ...(statusFilter ? { status: statusFilter } : {}), ...(productFilter ? { productId: Number(productFilter) } : {}) };");
+    expect(s).toContain("const filters = { archived: showArchived, ...(statusFilter ? { status: statusFilter } : {}), ...(productFilter != null ? { productId: productFilter } : {}) };");
     expect(s).toContain("{ limit: CAMPAIGN_PAGE, offset: (listPage - 1) * CAMPAIGN_PAGE, ...filters },");
     expect(s).toContain("trpc.are.campaigns.count.useQuery(filters)");
     expect(s).toContain("useEffect(() => setListPage(1), [showArchived, statusFilter, productFilter]);");

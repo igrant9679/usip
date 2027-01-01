@@ -20,6 +20,7 @@ export default function Products() {
   const usage = trpc.products.usage.useQuery();
   const described = new Set(usage.data?.described ?? []);
   const campaignsOf = new Map((usage.data?.campaigns ?? []).map((c) => [c.productId, c.n]));
+  const sequencesOf = new Map((usage.data?.sequences ?? []).map((c) => [c.productId, c.n]));
   const [, navigate] = useLocation();
   const rows = useMemo(() => [...(data ?? [])].sort((a, b) => (a.category ?? "\uffff").localeCompare(b.category ?? "\uffff") || a.name.localeCompare(b.name)), [data]);
   // Products can be edited (audit 2026-10-20, R75): a typo in a price or a
@@ -48,7 +49,7 @@ export default function Products() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-secondary/50 text-xs uppercase">
-                  <tr><th className="text-left p-2">Name</th><th className="text-left p-2">Group</th><th className="text-left p-2">Price</th><th className="text-left p-2">Who it is for</th><th className="text-right p-2">Campaigns</th><th className="text-left p-2">Status</th><th className={cn(PINNED_ACTIONS, "bg-[color-mix(in_srgb,var(--secondary)_50%,var(--card))] p-2")}><span className="sr-only">Actions</span></th></tr>
+                  <tr><th className="text-left p-2">Name</th><th className="text-left p-2">Group</th><th className="text-left p-2">Price</th><th className="text-left p-2">Who it is for</th><th className="text-right p-2">Campaigns</th><th className="text-right p-2">Sequences</th><th className="text-left p-2">Status</th><th className={cn(PINNED_ACTIONS, "bg-[color-mix(in_srgb,var(--secondary)_50%,var(--card))] p-2")}><span className="sr-only">Actions</span></th></tr>
                 </thead>
                 <tbody>
                   {rows.map((p) => (
@@ -63,16 +64,17 @@ export default function Products() {
                         ? <Link href={`/are/icp?product=${p.id}`} className="underline">Its own profile</Link>
                         : <span className="text-muted-foreground">Not said yet</span>}</td>
                       <td className="p-2 text-right tabular-nums">{usage.data ? campaignsOf.get(p.id) ?? 0 : ""}</td>
+                      <td className="p-2 text-right tabular-nums">{usage.data ? sequencesOf.get(p.id) ?? 0 : ""}</td>
                       <td className="p-2"><StatusPill tone={p.active ? "success" : "muted"}>{p.active ? "active" : "archived"}</StatusPill></td>
                       <td className={cn(PINNED_ACTIONS, "bg-card p-2")}>
                         <Button aria-label={`Edit ${p.name}`} size="sm" variant="ghost" onClick={() => setBox(p)}><Pencil className="size-3.5" /></Button>
                         {p.active
                           ? <ConfirmButton size="sm" variant="ghost" destructive={false} ariaLabel={`Archive ${p.name}`} title={`Archive "${p.name}"?`}
-                              description="It leaves the product picker for new quotes. Deals and quotes that already have it keep their lines, and its campaigns go on. You can restore it here."
+                              description="It leaves the product picker for new quotes. Deals and quotes that already have it keep their lines, and its campaigns and sequences go on. You can restore it here."
                               confirmLabel="Archive" onConfirm={() => setActive.mutate({ id: p.id, patch: { active: false } })}><Archive className="size-3.5" /></ConfirmButton>
                           : <Button aria-label={`Restore ${p.name}`} size="sm" variant="ghost" disabled={setActive.isPending} onClick={() => setActive.mutate({ id: p.id, patch: { active: true } })}><ArchiveRestore className="size-3.5" /></Button>}
                         <ConfirmButton size="sm" variant="ghost" ariaLabel={`Delete ${p.name}`} title={`Delete "${p.name}"?`}
-                          description="Removes the product and its customer profile for good. One that a campaign sells, or that is on a deal or quote, can't be deleted: archive it instead."
+                          description="Removes the product and its customer profile for good. One that a campaign or sequence sells, or that is on a deal or quote, can't be deleted: archive it instead."
                           confirmLabel="Delete" onConfirm={() => del.mutate({ id: p.id })}><Trash2 className="size-3.5" /></ConfirmButton>
                       </td>
                     </tr>

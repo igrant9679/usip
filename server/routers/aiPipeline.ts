@@ -442,7 +442,7 @@ export const aiPipelineRouter = router({
       const regenRes = await invokeLLM({
         task: "outreach",
         sendersBrand: true,
-        research: await researchUseFor(ctx.workspace.id, "outreach", { contactId: draft.toContactId, leadId: draft.toLeadId, prospectId: draft.toProspectId }),
+        research: await researchUseFor(ctx.workspace.id, "outreach", { contactId: draft.toContactId, leadId: draft.toLeadId, prospectId: draft.toProspectId, sequenceId: draft.sequenceId }),
         messages: [
           {
             role: "system",

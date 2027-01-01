@@ -744,7 +744,7 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
           const generated = await generateDynamicEmail(
             step,
             enrollment.workspaceId,
-            await researchUseFor(enrollment.workspaceId, "outreach", { contactId: enrollment.contactId, leadId: enrollment.leadId, prospectId: enrollment.prospectId }),
+            await researchUseFor(enrollment.workspaceId, "outreach", { contactId: enrollment.contactId, leadId: enrollment.leadId, prospectId: enrollment.prospectId, sequenceId: enrollment.sequenceId }),
           );
           if (generated) {
             draftSubject = generated.subject;

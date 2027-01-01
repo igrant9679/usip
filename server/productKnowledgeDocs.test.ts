@@ -166,14 +166,14 @@ describe("what a writer is given", () => {
     expect(system.content).toContain("[Ledger manual]");
     expect(system.content).not.toContain("Audit");
   });
-  it("both ways of asking the AI pass the campaign on, and every writer with its own block does too", () => {
+  it("both ways of asking the AI pass the campaign and the sequence's product on, and every writer with its own block does too", () => {
     for (const f of ["server/_core/llm.ts", "server/_core/llmStream.ts"]) {
-      expect(read(f), f).toContain("withSendersBrand(workspaceId, params.messages, { campaignId: params.research?.campaignId })");
+      expect(read(f), f).toContain("withSendersBrand(workspaceId, params.messages, { campaignId: params.research?.campaignId, productId: params.research?.productId })");
     }
     for (const [f, n] of [["server/routers/emailAssist.ts", 1], ["server/routers/sequences.ts", 1], ["server/services/chatFollowUp.ts", 1], ["server/services/meetingScheduler.ts", 1], ["server/services/referralHandler.ts", 1]] as const) {
       const calls = read(f).split("buildBrandContext(").slice(1).map((c) => c.slice(0, 260));
       expect(calls, f).toHaveLength(n);
-      for (const c of calls) expect(c, f).toContain("campaignId");
+      for (const c of calls) { expect(c, f).toContain("campaignId"); expect(c, f).toContain("productId"); }
     }
     const are = read("server/routers/are/prospects.ts").split("buildBrandContext(").slice(1).map((c) => c.slice(0, 160));
     expect(are).toHaveLength(2);
