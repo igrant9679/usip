@@ -99,6 +99,20 @@ describe("attention.summary", () => {
     expect(s.older).toEqual({ days: ATTENTION_DAYS, count: 2, queues: [{ key, count: 2 }] });
   });
 
+  it("a recommendation is an admin's to accept or dismiss, so nobody else is asked to", async () => {
+    PUT.optimizationRecs(NEW); PUT.optimizationRecs(OLD); PUT.draftTasks(NEW);
+    rows("workspace_members")[0].role = "manager";
+    const s = await summary();
+    expect(s.optimizationRecs).toEqual({ count: 0, fresh: 0 });
+    expect(s.totalNeedingYou).toBe(1);
+    expect(s.older.queues).toEqual([]);
+    // Nor does the page offer them what it would only refuse.
+    const page = read("client/src/pages/usip/AREPerformance.tsx");
+    expect(page).toContain("const mayDecide = useWorkspaceRole().isAdmin;");
+    expect(page.split("{mayDecide && <").length).toBe(4);
+    expect(page).toContain('? "An admin decides which of these to apply."');
+  });
+
   it("adds the new ones up, and lists the older ones the biggest first", async () => {
     for (const k of KEYS) PUT[k](NEW);
     for (let i = 0; i < 5; i++) PUT.draftTasks(OLD);

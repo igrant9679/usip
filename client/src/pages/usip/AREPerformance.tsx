@@ -33,6 +33,7 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
 import { RANGE_PRESETS, performanceCsv, presetRange, type RangePreset } from "./arePerformanceModel";
 import { useSourceNames } from "@/lib/sourceNames";
@@ -133,8 +134,13 @@ export default function AREPerformance() {
     },
     onError: (e) => toast.error(forbiddenMessage(e, "Only admins can act on recommendations")),
   });
+  const reopen = trpc.optimization.reopen.useMutation({
+    onSuccess: () => { utils.optimization.list.invalidate(); toast.success("Back on the list"); },
+    onError: (e) => toast.error(forbiddenMessage(e, "Only admins can act on recommendations")),
+  });
   const dismiss = trpc.optimization.dismiss.useMutation({
-    onSuccess: () => { utils.optimization.list.invalidate(); toast.success("Dismissed — it won't be suggested again"); },
+    // It is never suggested again, so one pressed by mistake can be taken back here.
+    onSuccess: (_r, v) => { utils.optimization.list.invalidate(); toast.success("Dismissed: it won't be suggested again", { duration: 10_000, action: { label: "Undo", onClick: () => reopen.mutate({ id: v.id }) } }); },
     onError: (e) => toast.error(forbiddenMessage(e, "Only admins can act on recommendations")),
   });
   const analyze = trpc.optimization.analyzeNow.useMutation({
@@ -151,6 +157,8 @@ export default function AREPerformance() {
   const recRows = (recs.data as any[]) ?? [];
   const appliedRows = (history.data as any[]) ?? [];
   const mode = (optSettings.data as any)?.mode ?? "approval";
+  // Everybody may read them; deciding, and the dial, are an admin's (routers/optimization).
+  const mayDecide = useWorkspaceRole().isAdmin;
 
   /**
    * Date and campaign filters (audit 2026-10-20, F20): the server reads them,
@@ -308,7 +316,7 @@ export default function AREPerformance() {
                   {recRows.length > 0 && (
                     <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">{recRows.length}</Badge>
                   )}
-                  <div className="ml-auto flex flex-wrap items-center gap-2">
+                  {mayDecide && <div className="ml-auto flex flex-wrap items-center gap-2">
                     {/* Off / Approve / Auto — the same autonomy convention the
                         other autopilots use. Auto only applies proposals that
                         clear the confidence gate, within a daily change budget,
@@ -342,7 +350,7 @@ export default function AREPerformance() {
                         <Check className="size-3.5" /> Apply all ({recRows.length})
                       </ConfirmButton>
                     )}
-                  </div>
+                  </div>}
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-0 pb-0">
@@ -375,7 +383,7 @@ export default function AREPerformance() {
                             )}
                             <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">{r.rationale}</p>
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
+                          {mayDecide && <div className="flex items-center gap-1 shrink-0">
                             <Button
                               size="sm" variant="outline" className="h-7 gap-1 text-xs"
                               disabled={approve.isPending}
@@ -392,14 +400,16 @@ export default function AREPerformance() {
                             >
                               <X className="size-4" />
                             </Button>
-                          </div>
+                          </div>}
                         </div>
                       </li>
                     ))}
                   </ul>
                 )}
                 <p className="px-4 py-2.5 border-t border-border/60 text-[11px] text-muted-foreground">
-                  {mode === "auto"
+                  {!mayDecide
+                    ? "An admin decides which of these to apply."
+                    : mode === "auto"
                     ? "Autonomous: proposals with enough evidence apply themselves (capped per day), and revert automatically if outbound gets worse."
                     : mode === "off"
                       ? "Off: the analyzers don't run on their own. Use Analyse now for a one-off look."
@@ -440,14 +450,14 @@ export default function AREPerformance() {
                               {ev ? `${ev.verdict.replace(/_/g, " ")} — ${ev.note}` : "Awaiting enough data to judge the result"}
                             </div>
                           </div>
-                          <Button
+                          {mayDecide && <Button
                             size="sm" variant="ghost" className="h-7 gap-1 text-xs shrink-0 text-muted-foreground"
                             disabled={revert.isPending}
                             onClick={() => revert.mutate({ id: r.id })}
                             title="Undo this change"
                           >
                             <Undo2 className="size-3.5" /> Revert
-                          </Button>
+                          </Button>}
                         </li>
                       );
                     })}

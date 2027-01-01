@@ -39,7 +39,7 @@ import {
 import {
   Send, Plus, ArrowUpDown,
   UserCircle2, Activity, Share2,
-  MoreHorizontal, ExternalLink, Layers, Users, Sparkles, BookOpen, PenLine,
+  MoreHorizontal, ExternalLink, Layers, Lock, Users, Sparkles, BookOpen, PenLine,
 } from "lucide-react";
 import { toast } from "sonner";
 import { isAdminRole } from "@shared/roleRank";
@@ -157,12 +157,19 @@ export default function SequencesV2() {
   // Assign-to-rep (managers+): team member list + the assign mutation.
   // The one rank map (shared/roleRank via useWorkspaceRole), not a hand-rolled list (audit X1.3).
   const isManager = useWorkspaceRole().isManager;
-  const teamQ = trpc.team.list.useQuery(undefined as any, { retry: false, enabled: isManager });
+  // Everyone reads the names: a rep saw "User 12" on a sequence given to a colleague.
+  const teamQ = trpc.team.list.useQuery(undefined as any, { retry: false });
   const members = ((teamQ.data ?? []) as any[]).map((m) => ({ userId: m.userId as number, name: (m.name as string) ?? `User ${m.userId}` }));
   const memberName = (uid?: number | null) => (uid ? members.find((m) => m.userId === uid)?.name ?? `User ${uid}` : null);
   const assignMut = trpc.sequences.assign.useMutation({
     onSuccess: () => { invalidateSequenceReads(utils); toast.success("Assignment updated"); },
     onError: (e) => toast.error(forbiddenMessage(e, "Only managers can assign")),
+  });
+
+  // A copy made from a template starts private, and nothing could share it (2027-01-01).
+  const shareMut = trpc.sequences.setVisibility.useMutation({
+    onSuccess: (_r, v) => { invalidateSequenceReads(utils); toast.success(v.visibility === "team" ? "Shared with the team" : "Private: only its owner, managers and the rep it is assigned to see it"); },
+    onError: (e) => toast.error(forbiddenMessage(e, "Only its owner or a manager can change who sees it")),
   });
 
   const [search, setSearch] = useState("");
@@ -206,6 +213,10 @@ export default function SequencesV2() {
   const activeCount = statusSel.size + (ownerMine ? 1 : 0) + (search ? 1 : 0);
   const clearFilters = () => { setStatusSel(new Set()); setOwnerMine(false); setSearch(""); };
 
+  const privateMark = (
+    <span className="flex items-center gap-0.5 mt-0.5 text-[10px] font-normal text-muted-foreground" title="Only its owner, managers and the rep it is assigned to see it"><Lock className="size-2.5" /> Private</span>
+  );
+
   // A sequence's own actions: the table's last column and a phone card's footer.
   const sequenceActions = (s: (typeof rows)[number]) => (
     <DropdownMenu>
@@ -214,6 +225,11 @@ export default function SequencesV2() {
         <DropdownMenuItem onClick={() => setLocation(`/v2/sequences/${s.id}`)}><ExternalLink className="size-4 mr-2" /> Open in builder</DropdownMenuItem>
         {/* Phase 6: a sequence is a fixed-copy campaign in the one engine. */}
         <DropdownMenuItem disabled={convertMut.isPending} onClick={() => convertMut.mutate({ sequenceId: s.id })}><ExternalLink className="size-4 mr-2" /> Convert to fixed-copy campaign</DropdownMenuItem>
+        {can("manage_sequences") && (isManager || s.ownerUserId === user?.id) && (
+          <DropdownMenuItem disabled={shareMut.isPending} onClick={() => shareMut.mutate({ id: s.id, visibility: s.visibility === "private" ? "team" : "private" })}>
+            {s.visibility === "private" ? <><Users className="size-4 mr-2" /> Share with the team</> : <><Lock className="size-4 mr-2" /> Make private</>}
+          </DropdownMenuItem>
+        )}
         {isAdmin && <DropdownMenuItem onClick={() => publishMut.mutate({ id: s.id })}><BookOpen className="size-4 mr-2" /> Publish as team template</DropdownMenuItem>}
         {isManager && (
           <>
@@ -305,7 +321,7 @@ export default function SequencesV2() {
                   label="Sequences"
                   rows={rows}
                   rowKey={(s) => s.id}
-                  primary={(s) => <div className="flex items-start justify-between gap-2"><span className="min-w-0 break-words">{s.name}</span><span className="shrink-0">{statusBadge(s.status)}</span></div>}
+                  primary={(s) => <div className="flex items-start justify-between gap-2"><span className="min-w-0 break-words">{s.name}{s.visibility === "private" && privateMark}</span><span className="shrink-0">{statusBadge(s.status)}</span></div>}
                   fields={[
                     { key: "steps", label: "Steps", render: (s) => s.steps?.length ?? 0 },
                     { key: "enrolled", label: "Enrolled", render: (s) => (s.enrolledCount ?? 0).toLocaleString() },
@@ -330,6 +346,7 @@ export default function SequencesV2() {
                       <tr key={s.id} className={LIST_ROW} {...pressable(() => setLocation(`/v2/sequences/${s.id}`), { row: true })}>
                         <td className="px-3 py-1.5 font-medium">
                           <div className="max-w-[280px] truncate" title={s.name}>{s.name}</div>
+                          {s.visibility === "private" && privateMark}
                           {s.assignedToUserId ? <div className="text-[10px] text-muted-foreground flex items-center gap-0.5 mt-0.5"><UserCircle2 className="size-2.5" /> {memberName(s.assignedToUserId)}</div> : null}
                         </td>
                         <td className={LIST_TD}>{statusBadge(s.status)}</td>

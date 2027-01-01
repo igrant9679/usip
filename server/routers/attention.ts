@@ -34,7 +34,7 @@ import {
   tasks,
   unipileMessages,
 } from "../../drizzle/schema";
-import { workspaceProcedure } from "../_core/workspace";
+import { isAdminRole, workspaceProcedure } from "../_core/workspace";
 import { router } from "../_core/trpc";
 import { confirmedMeetingStatuses, remindableMeetingStatuses } from "@shared/meetingStatus";
 import { OVER_AFTER_MS } from "@shared/pastMeetings";
@@ -310,7 +310,9 @@ export const attentionRouter = router({
     const sequenceDrafts = tally(seqDraftAgg);
     const crmDrafts = tally(crmDraftAgg);
     const socialReplies = tally(socialAgg);
-    const optimizationRecs = tally(optAgg);
+    // Only an admin may accept or dismiss one (routers/optimization): until
+    // 2027-01-01 every rep's Home asked them to, and the page refused them.
+    const optimizationRecs = isAdminRole(ctx.member.role) ? tally(optAgg) : EMPTY.optimizationRecs;
     const chatFollowUps = tally(chatFollowAgg);
     const routingSuggestions = inAll(routingByCampaign.map((r) => ({ campaignId: r.campaignId, name: r.name, ...tally(r) })));
     const campaignProposals = tally(proposalAgg);
