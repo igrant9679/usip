@@ -7227,6 +7227,8 @@ export const knowledgeDocuments = mysqlTable(
     error: varchar("error", { length: 500 }),
     /** Off = kept but not used by any AI. */
     enabled: boolean("enabled").default(true).notNull(),
+    /** The product it is about, for writing about that one alone; null = the whole company's (0490). */
+    productId: int("productId"),
     uploadedByUserId: int("uploadedByUserId"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

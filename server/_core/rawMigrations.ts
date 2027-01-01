@@ -6126,6 +6126,21 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `knowledge_documents` ADD COLUMN `productId` int NULL",
     ],
   },
+
+  // ── 0491: Everything that is grouped can be for one product ──────────────
+  // Lists, segments, templates, booking links, forms, landing pages, the
+  // website chat, mailboxes, pipelines, deals and proposals (owner,
+  // 2027-01-01: "Campaigns, sequences, lists and other groupings should be
+  // able to be associated with a companies different products or services").
+  // Empty columns a release ahead of the code that reads them, as 0490; NULL
+  // stays "the whole company's". Additive.
+  {
+    name: "0491_product_on_every_grouping.sql",
+    statements: [
+      "record_lists", "audience_segments", "email_templates", "booking_links", "forms", "landing_pages",
+      "chat_agents", "sending_accounts", "crm_pipelines", "opportunities", "proposals",
+    ].map((t) => `ALTER TABLE \`${t}\` ADD COLUMN \`productId\` int NULL`),
+  },
 ];
 
 // ---------------------------------------------------------------------------

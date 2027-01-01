@@ -39,6 +39,7 @@ import {
   opportunityForecastChanges,
   areCampaigns,
   icpProfiles,
+  knowledgeDocuments,
 } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
 import { letGoOf } from "../services/recordGone";
@@ -3069,16 +3070,20 @@ export const productsRouter = router({
     const [product] = await db.select().from(products)
       .where(and(eq(products.id, input.id), eq(products.workspaceId, ctx.workspace.id))).limit(1);
     if (!product) return null;
-    const [icp, campaigns] = await Promise.all([
+    const [icp, campaigns, documents] = await Promise.all([
       activeIcp(db, ctx.workspace.id, product.id),
       db.select({ id: areCampaigns.id, name: areCampaigns.name, status: areCampaigns.status }).from(areCampaigns)
         .where(and(eq(areCampaigns.workspaceId, ctx.workspace.id), eq(areCampaigns.productId, product.id), isNull(areCampaigns.archivedAt)))
         .orderBy(desc(areCampaigns.id)).limit(50),
+      db.select({ id: knowledgeDocuments.id, title: knowledgeDocuments.title, status: knowledgeDocuments.status, enabled: knowledgeDocuments.enabled }).from(knowledgeDocuments)
+        .where(and(eq(knowledgeDocuments.workspaceId, ctx.workspace.id), eq(knowledgeDocuments.productId, product.id)))
+        .orderBy(desc(knowledgeDocuments.id)),
     ]);
     return {
       ...product,
       links: productLinksOf(product.links),
       campaigns,
+      documents,
       icp: icp ? {
         version: icp.version,
         titles: icpLabels(icp.targetTitles, "title"),
@@ -3173,7 +3178,7 @@ export const productsRouter = router({
   delete: workspaceProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    const [dealLines, quoteLines, campaigns] = await Promise.all([
+    const [dealLines, quoteLines, campaigns, documents] = await Promise.all([
       db.select({ id: dealLineItems.id }).from(dealLineItems)
         .where(and(eq(dealLineItems.productId, input.id), eq(dealLineItems.workspaceId, ctx.workspace.id))),
       db.select({ id: quoteLineItems.id }).from(quoteLineItems)
@@ -3181,6 +3186,8 @@ export const productsRouter = router({
       // An archived campaign counts: Unarchive would bring it back selling nothing.
       db.select({ id: areCampaigns.id }).from(areCampaigns)
         .where(and(eq(areCampaigns.productId, input.id), eq(areCampaigns.workspaceId, ctx.workspace.id))),
+      db.select({ id: knowledgeDocuments.id }).from(knowledgeDocuments)
+        .where(and(eq(knowledgeDocuments.productId, input.id), eq(knowledgeDocuments.workspaceId, ctx.workspace.id))),
     ]);
     if (dealLines.length + quoteLines.length > 0) {
       const used = [
@@ -3192,6 +3199,11 @@ export const productsRouter = router({
     if (campaigns.length > 0) {
       const one = campaigns.length === 1;
       throw new TRPCError({ code: "CONFLICT", message: `${one ? "A campaign sells" : `${campaigns.length} campaigns sell`} this product, so it can't be deleted. Archive it instead, or choose another product in ${one ? "that campaign's" : "those campaigns'"} settings first.` });
+    }
+    // Left alone they would be found by nobody, and made the company's they would be quoted about everything else it sells.
+    if (documents.length > 0) {
+      const one = documents.length === 1;
+      throw new TRPCError({ code: "CONFLICT", message: `The knowledge base has ${one ? "a document" : `${documents.length} documents`} about this product. Archive the product instead, or first move ${one ? "it" : "them"} elsewhere under Settings → Knowledge base.` });
     }
     // Who it was for goes with it: nobody could open that profile again.
     await db.transaction(async (tx) => {

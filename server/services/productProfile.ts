@@ -56,6 +56,8 @@ export type ProductFacts = {
   websiteUrl: string | null;
   links: ProductLink[];
   price: string;
+  /** The overview of its own documents (Settings → Knowledge base). */
+  knowledgeSummary: string | null;
 };
 
 /** What the writers are told about a campaign's product; null when it sells none in particular. */
@@ -67,6 +69,7 @@ export async function productFacts(db: Pick<Db, "select">, workspaceId: number, 
   return {
     id: p.id, name: p.name, kind: p.kind, description: p.description?.trim() || null, valueProposition: p.valueProposition?.trim() || null,
     websiteUrl: p.websiteUrl, links: productLinksOf(p.links), price: productPriceText(p),
+    knowledgeSummary: p.knowledgeSummary?.trim() || null,
   };
 }
 

@@ -238,7 +238,7 @@ const GROUPS: HubGroup[] = [
     items: [
       { id: "integrations", label: "Integrations", icon: Plug, internal: true, description: "AI provider keys and model tiers, webhooks, Slack and Teams.", keywords: ["webhook", "webhooks", "api key", "api keys", "ai providers", "model tiers", "openai", "anthropic", "gemini", "deepseek", "openrouter", "slack", "teams", "sendgrid", "turnstile"] },
       { id: "brand-voice", label: "Brand voice", icon: Mic2, internal: true, description: "How the AI should sound when it writes for you.", keywords: ["brand voice", "tone", "writing style", "ai"] },
-      { id: "knowledge", label: "Knowledge base", icon: BookOpen, internal: true, description: "Documents and answers the AI may use.", keywords: ["documents", "faq", "knowledge"] },
+      { id: "knowledge", label: "Knowledge base", icon: BookOpen, internal: true, description: "Documents and answers the AI may use, for the company and for each product.", keywords: ["documents", "faq", "knowledge", "product facts"] },
     ],
   },
   {

@@ -15,7 +15,7 @@ vi.mock("./_core/llm", async (a) => ({
   ...(await a<typeof import("./_core/llm")>()),
   invokeLLM: async () => { h.asked++; const next = h.ai.shift(); if (!next) throw new Error("no AI here"); return { choices: [{ message: { content: JSON.stringify(next) } }] }; },
 }));
-vi.mock("./services/research/recipient", async (a) => ({ ...(await a<typeof import("./services/research/recipient")>()), researchUseFor: async () => undefined }));
+vi.mock("./services/research/recipient", async (a) => ({ ...(await a<typeof import("./services/research/recipient")>()), researchUseFor: async () => ({ surface: "outreach" }) }));
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";

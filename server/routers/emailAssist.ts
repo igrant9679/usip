@@ -114,10 +114,12 @@ export const emailAssistRouter = router({
       // Brand voice is additive context — a workspace without one gets the
       // generic assistant, not an error.
       let brandBlock = "";
+      const research = await assistResearch(ctx.workspace.id, input);
       try {
         // What the email is about asks the knowledge base for matching
         // product facts (2026-10-05), e.g. pricing for a pricing question.
         brandBlock = await buildBrandContext(ctx.workspace.id, {
+          campaignId: research.campaignId,
           query: [input.instruction, input.subject, input.text].filter(Boolean).join("\n").slice(0, 6000),
         });
       } catch {
@@ -171,7 +173,7 @@ ${brandBlock ? `\nBrand voice:\n${brandBlock}` : ""}`,
         },
         max_tokens: 2000,
         workspaceId: ctx.workspace.id,
-        research: await assistResearch(ctx.workspace.id, input),
+        research,
       });
 
       const raw = (res as { choices?: Array<{ message?: { content?: string } }> }).choices?.[0]?.message?.content ?? "";

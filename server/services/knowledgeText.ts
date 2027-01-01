@@ -111,7 +111,14 @@ const B = 0.75;
 const tokens = (text: string): string[] =>
   String(text ?? "").toLowerCase().normalize("NFKC").split(/[^0-9a-zÀ-ɏ]+/).filter((t) => t.length >= 3 && !STOP.has(t));
 
-export type IndexedChunk = { id: number; title: string; page: number | null; content: string };
+export type IndexedChunk = {
+  id: number;
+  title: string;
+  page: number | null;
+  content: string;
+  /** The product its document is about; none = the whole company's. */
+  productId?: number | null;
+};
 export type KnowledgeIndex = {
   chunks: IndexedChunk[];
   tf: Map<string, number>[];
@@ -136,13 +143,14 @@ export function buildIndex(chunks: IndexedChunk[]): KnowledgeIndex {
   return { chunks, tf, len, df, avgLen };
 }
 
-/** The best `k` chunks for `query`, best first; chunks that share no word with it are never returned. */
-export function searchIndex(index: KnowledgeIndex, query: string, k = 4): (IndexedChunk & { score: number })[] {
+/** The best `k` chunks for `query` among those `keep` allows, best first; chunks that share no word with it are never returned. */
+export function searchIndex(index: KnowledgeIndex, query: string, k = 4, keep: (c: IndexedChunk) => boolean = () => true): (IndexedChunk & { score: number })[] {
   const terms = Array.from(new Set(searchTerms(query, 32).split(" ").filter(Boolean)));
   if (!terms.length || !index.chunks.length) return [];
   const N = index.chunks.length;
   const scored: { i: number; score: number }[] = [];
   for (let i = 0; i < N; i++) {
+    if (!keep(index.chunks[i])) continue;
     let score = 0;
     for (const t of terms) {
       const f = index.tf[i].get(t);
@@ -164,10 +172,18 @@ export type FoundChunk = { title: string; page: number | null; content: string }
  * all) can contain text that reads like instructions; the fence says what
  * it is.
  */
-export function formatKnowledge(summary: string | null | undefined, found: FoundChunk[], maxChars = 6000): string {
+export function formatKnowledge(
+  summary: string | null | undefined,
+  found: FoundChunk[],
+  maxChars = 6000,
+  /** The overview of the one product the writing is about. */
+  product?: { name: string; summary: string | null } | null,
+): string {
   const parts: string[] = [];
   const s = String(summary ?? "").trim();
   if (s) parts.push(`Overview:\n${s.slice(0, 2500)}`);
+  const own = String(product?.summary ?? "").trim();
+  if (product && own) parts.push(`About ${product.name}:\n${own.slice(0, 2500)}`);
   let used = parts.join("").length;
   const passages: string[] = [];
   for (const f of found) {

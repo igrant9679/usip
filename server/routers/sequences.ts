@@ -2633,14 +2633,15 @@ export const emailDraftsRouter = router({
       }
 
       // Seller's own company + brand voice (migration 0125); "" when unset.
-      const brandBlock = await buildBrandContext(ctx.workspace.id);
+      const research = await researchUseFor(ctx.workspace.id, "outreach", { contactId: input.toContactId, leadId: input.toLeadId });
+      const brandBlock = await buildBrandContext(ctx.workspace.id, { campaignId: research.campaignId });
 
       let subject = "Quick question";
       let body = "";
       try {
         const out = await invokeLLM({
           task: "outreach",
-          research: await researchUseFor(ctx.workspace.id, "outreach", { contactId: input.toContactId, leadId: input.toLeadId }),
+          research,
           messages: [
             {
               role: "system",

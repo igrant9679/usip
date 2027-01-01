@@ -38,7 +38,7 @@ export default function ProductDetail() {
   const valid = Number.isInteger(id) && id > 0;
   const q = trpc.products.get.useQuery({ id }, { enabled: valid });
   const list = trpc.products.list.useQuery();
-  const canDescribe = useWorkspaceRole().isManager;
+  const { isManager: canDescribe, isAdmin: canTeach } = useWorkspaceRole();
   const [editing, setEditing] = useState(false);
   const p = q.data;
 
@@ -51,6 +51,7 @@ export default function ProductDetail() {
     ? p.icp.sizeMin && p.icp.sizeMax ? `${p.icp.sizeMin.toLocaleString()} to ${p.icp.sizeMax.toLocaleString()}` : p.icp.sizeMin ? `${p.icp.sizeMin.toLocaleString()} or more` : `up to ${p.icp.sizeMax!.toLocaleString()}`
     : null;
   const icpHref = `/are/icp?product=${p.id}`;
+  const knowsHref = `/v2/settings/knowledge?product=${p.id}`;
 
   return (
     <Shell title={p.name}>
@@ -114,6 +115,24 @@ export default function ProductDetail() {
                   Nobody has said yet, so its campaigns look for the people the whole workspace sells to.
                   {canDescribe ? <> <Link href={icpHref} className="underline">Say who it is for</Link></> : " A manager can say who it is for."}
                 </p>
+              )}
+            </DetailSection>
+            <DetailSection title="What the AI knows about it" tag={p.documents.length ? String(p.documents.length) : undefined}
+              action={p.documents.length > 0 && <Link href={knowsHref} className="text-xs underline">{canTeach ? "Add or change" : "Open"}</Link>}>
+              {p.documents.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {p.knowledgeSummary?.trim() ? "An overview, and no documents." : "Only what this page says."} Product sheets, prices and FAQs added here are used when the AI writes about it, and in nothing else.{" "}
+                  {canTeach ? <Link href={knowsHref} className="underline">Add documents or web pages</Link> : "An admin can add them."}
+                </p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {p.documents.map((d) => (
+                    <li key={d.id} className="flex items-center gap-2 py-1.5">
+                      <span className="min-w-0 break-words text-sm">{d.title}</span>
+                      {(d.status !== "ready" || !d.enabled) && <Badge variant="outline" className="text-[10px] shrink-0">{d.status === "failed" ? "Couldn't be read" : d.status === "processing" ? "Being read" : "Off"}</Badge>}
+                    </li>
+                  ))}
+                </ul>
               )}
             </DetailSection>
             <DetailSection title="Campaigns that sell it" tag={p.campaigns.length ? String(p.campaigns.length) : undefined}

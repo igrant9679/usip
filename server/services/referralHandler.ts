@@ -29,6 +29,7 @@ import { contacts, emailDrafts, workspaces } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { invokeLLM } from "../_core/llm";
 import { HUMAN_COPY_RULES, humanizeAiCopy } from "./humanCopy";
+import { researchUseFor } from "./research/recipient";
 import { buildBrandContext } from "./brandContext";
 import { upsertPersonForRow } from "./personLink";
 import { retireAddressOfLeaver } from "./addressFollow";
@@ -65,6 +66,7 @@ export async function handleReferralReply(
     accountId?: number | null;
     contactId?: number | null;
     prospectId?: number | null;
+    prospectQueueId?: number | null;
     userId?: number | null;
   },
 ): Promise<ReferralOutcome> {
@@ -156,7 +158,9 @@ export async function handleReferralReply(
       const [wsRow] = await db.select({ name: workspaces.name }).from(workspaces)
         .where(eq(workspaces.id, workspaceId)).limit(1);
       const senderCompany = wsRow?.name?.trim() || "our team";
-      const brandBlock = await buildBrandContext(workspaceId);
+      // They are introduced to what the person who named them was written to about.
+      const { campaignId } = await researchUseFor(workspaceId, "outreach", { prospectQueueId: reply.prospectQueueId, prospectId: reply.prospectId, contactId: reply.contactId });
+      const brandBlock = await buildBrandContext(workspaceId, { campaignId });
       const referrer = reply.fromName || reply.fromEmail || "a colleague of yours";
       let subject = `Intro via ${referrer}`.slice(0, 240);
       let draftBody =

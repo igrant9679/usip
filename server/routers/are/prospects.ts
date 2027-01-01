@@ -878,7 +878,7 @@ export async function generateCampaignTemplate(
   // the resulting order undefined.
   const raw = Array.isArray(parsed.steps) ? parsed.steps.slice() : [];
   raw.sort((a, b) => (Number(a?.stepIndex) || 0) - (Number(b?.stepIndex) || 0));
-  const planFacts = [await buildBrandContext(campaign.workspaceId), product && productFactLines(product), campaignPurpose(campaign), customInstructions, subjectGuidance, bodyGuidance].filter(Boolean).join("\n\n");
+  const planFacts = [await buildBrandContext(campaign.workspaceId, { productId: campaign.productId, given: brief }), product && productFactLines(product), campaignPurpose(campaign), customInstructions, subjectGuidance, bodyGuidance].filter(Boolean).join("\n\n");
   const template: CampaignTemplate = {
     planKey,
     steps: raw.slice(0, stepCount).map((s, i, all) => {
@@ -973,9 +973,9 @@ async function personalizeForProspect(
   // knowledge-base passages that match this prospect (2026-10-05). "" when
   // there is neither.
   const knowledgeQuery = areKnowledgeQuery(prospect, intel, painSignals, primaryHook, [product?.name ?? "", campaignPurpose(campaign), customInstructions, bodyGuidance]);
-  const brandBlock = await buildBrandContext(campaign.workspaceId, { query: knowledgeQuery });
   // What this campaign offers: until 2026-12-29 the writer was never told.
   const brief = campaignBriefBlock(campaign, product);
+  const brandBlock = await buildBrandContext(campaign.workspaceId, { query: knowledgeQuery, productId: campaign.productId, given: brief });
   const systemContent =
     `You are an elite B2B sales copywriter. You will be given a campaign skeleton and a prospect dossier. Fill in subject+body for each step, keeping the structure, cadence, and CTA pattern from the skeleton. Every message must reference something real about the prospect; their role and what their organization does is enough. Never use generic openers ("I hope this finds you well", "I wanted to reach out").` +
     `\n\n${HUMAN_COPY_RULES}` +
