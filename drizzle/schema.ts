@@ -1774,6 +1774,19 @@ export const products = mysqlTable(
     billingCycle: mysqlEnum("billingCycle", ["one_time", "monthly", "annual"]).default("annual").notNull(),
     active: boolean("active").default(true).notNull(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
+    // ── Migration 0490: what it is and who it is for (owner, 2027-01-01) ──
+    /** product | service */
+    kind: varchar("kind", { length: 16 }).default("product").notNull(),
+    websiteUrl: varchar("websiteUrl", { length: 500 }),
+    /** What it does for the buyer; the AI writers lead with it. */
+    valueProposition: text("valueProposition"),
+    /** [{label, url}]: the only links the AI may offer for it. */
+    links: json("links"),
+    /** No set price: shown as "On request", and no writer is given the 0. */
+    priceOnRequest: boolean("priceOnRequest").default(false).notNull(),
+    /** The overview of its own documents; workspace_settings.knowledgeSummary is the company's. */
+    knowledgeSummary: text("knowledgeSummary"),
+    knowledgeSummaryAt: timestamp("knowledgeSummaryAt"),
   },
   (t) => ({
     byWs: index("ix_prod_ws").on(t.workspaceId),
@@ -4886,10 +4899,13 @@ export const icpProfiles = mysqlTable(
     // Migration 0250 (audit A20): { field: stored value } for each field a
     // person set by hand; re-applied over the next inferred version.
     manualOverrides: json("manualOverrides"),
+    /** The product this describes the buyers of (migration 0490); null = the company's own. One is active per product. */
+    productId: int("productId"),
   },
   (t) => ({
     byWs: index("ix_icp_ws").on(t.workspaceId),
     byWsVersion: index("ix_icp_ws_ver").on(t.workspaceId, t.version),
+    byWsProduct: index("ix_icp_ws_product").on(t.workspaceId, t.productId, t.isActive),
   }),
 );
 export type IcpProfile = typeof icpProfiles.$inferSelect;
@@ -4908,6 +4924,8 @@ export const areCampaigns = mysqlTable(
     autonomyMode: mysqlEnum("autonomyMode", ["full", "batch_approval", "review_release"]).default("batch_approval").notNull(),
     icpProfileId: int("icpProfileId"),  // FK to icp_profiles; null = use latest active
     icpOverrides: json("icpOverrides"), // partial ICP overrides for this campaign
+    /** What it sells (migration 0490): its blanks come from that product's ICP, and its emails are about that product. */
+    productId: int("productId"),
     /** Research (migration 0203): the sector and persona whose research the AI writers use for this campaign. */
     researchSectorId: int("researchSectorId"),
     personaId: int("personaId"),

@@ -115,7 +115,8 @@ describe("manual edits survive the next inference (A20)", () => {
 
   it("the dialog is keyed by version and sends the version it opened on", () => {
     const page = read("client/src/pages/usip/AREIcpAgent.tsx");
-    expect(page).toContain('<OverrideDialog key={icp?.id ?? "first"} icp={icp}');
+    // And by whose customers they are (2027-01-01): another product is another form.
+    expect(page).toContain('<OverrideDialog key={`${productId ?? "all"}-${icp?.id ?? "first"}`} icp={icp}');
     expect(page).toContain("baseProfileId: icp?.id ?? null,");
     expect(page).not.toContain("The AI will incorporate these overrides in the");
   });

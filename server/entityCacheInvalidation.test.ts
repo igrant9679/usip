@@ -87,6 +87,7 @@ const NO_REFRESH: Record<string, string> = {
   "pages/ProposalPortal.tsx::proposals.requestExtension": "public portal: the visitor's extension request; the visitor holds no team reads",
   "pages/ProposalPortal.tsx::proposals.declineByToken": "public portal: the visitor declines; the visitor holds no team reads",
   "pages/ProposalPortal.tsx::proposals.acceptByToken": "public portal: the visitor accepts; the visitor holds no team reads",
+  "pages/usip/ARECampaigns.tsx::are.campaigns.generateTargeting": "fills the wizard's boxes and saves nothing; Create refreshes the family",
   "pages/usip/ARECampaignDetail.tsx::are.prospects.reEvaluateAll": "starts a background job; the effect that follows the job refreshes the campaign family when it finishes",
   "pages/usip/ProposalDetail.tsx::proposals.snapshotScore": "a silent score snapshot taken when the page opens; refreshing every proposal read on each open would refetch for nothing",
   "pages/usip/SequenceCanvas.tsx::sequences.saveCanvas": "the canvas autosave: the editor holds the steps it just saved, and a refresh per keystroke would refetch every sequence read",

@@ -44,7 +44,6 @@ import {
   areEngineLogs,
   areExecutionQueue,
   bulkJobs,
-  icpProfiles,
   notifications,
   prospectIntelligence,
   prospectNotes,
@@ -73,6 +72,8 @@ import { BULK_INPUT, runBulkAction } from "./prospectsBulk";
 import { notifyIfEnabled } from "../../services/policyNotify";
 import { promoteApprovedProspects } from "../../services/are/approvePromotion";
 import { HUMAN_COPY_RULES, humanizeAiCopy, readableEmail } from "../../services/humanCopy";
+import { icpForCampaign, type IcpRow } from "../../services/are/icpFor";
+import { productFactLines, productFacts, type ProductFacts } from "../../services/productProfile";
 import { campaignBriefBlock, campaignPlanKey, campaignPurpose, PLAN_HONESTY_RULES } from "../../services/are/campaignBrief";
 import { claimHoldReason, fixUnbackedClaims, planText, type ClaimCheck } from "../../services/are/claimCheck";
 import { researchContextFor } from "../../services/research/context";
@@ -115,7 +116,7 @@ export class IcpScoreUnavailable extends Error {
 
 async function scoreIcpMatch(
   prospect: typeof prospectQueue.$inferSelect,
-  icp: typeof icpProfiles.$inferSelect,
+  icp: IcpRow,
   workspaceId: number,
 ): Promise<{ score: number; breakdown: Record<string, number> }> {
   const result = await invokeLLM({
@@ -281,20 +282,15 @@ export async function runEnrichAgent(
   if (affectedRowsOf(claim) !== 1) return false;
 
   try {
-    // Get active ICP
-    const [icp] = await db
-      .select()
-      .from(icpProfiles)
-      .where(and(eq(icpProfiles.workspaceId, workspaceId), eq(icpProfiles.isActive, true)))
-      .limit(1);
-
     // Score against the CAMPAIGN's targeting, not just the workspace ICP
-    // (see buildEffectiveIcp).
+    // (see buildEffectiveIcp). Under it: its product's ICP, else the
+    // workspace's (icpFor.ts).
     const [scoringCampaign] = await db
-      .select({ icpOverrides: areCampaigns.icpOverrides, researchSectorId: areCampaigns.researchSectorId })
+      .select({ icpOverrides: areCampaigns.icpOverrides, researchSectorId: areCampaigns.researchSectorId, productId: areCampaigns.productId })
       .from(areCampaigns)
       .where(and(eq(areCampaigns.id, prospect.campaignId), eq(areCampaigns.workspaceId, workspaceId)))
       .limit(1);
+    const { icp } = await icpForCampaign(db, workspaceId, scoringCampaign);
     const effectiveIcp = buildEffectiveIcp(icp, scoringCampaign?.icpOverrides);
 
     // Score ICP match
@@ -776,7 +772,8 @@ export async function generateCampaignTemplate(
   // A plan written for another purpose, or before plans were given one, is
   // written again (campaignBrief.ts): it is what told the writer to cite "a
   // success story from {recentClient}".
-  const planKey = campaignPlanKey(campaign);
+  const product = await productFacts(db, campaign.workspaceId, campaign.productId);
+  const planKey = campaignPlanKey(campaign, product);
   if (!force && (campaign.generatedTemplate as CampaignTemplate | null)?.planKey === planKey) {
     const cached = campaign.generatedTemplate as CampaignTemplate | null;
     if (cached && Array.isArray(cached.steps) && cached.steps.length > 0) return clampTemplateChannels(cached);
@@ -810,7 +807,7 @@ export async function generateCampaignTemplate(
     (subjectGuidance ? `\n\n## Subject line preferences (the per-prospect writer will follow these)\n${subjectGuidance}` : "") +
     (bodyGuidance ? `\n\n## Body preferences (the per-prospect writer will follow these)\n${bodyGuidance}` : "");
 
-  const brief = campaignBriefBlock(campaign);
+  const brief = campaignBriefBlock(campaign, product);
   const userContent =
     (brief ? `${brief}\n\n` : "") +
     `## Campaign goal\n${goalText}\n\n` +
@@ -881,7 +878,7 @@ export async function generateCampaignTemplate(
   // the resulting order undefined.
   const raw = Array.isArray(parsed.steps) ? parsed.steps.slice() : [];
   raw.sort((a, b) => (Number(a?.stepIndex) || 0) - (Number(b?.stepIndex) || 0));
-  const planFacts = [await buildBrandContext(campaign.workspaceId), campaignPurpose(campaign), customInstructions, subjectGuidance, bodyGuidance].filter(Boolean).join("\n\n");
+  const planFacts = [await buildBrandContext(campaign.workspaceId), product && productFactLines(product), campaignPurpose(campaign), customInstructions, subjectGuidance, bodyGuidance].filter(Boolean).join("\n\n");
   const template: CampaignTemplate = {
     planKey,
     steps: raw.slice(0, stepCount).map((s, i, all) => {
@@ -956,6 +953,7 @@ async function personalizeForProspect(
   prospect: typeof prospectQueue.$inferSelect,
   intel: typeof prospectIntelligence.$inferSelect,
   campaign: typeof areCampaigns.$inferSelect,
+  product: ProductFacts | null,
 ): Promise<{ steps: WrittenStep[]; claims: ClaimCheck<WrittenStep> | null }> {
   if (template.steps.length === 0) return { steps: [], claims: null };
 
@@ -974,10 +972,10 @@ async function personalizeForProspect(
   // The seller's own company + brand voice (migration 0125), plus the
   // knowledge-base passages that match this prospect (2026-10-05). "" when
   // there is neither.
-  const knowledgeQuery = areKnowledgeQuery(prospect, intel, painSignals, primaryHook, [campaignPurpose(campaign), customInstructions, bodyGuidance]);
+  const knowledgeQuery = areKnowledgeQuery(prospect, intel, painSignals, primaryHook, [product?.name ?? "", campaignPurpose(campaign), customInstructions, bodyGuidance]);
   const brandBlock = await buildBrandContext(campaign.workspaceId, { query: knowledgeQuery });
   // What this campaign offers: until 2026-12-29 the writer was never told.
-  const brief = campaignBriefBlock(campaign);
+  const brief = campaignBriefBlock(campaign, product);
   const systemContent =
     `You are an elite B2B sales copywriter. You will be given a campaign skeleton and a prospect dossier. Fill in subject+body for each step, keeping the structure, cadence, and CTA pattern from the skeleton. Every message must reference something real about the prospect; their role and what their organization does is enough. Never use generic openers ("I hope this finds you well", "I wanted to reach out").` +
     `\n\n${HUMAN_COPY_RULES}` +
@@ -1086,7 +1084,7 @@ async function personalizeForProspect(
   const claims = await fixUnbackedClaims({
     workspaceId: campaign.workspaceId,
     steps: written,
-    senderFacts: [brandBlock, campaignPurpose(campaign), customInstructions, subjectGuidance, bodyGuidance, signature, market.block].filter(Boolean).join("\n\n"),
+    senderFacts: [brandBlock, product && productFactLines(product), campaignPurpose(campaign), customInstructions, subjectGuidance, bodyGuidance, signature, market.block].filter(Boolean).join("\n\n"),
     prospectFacts,
     guesses,
     brief,
@@ -1378,7 +1376,8 @@ export async function runSequenceAgent(
       `Campaign template ready: ${template.steps.length} step skeleton (cached)`, { prospectId, steps: template.steps.length });
 
     // (2) Personalize for this prospect (one LLM call).
-    const { steps, claims } = await personalizeForProspect(template, prospect, intel, campaign);
+    const product = await productFacts(db, workspaceId, campaign.productId);
+    const { steps, claims } = await personalizeForProspect(template, prospect, intel, campaign, product);
     if (steps.length === 0) {
       throw new Error("Personalization returned 0 steps — LLM did not respond with parseable JSON");
     }
@@ -1400,7 +1399,7 @@ export async function runSequenceAgent(
     }
 
     // (3) Single-pass quality flag — judged against the dossier the writer had.
-    const quality = await evaluateSequenceQuality(steps, workspaceId, { prospect, intel, brief: campaignBriefBlock(campaign) });
+    const quality = await evaluateSequenceQuality(steps, workspaceId, { prospect, intel, brief: campaignBriefBlock(campaign, product) });
     await emitSeqLog(db, workspaceId, campaignId, "info", "sequence.eval",
       `Quality: ${quality.score}/40`, { prospectId, score: quality.score, breakdown: quality.breakdown });
 
@@ -1505,10 +1504,9 @@ async function reEvaluateOneRejection(
   const [p] = await db.select().from(prospectQueue)
     .where(and(eq(prospectQueue.id, prospectId), eq(prospectQueue.workspaceId, workspaceId))).limit(1);
   if (!p || p.sequenceStatus !== "skipped" || !isScoreRejection(p)) return false;
-  const [icp] = await db.select().from(icpProfiles)
-    .where(and(eq(icpProfiles.workspaceId, workspaceId), eq(icpProfiles.isActive, true))).limit(1);
-  const [camp] = await db.select({ icpOverrides: areCampaigns.icpOverrides }).from(areCampaigns)
+  const [camp] = await db.select({ icpOverrides: areCampaigns.icpOverrides, productId: areCampaigns.productId }).from(areCampaigns)
     .where(and(eq(areCampaigns.id, p.campaignId), eq(areCampaigns.workspaceId, workspaceId))).limit(1);
+  const { icp } = await icpForCampaign(db, workspaceId, camp);
   const effectiveIcp = buildEffectiveIcp(icp, camp?.icpOverrides);
   if (!effectiveIcp) throw new Error("No active ICP profile or campaign targeting");
   const match = await scoreIcpMatch(p, effectiveIcp, workspaceId);
@@ -1786,17 +1784,13 @@ export const prospectsRouter = router({
        * per request, then a pure function per row.
        */
       const [verdictCampaign] = await db
-        .select({ icpOverrides: areCampaigns.icpOverrides })
+        .select({ icpOverrides: areCampaigns.icpOverrides, productId: areCampaigns.productId })
         .from(areCampaigns)
         .where(and(eq(areCampaigns.id, input.campaignId), eq(areCampaigns.workspaceId, ctx.workspace.id)))
         .limit(1);
       const emails = await campaignEmails(db, ctx.workspace.id, input.campaignId);
       if (input.addressOnHold && !emails) return [];
-      const [verdictIcp] = await db
-        .select()
-        .from(icpProfiles)
-        .where(and(eq(icpProfiles.workspaceId, ctx.workspace.id), eq(icpProfiles.isActive, true)))
-        .limit(1);
+      const { icp: verdictIcp } = await icpForCampaign(db, ctx.workspace.id, verdictCampaign);
       const targetPlaces = parseTargetPlaces(
         scoringTargetsOf(buildEffectiveIcp(verdictIcp, verdictCampaign?.icpOverrides), verdictCampaign?.icpOverrides).geos,
       );
@@ -3442,16 +3436,12 @@ export const prospectsRouter = router({
       if (!prospect) throw new TRPCError({ code: "NOT_FOUND", message: "Prospect not found" });
       // Get latest active ICP + the campaign's own targeting — the effective
       // ICP (overrides win) is what the prospect must be graded against.
-      const [icp] = await db
-        .select()
-        .from(icpProfiles)
-        .where(and(eq(icpProfiles.workspaceId, ctx.workspace.id), eq(icpProfiles.isActive, true)))
-        .limit(1);
       const [reCamp] = await db
-        .select({ icpOverrides: areCampaigns.icpOverrides, autoApproveThreshold: areCampaigns.autoApproveThreshold })
+        .select({ icpOverrides: areCampaigns.icpOverrides, productId: areCampaigns.productId, autoApproveThreshold: areCampaigns.autoApproveThreshold })
         .from(areCampaigns)
         .where(and(eq(areCampaigns.id, prospect.campaignId), eq(areCampaigns.workspaceId, ctx.workspace.id)))
         .limit(1);
+      const { icp } = await icpForCampaign(db, ctx.workspace.id, reCamp);
       const effectiveIcp = buildEffectiveIcp(icp, reCamp?.icpOverrides);
       if (!effectiveIcp) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "No active ICP profile or campaign targeting" });
       const match = await scoreIcpMatch(prospect, effectiveIcp, ctx.workspace.id);
@@ -3501,17 +3491,13 @@ export const prospectsRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
       // Get the campaign to read its actual autoApproveThreshold + targeting
       const [campaign] = await db
-        .select({ autoApproveThreshold: areCampaigns.autoApproveThreshold, icpOverrides: areCampaigns.icpOverrides })
+        .select({ autoApproveThreshold: areCampaigns.autoApproveThreshold, icpOverrides: areCampaigns.icpOverrides, productId: areCampaigns.productId })
         .from(areCampaigns)
         .where(and(eq(areCampaigns.id, input.campaignId), eq(areCampaigns.workspaceId, ctx.workspace.id)))
         .limit(1);
       if (!campaign) throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found" });
       // Get latest active ICP; grade against the campaign-effective ICP.
-      const [icp] = await db
-        .select()
-        .from(icpProfiles)
-        .where(and(eq(icpProfiles.workspaceId, ctx.workspace.id), eq(icpProfiles.isActive, true)))
-        .limit(1);
+      const { icp } = await icpForCampaign(db, ctx.workspace.id, campaign);
       const effectiveIcp = buildEffectiveIcp(icp, campaign.icpOverrides);
       if (!effectiveIcp) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "No active ICP profile or campaign targeting" });
       // Use override threshold if provided (from quick-edit in dialog), else campaign's actual threshold, else 70

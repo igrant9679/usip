@@ -18,7 +18,7 @@ export type StripItem = { href: string; label: string; title?: string };
 
 export const PROPOSALS_STRIP: StripItem[] = [
   { href: "/proposals", label: "Proposals", title: "Client-facing proposals and their pricing" },
-  { href: "/products", label: "Product catalog", title: "What you sell, used to price proposals" },
+  { href: "/products", label: "Product catalog", title: "What you sell, who each product is for and what it costs" },
   { href: "/proposals/library", label: "Proposal library", title: "Case studies, services, team and instructions the AI drafts from" },
 ];
 
