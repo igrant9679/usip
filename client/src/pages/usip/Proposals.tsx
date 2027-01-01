@@ -3,6 +3,8 @@ import { NewProposalDialog } from "@/components/usip/NewProposalDialog";
 import { PROPOSAL_STATUS, ProposalStatusBadge, type ProposalStatus } from "@/components/usip/ProposalStatus";
 import { Shell, PageHeader, QueryError, SubNav } from "@/components/usip/Shell";
 import { OUTCOME_REASON_LABELS } from "@shared/proposalOutcome";
+import { clientLabel } from "@shared/proposalClient";
+import { extensionAnswered, extensionsAnswered } from "@/lib/extensionAnswered";
 import { useState, useMemo } from "react";
 import { extendedExpiry } from "@/lib/localDay";
 import { zonedDayKey } from "@shared/availability";
@@ -128,15 +130,15 @@ export default function Proposals() {
     { enabled: !!current },
   );
   const approveExtMutation = trpc.proposals.approveExtension.useMutation({
-    onSuccess: () => { toast.success("Extension approved"); refetch(); refetchPending(); },
+    onSuccess: (r) => { const said = extensionAnswered(true, r); toast[said.ok ? "success" : "warning"](said.text); refetch(); refetchPending(); },
     onError: (e) => toast.error(e.message),
   });
   const approveAllExtMutation = trpc.proposals.approveExtensionsBulk.useMutation({
-    onSuccess: (r) => { toast[r.failed.length ? "warning" : "success"](`${r.approved} extension${r.approved === 1 ? "" : "s"} approved${r.failed.length ? `, ${r.failed.length} failed` : ""}`); refetch(); refetchPending(); },
+    onSuccess: (r) => { const said = extensionsAnswered(r); toast[said.ok ? "success" : "warning"](said.text); refetch(); refetchPending(); },
     onError: (e) => toast.error(e.message),
   });
   const denyExtMutation = trpc.proposals.denyExtension.useMutation({
-    onSuccess: () => { toast.success("Extension declined"); refetch(); refetchPending(); },
+    onSuccess: (r) => { const said = extensionAnswered(false, r); toast[said.ok ? "success" : "warning"](said.text); refetch(); refetchPending(); },
     onError: (e) => toast.error(e.message),
   });
   const [approveDialogState, setApproveDialogState] = useState<{ proposalId: number; newDate: string; note: string } | null>(null);
@@ -503,7 +505,7 @@ export default function Proposals() {
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       <span className="flex items-start gap-1">
                         <Building2 className="mt-0.5 size-3 shrink-0" />
-                        <span>{p.clientName}{p.orgAbbr && ` (${p.orgAbbr})`}</span>
+                        <span>{clientLabel(p)}</span>
                       </span>
                       {p.projectType && (
                         <span className="flex items-center gap-1">

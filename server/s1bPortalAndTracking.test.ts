@@ -37,8 +37,10 @@ vi.mock("./services/workflowEngine", async (a) => ({
 
 import express from "express";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
+import { clientLabel } from "@shared/proposalClient";
 import { PORTAL_UNAVAILABLE, portalView } from "./services/proposalPortal";
 import { isPublicWritePath, publicTrpcLimiters, publicWriteLimiter } from "./publicRateLimit";
 import { registerEmailTrackingRoutes } from "./emailTracking";
@@ -213,9 +215,38 @@ describe("R92: the portal's writes are limited, and the proposal email is built 
     expect(html).not.toContain("?dest=");
     expect(html).not.toMatch(/<script|<img src=x|<b>Bold/);
     expect(html).toContain("Q4 &lt;script&gt;alert(1)&lt;/script&gt;");
-    expect(html).toContain("Acme &quot;Buyers&quot; (A&amp;B)");
+    expect(html).toContain("Hi Acme &quot;Buyers&quot;,");
     expect(html).toContain("Hi &lt;img src=x onerror=alert(1)&gt;<br>Thanks");
     expect(html).toContain("LSI &lt;Media&gt;");
+  });
+
+  it("greets the person whose address it goes to, and otherwise the client (2027-01-01)", async () => {
+    rows("contacts").push(
+      { id: 701, workspaceId: LSI, firstName: "Bea", lastName: "Stone", email: "Buyer@Acme.example" },
+      { id: 702, workspaceId: LSI, firstName: "(unknown)", lastName: "Reed", email: "buyer@acme.example" },
+      { id: 703, workspaceId: LSI + 1, firstName: "Else", lastName: "Where", email: "buyer@acme.example" },
+    );
+    proposal(1);
+    proposal(2, { clientEmail: "office@acme.example" });
+    proposal(3, { contactId: 702 });
+    proposal(4, { contactId: 703 });
+    proposal(5, { contactId: null });
+    for (const id of [1, 2, 3, 4, 5]) await caller(REP).proposals.sendToClient({ id });
+    expect(h.sent.map((m: any) => /Hi ([^<]*),</.exec(m.html)?.[1])).toEqual(["Bea", "Acme", "Acme", "Acme", "Acme"]);
+    // The preview on its Share tab greets the same person.
+    expect((await caller(REP).proposals.get({ id: 1 })).proposal.greeting).toBe("Bea");
+  });
+
+  it("calls the client by name once (2027-01-01)", () => {
+    const name = "The Greater Elm County Community Trust";
+    expect(clientLabel({ clientName: "Elm Trust", orgAbbr: "ET" })).toBe("Elm Trust (ET)");
+    expect(clientLabel({ clientName: "Elm Trust", orgAbbr: " elm trust" })).toBe("Elm Trust");
+    expect(clientLabel({ clientName: name, orgAbbr: name.slice(0, 32) })).toBe(name);
+    expect(clientLabel({ clientName: "Elm Trust", orgAbbr: "Elm" })).toBe("Elm Trust (Elm)");
+    expect(clientLabel({ clientName: "Elm Trust", orgAbbr: null })).toBe("Elm Trust");
+    expect(readFileSync(join(__dirname, "../client/src/components/usip/NewProposalDialog.tsx"), "utf8")).not.toContain("linkedAccount.name?.slice");
+    for (const f of ["pages/ProposalPortal.tsx", "pages/usip/Proposals.tsx", "pages/usip/ProposalDetail.tsx"])
+      expect(readFileSync(join(__dirname, "../client/src", f), "utf8"), f).toMatch(/clientLabel\((proposal|p)\)/);
   });
 
   it("control: a caller that sends no origin still sends", async () => {

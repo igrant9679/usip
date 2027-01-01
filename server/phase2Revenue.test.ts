@@ -423,8 +423,8 @@ describe("every stage move goes through one service", () => {
     expect(opp(1).lostAt).toBeNull();
     expect(historyOf(1)).toEqual([expect.objectContaining({ fromStage: "negotiation", toStage: "won", changedByUserId: ADMIN, daysInPrevStage: 10 })]);
     expect(rows("customers")).toEqual([expect.objectContaining({ workspaceId: LSI, accountId: 501, arr: "8000.00" })]);
-    // The owner is told; the mover is not.
-    expect(h.notices).toEqual([expect.objectContaining({ userId: REP, event: "dealMoved" })]);
+    // The owner is told, in the stages' own names; the mover is not.
+    expect(h.notices).toEqual([expect.objectContaining({ userId: REP, event: "dealMoved", body: expect.stringContaining("from Negotiation to Won.") })]);
     expect(h.audits).toEqual([expect.objectContaining({ entityId: 1, after: expect.objectContaining({ stage: "won", source: "board" }) })]);
     await vi.waitFor(() => expect(h.fired).toHaveLength(1));
     expect(h.fired[0].slice(0, 4)).toEqual([LSI, 1, "negotiation", "won"]);
@@ -507,13 +507,24 @@ describe("every stage move goes through one service", () => {
   it("a client accepting on the portal wins the deal into ITS pipeline's won stage", async () => {
     deal(3, { stage: "pilot", pipelineId: 2, value: "40000.00", accountId: 502 });
     rows("proposals").push({ id: 902, workspaceId: LSI, title: "Gamma rollout", clientName: "Gamma", budget: "42000.00", linkedOpportunityId: 3, accountId: null, status: "sent", shareToken: "tok-902" });
+    // The column's own name, whatever its key says.
+    rows("crm_pipeline_stages").find((s) => s.id === 23).label = "Contract signed";
     await publicCaller().proposals.acceptByToken({ token: "tok-902" });
     expect(opp(3)).toMatchObject({ stage: "signed", value: "42000.00" });
     expect(opp(3).wonAt.getTime()).toBe(T0);
     expect(historyOf(3)).toEqual([expect.objectContaining({ toStage: "signed", changedByUserId: null })]);
-    expect(h.notices).toEqual([expect.objectContaining({ userId: REP, body: expect.stringMatching(/^Gamma moved/) })]);
+    expect(h.notices).toEqual([expect.objectContaining({ userId: REP, body: expect.stringMatching(/^Gamma moved .* from Pilot to Contract signed\.$/) })]);
     // The CSM is an active member: the workspace's notify user, as on every session-less path.
     expect(rows("customers")).toEqual([expect.objectContaining({ accountId: 502, cmUserId: REP })]);
+  });
+
+  it("whoever heard that the proposal was accepted gets no second notice about its deal (2027-01-01)", async () => {
+    deal(3, { stage: "pilot", pipelineId: 2, value: "40000.00", accountId: 502 });
+    rows("proposals").push({ id: 905, workspaceId: LSI, createdBy: REP, title: "Gamma rollout", clientName: "Gamma", budget: "42000.00", linkedOpportunityId: 3, accountId: null, status: "sent", shareToken: "tok-905" });
+    await publicCaller().proposals.acceptByToken({ token: "tok-905" });
+    expect(opp(3).stage).toBe("signed");
+    expect(rows("notifications").filter((n) => n.userId === REP).map((n) => n.title)).toEqual(["Proposal accepted: Gamma rollout"]);
+    expect(h.notices).toHaveLength(0);
   });
 
   it("on the portal, a departed owner's win is filed under an active member", async () => {

@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { accentText } from "@/lib/accentFill";
 import { forbiddenMessage } from "@/lib/forbidden";
-import { formatAmount } from "@shared/money";
+import { dealAmount, formatAmount } from "@shared/money";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
@@ -261,7 +261,7 @@ export default function DealsV2() {
         </DropdownMenu>
       </div>
       <div className="flex items-center gap-2 text-[11px]">
-        <span className="font-semibold tabular-nums" style={{ color: accentText(accent) }}>{money(o.value)}</span>
+        <span className="font-semibold tabular-nums" style={{ color: accentText(accent) }}>{dealAmount(o.value, { compact: true })}</span>
         <span className="rounded px-1.5 py-0.5 bg-secondary text-muted-foreground tabular-nums">{o.winProb ?? 0}%</span>
       </div>
       {o.nextStep && <div className="text-[11px] text-muted-foreground flex items-start gap-1"><Sparkles className="size-3 mt-0.5 shrink-0" style={{ color: "#7c3aed" }} /><span className="line-clamp-2">{o.nextStep}</span></div>}

@@ -7,6 +7,7 @@ import { Building2, ExternalLink, TrendingUp, Calendar, Clock } from "lucide-rea
 import { accentText } from "@/lib/accentFill";
 import { formatCalendarDate } from "@shared/calendarDate";
 import { InfoPanel } from "./InfoPanel";
+import { dealAmount } from "@shared/money";
 import { AssociatedEntitiesList, type AssociatedEntity } from "./AssociatedEntitiesList";
 
 const STAGE_COLORS: Record<string, string> = {
@@ -74,13 +75,6 @@ interface OpportunityOverviewProps {
 // A close date is a calendar date (shared/calendarDate): read in the viewer's
 // zone, the 14th showed as the 13th anywhere west of UTC (R16/R29).
 const fmtDate = (d: Date | string | null | undefined): string => formatCalendarDate(d);
-
-function fmtCurrency(v: string | number): string {
-  const n = Number(v);
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(0)}K`;
-  return `$${n.toLocaleString()}`;
-}
 
 function WinProbBar({ prob }: { prob: number }) {
   const color = prob >= 70 ? "#14B89A" : prob >= 40 ? "#f59e0b" : "#ef4444";
@@ -154,7 +148,7 @@ export function OpportunityOverview({
         <div className="mt-3 grid grid-cols-3 gap-3 border-t pt-3">
           <div>
             <div className="text-[10px] uppercase tracking-widest text-muted-foreground font-medium mb-0.5">Value</div>
-            <div className="text-[15px] font-bold text-foreground">{fmtCurrency(opportunity.value)}</div>
+            <div className="text-[15px] font-bold text-foreground">{dealAmount(opportunity.value)}</div>
           </div>
           <div>
             <div className="text-[10px] uppercase tracking-widest text-muted-foreground font-medium mb-0.5">Close date</div>
@@ -179,7 +173,7 @@ export function OpportunityOverview({
               {STAGE_LABELS[opportunity.stage] ?? opportunity.stage}
             </span>
           )},
-          { label: "VALUE", value: fmtCurrency(opportunity.value) },
+          { label: "VALUE", value: dealAmount(opportunity.value) },
           { label: "WIN PROBABILITY", value: <WinProbBar prob={opportunity.winProb} /> },
           { label: "CLOSE DATE", value: fmtDate(opportunity.closeDate) },
           { label: "DAYS IN STAGE", value: opportunity.daysInStage != null ? (

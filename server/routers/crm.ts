@@ -92,7 +92,7 @@ import { addVisitorIdsToEmail } from "../services/visitorLinks";
 import { putOnDeal, putOnDealQuietly } from "../services/dealPeople";
 import { withContact, withPerson } from "../services/dealWith";
 import { creditTheCampaign } from "../services/meetingDeals";
-import { dealsOfPerson, NO_DEALS } from "../services/pageDeals";
+import { dealsOfPerson, NO_DEALS, openDealsAt } from "../services/pageDeals";
 import { leadsBehind } from "../services/enquiries";
 import { LEAD_GRADES, LEAD_LIST_COLUMNS, LEAD_ORDER, LEAD_STATUSES, leadWhere, searchLeads } from "../services/leadSearch";
 import { affectedRowsOf } from "../_core/claim";
@@ -1504,9 +1504,19 @@ export const leadsRouter = router({
     // Who the new records go to unless the converter picks someone (audit
     // 2026-10-20, F31): the lead's owner, while they still work here.
     const leadOwnerId = await activeOwnerOrNull(ctx.workspace.id, lead.ownerUserId);
+    // In People already, as the new contact will be joined to them (2027-01-01).
+    const { findPersonForRow } = await import("../services/personLink");
+    const { person } = contactMatch ? { person: null } : await findPersonForRow(ctx.workspace.id, {
+      id: lead.id, campaignId: 0, sourceType: "contact", firstName: lead.firstName, lastName: lead.lastName, email: lead.email ?? null, linkedinUrl: null,
+      phone: lead.phone ?? null, title: lead.title ?? null, companyName: lead.company ?? null, companyDomain: businessDomainFromEmail(lead.email) || null,
+    });
     return {
       alreadyConverted: lead.status === "converted",
       accountMatches,
+      inPeople: person ? { id: person.id, name: [person.firstName, person.lastName].filter(Boolean).join(" ") } : null,
+      // So that nobody makes the same deal twice.
+      openDeals: await openDealsAt(db, ctx.workspace.id, accountMatches.map((a) => a.id)),
+      leadOwnerLeft: !!lead.ownerUserId && !leadOwnerId,
       contactMatch: contactMatch ?? null,
       newAccountName: lead.company ?? `${lead.firstName} ${lead.lastName}`,
       leadOwnerUserId: leadOwnerId,

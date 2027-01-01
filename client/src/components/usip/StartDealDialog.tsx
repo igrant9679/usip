@@ -27,7 +27,7 @@ function useStarted(onClose: () => void) {
 }
 
 /** Deals that are open there already: said, so that nobody makes the same one twice. */
-function OpenAlready({ deals }: { deals: Array<{ id: number; name: string }> }) {
+export function OpenAlready({ deals }: { deals: Array<{ id: number; name: string }> }) {
   if (!deals.length) return null;
   return (
     <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">

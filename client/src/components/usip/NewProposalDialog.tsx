@@ -92,7 +92,6 @@ export function NewProposalDialog({ open, onClose, onCreated, start }: {
       clientWebsite: linkedAccount.domain
         ? `https://${linkedAccount.domain}`
         : f.clientWebsite,
-      orgAbbr: f.orgAbbr || linkedAccount.name?.slice(0, 32) || "",
     }));
   }, [linkedAccount]);
 
@@ -304,7 +303,7 @@ export function NewProposalDialog({ open, onClose, onCreated, start }: {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label>Client / Org Name *</Label>
                 <Input aria-label="Client / Org Name"
@@ -326,7 +325,7 @@ export function NewProposalDialog({ open, onClose, onCreated, start }: {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label>Client Email</Label>
                 <Input aria-label="Client Email"
@@ -379,7 +378,7 @@ export function NewProposalDialog({ open, onClose, onCreated, start }: {
               </datalist>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label>RFP Deadline</Label>
                 <Input aria-label="RFP Deadline"
@@ -411,14 +410,15 @@ export function NewProposalDialog({ open, onClose, onCreated, start }: {
             </div>
 
             <div>
-              <Label>Estimated Budget ($)</Label>
-              <Input aria-label="Estimated Budget ($)"
+              <Label>Budget ($)</Label>
+              <Input aria-label="Budget ($)" aria-describedby="proposal-budget-seen"
                 type="number"
                 placeholder="50000"
                 value={form.budget}
                 onChange={(e) => setForm((f) => ({ ...f, budget: e.target.value }))}
                 className="mt-1"
               />
+              <p id="proposal-budget-seen" className="text-xs text-muted-foreground mt-1">{start?.budget && form.budget === start.budget ? "What the deal is worth. " : ""}The client sees this amount on the proposal. Leave it empty to show none.</p>
             </div>
 
             <div>

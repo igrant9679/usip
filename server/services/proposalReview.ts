@@ -115,15 +115,17 @@ export async function proposalReadiness(db: Db, workspaceId: number, proposalId:
   const missing = (check?.items ?? []).filter((i) => i.status === "missing").length;
   const pricing = await currentPricing(db, workspaceId, proposalId).catch(() => null);
   const priced = !!pricing || (p.budget != null && Number(p.budget) > 0);
+  // The label names the matter and the detail says how it stands: as sentences
+  // they read "Every section is written · Empty: Pricing" (2027-01-01).
   const checks: ReadinessCheck[] = [
-    { key: "drafted", label: "Every section is written", ok: empty.length === 0, blocks: false,
-      detail: empty.length ? `Empty: ${empty.map((s) => s.label).join(", ")}` : `${sections.length} sections` },
-    { key: "confirms", label: "No [CONFIRM] left", ok: confirms.length === 0, blocks: true,
+    { key: "drafted", label: "Sections", ok: empty.length === 0, blocks: false,
+      detail: empty.length ? `Empty: ${empty.map((s) => s.label).join(", ")}` : `All ${sections.length} are written` },
+    { key: "confirms", label: "[CONFIRM] questions", ok: confirms.length === 0, blocks: true,
       detail: confirms.length ? `${confirms.length} to answer: ${confirms.slice(0, 3).join("; ")}${confirms.length > 3 ? "…" : ""}` : "None left" },
-    { key: "requirements", label: "The client's requirements are met", ok: !reqs.length || (!!check?.items && missing === 0), blocks: false,
+    { key: "requirements", label: "The client's requirements", ok: !reqs.length || (!!check?.items && missing === 0), blocks: false,
       detail: !reqs.length ? "No requirements recorded" : !check?.items ? "Not checked yet: run Check the draft" : missing ? `${missing} missing` : "All addressed or partly" },
-    { key: "pricing", label: "Pricing is set", ok: priced, blocks: false, detail: priced ? "Set" : "No pricing or budget yet" },
-    { key: "recipient", label: "The client has an email address", ok: !!p.clientEmail, blocks: false, detail: p.clientEmail ? String(p.clientEmail) : "Add the client's email" },
+    { key: "pricing", label: "Pricing", ok: priced, blocks: false, detail: priced ? "Set" : "No pricing or budget yet" },
+    { key: "recipient", label: "The client's email address", ok: !!p.clientEmail, blocks: false, detail: p.clientEmail ? String(p.clientEmail) : "Missing: add it on the Overview tab" },
   ];
   return { ready: checks.every((c) => c.ok), blocked: checks.some((c) => c.blocks && !c.ok), checks };
 }

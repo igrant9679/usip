@@ -32,6 +32,7 @@ import type { getDb } from "../db";
 import { currentPricing } from "./quoteFold";
 import { proposalSectionDef, proposalSectionLabel, sectionPlanOf } from "@shared/proposalSections";
 import { plainText } from "@shared/htmlText";
+import { clientLabel } from "@shared/proposalClient";
 export { cleanDraftHtml } from "@shared/proposalSections";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -151,7 +152,7 @@ export async function buildSectionDraft(
   // ── 3. The proposal ─────────────────────────────────────────────────────
   const facts = [
     `Title: ${p.title}`,
-    `Client: ${p.clientName}${p.orgAbbr ? ` (${p.orgAbbr})` : ""}`,
+    `Client: ${clientLabel(p)}`,
     p.clientWebsite && `Client website: ${p.clientWebsite}`,
     p.projectType && `Project type: ${p.projectType}`,
     p.budget != null && Number(p.budget) > 0 && `Budget: ${Number(p.budget).toLocaleString("en-US", { maximumFractionDigits: 2 })}`,

@@ -76,6 +76,8 @@ export async function changeOpportunityStage(
     /** Who moved it. Null for a client on the public proposal portal. */
     actorUserId: number | null;
     actorName?: string | null;
+    /** Who has a notice about what caused the move: no second one for them. */
+    alreadyTold?: number[];
     source: StageChangeSource;
     /** Written to the stage history. */
     note?: string | null;
@@ -159,8 +161,9 @@ export async function changeOpportunityStage(
     console.warn(`[stageChange] history insert failed for opportunity ${opportunityId}:`, e);
   }
 
-  // The owner hears about it, unless they did it themselves.
-  if (before.ownerUserId && before.ownerUserId !== input.actorUserId) {
+  // The owner hears about it, unless they did it themselves or have just been
+  // told what moved it (2027-01-01: an accepted proposal gave them two notices).
+  if (before.ownerUserId && before.ownerUserId !== input.actorUserId && !input.alreadyTold?.includes(before.ownerUserId)) {
     try {
       await notifyIfEnabled({
         workspaceId,
@@ -168,7 +171,7 @@ export async function changeOpportunityStage(
         event: "dealMoved",
         kind: "system",
         title: `Deal moved: ${before.name}`,
-        body: `${input.actorName ?? (input.source === "proposal_portal" ? "The client" : "Someone")} moved "${before.name}" from ${before.stage} to ${toStage}.`,
+        body: `${input.actorName ?? (input.source === "proposal_portal" ? "The client" : "Someone")} moved "${before.name}" from ${stages.label(before.pipelineId ?? null, before.stage)} to ${stages.label(before.pipelineId ?? null, toStage)}.`,
         relatedType: "opportunity",
         relatedId: opportunityId,
       });

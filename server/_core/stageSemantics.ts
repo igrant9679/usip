@@ -68,6 +68,7 @@ export async function closedStageKeys(db: Db, workspaceId: number): Promise<stri
 
 type StageRow = {
   key: string;
+  label: string | null;
   pipelineId: number;
   isWon: boolean | number | null;
   isLost: boolean | number | null;
@@ -78,6 +79,7 @@ async function stageRowsFor(db: Db, workspaceId: number): Promise<StageRow[]> {
   return db
     .select({
       key: crmPipelineStages.key,
+      label: crmPipelineStages.label,
       pipelineId: crmPipelineStages.pipelineId,
       isWon: crmPipelineStages.isWon,
       isLost: crmPipelineStages.isLost,
@@ -140,6 +142,8 @@ export type StageResolver = {
   resolve(pipelineId: number | null, stageKey: string): { isWon: boolean; isLost: boolean; defaultWinProb: number | null };
   /** The stage keys a deal in this pipeline may move to. */
   allowedKeys(pipelineId: number | null): string[];
+  /** What people call the stage: its column's name, for anything they read. */
+  label(pipelineId: number | null, stageKey: string): string;
 };
 
 /**
@@ -155,11 +159,18 @@ export async function stageResolver(db: Db, workspaceId: number): Promise<StageR
     stageIndexFor(db, workspaceId),
   ]);
   const ofPipeline = (id: number | null) => (id ? rows.filter((r) => Number(r.pipelineId) === id) : []);
+  const rowFor = (pipelineId: number | null, stageKey: string) => {
+    const same = rows.filter((r) => r.key === stageKey);
+    return (pipelineId ? same.find((r) => Number(r.pipelineId) === pipelineId) : undefined)
+      ?? (defId ? same.find((r) => Number(r.pipelineId) === defId) : undefined);
+  };
   return {
+    label(pipelineId, stageKey) {
+      const words = stageKey.replace(/_/g, " ").trim();
+      return rowFor(pipelineId, stageKey)?.label?.trim() || words.charAt(0).toUpperCase() + words.slice(1);
+    },
     resolve(pipelineId, stageKey) {
-      const same = rows.filter((r) => r.key === stageKey);
-      let match = pipelineId ? same.find((r) => Number(r.pipelineId) === pipelineId) : undefined;
-      if (!match && same.length > 0 && defId) match = same.find((r) => Number(r.pipelineId) === defId);
+      const match = rowFor(pipelineId, stageKey);
       if (match) {
         const isLost = !!Number(match.isLost);
         return { isWon: !isLost && !!Number(match.isWon), isLost, defaultWinProb: match.defaultWinProb ?? null };

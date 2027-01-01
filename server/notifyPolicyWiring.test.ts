@@ -602,7 +602,7 @@ describe("the four dispatch sites added here", () => {
     expect(noop).toBeGreaterThan(-1);
     expect(landed).toBeGreaterThan(noop);
     expect(notice).toBeGreaterThan(landed);
-    expect(src).toMatch(/if \(before\.ownerUserId && before\.ownerUserId !== input\.actorUserId\)/);
+    expect(src).toMatch(/if \(before\.ownerUserId && before\.ownerUserId !== input\.actorUserId && !input\.alreadyTold\?\.includes\(before\.ownerUserId\)\)/);
   });
 
   it("taskOverdue rides the cron that already finds the tasks", () => {

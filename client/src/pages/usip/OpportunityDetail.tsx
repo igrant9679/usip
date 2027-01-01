@@ -22,7 +22,7 @@ import { RelatedTasks } from "@/pages/usip/Tasks";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Mail, KanbanSquare, Building2, Heart, Users, DollarSign, Brain, Loader2, Trash2, Plus } from "lucide-react";
+import { Mail, KanbanSquare, Building2, Heart, Users, DollarSign, Brain, Loader2, Pencil, Trash2, Plus } from "lucide-react";
 import { ConfirmButton } from "@/components/usip/Common";
 import { useLostReasonPrompt } from "@/components/usip/LostReasonDialog";
 import { toast } from "sonner";
@@ -33,9 +33,10 @@ import { OPEN_TASKS_GO } from "@shared/recordDelete";
 import { recordDeleted } from "@/lib/recordDeleted";
 import { FORECAST_CATEGORIES, FORECAST_CATEGORY_LABEL, type ForecastCategory } from "@shared/forecastCategory";
 import { FailedLoadsBanner, NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
-import { formatAmount, getDisplayCurrency } from "@shared/money";
+import { dealAmount, getDisplayCurrency } from "@shared/money";
 import { DebriefPanel } from "@/components/usip/DebriefPanel";
 import { AgreementsPanel } from "@/components/usip/AgreementsPanel";
+import { EditDealDialog } from "@/components/usip/EditDealDialog";
 import { RecordProposals } from "@/components/usip/RecordProposals";
 import { RecordMeetings } from "@/components/usip/RecordMeetings";
 import { useStageLabel } from "@/lib/stageLabels";
@@ -45,13 +46,6 @@ import { StageSuggestions } from "@/components/usip/StageSuggestions";
 import { EnquirySection } from "@/components/usip/Enquiry";
 import { EmailAddress } from "@/components/usip/WriteEmail";
 import { printableName } from "@shared/fieldHygiene";
-
-function fmt$(n: any) {
-  // Full, comma-grouped amount to match the list pages (e.g. $1,250,000).
-  // The old K-only format mis-rendered millions as "$5000.0K". In the
-  // workspace's currency (F29), through the one formatter.
-  return formatAmount(Math.round(Number(n ?? 0)));
-}
 
 /** A line's money to the cent: a discounted line is rarely whole dollars. */
 function fmtCents(n: any) {
@@ -213,6 +207,7 @@ export default function OpportunityDetail() {
   // overrode the owner (F29).
   const { data: forecastHistory } = trpc.opportunities.forecastHistory.useQuery({ opportunityId: id }, { enabled: !Number.isNaN(id) });
 
+  const [editing, setEditing] = useState(false);
   const update = trpc.opportunities.update.useMutation({
     onSuccess: () => { invalidateDealReads(utils); toast.success("Saved"); },
     onError: (e) => toast.error(e.message),
@@ -263,6 +258,7 @@ export default function OpportunityDetail() {
   // Flags, not the key — see crm.getWithRelated.
   // By the name its own pipeline gives it, else the workspace's.
   const stageName = (key: string | null | undefined) => stageOptions.find((s) => s.key === key)?.label ?? stageLabel(key);
+  const amount = dealAmount(o.value);
   const isClosedWon = !!data.stageMeta?.isWon;
   const isClosedLost = !!data.stageMeta?.isLost;
   const reasonValue = isClosedWon ? o.winReason : isClosedLost ? o.lostReason : null;
@@ -295,7 +291,7 @@ export default function OpportunityDetail() {
               {!stageOptions.some((s) => s.key === o.stage) && <option value={o.stage}>{o.stage}</option>}
             </select>
           ) : <Badge variant="outline">{o.stage}</Badge>}
-          <Badge variant="secondary">{fmt$(o.value)}</Badge>
+          <Badge variant="secondary">{amount}</Badge>
           <Badge>{o.winProb}%</Badge>
           {o.daysInStage > 0 && <span className="text-xs text-muted-foreground">{o.daysInStage}d in stage</span>}
         </div>
@@ -334,7 +330,8 @@ export default function OpportunityDetail() {
             </div>
           );
         })()}
-        {o.nextStep &&<div className="text-muted-foreground text-xs">Next: <span className="text-foreground">{o.nextStep}</span></div>}
+        {o.ownerUserId && members && <div className="text-muted-foreground text-xs">Owner: <span className="text-foreground">{memberName(o.ownerUserId)}</span></div>}
+        {o.nextStep && <div className="text-muted-foreground text-xs">Next: <span className="text-foreground">{o.nextStep}</span></div>}
         {account && (
           <div className="flex items-center gap-2 pt-2"><Building2 className="size-4 text-muted-foreground" />
             <Link href={`/accounts/${account.id}`} className="hover:underline font-medium">{account.name}</Link>
@@ -468,7 +465,7 @@ export default function OpportunityDetail() {
         tourId="page-opportunity-detail"
         badges={<>
           <Badge variant="outline" className="text-[11px]">{stageName(o.stage)}</Badge>
-          <Badge variant="secondary" className="text-[11px]">{fmt$(o.value)}</Badge>
+          <Badge variant="secondary" className="text-[11px]">{amount}</Badge>
           <Badge className="text-[11px]">{o.winProb}%</Badge>
         </>}
         meta={<>
@@ -476,7 +473,9 @@ export default function OpportunityDetail() {
           {o.closeDate && <span>Close {formatCalendarDate(o.closeDate)}</span>}
           {o.daysInStage > 0 && <span>{o.daysInStage}d in stage</span>}
         </>}
-        actions={<ConfirmButton
+        actions={<>
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditing(true)}><Pencil className="size-3.5" /> Edit</Button>
+        <ConfirmButton
           variant="outline"
           size="sm"
           ariaLabel="Delete this opportunity"
@@ -488,8 +487,9 @@ export default function OpportunityDetail() {
           onConfirm={() => del.mutate({ id })}
         >
           <Trash2 className="size-4 mr-1" /> Delete
-        </ConfirmButton>}
+        </ConfirmButton></>}
       />
+      {editing && <EditDealDialog deal={o} lines={lineItems?.length ?? 0} onClose={() => setEditing(false)} />}
       <DetailBody>
         <EntityDetailTabs
           entityType="opportunity"
