@@ -310,7 +310,7 @@ const RELEASE_ADDRESS_CONFIRM: BulkActionDef["confirm"] = {
 };
 /** The badge on a person whose email waits for a confirmed address. */
 const AddressHoldBadge = () => (
-  <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300"
+  <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] bg-amber-500/15 text-amber-800 dark:text-amber-300"
     title="Their email waits: campaigns email only addresses marked valid. A manager can select them and choose Email anyway.">
     Address on hold
   </span>
@@ -596,7 +596,7 @@ function ProspectRow({
           );
         })()}
         {p.enrichmentStatus === "failed" && !p.enrichmentError && (
-          <div className="text-[11px] text-destructive/70 mt-0.5 italic">
+          <div className="text-[11px] text-destructive mt-0.5 italic">
             ⚠ Enrichment failed (no reason recorded — try again to capture it)
           </div>
         )}
@@ -732,9 +732,9 @@ function ProspectNotes({ prospectId, campaignId }: { prospectId: number; campaig
   const CATEGORIES = [
     { value: "general", label: "General", color: "bg-muted text-muted-foreground" },
     { value: "qualification", label: "Qualification", color: "bg-blue-500/10 text-blue-700 dark:text-blue-400" },
-    { value: "objection", label: "Objection", color: "bg-red-500/10 text-red-600" },
-    { value: "follow_up", label: "Follow-up", color: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
-    { value: "intel", label: "Intel", color: "bg-violet-500/10 text-violet-600" },
+    { value: "objection", label: "Objection", color: "bg-red-500/10 text-red-600 dark:text-red-400" },
+    { value: "follow_up", label: "Follow-up", color: "bg-amber-500/10 text-amber-800 dark:text-amber-400" },
+    { value: "intel", label: "Intel", color: "bg-violet-500/10 text-violet-600 dark:text-violet-400" },
   ];
   const catColor = (cat: string) => CATEGORIES.find(c => c.value === cat)?.color ?? "bg-muted text-muted-foreground";
   const catLabel = (cat: string) => CATEGORIES.find(c => c.value === cat)?.label ?? cat;
@@ -906,7 +906,7 @@ function ProspectNotes({ prospectId, campaignId }: { prospectId: number; campaig
                   <p className="text-xs leading-relaxed flex-1 whitespace-pre-wrap">
                     {note.body.split(/(@[\w.\- ]+)/).map((part, i) =>
                       part.startsWith("@") ? (
-                        <span key={i} className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-violet-500/10 text-violet-600 font-medium text-[10px]">
+                        <span key={i} className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-violet-500/10 text-violet-600 dark:text-violet-400 font-medium text-[10px]">
                           <AtSign className="size-2.5" />{part.slice(1)}
                         </span>
                       ) : part
@@ -1117,8 +1117,8 @@ function SequencePromptCard({ campaignId, campaign }: { campaignId: number; camp
 const STATUS_STYLE: Record<string, { label: string; cls: string }> = {
   pending:   { label: "Pending",   cls: "bg-muted text-muted-foreground" },
   approved:  { label: "Approved",  cls: "bg-blue-500/15 text-blue-700 dark:text-blue-400" },
-  enrolled:  { label: "Active",    cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  paused:    { label: "Paused",    cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400" },
+  enrolled:  { label: "Active",    cls: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-400" },
+  paused:    { label: "Paused",    cls: "bg-amber-500/15 text-amber-800 dark:text-amber-400" },
   canceled:  { label: "Canceled",  cls: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300" },
   completed: { label: "Completed", cls: "bg-teal-500/15 text-teal-700 dark:text-teal-400" },
   replied:   { label: "Replied",   cls: "bg-violet-500/15 text-violet-700 dark:text-violet-400" },
@@ -1376,7 +1376,7 @@ function SequencesTab({ campaignId, campaign, focus, onOpenSettings }: { campaig
                   <div className="text-[10px] text-muted-foreground truncate">{r.companyName ?? "—"}{r.email ? ` · ${r.email}` : ""}</div>
                 </div>
                 {r.copyHoldReason && (
-                  <span className="text-[10px] shrink-0 rounded px-1.5 py-0.5 bg-amber-500/15 text-amber-700 dark:text-amber-300" title={r.copyHoldReason}>
+                  <span className="text-[10px] shrink-0 rounded px-1.5 py-0.5 bg-amber-500/15 text-amber-800 dark:text-amber-300" title={r.copyHoldReason}>
                     Held for review
                   </span>
                 )}
@@ -1889,7 +1889,7 @@ function LogsTab({ campaignId, campaignStatus }: { campaignId: number; campaignS
           {/* The last tick (U22): is the engine still working this campaign? */}
           {lastTick.isLoading ? null : (
             <span
-              className={`rounded-full border px-2 py-0.5 text-[10px] ${tickStale ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border"}`}
+              className={`rounded-full border px-2 py-0.5 text-[10px] ${tickStale ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300" : "border-border"}`}
               title={tickAt ? `${tickAt.toLocaleString()}${lastTick.data?.phase ? ` · ${lastTick.data.phase}` : ""}${lastTick.data?.message ? ` — ${lastTick.data.message}` : ""}` : undefined}
             >
               {tickAt
@@ -3490,7 +3490,7 @@ function ARECampaignDetailPage() {
                   const outcome = (d: (typeof list)[number]) => {
                     const o = outcomeOf(d);
                     return o === "meeting" ? <Badge className="text-[10px] px-1.5 py-0 h-4 bg-emerald-600 text-white border-0">Meeting</Badge>
-                      : o === "replied" ? <Badge className="text-[10px] px-1.5 py-0 h-4 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">Replied</Badge>
+                      : o === "replied" ? <Badge className="text-[10px] px-1.5 py-0 h-4 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 border-emerald-500/30">Replied</Badge>
                         : o === "opened" ? <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-blue-500/30 text-blue-600 dark:text-blue-400">Opened</Badge>
                           : <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 text-muted-foreground">{OUTCOME_LABEL[o]}</Badge>;
                   };
@@ -4349,7 +4349,7 @@ function ARECampaignDetailPage() {
                     <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 pl-14 sm:block sm:w-auto sm:shrink-0 sm:space-y-0.5 sm:pl-0 sm:text-right">
                       <div className="text-[10px] text-muted-foreground">{rejectionKindLabel(item.rejectionKind)}</div>
                       {item.rejectionReason ? (
-                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 border-destructive/20 text-destructive/80 max-w-full sm:max-w-[160px] truncate block">
+                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 border-destructive/20 text-destructive max-w-full sm:max-w-[160px] truncate block">
                           {item.rejectionReason}
                         </Badge>
                       ) : (

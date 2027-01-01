@@ -117,7 +117,7 @@ function SourceRow({ s }: { s: Source }) {
   const budget = s.budget;
   const leads = budget?.buckets.find((b) => b.bucket === "leads");
   return (
-    <tr className={`border-t border-border/50 align-top ${s.runsAt == null ? "opacity-70" : ""}`}>
+    <tr className={`border-t border-border/50 align-top ${s.runsAt == null ? "bg-muted/30" : ""}`}>
       <td className="py-2 pr-3 whitespace-nowrap">
         <span className="text-[10px] tabular-nums text-muted-foreground">
           {s.runsAt == null ? "—" : ORDINAL[s.runsAt] ?? `${s.runsAt + 1}th`}
@@ -128,13 +128,13 @@ function SourceRow({ s }: { s: Source }) {
         <div className={`text-[11px] ${TONE_CLASS[v.tone]}`}>{v.text}</div>
         {/* Said plainly, because the empty cells to the right are not zeros. */}
         {!s.instrumented && (
-          <div className="text-[11px] text-muted-foreground/80 mt-0.5">
+          <div className="text-[11px] text-muted-foreground mt-0.5">
             Not instrumented — no credential, breaker or budget record exists for this source, so there is nothing to
             read a verdict from. If it fails, the only trace is its last attempt.
           </div>
         )}
         {s.breaker && !s.breaker.durable && (
-          <div className="text-[11px] text-muted-foreground/80 mt-0.5">
+          <div className="text-[11px] text-muted-foreground mt-0.5">
             Breaker state for this source is held in memory, not stored — a deploy forgets it.
           </div>
         )}
@@ -297,7 +297,7 @@ export function CampaignSourceHealth({ campaignId }: { campaignId: number }) {
           </table>
         </div>
 
-        <div className="text-[11px] text-muted-foreground/80">
+        <div className="text-[11px] text-muted-foreground">
           "Last attempt" is the engine's last discovery summary for this campaign. "Last found people" is the last time
           a source returned people that were saved, recorded since 2026-11-07, so an older success reads as none on
           record. Engine logs are kept {data.logRetentionDays} days, so "no attempt on record" means none in that window.

@@ -89,15 +89,15 @@ function StatusBadge({ status }: { status: string }) {
     return <Badge className="bg-green-500/15 text-green-700 dark:text-green-400 border-green-500/30 gap-1"><CheckCircle2 className="h-3 w-3" />Connected</Badge>;
   }
   if (status === "CONNECTING" || status === "PENDING") {
-    return <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 gap-1"><Loader2 className="h-3 w-3 animate-spin" />Connecting</Badge>;
+    return <Badge className="bg-amber-500/15 text-amber-800 dark:text-amber-400 border-amber-500/30 gap-1"><Loader2 className="h-3 w-3 animate-spin" />Connecting</Badge>;
   }
   if (status === "CREDENTIALS") {
-    return <Badge className="bg-amber-500/15 text-amber-700 border-amber-500/30 gap-1"><TriangleAlert className="h-3 w-3" />Credentials expired</Badge>;
+    return <Badge className="bg-amber-500/15 text-amber-800 dark:text-amber-400 border-amber-500/30 gap-1"><TriangleAlert className="h-3 w-3" />Credentials expired</Badge>;
   }
   if (status === "STOPPED" || status === "ERROR") {
-    return <Badge className="bg-red-500/15 text-red-600 border-red-500/30 gap-1"><XCircle className="h-3 w-3" />{status === "STOPPED" ? "Stopped" : "Error"}</Badge>;
+    return <Badge className="bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30 gap-1"><XCircle className="h-3 w-3" />{status === "STOPPED" ? "Stopped" : "Error"}</Badge>;
   }
-  return <Badge className="bg-red-500/15 text-red-600 border-red-500/30 gap-1"><AlertCircle className="h-3 w-3" />Disconnected</Badge>;
+  return <Badge className="bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30 gap-1"><AlertCircle className="h-3 w-3" />Disconnected</Badge>;
 }
 
 // ─── Connect Dialog ───────────────────────────────────────────────────────────
@@ -475,14 +475,14 @@ export default function ConnectedAccounts() {
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
       {/* Connecting banner - shown while auth tab is open */}
       {isConnecting && (
-        <div className="mx-6 mt-4 flex items-center gap-3 rounded-lg border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700">
+        <div className="mx-6 mt-4 flex items-center gap-3 rounded-lg border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
           <Loader2 className="h-4 w-4 animate-spin shrink-0" />
           <span className="font-medium">Connecting...</span>
           <span className="text-amber-700 dark:text-amber-400">Complete the authentication in the new tab. This page will update automatically when the connection is established.</span>
           <Button
             variant="ghost"
             size="sm"
-            className="ml-auto text-amber-700 hover:bg-amber-500/20 h-6 px-2 text-xs"
+            className="ml-auto text-amber-700 dark:text-amber-400 hover:bg-amber-500/20 h-6 px-2 text-xs"
             onClick={() => setIsConnecting(false)}
           >
             Dismiss
@@ -495,7 +495,7 @@ export default function ConnectedAccounts() {
           <div className="flex items-start justify-between gap-3 mb-3">
             <div className="flex items-start gap-3">
               <TriangleAlert className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
-              <div className="text-amber-800">
+              <div className="text-amber-800 dark:text-amber-400">
                 <span className="font-semibold">Action required: </span>
                 <span>
                   {accounts.filter((a) => EXPIRED_STATUSES.has(a.status)).length} account{accounts.filter((a) => EXPIRED_STATUSES.has(a.status)).length > 1 ? "s" : ""} need{accounts.filter((a) => EXPIRED_STATUSES.has(a.status)).length === 1 ? "s" : ""} to be reconnected to restore access.
@@ -506,7 +506,7 @@ export default function ConnectedAccounts() {
               <Button
                 size="sm"
                 variant="outline"
-                className="shrink-0 border-amber-500 text-amber-800 hover:bg-amber-500/20 hover:border-amber-600 font-medium text-xs"
+                className="shrink-0 border-amber-500 text-amber-800 dark:text-amber-400 hover:bg-amber-500/20 hover:border-amber-600 font-medium text-xs"
                 onClick={handleReconnectAll}
                 disabled={isReconnectingAll || generateLink.isPending}
               >
@@ -531,7 +531,7 @@ export default function ConnectedAccounts() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="shrink-0 border-amber-500 text-amber-800 hover:bg-amber-500/20 hover:border-amber-600 font-medium"
+                  className="shrink-0 border-amber-500 text-amber-800 dark:text-amber-400 hover:bg-amber-500/20 hover:border-amber-600 font-medium"
                   onClick={() => handleReconnect(acc.unipileAccountId)}
                   disabled={generateLink.isPending}
                 >
@@ -624,7 +624,7 @@ export default function ConnectedAccounts() {
                       <Card key={acc.id} className="hover:shadow-md transition-shadow">
                         <CardHeader className={`pb-2 ${EXPIRED_STATUSES.has(acc.status) ? "border-b border-amber-400/30 bg-amber-500/5 rounded-t-lg" : ""}`}>
                           {EXPIRED_STATUSES.has(acc.status) && (
-                            <div className="flex items-center gap-1.5 text-xs text-amber-700 font-medium mb-2">
+                            <div className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400 font-medium mb-2">
                               <TriangleAlert className="h-3.5 w-3.5" />
                               This account needs to be reconnected
                             </div>
@@ -674,7 +674,7 @@ export default function ConnectedAccounts() {
                             <Button
                               variant="outline"
                               size="sm"
-                              className={`flex-1 ${EXPIRED_STATUSES.has(acc.status) ? "border-amber-400 text-amber-700 hover:bg-amber-500/10 hover:border-amber-500 font-medium" : ""}`}
+                              className={`flex-1 ${EXPIRED_STATUSES.has(acc.status) ? "border-amber-400 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 hover:border-amber-500 font-medium" : ""}`}
                               onClick={() => handleReconnect(acc.unipileAccountId)}
                             >
                               <RefreshCw className="h-3 w-3 mr-1" />

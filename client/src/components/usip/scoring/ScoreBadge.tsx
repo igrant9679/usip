@@ -107,8 +107,8 @@ export function ScorePopover({
 
             {b?.disqualifiers && b.disqualifiers.length > 0 && (
               <div className="rounded border border-red-200 bg-red-50 p-2">
-                <div className="text-[10px] font-semibold uppercase text-red-700">Disqualified</div>
-                {b.disqualifiers.map((d, i) => <div key={i} className="text-[11px] text-red-700">{d}</div>)}
+                <div className="text-[10px] font-semibold uppercase text-red-700 dark:text-red-400">Disqualified</div>
+                {b.disqualifiers.map((d, i) => <div key={i} className="text-[11px] text-red-700 dark:text-red-400">{d}</div>)}
               </div>
             )}
 
@@ -117,7 +117,7 @@ export function ScorePopover({
                 <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Contributing</div>
                 {b.matched.map((m, i) => (
                   <div key={i} className="flex items-start justify-between gap-2 text-[11px]">
-                    <span className="text-emerald-700 font-medium tabular-nums">+{m.points}</span>
+                    <span className="text-emerald-700 dark:text-emerald-400 font-medium tabular-nums">+{m.points}</span>
                     <span className="flex-1 text-right text-muted-foreground">{m.explanation.replace(/^\+?\d+\s*/, "")}</span>
                   </div>
                 ))}

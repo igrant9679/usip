@@ -252,7 +252,7 @@ function ConnectionCard({
       sub="Your workspace's xAI API key powers all voice agents. Stored encrypted; get a key at console.x.ai. Voice usage is billed by xAI at their per-minute rate."
     >
       <div className="flex items-center gap-2 text-[13px]">
-        <ShieldCheck className={cn("size-4", configured ? "text-emerald-600" : "text-muted-foreground")} />
+        <ShieldCheck className={cn("size-4", configured ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")} />
         {configured ? (
           <span>Connected <span className="text-muted-foreground">· {sharedFrom ? `using ${sharedFrom}'s key` : `key ${masked}`}</span></span>
         ) : (
@@ -516,7 +516,7 @@ function TestCallDialog({ open, agent, onClose }: { open: boolean; agent: Agent;
           <p className="text-[11px] text-muted-foreground">
             Only call your own phone: a number that belongs to someone in People, Leads or Contacts is refused. On Plivo's free trial, the number must be verified in Plivo first. Up to 10 test calls a day.
           </p>
-          {paused && <p role="alert" className="text-[11px] text-amber-700">AI calls are paused, so test calls are too. Turn them back on in the AI calls card to place one.</p>}
+          {paused && <p role="alert" className="text-[11px] text-amber-700 dark:text-amber-400">AI calls are paused, so test calls are too. Turn them back on in the AI calls card to place one.</p>}
         </div>
         {numbers.length > 1 && (
           <div className="space-y-1.5">

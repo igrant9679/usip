@@ -102,8 +102,8 @@ export default function Library() {
           );
         })}
 
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground pt-2">
-          <Command className="size-3.5" /> Tip: press <kbd className="px-1 py-0.5 rounded border bg-muted text-[10px]">Ctrl</kbd>+<kbd className="px-1 py-0.5 rounded border bg-muted text-[10px]">K</kbd> anywhere to jump to any of these, tabs included.
+        <p className="text-xs text-muted-foreground pt-2">
+          <Command className="mr-1.5 inline size-3.5 align-text-bottom" />Tip: press <kbd className="px-1 py-0.5 rounded border bg-muted text-[10px]">Ctrl</kbd>+<kbd className="px-1 py-0.5 rounded border bg-muted text-[10px]">K</kbd> anywhere to jump to any of these, tabs included.
         </p>
       </div>
     </Shell>

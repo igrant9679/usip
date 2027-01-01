@@ -4,6 +4,7 @@
  * Right column: associated account card + contacts with roles.
  */
 import { Building2, ExternalLink, TrendingUp, Calendar, Clock } from "lucide-react";
+import { accentText } from "@/lib/accentFill";
 import { formatCalendarDate } from "@shared/calendarDate";
 import { InfoPanel } from "./InfoPanel";
 import { AssociatedEntitiesList, type AssociatedEntity } from "./AssociatedEntitiesList";
@@ -88,7 +89,7 @@ function WinProbBar({ prob }: { prob: number }) {
       <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
         <div className="h-full rounded-full transition-all" style={{ width: `${prob}%`, backgroundColor: color }} />
       </div>
-      <span className="text-xs font-medium" style={{ color }}>{prob}%</span>
+      <span className="text-xs font-medium" style={{ color: accentText(color) }}>{prob}%</span>
     </div>
   );
 }

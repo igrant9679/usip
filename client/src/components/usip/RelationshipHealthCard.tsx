@@ -14,8 +14,8 @@ import { toast } from "sonner";
 
 export const BAND_LABEL = { healthy: "Healthy", watch: "Watch", at_risk: "At risk" } as const;
 export const BAND_STYLE = {
-  healthy: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-  watch: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  healthy: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
+  watch: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
   at_risk: "bg-red-500/15 text-red-700 dark:text-red-300",
 } as const;
 

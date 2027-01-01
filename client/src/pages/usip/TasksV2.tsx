@@ -21,6 +21,7 @@
  * scope and "recently closed" rules are @shared/taskRules.
  */
 import { useEffect, useMemo, useState } from "react";
+import { accentText } from "@/lib/accentFill";
 import { clearYear } from "@shared/clearYear";
 import { SHOW_MORE_STEP, useShowMore } from "@/hooks/useShowMore";
 import { useRowSelection } from "@/hooks/useRowSelection";
@@ -453,7 +454,7 @@ export default function TasksV2() {
     return (
       <div className="rounded-xl border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${color}` }}>
         <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
-        <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color }}>{value}</div>
+        <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color: accentText(color) }}>{value}</div>
       </div>
     );
   };
@@ -546,7 +547,7 @@ export default function TasksV2() {
                 ever called it. Completing a task that should not exist leaves it
                 in the done pile skewing every count that reads it. */}
             <DropdownMenuItem
-              className="text-rose-600 focus:text-rose-600"
+              className="text-rose-600 dark:text-rose-400 focus:text-rose-600 dark:focus:text-rose-400"
               onClick={() => confirmAction(
                 {
                   title: "Delete this task?",

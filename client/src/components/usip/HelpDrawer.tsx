@@ -323,7 +323,7 @@ function TourCard({
       <button
         onClick={handleStart}
         disabled={loading}
-        className="flex-shrink-0 px-3 py-1.5 text-xs font-medium text-violet-600 border border-violet-200 hover:bg-violet-50 rounded-lg disabled:opacity-50"
+        className="flex-shrink-0 px-3 py-1.5 text-xs font-medium text-violet-600 dark:text-violet-400 border border-violet-200 hover:bg-violet-50 dark:hover:bg-violet-500/15 rounded-lg disabled:opacity-50"
       >
         {loading ? "Loading…" : isCompleted ? "Replay" : isInProgress ? "Resume" : "Start"}
       </button>
@@ -411,7 +411,7 @@ export function HelpDrawer({ onClose }: { onClose: () => void }) {
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <div className="flex items-center gap-2">
-            <span className="text-violet-600 font-bold text-sm">Help Center</span>
+            <span className="text-violet-600 dark:text-violet-400 font-bold text-sm">Help Center</span>
             <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{pageKey}</span>
             <button type="button" data-help-whats-new="" onClick={() => { onClose(); openWhatsNew(); }} className="text-xs text-primary hover:underline">What's new</button>
           </div>
@@ -431,7 +431,7 @@ export function HelpDrawer({ onClose }: { onClose: () => void }) {
               onClick={() => setActiveTab(tab.id)}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors ${
                 activeTab === tab.id
-                  ? "text-violet-600 border-b-2 border-violet-600"
+                  ? "text-violet-600 dark:text-violet-400 border-b-2 border-violet-600"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >

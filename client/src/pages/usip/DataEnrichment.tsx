@@ -8,7 +8,7 @@
  * the other tabs are connect/upsell landings (no backend yet).
  */
 import { clearYear } from "@shared/clearYear";
-import { accentFill } from "@/lib/accentFill";
+import { accentText, accentFill } from "@/lib/accentFill";
 import { Suspense, useEffect, useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { useLocation, useSearch } from "wouter";
@@ -220,7 +220,7 @@ export default function DataEnrichment() {
     return (
       <div className="rounded-xl border bg-card p-3 shadow-sm min-w-0" style={{ borderLeft: `3px solid ${accent}`, backgroundImage: `linear-gradient(135deg, ${accent}14 0%, transparent 70%)` }}>
         <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-muted-foreground"><Icon className="size-3.5" /> {label}</div>
-        <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color: accent }}>{value}</div>
+        <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color: accentText(accent) }}>{value}</div>
         {hint && <div className="text-[11px] text-muted-foreground">{hint}</div>}
       </div>
     );
@@ -254,7 +254,7 @@ export default function DataEnrichment() {
               key={t}
               onClick={() => setTab(t)}
               className={cn("relative px-3 py-2 text-[13px] whitespace-nowrap transition-colors", tab === t ? "font-semibold" : "text-muted-foreground hover:text-foreground")}
-              style={tab === t ? { color: accent } : undefined}
+              style={tab === t ? { color: accentText(accent) } : undefined}
             >
               <span className="inline-flex items-center gap-1.5">{t}{t === "Job change alerts" && pendingMoves > 0 && <span className="text-[10px] font-semibold px-1 py-0.5 rounded-full tabular-nums" style={accentFill(accent)}>{pendingMoves}</span>}</span>
               {tab === t && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full" style={{ backgroundColor: accent }} />}
@@ -424,7 +424,7 @@ export default function DataEnrichment() {
                           <div className="flex items-center gap-2">
                             <span className="text-[13px] font-semibold truncate">{jc.name}</span>
                             {jc.title && <span className="text-[11px] text-muted-foreground truncate">· {jc.title}</span>}
-                            <span className="text-[10px] font-medium px-1 py-0.5 rounded" style={{ backgroundColor: `${accent}1f`, color: accent }}>
+                            <span className="text-[10px] font-medium px-1 py-0.5 rounded" style={{ backgroundColor: `${accent}1f`, color: accentText(accent) }}>
                               {isCompany ? "Company" : "Title"} change
                             </span>
                           </div>

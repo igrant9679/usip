@@ -19,7 +19,7 @@
  * address itself (path and query): it names the record on screen, so "this
  * person" needs no explaining (shared/assistantScreen).
  */
-import { accentFill } from "@/lib/accentFill";
+import { accentText, accentFill } from "@/lib/accentFill";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { ChatMarkdown } from "@/components/usip/ChatMarkdown";
@@ -57,7 +57,7 @@ function TourButton({ tour, accent }: { tour: TourOffer; accent: string }) {
   return (
     <button type="button" onClick={begin} disabled={busy}
       className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium hover:bg-background transition-colors disabled:opacity-60"
-      style={{ borderColor: `${accent}55`, color: accent }}>
+      style={{ borderColor: `${accent}55`, color: accentText(accent) }}>
       {busy ? <Loader2 className="size-3 animate-spin" /> : <PlayCircle className="size-3" />}
       Show me: {tour.name}{tour.estimatedMinutes ? ` (about ${tour.estimatedMinutes} min)` : ""}
     </button>
@@ -260,7 +260,7 @@ function MessageRow({ m, index, accent, loading, onConfirm, onDecline, onPick }:
         {m.role === "assistant" && (m.navigations?.length ?? 0) > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {m.navigations!.map((n, j) => (
-              <Link key={j} href={n.href} className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium hover:bg-background transition-colors" style={{ borderColor: `${accent}55`, color: accent }}>
+              <Link key={j} href={n.href} className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium hover:bg-background transition-colors" style={{ borderColor: `${accent}55`, color: accentText(accent) }}>
                 {n.label} <ArrowRight className="size-3" />
               </Link>
             ))}
@@ -296,7 +296,7 @@ function MessageRow({ m, index, accent, loading, onConfirm, onDecline, onPick }:
               <button key={opt} type="button" disabled={loading || m.answered}
                 onClick={() => onPick(opt)}
                 className="rounded-full border px-2.5 py-1 text-xs font-medium hover:bg-background transition-colors disabled:opacity-50"
-                style={{ borderColor: `${accent}66`, color: m.answered ? undefined : accent }}>
+                style={{ borderColor: `${accent}66`, color: m.answered ? undefined : accentText(accent) }}>
                 {opt}
               </button>
             ))}

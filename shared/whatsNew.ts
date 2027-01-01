@@ -37,6 +37,18 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "paused-campaign-waits", at: "2027-01-01T03:35:00Z",
+    title: "A paused campaign's emails say they are waiting",
+    body: "On Emails they read \"Waiting\" with the reason, where they used to read \"Scheduled\" with a date that had passed. The Scheduled box counts how many wait. The campaign's own page says its overdue steps go once it is started, and get new times then.",
+    href: "/v2/emails",
+  },
+  {
+    id: "easier-to-read", at: "2027-01-01T03:34:00Z",
+    title: "Easier to read, above all in the dark theme",
+    body: "Figures, links and status words that were too pale now stand out on every page, in light and dark. Names cut off with \"…\" show in full when you rest the pointer on them. Pop-up boxes keep their words while they close, and a second click on the way out does nothing.",
+    href: "/v2/settings/appearance",
+  },
+  {
     id: "long-chats-go-on", at: "2027-01-01T03:05:00Z",
     title: "Elsie keeps up in a long chat",
     body: "After about a dozen questions in one chat, Elsie went on from how it began and had lost her latest answers. She now goes on from the last thing said, and asks you to say it again when you mean something from too far back. Ask AI in Help does the same.",

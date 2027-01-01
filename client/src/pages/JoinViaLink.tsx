@@ -214,7 +214,7 @@ export default function JoinViaLink() {
               <Input id="confirm" type={showPassword ? "text" : "password"} required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
             </div>
 
-            {error && <p className="text-sm text-rose-600">{error}</p>}
+            {error && <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
 
             <Button type="submit" className="w-full" disabled={submitting}>
               {submitting ? <Loader2 className="size-4 mr-1 animate-spin" /> : <CheckCircle2 className="size-4 mr-1" />}

@@ -31,7 +31,12 @@ export default function AgreementSign() {
     <div className="min-h-screen bg-muted/30 px-4 py-10">
       <div className="mx-auto max-w-2xl rounded-xl border bg-card p-6 shadow-sm">
         {isLoading ? <Skeleton className="h-64 w-full" /> : error || !data ? (
-          <p className="text-sm text-muted-foreground">{error?.message ?? "This signing link isn't available."}</p>
+          // A link cut short in copying is refused before it is looked up, in the checker's own words ("at least 16 characters").
+          <p className="text-sm text-muted-foreground">
+            {error?.data?.code === "BAD_REQUEST"
+              ? "This signing link isn't complete. Part of it may have been lost when it was copied: open it from the message you were sent, or ask the sender for a new one."
+              : error?.message ?? "This signing link isn't available."}
+          </p>
         ) : (
           <>
             <p className="text-xs font-semibold uppercase tracking-wide text-primary">{data.from}</p>

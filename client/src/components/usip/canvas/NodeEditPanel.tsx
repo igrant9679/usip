@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
+import { accentText } from "@/lib/accentFill";
 import {
   Bot,
   Clock,
@@ -589,7 +590,7 @@ function LinkedInDmFields({
     <Section title="LinkedIn direct message">
       <div className="rounded-md bg-[#0A66C2]/10 border border-[#0A66C2]/30 p-3 flex gap-2">
         <Link2 className="size-4 shrink-0 mt-0.5" style={{ color: "#0A66C2" }} />
-        <p className="text-xs" style={{ color: "#0A66C2" }}>
+        <p className="text-xs" style={{ color: accentText("#0A66C2") }}>
           Sends a direct message via LinkedIn through your connected Unipile account. The recipient must be a 1st-degree connection.
         </p>
       </div>
@@ -652,7 +653,7 @@ function LinkedInInviteFields({
     <Section title="LinkedIn connection invite">
       <div className="rounded-md bg-[#0A66C2]/10 border border-[#0A66C2]/30 p-3 flex gap-2">
         <UserPlus className="size-4 shrink-0 mt-0.5" style={{ color: "#0A66C2" }} />
-        <p className="text-xs" style={{ color: "#0A66C2" }}>
+        <p className="text-xs" style={{ color: accentText("#0A66C2") }}>
           Sends a LinkedIn connection request with an optional personalised note. Leave the note blank to send without a message.
         </p>
       </div>

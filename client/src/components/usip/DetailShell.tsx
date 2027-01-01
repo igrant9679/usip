@@ -17,6 +17,7 @@ import { useLocation } from "wouter";
 import { ArrowLeft } from "lucide-react";
 import { useAccentColor } from "@/components/usip/Shell";
 import { cn } from "@/lib/utils";
+import { accentFill, accentText } from "@/lib/accentFill";
 
 export function DetailHeader({
   back, icon, avatar, title, badges, meta, actions, tourId,
@@ -106,16 +107,16 @@ export function LifecycleStepper({ stage, hrefs }: { stage: LifecycleStage; href
       {order.map((s, i) => {
         const done = i <= reached;
         const href = hrefs?.[s];
-        const cls = cn("text-[11px] font-medium rounded-full px-2 py-0.5 border transition-colors", done ? "text-white border-transparent" : "text-muted-foreground border-border bg-transparent");
+        const cls = cn("text-[11px] font-medium rounded-full px-2 py-0.5 border transition-colors", done ? "border-transparent" : "text-muted-foreground border-border bg-transparent");
         const el = (
-          <span key={s} role="listitem" className={cls} style={done ? { backgroundColor: i === reached ? accent : `${accent}99` } : undefined}>
+          <span key={s} role="listitem" className={cls} style={done ? (i === reached ? accentFill(accent) : { backgroundColor: `${accent}1f`, color: accentText(accent) }) : undefined}>
             {labels[s]}
           </span>
         );
         return (
           <span key={s} className="inline-flex items-center gap-1">
             {href && done ? <button type="button" onClick={() => setLocation(href)} className="contents">{el}</button> : el}
-            {i < order.length - 1 && <span aria-hidden className="text-muted-foreground/50 text-[10px]">›</span>}
+            {i < order.length - 1 && <span aria-hidden className="text-muted-foreground text-[10px]">›</span>}
           </span>
         );
       })}

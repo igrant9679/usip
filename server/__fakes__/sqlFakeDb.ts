@@ -471,7 +471,7 @@ export function makeSqlFakeDb(opts: {
         seq.set(name, id);
         const row: Row = {};
         for (const k of Object.keys(getTableColumns(table))) row[k] = null;
-        Object.assign(row, { createdAt: new Date(), updatedAt: new Date(), savedAt: new Date() }, v, { id });
+        Object.assign(row, { createdAt: new Date(), updatedAt: new Date(), savedAt: new Date() }, v, typeof v.id === "string" ? {} : { id });
         rowsOf(name).push(row);
         return row;
       });

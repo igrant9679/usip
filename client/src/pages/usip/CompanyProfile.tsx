@@ -124,7 +124,7 @@ export default function CompanyProfile() {
             {score?.rating && <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${RATING_STYLE[score.rating] ?? RATING_STYLE.not_a_fit}`}>{score.value != null ? Math.round(score.value) : "–"} {score.rating.replace("_", " ")}</span>}
             {c.accountStage && <Badge variant="outline" className="text-[11px]">{c.accountStage}</Badge>}
             {c.dataStatus && <Badge variant="secondary" className="text-[11px] capitalize">{c.dataStatus}</Badge>}
-            {(c as any).archivedAt && <Badge variant="outline" className="text-[11px] border-amber-500/50 text-amber-700">Archived</Badge>}
+            {(c as any).archivedAt && <Badge variant="outline" className="text-[11px] border-amber-500/50 text-amber-700 dark:text-amber-400">Archived</Badge>}
           </>}
           meta={<>
             {c.domain && <a href={`https://${c.domain}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Globe className="size-3.5" />{c.domain}</a>}
@@ -143,7 +143,7 @@ export default function CompanyProfile() {
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setLocation(`/v2/people?q=${encodeURIComponent(c.name ?? "")}`)}><Sparkles className="size-3.5" /> Find people</Button>
             {isAdmin && ((c as any).archivedAt
               ? <Button size="sm" variant="outline" className="gap-1.5" disabled={restore.isPending} onClick={() => restore.mutate({ accountId: id })}><ArchiveRestore className="size-3.5" /> Restore</Button>
-              : <Button aria-label="Archive company" size="sm" variant="outline" className="gap-1.5 text-red-600" onClick={() => { confirmAction({ title: `Archive ${c.name}?`, description: "The company is hidden from active views. You can restore it from Companies → Archived.", confirmLabel: "Archive", destructive: false }, () => { archive.mutate({ accountId: id }); }); }}><Archive className="size-3.5" /></Button>)}
+              : <Button aria-label="Archive company" size="sm" variant="outline" className="gap-1.5 text-red-600 dark:text-red-400" onClick={() => { confirmAction({ title: `Archive ${c.name}?`, description: "The company is hidden from active views. You can restore it from Companies → Archived.", confirmLabel: "Archive", destructive: false }, () => { archive.mutate({ accountId: id }); }); }}><Archive className="size-3.5" /></Button>)}
           </>}
         />
 

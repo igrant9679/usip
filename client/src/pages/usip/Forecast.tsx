@@ -199,7 +199,7 @@ export function ForecastCall() {
                   return (
                     <tr key={d.id}>
                       <td className="px-3 py-2"><Link href={`/opportunities/${d.id}`} className="hover:underline font-medium">{d.name}</Link>
-                        {d.overdue && <span className="ml-2 inline-flex items-center gap-0.5 text-[10px] text-rose-700"><AlertTriangle className="size-3" />close date passed</span>}
+                        {d.overdue && <span className="ml-2 inline-flex items-center gap-0.5 text-[10px] text-rose-700 dark:text-rose-400"><AlertTriangle className="size-3" />close date passed</span>}
                       </td>
                       <td className="px-3 py-2">{nameOf(d.ownerUserId)}</td>
                       <td className="px-3 py-2 tabular-nums">{d.closeDate ?? "—"}</td>

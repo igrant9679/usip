@@ -165,7 +165,7 @@ export function AiCallQueue({ accent }: { accent: string }) {
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
                       <div className="flex items-center gap-1">
-                        <Clock className={cn("size-3", open ? "text-emerald-600" : "text-muted-foreground")} /> {localTime(r.timezone)}
+                        <Clock className={cn("size-3", open ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")} /> {localTime(r.timezone)}
                       </div>
                       <div className="text-[11px] text-muted-foreground">{open ? "In calling hours" : "Outside calling hours"}</div>
                     </td>

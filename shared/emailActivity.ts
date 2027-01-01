@@ -93,6 +93,26 @@ export interface EmailFeedRow {
   sendingAccountId: number | null;
   userId: number | null;
   stepIndex: number | null;
+  /** A campaign step that won't go at its time: its campaign isn't active, or the workspace's outbound is paused. */
+  waitsFor?: "campaign" | "workspace" | null;
+}
+
+/**
+ * What the row says it is. A paused campaign's steps read "Scheduled" with a
+ * date weeks gone (2027-01-01): nothing goes until the campaign is started, so
+ * they are waiting, and say for what.
+ */
+export function statusWord(row: Pick<EmailFeedRow, "status" | "bounceType" | "waitsFor">): string {
+  if (row.status === "bounced") return `bounced${row.bounceType ? ` · ${row.bounceType}` : ""}`;
+  if (row.waitsFor) return "waiting";
+  return row.status.replace(/_/g, " ");
+}
+
+/** Why a step is waiting, and what sets it going. Null for any other row. */
+export function waitingNote(row: Pick<EmailFeedRow, "waitsFor">): string | null {
+  if (row.waitsFor === "campaign") return "Its campaign isn't running. It goes after the campaign is started, and gets a new time then if this one has passed.";
+  if (row.waitsFor === "workspace") return "Outbound is paused for this workspace. It goes after the pause is lifted.";
+  return null;
 }
 
 /**
@@ -128,10 +148,10 @@ export function failureReasonFor(status: string, reason: string | null | undefin
  * What the row's date is. A draft's is when it was written, a campaign step's
  * is when it is due until it was tried: both were called "Sent" (2026-12-31).
  */
-export function dateWord(row: Pick<EmailFeedRow, "direction" | "kind" | "status">): string {
+export function dateWord(row: Pick<EmailFeedRow, "direction" | "kind" | "status" | "waitsFor">): string {
   if (row.direction === "inbound") return "Received";
   if (row.kind === "draft") return "Written";
-  if (row.kind === "queued") return row.status === "scheduled" || row.status === "paused" ? "Scheduled" : "Stopped";
+  if (row.kind === "queued") return row.status === "scheduled" || row.status === "paused" ? (row.waitsFor ? "Planned for" : "Scheduled") : "Stopped";
   return row.status === "failed" ? "Tried" : "Sent";
 }
 

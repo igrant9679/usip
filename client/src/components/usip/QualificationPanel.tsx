@@ -16,8 +16,8 @@ import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 const BAND_STYLE = {
-  go: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-  review: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  go: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-400",
+  review: "bg-amber-500/15 text-amber-800 dark:text-amber-400",
   no_go: "bg-rose-500/15 text-rose-600 dark:text-rose-400",
 } as const;
 

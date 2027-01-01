@@ -9,6 +9,7 @@
  * so in words, and a rate over nothing sent is a dash rather than "0%".
  */
 import { trpc } from "@/lib/trpc";
+import { accentText } from "@/lib/accentFill";
 
 type StepRow = {
   stepIndex: number;
@@ -39,7 +40,7 @@ export function SequenceStepBreakdown({ sequenceId, accent }: { sequenceId: numb
     <div className="px-4 pb-6 md:px-6 max-w-3xl mx-auto">
       <div className="rounded-xl border bg-card shadow-sm">
         <div className="px-3 pt-3 pb-2">
-          <h2 className="text-sm font-semibold" style={{ color: accent }}>Per step</h2>
+          <h2 className="text-sm font-semibold" style={{ color: accentText(accent) }}>Per step</h2>
           <p className="text-[11px] text-muted-foreground">All time. Replies here are genuine replies to that step's emails.</p>
         </div>
         {query.isError ? (

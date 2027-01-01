@@ -366,7 +366,7 @@ export default function LinkedInEnrichmentImport() {
               placeholder={"One LinkedIn profile URL per line\nhttps://www.linkedin.com/in/jane-smith\nhttps://www.linkedin.com/in/john-doe, John Doe, Acme"}
               className="min-h-[120px] font-mono text-xs"
             />
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="outline" onClick={onParsePaste} disabled={!paste.trim()}>
                 Parse pasted URLs
               </Button>
@@ -407,7 +407,7 @@ export default function LinkedInEnrichmentImport() {
                   ))}
                 </div>
                 {file.mapping.linkedinUrl === undefined && (
-                  <p className="text-xs text-amber-700">Choose the column that holds the LinkedIn profile URLs.</p>
+                  <p className="text-xs text-amber-700 dark:text-amber-400">Choose the column that holds the LinkedIn profile URLs.</p>
                 )}
                 {preview && preview.fields.length > 0 && (
                   <div className="space-y-1" data-testid="linkedin-mapping-preview">
@@ -429,7 +429,7 @@ export default function LinkedInEnrichmentImport() {
                                 <td key={k} className="px-2 py-1 max-w-[180px] truncate" title={r.values[k] ?? ""}>{r.values[k] || <span className="text-muted-foreground">—</span>}</td>
                               ))}
                               <td className="px-2 py-1 whitespace-nowrap">
-                                {r.status === "ok" ? "Yes" : r.status === "no_url" ? <span className="text-amber-700">No URL, left out</span> : <span className="text-amber-700">Not a profile URL</span>}
+                                {r.status === "ok" ? "Yes" : r.status === "no_url" ? <span className="text-amber-700 dark:text-amber-400">No URL, left out</span> : <span className="text-amber-700 dark:text-amber-400">Not a profile URL</span>}
                               </td>
                             </tr>
                           ))}
@@ -437,7 +437,7 @@ export default function LinkedInEnrichmentImport() {
                       </table>
                     </div>
                     {(preview.noUrl > 0 || preview.notProfile > 0) && (
-                      <p className="text-[11px] text-amber-700">
+                      <p className="text-[11px] text-amber-700 dark:text-amber-400">
                         {preview.noUrl > 0 ? `${preview.noUrl.toLocaleString()} row${preview.noUrl === 1 ? " has" : "s have"} no URL in this column and will be left out. ` : ""}
                         {preview.notProfile > 0 ? `${preview.notProfile.toLocaleString()} ${preview.notProfile === 1 ? "is" : "are"} not a LinkedIn profile URL and will be marked invalid. ` : ""}
                         If that is a lot, check the URL column above.

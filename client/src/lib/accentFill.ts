@@ -52,6 +52,47 @@ export function accentVars(owner: "list" | "people", accent: string): CSSPropert
   return { [`--${owner}-accent`]: accent, ...(HEX.test(accent) ? { [`--${owner}-accent-label`]: labelOn(accent) } : {}) } as CSSProperties;
 }
 
+/** The theme's text, card and page as the browser draws them (index.css --foreground, --card, --background). */
+const PAGE = {
+  light: { ink: "#182020", under: ["#fdfcf9", "#f8f6ee"] },
+  dark: { ink: "#e6e5df", under: ["#131d1d", "#0b1313"] },
+};
+const mix = (a: string, b: string, share: number) => "#" + [1, 3, 5]
+  .map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * share + parseInt(b.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, "0")).join("");
+
+/** How much of a colour, in percent, its words keep on a light or a dark page: all of it where that reads at 4.5:1, plain or on its own tint. */
+export function wordShare(hex: string, theme: "light" | "dark"): number {
+  const { ink, under } = PAGE[theme];
+  const backs = under.flatMap((u) => [u, mix(hex, u, 0x1f / 255)]);
+  for (let pct = 100; pct > 0; pct -= 5) {
+    const words = mix(hex, ink, pct / 100);
+    if (backs.every((b) => contrastRatio(words, b) >= 4.5)) return pct;
+  }
+  return 0;
+}
+
+const wordColours = new Map<string, string>();
+/**
+ * Words and figures written in the accent (2027-01-01). The accents are chosen
+ * as fills: as words on the light page blue read at 3.6 to 1, amber at 2.1, and
+ * the deep light-theme shades at 2.6 on the dark one, where 4.5 is readable. A
+ * word keeps as much of the colour as reads in the theme it is in; the rest is
+ * the page's own text colour. Icons, rules, dots and fills keep the plain accent.
+ */
+export function accentText(accent: string): string {
+  if (!/^#[0-9a-f]{6}$/i.test(accent)) return accent;
+  let text = wordColours.get(accent);
+  if (!text) {
+    const part = (theme: "light" | "dark") => { const pct = wordShare(accent, theme); return pct === 100 ? accent : `color-mix(in srgb, ${accent} ${pct}%, var(--foreground))`; };
+    const [light, dark] = [part("light"), part("dark")];
+    wordColours.set(accent, text = light === dark ? light : `light-dark(${light}, ${dark})`);
+  }
+  return text;
+}
+
+/** The accent, a shade deeper: for the one button that stands beside others in the plain accent. */
+export const deeper = (accent: string) => (/^#[0-9a-f]{6}$/i.test(accent) ? mix(accent, "#000000", 0.85) : accent);
+
 /** Style for anything painted with the accent that has words or an icon on it. */
 export function accentFill(accent: string, border = false): CSSProperties {
   return {

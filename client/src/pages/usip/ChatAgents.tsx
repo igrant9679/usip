@@ -502,7 +502,7 @@ export default function ChatAgents() {
               </Section>
 
               <div className="flex items-center justify-between pt-2 border-t">
-                <Button variant="ghost" size="sm" className="text-rose-600 gap-1"
+                <Button variant="ghost" size="sm" className="text-rose-600 dark:text-rose-400 gap-1"
                   onClick={() => confirmAction(
                     { title: "Delete this chat agent?", description: "The agent, its public URL and all of its conversation transcripts will be permanently deleted. Leads and meetings it created are kept.", confirmLabel: "Delete" },
                     () => { remove.mutate({ id: form.id }); },
@@ -628,7 +628,7 @@ function KnowledgeSection({ agentId, accent }: { agentId: number; accent: string
               </div>
               <Button variant="ghost" size="sm" className="h-7 shrink-0"
                 onClick={() => setDraft({ id: r.id, title: r.title, body: r.body })}>Edit</Button>
-              <Button variant="ghost" size="sm" className="h-7 shrink-0 text-rose-600"
+              <Button variant="ghost" size="sm" className="h-7 shrink-0 text-rose-600 dark:text-rose-400"
                 onClick={() => confirmAction(
                   { title: "Remove this fact?", description: "The agent will stop being able to answer questions about it.", confirmLabel: "Remove", destructive: true },
                   () => remove.mutate({ id: r.id }),

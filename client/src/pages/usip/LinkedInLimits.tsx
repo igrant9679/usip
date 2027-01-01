@@ -446,7 +446,7 @@ export default function LinkedInLimits() {
                       <div className={cn(
                         "rounded-md px-3 py-2 text-[11px] flex items-start gap-2",
                         a.currentVerdict.allowed
-                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                          ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-400"
                           : "bg-muted text-muted-foreground",
                       )}>
                         <Activity className="size-3.5 mt-0.5 shrink-0" />

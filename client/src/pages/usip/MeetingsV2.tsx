@@ -13,6 +13,7 @@
  * recorded locally and flagged "not sent" (never a false "booked").
  */
 import { useMemo, useState, type ReactNode } from "react";
+import { accentText } from "@/lib/accentFill";
 import { clearYear } from "@shared/clearYear";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { Link } from "wouter";
@@ -405,7 +406,7 @@ export default function MeetingsV2() {
     return (
       <div className="rounded-xl border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${color}` }}>
         <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
-        <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color }}>{value}</div>
+        <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color: accentText(color) }}>{value}</div>
       </div>
     );
   };

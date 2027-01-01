@@ -1571,7 +1571,7 @@ export default function Team() {
             </Button>
             <Button
               disabled={!reassignTo || deactivate.isPending}
-              className="text-rose-700"
+              className="text-rose-700 dark:text-rose-400"
               onClick={() => {
                 if (!deactivateTarget || !reassignTo) return;
                 deactivate.mutate({ memberId: deactivateTarget.memberId, reassignToUserId: reassignTo });

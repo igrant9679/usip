@@ -16,6 +16,7 @@
  *      no tracking pixel, so opens are reported as unavailable, never as 0.
  */
 import { Link } from "wouter";
+import { accentText } from "@/lib/accentFill";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
@@ -293,7 +294,7 @@ export default function AREPerformance() {
             icon={BarChart3}
             title="No measured activity yet"
             description="Once sequences send and prospects reply, this page reports exactly what produced meetings. Nothing here is estimated — an empty page means nothing has happened yet, not that measurement is broken."
-            action={<Link href="/are/campaigns" className="text-sm font-medium hover:underline" style={{ color: accent }}>Go to campaigns</Link>}
+            action={<Link href="/are/campaigns" className="text-sm font-medium hover:underline" style={{ color: accentText(accent) }}>Go to campaigns</Link>}
           />
         ) : (
           <>
@@ -471,8 +472,8 @@ export default function AREPerformance() {
                   <p>
                     <span className="font-medium text-foreground">Rates marked <span className="align-super text-[10px]">*</span> come from fewer than {MIN_ROW_SAMPLE} sends</span> — directional only, not a verdict. Rows are ranked by outcome, never by volume.
                   </p>
-                  <p className="flex items-center gap-1.5">
-                    <MailOpen className="size-3.5 shrink-0" />
+                  <p>
+                    <MailOpen className="mr-1.5 inline size-3.5 align-text-bottom" />
                     Opens count <span className="font-medium text-foreground">distinct messages opened</span>, not pixel hits — mail privacy proxies prefetch images, so treat opens as a soft signal and replies as the real one. Sends made before open tracking shipped show as "not tracked" rather than 0%.
                   </p>
                 </div>
@@ -538,8 +539,8 @@ export default function AREPerformance() {
             {/* ── CRM Sequences: a different product, counted on its own ── */}
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  <BarChart3 className="size-4 text-muted-foreground" /> CRM Sequences (not the Revenue Engine)
+                <CardTitle className="text-sm flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <BarChart3 className="size-4 shrink-0 text-muted-foreground" /> <span>CRM Sequences (not the Revenue Engine)</span>
                   <span className="ml-auto text-[11px] font-normal text-muted-foreground">
                     Emails sent from the Sequences page; not included in the numbers above{campaignId ? " — the campaign filter does not apply here, the dates do" : ""}
                   </span>
@@ -592,8 +593,8 @@ export default function AREPerformance() {
             {/* ── Source yield ── */}
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  <Radar className="size-4" style={{ color: accent }} /> Prospect sources
+                <CardTitle className="text-sm flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <Radar className="size-4 shrink-0" style={{ color: accent }} /> <span>Prospect sources</span>
                   <span className="ml-auto text-[11px] font-normal text-muted-foreground">
                     Ranked by meetings per contacted — {sourceMeetings} meeting{sourceMeetings === 1 ? "" : "s"} from {totalContacted} contacted
                   </span>

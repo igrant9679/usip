@@ -20,7 +20,7 @@
  * server (users.home_view) instead of in one browser (hooks/useHomeView).
  * /dashboard redirects to the Pipeline view (lib/retiredRoutes.ts).
  */
-import { accentFill } from "@/lib/accentFill";
+import { accentText, accentFill, deeper } from "@/lib/accentFill";
 import { useMemo, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { DashboardOverview } from "./Dashboard";
@@ -100,7 +100,7 @@ function statRow(items: { l: string; v: string | number }[], accent: string) {
     <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
       {items.map((s) => (
         <div key={s.l} className="min-w-0">
-          <div className="text-lg font-semibold tabular-nums truncate" style={{ color: accent }}>{s.v}</div>
+          <div className="text-lg font-semibold tabular-nums truncate" style={{ color: accentText(accent) }}>{s.v}</div>
           <div className="text-[10px] uppercase tracking-wide text-muted-foreground truncate">{s.l}</div>
         </div>
       ))}
@@ -378,7 +378,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
           ) : (
             <>
               <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={startEdit}><Pencil className="size-3.5" /> Edit layout</Button>
-              <Button size="sm" className="h-8 gap-1.5" style={{ ...accentFill(accent), backgroundColor: `color-mix(in srgb, ${accent} 85%, black)` }} onClick={() => setLocation("/are")}><Sparkles className="size-3.5" /> Generate Pipeline</Button>
+              <Button size="sm" className="h-8 gap-1.5" style={accentFill(deeper(accent))} onClick={() => setLocation("/are")}><Sparkles className="size-3.5" /> Generate Pipeline</Button>
             </>
           )}
         </PageTitleRow>

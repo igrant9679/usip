@@ -15,6 +15,7 @@
  * mailbox under the sample floor renders an em-dash rather than a zero.
  */
 import { useMemo } from "react";
+import { accentText } from "@/lib/accentFill";
 import { useLocation } from "wouter";
 import { Shell, useAccentColor, StatCard, QueryError } from "@/components/usip/Shell";
 import { ListPageHeader } from "@/components/usip/ListKit";
@@ -242,7 +243,7 @@ export default function Deliverability() {
                 <Button variant="ghost" size="sm" className="h-7 gap-1" onClick={() => setLocation("/v2/settings/suppressions")}>Open <ExternalLink className="size-3.5" /></Button>
               </div>
               <div className="rounded-xl border bg-card p-4 shadow-sm">
-                <div className="text-2xl font-semibold tabular-nums" style={{ color: accent }}>{suppr?.total ?? 0}</div>
+                <div className="text-2xl font-semibold tabular-nums" style={{ color: accentText(accent) }}>{suppr?.total ?? 0}</div>
                 <div className="text-xs text-muted-foreground mb-3">total suppressed addresses</div>
                 <div className="grid grid-cols-2 gap-2 text-[13px]">
                   {[

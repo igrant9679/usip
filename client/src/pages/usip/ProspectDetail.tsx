@@ -67,8 +67,8 @@ const PERSON_TABS = ["activities", "notes", "files", "tasks", "linkedin", "campa
 type PersonTab = (typeof PERSON_TABS)[number];
 
 function tierStyle(tier: string | null) {
-  if (tier === "high") return { c: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400", Icon: CheckCircle2 };
-  if (tier === "medium") return { c: "bg-amber-500/15 text-amber-700 dark:text-amber-400", Icon: AlertTriangle };
+  if (tier === "high") return { c: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-400", Icon: CheckCircle2 };
+  if (tier === "medium") return { c: "bg-amber-500/15 text-amber-800 dark:text-amber-400", Icon: AlertTriangle };
   if (tier === "low") return { c: "bg-red-500/15 text-red-700 dark:text-red-400", Icon: AlertCircle };
   return { c: "bg-muted text-muted-foreground", Icon: AlertCircle };
 }
@@ -196,10 +196,10 @@ export default function ProspectDetail() {
         badges={<>
           {/* How sure the finder was of these details. Most people were never graded: "—/100 · unscored" said nothing, beside a fit score further down. */}
           {p.confidenceScore != null && <Badge className={`text-[11px] gap-1 ${tierClass}`} title="How sure Velocity is that these details are right"><TierIcon className="size-3" /> {p.confidenceScore}/100 · {p.confidenceTier ?? "unscored"}</Badge>}
-          {p.verificationStatus === "verified" && <Badge variant="outline" className="text-[11px] border-emerald-500/40 text-emerald-700">verified</Badge>}
-          {p.verificationStatus === "needs_review" && <Badge variant="outline" className="text-[11px] border-amber-500/40 text-amber-700">needs review</Badge>}
+          {p.verificationStatus === "verified" && <Badge variant="outline" className="text-[11px] border-emerald-500/40 text-emerald-700 dark:text-emerald-400">verified</Badge>}
+          {p.verificationStatus === "needs_review" && <Badge variant="outline" className="text-[11px] border-amber-500/40 text-amber-700 dark:text-amber-400">needs review</Badge>}
           {p.verificationStatus === "rejected" && <Badge variant="outline" className="text-[11px] border-destructive/40 text-destructive">archived</Badge>}
-          {p.linkedinUrlVerified && <Badge variant="outline" className="text-[11px] border-emerald-500/40 text-emerald-700 gap-1"><Linkedin className="size-2.5" /> LinkedIn verified</Badge>}
+          {p.linkedinUrlVerified && <Badge variant="outline" className="text-[11px] border-emerald-500/40 text-emerald-700 dark:text-emerald-400 gap-1"><Linkedin className="size-2.5" /> LinkedIn verified</Badge>}
           {p.profile_image?.url ? <ProfileImageSourceBadge source={p.profile_image.source_type} /> : null}
           {/* The CRM spine (phase 6): where this person is, derived server-side. */}
           {(p as any).lifecycle && (

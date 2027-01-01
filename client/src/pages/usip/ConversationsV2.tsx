@@ -15,7 +15,7 @@
  * undo of the redirect.
  */
 import { clearYear } from "@shared/clearYear";
-import { accentFill } from "@/lib/accentFill";
+import { accentText, accentFill } from "@/lib/accentFill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { Link } from "wouter";
@@ -320,7 +320,7 @@ export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }
     return (
       <div className="rounded-xl border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${color}` }}>
         <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
-        <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color }}>{value}</div>
+        <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color: accentText(color) }}>{value}</div>
       </div>
     );
   };

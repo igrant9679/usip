@@ -9,6 +9,7 @@
  *  5. Notification preferences — which ARE events trigger in-app notifications
  */
 import { Shell, PageHeader, QueryError } from "@/components/usip/Shell";
+import { accentText } from "@/lib/accentFill";
 import { AreSubNav } from "@/components/usip/are/AreSubNav";
 import { ApolloSourceCard } from "@/components/usip/settings/ApolloSourceCard";
 import { ReoonVerifierCard } from "@/components/usip/settings/ReoonVerifierCard";
@@ -114,7 +115,7 @@ const TEMPLATE_ICONS: Record<string, typeof Mail> = {
  *  workspace whose row already says sms:true deserves to see why it is off. */
 const CHANNEL_OPTIONS = [
   { key: "email", label: "Email", icon: Mail, color: "text-blue-500", sendable: true },
-  { key: "linkedin", label: "LinkedIn", icon: Linkedin, color: "text-blue-600", sendable: true },
+  { key: "linkedin", label: "LinkedIn", icon: Linkedin, color: "text-blue-600 dark:text-blue-400", sendable: true },
   { key: "sms", label: "SMS", icon: MessageSquare, color: "text-emerald-500", sendable: false },
   { key: "voice", label: "AI Voice", icon: Phone, color: "text-violet-500", sendable: false },
 ];
@@ -295,7 +296,7 @@ export default function ARESettings() {
                 {autoApproveThreshold !== null ? (
                   <span
                     className="text-sm font-bold tabular-nums"
-                    style={{ color: autoApproveThreshold >= 70 ? "#34D399" : autoApproveThreshold >= 40 ? "#F59E0B" : "#F87171" }}
+                    style={{ color: accentText(autoApproveThreshold >= 70 ? "#34D399" : autoApproveThreshold >= 40 ? "#F59E0B" : "#F87171") }}
                   >
                     {autoApproveThreshold}
                   </span>
@@ -589,13 +590,13 @@ export default function ARESettings() {
               const iconFor: Record<string, { icon: typeof Database; color: string }> = {
                 internal: { icon: Database, color: "text-slate-500" },
                 google_business: { icon: Globe, color: "text-blue-500" },
-                linkedin: { icon: Linkedin, color: "text-blue-600" },
+                linkedin: { icon: Linkedin, color: "text-blue-600 dark:text-blue-400" },
                 web: { icon: Globe, color: "text-emerald-500" },
                 news: { icon: Newspaper, color: "text-amber-500" },
                 apollo: { icon: Database, color: "text-violet-500" },
-                quickenrich: { icon: Radar, color: "text-cyan-600" },
+                quickenrich: { icon: Radar, color: "text-cyan-600 dark:text-cyan-400" },
                 warmysender: { icon: Flame, color: "text-orange-500" },
-                leadocean: { icon: Waves, color: "text-sky-600" },
+                leadocean: { icon: Waves, color: "text-sky-600 dark:text-sky-400" },
               };
               const { icon: Icon, color } = iconFor[key] ?? { icon: Database, color: "text-slate-500" };
               const active = !!scraperSources[key];

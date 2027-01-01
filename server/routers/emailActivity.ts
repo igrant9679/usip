@@ -62,6 +62,7 @@ const AUTO_SEND_HELD = "Not sent automatically:%";
 import { alias } from "drizzle-orm/mysql-core";
 import { getDb } from "../db";
 import { readerColumns, readerOf, stepAsListed } from "../services/are/stepText";
+import { isOutboundPaused } from "../services/outboundPause";
 import { genuineReplyScope } from "../services/replyScope";
 import { replyText, textsOf } from "../services/emailText";
 import { createSlots } from "../_core/slots";
@@ -386,6 +387,7 @@ export const emailActivityRouter = {
           toEmail: prospectQueue.email,
           ...readerColumns,
           campaignName: areCampaigns.name,
+          campaignStatus: areCampaigns.status,
         })
         .from(areExecutionQueue)
         .leftJoin(prospectQueue, and(eq(prospectQueue.id, areExecutionQueue.prospectQueueId), eq(prospectQueue.workspaceId, areExecutionQueue.workspaceId)))
@@ -393,6 +395,7 @@ export const emailActivityRouter = {
         .leftJoin(areCampaigns, and(eq(areCampaigns.id, areExecutionQueue.campaignId), eq(areCampaigns.workspaceId, areExecutionQueue.workspaceId)))
         .where(and(eq(areExecutionQueue.workspaceId, wsId), inArray(areExecutionQueue.id, page.map((p) => p.id))));
 
+      const held = await isOutboundPaused(wsId);
       // mergeFeed puts them in order.
       return rows.map((r): EmailFeedRow => {
         const mc = (r.messageContent ?? null) as { subject?: string; body?: string } | null;
@@ -428,6 +431,7 @@ export const emailActivityRouter = {
           sendingAccountId: null,
           userId: null,
           stepIndex: r.stepIndex ?? null,
+          waitsFor: r.status !== "scheduled" && r.status !== "paused" ? null : held ? "workspace" : r.campaignStatus !== "active" ? "campaign" : null,
         };
       });
     })();
@@ -597,7 +601,7 @@ export const emailActivityRouter = {
       // Sent, failed, replies and engagement are the metrics module's (audit
       // 2026-10-20, F44/O42): Email Analytics, Analytics and Home read the
       // same functions, so the same number never differs between screens.
-      const [bySource, totals, drafts, queued, inbound, engagement, undraftedBounces] = await Promise.all([
+      const [bySource, totals, drafts, queued, inbound, engagement, undraftedBounces, running, held] = await Promise.all([
         db
           .select({ source: emailLog.source, count: sql<number>`count(*)` })
           .from(emailLog)
@@ -632,6 +636,19 @@ export const emailActivityRouter = {
           .select({ count: sql<number>`count(*)` })
           .from(emailLog)
           .where(and(eq(emailLog.workspaceId, wsId), campaignScope, isNull(emailLog.draftId), isNotNull(emailLog.bouncedAt))),
+        // Of the scheduled steps, those whose campaign is running: the rest wait for it.
+        db
+          .select({ count: sql<number>`count(*)` })
+          .from(areExecutionQueue)
+          .innerJoin(areCampaigns, and(eq(areCampaigns.id, areExecutionQueue.campaignId), eq(areCampaigns.workspaceId, areExecutionQueue.workspaceId)))
+          .where(and(
+            eq(areExecutionQueue.workspaceId, wsId),
+            eq(areExecutionQueue.channel, "email"),
+            inArray(areExecutionQueue.status, ["scheduled", "paused"]),
+            eq(areCampaigns.status, "active"),
+            input.campaignId ? eq(areExecutionQueue.campaignId, input.campaignId) : undefined,
+          )),
+        isOutboundPaused(wsId),
       ]);
 
       /**
@@ -720,6 +737,9 @@ export const emailActivityRouter = {
         failed: totals.failed,
         awaiting: num(drafts[0]?.count),
         scheduled: num(queued[0]?.count),
+        /** Of `scheduled`, those that go nowhere until their campaign is started or the workspace's pause is lifted. */
+        scheduledWaiting: held ? num(queued[0]?.count) : Math.max(0, num(queued[0]?.count) - num(running[0]?.count)),
+        waitingFor: held ? "workspace" as const : "campaign" as const,
         inbound,
         bounced: engagement.draft.bounced + num(undraftedBounces[0]?.count),
         // Each rate over the sends that can produce it (O42): opens over all

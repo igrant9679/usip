@@ -750,7 +750,7 @@ describe("G48: the Danger zone offers super-admin actions to super admins", () =
       "disabled={!superOnly || sampleTotal === 0 || removeSample.isPending}",
       "disabled={!superOnly} onClick={() => setShowTransfer((v) => !v)}",
       "disabled={!superOnly || unarchiveMut.isPending}",
-      "disabled={!superOnly} className=\"text-rose-700\" onClick={() => setShowArchive((v) => !v)}",
+      "disabled={!superOnly} className=\"text-rose-700 dark:text-rose-400\" onClick={() => setShowArchive((v) => !v)}",
     ]) expect(d, b).toContain(b);
     expect(d).not.toMatch(/disabled=\{!canEdit[ }]/);
   });

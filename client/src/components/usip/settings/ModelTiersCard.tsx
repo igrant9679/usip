@@ -152,7 +152,7 @@ export function ModelTiersCard({ isAdmin }: { isAdmin: boolean }) {
                     </div>
                   )}
                   {noKey && (
-                    <p className="text-xs text-amber-700">
+                    <p className="text-xs text-amber-700 dark:text-amber-400">
                       This workspace has no {PROVIDER_NAME[saved.provider]} key, so this tier is using the default model. Add the key above or pick another provider.
                     </p>
                   )}

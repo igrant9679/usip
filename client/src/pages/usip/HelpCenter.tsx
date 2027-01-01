@@ -264,7 +264,7 @@ function AskAITab() {
                   key={q}
                   onClick={() => void handleSend(q)}
                   disabled={isLoading}
-                  className="px-3 py-1.5 text-xs text-violet-600 border border-violet-200 rounded-full hover:bg-violet-50"
+                  className="px-3 py-1.5 text-xs text-violet-600 dark:text-violet-400 border border-violet-200 rounded-full hover:bg-violet-50 dark:hover:bg-violet-500/15"
                 >
                   {q}
                 </button>
@@ -350,7 +350,7 @@ function TourStartButton({ tourId, label }: { tourId: number; label: string }) {
     <Button
       size="sm"
       variant="outline"
-      className="text-violet-600 border-violet-200 hover:bg-violet-50 h-7 text-xs"
+      className="text-violet-600 dark:text-violet-400 border-violet-200 hover:bg-violet-50 dark:hover:bg-violet-500/15 h-7 text-xs"
       onClick={handleStart}
       disabled={loading}
     >

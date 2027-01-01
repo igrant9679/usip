@@ -266,7 +266,7 @@ export default function ChatPage() {
           </div>
         )}
 
-        {error && <p className="text-xs text-rose-600 text-center">{error}</p>}
+        {error && <p className="text-xs text-rose-600 dark:text-rose-400 text-center">{error}</p>}
         <div ref={endRef} />
       </div>
 

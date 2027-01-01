@@ -3,11 +3,16 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { BoxOpenProvider, useLastShown } from "./lastShown";
 
 function AlertDialog({
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
+  return (
+    <BoxOpenProvider value={props.open}>
+      <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+    </BoxOpenProvider>
+  );
 }
 
 function AlertDialogTrigger({
@@ -44,8 +49,10 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) {
+  const { shown, whileClosing } = useLastShown(children);
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -56,7 +63,10 @@ function AlertDialogContent({
           className
         )}
         {...props}
-      />
+        {...whileClosing}
+      >
+        {shown}
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   );
 }

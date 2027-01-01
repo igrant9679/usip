@@ -177,7 +177,7 @@ export default function BookingPage() {
                   <Label htmlFor="b-notes">Anything to share? (optional)</Label>
                   <Textarea id="b-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
                 </div>
-                {book.error && <p className="text-xs text-rose-600">{book.error.message}</p>}
+                {book.error && <p className="text-xs text-rose-600 dark:text-rose-400">{book.error.message}</p>}
                 {nextFree && (
                   nextFree.length > 0 ? (
                     <div className="space-y-1.5" aria-live="polite">

@@ -27,7 +27,7 @@
  * The filter counts use the page's accent through --list-accent, which
  * ListPage sets (People sets --people-accent, which it falls back to).
  */
-import { ACCENT_VAR as ACCENT, accentFill, accentVarFill, accentVars } from "@/lib/accentFill";
+import { accentText, ACCENT_VAR as ACCENT, accentFill, accentVarFill, accentVars } from "@/lib/accentFill";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Filter, Lock, Pin, PinOff, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -96,7 +96,7 @@ export function ListViews<V extends string>({ label, views, value, onChange, acc
       {views.map((t) => (
         <button {...tabProps(value === t.id)} key={t.id} type="button" title={t.hint} onClick={() => onChange(t.id)}
           className={cn("relative px-3 py-2 text-[13px] whitespace-nowrap transition-colors", value === t.id ? "font-semibold" : "text-muted-foreground hover:text-foreground")}
-          style={value === t.id ? { color: accent } : undefined}>
+          style={value === t.id ? { color: accentText(accent) } : undefined}>
           <span className="inline-flex items-center gap-1.5">
             {t.label}
             {t.count != null && t.count > 0 && <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{t.count.toLocaleString()}</span>}
@@ -133,7 +133,7 @@ export function FilterRail({ open, onOpenChange, stats, accent, activeCount, onC
         <div className="grid gap-px bg-border/60 shrink-0" style={{ gridTemplateColumns: `repeat(${stats.length <= 3 ? stats.length : 2}, minmax(0, 1fr))` }} data-list-stats>
           {stats.map((s) => (
             <div key={s.label} className="bg-card px-2 py-1.5 text-center" style={accent ? { backgroundImage: `linear-gradient(180deg, ${accent}1f, transparent)` } : undefined}>
-              <div className="text-[13px] font-bold tabular-nums" style={{ color: accent ?? ACCENT }}>{s.value}</div>
+              <div className="text-[13px] font-bold tabular-nums" style={{ color: accentText(accent ?? ACCENT) }}>{s.value}</div>
               <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{s.label}</div>
             </div>
           ))}

@@ -30,13 +30,13 @@ export type RunTarget =
 const STATUS: Record<string, { label: string; cls: string }> = {
   queued: { label: "Waiting", cls: "bg-muted text-muted-foreground" },
   running: { label: "Researching", cls: "bg-sky-500/15 text-sky-700 dark:text-sky-300" },
-  done: { label: "Ready to review", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300" },
+  done: { label: "Ready to review", cls: "bg-amber-500/15 text-amber-800 dark:text-amber-300" },
   failed: { label: "Failed", cls: "bg-destructive/15 text-destructive" },
   cancelled: { label: "Stopped", cls: "bg-muted text-muted-foreground" },
 };
 
 export function RunStatusBadge({ status, outcome }: { status: string; outcome?: string | null }) {
-  if (status === "done" && outcome === "accepted") return <Badge variant="outline" className="text-[10px] border-transparent bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Saved</Badge>;
+  if (status === "done" && outcome === "accepted") return <Badge variant="outline" className="text-[10px] border-transparent bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">Saved</Badge>;
   if (status === "done" && outcome === "discarded") return <Badge variant="outline" className="text-[10px] border-transparent bg-muted text-muted-foreground">Discarded</Badge>;
   const s = STATUS[status] ?? STATUS.queued;
   return (

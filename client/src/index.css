@@ -57,6 +57,7 @@
 :root {
   --radius: 0.55rem;
 
+  color-scheme: light;
   /* Canvas */
   --background: oklch(0.973 0.011 95);     /* #FAF8F2 cream */
   --foreground: oklch(0.235 0.012 200);    /* deep ink */
@@ -136,6 +137,9 @@
 }
 
 .dark {
+  /* The browser draws its own parts dark too: date pickers, their icons, lists
+     and scrollbars. It also decides light-dark() (lib/accentFill accentText). */
+  color-scheme: dark;
   --background: oklch(0.18 0.012 195);
   --foreground: oklch(0.92 0.008 95);
   --card: oklch(0.22 0.014 195);

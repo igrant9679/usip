@@ -3,6 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import * as React from "react";
 import { KeepTypedNotice, useKeepTyped } from "./keepTyped";
+import { BoxOpenProvider, useLastShown } from "./lastShown";
 
 // Context to track composition state across dialog children
 const DialogCompositionContext = React.createContext<{
@@ -49,7 +50,9 @@ function Dialog({
 
   return (
     <DialogCompositionContext.Provider value={contextValue}>
-      <DialogPrimitive.Root data-slot="dialog" {...props} />
+      <BoxOpenProvider value={props.open}>
+        <DialogPrimitive.Root data-slot="dialog" {...props} />
+      </BoxOpenProvider>
     </DialogCompositionContext.Provider>
   );
 }
@@ -108,6 +111,7 @@ function DialogContent({
 }) {
   const { isComposing } = useDialogComposition();
   const { hold, ...typed } = useKeepTyped();
+  const { shown, whileClosing } = useLastShown(children);
 
   const handleEscapeKeyDown = React.useCallback(
     (e: KeyboardEvent) => {
@@ -141,9 +145,10 @@ function DialogContent({
         onEscapeKeyDown={handleEscapeKeyDown}
         onPointerDownOutside={(e) => { onPointerDownOutside?.(e); hold(e); }}
         {...props}
+        {...whileClosing}
       >
         <KeepTypedNotice />
-        {children}
+        {shown}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"

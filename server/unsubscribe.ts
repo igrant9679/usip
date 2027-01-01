@@ -269,11 +269,12 @@ p{color:#4b5563;line-height:1.55;}</style></head>
 </div></body></html>`;
 
 const INVALID_PAGE = `<!doctype html>
-<html><head><meta charset="utf-8"><title>Invalid link</title>
+<html><head><meta charset="utf-8"><title>Link not complete</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f9fafb;color:#111827;padding:48px 24px;}
 .card{max-width:480px;margin:0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:32px;text-align:center;}</style></head>
-<body><div class="card"><h1 style="color:#dc2626">Invalid unsubscribe link</h1>
-<p>This link is malformed or has been tampered with. If you want to unsubscribe, reply to any of our messages and we'll handle it.</p>
+<body><div class="card"><h1 style="font-size:20px;margin:0 0 8px">This link isn't complete</h1>
+<p style="color:#4b5563;line-height:1.55">You are still on the list. Part of the link may have been lost when it was copied: try the unsubscribe link in the email itself, or reply to any of our messages with "unsubscribe" and we'll take you off.</p>
 </div></body></html>`;
 
 /**

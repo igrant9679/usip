@@ -184,7 +184,7 @@ export function AddToMenu({ prospectIds = [], contactIds = [], leadIds = [], tri
         Add {who} to the {picked.kind} <span className="font-medium">"{picked.name}"</span>
         {picked.kind === "campaign" ? " — the engine enriches them and writes their emails." : " — each step sends the same message to everyone."}
         {picked.kind === "campaign" && n > PUSH_BATCH ? <span className="block text-[11px] text-muted-foreground mt-0.5">They go in {PUSH_BATCH} at a time.</span> : null}
-        {picked.status && picked.status !== "active" ? <span className="block text-[11px] text-amber-700 mt-0.5">It is {picked.status}: nothing is sent until it is active.</span> : null}
+        {picked.status && picked.status !== "active" ? <span className="block text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">It is {picked.status}: nothing is sent until it is active.</span> : null}
       </p>
       {dncFlagged && (
         <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

@@ -16,8 +16,8 @@ import { toast } from "sonner";
 const KIND_LABEL: Record<string, string> = { nda: "NDA", msa: "Master agreement", sow: "Statement of work", contract: "Contract", other: "Other" };
 const STATUS_STYLE: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
-  sent: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-  signed: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  sent: "bg-amber-500/15 text-amber-800 dark:text-amber-400",
+  signed: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-400",
   expired: "bg-red-500/15 text-red-600 dark:text-red-400",
   cancelled: "bg-muted text-muted-foreground line-through",
 };

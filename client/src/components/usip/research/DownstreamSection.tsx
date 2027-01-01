@@ -20,10 +20,10 @@ import { Section, TagInput, useResearchRoles } from "./ResearchFields";
 
 const STATE_LABEL: Record<string, { label: string; cls: string }> = {
   new: { label: "New", cls: "bg-sky-500/15 text-sky-700 dark:text-sky-300" },
-  updated: { label: "Updated", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" },
+  updated: { label: "Updated", cls: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300" },
   unchanged: { label: "Unchanged", cls: "bg-muted text-muted-foreground" },
-  conflict: { label: "Edited here", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300" },
-  deleted: { label: "Deleted here", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300" },
+  conflict: { label: "Edited here", cls: "bg-amber-500/15 text-amber-800 dark:text-amber-300" },
+  deleted: { label: "Deleted here", cls: "bg-amber-500/15 text-amber-800 dark:text-amber-300" },
 };
 
 function StateBadge({ state }: { state: string }) {

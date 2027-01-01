@@ -29,7 +29,7 @@
  *   - CLIENT refinement filters narrow the *loaded page* without another round
  *     trip: seniority, confidence tier, has-phone, has-linkedin, and the sort.
  */
-import { accentFill, accentVarFill, accentVars } from "@/lib/accentFill";
+import { accentText, accentFill, accentVarFill, accentVars } from "@/lib/accentFill";
 import { useSourceNames } from "@/lib/sourceNames";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
@@ -1073,7 +1073,7 @@ export default function People() {
           ]).map((t) => (
             <button {...tabProps(tab === t.v)} key={t.v} type="button" title={t.hint} onClick={() => setTab(t.v)}
               className={cn("relative px-3 py-2 text-[13px] whitespace-nowrap transition-colors", tab === t.v ? "font-semibold" : "text-muted-foreground hover:text-foreground")}
-              style={tab === t.v ? { color: accent } : undefined}>
+              style={tab === t.v ? { color: accentText(accent) } : undefined}>
               <span className="inline-flex items-center gap-1.5">
                 {t.l}
                 {t.v === "saved" && total > 0 && <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{fmtNum(total)}</span>}
@@ -1122,7 +1122,7 @@ export default function People() {
                       ...(promoted === s.mode ? { ["--tw-ring-color" as string]: accent } : {}),
                     }}
                   >
-                    <div className="text-[13px] font-bold tabular-nums" style={{ color: accent }}>{s.v}</div>
+                    <div className="text-[13px] font-bold tabular-nums" style={{ color: accentText(accent) }}>{s.v}</div>
                     <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{s.l}</div>
                   </button>
                 ))}
@@ -1614,7 +1614,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
                     <span className="text-foreground/90">{field}</span>
                     {/* A prospect source is "Source N" to members, whatever the ledger's own word for it (owner 2026-11-25). */}
                     <span className="text-muted-foreground">{sourceNames.text(prov.source.replace(/_/g, " "))}</span>
-                    <span className="tabular-nums font-semibold" style={{ color: prov.confidence >= 85 ? "#059669" : prov.confidence >= 65 ? "#D97706" : "#DC2626" }}>
+                    <span className="tabular-nums font-semibold" style={{ color: accentText(prov.confidence >= 85 ? "#059669" : prov.confidence >= 65 ? "#D97706" : "#DC2626") }}>
                       {prov.confidence}
                     </span>
                   </span>

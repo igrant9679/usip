@@ -160,7 +160,7 @@ export function CampaignStallPanel({ campaignId, onJump }: {
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <Clock className="size-3.5" /> Stopping sends right now
             </div>
-            <div className="text-[11px] text-muted-foreground/80 mt-1 mb-2">
+            <div className="text-[11px] text-muted-foreground mt-1 mb-2">
               These two gates leave no per-row trace, so they describe this moment — not a period.
             </div>
 
@@ -182,6 +182,10 @@ export function CampaignStallPanel({ campaignId, onJump }: {
               <div className="text-[11px] text-muted-foreground">
                 {s.dueNow === 0
                   ? "No steps are due at this moment."
+                  : g.paused.workspaceOutbound
+                    ? `${s.dueNow} ${plural(s.dueNow, "step is", "steps are")} past ${plural(s.dueNow, "its", "their")} time and ${plural(s.dueNow, "goes", "go")} nowhere until the pause is lifted.`
+                  : g.paused.campaignStatus !== "active"
+                    ? `${s.dueNow} ${plural(s.dueNow, "step is", "steps are")} past ${plural(s.dueNow, "its", "their")} time and ${plural(s.dueNow, "waits", "wait")} for this campaign to be started. ${plural(s.dueNow, "It gets a new time", "They get new times")} then.`
                   : s.windowOpen
                     ? `${s.dueNow} ${plural(s.dueNow, "step is", "steps are")} due and ${plural(s.dueNow, "goes", "go")} on the next tick.`
                     : `${s.dueNow} ${plural(s.dueNow, "step is", "steps are")} due and ${plural(s.dueNow, "goes", "go")} at the first tick inside the window.`}
@@ -201,7 +205,7 @@ export function CampaignStallPanel({ campaignId, onJump }: {
                   </div>
                   {/* Said out loud because the alternative is an operator
                       reading a stale line as a live pool reading. */}
-                  <div className="text-[11px] text-muted-foreground/80">
+                  <div className="text-[11px] text-muted-foreground">
                     This is the engine's last word on the pool, not a live check of it. Held steps were put back on the
                     calendar, so nothing was lost.
                   </div>
@@ -224,7 +228,7 @@ export function CampaignStallPanel({ campaignId, onJump }: {
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <Users className="size-3.5" /> Why prospects aren't moving
             </div>
-            <div className="text-[11px] text-muted-foreground/80 mt-1 mb-2">
+            <div className="text-[11px] text-muted-foreground mt-1 mb-2">
               Counted from stored state, each the way the engine itself counts it.
             </div>
 

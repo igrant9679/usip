@@ -19,6 +19,7 @@
  * page is what emptied the ARE Active tab.
  */
 import { useEffect, useMemo, useState } from "react";
+import { accentText } from "@/lib/accentFill";
 import { clearYear } from "@shared/clearYear";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { toast } from "sonner";
@@ -36,7 +37,7 @@ import {
   Inbox, Megaphone, ListOrdered, User, FileText, Bell, CornerUpLeft, CalendarClock,
   ExternalLink, Ban, ArrowLeftRight, Activity, Layers,
 } from "lucide-react";
-import { EMAIL_SOURCES, dateWord, emailSourceLabel, mailboxToCome, type EmailFeedRow } from "@shared/emailActivity";
+import { EMAIL_SOURCES, dateWord, emailSourceLabel, mailboxToCome, statusWord, waitingNote, type EmailFeedRow } from "@shared/emailActivity";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
 import { AiComposeDialog, DraftEditorTools } from "@/components/usip/emails/DraftEditorTools";
 import { pressable } from "@/lib/pressable";
@@ -115,9 +116,12 @@ function fmtExact(d?: string | Date | null): string {
   });
 }
 
-function statusLabel(row: EmailFeedRow): string {
-  if (row.status === "bounced") return `bounced${row.bounceType ? ` · ${row.bounceType}` : ""}`;
-  return row.status.replace(/_/g, " ");
+/** Under "Scheduled": how many of them wait for a start, when any do. */
+export function scheduledSub(st: { scheduled?: number; scheduledWaiting?: number; waitingFor?: string } | null | undefined): string | undefined {
+  const n = st?.scheduledWaiting ?? 0;
+  if (!n) return undefined;
+  const all = n >= (st?.scheduled ?? 0);
+  return `${all ? (n === 1 ? "It waits" : "All wait") : `${n.toLocaleString()} wait${n === 1 ? "s" : ""}`} for ${st?.waitingFor === "workspace" ? "outbound to be switched on" : "a campaign to start"}`;
 }
 
 /* ─── detail drawer ────────────────────────────────────────────────────────── */
@@ -184,8 +188,9 @@ function EmailDetail({ row, onClose }: { row: EmailFeedRow | null; onClose: () =
               </Fact>
               <Fact label="Status">
                 <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium capitalize", STATUS_TONE[row.status] ?? "bg-secondary")}>
-                  {statusLabel(row)}
+                  {statusWord(row)}
                 </span>
+                {row.waitsFor && <span className="mt-1 block text-muted-foreground">{waitingNote(row)}</span>}
               </Fact>
               <Fact label={dateWord(row)}>
                 <span title={fmtExact(row.at)}>{fmt(row.at)}</span>
@@ -416,7 +421,7 @@ export default function EmailsV2() {
         style={{ borderLeft: `3px solid ${color}` }}
       >
         <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
-        <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color }}>{value}</div>
+        <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color: accentText(color) }}>{value}</div>
         {sub ? <div className="text-[10px] text-muted-foreground mt-0.5 leading-tight">{sub}</div> : null}
       </button>
     );
@@ -510,7 +515,7 @@ export default function EmailsV2() {
                 <StatCard label="Click rate" value={`${st?.clickRate ?? 0}%`} sub="Sequence & CRM email" />
                 <StatCard label="Reply rate" value={`${st?.draftReplyRate ?? 0}%`} sub={`Sequence & CRM · Revenue Engine ${st?.campaignReplyRate ?? 0}% of people`} />
                 <StatCard label="Needs review" value={st?.awaiting ?? 0} tone={st?.awaiting ? "warn" : undefined} onClick={() => setFilter(() => setStatus("awaiting"))} />
-                <StatCard label="Scheduled" value={(st?.scheduled ?? 0).toLocaleString()} onClick={() => setFilter(() => setStatus("scheduled"))} />
+                <StatCard label="Scheduled" value={(st?.scheduled ?? 0).toLocaleString()} sub={scheduledSub(st)} onClick={() => setFilter(() => setStatus("scheduled"))} />
                 <StatCard label="Failed / bounced" value={(st?.failed ?? 0) + (st?.bounced ?? 0)} tone={(st?.failed ?? 0) + (st?.bounced ?? 0) ? "danger" : undefined} sub={st?.bounced ? `${(st.failed ?? 0).toLocaleString()} failed · ${st.bounced.toLocaleString()} bounced` : undefined} onClick={() => setFilter(() => setStatus(st?.bounced && !st.failed ? "bounced" : "failed"))} />
               </div>
 
@@ -576,11 +581,14 @@ export default function EmailsV2() {
                       <div className="text-[11px] text-muted-foreground truncate">
                         {row.direction === "inbound" ? "from " : "to "}{who || "unknown recipient"}
                         {" · "}
-                        <span className="text-foreground/60">{emailSourceLabel(row.source)}</span>
+                        <span>{emailSourceLabel(row.source)}</span>
                         {row.sourceLabel ? ` · ${row.sourceLabel}` : ""}
                         {row.stepIndex != null ? ` · Step ${row.stepIndex + 1}` : ""}
                         {" · "}
-                        <span title={fmtExact(row.at)}>{fmt(row.at)}</span>
+                        {/* A waiting step's own date is when it was planned, often weeks ago: it is in the box that opens. */}
+                        {row.waitsFor
+                          ? <span title={`Planned for ${fmtExact(row.at)}`}>{row.waitsFor === "workspace" ? "outbound paused" : "campaign not running"}</span>
+                          : <span title={fmtExact(row.at)}>{fmt(row.at)}</span>}
                       </div>
                     </div>
                     {row.direction === "outbound" && row.status === "sent" && (
@@ -591,9 +599,9 @@ export default function EmailsV2() {
                     )}
                     <span
                       className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium capitalize", STATUS_TONE[row.status] ?? "bg-secondary text-muted-foreground")}
-                      title={row.failureReason ?? undefined}
+                      title={row.failureReason ?? waitingNote(row) ?? undefined}
                     >
-                      {statusLabel(row)}
+                      {statusWord(row)}
                     </span>
                     {pending && row.draftId && (
                       <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>

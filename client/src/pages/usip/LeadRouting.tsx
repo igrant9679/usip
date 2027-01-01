@@ -137,7 +137,7 @@ export default function LeadRouting() {
                     </td>
                     <td className="px-3 py-2 font-medium">
                       {r.name}
-                      {blanks > 0 && <div className="text-xs font-normal text-amber-700">{blanks} empty condition{blanks === 1 ? "" : "s"}, ignored; edit the rule to fill {blanks === 1 ? "it" : "them"} in or remove {blanks === 1 ? "it" : "them"}</div>}
+                      {blanks > 0 && <div className="text-xs font-normal text-amber-700 dark:text-amber-400">{blanks} empty condition{blanks === 1 ? "" : "s"}, ignored; edit the rule to fill {blanks === 1 ? "it" : "them"} in or remove {blanks === 1 ? "it" : "them"}</div>}
                     </td>
                     <td className="px-3 py-2">{ROUTING_STRATEGY_LABEL[r.strategy] ?? r.strategy}</td>
                     <td className="px-3 py-2 text-muted-foreground text-xs">{targets.length ? targets.map((uid) => {
