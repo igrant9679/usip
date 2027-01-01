@@ -5,8 +5,9 @@
  * A campaign writes each send to `email_log` and nothing to `activities`, so
  * somebody written to twice read "No activity yet" on their own page, under a
  * line promising their emails. What a colleague writes from a mailbox, from
- * their page or from the Mailbox itself, is the same (2027-01-01). Sequence
- * mail and a lead's emails have an activity of their own.
+ * their page or from the Mailbox itself, is the same (2027-01-01), and so are
+ * the emails that carry a proposal: those are written on the proposal only.
+ * Sequence mail and a lead's emails have an activity of their own.
  */
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { contacts, emailLog, leads, prospects, type activities } from "../../drizzle/schema";
@@ -18,10 +19,12 @@ type Row = typeof activities.$inferSelect;
 const PEOPLE = { prospect: prospects, lead: leads, contact: contacts } as const;
 const AT_MOST = 40;
 /** What is logged as sent, and nowhere else. */
-const ONLY_LOGGED = ["campaign", "mailbox"];
+const ONLY_LOGGED = ["campaign", "mailbox", "proposal"];
 
 const howItWent = (e: { source: string; label: string | null; from: string | null }) =>
-  e.source === "campaign" ? `Sent by the campaign${e.label ? ` ${e.label}` : ""}.` : `Written by hand${e.from ? `, from ${e.from}` : ""}.`;
+  e.source === "campaign" ? `Sent by the campaign${e.label ? ` ${e.label}` : ""}.`
+    : e.source === "proposal" ? `Sent for ${e.label || "a proposal"}${e.from ? `, from ${e.from}` : ""}.`
+      : `Written by hand${e.from ? `, from ${e.from}` : ""}.`;
 
 /** Their ids are below zero: no activity has one, so nothing can edit or delete an email that went out. */
 export async function emailsOnTimeline(db: Db, workspaceId: number, relatedType: string, relatedId: number): Promise<Row[]> {

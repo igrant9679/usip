@@ -28,6 +28,7 @@ import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { invalidateStageIndex } from "./_core/stageSemantics";
 import { invalidateArchivedWorkspaceCache } from "./_core/workspaceArchive";
+import { latestFirst } from "@shared/pastMeetings";
 import { meetingWord } from "../client/src/components/usip/RecordMeetings";
 
 const WS = 4, OTHER = 9, ADMIN = 1, REP = 2, REP_B = 3;
@@ -206,6 +207,28 @@ describe("a deal started from a meeting", () => {
     expect(rows("contacts").at(-1)).toMatchObject({ firstName: "Omar", lastName: "Finch", personProspectId: 500, accountId: 81 });
     expect([rows("prospects").length, rows("accounts").length]).toEqual([2, 2]);
   });
+  it("the box knows their company and the deals open there before it asks, and changes nothing", async () => {
+    const ask = (id: number) => caller(REP).meetings.beforeDeal({ id });
+    const byHand = (contactEmail: string | null) => meet({ relatedType: null, relatedId: null, contactEmail, company: null });
+    Object.assign(rows("prospects")[0], { accountId: 81 });
+    const inPeople = byHand("Omar@elmtrust.example"), asPerson = meet({ relatedType: "prospect", relatedId: 500 }), nobody = byHand(null), stranger = byHand("new@nowhere.example");
+    for (const id of [inPeople, asPerson]) expect(await ask(id)).toEqual({ company: "Elm Trust", open: [] });
+    for (const id of [nobody, stranger]) expect(await ask(id)).toEqual({ company: null, open: [] });
+    // Their own and their company's, while they are open.
+    for (const [id, stage] of [[41, "lead_in"], [42, "signed"]]) rows("opportunities").push({ id, workspaceId: WS, accountId: 81, name: `D${id}`, stage, pipelineId: 1, value: "0", createdAt: new Date() });
+    expect(await ask(inPeople)).toEqual({ company: "Elm Trust", open: [{ id: 41, name: "D41" }] });
+    // A contact, by the record or by the address.
+    Object.assign(rows("contacts")[0], { personProspectId: 500 });
+    // What they bought before is no open deal of theirs.
+    deal(43, { accountId: 80, stage: "signed" });
+    for (const id of [meet({ relatedType: "contact", relatedId: 70 }), byHand(rows("contacts")[0].email)]) {
+      const r = await ask(id);
+      expect([r.company, r.open.map((d) => d.id)]).toEqual(["Elm Trust", [41]]);
+    }
+    rows("meetings").find((m) => m.id === asPerson).workspaceId = OTHER;
+    expect(await ask(asPerson)).toEqual({ company: null, open: [] });
+    expect([rows("contacts").length, rows("prospects").length, rows("accounts").length]).toEqual([3, 2, 2]);
+  });
   it("and with a contact that has no company: the one named with the meeting", async () => {
     const m = meet({ relatedType: null, relatedId: null, contactEmail: "ida@lone.example", company: null });
     await caller(REP).meetings.startDeal({ id: m, name: "Lone", company: "Elm Trust" });
@@ -326,6 +349,20 @@ describe("Home asks how a past meeting went", () => {
   });
 });
 
+describe("past meetings", () => {
+  it("come by when they took place, not by when they were added", async () => {
+    const [old, none, recent] = [meet({ scheduledAt: ago(30), createdAt: ago(1) }), meet({ status: "cancelled", scheduledAt: null, createdAt: ago(9) }), meet({ status: "no_show", scheduledAt: ago(1), createdAt: ago(60) })];
+    const ids = async (input: object) => (await caller(REP).meetings.list(input as any)).map((m) => m.id);
+    expect(await ids({ statuses: ["completed", "no_show", "cancelled"] })).toEqual([recent, none, old]);
+    // The latest is among the few the page asks for.
+    expect(await ids({ statuses: ["completed", "no_show", "cancelled"], limit: 1 })).toEqual([recent]);
+    // A list with open ones in it stays as it was.
+    expect((await ids({})).at(-1)).toBe(recent);
+    expect(read("client/src/pages/usip/MeetingsV2.tsx")).toContain('m.status === "cancelled").sort(latestFirst)');
+    expect(rows("meetings").slice().sort(latestFirst).map((m) => m.id)).toEqual([recent, none, old]);
+  });
+});
+
 describe("the screens", () => {
   const page = read("client/src/pages/usip/MeetingsV2.tsx");
   it("a meeting that took place offers a deal, a lead its conversion with the deal ticked, and one with a deal names it", () => {
@@ -337,6 +374,15 @@ describe("the screens", () => {
     // Nobody knows the value after a first talk: empty is fine.
     expect(convert).toContain("if (withDeal && !(Number(dealValue) >= 0)) {");
     expect(page).toContain("href={`/opportunities/${m.deal.id}`}");
+    // The deal once, and no record by its inner name ("opportunity", "prospect").
+    expect(page).toContain('{href && !(m.deal && m.relatedType === "opportunity") && <Link');
+    expect(page).not.toContain("{m.relatedType}</Link>");
+  });
+  it("the box asks for a company only where none is known, and keeps what is typed while it is open", () => {
+    const box = read("client/src/components/usip/StartDealDialog.tsx");
+    expect(box).toContain('{unlinked && !company && <Field name="company" label="Company" required />}');
+    expect(box).toContain("retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false");
+    expect(box.match(/<OpenAlready /g)).toHaveLength(2);
   });
   it("Home's card opens the view that asks, and the deal's page lists its meetings", () => {
     expect(read("client/src/components/usip/AttentionPanel.tsx")).toContain("s.meetingsToClose.fresh > 0");

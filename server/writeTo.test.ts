@@ -75,6 +75,22 @@ describe("before writing", () => {
     expect((await api().beforeWriting({ email: " Pat@Pine.example " })).last).toEqual({ at: day("2026-12-09"), from: "team@lender.example" });
   });
 
+  it("says that their own email still waits for an answer: the newest one, and where to answer it", async () => {
+    const wroteUs = (id: number, over: Record<string, unknown> = {}) => rows("email_replies").push({ id, workspaceId: WS, campaignId: 8, fromEmail: "pat@pine.example", subject: `Question ${id}`, replyClass: "follow_up_question", receivedAt: day("2026-12-10"), handledAt: null, ...over });
+    const waiting = async () => (await api().beforeWriting({ email: "Pat@Pine.example" })).waiting;
+    wroteUs(1, { handledAt: day("2026-12-11") });
+    wroteUs(2, { replyClass: "out_of_office" });
+    wroteUs(3, { campaignId: null });
+    wroteUs(4, { workspaceId: OTHER });
+    wroteUs(5, { fromEmail: "sam@pine.example" });
+    expect(await waiting()).toBeNull();
+    wroteUs(6);
+    wroteUs(7, { receivedAt: day("2026-12-12") });
+    wroteUs(8);
+    expect(await waiting()).toEqual({ id: 7, subject: "Question 7", at: day("2026-12-12") });
+    expect(read("client/src/pages/usip/Mailbox.tsx")).toContain("<Link href={`/v2/inbox?reply=${before.waiting.id}`} onClick={close}");
+  });
+
   it("nobody in the way: nothing refused. An opt-out is said before the email is written", async () => {
     expect((await api().beforeWriting({ email: "pat@pine.example" })).refused).toBeNull();
     saidNo("pat@pine.example");

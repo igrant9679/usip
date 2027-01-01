@@ -54,9 +54,8 @@ import { invalidateMeetingReads } from "@/lib/entityCache";
 import { ConvertLeadDialog } from "@/components/usip/ConvertLeadDialog";
 import { MinutesDialog } from "@/components/usip/MinutesDialog";
 import { StartDealDialog } from "@/components/usip/StartDealDialog";
-import { answerLabel, offeredAgain, toClose, unanswered, type PastMeeting } from "@shared/pastMeetings";
+import { answerLabel, latestFirst, offeredAgain, toClose, unanswered, type PastMeeting } from "@shared/pastMeetings";
 
-/** How many past meetings the page lists. */
 /** Past meetings fetched at first, and how many more each "Show more" adds. */
 const PAST_STEP = 15;
 const PAST_MAX = 1000;
@@ -125,6 +124,7 @@ type Meeting = {
 const isPastTime = (t: string) => { const ms = new Date(t).getTime(); return Number.isFinite(ms) && ms <= Date.now(); };
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
+const RECORD_WORD: Record<string, string> = { account: "their company", contact: "their page", prospect: "their page", lead: "the lead", opportunity: "the deal" };
 function recordHref(m: Meeting): string | null {
   if (!m.relatedType || !m.relatedId) return null;
   switch (m.relatedType) {
@@ -394,7 +394,7 @@ export default function MeetingsV2() {
     [meetings, now]);
   const pastAll = useMemo(() =>
     meetings
-      .filter((m) => m.status === "completed" || m.status === "no_show" || m.status === "cancelled"),
+      .filter((m) => m.status === "completed" || m.status === "no_show" || m.status === "cancelled").sort(latestFirst),
     [meetings]);
   // Whose time has gone by with something still to say about them (shared/pastMeetings).
   const closeOut = useMemo(() => toClose(meetings, now), [meetings, now]);
@@ -429,7 +429,7 @@ export default function MeetingsV2() {
       <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
         {m.contactName && <span>{m.contactName}</span>}
         {m.company && <span className="inline-flex items-center gap-1"><Building2 className="size-3" /> {m.company}</span>}
-        {href && <Link href={href} className="inline-flex items-center gap-1 hover:underline"><Link2 className="size-3" /> {m.relatedType}</Link>}
+        {href && !(m.deal && m.relatedType === "opportunity") && <Link href={href} className="inline-flex items-center gap-1 hover:underline"><Link2 className="size-3" /> {RECORD_WORD[m.relatedType ?? ""] ?? "the record"}</Link>}
         {m.sourceReplyId && <Link href={`/v2/inbox?reply=${m.sourceReplyId}`} className="inline-flex items-center gap-1 hover:underline"><Link2 className="size-3" /> the reply that booked this</Link>}
         {m.deal && <Link href={`/opportunities/${m.deal.id}`} className="inline-flex items-center gap-1 hover:underline"><CircleDollarSign className="size-3" /> Deal: {m.deal.name}</Link>}
       </div>

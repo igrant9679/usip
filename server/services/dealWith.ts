@@ -90,13 +90,28 @@ export async function withContact(db: Db, workspaceId: number, userId: number, c
   return standAt(db, workspaceId, contactId, await findOrCreateAccount(db, workspaceId, { companyName: orAt, companyDomain: null, ownerUserId: userId }));
 }
 
+/** Who has this address, as `withNamed` finds them: a contact, or else somebody in People. READ ONLY. */
+async function whoHas(db: Db, workspaceId: number, address: string): Promise<{ contactId: number | null; personId: number | null }> {
+  const contactId = address ? await findContactByEmail(db, workspaceId, address) : null;
+  if (contactId) return { contactId, personId: null };
+  const [p] = address ? await db.select({ id: prospects.id }).from(prospects).where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.email, address.toLowerCase()))).orderBy(asc(prospects.id)).limit(1) : [];
+  return { contactId: null, personId: p?.id ?? null };
+}
+
+/** The person in People behind a contact or an address. READ ONLY. */
+export async function personBehind(db: Db, workspaceId: number, by: { contactId?: number | null; address?: string }): Promise<number | null> {
+  const has = by.contactId ? { contactId: by.contactId, personId: null } : await whoHas(db, workspaceId, (by.address ?? "").trim());
+  if (!has.contactId) return has.personId;
+  const [c] = await db.select({ personId: contacts.personProspectId }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, has.contactId))).limit(1);
+  return c?.personId ?? null;
+}
+
 /** Who a meeting typed in by hand names: by the address, among the contacts and then in People, else somebody new at the company named with it. */
 export async function withNamed(db: Db, workspaceId: number, userId: number, m: { contactEmail: string | null; contactName: string | null }, company: string): Promise<DealWith> {
   const email = (m.contactEmail ?? "").trim(), orAt = company.trim();
-  const contactId = email ? await findContactByEmail(db, workspaceId, email) : null;
-  if (contactId) return withContact(db, workspaceId, userId, contactId, { orAt });
-  const [inPeople] = email ? await db.select({ id: prospects.id }).from(prospects).where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.email, email.toLowerCase()))).orderBy(asc(prospects.id)).limit(1) : [];
-  if (inPeople) return withPerson(db, workspaceId, userId, inPeople.id, { orAt });
+  const has = await whoHas(db, workspaceId, email);
+  if (has.contactId) return withContact(db, workspaceId, userId, has.contactId, { orAt });
+  if (has.personId) return withPerson(db, workspaceId, userId, has.personId, { orAt });
   if (!orAt) no("Name the company this deal is with.");
   const accountId = await findOrCreateAccount(db, workspaceId, { companyName: orAt, companyDomain: null, ownerUserId: userId });
   const [firstName, ...rest] = (m.contactName ?? "").trim().split(/\s+/);

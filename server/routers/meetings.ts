@@ -24,7 +24,7 @@ import { assertOutboundNotPaused, assertOutboundNotPausedFor, isOutboundPaused }
 import { deleteMeetingEvent, hasCalendarEvent, moveMeetingEvent, type CalendarOutcome } from "../services/meetingCalendarEvent";
 import { cancelSentInvites } from "../services/cancelInvites";
 import { firstBookable } from "../services/bookableCalendar";
-import { BOOKED_MEETING_STATUSES, DISMISSED_PROPOSAL, liveMeetingStatuses, MEETING_STATUSES, remindableMeetingStatuses } from "@shared/meetingStatus";
+import { BOOKED_MEETING_STATUSES, CLOSED_MEETING_STATUSES, DISMISSED_PROPOSAL, liveMeetingStatuses, MEETING_STATUSES, remindableMeetingStatuses } from "@shared/meetingStatus";
 import { INVITE_OVERRIDES } from "@shared/meetingInviteRefusal";
 import { nameOnlyOffered } from "@shared/proposalDates";
 import { publicHolidayAt } from "@shared/publicHolidays";
@@ -32,7 +32,7 @@ import { usableEmailOrNull } from "@shared/fieldHygiene";
 import { approvalHold, type ApprovalHold } from "@shared/approvalQueue";
 import { proposalsWaiting } from "../services/approvalQueue";
 import { emailedAnswersFor } from "../services/inviteAnswers";
-import { creditTheCampaign, dealsOfMeetings, meetingsOfDeal, unconvertedLeads, whoTheyMet } from "../services/meetingDeals";
+import { beforeADeal, creditTheCampaign, dealsOfMeetings, meetingsOfDeal, unconvertedLeads, whoTheyMet } from "../services/meetingDeals";
 import { openingStageFor } from "../_core/stageSemantics";
 import { addressHeld, notDismissed, proposalStanding } from "../services/meetingStanding";
 import { normalizeSuppressionEmail } from "../unsubscribe";
@@ -170,6 +170,7 @@ export const meetingsRouter = router({
       // shows the live ones and fifteen past, and a calendar that shows weeks.
       const statuses = input?.statuses ?? (input?.status ? [input.status] : null);
       if (statuses && !statuses.length) return [];
+      const over = !input?.dismissed && !!statuses?.every((s) => CLOSED_MEETING_STATUSES.includes(s));
       // Not the transcript (up to 500 KB a meeting): the list only needs to
       // know there are minutes (step 5).
       const { transcript: _transcript, ...listColumns } = getTableColumns(meetings);
@@ -182,7 +183,9 @@ export const meetingsRouter = router({
           input?.scheduledTo ? lt(meetings.scheduledAt, input.scheduledTo) : undefined,
           input?.dismissed ? eq(meetings.disposition, DISMISSED_PROPOSAL) : notDismissed(),
         ))
-        .orderBy(desc(meetings.createdAt))
+        // Past ones by when they were to take place: one proposed in October and
+        // held yesterday was below the fifteen the page asks for (2027-01-01).
+        .orderBy(...(over ? [desc(sql`COALESCE(${meetings.scheduledAt}, ${meetings.createdAt})`)] : []), desc(meetings.createdAt))
         .limit(input?.limit ?? 1000);
       // The reply that produced each meeting (emailReplies.meetingId is set
       // when a positive reply's action books one). A meeting with no way back
@@ -728,6 +731,16 @@ export const meetingsRouter = router({
       if (!m.relatedId) await db.update(meetings).set({ relatedType: "opportunity", relatedId: id }).where(and(eq(meetings.id, m.id), eq(meetings.workspaceId, ws)));
       await creditTheCampaign(db, ws, m, { id, contactId }, true).catch((e) => console.error("[meetings] the campaign's count of deals:", (e as Error).message));
       return { id, already: false };
+    }),
+
+  /** What is known before a deal is started from this meeting: their company, and the deals open there. */
+  beforeDeal: workspaceProcedure
+    .input(z.object({ id: z.number().int().positive() }))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      const [m] = db ? await db.select({ relatedType: meetings.relatedType, relatedId: meetings.relatedId, contactEmail: meetings.contactEmail }).from(meetings)
+        .where(and(eq(meetings.id, input.id), eq(meetings.workspaceId, ctx.workspace.id))).limit(1) : [];
+      return db && m ? beforeADeal(db, ctx.workspace.id, m) : { company: null, open: [] };
     }),
 
   /** The meetings about one deal, latest first. */

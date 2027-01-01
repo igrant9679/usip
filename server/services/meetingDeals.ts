@@ -12,7 +12,8 @@ import { activities, areCampaigns, areExecutionQueue, contacts, leads, meetings,
 import { bookedMeetingStatuses } from "@shared/meetingStatus";
 import type { getDb } from "../db";
 import { stageResolver } from "../_core/stageSemantics";
-import { withContact, withNamed, withPerson, type DealWith } from "./dealWith";
+import { personBehind, withContact, withNamed, withPerson, type DealWith } from "./dealWith";
+import { dealsOfPerson } from "./pageDeals";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 export type MeetingDeal = { id: number; name: string; stage: string; closed: boolean };
@@ -161,6 +162,20 @@ export async function minutesOnTimeline(db: Db, workspaceId: number, relatedType
 }
 /** What saved minutes are filed as. */
 export const minutesSubject = (title: string) => `Minutes: ${title}`;
+
+/**
+ * What the box that starts a deal from a meeting needs to know first: their
+ * company, which it asked for though their page named it, and the deals open
+ * there already, which the same box on that page shows. READ ONLY.
+ */
+export async function beforeADeal(db: Db, workspaceId: number, m: Pick<MeetingRef, "relatedType" | "relatedId" | "contactEmail">): Promise<{ company: string | null; open: Array<{ id: number; name: string }> }> {
+  const personId = m.relatedType === "prospect" ? m.relatedId
+    : m.relatedType === "contact" ? await personBehind(db, workspaceId, { contactId: m.relatedId })
+      : await personBehind(db, workspaceId, { address: addressOf(m) });
+  if (!personId) return { company: null, open: [] };
+  const { company, theirs, atCompany } = await dealsOfPerson(db, workspaceId, personId);
+  return { company: company?.name ?? null, open: [...theirs.filter((d) => !d.closed), ...atCompany].map((d) => ({ id: d.id, name: d.name })) };
+}
 
 /** The company and person a deal from this meeting is with (dealWith). */
 export async function whoTheyMet(db: Db, workspaceId: number, userId: number, m: Pick<typeof meetings.$inferSelect, "relatedType" | "relatedId" | "contactEmail" | "contactName">, company: string): Promise<DealWith> {

@@ -26,6 +26,18 @@ function useStarted(onClose: () => void) {
   };
 }
 
+/** Deals that are open there already: said, so that nobody makes the same one twice. */
+function OpenAlready({ deals }: { deals: Array<{ id: number; name: string }> }) {
+  if (!deals.length) return null;
+  return (
+    <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
+      Open already: {deals.slice(0, 3).map((d, i) => (
+        <span key={d.id}>{i > 0 && ", "}<Link href={`/opportunities/${d.id}`} className="font-medium underline">{d.name}</Link></span>
+      ))}{deals.length > 3 && ` and ${deals.length - 3} more`}. Start another only if this is something else.
+    </p>
+  );
+}
+
 function ValueAndDate() {
   return (
     <div className="grid grid-cols-2 gap-3">
@@ -43,28 +55,27 @@ export function StartDealDialog({ meeting, onClose }: { meeting: MetWith | null;
     onSuccess: (r) => { void invalidateDealReads(utils); started(r.id, r.already ? "They are on a deal already" : undefined); },
     onError: (e) => toast.error(e.message),
   });
-  if (!meeting) return null;
+  const known = trpc.meetings.beforeDeal.useQuery({ id: meeting?.id ?? 0 }, { enabled: !!meeting, retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false });
+  // The fields start from what is known, so the box waits for it; without an answer it asks for all of it.
+  if (!meeting || known.isLoading) return null;
+  const company = known.data?.company ?? meeting.company;
   // Somebody in People, or typed in by hand, may not be a contact yet; only the second can lack a company.
   const unlinked = !meeting.relatedType;
   const joins = unlinked || meeting.relatedType === "prospect";
-  const who = [meeting.contactName, meeting.company].filter(Boolean).join(" at ");
+  const who = [meeting.contactName, company].filter(Boolean).join(" at ");
   return (
     <FormDialog
       key={meeting.id} open onOpenChange={(o) => { if (!o) onClose(); }}
       title="Start a deal" submitLabel={start.isPending ? "Starting…" : "Start deal"} isPending={start.isPending}
-      onSubmit={(f) => start.mutate({ id: meeting.id, company: String(f.get("company") ?? "").trim() || undefined, ...termsIn(f) })}
+      onSubmit={(f) => start.mutate({ id: meeting.id, company: String(f.get("company") ?? "").trim() || company || undefined, ...termsIn(f) })}
     >
       <p className="text-sm text-muted-foreground">
         {who ? <>With <span className="text-foreground">{who}</span>. </> : null}It starts in the first stage of your pipeline
         {joins ? ", and they join your contacts and companies if they aren't there yet" : ""}.
       </p>
-      <Field name="name" label="Name" required defaultValue={meeting.company || meeting.contactName || meeting.title} />
-      {unlinked && (
-        <div className="space-y-1">
-          <Field name="company" label="Company" required defaultValue={meeting.company ?? undefined} />
-          <p className="text-xs text-muted-foreground">If they are a contact already, the deal is with the company on their page.</p>
-        </div>
-      )}
+      <OpenAlready deals={known.data?.open ?? []} />
+      <Field name="name" label="Name" required defaultValue={company || meeting.contactName || meeting.title} />
+      {unlinked && !company && <Field name="company" label="Company" required />}
       <ValueAndDate />
     </FormDialog>
   );
@@ -79,7 +90,6 @@ export function StartDealHereDialog({ person, joins = false, company, people = [
   joins?: boolean;
   company: { id?: number; name: string };
   people?: PersonHere[];
-  /** Deals that are open there already: said, so that nobody makes the same one twice. */
   openDeals: Array<{ id: number; name: string }>;
   onClose: () => void;
 }) {
@@ -103,13 +113,7 @@ export function StartDealHereDialog({ person, joins = false, company, people = [
       <p className="text-sm text-muted-foreground">
         With <span className="text-foreground">{who}</span>. It starts in the first stage of your pipeline{joins ? ", and they join your contacts and companies if they aren't there yet" : ""}.
       </p>
-      {openDeals.length > 0 && (
-        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
-          Open already: {openDeals.slice(0, 3).map((d, i) => (
-            <span key={d.id}>{i > 0 && ", "}<Link href={`/opportunities/${d.id}`} className="font-medium underline">{d.name}</Link></span>
-          ))}{openDeals.length > 3 && ` and ${openDeals.length - 3} more`}. Start another only if this is something else.
-        </p>
-      )}
+      <OpenAlready deals={openDeals} />
       <Field name="name" label="Name" required defaultValue={company.name || person?.name} />
       {!person && people.length > 0 && (
         <div className="space-y-1">

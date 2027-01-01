@@ -251,7 +251,7 @@ function CantSend({ children }: { children: React.ReactNode }) {
 }
 
 /** The mailboxes an email to one person can leave from, what Velocity last sent them, and why a send would be refused (mailbox.beforeWriting). */
-type BeforeWriting = { mailboxes: WritingMailbox[]; last: { at: Date | string; from: string | null } | null; refused: string | null };
+type BeforeWriting = { mailboxes: WritingMailbox[]; last: { at: Date | string; from: string | null } | null; /** Their email that waits for an answer, where this one isn't it. */ waiting?: { id: number; subject: string | null; at: Date | string } | null; refused: string | null };
 
 export function ComposeDialog({ state, account, before, onClose, onSent }: { state: ComposeState; account?: Account; before?: BeforeWriting; onClose: () => void; /** It went out; the box closes as well. */ onSent?: () => void }) {
   // Switched off in Sending Accounts: the server refuses the send (O34), so
@@ -612,6 +612,12 @@ export function ComposeDialog({ state, account, before, onClose, onSent }: { sta
               {before.last && (
                 <p className="pl-[68px] text-xs text-muted-foreground" data-last-sent="">
                   Velocity last wrote to them on {fmtDateTime(before.last.at)}{before.last.from ? <>, from <span className="break-all">{before.last.from}</span></> : null}.
+                </p>
+              )}
+              {before.waiting && (
+                <p className="pl-[68px] text-xs text-foreground" data-waiting="">
+                  Their email of {fmtDateTime(before.waiting.at)}{before.waiting.subject?.trim() ? <>, “{before.waiting.subject.trim()}”,</> : null} still waits for an answer.{" "}
+                  <Link href={`/v2/inbox?reply=${before.waiting.id}`} onClick={close} className="font-medium underline">Answer it there</Link>
                 </p>
               )}
             </div>

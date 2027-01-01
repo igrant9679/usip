@@ -24,7 +24,8 @@ export const OVER_AFTER_MS = 3_600_000;
 const ms = (d: string | Date | null | undefined) => (d ? new Date(d).getTime() || 0 : 0);
 /** Gone by for an hour: before that it is still under Upcoming. */
 export const isOver = (m: PastMeeting, now: number) => ms(m.scheduledAt) > 0 && ms(m.scheduledAt) < now - OVER_AFTER_MS;
-const latestFirst = (a: PastMeeting, b: PastMeeting) => ms(b.scheduledAt) - ms(a.scheduledAt);
+/** By when they were to take place; one that never had a time, by when it was added. */
+export const latestFirst = (a: PastMeeting, b: PastMeeting) => ms(b.scheduledAt ?? b.createdAt) - ms(a.scheduledAt ?? a.createdAt);
 
 /** They had agreed, the time has gone by, and nobody has said whether it took place. */
 export function toClose<M extends PastMeeting>(meetings: M[], now: number): M[] {

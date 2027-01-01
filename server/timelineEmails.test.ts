@@ -59,6 +59,12 @@ describe("the timeline", () => {
     expect(got.map((a) => a.actorUserId ?? null)).toEqual([null, 9]);
   });
 
+  it("and the emails that carried a proposal, which were on the proposal only", async () => {
+    sent(1, { source: "proposal", sourceLabel: "Proposal #12", fromEmail: "ada@lender.example", userId: 9 });
+    sent(2, { source: "proposal", sourceLabel: null, fromEmail: null, sentAt: day("2026-12-16") });
+    expect((await timeline("prospect", 100)).map((a) => a.body)).toEqual(["Sent for a proposal.\n\nHello Pat", "Sent for Proposal #12, from ada@lender.example.\n\nHello Pat"]);
+  });
+
   it("the same on their lead's page and their contact's", async () => {
     sent(1);
     for (const [type, id] of [["lead", 7], ["contact", 5]] as const) expect((await timeline(type, id)).map((a) => a.id), type).toEqual([-1]);
