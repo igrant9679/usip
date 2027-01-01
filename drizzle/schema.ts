@@ -4111,6 +4111,9 @@ export const emailReplies = mysqlTable(
     prospectId: int("prospectId"),
     prospectQueueId: int("prospectQueueId"),
     campaignId: int("campaignId"),
+    // The email_log row it answers, when one of us sent that one by hand from a
+    // mailbox the workspace shares (migration 0486; services/replyScope.ts).
+    answersLogId: int("answersLogId"),
     imapUid: bigint("imapUid", { mode: "number" }),
     gmailMessageId: varchar("gmailMessageId", { length: 200 }),
     receivedAt: timestamp("receivedAt").notNull(),
@@ -4166,6 +4169,10 @@ export const emailReplies = mysqlTable(
     byContact: index("ix_er_ws_contact").on(t.workspaceId, t.contactId, t.receivedAt),
     // Counts of what answers an email and what answers nothing, from the index alone (migration 0482).
     byAnswered: index("ix_er_ws_answered").on(t.workspaceId, t.draftId, t.campaignId, t.receivedAt, t.replyClass, t.copyOf),
+    // The same for what the Replies list shows, answers to hand-written emails included (migration 0486).
+    byListed: index("ix_er_ws_listed").on(t.workspaceId, t.draftId, t.campaignId, t.answersLogId, t.receivedAt, t.replyClass, t.copyOf),
+    // Beside byDraft and byCampaign: the Replies list joins what the three give (migration 0487).
+    byAnswers: index("ix_er_answers").on(t.answersLogId),
   }),
 );
 export type EmailReply = typeof emailReplies.$inferSelect;

@@ -10,6 +10,12 @@
  *   - `campaignId`  — matched to an ARE campaign enrollment (migration 0174;
  *                     stamped by the poller from the prospect-queue match it
  *                     always performed but never persisted)
+ *   - `answersLogId` — answers an email one of us sent by hand, or a proposal
+ *                     or meeting email, from a mailbox the workspace shares
+ *                     (migration 0486). Rates stay a campaign's or a
+ *                     sequence's own: they join on the two above. An answer to
+ *                     somebody's own connected mailbox is theirs alone, and
+ *                     has none of the three.
  *
  * Before this existed, every surface picked its own scope and they all
  * disagreed (owner report 2026-08-28): Conversations and Home said 0 while
@@ -46,7 +52,7 @@ export function notACopy(): SQL {
 
 /** Drizzle condition: this row answers something we sent. */
 export function genuineReplyScope(): SQL {
-  return and(or(isNotNull(emailReplies.draftId), isNotNull(emailReplies.campaignId)), notABounce(), notACopy())!;
+  return and(or(isNotNull(emailReplies.draftId), isNotNull(emailReplies.campaignId), isNotNull(emailReplies.answersLogId)), notABounce(), notACopy())!;
 }
 
 /** What the classifier calls an auto-responder's message. */
@@ -103,7 +109,7 @@ export async function autoReplyOnlyPeople(
 }
 
 /** The same scope as a raw-SQL fragment, for hand-built queries (trend7d). */
-export const GENUINE_REPLY_SQL = "((`draftId` IS NOT NULL OR `campaignId` IS NOT NULL) AND (`replyClass` IS NULL OR `replyClass` <> 'bounce') AND `copyOf` IS NULL)";
+export const GENUINE_REPLY_SQL = "((`draftId` IS NOT NULL OR `campaignId` IS NOT NULL OR `answersLogId` IS NOT NULL) AND (`replyClass` IS NULL OR `replyClass` <> 'bounce') AND `copyOf` IS NULL)";
 
 /* ── The social half of the same idea ──────────────────────────────────────
  *
