@@ -113,14 +113,14 @@ export async function deriveLifecycle(
   db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   workspaceId: number,
   row: { id: number; linkedLeadId: number | null; linkedContactId: number | null; accountId: number | null },
-): Promise<{ stage: LifecycleStage; leadId: number | null; opportunityId: number | null; accountId: number | null }> {
+): Promise<{ stage: LifecycleStage; leadId: number | null; opportunityId: number | null; customerId: number | null }> {
   const { customers, opportunities, opportunityContactRoles, leads } = await import("../../drizzle/schema");
   const { desc: descBy } = await import("drizzle-orm");
-  const out = { stage: "prospect" as LifecycleStage, leadId: row.linkedLeadId, opportunityId: null as number | null, accountId: row.accountId };
+  const out = { stage: "prospect" as LifecycleStage, leadId: row.linkedLeadId, opportunityId: null as number | null, customerId: null as number | null };
   if (row.accountId) {
     const [cust] = await db.select({ id: customers.id }).from(customers)
       .where(and(eq(customers.workspaceId, workspaceId), eq(customers.accountId, row.accountId))).limit(1);
-    if (cust) return { ...out, stage: "customer" };
+    if (cust) return { ...out, stage: "customer", customerId: cust.id };
   }
   if (row.linkedContactId) {
     // A deal that was lost is over: it leaves them where they were before it.

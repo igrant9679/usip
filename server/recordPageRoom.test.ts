@@ -23,7 +23,7 @@ vi.mock("../client/src/components/usip/Shell", () => ({ useAccentColor: () => "#
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { invalidateStageIndex } from "./_core/stageSemantics";
-import { DetailBody, DetailHeader, RecordLayout, RecordPage } from "../client/src/components/usip/DetailShell";
+import { DetailBody, DetailHeader, LifecycleStepper, RecordLayout, RecordPage } from "../client/src/components/usip/DetailShell";
 
 const WS = 4, OTHER = 9;
 const rows = (t: string) => h.db.rowsOf(t) as any[];
@@ -73,6 +73,14 @@ describe("a person's contact", () => {
     expect(await steps()).toEqual(["opportunity", 12]);
   });
 
+  it("and the customer their company is, never another workspace's", async () => {
+    person(1, { accountId: 80 });
+    rows("customers").push({ id: 7, workspaceId: OTHER, accountId: 80 }, { id: 8, workspaceId: WS, accountId: 81 });
+    expect((await get(1)).lifecycle).toMatchObject({ stage: "prospect", customerId: null });
+    rows("customers").push({ id: 9, workspaceId: WS, accountId: 80 });
+    expect((await get(1)).lifecycle).toMatchObject({ stage: "customer", customerId: 9 });
+  });
+
   it("brings its activity, notes, files and fields to their page", () => {
     const page = readFileSync("client/src/pages/usip/ProspectDetail.tsx", "utf8");
     expect(page).toContain('also={p.contactId ? { entityType: "contact", entityId: p.contactId } : null}');
@@ -112,6 +120,18 @@ describe("a record's page", () => {
     const byWindow = pages.flatMap((f) => Array.from(
       readFileSync(`client/src/pages/usip/${f}`, "utf8").matchAll(/className="(grid [^"]*\b(?:sm|md|lg):grid-cols-[5-9][^"]*)"[^>]*>\s*(?:\{[^}]*\}\s*)?<(?:StatCard|MetricCard)/g), (m) => `${f}: ${m[1]}`));
     expect(byWindow).toEqual([]);
+  });
+
+  it("a step that was reached opens its record; one still ahead, or without a record, opens nothing", () => {
+    const s = html(LifecycleStepper, { stage: "opportunity", hrefs: { opportunity: "/opportunities/3", customer: "/customers?customer=9" } });
+    expect([...s.matchAll(/<button[^>]*title="([^"]*)"/g)].map((m) => m[1])).toEqual(["Open the opportunity"]);
+  });
+
+  it("a person's page leads to their company and to that customer, not to the whole list", () => {
+    const src = readFileSync("client/src/pages/usip/ProspectDetail.tsx", "utf8").replace(/\r\n/g, "\n");
+    const header = src.slice(src.indexOf("meta={<>"), src.indexOf("actions={<>"));
+    expect(header).toMatch(/\{p\.company && \(accountId\s+\? <Link href=\{`\/v2\/companies\/\$\{accountId\}`\}[\s\S]*\{p\.company\}<\/Link>\s+: <span/);
+    expect(src).toContain("customer: (p as any).lifecycle.customerId ? `/customers?customer=${(p as any).lifecycle.customerId}` : undefined,");
   });
 
   it("is what all four are", () => {

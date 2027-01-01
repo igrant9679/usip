@@ -54,6 +54,7 @@ import {
   Mail,
   Phone,
   MapPin,
+  Briefcase,
   Building2,
   CheckCircle2,
   AlertTriangle,
@@ -208,17 +209,18 @@ export default function ProspectDetail() {
             <LifecycleStepper
               stage={(p as any).lifecycle.stage}
               hrefs={{
-                prospect: `/prospects/${id}`,
                 lead: (p as any).lifecycle.leadId ? `/leads/${(p as any).lifecycle.leadId}` : undefined,
                 opportunity: (p as any).lifecycle.opportunityId ? `/opportunities/${(p as any).lifecycle.opportunityId}` : undefined,
-                customer: (p as any).lifecycle.accountId ? `/customers` : undefined,
+                customer: (p as any).lifecycle.customerId ? `/customers?customer=${(p as any).lifecycle.customerId}` : undefined,
               }}
             />
           )}
         </>}
         meta={<>
-          {p.title && <span className="inline-flex items-center gap-1"><Building2 className="size-3.5" />{p.title}</span>}
-          {p.company && <span className="inline-flex items-center gap-1"><Building2 className="size-3.5" />{p.company}</span>}
+          {p.title && <span className="inline-flex items-center gap-1"><Briefcase className="size-3.5" />{p.title}</span>}
+          {p.company && (accountId
+            ? <Link href={`/v2/companies/${accountId}`} className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Building2 className="size-3.5" />{p.company}</Link>
+            : <span className="inline-flex items-center gap-1"><Building2 className="size-3.5" />{p.company}</span>)}
           {p.email && <EmailAddress email={p.email} name={fullName} className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Mail className="size-3.5" />{p.email}</EmailAddress>}
           {p.linkedinUrl && <a href={p.linkedinUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Linkedin className="size-3.5" />LinkedIn</a>}
           {p.lastEnrichedAt && <span className="inline-flex items-center gap-1"><Calendar className="size-3.5" />Enriched {new Date(p.lastEnrichedAt).toLocaleDateString()}</span>}
@@ -296,7 +298,7 @@ export default function ProspectDetail() {
 
           <DetailSection title="Work">
             <div className="space-y-3 text-sm">
-              <ProfileField icon={Building2} label="Title">{p.title || <Muted />}</ProfileField>
+              <ProfileField icon={Briefcase} label="Title">{p.title || <Muted />}</ProfileField>
               {/* The company's own page when the person is linked to one. */}
               <ProfileField icon={Building2} label="Company">
                 {p.company
