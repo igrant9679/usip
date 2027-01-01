@@ -285,7 +285,7 @@ export const TOOLS: Tool[] = [
     description: "Members, roles, invitations and activation links.", keywords: ["team", "members", "invite", "users", "workspace team"] },
   { href: "/v2/settings/scim", label: "SCIM provisioning", icon: ShieldCheck, group: "Settings and help", tabOf: "/v2/settings", adminOnly: true,
     description: "Sync users and groups from your identity provider.", keywords: ["okta", "azure", "sso", "provisioning"] },
-  { href: "/v2/settings/system-activity", label: "Audit log", icon: Activity, group: "Settings and help", tabOf: "/v2/settings",
+  { href: "/v2/settings/system-activity", label: "Audit log", icon: Activity, group: "Settings and help", tabOf: "/v2/settings", adminOnly: true,
     description: "Who changed what, when." },
   // Layout step 3 (2026-12-06): every configuration page is a section of
   // the Settings hub, so each is listed on the Settings card, not a card of

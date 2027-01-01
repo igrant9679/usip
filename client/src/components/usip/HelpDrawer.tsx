@@ -19,6 +19,7 @@ import { ChatMarkdown } from "@/components/usip/ChatMarkdown";
 import { CitedArticles, type CitedArticle } from "@/components/usip/CitedArticles";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { openWhatsNew } from "@/components/usip/WhatsNew";
+import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 
 /* ─── helpers ────────────────────────────────────────────────────────────── */
 
@@ -383,6 +384,7 @@ type Tab = "search" | "ask" | "tours";
 export function HelpDrawer({ onClose }: { onClose: () => void }) {
   const [activeTab, setActiveTab] = useState<Tab>("search");
   const [location] = useLocation();
+  const { isAdmin } = useWorkspaceRole();
   const pageKey = routeToPageKey(location);
 
   useEffect(() => {
@@ -456,12 +458,12 @@ export function HelpDrawer({ onClose }: { onClose: () => void }) {
           >
             Open full Help Center →
           </a>
-          <a
+          {isAdmin && <a
             href="/tour-builder"
             className="text-xs text-muted-foreground hover:text-muted-foreground"
           >
             Build a tour
-          </a>
+          </a>}
         </div>
       </div>
     </>

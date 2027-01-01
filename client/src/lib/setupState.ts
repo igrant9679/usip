@@ -48,6 +48,34 @@ export function setupProgress(c: SetupChecklist): { done: number; total: number 
   return { done: SETUP_STEPS.filter((s) => c[s.key]).length, total: SETUP_STEPS.length };
 }
 
+/** What somebody new sets up for themself (services/setupState getMySetup). */
+export type MySteps = { profile: boolean; calendar: boolean; signature: boolean };
+export const MY_STEPS: ReadonlyArray<{ key: keyof MySteps; title: string; why: string; href: string; action: string }> = [
+  {
+    key: "profile",
+    title: "Check your name and add your job title",
+    why: "Your name is on the email you write and on your booking page.",
+    href: "/v2/settings/profile",
+    action: "Open your profile",
+  },
+  {
+    key: "calendar",
+    title: "Connect your calendar",
+    why: "Meetings that are agreed go in it, and your booking page offers only the times you are free.",
+    href: "/v2/meetings/calendar",
+    action: "Open your calendar",
+  },
+  {
+    key: "signature",
+    title: "Write your email signature",
+    why: "The replies and emails you write yourself end with it.",
+    href: "/v2/settings/signature",
+    action: "Write it",
+  },
+];
+/** Where Home remembers, per workspace and in this browser, that a member put their steps away. */
+export const myStepsHiddenKey = (workspaceId: number | string | null | undefined) => `velocity_my_first_steps_hidden_${workspaceId ?? "none"}`;
+
 /** Rail row → the page it waits for. A row not listed here is never tucked away. */
 export const TUCKABLE: Readonly<Record<string, keyof PagesInUse>> = {
   "/v2/calls": "calls",

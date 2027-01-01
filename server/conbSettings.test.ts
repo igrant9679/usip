@@ -172,6 +172,23 @@ describe("U9: the settings pages render inside the hub", () => {
   // Layout step 1 (2026-12-06) replaced the admin menu with one Settings row
   // for everyone; it opens the hub, whose list holds Users and Teams and the
   // Audit log.
+  // 2027-01-01: a rep on their first day was offered all four, and refused by each.
+  it("only admins are offered what only admins can use", () => {
+    const only = ["Audit log", "Tour builder", "Danger zone", "Add Teammates", "Sharing"];
+    const admin = render("overview");
+    for (const l of only) expect(admin, l).toContain(l);
+    try {
+      h.role = "rep";
+      const rep = render("overview");
+      for (const l of only) expect(rep, l).not.toContain(l);
+      expect(rep).toContain("Users and teams");
+      expect(rep).toContain("Email signature");
+    } finally { h.role = "admin"; }
+    const registry = read("client/src/lib/toolRegistry.ts").split("\n");
+    expect(registry.find((l) => l.includes('"/v2/settings/system-activity"'))).toContain("adminOnly: true");
+    expect(read("client/src/components/usip/HelpDrawer.tsx")).toMatch(/\{isAdmin && <a\s+href="\/tour-builder"/);
+    expect(read("client/src/pages/usip/Settings.tsx")).not.toContain("because you're an admin");
+  });
   it("the sidebar's Settings row and Add Teammates open the hub's sections", () => {
     const shell = read("client/src/components/usip/Shell.tsx");
     expect(shell).toContain('{ href: "/v2/settings", label: "Settings", icon: Settings');

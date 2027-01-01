@@ -103,7 +103,7 @@ When someone says "add them to the sequence", ask which page they mean.
 
 ## Daily
 
-**Home** (/v2/home) — the attention panel (everything waiting on a human), the 24-hour digest, and what the autopilots did. Work it top to bottom; each row links to its queue. Until a new account is set up, an admin also sees **Set up Velocity** above it: connect a mailbox, add a data source, say who you sell to, launch a campaign, each linking to where it is done; **Hide** puts it away in that browser.
+**Home** (/v2/home) — the attention panel (everything waiting on a human), the 24-hour digest, and what the autopilots did. Work it top to bottom; each row links to its queue. Until a new account is set up, an admin also sees **Set up Velocity** above it: connect a mailbox, add a data source, say who you sell to, launch a campaign, each linking to where it is done; **Hide** puts it away in that browser. Somebody new in a workspace sees **Your first steps** there for their first month: check your name and job title, connect your calendar, write your email signature.
 
 **Home → Pipeline** (/v2/home?view=pipeline, the Pipeline view of Home; it was the Dashboard) — pipeline at a glance: revenue by period, win/loss, stage funnel, top reps, recent deals. Read-only.
 

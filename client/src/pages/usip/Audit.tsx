@@ -144,7 +144,7 @@ export default function Audit() {
         <Section
           title={
             error
-              ? "Forbidden — admin role required"
+              ? "Only workspace admins can read the audit log"
               : actorUserId
               ? `Activity for ${activeMembers.find((m: any) => m.userId === actorUserId)?.name ?? `User ${actorUserId}`} (${data?.length ?? 0})`
               : `Recent activity (${data?.length ?? 0})`
