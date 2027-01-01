@@ -281,6 +281,7 @@ const REVIEWED: Record<string, { calls: number; reason: string }> = {
   "pages/usip/Mailbox.tsx::mailbox.sendReply": { calls: 1, reason: COMPOSER },
   // Step 3 (2026-12-09): Waiting on you and Introductions show the AI's draft in this editor; nothing goes until the person presses Send.
   "components/usip/ReplyComposer.tsx::mailbox.sendReply": { calls: 1, reason: `${COMPOSER} (an AI draft they read and could change; blocked while a [CONFIRM] is left)` },
+  "components/usip/AnswerBox.tsx::mailbox.sendReply": { calls: 1, reason: `${COMPOSER} (asks first while a field or an [AI blank] is left)` },
   "pages/usip/UnifiedInbox.tsx::unipile.sendMessage": { calls: 1, reason: COMPOSER },
   "pages/ChatPage.tsx::chatAgents.send": { calls: 1, reason: "a website visitor's own chat message on the public chat page" },
   "components/usip/SendEmailModal.tsx::leads.sendAdHocEmailBulk": { calls: 1, reason: `one lead is ${COMPOSER}; several go through a confirm with the count first (sendAll)` },

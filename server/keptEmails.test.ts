@@ -92,9 +92,9 @@ describe("the Mailbox's email box", () => {
   it("keeps it however the box goes, unless it was sent or discarded", () => {
     expect(box).toContain("const keep = () => { if (!done.current) keepEmail(key, unfinished.current); };");
     expect(box).toContain('const closed = keepAtReload(keep);\n    return () => { closed(); keep(); };\n  }, [key]);');
-    expect(box).toContain("const finish = () => { done.current = true; keepEmail(key, null); onClose(); };");
+    expect(box).toContain("const finish = (sent = false) => { done.current = true; keepEmail(key, null); if (sent) onSent?.(); onClose(); };");
     // Both ways of sending, and nothing else that closes the box behind its back.
-    expect(box.match(/finish\(\); \},/g)).toHaveLength(2);
+    expect(box.match(/finish\(true\); \},/g)).toHaveLength(2);
     expect(box).toContain("<Dialog open onOpenChange={close}>");
     expect(box).not.toContain("onClick={onClose}");
   });

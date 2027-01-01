@@ -9,7 +9,7 @@
  *
  *   Replies        genuine replies to sequences and Revenue Engine campaigns,
  *                  with their classification and next action, read state and
- *                  a "Mine" filter; a reply opens its thread in Mailbox
+ *                  a "Mine" filter; a reply is answered where it is read
  *   Mailbox        the mailbox: threads, Reply, Reply all, Forward, Compose
  *   LinkedIn & social   classified social replies, and the live chats
  *   Calls          the voice agents' calls

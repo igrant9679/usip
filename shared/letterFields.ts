@@ -36,6 +36,14 @@ export function openFields(...texts: string[]): string[] {
   return out;
 }
 
+/** The blanks an AI left for the writer: "[Your name]", "[CONFIRM: the price]". Not a number, nor a link's own brackets. */
+const BLANK = /\[(?=[^\[\]\n]*[a-z])[^\[\]\n]{2,80}\](?!\()/gi;
+
+/** What a short answer still has to fill in: a template's fields, and an AI's blanks. */
+export function blanksLeft(text: string): string[] {
+  return [...new Set([...openFields(text), ...(text.match(BLANK) ?? [])])];
+}
+
 /** Whether a booking link is asked for: making one is the only thing here that writes. */
 export const asksForBooking = (...texts: string[]) => openFields(...texts).some((f) => normalizeMergeKey(parseMergeToken(f.slice(2, -2)).name) === "bookinglink");
 

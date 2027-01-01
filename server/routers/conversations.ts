@@ -17,6 +17,7 @@ import { applyReplyAction, classifyReply, runConversationAutopilotForWorkspace, 
 import { awayNoteWaiting, genuineReplyScope, genuineSocialReplyScope, notOurOutreachScope, waitsForAnswer } from "../services/replyScope";
 import { replySummary } from "../services/activityMetrics";
 import { draftWaitingReply, waitingOnYou } from "../services/waitingOnYou";
+import { answering } from "../services/answerReply";
 import { replyText } from "../services/emailText";
 import { addNamedPerson, namedInReply, namedPeople } from "../services/namedInReply";
 import { ownMailboxEmails } from "../services/introductions";
@@ -95,6 +96,13 @@ export const conversationsRouter = router({
     const [row] = await db.select().from(emailReplies)
       .where(and(eq(emailReplies.id, named?.copyOf ?? input.id), eq(emailReplies.workspaceId, ctx.workspace.id), genuineReplyScope()));
     return row ? { ...asRead(row), named: (await namedPeople(db, ctx.workspace.id, [row])).get(row.id) ?? [], invite: (await inviteAnswersFor(db, ctx.workspace.id, [row])).get(row.id) ?? null } : null;
+  }),
+
+  /** What an answer to one reply needs: who it goes to, the mailbox it leaves from, and whether anything stops it. It is sent by mailbox.sendReply. */
+  answering: workspaceProcedure.input(z.object({ id: z.number().int() })).query(async ({ ctx, input }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    return answering(db, { workspaceId: ctx.workspace.id, userId: ctx.user.id, replyId: input.id });
   }),
 
   /**

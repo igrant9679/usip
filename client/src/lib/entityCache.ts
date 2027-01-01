@@ -36,9 +36,9 @@ type Utils = ReturnType<typeof trpc.useUtils>;
 
 const all = (ps: Array<Promise<unknown> | void>): Promise<void> => Promise.all(ps).then(() => undefined);
 
-/** An email somebody sent from a mailbox: the timeline and the outreach of whoever it went to, and the Emails page. */
+/** An email somebody sent from a mailbox: the timeline and the outreach of whoever it went to, the Emails page, and the replies an answer takes off the lists. */
 export function invalidateSentEmailReads(utils: Utils): Promise<void> {
-  return all([utils.activities.list.invalidate(), utils.prospects.outreach.invalidate(), utils.emailActivity.invalidate()]);
+  return all([utils.activities.list.invalidate(), utils.prospects.outreach.invalidate(), utils.emailActivity.invalidate(), utils.conversations.invalidate(), utils.attention.invalidate()]);
 }
 
 /**
