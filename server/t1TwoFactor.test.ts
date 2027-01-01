@@ -215,7 +215,7 @@ describe("an admin can reset a member's 2FA from the Team page (G15)", () => {
   it("the Team page shows a 2FA badge and a confirmed Reset 2FA for members the admin may edit", () => {
     const src = read("client/src/pages/usip/Team.tsx");
     expect(src).toContain("trpc.team.resetMemberMfa.useMutation({");
-    const btn = src.slice(src.indexOf("{editable && Number(m.mfaEnabled) === 1 && ("), src.indexOf('title="View login history"'));
+    const btn = src.slice(src.indexOf("{!isInactive && editable && Number(m.mfaEnabled) === 1 && ("), src.indexOf("/> View login history"));
     expect(btn).toContain("confirmAction({");
     expect(btn).toContain("resetMfa.mutate({ memberId: m.memberId })");
     expect(src).toContain("<ShieldCheck className=\"size-2.5\" /> 2FA");

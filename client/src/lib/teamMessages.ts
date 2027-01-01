@@ -17,7 +17,7 @@ export function inviteResult(res: { reInvited?: boolean; emailSent?: boolean; em
   if (res.emailSent) return { tone: "success", text: res.reInvited ? "Invitation re-sent" : "Invitation email sent" };
   const what = res.reInvited ? "Invitation renewed" : "Invitation created";
   if (res.emailError) {
-    return { tone: "warning", text: `${what}, but the email didn't send: ${res.emailError}. Use Copy link on the team list to share it.` };
+    return { tone: "warning", text: `${what}, but the email didn't send: ${res.emailError}. Use Copy invite link, under the three dots on the team list, to share it.` };
   }
   return { tone: "success", text: `${what}. No email was sent; share the activation link.` };
 }

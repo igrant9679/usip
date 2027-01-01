@@ -430,7 +430,7 @@ describe("the confirm dialogs are generated from the same list", () => {
      */
     expect(ui).toMatch(/const defaultReassignFor = \(target: any\): number \| null =>/);
     const uses = (ui.match(/defaultReassignFor\(/g) ?? []).length;
-    expect(uses, "a dialog-opening site no longer seeds the picker").toBeGreaterThanOrEqual(5);
+    expect(uses, "a dialog-opening site no longer seeds the picker").toBeGreaterThanOrEqual(4); // one Delete for members and invitations alike since 2027-01-01
 
     // `(?!null)` matters: closing a dialog legitimately nulls BOTH — the
     // onOpenChange and Cancel handlers do exactly that, and the first version

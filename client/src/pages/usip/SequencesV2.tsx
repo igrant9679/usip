@@ -45,9 +45,10 @@ import { toast } from "sonner";
 import { isAdminRole } from "@shared/roleRank";
 import { pressable } from "@/lib/pressable";
 import {
-  CheckRow, FilterGroup, FilterRail, LIST_BODY, LIST_ROW, LIST_SECTION, LIST_TD, LIST_TH,
+  CheckRow, FilterGroup, FilterRail, LIST_ACTIONS_TD, LIST_ACTIONS_TH, LIST_BODY, LIST_ROW, LIST_SECTION, LIST_TD, LIST_TH,
   ListEmpty, ListHead, ListLoading, ListPage, ListPageHeader, ListTable, ListToolbar,
 } from "@/components/usip/ListKit";
+import { RecordCards } from "@/components/usip/RecordCards";
 import { useIsMobile } from "@/hooks/useMobile";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { invalidateCampaignReads, invalidateSequenceReads } from "@/lib/entityCache";
@@ -205,6 +206,33 @@ export default function SequencesV2() {
   const activeCount = statusSel.size + (ownerMine ? 1 : 0) + (search ? 1 : 0);
   const clearFilters = () => { setStatusSel(new Set()); setOwnerMine(false); setSearch(""); };
 
+  // A sequence's own actions: the table's last column and a phone card's footer.
+  const sequenceActions = (s: (typeof rows)[number]) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><Button aria-label="Sequence actions" variant="ghost" size="icon-sm"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => setLocation(`/v2/sequences/${s.id}`)}><ExternalLink className="size-4 mr-2" /> Open in builder</DropdownMenuItem>
+        {/* Phase 6: a sequence is a fixed-copy campaign in the one engine. */}
+        <DropdownMenuItem disabled={convertMut.isPending} onClick={() => convertMut.mutate({ sequenceId: s.id })}><ExternalLink className="size-4 mr-2" /> Convert to fixed-copy campaign</DropdownMenuItem>
+        {isAdmin && <DropdownMenuItem onClick={() => publishMut.mutate({ id: s.id })}><BookOpen className="size-4 mr-2" /> Publish as team template</DropdownMenuItem>}
+        {isManager && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger><Users className="size-4 mr-2" /> Assign to rep</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="max-h-64 overflow-auto">
+                {members.length === 0 ? <DropdownMenuItem disabled>No team members</DropdownMenuItem> : members.map((m) => (
+                  <DropdownMenuItem key={m.userId} onClick={() => assignMut.mutate({ id: s.id, userId: m.userId })}>{m.name}{s.assignedToUserId === m.userId ? " ✓" : ""}</DropdownMenuItem>
+                ))}
+                {s.assignedToUserId ? <><DropdownMenuSeparator /><DropdownMenuItem onClick={() => assignMut.mutate({ id: s.id, userId: null })}>Unassign</DropdownMenuItem></> : null}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   return (
     <Shell title="Sequences">
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
@@ -271,6 +299,22 @@ export default function SequencesV2() {
                     {activeCount > 0 && <Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button>}
                   </div>
                 </ListEmpty>
+              ) : phone ? (
+                // One card per sequence on a phone, with the row's own menu (2027-01-01).
+                <RecordCards
+                  label="Sequences"
+                  rows={rows}
+                  rowKey={(s) => s.id}
+                  primary={(s) => <div className="flex items-start justify-between gap-2"><span className="min-w-0 break-words">{s.name}</span><span className="shrink-0">{statusBadge(s.status)}</span></div>}
+                  fields={[
+                    { key: "steps", label: "Steps", render: (s) => s.steps?.length ?? 0 },
+                    { key: "enrolled", label: "Enrolled", render: (s) => (s.enrolledCount ?? 0).toLocaleString() },
+                    { key: "updated", label: "Updated", render: (s) => fmtWhen(s.updatedAt) },
+                    { key: "rep", label: "Rep", render: (s) => (s.assignedToUserId ? memberName(s.assignedToUserId) : "—") },
+                  ]}
+                  footer={sequenceActions}
+                  onOpen={(s) => setLocation(`/v2/sequences/${s.id}`)}
+                />
               ) : (
                 <ListTable>
                   <ListHead>
@@ -279,7 +323,7 @@ export default function SequencesV2() {
                     <th className={`${LIST_TH} text-right`}>Steps</th>
                     <th className={`${LIST_TH} text-right`}>Enrolled</th>
                     <th className={LIST_TH}>Updated</th>
-                    <th className="w-8 px-2 py-1.5" />
+                    <th className={`${LIST_ACTIONS_TH} w-8`}><span className="sr-only">Actions</span></th>
                   </ListHead>
                   <tbody>
                     {rows.map((s) => (
@@ -292,30 +336,8 @@ export default function SequencesV2() {
                         <td className={`${LIST_TD} text-right tabular-nums text-muted-foreground`}><span className="inline-flex items-center gap-1 justify-end"><Layers className="size-3" /> {s.steps?.length ?? 0}</span></td>
                         <td className={`${LIST_TD} text-right tabular-nums text-muted-foreground`}><span className="inline-flex items-center gap-1 justify-end"><Users className="size-3" /> {(s.enrolledCount ?? 0).toLocaleString()}</span></td>
                         <td className={`${LIST_TD} text-xs text-muted-foreground`}>{fmtWhen(s.updatedAt)}</td>
-                        <td className={`${LIST_TD} text-right`} onClick={(e) => e.stopPropagation()}>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild><Button aria-label="Sequence actions" variant="ghost" size="icon-sm"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => setLocation(`/v2/sequences/${s.id}`)}><ExternalLink className="size-4 mr-2" /> Open in builder</DropdownMenuItem>
-                              {/* Phase 6: a sequence is a fixed-copy campaign in the one engine. */}
-                              <DropdownMenuItem disabled={convertMut.isPending} onClick={() => convertMut.mutate({ sequenceId: s.id })}><ExternalLink className="size-4 mr-2" /> Convert to fixed-copy campaign</DropdownMenuItem>
-                              {isAdmin && <DropdownMenuItem onClick={() => publishMut.mutate({ id: s.id })}><BookOpen className="size-4 mr-2" /> Publish as team template</DropdownMenuItem>}
-                              {isManager && (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuSub>
-                                    <DropdownMenuSubTrigger><Users className="size-4 mr-2" /> Assign to rep</DropdownMenuSubTrigger>
-                                    <DropdownMenuSubContent className="max-h-64 overflow-auto">
-                                      {members.length === 0 ? <DropdownMenuItem disabled>No team members</DropdownMenuItem> : members.map((m) => (
-                                        <DropdownMenuItem key={m.userId} onClick={() => assignMut.mutate({ id: s.id, userId: m.userId })}>{m.name}{s.assignedToUserId === m.userId ? " ✓" : ""}</DropdownMenuItem>
-                                      ))}
-                                      {s.assignedToUserId ? <><DropdownMenuSeparator /><DropdownMenuItem onClick={() => assignMut.mutate({ id: s.id, userId: null })}>Unassign</DropdownMenuItem></> : null}
-                                    </DropdownMenuSubContent>
-                                  </DropdownMenuSub>
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                        <td className={LIST_ACTIONS_TD} onClick={(e) => e.stopPropagation()}>
+                          {sequenceActions(s)}
                         </td>
                       </tr>
                     ))}

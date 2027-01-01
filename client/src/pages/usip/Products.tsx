@@ -2,6 +2,8 @@ import { Button } from "@/components/ui/button";
 import { ConfirmButton, Field, fmt$, FormDialog, Section, SelectField, StatusPill, TextareaField } from "@/components/usip/Common";
 import { PROPOSALS_STRIP } from "@/lib/pageStrips";
 import { EmptyState, PageHeader, QueryError, Shell, TableSkeleton, SubNav } from "@/components/usip/Shell";
+import { PINNED_ACTIONS } from "@/components/usip/ListKit";
+import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
 import { Archive, ArchiveRestore, Package, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -57,7 +59,7 @@ export default function Products() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-secondary/50 text-xs uppercase">
-                  <tr><th className="text-left p-2">SKU</th><th className="text-left p-2">Name</th><th className="text-left p-2">Category</th><th className="text-right p-2">List price</th><th className="text-left p-2">Cycle</th><th className="text-left p-2">Status</th><th></th></tr>
+                  <tr><th className="text-left p-2">SKU</th><th className="text-left p-2">Name</th><th className="text-left p-2">Category</th><th className="text-right p-2">List price</th><th className="text-left p-2">Cycle</th><th className="text-left p-2">Status</th><th className={cn(PINNED_ACTIONS, "bg-[color-mix(in_srgb,var(--secondary)_50%,var(--card))] p-2")}><span className="sr-only">Actions</span></th></tr>
                 </thead>
                 <tbody>
                   {(data as ProductRow[]).map((p) => (
@@ -68,7 +70,7 @@ export default function Products() {
                       <td className="p-2 text-right font-mono tabular-nums whitespace-nowrap">{fmt$(Number(p.listPrice))}</td>
                       <td className="p-2 text-muted-foreground">{p.billingCycle}</td>
                       <td className="p-2"><StatusPill tone={p.active ? "success" : "muted"}>{p.active ? "active" : "archived"}</StatusPill></td>
-                      <td className="p-2 text-right whitespace-nowrap">
+                      <td className={cn(PINNED_ACTIONS, "bg-card p-2")}>
                         <Button aria-label={`Edit ${p.name}`} size="sm" variant="ghost" onClick={() => setEditing(p)}><Pencil className="size-3.5" /></Button>
                         {p.active
                           ? <ConfirmButton size="sm" variant="ghost" destructive={false} ariaLabel={`Archive ${p.name}`} title={`Archive "${p.name}"?`}

@@ -195,7 +195,7 @@ describe("P120: Scoring and Routing show admin controls to admins only", () => {
     expect(block(block(src, "<PageHeader", "</PageHeader>"), "{isAdmin && (", "</Button>")).toContain("New rule");
     expect(src).toContain("draggable={isAdmin && !reordering}");
     expect(block(src, "{isAdmin && (\n                          <>", "</>")).toContain('aria-label="Move rule up"');
-    const actions = block(src, '<td className="px-3 py-2 text-right space-x-1">', "</td>");
+    const actions = block(src, '<td className={cn(PINNED_ACTIONS, "bg-card px-3 py-2 space-x-1")}>', "</td>");
     expect(block(actions, "{isAdmin && (<>", "</>)}")).toContain("remove.mutate({ id: r.id })");
   });
 });
