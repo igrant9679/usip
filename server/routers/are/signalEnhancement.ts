@@ -189,8 +189,8 @@ Return a JSON object with:
     await areNotify({
       workspaceId,
       eventType: "hook_enhanced",
-      title: "ARE: Outreach hook enhanced",
-      body: `${firstName} ${prospect.lastName ?? ""} at ${companyName} ${signalLabel}. The AI has rewritten the personalisation hook using the latest context. Rationale: ${parsed.rationale}`,
+      title: "An opening line was rewritten",
+      body: `${firstName} ${prospect.lastName ?? ""} at ${companyName} ${signalLabel}. The AI rewrote the opening line for them. Why: ${parsed.rationale}`,
       relatedId: campaignId,
       relatedType: "are_campaign",
     });

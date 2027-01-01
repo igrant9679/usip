@@ -1686,8 +1686,8 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
       await areNotify({
         workspaceId: wsId,
         eventType: "auto_approved",
-        title: "ARE: prospects auto-approved",
-        body: `${autoApprovedThisTick} prospect(s) scored at or above the ICP threshold of ${threshold} and were approved without review on campaign "${campaign.name}".`,
+        title: `${autoApprovedThisTick} ${autoApprovedThisTick === 1 ? "person was" : "people were"} approved automatically`,
+        body: `They scored ${threshold} or more, and were approved without review in the campaign "${campaign.name}".`,
         relatedId: campId,
         relatedType: "are_campaign",
       });

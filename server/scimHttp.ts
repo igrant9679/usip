@@ -307,6 +307,7 @@ async function announceOwnedWork(db: Db, workspaceId: number, person: { id: numb
       kind: "system" as const,
       title: `${who} left work behind`.slice(0, 240),
       body: `Your company directory deactivated ${who}, and ${describeOwnedWork(owned)} are still in their name. To hand them over, open Team, show deactivated members, reactivate ${who}, then deactivate them again and choose who takes over.`,
+      relatedType: "team",
     })));
   } catch (e) {
     console.error("[scim] owned-work notice failed:", (e as Error)?.message ?? e);

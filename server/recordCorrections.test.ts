@@ -234,6 +234,7 @@ describe("A9: a directory deactivation says what is left behind", () => {
     await deactivate(REP);
     expect(told().map((n) => n.userId).sort()).toEqual([ADMIN, 25]);
     expect(told()[0].title).toBe("Rae Rep left work behind");
+    expect(told()[0].relatedType).toBe("team"); // opens Users and teams (noticeLink)
     expect(told()[0].body).toMatch(/3 /);
     expect(row("leads", 61).ownerUserId).toBe(REP);
   });

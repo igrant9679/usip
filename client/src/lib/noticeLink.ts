@@ -9,6 +9,10 @@ const LISTS: Record<string, { href: string; label: string }> = {
   introduction: { href: "/v2/inbox?tab=introductions", label: "Open Introductions" },
   email_draft: { href: "/v2/emails?status=awaiting", label: "Review the draft" },
   sending_account: { href: "/v2/settings/sending-accounts", label: "Open the mailbox settings" },
+  icp_profile: { href: "/are/icp", label: "Open the ICP Agent" },
+  places_budget: { href: "/v2/settings/integrations", label: "Open Integrations" },
+  enrichment_sweep: { href: "/v2/settings/enrichment-sweep", label: "Open the sweep's settings" },
+  team: { href: "/v2/settings/users-teams", label: "Open Users and teams" },
 };
 
 /**

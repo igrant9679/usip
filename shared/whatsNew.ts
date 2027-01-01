@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "notices-open-their-page",
+    at: "2027-01-01T10:00:00Z",
+    title: "Notifications say what happened, and open the right page",
+    body: "A notification from the Revenue Engine now names the person and what they did, like \"Pat Lee opened your email\", instead of \"Engagement signal received\". Notices about your customer profile, the enrichment sweep, a colleague who left and the Google Places budget have a link to the page they are about.",
+    href: "/v2/inbox?tab=notifications",
+  },
+  {
     id: "empty-workspace-is-empty",
     at: "2027-01-01T09:30:00Z",
     title: "A new workspace starts empty, as it says",

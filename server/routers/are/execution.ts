@@ -441,7 +441,7 @@ export async function processSignal(
             await areNotify({
               workspaceId,
               eventType: "signal_classified",
-              title: `ARE: Positive reply from ${person}`,
+              title: `Positive reply from ${person}`,
               body: `${person} replied positively. Sentiment: ${sentData.sentiment}. Reason: ${sentData.reason}.` +
                 (promoted ? " They've been added to Contacts and Companies." : ""),
               relatedId: prospectQueueId,
@@ -519,7 +519,7 @@ export async function processSignal(
     await areNotify({
       workspaceId,
       eventType: "meeting_booked",
-      title: "ARE: Meeting booked",
+      title: `${who} booked a meeting`,
       body: `${who} at ${where} booked a meeting from campaign "${campaign?.name ?? ""}".`
         + (promoted?.opportunityId
           ? " An opportunity was created in the pipeline."
@@ -578,7 +578,7 @@ export async function processSignal(
       await areNotify({
         workspaceId,
         eventType: "signal_classified",
-        title: "ARE: Engagement signal received",
+        title: `${`${p.firstName ?? ""} ${p.lastName ?? ""}`.trim() || "A prospect"} ${label}`,
         body: `${notifyPersonLabel(p)} ${label}.`,
         relatedId: prospectQueueId,
         relatedType: "prospect_queue",
