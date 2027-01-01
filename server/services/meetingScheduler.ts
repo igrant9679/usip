@@ -1169,6 +1169,8 @@ export async function confirmProposalPick(token: string, timeIso: string, nowMs 
         kind: "system",
         title: `Meeting confirmed: ${who}`.slice(0, 240),
         body: `${who} picked ${when} for "${m.title}". It is on your calendar, and they have the invite.`,
+        relatedType: "meeting",
+        relatedId: m.id,
       } as never);
     } catch (e) {
       console.error("[MeetingScheduler] pick notification failed:", e instanceof Error ? e.message : e);
@@ -1231,6 +1233,8 @@ export async function declineProposalPick(token: string, note?: string | null, n
         kind: "system",
         title: `Meeting declined: ${who}`.slice(0, 240),
         body: `${who} declined "${m.title}" from the emailed times.${saidLine}`,
+        relatedType: "meeting",
+        relatedId: m.id,
       } as never);
     } catch (e) {
       console.error("[MeetingScheduler] decline notification failed:", e instanceof Error ? e.message : e);

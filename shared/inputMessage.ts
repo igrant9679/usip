@@ -38,6 +38,8 @@ const SHORT = new Set(["to", "from", "cc", "bcc", "by", "on", "at"]);
 function nameOf(key: string): string {
   if (SHORT.has(key)) return `"${key}" field`;
   if (key === "q") return "search";
+  // A visitor's own, on a public page: "authorEmail" is their email, not an author's.
+  key = key.replace(/^(?:author|signer|signed)(?=Email$|Name$)/, "");
   const words = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_\-.]+/g, " ").toLowerCase().trim().split(/\s+/);
   const last = words[words.length - 1];
   if (words.length > 1 && last === "id") words.pop();

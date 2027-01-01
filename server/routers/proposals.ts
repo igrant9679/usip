@@ -37,7 +37,7 @@ import { getDb } from "../db";
 import { appUrl } from "../appUrl";
 import { invokeLLM } from "../_core/llm";
 import { researchUseForProposal } from "../services/research/recipient";
-import { activeOwnerOrNull, workspaceNotifyUserId } from "../_core/activeMembers";
+import { activeOwnerOrNull, proposalAnswerPeople, workspaceNotifyUserId } from "../_core/activeMembers";
 import { changeOpportunityStage, stageDatesForNewDeal } from "../services/stageChange";
 import { EXTENSION_SUBJECT, extensionEventOf, openExtensionRequest } from "@shared/proposalExtension";
 import { defaultPipelineId, stageResolver } from "../_core/stageSemantics";
@@ -62,6 +62,7 @@ import { buildSectionDraft, cleanDraftHtml } from "../services/proposalDraft";
 import { documentText, MAX_DOCUMENT_BYTES } from "../services/documentText";
 import { buildIsRunning, checkRequirements, MAX_BRIEF_CHARS, readBrief, runProposalBuild } from "../services/proposalBrief";
 import { normalizeSectionPlan, SECTION_KEY_RE, sectionPlanOf } from "@shared/proposalSections";
+import { activeTaskStatuses } from "@shared/taskStatus";
 import { unansweredConfirms } from "../services/proposalReview";
 
 // Sections: each proposal's own plan, else the default eight (shared/proposalSections.ts).
@@ -139,6 +140,51 @@ async function logProposalActivity(
 }
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+
+/**
+ * A client asked for a change or had a question (2027-01-01). The page tells them
+ * "The team will get back to you", and nobody was told: the words went to a tab
+ * of the proposal and waited for somebody to look. A notice for each, and one
+ * task for the proposal's author until it is done. Their words are saved by now,
+ * so a failure here is logged and the client's page still says thank you.
+ */
+async function tellOfChangeRequest(db: Db, p: { id: number; workspaceId: number; title: string; createdBy: number | null }, from: { name: string; email: string | null; message: string }) {
+  await logProposalActivity(db, { workspaceId: p.workspaceId, proposalId: p.id, subject: `Changes requested by ${from.name} on the client portal`.slice(0, 240), body: from.message });
+  try {
+    const { owner, told } = await proposalAnswerPeople(p);
+    if (!owner) return;
+    const who = from.email ? `${from.name} (${from.email})` : from.name;
+    await db.insert(notifications).values(told.map((userId) => ({
+      workspaceId: p.workspaceId,
+      userId,
+      kind: "system" as const,
+      title: `Changes requested: ${p.title}`.slice(0, 240),
+      body: `${who}: ${from.message}`.slice(0, 700),
+      relatedType: "proposal_feedback",
+      relatedId: p.id,
+    })));
+    const title = `Answer the change request: ${p.title}`.slice(0, 240);
+    const [waiting] = await db.select({ id: tasks.id }).from(tasks).where(and(
+      eq(tasks.workspaceId, p.workspaceId), eq(tasks.relatedType, "proposal"), eq(tasks.relatedId, p.id),
+      eq(tasks.title, title), inArray(tasks.status, activeTaskStatuses()),
+    )).limit(1);
+    if (waiting) return;
+    await db.insert(tasks).values({
+      workspaceId: p.workspaceId,
+      title,
+      description: `${who} wrote on the proposal's page:\n\n${from.message}\n\nEverything they asked is on the proposal's Change requests tab.`,
+      type: "follow_up",
+      priority: "high",
+      status: "open",
+      dueAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      ownerUserId: owner,
+      relatedType: "proposal",
+      relatedId: p.id,
+    });
+  } catch (e) {
+    console.error(`[proposals] change request on proposal ${p.id} could not be passed on:`, (e as Error).message);
+  }
+}
 
 /**
  * An accepted proposal's content is what the client agreed to, so it is
@@ -1210,14 +1256,18 @@ export const proposalsRouter = router({
       if (!rows[0] || !servedOnPortal(rows[0].status)) throw new TRPCError({ code: "NOT_FOUND", message: PORTAL_UNAVAILABLE });
       const proposal = rows[0];
       visiting(proposal.workspaceId);
-      const [sections, milestones, pricing] = await Promise.all([
+      const [sections, milestones, pricing, [ws], [asked]] = await Promise.all([
         getSections(db, proposal.id),
         getMilestones(db, proposal.id),
         currentPricing(db, proposal.workspaceId, proposal.id),
+        db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, proposal.workspaceId)).limit(1),
+        db.select({ at: proposalFeedback.createdAt }).from(proposalFeedback).where(eq(proposalFeedback.proposalId, proposal.id)).orderBy(desc(proposalFeedback.createdAt)).limit(1),
       ]);
+      // A request the team answered by sending the proposal again is not waiting any more.
+      const changesRequestedAt = asked && (!proposal.sentAt || asked.at > proposal.sentAt) ? asked.at : null;
       // The fields the portal shows, not the internal row (R67); the pricing
       // section is the current quote version's table (F34).
-      return { proposal: { ...portalView(proposal), timezone: await getWorkspaceTimezone(proposal.workspaceId) }, sections: sections.map(portalSection), milestones: milestones.map(portalMilestone), pricing: portalPricing(pricing) };
+      return { proposal: { ...portalView(proposal), timezone: await getWorkspaceTimezone(proposal.workspaceId), from: ws?.name ?? "", changesRequestedAt }, sections: sections.map(portalSection), milestones: milestones.map(portalMilestone), pricing: portalPricing(pricing) };
     }),
 
   /**
@@ -1276,7 +1326,7 @@ export const proposalsRouter = router({
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
       const rows = await db
-        .select({ id: proposals.id, status: proposals.status, workspaceId: proposals.workspaceId })
+        .select({ id: proposals.id, status: proposals.status, workspaceId: proposals.workspaceId, title: proposals.title, createdBy: proposals.createdBy })
         .from(proposals)
         .where(eq(proposals.shareToken, input.token))
         .limit(1);
@@ -1298,6 +1348,7 @@ export const proposalsRouter = router({
             eq(proposals.status, "sent"),
           ),
         );
+      await tellOfChangeRequest(db, rows[0], { name: input.authorName, email: input.authorEmail || null, message: input.message });
       return { ok: true };
     }),
   /**
@@ -1384,7 +1435,7 @@ export const proposalsRouter = router({
        * a deal just closed, and it was addressed to a raw `ownerUserId`. If
        * that person had left, the acceptance landed in nobody's queue.
        */
-      const ownerUserId = await workspaceNotifyUserId(proposal.workspaceId);
+      const { owner: ownerUserId, told } = await proposalAnswerPeople(proposal);
       if (ownerUserId) {
         // Create follow-up task for owner
         await db.insert(tasks).values({
@@ -1400,15 +1451,15 @@ export const proposalsRouter = router({
           dueAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
         });
         // In-app notification
-        await db.insert(notifications).values({
+        await db.insert(notifications).values(told.map((userId) => ({
           workspaceId: proposal.workspaceId,
-          userId: ownerUserId,
-          kind: "deal_won",
-          title: `Proposal accepted: ${proposal.title}`,
+          userId,
+          kind: "deal_won" as const,
+          title: `Proposal accepted: ${proposal.title}`.slice(0, 240),
           body: `${proposal.clientName} accepted the proposal via the client portal. A follow-up task has been created.`,
           relatedType: "proposal",
           relatedId: proposal.id,
-        });
+        })));
       }
       // ── Auto-create Pipeline opportunity ──
       // A linked deal is closed won whether or not the proposal has an account
@@ -1511,17 +1562,17 @@ export const proposalsRouter = router({
         subject: `Declined by ${who} on the client portal`.slice(0, 240),
         body: reason ? `Reason given: ${reason}` : "No reason given.",
       });
-      const ownerUserId = await workspaceNotifyUserId(proposal.workspaceId);
-      if (ownerUserId) {
-        await db.insert(notifications).values({
+      const { told } = await proposalAnswerPeople(proposal);
+      if (told.length) {
+        await db.insert(notifications).values(told.map((userId) => ({
           workspaceId: proposal.workspaceId,
-          userId: ownerUserId,
-          kind: "system",
+          userId,
+          kind: "system" as const,
           title: `Proposal declined: ${proposal.title}`.slice(0, 240),
           body: `${who} declined the proposal on the client portal.${reason ? ` Reason: ${reason.slice(0, 500)}` : ""}`,
           relatedType: "proposal",
           relatedId: proposal.id,
-        });
+        })));
       }
       return { ok: true, alreadyDeclined: false };
     }),
@@ -1942,14 +1993,14 @@ export const proposalsRouter = router({
       visiting(rows[0].workspaceId);
       const proposal = rows[0];
       // PUBLIC PATH — extension request from a share link, same reasoning.
-      const ownerUserId = await workspaceNotifyUserId(proposal.workspaceId);
+      const { owner: ownerUserId, told } = await proposalAnswerPeople(proposal);
       const clientLabel = input.clientName ?? proposal.clientName;
       const dueAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // due in 24h
       // Create a task for the rep
       if (ownerUserId) {
         await db.insert(tasks).values({
           workspaceId: proposal.workspaceId,
-          title: `Extension requested: "${proposal.title}"`,
+          title: `Extension requested: "${proposal.title}"`.slice(0, 240),
           description: `${clientLabel} has requested an extension.
 
 Reason: ${input.reason}`,
@@ -1962,17 +2013,19 @@ Reason: ${input.reason}`,
           relatedId: proposal.id,
         });
         // In-app notification
-        await db.insert(notifications).values({
+        await db.insert(notifications).values(told.map((userId) => ({
           workspaceId: proposal.workspaceId,
-          userId: ownerUserId,
-          kind: "system",
-          title: `Extension requested: "${proposal.title}"`,
+          userId,
+          kind: "system" as const,
+          title: `Extension requested: "${proposal.title}"`.slice(0, 240),
           body: `${clientLabel} has requested an extension. Reason: ${input.reason.slice(0, 200)}`,
+          relatedType: "proposal",
+          relatedId: proposal.id,
           // `isRead` is not a column — unread is `readAt IS NULL`, which is
           // already the default. Drizzle dropped the key silently, so the
           // intent happened to be met; the line was still a lie about what
           // this table stores.
-        });
+        })));
       }
       // Log activity
       await db.insert(activities).values({

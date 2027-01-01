@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "client-answers-reach-you",
+    at: "2027-01-01T06:30:00Z",
+    title: "You hear it when a client answers your proposal",
+    body: "When a client asks for changes, accepts, declines or needs more time, the person who wrote the proposal is told, and so is the workspace's owner. A change request also becomes a task. The client's page says who the proposal is from, and that their request has arrived. Notifications now open what they are about: the proposal, the deal, your tasks, the meeting.",
+    href: "/v2/inbox?tab=notifications",
+    main: true,
+  },
+  {
     id: "formatted-text-shows",
     at: "2027-01-01T06:15:00Z",
     title: "Lists, headings and links show as you wrote them",

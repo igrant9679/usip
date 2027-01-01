@@ -103,6 +103,8 @@ export async function noteMailboxFault(account: FaultAccount, err: unknown): Pro
       kind: "system",
       title: `${account.fromEmail ?? "A mailbox"} can't sign in`.slice(0, 240),
       body: `Velocity skips this mailbox and tries it again every hour. ${lender ? `${lender} shares it with this workspace, so its sign-in details are fixed there.` : "To fix it, open Settings → Sending accounts and update its sign-in details."} Its mail server said: ${reason.slice(0, 300)}`,
+      relatedType: "sending_account",
+      relatedId: account.id,
     });
   } catch (e) {
     console.error(`[mailboxHealth] could not record account ${account.id}'s fault:`, (e as Error).message);

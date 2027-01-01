@@ -14,7 +14,7 @@
 import { and, eq, gt, gte, inArray, lte } from "drizzle-orm";
 import { activities, notifications, proposals, workspaces } from "../../drizzle/schema";
 import { escapeHtml } from "@shared/escapeHtml";
-import { workspaceNotifyUserId } from "../_core/activeMembers";
+import { recordOwnerOrNotifyUser } from "../_core/activeMembers";
 import { appUrl } from "../appUrl";
 import { getDb } from "../db";
 import { sendWorkspaceEmail } from "../emailDelivery";
@@ -148,7 +148,8 @@ export async function runProposalExpiryReminders(now = new Date()): Promise<numb
         actorUserId: null,
         occurredAt: now,
       });
-      const userId = await workspaceNotifyUserId(p.workspaceId);
+      // Its author's to chase, while they work here.
+      const userId = await recordOwnerOrNotifyUser(p.workspaceId, p.createdBy);
       if (userId) {
         await db.insert(notifications).values({
           workspaceId: p.workspaceId,
