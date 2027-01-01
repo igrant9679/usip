@@ -21,6 +21,8 @@ import { Label } from "@/components/ui/label";
 import { Radar, Loader2, ShieldCheck } from "lucide-react";
 import { confirmAction } from "@/components/usip/Common";
 import { isAdminRole } from "@shared/roleRank";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
+import { useSettingsForm } from "@/hooks/useSettingsForm";
 
 export function QuickEnrichSourceCard({
   variant = "standalone",
@@ -38,16 +40,11 @@ export function QuickEnrichSourceCard({
   const source = status.data?.source ?? "none";
 
   const [key, setKey] = useState("");
-  // Cap edits are staged locally and saved with the Save button, seeded from
-  // the server value once loaded.
-  const [cap, setCap] = useState("50");
-  const [capSeeded, setCapSeeded] = useState(false);
   const dailyPullCap = (status.data as any)?.dailyPullCap;
   const pulledToday = (status.data as any)?.pulledToday;
-  if (!capSeeded && typeof dailyPullCap === "number") {
-    setCap(String(dailyPullCap));
-    setCapSeeded(true);
-  }
+  const { form, set, dirty, saved } = useSettingsForm({ cap: "50" }, typeof dailyPullCap === "number" ? { cap: String(dailyPullCap) } : null, isAdmin);
+  const { cap } = form;
+  useUnsavedChangesGuard(!!key.trim());
 
   const save = trpc.quickenrich.upsert.useMutation({
     onSuccess: () => {
@@ -122,7 +119,7 @@ export function QuickEnrichSourceCard({
           min={1}
           max={10000}
           value={cap}
-          onChange={(e) => setCap(e.target.value)}
+          onChange={(e) => set("cap", e.target.value)}
           disabled={!isAdmin}
         />
         <p className="text-xs text-muted-foreground">
@@ -150,13 +147,13 @@ export function QuickEnrichSourceCard({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
-            disabled={save.isPending || (!key.trim() && !capSeeded)}
+            disabled={save.isPending || !(key.trim() || dirty)}
             onClick={() => {
               const capNum = Math.max(1, Math.min(10000, Math.floor(Number(cap) || 50)));
               save.mutate({
                 ...(key.trim() ? { apiKey: key.trim() } : {}),
                 dailyPullCap: capNum,
-              });
+              }, { onSuccess: () => saved(form, { cap: String(capNum) }) });
             }}
             className="gap-1.5"
           >

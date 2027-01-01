@@ -2041,7 +2041,7 @@ describe("what a run has to say reaches where a person reads it", () => {
 
   it("the card clears a cap of zero in the box as well as on the server", () => {
     const card = read("client/src/components/usip/settings/LeadOceanSourceCard.tsx");
-    expect(card).toContain('setCap(nextCap == null ? "" : String(nextCap));');
+    expect(card).toContain('cap: nextCap == null ? "" : String(nextCap) })');
     expect(card).toContain("dailyPeopleCap: nextCap");
   });
 

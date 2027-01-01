@@ -23,6 +23,7 @@ import { Switch } from "@/components/ui/switch";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { confirmAction } from "@/components/usip/Common";
 import { isAdminRole } from "@shared/roleRank";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 
 export type TableSourceSlug = "aleads" | "clugtm";
 
@@ -50,7 +51,10 @@ export function TableSourceKeyCard({ slug }: { slug: TableSourceSlug }) {
   const config = (cred?.config ?? {}) as { monthlyLeadAllowance?: number | null };
   const [key, setKey] = useState("");
   const [monthly, setMonthly] = useState<string | null>(null);
-  const shownMonthly = monthly ?? (config.monthlyLeadAllowance != null ? String(config.monthlyLeadAllowance) : "");
+  const storedMonthly = config.monthlyLeadAllowance != null ? String(config.monthlyLeadAllowance) : "";
+  const shownMonthly = monthly ?? storedMonthly;
+  const monthlyChanged = shownMonthly.trim() !== storedMonthly;
+  useUnsavedChangesGuard(!!key.trim() || monthlyChanged);
 
   const invalidate = () => { utils.prospectSources.describe.invalidate(); };
   const validate = trpc.prospectSources.validate.useMutation({
@@ -120,8 +124,11 @@ export function TableSourceKeyCard({ slug }: { slug: TableSourceSlug }) {
                 <Input id={`${slug}-monthly`} type="number" min={1} className="h-8 w-32 text-xs" placeholder={defaultMonthly.toLocaleString("en-US")}
                   value={shownMonthly} onChange={(e) => setMonthly(e.target.value)} />
               </div>
-              <Button size="sm" variant="outline" className="h-8" disabled={busy}
-                onClick={() => save.mutate({ slug, config: { monthlyLeadAllowance: shownMonthly.trim() === "" ? null : Math.max(1, Math.floor(Number(shownMonthly) || 0)) } })}>
+              <Button size="sm" variant="outline" className="h-8" disabled={busy || !monthlyChanged}
+                onClick={() => {
+                  const next = shownMonthly.trim() === "" ? null : Math.max(1, Math.floor(Number(shownMonthly) || 0));
+                  save.mutate({ slug, config: { monthlyLeadAllowance: next } }, { onSuccess: () => setMonthly(next === null ? "" : String(next)) });
+                }}>
                 Save allowance
               </Button>
               <span className="text-[11px] text-muted-foreground">{vendorName} reports no allowance through its API, so Velocity counts it.</span>

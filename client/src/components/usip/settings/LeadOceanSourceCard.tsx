@@ -12,7 +12,7 @@
  * are what LeadOcean reports for this key, read for free on Test connection, so
  * nothing here assumes a plan.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -24,6 +24,8 @@ import { Switch } from "@/components/ui/switch";
 import { AlertTriangle, Loader2, ShieldCheck, Waves } from "lucide-react";
 import { confirmAction } from "@/components/usip/Common";
 import { isAdminRole } from "@shared/roleRank";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
+import { useSettingsForm } from "@/hooks/useSettingsForm";
 import {
   LEADOCEAN_DEFAULT_EMAIL_STATUSES,
   LEADOCEAN_EMAIL_STATUSES,
@@ -44,6 +46,9 @@ type Reported = {
   fetchPhones?: boolean;
   dailyPeopleCap?: number;
 };
+
+/** One order for the ticked statuses, so one ticked off and on again is no change. */
+const inOrder = (list: readonly LeadoceanEmailStatus[]) => LEADOCEAN_EMAIL_STATUSES.filter((s) => list.includes(s));
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -69,17 +74,13 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
   const ledger = trpc.prospectSources.ledger.useQuery({ slug: "leadocean" }, { enabled: configured });
 
   const [key, setKey] = useState("");
-  const [statuses, setStatuses] = useState<LeadoceanEmailStatus[]>([...LEADOCEAN_DEFAULT_EMAIL_STATUSES]);
-  const [fetchPhones, setFetchPhones] = useState(false);
-  const [cap, setCap] = useState("");
-  const [seeded, setSeeded] = useState(false);
-  useEffect(() => {
-    if (seeded || !describe.data) return;
-    setStatuses(leadoceanAcceptedStatuses(config.acceptedEmailStatuses));
-    setFetchPhones(config.fetchPhones === true);
-    setCap(config.dailyPeopleCap != null ? String(config.dailyPeopleCap) : "");
-    setSeeded(true);
-  }, [describe.data, seeded, config.acceptedEmailStatuses, config.fetchPhones, config.dailyPeopleCap]);
+  const { form, set, dirty, saved } = useSettingsForm({ statuses: inOrder(LEADOCEAN_DEFAULT_EMAIL_STATUSES), fetchPhones: false, cap: "" }, describe.data ? {
+    statuses: inOrder(leadoceanAcceptedStatuses(config.acceptedEmailStatuses)),
+    fetchPhones: config.fetchPhones === true,
+    cap: config.dailyPeopleCap != null ? String(config.dailyPeopleCap) : "",
+  } : null, isAdmin);
+  const { statuses, fetchPhones, cap } = form;
+  useUnsavedChangesGuard(!!key.trim());
 
   const invalidate = () => { utils.prospectSources.describe.invalidate(); utils.prospectSources.ledger.invalidate(); };
   const validate = trpc.prospectSources.validate.useMutation({
@@ -111,11 +112,10 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
   const enabled = source ? source.enabled !== false : true;
   const status = cred?.status ?? "unvalidated";
 
-  const toggleStatus = (s: LeadoceanEmailStatus) => setStatuses((prev) => {
-    if (!prev.includes(s)) return [...prev, s];
-    const next = prev.filter((x) => x !== s);
-    return next.length > 0 ? next : prev;
-  });
+  const toggleStatus = (s: LeadoceanEmailStatus) => {
+    const next = statuses.includes(s) ? statuses.filter((x) => x !== s) : [...statuses, s];
+    if (next.length > 0) set("statuses", inOrder(next));
+  };
   const looseStatus = statuses.some((s) => !LEADOCEAN_WORK_EMAIL_STATUSES.includes(s));
   const vendor = ledger.data?.vendor ?? [];
   const windows = vendor.filter((v) => v.fundedBy?.startsWith("LeadOcean"));
@@ -181,13 +181,13 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <Label>Daily cap on people pulled</Label>
-          <Input aria-label="Daily cap on people pulled" type="number" min={1} value={cap} onChange={(e) => setCap(e.target.value)} disabled={!isAdmin} placeholder="No cap" />
+          <Input aria-label="Daily cap on people pulled" type="number" min={1} value={cap} onChange={(e) => set("cap", e.target.value)} disabled={!isAdmin} placeholder="No cap" />
           <p className="text-[11px] text-muted-foreground">Search rows per UTC day, for this workspace. Leave blank for no cap.</p>
         </div>
         <div className="space-y-1.5">
           <Label>Fetch phone numbers</Label>
           <div className="flex items-center gap-2 h-9">
-            <Switch aria-label="Fetch phone numbers" checked={fetchPhones} disabled={!isAdmin} onCheckedChange={setFetchPhones} />
+            <Switch aria-label="Fetch phone numbers" checked={fetchPhones} disabled={!isAdmin} onCheckedChange={(v) => set("fetchPhones", v)} />
             <span className="text-xs">{fetchPhones ? "On" : "Off"}</span>
           </div>
           <p className="text-[11px] text-muted-foreground">Off asks LeadOcean for the work email alone, with no phone number in the answer.</p>
@@ -224,17 +224,16 @@ export function LeadOceanSourceCard({ variant = "standalone" }: { variant?: "sta
 
       {isAdmin ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" className="gap-1.5" disabled={save.isPending || !seeded}
+          <Button size="sm" className="gap-1.5" disabled={save.isPending || !describe.data || !(key.trim() || dirty)}
             onClick={() => {
               const n = Math.floor(Number(cap));
               const nextCap = cap.trim() === "" || !(n > 0) ? null : n;
-              // Shown as saved: a 0 left in the box would read as a cap of zero.
-              setCap(nextCap == null ? "" : String(nextCap));
               save.mutate({
                 slug: "leadocean",
                 ...(key.trim() ? { apiKey: key.trim() } : {}),
                 config: { acceptedEmailStatuses: statuses, fetchPhones, dailyPeopleCap: nextCap },
-              });
+                // Shown as stored: a 0 left in the box would read as a cap of zero.
+              }, { onSuccess: () => saved(form, { ...form, statuses: inOrder(leadoceanAcceptedStatuses(statuses)), cap: nextCap == null ? "" : String(nextCap) }) });
             }}>
             {save.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null} Save
           </Button>

@@ -11,7 +11,7 @@
  * the search tool's parameter schema — which is how the registry learns
  * whether the vendor filters on job title natively.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -22,6 +22,8 @@ import { Switch } from "@/components/ui/switch";
 import { Flame, Loader2, ShieldCheck, AlertTriangle } from "lucide-react";
 import { confirmAction } from "@/components/usip/Common";
 import { isAdminRole } from "@shared/roleRank";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
+import { useSettingsForm } from "@/hooks/useSettingsForm";
 
 function Bar({ label, used, reserved, limit, resetsAt }: { label: string; used: number; reserved: number; limit: number | null; resetsAt: string | Date | null }) {
   const total = limit ?? null;
@@ -60,17 +62,13 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
   const ledger = trpc.prospectSources.ledger.useQuery({ slug: "warmysender" }, { enabled: configured });
 
   const [key, setKey] = useState("");
-  const [anniv, setAnniv] = useState("");
-  const [monthly, setMonthly] = useState("");
-  const [credits, setCredits] = useState("");
-  const [seeded, setSeeded] = useState(false);
-  useEffect(() => {
-    if (seeded || !describe.data) return;
-    setAnniv(config.billingAnniversaryDay ? String(config.billingAnniversaryDay) : "");
-    setMonthly(config.monthlyLeadAllowance != null ? String(config.monthlyLeadAllowance) : "");
-    setCredits(config.leadCreditBalance != null ? String(config.leadCreditBalance) : "");
-    setSeeded(true);
-  }, [describe.data, seeded, config.billingAnniversaryDay, config.monthlyLeadAllowance, config.leadCreditBalance]);
+  const { form, set, dirty, saved } = useSettingsForm({ anniv: "", monthly: "", credits: "" }, describe.data ? {
+    anniv: config.billingAnniversaryDay ? String(config.billingAnniversaryDay) : "",
+    monthly: config.monthlyLeadAllowance != null ? String(config.monthlyLeadAllowance) : "",
+    credits: config.leadCreditBalance != null ? String(config.leadCreditBalance) : "",
+  } : null, isAdmin);
+  const { anniv, monthly, credits } = form;
+  useUnsavedChangesGuard(!!key.trim());
 
   const invalidate = () => { utils.prospectSources.describe.invalidate(); utils.prospectSources.ledger.invalidate(); };
   const save = trpc.prospectSources.saveCredentials.useMutation({
@@ -169,17 +167,17 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="space-y-1.5">
           <Label>Billing anniversary day</Label>
-          <Input aria-label="Billing anniversary day" type="number" min={1} max={28} value={anniv} onChange={(e) => setAnniv(e.target.value)} disabled={!isAdmin} placeholder="1–28" />
+          <Input aria-label="Billing anniversary day" type="number" min={1} max={28} value={anniv} onChange={(e) => set("anniv", e.target.value)} disabled={!isAdmin} placeholder="1–28" />
           <p className="text-[11px] text-muted-foreground">The plan's lead allowance resets on this day each month.</p>
         </div>
         <div className="space-y-1.5">
           <Label>Monthly lead allowance</Label>
-          <Input aria-label="Monthly lead allowance" type="number" min={0} value={monthly} onChange={(e) => setMonthly(e.target.value)} disabled={!isAdmin} placeholder={config.tier ? "from plan" : "e.g. 2000"} />
+          <Input aria-label="Monthly lead allowance" type="number" min={0} value={monthly} onChange={(e) => set("monthly", e.target.value)} disabled={!isAdmin} placeholder={config.tier ? "from plan" : "e.g. 2000"} />
           <p className="text-[11px] text-muted-foreground">Leave blank to use the plan tier's default. Daily pace is a thirtieth of this.</p>
         </div>
         <div className="space-y-1.5">
           <Label>Purchased lead credits</Label>
-          <Input aria-label="Purchased lead credits" type="number" min={0} value={credits} onChange={(e) => setCredits(e.target.value)} disabled={!isAdmin} placeholder="0" />
+          <Input aria-label="Purchased lead credits" type="number" min={0} value={credits} onChange={(e) => set("credits", e.target.value)} disabled={!isAdmin} placeholder="0" />
           <p className="text-[11px] text-muted-foreground">Top-up credits never expire and skip the daily pace; they spend after plan leads.</p>
         </div>
       </div>
@@ -210,19 +208,21 @@ export function WarmySenderSourceCard({ variant = "standalone" }: { variant?: "s
 
       {isAdmin ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" className="gap-1.5" disabled={save.isPending || (!key.trim() && !seeded)}
+          <Button size="sm" className="gap-1.5" disabled={save.isPending || !(key.trim() || dirty)}
             onClick={() => {
               const toInt = (v: string) => (v.trim() === "" ? null : Math.max(0, Math.floor(Number(v) || 0)));
               const a = toInt(anniv);
+              const config = {
+                billingAnniversaryDay: a == null ? null : Math.min(28, Math.max(1, a)),
+                monthlyLeadAllowance: toInt(monthly),
+                leadCreditBalance: toInt(credits),
+              };
+              const text = (n: number | null) => (n == null ? "" : String(n));
               save.mutate({
                 slug: "warmysender",
                 ...(key.trim() ? { apiKey: key.trim() } : {}),
-                config: {
-                  billingAnniversaryDay: a == null ? null : Math.min(28, Math.max(1, a)),
-                  monthlyLeadAllowance: toInt(monthly),
-                  leadCreditBalance: toInt(credits),
-                },
-              });
+                config,
+              }, { onSuccess: () => saved(form, { anniv: text(config.billingAnniversaryDay), monthly: text(config.monthlyLeadAllowance), credits: text(config.leadCreditBalance) }) });
             }}>
             {save.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null} Save
           </Button>

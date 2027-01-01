@@ -116,7 +116,7 @@ describe("every form filled by the answer to its own save uses it, and says what
     ["pages/usip/LeadScoring.tsx", ["saved(cfg)"]],
     ["pages/usip/NotificationPrefs.tsx", ["saved(form)"]],
     ["pages/usip/ProposalLibrary.tsx", ["standing.saved({ text: instructions })"]],
-    ["pages/usip/Settings.tsx", ["replyTo: replyTo || undefined, enabled }, { onSuccess: () => saved(form) })", "} as any, { onSuccess: () => saved(form) });", "if (cfg.data === null) fill(NO_SMTP);"]],
+    ["pages/usip/Settings.tsx", ["{ onSuccess: () => { saved(form); setPassword((now) => (now === password ? \"\" : now)); } })", "} as any, { onSuccess: () => saved(form) });", "cfg.data === undefined ? null : cfg.data === null ? NO_SMTP : {"]],
     ["components/usip/settings/SignatureSection.tsx", ["own.saved({ text: sig })", "shared.saved({ text: wsSig })"]],
     ["components/usip/AccountPlanPanel.tsx", ["saved(plan)", "useFormFrom<Plan>(EMPTY, accountId)"]],
     ["components/usip/QualificationPanel.tsx", ["saved(form)", "(NOT_SCORED, opportunityId)"]],
@@ -124,7 +124,7 @@ describe("every form filled by the answer to its own save uses it, and says what
   ];
   it.each(FORMS)("%s", (path, must) => {
     const src = read(path);
-    expect(src).toContain('from "@/hooks/useFormFrom"');
+    expect(src).toMatch(/from "@\/hooks\/use(FormFrom|SettingsForm)"/);
     for (const m of must) expect(src, m).toContain(m);
     expect(src).not.toMatch(/setDirty\(|setIsDirty\(/);
   });

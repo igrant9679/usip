@@ -448,7 +448,7 @@ describe("the sweep daily cap", () => {
     // setSweepSettings is adminWsProcedure, so the controls disable for reps.
     expect(settingsUi).toMatch(/tab === "enrichment" && <EnrichmentTab canEdit=\{isAdmin\} \/>/);
     expect(settingsUi).toMatch(/setSweepSettings\.useMutation/);
-    expect(settingsUi).toMatch(/saveMut\.mutate\(\{ mode: mode as any, dailyCap: Math\.floor\(capNum\) \}\)/);
+    expect(settingsUi).toMatch(/saveMut\.mutate\(\{ mode: mode as any, dailyCap: Math\.floor\(capNum\) \}, \{ onSuccess/);
   });
 
   it("the Settings input bounds come from the shared constants too", () => {

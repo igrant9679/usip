@@ -152,7 +152,7 @@ describe("spend is said before it happens (F8, U16)", () => {
 
   it("Run now on re-verify reads the run's own plan, then states count and credits", () => {
     const st = read("client/src/pages/usip/Settings.tsx");
-    const ask = block(st, "const askReverifyNow = async () => {", "const [blockInvalid, setBlockInvalid]");
+    const ask = block(st, "const askReverifyNow = async () => {", "const guard = useSettingsForm(");
     expect(ask).toContain("await utils.emailVerification.reverifyPreview.fetch()");
     expect(ask).toContain('unit: "bulk credit"');
     expect(ask).toContain("() => triggerNowMut.mutate()");

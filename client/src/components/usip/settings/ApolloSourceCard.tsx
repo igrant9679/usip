@@ -23,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Database, Loader2, ShieldCheck } from "lucide-react";
 import { confirmAction } from "@/components/usip/Common";
 import { isAdminRole } from "@shared/roleRank";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 
 export function ApolloSourceCard({
   variant = "standalone",
@@ -46,6 +47,7 @@ export function ApolloSourceCard({
   const [capDraft, setCapDraft] = useState<string | null>(null);
   const effectiveCap = capDraft ?? String(savedCap);
   const capChanged = Number(effectiveCap) !== savedCap && effectiveCap.trim() !== "";
+  useUnsavedChangesGuard(!!key.trim() || capChanged);
 
   const save = trpc.apollo.upsert.useMutation({
     onSuccess: () => {
