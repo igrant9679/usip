@@ -3321,8 +3321,7 @@ export const prospectsRouter = router({
       // A picked reason is the one shown, which can stand for several stored ones.
       const picked = groups.filter((g, i) => g.reason != null && (shown[i] === input.reason || g.reason === input.reason)).map((g) => g.reason!);
       const byReasonText = input.reason == null ? rejected
-        : input.reason === NO_REASON ? and(rejected, or(isNull(prospectQueue.rejectionReason), eq(prospectQueue.rejectionReason, "")))
-        : and(rejected, picked.length ? inArray(prospectQueue.rejectionReason, picked) : sql`false`);
+        : and(rejected, or(input.reason === NO_REASON ? isNull(prospectQueue.rejectionReason) : undefined, picked.length ? inArray(prospectQueue.rejectionReason, picked) : sql`false`));
       const where = input.kind == null ? byReasonText
         : input.kind === "other" ? and(byReasonText, or(eq(prospectQueue.rejectionKind, "other"), isNull(prospectQueue.rejectionKind)))
         : and(byReasonText, eq(prospectQueue.rejectionKind, input.kind));

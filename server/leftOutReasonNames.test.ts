@@ -84,6 +84,15 @@ describe("a member reads Source N", () => {
     expect((await pick("nothing says this")).itemsTotal).toBe(0);
   });
 
+  it("a reason of nothing but spaces is listed where it is counted, and so is one that says it gave none", async () => {
+    rows("prospect_queue").push(...["   ", "", "No reason given"].map((rejectionReason, i) => ({
+      ...rows("prospect_queue")[4], id: 10 + i, rejectionReason,
+    })));
+    const stats = await who(OTHER).are.prospects.getRejectionStats({ campaignId: 5, reason: "No reason given" });
+    expect(stats.byReason).toContainEqual({ reason: "No reason given", count: 4 });
+    expect([stats.itemsTotal, stats.items.map((i: any) => i.id).sort((a: number, b: number) => a - b)]).toEqual([4, [5, 10, 11, 12]]);
+  });
+
   it("the weekly digest", async () => {
     start(OTHER, "rep", makeSqlFakeDb({ realMembers: true } as never));
     rows("workspace_members").push({ id: 1, workspaceId: OTHER, userId: ME, role: "rep", deactivatedAt: null });
