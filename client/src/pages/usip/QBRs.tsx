@@ -1,10 +1,12 @@
 import { Button } from "@/components/ui/button";
-import { Field, fmtDateTime, FormDialog, Section, SelectField, TextareaField } from "@/components/usip/Common";
+import { confirmAction, Field, fmtDateTime, FormDialog, Section, SelectField, TextareaField } from "@/components/usip/Common";
 import { CUSTOMERS_STRIP } from "@/lib/pageStrips";
 import { NoCustomersYet } from "@/components/usip/NoCustomersYet";
 import { EmptyState, PageHeader, QueryError, Shell, TableSkeleton, SubNav } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { invalidateCustomerReads } from "@/lib/crmCache";
+import { invalidateTaskReads } from "@/lib/entityCache";
+import { toLocalInput } from "@/lib/meetingMove";
 import { CalendarCheck2, CalendarPlus, Plus, Sparkles, Presentation } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { SHOW_MORE_STEP, useShowMore } from "@/hooks/useShowMore";
@@ -100,7 +102,13 @@ export default function QBRs() {
   // Success now means the model wrote it: a failure saves nothing and the
   // server says so, instead of saving canned text under "AI prep" (R74).
   const genPrep = trpc.cs.generateQbrPrep.useMutation({ onSuccess: () => { invalidateCustomerReads(utils); toast.success("AI prep generated"); }, onError: (e) => toast.error(e.message) });
-  const complete = trpc.cs.completeQbr.useMutation({ onSuccess: () => { invalidateCustomerReads(utils); setCompleteFor(null); toast.success("QBR completed"); }, onError: (e) => toast.error(e.message) });
+  const complete = trpc.cs.completeQbr.useMutation({ onSuccess: (r) => {
+    invalidateCustomerReads(utils); setCompleteFor(null);
+    if (r.tasks) void invalidateTaskReads(utils);
+    toast.success("QBR completed", r.tasks ? { description: `${r.tasks} ${r.tasks === 1 ? "task" : "tasks"} added, due in a week.` } : undefined);
+  }, onError: (e) => toast.error(e.message) });
+
+  const cancel = trpc.cs.cancelQbr.useMutation({ onSuccess: () => { invalidateCustomerReads(utils); toast.success("QBR cancelled"); }, onError: (e) => toast.error(e.message) });
 
   // Upcoming, overdue, completed and cancelled (audit 2026-10-20, U27): one
   // flat list newest first hid the overdue ones among the done ones.
@@ -119,7 +127,10 @@ export default function QBRs() {
               </Button>
             )}
             {q.status === "scheduled" && <Button size="sm" variant="ghost" onClick={() => setMoveFor(q.id)}>Move</Button>}
-            {q.status !== "completed" && <Button size="sm" variant="ghost" onClick={() => genPrep.mutate({ qbrId: q.id })} disabled={genPrep.isPending}><Sparkles className="size-3.5" /> AI prep</Button>}
+            {q.status === "scheduled" && <Button size="sm" variant="ghost" disabled={cancel.isPending} onClick={() => confirmAction({
+              title: "Cancel this review?", description: "It moves to Cancelled here. Nobody is told: if you sent them a calendar invite, take it back yourself.", confirmLabel: "Cancel the review", cancelLabel: "Keep it",
+            }, () => cancel.mutate({ id: q.id }))}>Cancel</Button>}
+            {q.status === "scheduled" && <Button size="sm" variant="ghost" onClick={() => genPrep.mutate({ qbrId: q.id })} disabled={genPrep.isPending}><Sparkles className="size-3.5" /> AI prep</Button>}
             {q.status === "scheduled" && <Button size="sm" onClick={() => setCompleteFor(q.id)}>Complete</Button>}
           </div>
         }>
@@ -132,7 +143,7 @@ export default function QBRs() {
               </div>
             ))}
           </div>
-        ) : <div className="p-3 text-xs text-muted-foreground">No prep generated yet.</div>}
+        ) : q.status === "scheduled" ? <div className="p-3 text-xs text-muted-foreground">No prep generated yet.</div> : <div className="pt-3" />}
         {q.notes && <div className="px-3 pb-3 text-xs text-muted-foreground">Notes: {q.notes}</div>}
         {/* Saved by Complete and shown nowhere until now (R74). */}
         {Array.isArray(q.nextActions) && q.nextActions.length > 0 && (
@@ -145,12 +156,13 @@ export default function QBRs() {
     );
   };
 
-  const whenFields = (
+  /** The boxes for a day and time; a review being moved starts from its own. */
+  const whenFields = (q?: QbrLike) => (
     <>
-      <Field name="scheduledDay" label="Day" type="date" required />
+      <Field name="scheduledDay" label="Day" type="date" required defaultValue={(q && (qbrHasTime(q) && q.scheduledAt ? toLocalInput(q.scheduledAt).slice(0, 10) : qbrDay(q))) || undefined} />
       <div className="grid grid-cols-2 gap-3">
-        <Field name="scheduledTime" label="Time (optional)" type="time" />
-        <SelectField name="durationMinutes" label="Length" defaultValue="60" options={QBR_DURATIONS.map((m) => ({ value: String(m), label: `${m} minutes` }))} />
+        <Field name="scheduledTime" label="Time (optional)" type="time" defaultValue={q && qbrHasTime(q) && q.scheduledAt ? toLocalInput(q.scheduledAt).slice(11) : undefined} />
+        <SelectField name="durationMinutes" label="Length" defaultValue={String(q?.durationMinutes ?? 60)} options={QBR_DURATIONS.map((m) => ({ value: String(m), label: `${m} minutes` }))} />
       </div>
       <p className="text-xs text-muted-foreground">With a time, the calendar invite blocks that slot; without one it is an all-day entry. The length applies only with a time.</p>
     </>
@@ -158,7 +170,7 @@ export default function QBRs() {
 
   return (
     <Shell title="QBRs">
-      <PageHeader title="QBRs" description="Quarterly business reviews: prepare, schedule and record them, with AI-generated talking points and health summaries. Share QBR decks with customers and capture action items in one structured workflow." pageKey="qbrs"
+      <PageHeader title="QBRs" description="Quarterly business reviews: prepare, schedule and record them, with AI-generated talking points and health summaries. The next actions you write down become tasks." pageKey="qbrs"
         icon={<Presentation className="size-5" />}
       >
         {customers?.length !== 0 && <Button onClick={() => setOpen(true)}><Plus className="size-4" /> Schedule QBR</Button>}
@@ -188,7 +200,7 @@ export default function QBRs() {
           schedule.mutate({ customerId: Number(f.get("customerId")), ...when });
         }}>
         <SelectField name="customerId" label="Customer" options={(customers ?? []).map((c: any) => ({ value: String(c.id), label: c.account?.name ?? "Customer" }))} />
-        {whenFields}
+        {whenFields()}
       </FormDialog>
 
       <FormDialog open={!!moveFor} onOpenChange={(v) => !v && setMoveFor(null)} title="Move QBR" isPending={reschedule.isPending}
@@ -197,7 +209,7 @@ export default function QBRs() {
           if (!when || !moveFor) { toast.error("Pick the QBR's day."); return; }
           reschedule.mutate({ id: moveFor, scheduledAt: when.scheduledAt, durationMinutes: when.durationMinutes ?? null });
         }}>
-        {whenFields}
+        {whenFields((data ?? []).find((q) => q.id === moveFor) as QbrLike | undefined)}
       </FormDialog>
 
       <FormDialog open={!!completeFor} onOpenChange={(v) => !v && setCompleteFor(null)} title="Complete QBR" isPending={complete.isPending}
@@ -205,9 +217,11 @@ export default function QBRs() {
           id: completeFor!,
           notes: String(f.get("notes") ?? "") || undefined,
           nextActions: String(f.get("nextActions") ?? "").split("\n").map((s) => s.trim()).filter(Boolean),
+          asTasks: f.get("asTasks") === "on",
         })}>
         <TextareaField name="notes" label="Meeting notes" rows={4} />
         <TextareaField name="nextActions" label="Next actions (one per line)" rows={4} />
+        <label className="flex items-start gap-2 text-xs text-muted-foreground"><input type="checkbox" name="asTasks" defaultChecked className="mt-0.5" /> Make a task of each, due in a week, for whoever looks after this customer</label>
       </FormDialog>
     </Shell>
   );

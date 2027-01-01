@@ -11,6 +11,8 @@
 import { and, eq } from "drizzle-orm";
 import { accounts, customers } from "../../drizzle/schema";
 import { activeOwnerOrNull } from "../_core/activeMembers";
+import { calendarDateToStored } from "@shared/calendarDate";
+import { getWorkspaceTimezone, workspaceDayKeyOf } from "./workspaceTimezone";
 import type { getDb } from "../db";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -39,7 +41,8 @@ export async function ensureCustomerForWonOpp(
     .limit(1);
   if (existing) return false;
 
-  const start = new Date();
+  // The day it was won, as a day: won in the evening, the instant was the next day in UTC (2027-01-01).
+  const start = calendarDateToStored(workspaceDayKeyOf(await getWorkspaceTimezone(workspaceId), Date.now()))!;
   const end = new Date(start.getTime() + 365 * 86400000);
   // 2026-09-20: this was `opp.ownerUserId ?? fallbackUserId`, so the fallback
   // only fired on a NULL owner — a departed rep's id is non-null and sailed

@@ -369,10 +369,12 @@ describe("R36: a new deal", () => {
   });
 
   it("the dialog searches accounts on the server, leaves archived ones out, and is the one both boards use", () => {
-    const dialog = read("client/src/components/usip/NewOpportunityDialog.tsx");
-    expect(dialog).toContain("trpc.accounts.list.useQuery({ search: q || undefined, limit: 50 }, { enabled: open })");
-    expect(dialog).toContain("filter((a: any) => !a.archivedAt)");
-    expect(dialog).toContain('<select id="accountId" name="accountId" required');
+    // The company box is one component, also in Add a customer (2027-01-01).
+    expect(read("client/src/components/usip/NewOpportunityDialog.tsx")).toContain("<CompanyPick onPick={");
+    const pick = read("client/src/components/usip/CompanyPick.tsx");
+    expect(pick).toContain("trpc.accounts.list.useQuery({ search: q || undefined, limit: 50 })");
+    expect(pick).toContain("filter((a: any) => !a.archivedAt)");
+    expect(pick).toContain('<select id="accountId" name="accountId" required');
     expect(read("client/src/pages/usip/Pipeline.tsx")).toContain("<NewOpportunityDialog open={addOpen}");
   });
 });

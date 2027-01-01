@@ -37,6 +37,20 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "customers-by-hand",
+    at: "2027-01-01T16:03:00Z",
+    title: "Add a customer yourself, and put a contract right",
+    body: "Customers has Add a customer, for a company you work with already; until now only a won deal made one. A customer's page shows the contract, with Edit contract to correct the amount, the days or who looks after them. And a new customer reads Not scored, where it used to say Churn risk: medium.",
+    href: "/customers",
+  },
+  {
+    id: "reviews-make-tasks",
+    at: "2027-01-01T16:02:00Z",
+    title: "Next actions from a customer review become tasks",
+    body: "When you complete a quarterly review, each next action can become a task, due in a week, for whoever looks after the customer. A review can also be cancelled, and moving one starts from the day it has now. Fixed: the renewal box could open with the amount and dates of the customer you looked at before.",
+    href: "/qbrs",
+  },
+  {
     id: "add-by-hand",
     at: "2027-01-01T16:01:00Z",
     title: "Add a person or a company yourself, and change a company",

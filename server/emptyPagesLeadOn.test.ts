@@ -10,17 +10,21 @@
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
 import { HealthRing } from "../client/src/components/usip/HealthRing";
 import { NoCustomersYet } from "../client/src/components/usip/NoCustomersYet";
+
+// The box that adds one asks the server; here it is only that the button is offered.
+vi.mock("@/components/usip/CustomerContract", () => ({ AddCustomer: () => "Add a customer" }));
 
 const page = (name: string) => readFileSync(`client/src/pages/usip/${name}.tsx`, "utf8").replace(/\r\n/g, "\n");
 
 describe("no customers yet", () => {
   it("says what makes one, and opens the pipeline", () => {
     const html = renderToStaticMarkup(createElement(Router, { ssrPath: "/customers" }, createElement(NoCustomersYet)));
-    expect(html).toContain("A company becomes a customer when you win a deal with it.");
+    expect(html).toContain("A company becomes a customer when you win a deal with it, or when you add it yourself.");
+    expect(html).toContain("Add a customer");
     expect(html).toMatch(/<a [^>]*href="\/pipeline"[^>]*>Open Pipeline<\/a>/);
     // What it says is what happens: a won deal is what files the customer.
     expect(readFileSync("server/services/wonToCustomer.ts", "utf8")).toContain("db.insert(customers)");

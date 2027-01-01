@@ -43,7 +43,9 @@ import { Input } from "@/components/ui/input";
 import { pressable } from "@/lib/pressable";
 import { dealAmount, formatAmount } from "@shared/money";
 import { RecordRenewalOrChurn } from "@/components/usip/RecordRenewalOrChurn";
-import { HEALTH_TIER_TONE } from "@shared/customerHealth";
+import { EditContract } from "@/components/usip/CustomerContract";
+import { formatCalendarDate } from "@shared/calendarDate";
+import { healthShown, isUnscored } from "@shared/customerHealth";
 import { npsOf } from "@shared/nps";
 import { RENEWAL_STAGE_LABELS } from "@shared/renewalStage";
 import { invalidateCompanyReads } from "@/lib/entityCache";
@@ -436,26 +438,26 @@ export function CustomerHealthCard({ accountId, accountName }: { accountId: numb
   const { data: cust } = trpc.cs.forAccount.useQuery({ accountId }, { enabled: Number.isFinite(accountId) && accountId > 0 });
   if (!cust) return null;
   const churned = cust.renewalStage === "churned";
-  const tone = HEALTH_TIER_TONE[cust.healthTier as keyof typeof HEALTH_TIER_TONE] ?? "muted";
+  const health = healthShown(cust);
   return (
     <section className="rounded-lg border border-border p-4" aria-label="Customer health and ARR">
       <div className="flex items-center gap-2 mb-3">
         <HeartPulse className="size-4 text-muted-foreground" />
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Customer</div>
-        <StatusPill tone={tone}>{cust.healthTier.replace("_", " ")}</StatusPill>
+        <StatusPill tone={health.tone}>{health.label}</StatusPill>
         <Link href={`/customers?customer=${cust.id}`} className="ml-auto text-xs text-blue-600 dark:text-blue-400 hover:underline">Open in Customers</Link>
       </div>
       <div className="grid grid-cols-2 gap-3 text-[13px]">
-        <Detail icon={Gauge} label="Health score" value={`${cust.healthScore} / 100`} />
+        <Detail icon={Gauge} label="Health score" value={isUnscored(cust) ? null : `${cust.healthScore} / 100`} />
         <Detail icon={DollarSign} label={churned ? "ARR (churned)" : "ARR"} value={churned ? `${formatAmount(Number(cust.arr ?? 0))} lost` : formatAmount(cust.activeArr)} />
-        <Detail icon={Calendar} label="Contract ends" value={cust.contractEnd ? new Date(cust.contractEnd).toLocaleDateString() : null} />
+        <Detail icon={Calendar} label="Contract ends" value={cust.contractEnd ? formatCalendarDate(cust.contractEnd) : null} />
         <Detail icon={RefreshCw} label="Renewal" value={RENEWAL_STAGE_LABELS[cust.renewalStage as keyof typeof RENEWAL_STAGE_LABELS] ?? cust.renewalStage} />
       </div>
       <div className="mt-2 text-xs text-muted-foreground">
         Usage {cust.usageScore} · Engagement {cust.engagementScore} · Support {cust.supportScore} · NPS {npsOf(cust) ?? "—"}
         {churned && cust.churnReason ? ` · Churned: ${cust.churnReason}` : ""}
       </div>
-      <div className="mt-3"><RecordRenewalOrChurn customer={cust} accountName={accountName} /></div>
+      <div className="mt-3 flex flex-wrap gap-2"><RecordRenewalOrChurn customer={cust} accountName={accountName} /><EditContract customer={cust} /></div>
     </section>
   );
 }

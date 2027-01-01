@@ -13,6 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { Router } from "wouter";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TrpcContext } from "./_core/context";
@@ -190,7 +191,7 @@ describe("R74: nothing canned is saved or shown as AI", () => {
       { id: 1, renewalStage: "sixty", arr: "1000", healthTier: "watch", healthScore: 60, account: { name: "Est Co" }, churnRiskScore: 45, churnRiskRationale: "Heuristic: health score 60/100 (watch)." },
       { id: 2, renewalStage: "sixty", arr: "1000", healthTier: "watch", healthScore: 60, account: { name: "Ai Co" }, churnRiskScore: 20, churnRiskRationale: "Steady usage and a recent renewal call." },
     ];
-    const html = renderToStaticMarkup(createElement(Renewals));
+    const html = renderToStaticMarkup(createElement(Router, { ssrPath: "/renewals" }, createElement(Renewals)));
     expect(html).toContain("Churn risk (estimate)");
     expect(html.match(/AI churn risk/g)).toHaveLength(1);
     expect(read("client/src/pages/usip/Customers.tsx")).not.toContain("Recommend exec sponsor outreach");
@@ -214,7 +215,7 @@ describe("R93: renewal urgency only rises, and a score can be redone", () => {
 
   it("a scored card still offers Re-score", () => {
     h.data["cs.renewalsBoard"] = [{ id: 2, renewalStage: "thirty", arr: "1000", healthTier: "healthy", healthScore: 80, account: { name: "Ai Co" }, churnRiskScore: 20, churnRiskRationale: "Fine." }];
-    expect(renderToStaticMarkup(createElement(Renewals))).toContain(`aria-label="Re-score churn risk"`);
+    expect(renderToStaticMarkup(createElement(Router, { ssrPath: "/renewals" }, createElement(Renewals)))).toContain(`aria-label="Re-score churn risk"`);
   });
 });
 

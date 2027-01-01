@@ -75,6 +75,33 @@ describe("a QBR can be scheduled at a time, and moved (U27)", () => {
     expect((await refusal(caller().cs.rescheduleQbr({ id: 7, scheduledAt: "2026-11-30" }))).code).toBe("NOT_FOUND");
   });
 
+  it("a scheduled one can be cancelled; a finished one or another workspace's can't (2027-01-01)", async () => {
+    rows("qbrs").push(
+      { id: 5, workspaceId: WS, customerId: 1, status: "scheduled", scheduledAt: new Date("2026-11-10T12:00:00Z") },
+      { id: 6, workspaceId: WS, customerId: 1, status: "completed", scheduledAt: new Date("2026-11-01T12:00:00Z") },
+      { id: 7, workspaceId: OTHER, customerId: 2, status: "scheduled", scheduledAt: new Date("2026-11-01T12:00:00Z") },
+    );
+    await caller().cs.cancelQbr({ id: 5 });
+    expect(rows("qbrs").map((r) => r.status)).toEqual(["cancelled", "completed", "scheduled"]);
+    for (const id of [5, 6, 7]) expect((await refusal(caller().cs.cancelQbr({ id }))).code).toBe("BAD_REQUEST");
+    expect(rows("qbrs").map((r) => r.status)).toEqual(["cancelled", "completed", "scheduled"]);
+  });
+
+  it("its next actions become tasks on the company, once, for whoever looks after the customer (2027-01-01)", async () => {
+    Object.assign(rows("customers")[0], { cmUserId: REP });
+    rows("qbrs").push(
+      { id: 5, workspaceId: WS, customerId: 1, status: "scheduled", scheduledAt: new Date("2026-11-18T12:00:00Z") },
+      { id: 6, workspaceId: WS, customerId: 1, status: "scheduled", scheduledAt: new Date("2026-11-18T12:00:00Z") },
+    );
+    expect(await caller().cs.completeQbr({ id: 5, notes: "Went well", nextActions: ["Send the new price list", "Book the training day"], asTasks: true })).toEqual({ ok: true, tasks: 2 });
+    expect(rows("tasks")).toEqual(["Send the new price list", "Book the training day"].map((title) => expect.objectContaining({ workspaceId: WS, title, ownerUserId: REP, relatedType: "account", relatedId: 10 })));
+    expect(new Date(rows("tasks")[0].dueAt).toISOString()).toBe("2026-11-25T23:59:00.000Z");
+    expect((await refusal(caller().cs.completeQbr({ id: 5, nextActions: ["Again"], asTasks: true }))).code).toBe("BAD_REQUEST");
+    expect(await caller().cs.completeQbr({ id: 6, nextActions: ["Only written down"] })).toEqual({ ok: true, tasks: 0 });
+    expect(rows("tasks")).toHaveLength(2);
+    expect(rows("qbrs").map((r) => r.nextActions)).toEqual([["Send the new price list", "Book the training day"], ["Only written down"]]);
+  });
+
   it("listQbrs reads one customer's in SQL", async () => {
     rows("qbrs").push(
       { id: 5, workspaceId: WS, customerId: 1, status: "scheduled", scheduledAt: new Date(T0) },
@@ -138,7 +165,7 @@ describe("the calendar invite is an .ics file built here (U27)", () => {
     expect(invite).toContain("buildCalendarIcs({");
     expect(invite).toContain(`new Blob([ics], { type: "text/calendar;charset=utf-8" })`);
     expect(invite).not.toMatch(/trpc|fetch\(|mutate/);
-    expect(src).toContain(`<Field name="scheduledTime" label="Time (optional)" type="time" />`);
+    expect(src).toContain(`<Field name="scheduledTime" label="Time (optional)" type="time" defaultValue={`);
     expect(src).toContain("reschedule.mutate({ id: moveFor, scheduledAt: when.scheduledAt, durationMinutes: when.durationMinutes ?? null });");
   });
 });
