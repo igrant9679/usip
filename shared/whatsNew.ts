@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "empty-pages-lead-on",
+    at: "2027-01-01T10:30:00Z",
+    title: "An empty page says how it fills",
+    body: "Customers, Renewals and QBRs say that a company becomes a customer when you win a deal with it, and open your pipeline. Companies, Leads and Workflow rules offer the first step too. With nobody in People yet, Data tools no longer says that everyone's email is missing.",
+    href: "/customers",
+  },
+  {
     id: "notices-open-their-page",
     at: "2027-01-01T10:00:00Z",
     title: "Notifications say what happened, and open the right page",

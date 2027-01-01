@@ -545,8 +545,8 @@ export default function EmailsV2() {
               ) : rows.length === 0 ? (
                 <ListEmpty
                   icon={Mail}
-                  title="No emails here"
-                  body="Campaign steps, sequence steps, CRM sends, Inbox mail, proposals, system notifications and inbound replies all appear in this log. Try clearing the filters."
+                  title={activeCount > 0 ? "No emails match these filters" : "No emails yet"}
+                  body={activeCount > 0 ? "Try clearing the filters." : "Every email sent or received through Velocity shows here: campaigns, sequences, the Inbox, proposals, system notifications and replies."}
                 >
                   {activeCount > 0 && <Button variant="outline" size="sm" className="mt-3" onClick={clearAll}>Clear filters</Button>}
                 </ListEmpty>

@@ -53,7 +53,7 @@ export default function Territories() {
       <SubNav items={LEAD_ASSIGNMENT_NAV} />
       <div className="p-4 md:p-5 space-y-6">
         <Section title={`Territories (${data?.length ?? 0})`}>
-          {(data ?? []).length === 0 ? <EmptyState icon={Map} title="None yet" /> : (
+          {(data ?? []).length === 0 ? <EmptyState icon={Map} title="No territories yet" /> : (
             <ul className="divide-y">
               {data!.map((t) => (
                 <li key={t.id} className="p-3 flex items-center text-sm">

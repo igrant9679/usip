@@ -707,18 +707,18 @@ export default function Proposals() {
         icon={<ClipboardList className="size-5" />}
       >
         <div className="flex items-center gap-2">
-          <Button
+          {filtered.length > 0 && <Button
             variant="outline"
             size="sm"
             onClick={toggleSelectAll}
             className="gap-1.5 text-xs"
           >
             <Checkbox aria-label="Select all"
-              checked={filtered.length > 0 && selectedIds.size === filtered.length}
+              checked={selectedIds.size === filtered.length}
               className="size-3.5 pointer-events-none"
             />
-            {selectedIds.size === filtered.length && filtered.length > 0 ? "Deselect All" : "Select All"}
-          </Button>
+            {selectedIds.size === filtered.length ? "Deselect All" : "Select All"}
+          </Button>}
           <Button
             onClick={() => setWizardOpen(true)}
             className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5"

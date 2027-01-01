@@ -188,7 +188,7 @@ function SnoozePopover({ accountId, thread, onSnoozed }: {
         <p className="text-xs font-medium text-muted-foreground mb-2 px-1">Remind me…</p>
         <div className="space-y-0.5">
           {[
-            { label: "Tomorrow (9am)", fn: tomorrow },
+            { label: "Tomorrow (9 AM)", fn: tomorrow },
             { label: "In 3 days", fn: in3Days },
             { label: "Next week", fn: nextWeek },
           ].map(({ label, fn }) => (

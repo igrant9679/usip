@@ -279,9 +279,9 @@ export default function DataEnrichment() {
               {/* top stats */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {stat(Users, "Total contacts", isLoading ? "—" : (metrics?.total ?? 0).toLocaleString())}
-                {stat(Mail, "With an email", isLoading ? "—" : (metrics?.withEmail ?? 0).toLocaleString(), metrics ? `${metrics.pctWithEmail}% of contacts` : undefined)}
-                {stat(Phone, "With a phone", isLoading ? "—" : (metrics?.withPhone ?? 0).toLocaleString(), metrics ? `${metrics.pctWithPhone}% of contacts` : undefined)}
-                {stat(ShieldCheck, "Email verified", isLoading ? "—" : `${metrics?.pctVerified ?? 0}%`, "of contacts")}
+                {stat(Mail, "With an email", isLoading ? "—" : (metrics?.withEmail ?? 0).toLocaleString(), metrics?.total ? `${metrics.pctWithEmail}% of contacts` : undefined)}
+                {stat(Phone, "With a phone", isLoading ? "—" : (metrics?.withPhone ?? 0).toLocaleString(), metrics?.total ? `${metrics.pctWithPhone}% of contacts` : undefined)}
+                {stat(ShieldCheck, "Email verified", metrics?.total ? `${metrics.pctVerified}%` : "—", "of contacts")}
               </div>
 
               {/* cards grid */}
@@ -290,8 +290,10 @@ export default function DataEnrichment() {
                   <div className="flex items-center gap-4">
                     <Donut pct={metrics?.pctWithEmail ?? 0} color={accent} sub={`${metrics?.withEmail ?? 0}`} />
                     <div className="space-y-1.5">
-                      <LegendDot color={accent} label={`${metrics?.pctWithEmail ?? 0}% have an email`} />
-                      <LegendDot color="#cbd5e1" label={`${100 - (metrics?.pctWithEmail ?? 0)}% missing email`} />
+                      {metrics?.total === 0 ? <LegendDot color="#cbd5e1" label="No people yet" /> : <>
+                        <LegendDot color={accent} label={`${metrics?.pctWithEmail ?? 0}% have an email`} />
+                        <LegendDot color="#cbd5e1" label={`${100 - (metrics?.pctWithEmail ?? 0)}% missing email`} />
+                      </>}
                     </div>
                   </div>
                 </Card>
@@ -300,8 +302,10 @@ export default function DataEnrichment() {
                   <div className="flex items-center gap-4">
                     <Donut pct={metrics?.pctWithPhone ?? 0} color="#8b5cf6" sub={`${metrics?.withPhone ?? 0}`} />
                     <div className="space-y-1.5">
-                      <LegendDot color="#8b5cf6" label={`${metrics?.pctWithPhone ?? 0}% have a phone`} />
-                      <LegendDot color="#cbd5e1" label={`${100 - (metrics?.pctWithPhone ?? 0)}% missing phone`} />
+                      {metrics?.total === 0 ? <LegendDot color="#cbd5e1" label="No people yet" /> : <>
+                        <LegendDot color="#8b5cf6" label={`${metrics?.pctWithPhone ?? 0}% have a phone`} />
+                        <LegendDot color="#cbd5e1" label={`${100 - (metrics?.pctWithPhone ?? 0)}% missing phone`} />
+                      </>}
                     </div>
                   </div>
                 </Card>
@@ -310,8 +314,10 @@ export default function DataEnrichment() {
                   <div className="flex items-center gap-4">
                     <Donut pct={metrics?.pctEnriched ?? 0} color="#10b981" sub={`${metrics?.enrichedLast90Days ?? 0}`} />
                     <div className="space-y-1.5">
-                      <LegendDot color="#10b981" label={`${metrics?.pctEnriched ?? 0}% enriched in the last 90 days`} />
-                      <LegendDot color="#cbd5e1" label={`${100 - (metrics?.pctEnriched ?? 0)}% not enriched since`} />
+                      {metrics?.total === 0 ? <LegendDot color="#cbd5e1" label="No people yet" /> : <>
+                        <LegendDot color="#10b981" label={`${metrics?.pctEnriched ?? 0}% enriched in the last 90 days`} />
+                        <LegendDot color="#cbd5e1" label={`${100 - (metrics?.pctEnriched ?? 0)}% not enriched since`} />
+                      </>}
                     </div>
                   </div>
                 </Card>

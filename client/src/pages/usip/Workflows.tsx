@@ -186,7 +186,10 @@ export default function Workflows() {
       <div className="p-4 md:p-5 grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-1">
           <Section title={`Rules (${data?.length ?? 0})`}>
-            {error ? <QueryError message={error.message} onRetry={() => refetch()} /> : isLoading ? <TableSkeleton rows={6} /> : (data ?? []).length === 0 ? <EmptyState icon={Workflow} title="None yet" /> : (
+            {error ? <QueryError message={error.message} onRetry={() => refetch()} /> : isLoading ? <TableSkeleton rows={6} /> : (data ?? []).length === 0 ? (
+              <EmptyState icon={Workflow} title="No rules yet" description="A rule acts when something happens, like making a task when a deal changes stage or is stuck in one."
+                action={<Button size="sm" onClick={() => setOpenNew(true)}><Plus className="size-4" /> New rule</Button>} />
+            ) : (
               <ul className="divide-y">
                 {data!.map((r) => (
                   <li key={r.id} className={`p-3 cursor-pointer hover:bg-secondary/40 ${selected === r.id ? "bg-secondary/60" : ""}`} {...pressable(() => { if (r.id !== selected) askBeforeLeaving(() => setSelected(r.id)); })}>
@@ -223,7 +226,7 @@ export default function Workflows() {
           </Section>
         </div>
         <div className="lg:col-span-2 space-y-4">
-          {!rule ? <EmptyState icon={Workflow} title="Select a rule" description="Click a rule on the left to edit triggers, conditions, and actions." /> : (
+          {!rule ? (!!data?.length && <EmptyState icon={Workflow} title="Select a rule" description="Click a rule on the left to edit triggers, conditions, and actions." />) : (
             <RuleEditor
               key={rule.id}
               rule={rule}

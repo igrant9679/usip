@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
 import { QueryError } from "@/components/usip/Shell";
 import { cn } from "@/lib/utils";
+import { formatCalendarDate } from "@shared/calendarDate";
 import { formatAmount } from "@shared/money";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { Mail } from "lucide-react";
@@ -31,14 +32,14 @@ export default function MondayBrief() {
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-4 md:p-5" data-monday-brief="">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm text-muted-foreground">Week of {b.weekOf}. Worked out from the records now; no AI.</p>
+        <p className="text-sm text-muted-foreground">Week of {formatCalendarDate(b.weekOf)}. Worked out from the records now; no AI.</p>
         <Button size="sm" variant="outline" className="ml-auto gap-1.5" disabled={draft.isPending} onClick={() => draft.mutate()}>
           <Mail className="size-3.5" /> {draft.isPending ? "Adding…" : "Put it in my drafts"}
         </Button>
       </div>
       <div className="rounded-xl border bg-card p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-xs font-medium text-foreground">Every Monday at 7am</p>
+          <p className="text-xs font-medium text-foreground">Every Monday at 7 AM</p>
           <div role="radiogroup" aria-label="Monday brief" className="inline-flex rounded-md border bg-card p-0.5">
             {(["off", "draft"] as const).map((v) => (
               <button key={v} type="button" role="radio" aria-checked={mode === v} disabled={!isAdmin || set.isPending} onClick={() => set.mutate({ mode: v })}

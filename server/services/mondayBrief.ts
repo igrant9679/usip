@@ -17,6 +17,7 @@ import { closedIn, loadMetricDeals } from "./dealMetrics";
 import { accountsWithOpenDeals, healthForAccounts } from "./relationshipHealth";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import { heldMeetingStatuses } from "@shared/meetingStatus";
+import { formatCalendarDate } from "@shared/calendarDate";
 import { formatAmount } from "@shared/money";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -119,7 +120,7 @@ export function briefText(b: MondayBrief, currency = "USD"): { subject: string; 
     lines.push(`${p.name}`);
     for (const i of p.items) lines.push(`  - ${i.title}${i.due ? ` (due ${day(i.due)})` : ""}`);
   }
-  return { subject: `Monday brief: week of ${b.weekOf}`, body: lines.join("\n") };
+  return { subject: `Monday brief: week of ${formatCalendarDate(b.weekOf, "en-US")}`, body: lines.join("\n") };
 }
 
 /** Put the brief in the email drafts, to this person, for review. Never sends. */
