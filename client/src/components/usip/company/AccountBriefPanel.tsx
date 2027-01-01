@@ -127,7 +127,7 @@ export function AccountBriefPanel({ accountId }: { accountId: number }) {
   const askGenerate = (regenerate: boolean) => confirmAction({
     title: regenerate ? "Regenerate this account brief?" : "Generate an account brief?",
     description: `${accountBriefCostText(budgets.data?.ai)}${regenerate ? " The new brief replaces the one shown." : ""}`,
-    confirmLabel: regenerate ? "Regenerate brief" : "Generate brief",
+    confirmLabel: regenerate ? "Regenerate brief" : "Generate brief", destructive: false,
   }, () => { void handleGenerate(); });
 
   const handleStop = () => {

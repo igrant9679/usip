@@ -38,6 +38,6 @@ export function confirmPaidLookup(
   confirmAction({
     title,
     cost: { kind: "paidLookup", ...lookup },
-    confirmLabel: confirmLabel ?? "Spend and run",
+    confirmLabel: confirmLabel ?? "Spend and run", destructive: false,
   }, onConfirm);
 }

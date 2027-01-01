@@ -356,7 +356,7 @@ function CreateTasksMenu({ selectedIds, matching }: { selectedIds: number[]; mat
   });
   const submit = () => {
     if (matching) {
-      confirmAction({ title: `Create a task for each of ${n.toLocaleString()} people?`, count: { n, one: "person", many: "people" }, description: `"${title.trim()}", due in ${dueInDays} day${dueInDays === 1 ? "" : "s"}, for everyone matching the filters: ${n.toLocaleString()} ${n === 1 ? "person" : "people"}.`, confirmLabel: `Create ${n.toLocaleString()} tasks` },
+      confirmAction({ title: `Create a task for each of ${n.toLocaleString()} people?`, count: { n, one: "person", many: "people" }, description: `"${title.trim()}", due in ${dueInDays} day${dueInDays === 1 ? "" : "s"}, for everyone matching the filters: ${n.toLocaleString()} ${n === 1 ? "person" : "people"}.`, confirmLabel: `Create ${n.toLocaleString()} tasks`, destructive: false },
         () => byFilter.mutate({ action: "tasks", filter: matching.filter as any, expectedTotal: matching.total, params: { title: title.trim(), type, priority: priority as any, dueInDays } }));
       return;
     }
@@ -431,7 +431,7 @@ export function AddToListMenu({ selectedIds, trigger, matching, of = "people" }:
     title: `Add ${count.toLocaleString()} ${count === 1 ? "person" : "people"} to "${name}"?`,
     count: { n: count, one: "person", many: "people" },
     description: `Everyone matching the filters: ${count.toLocaleString()} ${count === 1 ? "person" : "people"}. Anyone already on the list stays once.`,
-    confirmLabel: `Add ${count.toLocaleString()}`,
+    confirmLabel: `Add ${count.toLocaleString()}`, destructive: false,
   }, () => byFilter.mutate({ action: "addToList", filter: matching!.filter as any, expectedTotal: matching!.total, params: { listId } }));
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -678,7 +678,7 @@ function EnrichMenu({ selectedIds, matching, lookupIds }: { selectedIds: number[
           description: "It runs on the server in the background; you can leave this page.",
           count: { n, one: "person", many: "people" },
           cost: { kind: "enrichFully", people: n, budgets: budgets.data },
-          confirmLabel: "Spend and enrich",
+          confirmLabel: "Spend and enrich", destructive: false,
         }, startFull)}><Sparkles className="size-4 mr-2" /> {n > 5000 ? "Enrich fully (5,000 at a time)" : "Enrich fully (all sources)"}</DropdownMenuItem>
         <DropdownMenuItem disabled={busy || !lookupIds?.length} onClick={start}><Activity className="size-4 mr-2" /> {lookupIds ? "Refresh LinkedIn data" : "Refresh LinkedIn data (500 at a time)"}</DropdownMenuItem>
         <DropdownMenuItem disabled={busy || !lookupIds?.length} onClick={start}><Mail className="size-4 mr-2" /> Detect job changes</DropdownMenuItem>

@@ -1636,7 +1636,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
           className="w-full gap-1.5"
           disabled={enrichFull.isPending}
           // What it can spend, said first (audit 2026-10-20, F8).
-          onClick={() => confirmAction({ title: `Enrich ${fullName || "this person"} fully?`, cost: { kind: "enrichFully", people: 1, budgets: enrichBudgets.data }, confirmLabel: "Spend and enrich" }, () => enrichFull.mutate({ prospectId: p.id }))}
+          onClick={() => confirmAction({ title: `Enrich ${fullName || "this person"} fully?`, cost: { kind: "enrichFully", people: 1, budgets: enrichBudgets.data }, confirmLabel: "Spend and enrich", destructive: false }, () => enrichFull.mutate({ prospectId: p.id }))}
         >
           {enrichFull.isPending ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
           {enrichFull.isPending ? "Enriching…" : "Enrich fully (all sources)"}

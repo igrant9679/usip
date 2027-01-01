@@ -111,7 +111,7 @@ export default function SettingsPipelines() {
     confirmAction({
       title: `Count ${plural(s.dealCount)} as ${next === "open" ? "open pipeline" : next}?`,
       description: `The ${plural(s.dealCount)} in "${s.label}" ${leaving} and ${joining}.`,
-      confirmLabel: "Change",
+      confirmLabel: "Change", destructive: false,
     }, apply);
   }
 

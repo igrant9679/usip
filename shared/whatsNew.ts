@@ -37,6 +37,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "red-means-lost", at: "2027-01-01T04:08:00Z",
+    title: "A red button now means something will be lost",
+    body: "Questions such as \"Verify this address?\", \"Run discovery?\" and \"Re-score these leads?\" had the same red button as a delete. Now only a question that removes or stops something, or that gives up control of it, has a red one. What each of them costs is still said before you press.",
+  },
+  {
     id: "people-list-shows-more", at: "2027-01-01T04:07:00Z",
     title: "The People list shows more of each person at once",
     body: "The name column takes half the room it did, so the score and the company are in view without scrolling sideways. What campaign someone is in now stands under their name. On a phone, a card leaves out what isn't known, so more people fit on the screen, and a lead's card shows the next action too.",

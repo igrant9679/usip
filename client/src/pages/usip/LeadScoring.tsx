@@ -134,7 +134,7 @@ export default function LeadScoring() {
       description: "Leads that cross Sales Ready notify their owner, and can be enrolled into sequences that start on a score. It runs in the background; you can leave this page.",
       count: { n: p.leads, one: "lead" },
       cost: { kind: "ai", calls: p.leads, what: "(one per lead)" },
-      confirmLabel: "Re-score",
+      confirmLabel: "Re-score", destructive: false,
     }, () => recomputeAll.mutate());
   };
 
@@ -176,7 +176,7 @@ export default function LeadScoring() {
             {/* Live only once the saved weights are loaded (P35): before that, or
                 after a failed load, cfg is the defaults and Save would write them
                 over the real ones. */}
-            <Button onClick={() => save.mutate(cfg, { onSuccess: () => saved(cfg) })} disabled={save.isPending || !serverCfg || !!tierProblem} title={tierProblem ?? undefined}><Save className="size-4" /> Save</Button>
+            <Button onClick={() => save.mutate(cfg, { onSuccess: () => saved(cfg) })} disabled={save.isPending || !serverCfg || !!tierProblem || unsaved.length === 0} title={tierProblem ?? (serverCfg && unsaved.length === 0 ? "Nothing has changed since the last save" : undefined)}><Save className="size-4" /> Save</Button>
           </>
         )}
       </PageHeader>

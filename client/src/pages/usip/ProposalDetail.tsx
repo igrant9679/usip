@@ -374,7 +374,7 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
                       description: proposal.linkedOpportunityId
                         ? "Its linked deal is closed won, a follow-up task is created and the owner is told."
                         : "A follow-up task is created and the owner is told.",
-                      confirmLabel: "Accept",
+                      confirmLabel: "Accept", destructive: false,
                     }, () => acceptMutation.mutate({ id: proposal.id }));
                     return;
                   }

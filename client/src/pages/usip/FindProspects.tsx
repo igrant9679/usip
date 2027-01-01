@@ -794,7 +794,7 @@ function RunDetail({ runId }: { runId: number }) {
               onClick={() => confirmAction({
                 title: `Save run #${run.id} to People?`,
                 description: `${run.rawFindCount} finds: ${Math.max(0, run.rawFindCount - already)} not in People yet are added, and the ${already} already in People are updated where a find adds something. Nothing is spent: the finds are already paid for.`,
-                confirmLabel: "Save to People",
+                confirmLabel: "Save to People", destructive: false,
               }, () => reprocess.mutate({ runId }))}>
               <CheckCircle2 className="size-3" /> Save to People
             </Button>
@@ -805,7 +805,7 @@ function RunDetail({ runId }: { runId: number }) {
             onClick={() => confirmAction({
               title: `Re-score run #${run.id}?`,
               description: `This re-applies all ${run.rawFindCount} raw finds to the people they matched. People someone has reviewed — verified or rejected — keep their status.`,
-              confirmLabel: "Re-score",
+              confirmLabel: "Re-score", destructive: false,
             }, () => reprocess.mutate({ runId }))}>
             <RefreshCw className="size-3" /> Re-score from raw finds
           </Button>

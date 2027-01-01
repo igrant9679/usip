@@ -1727,7 +1727,7 @@ function CampaignDiscoveryLauncher({ campaignId, campaign }: { campaignId: numbe
       + "one search with every value in each prospect source this workspace uses, and one news read, each only while today's allowance lasts. "
       + (launcherBudgetLine(["linkedin", "news", "apollo", "quickenrich"], budgets.data) ? `Today: ${launcherBudgetLine(["linkedin", "news", "apollo", "quickenrich"], budgets.data)}. ` : "")
       + "New people are saved to People and added to this campaign; nothing is sent.",
-    confirmLabel: "Run discovery",
+    confirmLabel: "Run discovery", destructive: false,
   }, () => launch.mutate({
     mode: "person",
     campaignId,
@@ -2939,7 +2939,8 @@ function ARECampaignDetailPage() {
         )}
         {capAndWindow.data && (
           <span className="text-[11px] text-muted-foreground" title={capAndWindow.data.timezone}>
-            · {capAndWindow.data.gates.paused.workspaceOutbound
+            {/* On a phone this line starts a row of its own, where a dot divides nothing. */}
+            <span aria-hidden className="hidden sm:inline">· </span>{capAndWindow.data.gates.paused.workspaceOutbound
               ? "Outbound paused"
               : `Window ${capAndWindow.data.sending.windowDescription} (${capAndWindow.data.sending.windowOpen ? "open now" : "closed now"})`}
           </span>
