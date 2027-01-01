@@ -25,6 +25,7 @@ import { useUrlState, urlParam } from "@/lib/urlState";
 import { AddToMenu } from "@/components/usip/AddToMenu";
 import { ProfileImageUploader, ProfileImageSourceBadge } from "@/components/usip/ProspectAvatar";
 import { OutreachStanding } from "@/components/usip/people/OutreachStanding";
+import { EmailAddress, SendEmailButton } from "@/components/usip/WriteEmail";
 import { LinkedInEnrichmentFullPanel } from "@/components/usip/people/LinkedInEnrichment";
 import { ProspectScoringPanel } from "@/components/usip/scoring/ProspectScoringPanel";
 import { IntelligenceDossier } from "@/components/usip/are/IntelligenceDossier";
@@ -217,11 +218,12 @@ export default function ProspectDetail() {
         meta={<>
           {p.title && <span className="inline-flex items-center gap-1"><Building2 className="size-3.5" />{p.title}</span>}
           {p.company && <span className="inline-flex items-center gap-1"><Building2 className="size-3.5" />{p.company}</span>}
-          {p.email && <a href={`mailto:${p.email}`} className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Mail className="size-3.5" />{p.email}</a>}
+          {p.email && <EmailAddress email={p.email} name={fullName} className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Mail className="size-3.5" />{p.email}</EmailAddress>}
           {p.linkedinUrl && <a href={p.linkedinUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Linkedin className="size-3.5" />LinkedIn</a>}
           {p.lastEnrichedAt && <span className="inline-flex items-center gap-1"><Calendar className="size-3.5" />Enriched {new Date(p.lastEnrichedAt).toLocaleDateString()}</span>}
         </>}
         actions={<>
+          {p.email && <SendEmailButton email={p.email} name={fullName} />}
           <AddToMenu prospectIds={[id]} />
           <Button variant="outline" size="sm" onClick={() => confirmAction({ title: `Re-enrich ${fullName}?`, cost: { kind: "discovery" }, confirmLabel: "Run", destructive: false }, () => reEnrich.mutate({ id }))} disabled={reEnrich.isPending} className="gap-1.5">
             {reEnrich.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
@@ -264,7 +266,7 @@ export default function ProspectDetail() {
               <ProfileField icon={Mail} label="Email">
                 {p.email ? (
                   <span className="inline-flex items-center gap-2 flex-wrap">
-                    <a className="hover:underline break-all" href={`mailto:${p.email}`}>{p.email}</a>
+                    <EmailAddress email={p.email} name={fullName} className="hover:underline break-all" />
                     <Badge variant="outline" className="text-[10px] font-normal">{p.emailStatus ? p.emailStatus.replace(/_/g, " ") : "unverified"}</Badge>
                     {isManager && (
                       <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[11px] gap-1" disabled={verify.isPending} onClick={() => confirmPaidLookup({ title: `Verify ${p.email}?`, vendor: "Reoon", count: 1, unit: "daily credit", allowance: budgets.data?.reoon.allowance ?? null, note: "The verdict is saved on this person; an invalid address is reported, never removed.", confirmLabel: "Verify" }, () => verify.mutate({ prospectId: id }))}>

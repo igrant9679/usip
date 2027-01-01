@@ -9,6 +9,7 @@ import { WorkspaceAccessGate } from "@/components/usip/WorkspaceAccessGate";
 import NotFound from "@/pages/NotFound";
 import { TourEngineProvider } from "@/components/usip/TourEngine";
 import { ElsieController } from "@/components/usip/Elsie";
+import { WriteEmailHost } from "@/components/usip/WriteEmail";
 import { Loader2, Eye, EyeOff, LogIn } from "lucide-react";
 import { Route, Router as Wouter, Switch, useLocation } from "wouter";
 import { installLeaveGuard, useGuardedLocation } from "@/lib/leaveGuard";
@@ -786,6 +787,8 @@ function App() {
               <Router />
               {/* Inside TourEngineProvider — Elsie hands tours to it. */}
               <ElsieController />
+              {/* The email box an address on a person's page opens. */}
+              <WriteEmailHost />
             </ConfirmProvider>
           </TourEngineProvider>
           </Wouter>

@@ -28,10 +28,10 @@ import { isMailboxResting, mailboxFaultOf } from "./mailboxHealth";
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 export type Mailbox = typeof sendingAccounts.$inferSelect;
 
-/** This person's own switched-on mailbox in this workspace, or null. */
-export async function ownMailbox(db: Db, workspaceId: number, userId: number | null | undefined): Promise<Mailbox | null> {
-  if (!userId) return null;
-  const [row] = await db
+/** This person's own switched-on mailboxes in this workspace, the oldest first. */
+export async function ownMailboxes(db: Db, workspaceId: number, userId: number | null | undefined): Promise<Mailbox[]> {
+  if (!userId) return [];
+  const rows = await db
     .select({ sa: sendingAccounts })
     .from(sendingAccounts)
     .innerJoin(unipileAccounts, eq(sendingAccounts.unipileAccountId, unipileAccounts.unipileAccountId))
@@ -44,9 +44,13 @@ export async function ownMailbox(db: Db, workspaceId: number, userId: number | n
       isNotNull(sendingAccounts.unipileAccountId),
       eq(sendingAccounts.enabled, true),
     ))
-    .orderBy(asc(sendingAccounts.id))
-    .limit(1);
-  return row?.sa ?? null;
+    .orderBy(asc(sendingAccounts.id));
+  return rows.map((r) => r.sa);
+}
+
+/** The one of them an email takes when nobody chose, or null. */
+export async function ownMailbox(db: Db, workspaceId: number, userId: number | null | undefined): Promise<Mailbox | null> {
+  return (await ownMailboxes(db, workspaceId, userId))[0] ?? null;
 }
 
 /**

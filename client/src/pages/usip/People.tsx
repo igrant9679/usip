@@ -141,6 +141,7 @@ import { HeaderActions } from "@/components/usip/HeaderActions";
 import { RecordCards } from "@/components/usip/RecordCards";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { SORT_FIELD_VALUES } from "@/components/usip/people/savedSearchConfig";
+import { EmailAddress } from "@/components/usip/WriteEmail";
 
 /**
  * The view in the address (audit 2026-10-20, U6): every filter, the sort, the
@@ -1551,7 +1552,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
           </Section>
 
           <Section title="Contact info">
-            <Field icon={Mail} label="Email" value={d.email} extra={<>{emailStatusBadge(d.emailStatus)}{genericInboxBadge(d.email)}</>} />
+            <Field icon={Mail} label="Email" value={d.email ? <EmailAddress email={d.email} name={fullName} className="hover:underline" /> : null} extra={<>{emailStatusBadge(d.emailStatus)}{genericInboxBadge(d.email)}</>} />
             {(d as any).catchAllEmail && (d as any).catchAllEmail !== d.email ? (
               <Field icon={Mail} label="Catch-all (generic inbox)" value={(d as any).catchAllEmail} />
             ) : null}
@@ -1711,7 +1712,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Field({ icon: Icon, label, value, extra }: { icon: any; label: string; value?: string | null; extra?: React.ReactNode }) {
+function Field({ icon: Icon, label, value, extra }: { icon: any; label: string; value?: React.ReactNode; extra?: React.ReactNode }) {
   return (
     <div className="flex items-start gap-2">
       <Icon className="size-4 mt-0.5 shrink-0 text-muted-foreground" />

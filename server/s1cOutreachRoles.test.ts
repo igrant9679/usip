@@ -173,8 +173,9 @@ describe("O33: removing a Unipile account", () => {
       expect(from, name).toBeGreaterThan(-1);
       return choice.slice(from, choice.indexOf("\n}\n", from));
     };
-    expect(body("ownMailbox")).toContain("eq(unipileAccounts.workspaceId, workspaceId)");
-    expect(body("ownMailbox")).toContain("eq(unipileAccounts.userId, userId)");
+    expect(body("ownMailbox")).toContain("(await ownMailboxes(db, workspaceId, userId))[0] ?? null");
+    expect(body("ownMailboxes")).toContain("eq(unipileAccounts.workspaceId, workspaceId)");
+    expect(body("ownMailboxes")).toContain("eq(unipileAccounts.userId, userId)");
     expect(body("sharedMailboxes")).toContain("isNull(sendingAccounts.unipileAccountId)");
     expect(body("sharedMailboxes")).toContain("eq(sendingAccounts.enabled, true)");
   });

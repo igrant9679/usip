@@ -5,7 +5,9 @@
  */
 import { Mail, Phone, MapPin, Building2, ShieldCheck, ShieldAlert, ShieldQuestion, ExternalLink } from "lucide-react";
 import { isVerifiedStatus } from "../EmailVerificationBadge";
+import { EmailAddress } from "@/components/usip/WriteEmail";
 import { InfoPanel } from "./InfoPanel";
+import { printableName } from "@shared/fieldHygiene";
 import { SocialLinks } from "./SocialLinks";
 
 interface Contact {
@@ -134,13 +136,14 @@ export function ContactOverview({ contact, account, isLoading, onAccountClick }:
         {/* Contact channels */}
         <div className="mt-3 space-y-1.5 border-t pt-3">
           {contact.email && (
-            <a
-              href={`mailto:${contact.email}`}
+            <EmailAddress
+              email={contact.email}
+              name={printableName(contact.firstName, contact.lastName)}
               className="flex items-center gap-2 text-xs text-foreground/80 hover:text-foreground transition-colors"
             >
               <Mail className="size-3.5 text-muted-foreground shrink-0" />
               {contact.email}
-            </a>
+            </EmailAddress>
           )}
           {contact.phone && (
             <a

@@ -1,5 +1,6 @@
 /**
- * The campaign emails somebody was sent are on their timeline (2026-12-31).
+ * The emails somebody was sent are on their timeline (2026-12-31), a
+ * campaign's and, since 2027-01-01, those written by hand from a mailbox.
  * It read "No activity yet. Calls, meetings, emails, and notes will appear
  * here" for people a campaign had written to. Run through the real router
  * against the SQL-evaluating fake; the people are made up.
@@ -48,6 +49,14 @@ describe("the timeline", () => {
     expect(got.map((a) => [a.id, a.type, a.subject])).toEqual([[-2, "email", "Subject 2"], [50, "call", "A call"], [-1, "email", "Subject 1"]]);
     expect(got[0]!.body).toBe("Sent by the campaign Counties.\n\nHello Pat");
     expect(got[0]!.occurredAt).toEqual(day("2026-12-16"));
+  });
+
+  it("and what a colleague wrote from a mailbox, with who and from where", async () => {
+    sent(1, { source: "mailbox", sourceLabel: null, fromEmail: "ada@lender.example", userId: 9 });
+    sent(2, { source: "mailbox", fromEmail: null, sourceLabel: "Forward", sentAt: day("2026-12-16") });
+    const got = await timeline("prospect", 100);
+    expect(got.map((a) => a.body)).toEqual(["Written by hand.\n\nHello Pat", "Written by hand, from ada@lender.example.\n\nHello Pat"]);
+    expect(got.map((a) => a.actorUserId ?? null)).toEqual([null, 9]);
   });
 
   it("the same on their lead's page and their contact's", async () => {
