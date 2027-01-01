@@ -375,7 +375,7 @@ describe("import → clean → promote → enrol is actually connected", () => {
   it("the destination is reachable from the UI and sent on BOTH calls", () => {
     // A control the page never sends is the dead wiring this repo keeps finding.
     expect(ui).toMatch(/setDestination/);
-    expect((ui.match(/^\s+destination,$/gm) ?? []).length, "validate + commit").toBe(2);
+    expect((ui.match(/^\s+destination(: override\?\.destination \?\? destination)?,$/gm) ?? []).length, "validate + commit").toBe(2);
   });
 });
 

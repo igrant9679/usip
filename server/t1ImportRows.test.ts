@@ -121,6 +121,6 @@ describe("the upload step says what each destination requires", () => {
     expect(page).not.toContain("Required columns: First Name,\n                Last Name.");
     expect(page).not.toContain("Include at minimum: First Name, Last Name, and Email.");
     expect(page).toContain('Required columns: {requiredFieldsFor("contacts").map((f) => f.label).join(", ")} for CRM');
-    expect(page).toContain('{requiredFieldsFor("prospects").map((f) => f.label).join(", ")} for Prospects');
+    expect(page).toContain('{requiredFieldsFor("prospects").map((f) => f.label).join(", ")} for People');
   });
 });

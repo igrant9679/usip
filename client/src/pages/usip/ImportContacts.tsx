@@ -270,7 +270,7 @@ export function ImportContactsPanel() {
   // `override` lets the name+company toggle re-validate immediately with its new
   // value, rather than waiting a render for state to settle (which would show
   // counts from the previous setting).
-  async function handleValidate(override?: { matchOnNameCompany?: boolean; skipDuplicates?: boolean }) {
+  async function handleValidate(override?: { matchOnNameCompany?: boolean; skipDuplicates?: boolean; destination?: "prospects" }) {
     try {
       if (!fileToken) { toast.error("Upload the file again."); setStep(1); return; }
       const result = await validateRowsMutation.mutateAsync({
@@ -279,7 +279,7 @@ export function ImportContactsPanel() {
         filename,
         fieldMapping,
         matchOnNameCompany: override?.matchOnNameCompany ?? matchOnNameCompany,
-        destination,
+        destination: override?.destination ?? destination,
         // Both dedupe settings must reach the preview, or its counts describe a
         // different import than the one the button performs.
         skipDuplicates: override?.skipDuplicates ?? skipDuplicates,
@@ -353,6 +353,10 @@ export function ImportContactsPanel() {
    * describing whichever destination happened to be selected first.
    */
   const missingRequired = missingRequiredMappings(fieldMapping, destination);
+  /** Refused as a CRM contact for want of an address, and for nothing else. */
+  const onlyEmailMissing = destination === "contacts" ? errorRows.filter((r) => r.reason === "Missing Email").length : 0;
+  /** Coming in without having been looked for among the people already here. */
+  const uncheckedCount = matchOnNameCompany ? unmatchableCount : noEmailCount;
   const canContinue = duplicateMappings.length === 0 && missingRequired.length === 0;
 
   /* Column profiles from the server's ONE parse — mapping by what a column
@@ -382,7 +386,7 @@ export function ImportContactsPanel() {
               <CardDescription>
                 Supported: .csv files (comma, semicolon or tab separated) up to 50,000 rows and 10 MB.
                 Required columns: {requiredFieldsFor("contacts").map((f) => f.label).join(", ")} for CRM
-                Contacts, or {requiredFieldsFor("prospects").map((f) => f.label).join(", ")} for Prospects.
+                Contacts, or {requiredFieldsFor("prospects").map((f) => f.label).join(", ")} for People.
                 You map columns and choose where they go in the next step.
               </CardDescription>
             </CardHeader>
@@ -602,7 +606,7 @@ export function ImportContactsPanel() {
                   — a field can be mapped to a column that is nearly empty. */}
               {columnStats.length > 0 && (
                 <div className="rounded-lg border p-3">
-                  <p className="mb-2 text-xs font-medium">Required-field coverage — {destination === "prospects" ? "Prospects" : "CRM Contacts"}</p>
+                  <p className="mb-2 text-xs font-medium">Required-field coverage — {destination === "prospects" ? "People" : "CRM Contacts"}</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {requiredCoverage.map((rc) => (
                       <div key={rc.label} className="flex items-center gap-2 text-xs">
@@ -626,7 +630,7 @@ export function ImportContactsPanel() {
 
               <p className="text-xs text-muted-foreground">
                 <span className="text-destructive">*</span> Required for{" "}
-                {destination === "prospects" ? "Prospects" : "CRM Contacts"}:{" "}
+                {destination === "prospects" ? "People" : "CRM Contacts"}:{" "}
                 {requiredFieldsFor(destination).map((f) => f.label).join(", ")}
                 {destination === "prospects" && (
                   <> — Email is not required here, because finding one is what this destination is for.</>
@@ -812,10 +816,9 @@ export function ImportContactsPanel() {
                       {noEmailCount} row{noEmailCount === 1 ? " has" : "s have"} no email address
                     </p>
                     <p className="mt-0.5 text-xs text-amber-800/90 dark:text-amber-300/90">
-                      Duplicate detection normally matches on email, so {noEmailCount === 1 ? "this row" : "these rows"} can't be
-                      checked against your existing contacts that way — {noEmailCount === 1 ? "it" : "they"} will import even if
-                      already present.
-                      {unmatchableCount > 0 && ` ${unmatchableCount} of them also have no company, so no fallback match is possible at all.`}
+                      {matchOnNameCompany
+                        ? `${noEmailCount === 1 ? "It is" : "They are"} checked against the people you have by name and company instead.`
+                        : `Duplicates are found by email address, so ${noEmailCount === 1 ? "it comes" : "they come"} in even if the person is already here.`}
                     </p>
                     <div className="mt-2.5 flex items-center justify-between gap-3 rounded-md bg-background/60 p-2.5">
                       <div className="min-w-0">
@@ -843,12 +846,27 @@ export function ImportContactsPanel() {
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-medium text-destructive flex items-center gap-1.5">
                         <AlertCircle className="h-4 w-4" />
-                        {errorCount} rows with errors (will be skipped)
+                        {errorCount} row{errorCount === 1 ? "" : "s"} with errors (will be skipped)
                       </p>
                       <Button variant="outline" size="sm" onClick={downloadErrorReport} className="gap-1.5 h-7 text-xs">
                         <Download className="h-3 w-3" /> Download error report
                       </Button>
                     </div>
+                    {/* A CRM contact needs an address; someone in People doesn't.
+                        Where that is all that's wrong, say so and offer it. */}
+                    {onlyEmailMissing > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+                        <p className="min-w-0 flex-1 basis-60 text-xs text-muted-foreground">
+                          {onlyEmailMissing === 1 ? "1 person is" : `${onlyEmailMissing} people are`} left out only for having no
+                          email address, which a CRM contact needs. People takes them without one. The whole file then goes
+                          into People, and nobody in it becomes a contact yet.
+                        </p>
+                        <Button variant="outline" size="sm" className="h-7 text-xs" disabled={validateRowsMutation.isPending}
+                          onClick={() => { setDestination("prospects"); void handleValidate({ destination: "prospects" }); }}>
+                          Import into People instead
+                        </Button>
+                      </div>
+                    )}
                     {/* WHY, grouped — tallied server-side over ALL error rows,
                         because the list below caps at 200. One dominant reason
                         usually means one fixable column. */}
@@ -942,20 +960,20 @@ export function ImportContactsPanel() {
                     and WHICH rule produced the duplicate count. */}
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Destination</span>
-                  <span className="font-medium">{destination === "prospects" ? "Prospects — cleaned by the sweeper first" : "CRM Contacts — usable immediately"}</span>
+                  <span className="font-medium">{destination === "prospects" ? "People — not contacts yet" : "CRM Contacts — ready to use"}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Duplicate matching</span>
                   <span className="font-medium">{matchOnNameCompany ? "email, or name + company" : "email only"}</span>
                 </div>
-                {noEmailCount > 0 && (
+                {uncheckedCount > 0 && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Rows dedup can't see{matchOnNameCompany ? "" : " (no email)"}</span>
-                    <span className="font-medium text-amber-700 dark:text-amber-300">{matchOnNameCompany ? unmatchableCount : noEmailCount}</span>
+                    <span className="text-muted-foreground">No email, not checked for duplicates</span>
+                    <span className="font-medium text-amber-700 dark:text-amber-300">{uncheckedCount}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Contacts to import</span>
+                  <span className="text-muted-foreground">{destination === "prospects" ? "People" : "Contacts"} to import</span>
                   <span className="font-medium text-green-700 dark:text-green-300">
                     {importCount}
                   </span>
@@ -995,7 +1013,7 @@ export function ImportContactsPanel() {
                   ) : (
                     <>
                       <Upload className="h-4 w-4" />
-                      Import {importCount} Contacts
+                      Import {importCount} {destination === "prospects" ? (importCount === 1 ? "person" : "people") : (importCount === 1 ? "contact" : "contacts")}
                     </>
                   )}
                 </Button>

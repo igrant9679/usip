@@ -46,6 +46,7 @@ import {
   ArrowRight,
   ExternalLink,
 } from "lucide-react";
+import { HealthRing } from "@/components/usip/HealthRing";
 import { QueryError } from "@/components/usip/Shell";
 import { ListPageHeader } from "@/components/usip/ListKit";
 import { JobChangeAction, JobChangeEmptyState } from "@/components/usip/JobChangeAlerts";
@@ -109,30 +110,6 @@ function CreditsCard() {
           )}
       </div>
       <p className="mt-2 text-[11px] text-muted-foreground">What each has cost is in the cost report, Settings → Billing and credits.</p>
-    </div>
-  );
-}
-
-/* ── inline donut chart ── */
-function Donut({ pct, color, sub }: { pct: number; color: string; sub?: string }) {
-  const r = 42;
-  const c = 2 * Math.PI * r;
-  const dash = (c * Math.max(0, Math.min(100, pct))) / 100;
-  return (
-    <svg viewBox="0 0 100 100" className="size-28 shrink-0">
-      <circle cx="50" cy="50" r={r} fill="none" stroke="currentColor" className="text-muted/40" strokeWidth="10" />
-      <circle cx="50" cy="50" r={r} fill="none" stroke={color} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${dash} ${c}`} transform="rotate(-90 50 50)" />
-      <text x="50" y="48" textAnchor="middle" className="fill-foreground" fontSize="16" fontWeight="700">{pct}%</text>
-      {sub && <text x="50" y="63" textAnchor="middle" className="fill-muted-foreground" fontSize="8">{sub}</text>}
-    </svg>
-  );
-}
-
-function LegendDot({ color, label }: { color: string; label: string }) {
-  return (
-    <div className="flex items-center gap-2 text-xs">
-      <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
-      <span className="text-muted-foreground">{label}</span>
     </div>
   );
 }
@@ -278,48 +255,24 @@ export default function DataEnrichment() {
               )}
               {/* top stats */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                {stat(Users, "Total contacts", isLoading ? "—" : (metrics?.total ?? 0).toLocaleString())}
-                {stat(Mail, "With an email", isLoading ? "—" : (metrics?.withEmail ?? 0).toLocaleString(), metrics?.total ? `${metrics.pctWithEmail}% of contacts` : undefined)}
-                {stat(Phone, "With a phone", isLoading ? "—" : (metrics?.withPhone ?? 0).toLocaleString(), metrics?.total ? `${metrics.pctWithPhone}% of contacts` : undefined)}
+                {stat(Users, "Total contacts", metrics ? metrics.total.toLocaleString() : "—")}
+                {stat(Mail, "With an email", metrics ? metrics.withEmail.toLocaleString() : "—", metrics?.total ? `${metrics.pctWithEmail}% of contacts` : undefined)}
+                {stat(Phone, "With a phone", metrics ? metrics.withPhone.toLocaleString() : "—", metrics?.total ? `${metrics.pctWithPhone}% of contacts` : undefined)}
                 {stat(ShieldCheck, "Email verified", metrics?.total ? `${metrics.pctVerified}%` : "—", "of contacts")}
               </div>
 
               {/* cards grid */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 <Card title="Email completeness" tag="People" footer={<Button variant="outline" size="sm" className="h-7" onClick={() => setLocation("/v2/people")}>View People</Button>}>
-                  <div className="flex items-center gap-4">
-                    <Donut pct={metrics?.pctWithEmail ?? 0} color={accent} sub={`${metrics?.withEmail ?? 0}`} />
-                    <div className="space-y-1.5">
-                      {metrics?.total === 0 ? <LegendDot color="#cbd5e1" label="No people yet" /> : <>
-                        <LegendDot color={accent} label={`${metrics?.pctWithEmail ?? 0}% have an email`} />
-                        <LegendDot color="#cbd5e1" label={`${100 - (metrics?.pctWithEmail ?? 0)}% missing email`} />
-                      </>}
-                    </div>
-                  </div>
+                  <HealthRing total={metrics?.total} pct={metrics?.pctWithEmail} count={metrics?.withEmail} color={accent} have="have an email" missing="missing email" />
                 </Card>
 
                 <Card title="Phone completeness" tag="People" footer={<Button variant="outline" size="sm" className="h-7" onClick={() => setLocation("/v2/people")}>View People</Button>}>
-                  <div className="flex items-center gap-4">
-                    <Donut pct={metrics?.pctWithPhone ?? 0} color="#8b5cf6" sub={`${metrics?.withPhone ?? 0}`} />
-                    <div className="space-y-1.5">
-                      {metrics?.total === 0 ? <LegendDot color="#cbd5e1" label="No people yet" /> : <>
-                        <LegendDot color="#8b5cf6" label={`${metrics?.pctWithPhone ?? 0}% have a phone`} />
-                        <LegendDot color="#cbd5e1" label={`${100 - (metrics?.pctWithPhone ?? 0)}% missing phone`} />
-                      </>}
-                    </div>
-                  </div>
+                  <HealthRing total={metrics?.total} pct={metrics?.pctWithPhone} count={metrics?.withPhone} color="#8b5cf6" have="have a phone" missing="missing phone" />
                 </Card>
 
                 <Card title="Enrichment freshness" tag="Last 90 days" footer={<Button variant="outline" size="sm" className="h-7" onClick={() => setLocation(SWEEP_SETTINGS)}>Schedule</Button>}>
-                  <div className="flex items-center gap-4">
-                    <Donut pct={metrics?.pctEnriched ?? 0} color="#10b981" sub={`${metrics?.enrichedLast90Days ?? 0}`} />
-                    <div className="space-y-1.5">
-                      {metrics?.total === 0 ? <LegendDot color="#cbd5e1" label="No people yet" /> : <>
-                        <LegendDot color="#10b981" label={`${metrics?.pctEnriched ?? 0}% enriched in the last 90 days`} />
-                        <LegendDot color="#cbd5e1" label={`${100 - (metrics?.pctEnriched ?? 0)}% not enriched since`} />
-                      </>}
-                    </div>
-                  </div>
+                  <HealthRing total={metrics?.total} pct={metrics?.pctEnriched} count={metrics?.enrichedLast90Days} color="#10b981" have="enriched in the last 90 days" missing="not enriched since" />
                 </Card>
 
                 {/* Duplicates live on /data-health, which is NOT on the rail

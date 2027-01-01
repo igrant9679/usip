@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "import-without-email",
+    at: "2027-01-01T11:00:00Z",
+    title: "Importing people who have no email address",
+    body: "The import's check step says how many people are left out only because a CRM contact needs an email address, and one button puts the file into People instead, which doesn't need one. It no longer says that people it leaves out will be imported.",
+    href: "/v2/data-enrichment?tab=import-contacts",
+  },
+  {
     id: "empty-pages-lead-on",
     at: "2027-01-01T10:30:00Z",
     title: "An empty page says how it fills",
