@@ -964,10 +964,7 @@ export async function runConversationAutopilotForWorkspace(
     const cls = await classifyReply(workspaceId, reply);
     if (!cls) continue;
     classified++;
-    // Somebody here is writing with them: the answer is theirs to give. The AI only
-    // carries out a request to be left alone, and brings back on their return what an
-    // away note stopped: their sequence or campaign stops for any reply.
-    if (mode === "auto" && (!reply.answersLogId || ["unsubscribe", "out_of_office"].includes(cls.replyClass))) {
+    if (mode === "auto") {
       // `reply` is the row read BEFORE classification, so its oooReturnsAt is
       // whatever it was then — null on a first pass. Carrying cls.returnsAt
       // forward is what keeps the extracted return date reachable here;

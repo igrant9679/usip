@@ -67,10 +67,10 @@ describe("the shared social scope exists alongside the email one", () => {
     }
   });
 
-  it("the email half is its own", () => {
+  it("the email half is untouched", () => {
     // The social half is an ADDITION. Rewriting the email definition while
     // adding a second one is how two surfaces start disagreeing again.
-    expect(scope).toContain("or(isNotNull(emailReplies.draftId), isNotNull(emailReplies.campaignId), isNotNull(emailReplies.answersLogId))");
+    expect(scope).toContain("or(isNotNull(emailReplies.draftId), isNotNull(emailReplies.campaignId))");
     expect(scope).toContain("GENUINE_REPLY_SQL");
   });
 

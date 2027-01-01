@@ -24,7 +24,6 @@ import { Shell, useAccentColor, StatCard } from "@/components/usip/Shell";
 import { ListPageHeader } from "@/components/usip/ListKit";
 import { ColorAvatar } from "@/components/usip/ColorAvatar";
 import { trpc } from "@/lib/trpc";
-import { useAuth } from "@/_core/hooks/useAuth";
 import { AnswerBox, BiggerAnswer, useAnswer, useAnswering } from "@/components/usip/AnswerBox";
 import { CallDetail } from "@/components/usip/calls/CallDetail";
 import { formatPhone } from "@shared/phoneFormat";
@@ -72,8 +71,6 @@ type Reply = {
   handledBy?: string | null;
   /** The sequence the reply answers, when its draft came from one (F25). */
   sequenceId?: number | null;
-  /** Who here wrote the email it answers, when that was by hand and not a campaign's. */
-  writtenBy?: { userId: number | null; name: string | null } | null;
   /** Who the reply says to write to instead (server/services/namedInReply). */
   named?: NamedInReply[];
   /** Their calendar's answer to an invite of ours (server/services/inviteAnswers). */
@@ -248,7 +245,6 @@ export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }
   startFilter?: string;
 }) {
   const accent = useAccentColor();
-  const { user } = useAuth();
   const utils = trpc.useUtils();
   const [filter, setFilter] = useState(startFilter);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -444,7 +440,6 @@ export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                       {r.campaignId ? <span className="rounded bg-violet-100 px-1 text-violet-800 dark:bg-violet-950/50 dark:text-violet-300">Revenue Engine</span>
                         : r.sequenceId ? <span className="rounded bg-sky-100 px-1 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300">Sequence{seqName ? `: ${seqName}` : ""}</span> : null}
-                      {r.writtenBy && <span className="rounded bg-muted px-1 text-foreground">{r.writtenBy.userId === user?.id ? "To your email" : r.writtenBy.name ? `To ${r.writtenBy.name}'s email` : "To an email from here"}</span>}
                       <span>Next: {nextActionFor(r)}</span>
                       {(r.named ?? []).filter((n) => !n.personId).slice(0, 1).map((n) => (
                         <span key={n.email} className="inline-flex min-w-0 items-center gap-1 rounded bg-emerald-100 px-1 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">

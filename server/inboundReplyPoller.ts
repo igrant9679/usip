@@ -46,7 +46,6 @@ import { isDuplicateKeyError } from "./services/dbWriteError";
 import { isMailing, isNoReplyAddress } from "./services/mailings";
 import { notifyOrThrow } from "./services/policyNotify";
 import { handledOrRetried } from "./services/handledOrRetried";
-import { teamEmails } from "./services/outboundPause";
 import { inviteAnswerOf } from "./services/inviteAnswers";
 import { inviteStep } from "@shared/inviteAnswer";
 import { inboxRowsOf, whoseEmail } from "./services/sharedInbox";
@@ -535,19 +534,7 @@ export async function processInboundReply(received: InboundReplyData) {
    */
   if (!sentMatch.draft && !sentMatch.queue && (await isOwnMailbox(db, data.workspaceId, data.fromEmail))) return;
 
-  /**
-   * 1c. It answers an email one of us wrote by hand, or a proposal or meeting
-   * email (2027-01-01). Nothing linked those: the answer rang as "Email from",
-   * for whoever watches the mailbox, and Replies never had it. From a mailbox
-   * the workspace shares it is a reply like any other, and its writer is told.
-   * One to somebody's own mailbox stays theirs. A colleague's answer is neither.
-   */
-  const toOneOfUs = sentMatch.oneToOne && !(await teamEmails(data.workspaceId)).has(data.fromEmail.trim().toLowerCase()) ? sentMatch.oneToOne : null;
-  const answersLogId = toOneOfUs?.shared ? sentMatch.logId ?? null : null;
-  const writer = answersLogId ? await activeOwnerOrNull(data.workspaceId, toOneOfUs?.userId) : null;
-
-  // Which email it answers is known then: their newest sequence email isn't it.
-  if (!matchedDraft && !toOneOfUs) {
+  if (!matchedDraft) {
     // Fallback: most-recent sent draft to this sender (was previously
     // the only path and used drafts[0] = oldest). Use desc(sentAt) so
     // a reply to today's send attaches to today's draft, not 2024's.
@@ -633,7 +620,7 @@ export async function processInboundReply(received: InboundReplyData) {
   // Their calendar's answer to our invite (2026-12-31). With nothing written in
   // it there is nothing to answer, so it does not wait under "Need an answer";
   // the bell still says what they did.
-  const isReply = !!matchedDraft || !!matchedQueueRow || !!toOneOfUs;
+  const isReply = !!matchedDraft || !!matchedQueueRow;
   const invite = inviteAnswerOf(data);
 
   // 3. Insert email_reply row (capture the id so the notification can
@@ -642,9 +629,8 @@ export async function processInboundReply(received: InboundReplyData) {
     emailKey,
     workspaceId: data.workspaceId,
     draftId: matchedDraft?.id ?? null,
-    answersLogId,
     sendingAccountId: mailboxId,
-    userId: writer ?? data.userId,
+    userId: data.userId,
     fromEmail: data.fromEmail,
     fromName: data.fromName?.slice(0, 200),
     subject: data.subject?.slice(0, 500),
@@ -694,7 +680,7 @@ export async function processInboundReply(received: InboundReplyData) {
   const fromAList = !isReply && (isNoReplyAddress(data.fromEmail) || isMailing(data));
   let notifyUserId: number | null = null;
   await handledOrRetried(`[InboundReplyPoller] telling someone about reply ${emailReplyId}`, async () => {
-    notifyUserId = writer ??
+    notifyUserId =
       (await activeOwnerOrNull(data.workspaceId, data.userId)) ??
       (await workspaceNotifyUserId(data.workspaceId));
     // Said as what it is, and only when a person wrote it (2026-12-31): every
