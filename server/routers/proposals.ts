@@ -57,6 +57,7 @@ import { acceptanceRecord, PORTAL_UNAVAILABLE, portalMilestone, portalPricing, p
 import { clientIpOf } from "../_core/clientIp";
 import { affectedRowsOf } from "../_core/claim";
 import { recordAudit } from "../audit";
+import { letGoOf } from "../services/recordGone";
 import { currentPricing, writePricingVersion } from "../services/quoteFold";
 import { buildSectionDraft, cleanDraftHtml } from "../services/proposalDraft";
 import { documentText, MAX_DOCUMENT_BYTES } from "../services/documentText";
@@ -1188,7 +1189,7 @@ export const proposalsRouter = router({
         await db.delete(quotes).where(and(eq(quotes.workspaceId, ctx.workspace.id), eq(quotes.proposalId, input.id)));
       }
       await db.delete(proposals).where(and(eq(proposals.id, input.id), eq(proposals.workspaceId, ctx.workspace.id)));
-      return { ok: true };
+      return { ok: true, ...(await letGoOf(db, { workspaceId: ctx.workspace.id, actorUserId: ctx.user.id }, { proposal: [input.id] })) };
     }),
 
   // ── AI content generation ─────────────────────────────────────────────────

@@ -22,6 +22,7 @@ import { checkPermission, getDb } from "../db";
 import { closedStageKeys } from "../_core/stageSemantics";
 import { accounts, contacts, leads, prospects, scoreResults, scoreModels, workspaceSettings, prospectLinkedinEnrichments, prospectFieldHistory } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
+import { letGoOf } from "../services/recordGone";
 import { runComprehensiveEnrichment } from "../services/enrichment/comprehensivePass";
 import { CONFIDENCE } from "../services/enrichment/fieldMerge";
 import { suggestedPeople } from "../services/suggestedPeople";
@@ -1301,7 +1302,8 @@ export const prospectsRouter = router({
         entityId: input.prospectId,
         before,
       });
-      return { ok: true, hadLinkedContact: Boolean(before.linkedContactId) };
+      const also = await letGoOf(db, { workspaceId: ctx.workspace.id, actorUserId: ctx.user.id }, { prospect: [before.id] });
+      return { ok: true, hadLinkedContact: Boolean(before.linkedContactId), ...also };
     }),
 
   /** Selected people → flat rows for CSV export (CSV built client-side). */
@@ -1336,7 +1338,7 @@ export const prospectsRouter = router({
             inArray(prospects.id, input.prospectIds),
           ),
         );
-      if (rows.length === 0) return { deleted: 0, hadLinkedContacts: 0 };
+      if (rows.length === 0) return { deleted: 0, hadLinkedContacts: 0, tasksCancelled: 0, sequencesStopped: 0 };
       await db
         .delete(prospects)
         .where(
@@ -1359,6 +1361,7 @@ export const prospectsRouter = router({
       return {
         deleted: rows.length,
         hadLinkedContacts: rows.filter((r) => r.linkedContactId).length,
+        ...(await letGoOf(db, { workspaceId: ctx.workspace.id, actorUserId: ctx.user.id }, { prospect: rows.map((r) => r.id) })),
       };
     }),
 

@@ -1368,8 +1368,9 @@ export const sequencesRouter = router({
         : r.leadId ? (lMap[r.leadId] ?? null)
         : r.prospectId ? (pMap[r.prospectId] ?? null)
         : null,
-      personId: r.prospectId ?? (r.contactId ? cMap[r.contactId]?.personId ?? null : null),
-      leadHref: r.leadId ? `/leads/${r.leadId}` : null,
+      // A link only to somebody who is still there (2027-01-01).
+      personId: r.prospectId ? (r.prospectId in pMap ? r.prospectId : null) : r.contactId ? cMap[r.contactId]?.personId ?? null : null,
+      leadHref: r.leadId && r.leadId in lMap ? `/leads/${r.leadId}` : null,
     }));
   }),
 

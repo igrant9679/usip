@@ -43,7 +43,7 @@ import {
   CONDITION_CHECKS, CONDITION_CHECK_LABELS, branchTargetIndex, branchTargetLabel, conditionWarnings,
   remapAfterRemove, remapAfterSwap, type BranchTarget, type ClickReporting, type ConditionCheck,
 } from "@shared/sequenceBranch";
-import { exitReasonLabel, stopsOnBooking } from "@shared/sequenceBookingStop";
+import { exitReasonLabel, GONE_EXIT_REASON, stopsOnBooking } from "@shared/sequenceBookingStop";
 import { pressable } from "@/lib/pressable";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { sanitizeEmailHtml } from "@/lib/sanitizeHtml";
@@ -760,7 +760,7 @@ function ContactsTab({
         <ul className="rounded-xl border bg-card shadow-sm divide-y divide-border/60">
           {ordered.map((e) => {
             const state = ENROLLMENT_STATES.find((s) => s.key === e?.status);
-            const name = e?.personName || `Enrollment #${e?.id}`;
+            const name = e?.personName || (e?.exitReason === GONE_EXIT_REASON ? "Deleted record" : `Enrollment #${e?.id}`);
             const href = e?.personId ? `/prospects/${e.personId}` : e?.leadHref ?? null;
             return (
               <li key={e?.id} className="flex items-center gap-2 px-3 py-2.5 text-[13px]">
@@ -777,7 +777,7 @@ function ContactsTab({
                         person's own when the sequence sends in each person's time zone. */}
                     {e?.nextSendAt
                       ? ` · Next send ${formatInZone(e.nextSendAt, e.sendZone)}${e.sendZone ? ` (${e.sendZone}${e.zoneSource === "stored" ? ", their zone" : e.zoneSource === "location" ? ", from their location" : ""})` : ""}`
-                      : e?.nextActionAt && ` · Next ${new Date(e.nextActionAt).toLocaleDateString()}`}
+                      : e?.status === "active" && e?.nextActionAt && ` · Next ${new Date(e.nextActionAt).toLocaleDateString()}`}
                     {/* A paused row with a resumeAt is an out-of-office snooze that
                         resumes itself, not a dead end — the rep needs to see that
                         before resuming it by hand on top of the sweep. */}

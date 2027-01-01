@@ -16,7 +16,7 @@
 import { archivedWorkspaceIds } from "./_core/workspaceArchive";
 import { branchTargetIndex } from "@shared/sequenceBranch";
 import { printableName } from "@shared/fieldHygiene";
-import { conditionMet, endIfBooked } from "./sequenceConditions";
+import { conditionMet, endIfBooked, endIfRecordGone } from "./sequenceConditions";
 import { inSendWindow } from "./services/sendWindow";
 import { enrollmentRecipientZone, sequenceUsesRecipientTime } from "./services/recipientZone";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
@@ -415,6 +415,8 @@ const SETTLED_DRAFT_STATUSES = new Set(["sent", "rejected"]);
  *     (stopSequencesForBooking); anyone that missed is exited here
  *     ("booked_meeting") before their next step, unless the sequence switches
  *     that off (@shared/sequenceBookingStop).
+ *   • SO DOES DELETING THEM. An enrolment whose contact, lead or People record
+ *     is gone ends ("record_deleted") instead of filing tasks about nobody.
  *   • PAUSED IS HELD. A paused or draft sequence's enrolments are not touched;
  *     they continue where they were when it is reactivated. Only archiving a
  *     sequence ends them (O1).
@@ -481,6 +483,12 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
         ? `c:${enrollment.contactId}`
         : enrollment.leadId ? `l:${enrollment.leadId}` : `p:${enrollment.prospectId}`;
       if (people.has(person)) continue; // still due — next tick
+
+      // ── Deleted? Nobody is left to write to, or to file a task about ─────
+      if (await endIfRecordGone(db, enrollment)) {
+        processed++;
+        continue;
+      }
 
       // ── Booked a meeting? They're done (@shared/sequenceBookingStop) ─────
       // Asked before anything else this row could do: before it waits on a

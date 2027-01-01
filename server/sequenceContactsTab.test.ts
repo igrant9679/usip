@@ -155,7 +155,7 @@ describe("Contacts tab — it lists the people", () => {
     // The row's label itself, not just a mention of the field — the avatar
     // initial also reads personName, and pinning only that let a mutant put
     // "Enrollment #372" back as the name while still passing.
-    expect(tabCode).toContain("const name = e?.personName || `Enrollment #${e?.id}`;");
+    expect(tabCode).toContain("const name = e?.personName || (e?.exitReason === GONE_EXIT_REASON ? \"Deleted record\" : `Enrollment #${e?.id}`);");
     expect(tabCode).toContain("`/prospects/${e.personId}`");
     expect(tabCode).toContain("e?.leadHref");
     expect(tabCode).toContain("Step {(e?.currentStep ?? 0) + 1}");

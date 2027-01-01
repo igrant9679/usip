@@ -44,11 +44,18 @@
  * no further automatic step. A person's own one-off email or message doesn't
  * ask it: whoever writes to them has just decided to.
  *
+ * Deleted from People (2027-01-01). A campaign keeps its own copy of the name
+ * and the address, so a person deleted halfway went on hearing from it. The
+ * campaigns also pass `deleted: true`: a row whose person is gone is stopped,
+ * unless somebody in People holds the same address (a duplicate was deleted,
+ * or they were added again). A contact's sequence doesn't ask it: the contact
+ * is a record of its own, and still there.
+ *
  * Through a shared mailbox (2026-12-31). Workspaces that send from the same
  * mailbox are one sender to the person, so an address that said no to one of
  * them, or bounced there, gets no email from the others either.
  */
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or, type SQL } from "drizzle-orm";
 import { areSuppressionList, contacts, emailSuppressions, leads, prospectQueue, prospects } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { normalizeSuppressionEmail } from "../unsubscribe";
@@ -213,12 +220,13 @@ function stops(reason: string, channel: SuppressionChannel): boolean {
  * Revenue Engine's do-not-prospect list; the address itself still counts.
  *
  * `archived: true` also stops someone archived in People: automatic outreach only.
+ * `deleted: true` also stops someone whose People row was deleted: campaigns only.
  */
 export async function findSuppression(
   workspaceId: number,
   target: SuppressionTarget,
   channel: SuppressionChannel,
-  opts: { domain?: boolean; archived?: boolean } = {},
+  opts: { domain?: boolean; archived?: boolean; deleted?: boolean } = {},
 ): Promise<SuppressionHit | null> {
   return (await suppressionHere(workspaceId, target, channel, opts)) ?? (channel === "linkedin" ? null : await suppressionThroughASharedMailbox(workspaceId, target.email, channel));
 }
@@ -252,7 +260,7 @@ async function suppressionHere(
   workspaceId: number,
   target: SuppressionTarget,
   channel: SuppressionChannel,
-  opts: { domain?: boolean; archived?: boolean },
+  opts: { domain?: boolean; archived?: boolean; deleted?: boolean },
 ): Promise<SuppressionHit | null> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable — suppression could not be checked");
@@ -280,10 +288,15 @@ async function suppressionHere(
   }
 
   if (opts.archived && (personId || email)) {
-    const people = await db
+    const held = (by: SQL) => db
       .select({ id: prospects.id, status: prospects.verificationStatus })
       .from(prospects)
-      .where(and(eq(prospects.workspaceId, workspaceId), personId ? eq(prospects.id, personId) : eq(prospects.email, email)));
+      .where(and(eq(prospects.workspaceId, workspaceId), by));
+    let people = await held(personId ? eq(prospects.id, personId) : eq(prospects.email, email));
+    if (opts.deleted && personId && people.length === 0) {
+      people = email ? await held(eq(prospects.email, email)) : [];
+      if (people.length === 0) return { list: "people", matched: "person", reason: "deleted" };
+    }
     // By address, two People rows can hold it: archived only when every one is.
     if (people.length > 0 && people.every((p) => p.status === ARCHIVED_PERSON)) return { list: "people", matched: "person", reason: "archived" };
   }
@@ -408,9 +421,14 @@ export async function suppressionBlockingNewEmail(
   return null;
 }
 
+/** What a campaign writes down when People itself is the reason. Null for the lists. */
+export function setAsideInPeople(hit: SuppressionHit): string | null {
+  return hit.list !== "people" ? null : hit.reason === "deleted" ? "Deleted from People" : "Archived in People";
+}
+
 /** For logs and skip reasons. */
 export function describeSuppression(hit: SuppressionHit): string {
-  if (hit.list === "people") return "record is archived in People";
+  if (hit.list === "people") return hit.reason === "deleted" ? "record was deleted from People" : "record is archived in People";
   const what = hit.matched === "email" ? "address" : hit.matched === "linkedin" ? "LinkedIn profile" : hit.matched === "person" ? "person" : "company domain";
   const list = hit.list === "email_suppressions" ? "email suppression list" : "do-not-contact list";
   return `${what} is on the ${list}${hit.sharedMailbox ? " of a workspace that shares a mailbox with this one" : ""} (${hit.reason})`;

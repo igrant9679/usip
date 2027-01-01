@@ -756,6 +756,7 @@ describe("held enrolments cannot block anyone else", () => {
   it("rows waiting on a draft are pushed forward, so the next tick reaches the rows behind them", async () => {
     seq(1, [email("one"), wait(1), email("two")]);
     for (let i = 0; i < 200; i++) {
+      rows("leads").push({ id: 5000 + i, workspaceId: LSI });
       enr(1000 + i, 1, { leadId: 5000 + i }, { currentStep: 1, nextActionAt: new Date(now() - 2 * DAY) });
       draft(9000 + i, { enrollmentId: 1000 + i, sequenceId: 1, status: "pending_review" });
     }

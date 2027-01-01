@@ -57,7 +57,7 @@ import { deliverEmailDraft, screenEnrollmentCandidates } from "./routers/sequenc
 import { processEnrollments } from "./sequenceEngine";
 import { automaticEnrolmentRefusal } from "./services/enrollmentGuard";
 import { knownInvalidEmails, markedDeparted, setAsidePeople } from "./services/personStanding";
-import { findSuppression } from "./services/suppression";
+import { describeSuppression, findSuppression, setAsideInPeople } from "./services/suppression";
 import { trackingChoice } from "./services/email/trackingChoice";
 import { sendHeldBookingLinks } from "./services/replyClassifier";
 import { UnipileMailAdapter } from "./unipileMailAdapter";
@@ -338,6 +338,19 @@ describe("the stop-list check itself", () => {
     expect(await findSuppression(WS, { personId: 301 }, "email")).toBeNull();
     expect(await findSuppression(WS, { personId: 301 }, "email", { archived: true })).toEqual({ list: "people", matched: "person", reason: "archived" });
     expect(await findSuppression(WS, { email: "ann@acme.example" }, "linkedin", { archived: true })).toMatchObject({ list: "people" });
+  });
+
+  it("asks \"deleted\" only of the campaigns, and only about somebody People once held", async () => {
+    expect(await findSuppression(WS, { personId: 999, email: "gone@acme.example" }, "any", { archived: true })).toBeNull();
+    const ask = (t: object) => findSuppression(WS, t, "any", { archived: true, deleted: true });
+    const hit = await ask({ personId: 999, email: "gone@acme.example" });
+    expect(hit).toEqual({ list: "people", matched: "person", reason: "deleted" });
+    expect(setAsideInPeople(hit!)).toBe("Deleted from People");
+    expect(describeSuppression(hit!)).toBe("record was deleted from People");
+    expect(await ask({ personId: 999 })).toMatchObject({ reason: "deleted" }); // LinkedIn only
+    expect(await ask({ email: "never-in-people@acme.example" })).toBeNull();
+    expect(await ask({ personId: 999, email: "Ann@acme.example" })).toBeNull(); // another record of theirs is still there
+    expect(await ask({ personId: 301 })).toBeNull();
   });
 
   it("a bounced address is not an opt-out, so unsubscribing after a bounce is still recorded", async () => {

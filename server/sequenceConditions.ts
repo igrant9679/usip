@@ -20,7 +20,7 @@ import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
 import { contacts, emailDrafts, enrollments, leads, meetings, prospects, sequences } from "../drizzle/schema";
 import type { getDb } from "./db";
 import { BOOKED_MEETING_STATUSES } from "@shared/meetingStatus";
-import { BOOKED_EXIT_REASON, stopsOnBooking } from "@shared/sequenceBookingStop";
+import { BOOKED_EXIT_REASON, GONE_EXIT_REASON, stopsOnBooking } from "@shared/sequenceBookingStop";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -112,6 +112,28 @@ export async function endIfBooked(
     eq(enrollments.workspaceId, e.workspaceId),
     eq(enrollments.status, "active"),
     e.currentStep === undefined ? undefined : eq(enrollments.currentStep, e.currentStep),
+  ));
+  return true;
+}
+
+/**
+ * Ends an enrolment whose contact, lead or People record was deleted. True
+ * when it ended it. A deletion ends them itself (services/recordGone); this
+ * stands behind it, and behind the deletions before 2027-01-01: such a row
+ * had no address to write to, and each of its task steps filed another task
+ * about nobody. A row that names no record at all is left to the steps.
+ */
+export async function endIfRecordGone(db: Db, e: ConditionEnrollment & { currentStep: number }): Promise<boolean> {
+  const t = e.contactId ? contacts : e.leadId ? leads : prospects;
+  const id = e.contactId ?? e.leadId ?? e.prospectId;
+  if (!id) return false;
+  const [there] = await db.select({ id: t.id }).from(t).where(and(eq(t.id, id), eq(t.workspaceId, e.workspaceId))).limit(1);
+  if (there) return false;
+  await db.update(enrollments).set({ status: "exited", exitReason: GONE_EXIT_REASON, resumeAt: null }).where(and(
+    eq(enrollments.id, e.id),
+    eq(enrollments.workspaceId, e.workspaceId),
+    eq(enrollments.status, "active"),
+    eq(enrollments.currentStep, e.currentStep),
   ));
   return true;
 }

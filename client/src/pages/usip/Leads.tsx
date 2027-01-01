@@ -30,6 +30,8 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { csvCell } from "@shared/csvCell";
 import { scoredAgo } from "@/lib/leadScoreText";
 import { invalidateLeadReads } from "@/lib/entityCache";
+import { recordDeleted } from "@/lib/recordDeleted";
+import { PERSON_GOES } from "@shared/recordDelete";
 import { HeaderActions } from "@/components/usip/HeaderActions";
 import { RecordCards } from "@/components/usip/RecordCards";
 import { useIsMobile } from "@/hooks/useMobile";
@@ -247,14 +249,14 @@ export default function Leads() {
   // Converting asks what the lead becomes first (R8) — see ConvertLeadDialog.
   const [convertingId, setConvertingId] = useState<number | null>(null);
   const deleteMut = trpc.leads.delete.useMutation({
-    onSuccess: () => { invalidateLeadReads(utils); toast.success("Lead deleted"); },
+    onSuccess: (r) => { invalidateLeadReads(utils); recordDeleted(utils, "Lead deleted", r); },
     onError: (e: any) => toast.error(e.message),
   });
   const bulkDeleteMut = trpc.leads.bulkDelete.useMutation({
     onSuccess: (res) => {
       invalidateLeadReads(utils);
       setSelectedIds(new Set());
-      toast.success(`${res.deleted} lead${res.deleted === 1 ? "" : "s"} deleted`);
+      recordDeleted(utils, `${res.deleted} lead${res.deleted === 1 ? "" : "s"} deleted`, res);
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -330,7 +332,7 @@ export default function Leads() {
             <Send className="size-4 mr-2" />Send Email
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-destructive" onClick={() => { confirmAction({ title: `Delete ${l.firstName} ${l.lastName}?`, description: "This lead will be permanently deleted. This cannot be undone.", confirmLabel: "Delete" }, () => { deleteMut.mutate({ id: l.id }); }); }}>
+          <DropdownMenuItem className="text-destructive" onClick={() => { confirmAction({ title: `Delete ${l.firstName} ${l.lastName}?`, description: `This lead will be permanently deleted. ${PERSON_GOES} This cannot be undone.`, confirmLabel: "Delete" }, () => { deleteMut.mutate({ id: l.id }); }); }}>
             <Trash2 className="size-4 mr-2" />Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -444,13 +446,13 @@ export default function Leads() {
                   className="gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10"
                   onClick={() => {
                     if (matchingAll) {
-                      confirmAction({ title: `Delete all ${total.toLocaleString()} matching leads?`, count: { n: total, one: "lead" }, description: `Every lead the filters match: ${total.toLocaleString()}. This cannot be undone.`, confirmLabel: `Delete ${total.toLocaleString()}` }, () => {
+                      confirmAction({ title: `Delete all ${total.toLocaleString()} matching leads?`, count: { n: total, one: "lead" }, description: `Every lead the filters match: ${total.toLocaleString()}. ${PERSON_GOES} This cannot be undone.`, confirmLabel: `Delete ${total.toLocaleString()}` }, () => {
                         deleteMatching.mutate({ action: "delete", filter, expectedTotal: total });
                       });
                       return;
                     }
                     const ids = Array.from(selectedIds);
-                    confirmAction({ title: `Delete ${ids.length} lead${ids.length === 1 ? "" : "s"}?`, count: { n: ids.length, one: "lead" }, consequence: { kind: "permanent" }, confirmLabel: "Delete" }, () => {
+                    confirmAction({ title: `Delete ${ids.length} lead${ids.length === 1 ? "" : "s"}?`, count: { n: ids.length, one: "lead" }, description: `${PERSON_GOES} This cannot be undone.`, confirmLabel: "Delete" }, () => {
                       bulkDeleteMut.mutate({ ids });
                     });
                   }}

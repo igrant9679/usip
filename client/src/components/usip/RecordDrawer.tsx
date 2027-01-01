@@ -27,8 +27,10 @@ import { toast } from "sonner";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { AccountBriefPanel } from "./company/AccountBriefPanel";
 import { OPPORTUNITY_DELETE_SCOPE } from "@shared/dealDelete";
+import { COMPANY_DELETE_SCOPE, OPEN_TASKS_GO, PERSON_GOES, type LetGo } from "@shared/recordDelete";
 import { confirmPaidLookup, useSourceBudgets } from "@/components/usip/SpendPreview";
 import { invalidateCompanyReads, invalidateLeadReads, invalidatePeopleReads } from "@/lib/entityCache";
+import { recordDeleted } from "@/lib/recordDeleted";
 
 type RelatedType = "lead" | "contact" | "account" | "opportunity" | "customer";
 
@@ -650,8 +652,8 @@ function RecordDrawerForRecord({
   const deleteRecord = () => {
     if (!relatedId) return;
     const opts = {
-      onSuccess: () => {
-        toast.success(`${relatedType.charAt(0).toUpperCase() + relatedType.slice(1)} deleted`);
+      onSuccess: (r: LetGo) => {
+        recordDeleted(utils, `${relatedType.charAt(0).toUpperCase() + relatedType.slice(1)} deleted`, r);
         // Every list the record was on, not just one (R31): a deleted company
         // stayed on Companies and a deleted deal on Deals, Forecast and Quota.
         if (relatedType === "contact") invalidatePeopleReads(utils);
@@ -688,8 +690,10 @@ function RecordDrawerForRecord({
                   className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 p-1.5 h-auto rounded-md ml-1 border-l border-border pl-2"
                   title={`Delete this ${relatedType}?`}
                   description={relatedType === "opportunity"
-                    ? `"${title || relatedType}" will be permanently deleted, ${OPPORTUNITY_DELETE_SCOPE}. This cannot be undone.`
-                    : `"${title || relatedType}" will be permanently deleted. This cannot be undone.`}
+                    ? `"${title || relatedType}" will be permanently deleted, ${OPPORTUNITY_DELETE_SCOPE}. ${OPEN_TASKS_GO} This cannot be undone.`
+                    : relatedType === "account"
+                      ? `"${title || relatedType}" will be permanently deleted, ${COMPANY_DELETE_SCOPE}. Sequences stop writing to its contacts, and open tasks about any of them are cancelled. This cannot be undone.`
+                      : `"${title || relatedType}" will be permanently deleted. ${PERSON_GOES} This cannot be undone.`}
                   confirmLabel="Delete"
                   disabled={delContact.isPending || delAccount.isPending || delLead.isPending || delOpp.isPending}
                   onConfirm={deleteRecord}
