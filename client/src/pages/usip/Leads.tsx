@@ -279,6 +279,30 @@ export default function Leads() {
     });
   }
 
+  // What to do next with a lead, in the table and on a phone's card.
+  const renderNextAction = (l: NonNullable<typeof data>[number]) =>
+    (l as any).aiNextAction ? (
+      <span
+        title={(l as any).aiNextActionNote ?? ""}
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium cursor-default ${
+          (l as any).aiNextAction === "call" ? "bg-violet-100 text-violet-800" :
+          (l as any).aiNextAction === "email" ? "bg-blue-100 text-blue-800" :
+          (l as any).aiNextAction === "linkedin" ? "bg-sky-100 text-sky-800" :
+          "bg-slate-100 text-slate-700"
+        }`}
+      >
+        {(l as any).aiNextAction === "call" && <Phone className="size-3" />}
+        {(l as any).aiNextAction === "email" && <Mail className="size-3" />}
+        {(l as any).aiNextAction === "linkedin" && <Linkedin className="size-3" />}
+        {(l as any).aiNextAction === "wait" && <Clock className="size-3" />}
+        {(l as any).aiNextAction}
+      </span>
+    ) : (
+      <Button size="sm" variant="ghost" className="h-6 text-xs px-2" onClick={() => suggestNextAction.mutate({ leadId: l.id })} disabled={suggestNextAction.isPending}>
+        <Sparkles className="size-3" /> Suggest
+      </Button>
+    );
+
   // A lead's row actions: the table's last column and a phone card's footer (U8).
   const renderLeadActions = (l: NonNullable<typeof data>[number]) => (
     <>
@@ -474,7 +498,8 @@ export default function Leads() {
                   { key: "email", label: "Email", render: (l) => l.email || "—" },
                   { key: "source", label: "Source", render: (l) => l.source || "—" },
                   { key: "score", label: "Score", render: (l) => <><span className="font-mono tabular-nums">{l.score}</span> <span className={`ml-1 inline-block px-1.5 rounded text-xs ${l.grade ? GRADE_TONE[l.grade] ?? NEUTRAL_TONE : NEUTRAL_TONE}`}>{l.grade ?? "—"}</span> <span className="text-[10px] text-muted-foreground">{scoredAgo(l.scoredAt)}</span></> },
-                  { key: "status", label: "Status", render: (l) => l.status },
+                  { key: "next", label: "Next action", render: (l) => <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{renderNextAction(l)}</span> },
+                  { key: "status", label: "Status", render: (l) => LEAD_STATUS_LABEL[l.status as LeadStatus] ?? l.status },
                 ]}
                 footer={renderLeadActions}
                 onOpen={openLead}
@@ -517,27 +542,7 @@ export default function Leads() {
                         <div className="text-[10px] text-muted-foreground" title={l.scoredAt ? new Date(l.scoredAt).toLocaleString() : undefined}>{scoredAgo(l.scoredAt)}</div>
                       </td>
                       <td className={LIST_TD} onClick={(e) => e.stopPropagation()}>
-                        {(l as any).aiNextAction ? (
-                          <span
-                            title={(l as any).aiNextActionNote ?? ""}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium cursor-default ${
-                              (l as any).aiNextAction === "call" ? "bg-violet-100 text-violet-800" :
-                              (l as any).aiNextAction === "email" ? "bg-blue-100 text-blue-800" :
-                              (l as any).aiNextAction === "linkedin" ? "bg-sky-100 text-sky-800" :
-                              "bg-slate-100 text-slate-700"
-                            }`}
-                          >
-                            {(l as any).aiNextAction === "call" && <Phone className="size-3" />}
-                            {(l as any).aiNextAction === "email" && <Mail className="size-3" />}
-                            {(l as any).aiNextAction === "linkedin" && <Linkedin className="size-3" />}
-                            {(l as any).aiNextAction === "wait" && <Clock className="size-3" />}
-                            {(l as any).aiNextAction}
-                          </span>
-                        ) : (
-                          <Button size="sm" variant="ghost" className="h-6 text-xs px-2" onClick={() => suggestNextAction.mutate({ leadId: l.id })} disabled={suggestNextAction.isPending}>
-                            <Sparkles className="size-3" /> Suggest
-                          </Button>
-                        )}
+                        {renderNextAction(l)}
                       </td>
                       <td className={`${LIST_TD} text-muted-foreground`}>{LEAD_STATUS_LABEL[l.status as LeadStatus] ?? l.status}</td>
                       <td className={cn(LIST_ACTIONS_TD, "space-x-1", selectedIds.has(l.id) && "bg-[color-mix(in_srgb,var(--primary)_5%,var(--background))]")} onClick={(e) => e.stopPropagation()}>
