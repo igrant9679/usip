@@ -52,12 +52,12 @@ import {
 import { Link } from "wouter";
 import { NoMailboxConnected } from "@/components/usip/NoMailboxConnected";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
-import { getActiveWorkspaceId } from "@/lib/activeWorkspace";
+import { CutOff, readAiStream } from "@/lib/aiStream";
 import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
 import {
   MAILBOX_ATTACHMENT_LIMIT_BYTES, attachmentLimitProblem, composeBodyHtml, forwardedAttachmentRefs, forwardedBlock,
   firstSeenUnread, newestHere, replyAddressing, replyAllAddressing,
-  eachThreadOnce, olderPage, emailChanged, emailKey,
+  eachThreadOnce, olderPage, emailChanged, emailKey, ownWriting,
 } from "@shared/mailCompose";
 
 /** Compact "Agent call-backs" rail link — only renders when Grok voice agents
@@ -249,6 +249,9 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
   const [cc, setCc] = useState(kept?.cc ?? state.cc);
   const aiText = useRef(kept?.ai ?? "");
   const [aiLoading, setAiLoading] = useState(false);
+  // What a person had written when an AI draft took its place.
+  const [mine, setMine] = useState<string | null>(null);
+  const [cutShort, setCutShort] = useState(false);
   // A forward carries the original's attachments (F26/O35); the server
   // fetches them from the mailbox. The rep can drop one before sending.
   const [allForwarded] = useState(
@@ -269,70 +272,25 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
     const controller = new AbortController();
     aiAbortRef.current = controller;
 
-    setBody("");
+    // What stands in the box goes when the draft's first words arrive, not before, and can come back.
+    const before = body;
+    const own = ownWriting(before, state.body, aiText.current);
+    let began = false;
+    setCutShort(false);
     setAiLoading(true);
-
-    const wsId = getActiveWorkspaceId();
-
-    let accumulated = "";
     try {
-      const res = await fetch(`/api/mailbox/${endpoint}/stream`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "text/event-stream",
-          ...(wsId ? { "x-workspace-id": wsId } : {}),
-        },
-        credentials: "include",
-        signal: controller.signal,
-        body: JSON.stringify(payload),
+      await readAiStream(`/api/mailbox/${endpoint}/stream`, {
+        body: payload, signal: controller.signal,
+        onText: (soFar) => { began = true; aiText.current = soFar; setBody(soFar); },
       });
-
-      if (!res.ok || !res.body) {
-        const errText = await res.text().catch(() => "");
-        throw new Error(errText || `Stream failed: ${res.status}`);
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        let nl: number;
-        while ((nl = buffer.indexOf("\n")) !== -1) {
-          const rawLine = buffer.slice(0, nl).replace(/\r$/, "");
-          buffer = buffer.slice(nl + 1);
-          if (!rawLine.startsWith("data:")) continue;
-          const data = rawLine.slice(5).trimStart();
-          if (!data) continue;
-          try {
-            const ev = JSON.parse(data) as
-              | { type: "delta"; text: string }
-              | { type: "done" }
-              | { type: "error"; error: string };
-            if (ev.type === "delta") {
-              accumulated += ev.text;
-              aiText.current = accumulated;
-              setBody(accumulated);
-            } else if (ev.type === "error") {
-              toast.error("AI draft failed: " + ev.error);
-            }
-          } catch {
-            // ignore malformed events / heartbeats
-          }
-        }
-      }
     } catch (err) {
       if (!controller.signal.aborted) {
-        toast.error("AI draft failed: " + (err instanceof Error ? err.message : "unknown error"));
+        if (err instanceof CutOff && began) setCutShort(true);
+        else toast.error(`No AI draft: ${err instanceof Error ? err.message : "something went wrong"}`);
       }
     } finally {
-      setAiLoading(false);
-      if (aiAbortRef.current === controller) aiAbortRef.current = null;
+      if (began && own) setMine(before);
+      if (aiAbortRef.current === controller) { aiAbortRef.current = null; setAiLoading(false); }
     }
   };
 
@@ -598,6 +556,17 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
                 <Sparkles className="size-3.5" /> Regenerate AI draft
               </Button>
             )
+          )}
+
+          {/* In the box, where it stays: a notice is gone in seconds, and lies over Send. */}
+          {cutShort && !ownWriting(body, state.body, aiText.current) && (
+            <p role="status" className="text-xs text-foreground" data-draft-cut="">The AI draft stopped before it was finished. Read it through before you send it.</p>
+          )}
+          {mine !== null && !aiLoading && (
+            <p className="text-xs text-muted-foreground" data-mine-back="">
+              The AI draft took the place of what you wrote.{" "}
+              <button type="button" className="text-primary underline underline-offset-2" onClick={() => { setBody(mine); setMine(null); }}>Put mine back</button>
+            </p>
           )}
 
           {/* File attachments */}

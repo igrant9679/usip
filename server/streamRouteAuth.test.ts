@@ -101,7 +101,7 @@ describe("resolveStreamAuth", () => {
     const res = fakeRes();
     expect(await resolveStreamAuth(req({}), res as never)).toBeNull();
     expect(res.code).toBe(400);
-    expect(JSON.stringify(res.payload)).toMatch(/x-workspace-id/);
+    expect(JSON.stringify(res.payload)).toMatch(/No workspace was chosen/);
   });
 
   it("400s a non-numeric workspace header rather than coercing it", async () => {

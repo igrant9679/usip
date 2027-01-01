@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { Brain, Download, FileText, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
-import { getActiveWorkspaceId } from "@/lib/activeWorkspace";
+import { readAiStream } from "@/lib/aiStream";
 import { ChatMarkdown } from "@/components/usip/ChatMarkdown";
 import { confirmAction } from "@/components/usip/Common";
 import { useSourceBudgets } from "@/components/usip/SpendPreview";
@@ -46,6 +46,7 @@ export function AccountBriefPanel({ accountId }: { accountId: number }) {
   // and we invalidate the getLatest query so the saved row replaces the buffer.
   const [streaming, setStreaming] = useState(false);
   const [streamingContent, setStreamingContent] = useState("");
+  const [unsaved, setUnsaved] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   const handleGenerate = async () => {
@@ -54,73 +55,20 @@ export function AccountBriefPanel({ accountId }: { accountId: number }) {
     abortRef.current = controller;
 
     setStreamingContent("");
+    setUnsaved(false);
     setStreaming(true);
-
-    const wsId = getActiveWorkspaceId();
-
-    let accumulated = "";
     try {
-      const res = await fetch(`/api/accounts/${accountId}/brief/stream`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "text/event-stream",
-          ...(wsId ? { "x-workspace-id": wsId } : {}),
-        },
-        credentials: "include",
+      await readAiStream(`/api/accounts/${accountId}/brief/stream`, {
         signal: controller.signal,
+        onText: setStreamingContent,
+        // The server keeps the whole brief; the saved row then takes this text's place.
+        onEvent: (e) => { if (e.type === "saved") { utils.accountBriefs.getLatest.invalidate({ accountId }); toast.success("Account brief saved"); } },
       });
-
-      if (!res.ok || !res.body) {
-        const errText = await res.text().catch(() => "");
-        throw new Error(errText || `Stream failed: ${res.status}`);
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        let nl: number;
-        while ((nl = buffer.indexOf("\n")) !== -1) {
-          const rawLine = buffer.slice(0, nl).replace(/\r$/, "");
-          buffer = buffer.slice(nl + 1);
-          if (!rawLine.startsWith("data:")) continue;
-          const data = rawLine.slice(5).trimStart();
-          if (!data) continue;
-          try {
-            const ev = JSON.parse(data) as
-              | { type: "delta"; text: string }
-              | { type: "saved"; briefId: number }
-              | { type: "done" }
-              | { type: "error"; error: string };
-            if (ev.type === "delta") {
-              accumulated += ev.text;
-              setStreamingContent(accumulated);
-            } else if (ev.type === "saved") {
-              // Server persisted the brief — refresh the query so the
-              // streaming buffer is replaced by the canonical DB row.
-              utils.accountBriefs.getLatest.invalidate({ accountId });
-              toast.success("Account brief saved");
-            } else if (ev.type === "error") {
-              toast.error(ev.error);
-            }
-          } catch {
-            // ignore malformed events / heartbeats
-          }
-        }
-      }
     } catch (err) {
-      if (!controller.signal.aborted) {
-        toast.error(err instanceof Error ? err.message : "Generation failed");
-      }
+      setUnsaved(true);
+      if (!controller.signal.aborted) toast.error(err instanceof Error ? err.message : "Generation failed");
     } finally {
-      setStreaming(false);
-      if (abortRef.current === controller) abortRef.current = null;
+      if (abortRef.current === controller) { abortRef.current = null; setStreaming(false); }
     }
   };
 
@@ -202,6 +150,9 @@ export function AccountBriefPanel({ accountId }: { accountId: number }) {
               <span className="text-muted-foreground italic">Connecting…</span>
             )}
           </div>
+          {unsaved && !streaming && (
+            <p className="mt-3 border-t pt-3 text-xs text-muted-foreground" data-brief-unsaved="">This stopped before it was saved, so it may not be the whole brief. Press Generate Brief for one that is kept.</p>
+          )}
         </div>
       )}
 
