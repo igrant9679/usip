@@ -42,7 +42,7 @@ describe("a table's actions are pinned to the right edge", () => {
       for (const h of heads) expect(h, f).toMatch(/LIST_ACTIONS_TH|PINNED_ACTIONS/);
       expect((src.match(/<td className=\{(?:LIST_ACTIONS_TD|cn\((?:LIST_ACTIONS_TD|PINNED_ACTIONS))/g) ?? []).length, `${f}: one pinned cell per pinned heading`).toBe(heads.length);
     }
-    expect(found.sort()).toEqual(["ARECampaigns.tsx", "LeadRouting.tsx", "Leads.tsx", "Products.tsx", "SequencesV2.tsx", "Team.tsx"]);
+    expect(found.sort()).toEqual(["ARECampaigns.tsx", "LeadRouting.tsx", "Leads.tsx", "ListDetail.tsx", "Products.tsx", "SequencesV2.tsx", "Team.tsx"]);
   });
 });
 

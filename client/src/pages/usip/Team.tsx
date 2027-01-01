@@ -568,10 +568,10 @@ export default function Team() {
 
           {/* Bulk bar */}
           {isAdmin && selected.size > 0 && (
-            <div className="flex items-center gap-2 rounded-md border bg-card p-2">
+            <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-2" data-ticked-bar>
               <Shield className="size-4 text-muted-foreground" />
               <div className="text-sm">{selected.size} selected</div>
-              <div className="ml-auto flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
                 <span className="text-xs text-muted-foreground mr-1">Change role to:</span>
                 {ROLES.filter((r) => rankOf(r) <= rankOf(myRole)).map((r) => (
                   <Button

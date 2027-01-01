@@ -188,7 +188,7 @@ function StuckDealCard({ deal, onAction }: { deal: any; onAction: () => void }) 
       <div className="flex items-start gap-3 p-3 rounded-lg border bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800">
         <Timer className="h-5 w-5 mt-0.5 shrink-0 text-amber-600" />
         <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="text-sm font-semibold">{deal.name}</p>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -197,15 +197,15 @@ function StuckDealCard({ deal, onAction }: { deal: any; onAction: () => void }) 
                 {" "}(threshold: {deal.threshold} days)
               </p>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
               <Badge variant="outline" className="text-xs text-amber-700 dark:text-amber-400 border-amber-400">Stuck Deal</Badge>
               <Badge variant="secondary" className="text-xs">{stageLabel(deal.stage)}</Badge>
             </div>
           </div>
-          <div className="flex items-center gap-3 mt-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
             {deal.value && <span className="text-xs text-muted-foreground">${Number(deal.value).toLocaleString()}</span>}
             {deal.ownerName && <span className="text-xs text-muted-foreground">Owner: {deal.ownerName}</span>}
-            <div className="ml-auto flex gap-2">
+            <div className="-ml-2 flex flex-wrap gap-x-2 sm:ml-auto">
               <Button size="sm" variant="ghost" className="h-6 text-xs px-2 text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300" onClick={() => setLogOpen(true)}>
                 <MessageSquarePlus className="h-3 w-3 mr-1" />Log Activity
               </Button>
@@ -315,14 +315,14 @@ function AlertCard({ alert, onDismiss }: { alert: any; onDismiss: () => void }) 
     <div className={`flex items-start gap-3 p-3 rounded-lg border ${config.bg}`}>
       <Icon className={`h-5 w-5 mt-0.5 shrink-0 ${config.color}`} />
       <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-sm font-semibold">
               {alert.opportunity?.name ?? `Opp #${alert.opportunityId}`}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">{config.description(details)}</p>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <Badge variant="outline" className={`text-xs ${config.color}`}>
               {config.label}
             </Badge>
@@ -333,7 +333,7 @@ function AlertCard({ alert, onDismiss }: { alert: any; onDismiss: () => void }) 
             )}
           </div>
         </div>
-        <div className="flex items-center gap-3 mt-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
           {alert.opportunity?.value && (
             <span className="text-xs text-muted-foreground">
               ${Number(alert.opportunity.value).toLocaleString()}
@@ -343,7 +343,7 @@ function AlertCard({ alert, onDismiss }: { alert: any; onDismiss: () => void }) 
             {new Date(alert.createdAt).toLocaleDateString()}
           </span>
           {snoozedUntil && <span className="text-xs text-muted-foreground">Snoozed until {snoozedUntil.toLocaleDateString()}</span>}
-          <div className="ml-auto flex gap-2">
+          <div className="-ml-2 flex flex-wrap gap-x-2 sm:ml-auto">
             {/* This was href={`/pipeline`} — a template literal with nothing
                 interpolated into it, so every alert's "View Opp" landed on the
                 generic board and the alert could not be investigated. The
@@ -393,8 +393,8 @@ function DealAlertGroup({ group, onChange }: { group: { opportunityId: number; o
   const o = group.opportunity;
   return (
     <div className="rounded-lg border bg-card">
-      <div className="flex items-center gap-2 px-3 py-2 border-b">
-        <Link href={`/opportunities/${group.opportunityId}`} className="text-sm font-semibold hover:underline truncate">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 border-b">
+        <Link href={`/opportunities/${group.opportunityId}`} className="max-w-full text-sm font-semibold hover:underline sm:truncate">
           {o?.name ?? `Opp #${group.opportunityId}`}
         </Link>
         {o?.stage && <Badge variant="secondary" className="text-xs capitalize">{o.stage}</Badge>}

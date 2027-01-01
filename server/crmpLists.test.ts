@@ -93,8 +93,8 @@ describe("members are removed together, with what was removed handed back (U19)"
     const src = read("client/src/pages/usip/ListDetail.tsx");
     expect(src).toContain("removeManyMut.mutate({ listId: id, memberIds: Array.from(selected) })");
     expect(src).toContain(`action: { label: "Undo", onClick: () => putBackMut.mutate({ listId: res.listId, recordType: res.recordType as "prospect" | "account", recordIds: res.recordIds }) },`);
-    expect(src).toContain("const href = m.recordType === \"account\" ? `/v2/companies/${m.recordId}` : `/prospects/${m.recordId}`;");
-    expect(src).toContain("{...pressable(() => setLocation(href), { row: true })}");
+    expect(src).toContain("const memberHref = (m: ListMember) => (m.recordType === \"account\" ? `/v2/companies/${m.recordId}` : `/prospects/${m.recordId}`);");
+    expect(src).toContain("{...pressable(() => setLocation(memberHref(m)), { row: true })}");
     expect(src).toContain(`aria-label="Select every member on this page"`);
   });
 });

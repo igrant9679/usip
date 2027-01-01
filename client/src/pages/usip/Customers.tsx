@@ -8,20 +8,25 @@ import { isAdminRole, rankOf } from "@shared/roleRank";
 import { trpc } from "@/lib/trpc";
 import { invalidateCustomerReads } from "@/lib/crmCache";
 import { AlertTriangle, FolderOpen, Heart, TrendingUp, HeartHandshake, Trash2, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { pressable } from "@/lib/pressable";
-import { churnRiskFor, HEALTH_TIER_TONE } from "@shared/customerHealth";
+import { churnRiskFor, HEALTH_TIER_LABEL, HEALTH_TIER_TONE, type HealthTier } from "@shared/customerHealth";
 import { npsOf } from "@shared/nps";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useIsMobile } from "@/hooks/useMobile";
+import { RecordCards } from "@/components/usip/RecordCards";
 import { RecordRenewalOrChurn } from "@/components/usip/RecordRenewalOrChurn";
 
 type CustomerSort = "health" | "arr" | "renewal" | "name" | "nps";
+/** What the table's headings sort by, for the cards a phone shows. */
+const CUSTOMER_SORTS: Array<[CustomerSort, string]> = [["health", "Health"], ["arr", "ARR"], ["renewal", "Renewal"], ["name", "Name"], ["nps", "NPS"]];
 
 // The tiers the server writes, coloured from the one shared reading (R58).
 // This listed "thriving" and "neutral", which no customer holds, and missed
 // "watch", so a watch customer's pill had no colour.
 const TIER_TONE: Record<string, "success" | "info" | "warning" | "danger"> = HEALTH_TIER_TONE;
+const tierName = (tier: string) => HEALTH_TIER_LABEL[tier as HealthTier] ?? tier;
 
 export default function Customers() {
   const [selected, setSelected] = useState<number | null>(null);
@@ -50,6 +55,9 @@ export default function Customers() {
       </button>
     </th>
   );
+  const phone = useIsMobile();
+  /** On a phone a customer opens below the list, which can be fifty cards long. */
+  const detailBox = useRef<HTMLDivElement>(null);
   const { data: kpis } = trpc.cs.kpis.useQuery();
   const detail = trpc.cs.get.useQuery({ id: selected! }, { enabled: !!selected });
   const amendments = trpc.cs.listAmendments.useQuery({ customerId: selected! }, { enabled: !!selected });
@@ -83,6 +91,19 @@ export default function Customers() {
     },
     onError: (e) => toast.error("Failed to reset", { description: e.message }),
   });
+
+  const deleteButton = (c: any) => rankOf(current?.role) >= rankOf("manager") && (
+    <ConfirmButton
+      className="text-muted-foreground hover:text-destructive p-1 h-auto rounded"
+      ariaLabel="Delete customer (CS overlay only — account stays)"
+      title="Delete this customer record?"
+      description={`"${c.account?.name ?? "This customer"}" and all its QBRs, tickets, and amendments will be deleted. The underlying account stays. This cannot be undone.`}
+      confirmLabel="Delete"
+      onConfirm={() => removeCustomer.mutate({ id: c.id })}
+    >
+      <Trash2 className="size-3.5" />
+    </ConfirmButton>
+  );
 
   return (
     <Shell title="Customers">
@@ -129,6 +150,30 @@ export default function Customers() {
                 onChange={(e) => { setQ(e.target.value); setPage(1); }}
                 className="h-8 w-48 rounded-md border bg-background px-2 text-sm" />}>
               {listError ? <QueryError message={listError.message} onRetry={() => listRefetch()} /> : listLoading ? <TableSkeleton rows={6} /> : (list ?? []).length === 0 ? <EmptyState icon={Heart} title={query ? "No customers match" : "No customers"} /> : (
+                phone ? (
+                  <>
+                    <label className="flex items-center gap-2 border-b px-3 py-2 text-xs text-muted-foreground">
+                      Sort by
+                      <select aria-label="Sort customers" value={sort} onChange={(e) => sortBy(e.target.value as CustomerSort)} className="h-8 rounded-md border bg-background px-2 text-xs text-foreground">
+                        {CUSTOMER_SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                      </select>
+                    </label>
+                    <RecordCards label="Customers" rows={list!} rowKey={(c: any) => c.id} onOpen={(c: any) => { setSelected(c.id); detailBox.current?.scrollIntoView({ block: "start" }); }} selected={(c: any) => selected === c.id}
+                      primary={(c: any) => (
+                        <div className="flex items-start gap-2">
+                          <span className="min-w-0 flex-1">{c.account?.name ?? "—"}</span>
+                          <StatusPill tone={TIER_TONE[c.healthTier] ?? "muted"}>{tierName(c.healthTier)}</StatusPill>
+                          <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{deleteButton(c)}</span>
+                        </div>
+                      )}
+                      fields={[
+                        { key: "health", label: "Health", render: (c: any) => c.healthScore },
+                        { key: "arr", label: "ARR", render: (c: any) => fmt$(Number(c.arr ?? 0)) },
+                        { key: "nps", label: "NPS", render: (c: any) => npsOf(c) },
+                        { key: "renewal", label: "Renewal", render: (c: any) => fmtDate(c.contractEnd) },
+                      ]} />
+                  </>
+                ) :
                 <div className="overflow-x-auto"><table className="w-full text-sm">
                   <thead className="bg-secondary/50 text-xs uppercase text-muted-foreground"><tr>
                     {header("name", "Account")}<th className="text-left px-3 py-2">Tier</th>
@@ -140,7 +185,7 @@ export default function Customers() {
                     {list!.map((c: any) => (
                       <tr key={c.id} {...pressable(() => setSelected(c.id), { row: true })} className={`cursor-pointer hover:bg-secondary/30 ${selected === c.id ? "bg-secondary/40" : ""}`}>
                         <td className="px-3 py-2 font-medium">{c.account?.name ?? "—"}</td>
-                        <td className="px-3 py-2"><StatusPill tone={TIER_TONE[c.healthTier] ?? "muted"}>{c.healthTier}</StatusPill></td>
+                        <td className="px-3 py-2"><StatusPill tone={TIER_TONE[c.healthTier] ?? "muted"}>{tierName(c.healthTier)}</StatusPill></td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums">{c.healthScore}</td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums whitespace-nowrap">{fmt$(Number(c.arr ?? 0))}</td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums">{npsOf(c) ?? "—"}</td>
@@ -148,16 +193,7 @@ export default function Customers() {
                             column, so this cell was always empty. */}
                         <td className="px-3 py-2 text-right text-xs text-muted-foreground">{fmtDate(c.contractEnd)}</td>
                         <td className="px-1 py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                          {rankOf(current?.role) >= rankOf("manager") && <ConfirmButton
-                            className="text-muted-foreground hover:text-destructive p-1 h-auto rounded"
-                            ariaLabel="Delete customer (CS overlay only — account stays)"
-                            title="Delete this customer record?"
-                            description={`"${c.account?.name ?? "This customer"}" and all its QBRs, tickets, and amendments will be deleted. The underlying account stays. This cannot be undone.`}
-                            confirmLabel="Delete"
-                            onConfirm={() => removeCustomer.mutate({ id: c.id })}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </ConfirmButton>}
+                          {deleteButton(c)}
                         </td>
                       </tr>
                     ))}
@@ -173,7 +209,7 @@ export default function Customers() {
               )}
             </Section>
           </div>
-          <div className="space-y-4">
+          <div ref={detailBox} className="scroll-mt-4 space-y-4">
             {/* "Select a customer" only when none is selected (R99): it also
                 showed while the picked one loaded, and when it failed. */}
             {!selected ? <EmptyState icon={Heart} title="Select a customer" /> : detail.isLoading ? <TableSkeleton rows={4} /> : detail.error ? <QueryError message={detail.error.message} what="this customer" onRetry={() => detail.refetch()} /> : !detail.data ? <EmptyState icon={Heart} title="Customer not found" description="It may have been deleted." /> : (
@@ -199,7 +235,7 @@ export default function Customers() {
                     <span className="text-muted-foreground">Churned{(detail.data as any).churnedAt ? ` ${fmtDate((detail.data as any).churnedAt)}` : ""}: {(detail.data as any).churnReason}</span>
                   )}
                 </div>
-                <Section title={detail.data.account?.name ?? "Customer"} description={`Health ${detail.data.healthScore} · ${detail.data.healthTier}`} right={<Button size="sm" variant="outline" className="bg-card" onClick={() => setDrawer({ id: detail.data!.id, name: detail.data!.account?.name ?? "Customer" })}><FolderOpen className="size-3 mr-1" />Timeline & files</Button>}>
+                <Section title={detail.data.account?.name ?? "Customer"} description={`Health ${detail.data.healthScore} · ${tierName(detail.data.healthTier)}`} right={<Button size="sm" variant="outline" className="bg-card" onClick={() => setDrawer({ id: detail.data!.id, name: detail.data!.account?.name ?? "Customer" })}><FolderOpen className="size-3 mr-1" />Timeline & files</Button>}>
                   <div className="p-3 space-y-2 text-xs">
                     {/* Each slider saves when it is let go, and sends only
                         its own value (R58): every step of a drag sent all
