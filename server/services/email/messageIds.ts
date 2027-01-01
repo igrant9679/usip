@@ -22,7 +22,8 @@
  * address fallback stays behind all of them in the poller.
  */
 import { and, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
-import { areExecutionQueue, emailDrafts, emailLog, unipileEmailsCache } from "../../../drizzle/schema";
+import { areExecutionQueue, emailDrafts, emailLog, sendingAccounts, unipileEmailsCache } from "../../../drizzle/schema";
+import { ONE_TO_ONE_SOURCES } from "./logSend";
 
 type Db = any;
 
@@ -65,6 +66,8 @@ export type SentMatch = {
   /** The mailbox it left from, by the log. */
   mailboxId?: number;
   executionQueueId?: number;
+  /** An email from one of us to one person: who sent it, and whether it left from a mailbox the workspace shares. */
+  oneToOne?: { userId: number | null; shared: boolean };
 };
 
 /**
@@ -91,13 +94,15 @@ export async function matchSentByMessageId(db: Db, workspaceId: number, ids: str
     // 2. The log row of the send: names its draft, or its campaign queue row.
     //    rfcMessageId is the header; messageId is the provider's id, which for
     //    SMTP is the same header, and holds it for sends logged before 0340.
-    const [log] = await db.select({ id: emailLog.id, draftId: emailLog.draftId, prospectQueueId: emailLog.prospectQueueId, campaignId: emailLog.campaignId, mailboxId: emailLog.sendingAccountId })
+    const [log] = await db.select({ id: emailLog.id, draftId: emailLog.draftId, prospectQueueId: emailLog.prospectQueueId, campaignId: emailLog.campaignId, mailboxId: emailLog.sendingAccountId, source: emailLog.source, userId: emailLog.userId, connected: sendingAccounts.unipileAccountId })
       .from(emailLog)
+      .leftJoin(sendingAccounts, and(eq(sendingAccounts.id, emailLog.sendingAccountId), eq(sendingAccounts.workspaceId, emailLog.workspaceId)))
       .where(and(eq(emailLog.workspaceId, workspaceId), or(inArray(emailLog.rfcMessageId, candidates), inArray(emailLog.messageId, candidates))))
       .orderBy(desc(emailLog.id)).limit(1);
     if (log) {
       out.logId = Number(log.id);
       if (log.mailboxId) out.mailboxId = Number(log.mailboxId);
+      if (ONE_TO_ONE_SOURCES.includes(String(log.source))) out.oneToOne = { userId: log.userId ? Number(log.userId) : null, shared: !log.connected };
       if (!out.draft && log.draftId) {
         const byLog = await draftById(Number(log.draftId));
         if (byLog) { out.draft = byLog; out.via = "email_log"; }

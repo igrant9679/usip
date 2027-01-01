@@ -8,7 +8,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { emailDrafts, emailReplies, unipileAccounts, unipileMessages, workspaceSettings } from "../../drizzle/schema";
+import { emailDrafts, emailLog, emailReplies, unipileAccounts, unipileMessages, users, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { recordAudit } from "../audit";
 import { router } from "../_core/trpc";
@@ -36,8 +36,8 @@ export const conversationsRouter = router({
       filter: z.enum(["all", "unhandled", ...REPLY_CLASSES]).optional(),
       unreadOnly: z.boolean().optional(),
       /**
-       * Only replies that came into the caller's own mailbox (`userId` is the
-       * mailbox owner the poller filed it under). The one reply workspace's
+       * Only replies that came into the caller's own mailbox, or answer an email
+       * they wrote (`userId` is who the poller filed it under). The one reply workspace's
        * "Mine" filter (audit 2026-10-20, F25).
        */
       mine: z.boolean().optional(),
@@ -77,8 +77,16 @@ export const conversationsRouter = router({
           .where(and(eq(emailDrafts.workspaceId, ctx.workspace.id), inArray(emailDrafts.id, draftIds)));
         for (const d of drafts) seqByDraft.set(d.id, d.sequenceId ?? null);
       }
+      // Who wrote the email an answer is to, when one of us did by hand.
+      const logIds = Array.from(new Set(rows.map((r) => r.answersLogId).filter((x): x is number => typeof x === "number")));
+      const writtenBy = new Map<number, { userId: number | null; name: string | null }>();
+      if (logIds.length) {
+        const logs = await db.select({ id: emailLog.id, userId: emailLog.userId, name: users.name }).from(emailLog).leftJoin(users, eq(users.id, emailLog.userId))
+          .where(and(eq(emailLog.workspaceId, ctx.workspace.id), inArray(emailLog.id, logIds)));
+        for (const l of logs) writtenBy.set(l.id, { userId: l.userId, name: l.name });
+      }
       const [named, invites] = await Promise.all([namedPeople(db, ctx.workspace.id, rows), inviteAnswersFor(db, ctx.workspace.id, rows)]);
-      return rows.map((r) => ({ ...asRead(r), sequenceId: r.draftId != null ? seqByDraft.get(r.draftId) ?? null : null, named: named.get(r.id) ?? [], invite: invites.get(r.id) ?? null }));
+      return rows.map((r) => ({ ...asRead(r), sequenceId: r.draftId != null ? seqByDraft.get(r.draftId) ?? null : null, writtenBy: r.answersLogId != null ? writtenBy.get(r.answersLogId) ?? null : null, named: named.get(r.id) ?? [], invite: invites.get(r.id) ?? null }));
     }),
 
   /**
