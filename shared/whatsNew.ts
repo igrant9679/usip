@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "change-territories-and-rules",
+    at: "2027-01-01T18:46:00Z",
+    title: "Change a territory or a routing rule, and share a sequence",
+    body: "A territory can be renamed and a routing rule changed: until now you had to delete them, which took every account out of the territory. On Sequences, one that only you can see says Private, and its menu has Share with the team. A copy of a template always starts private.",
+    href: "/v2/settings/territories",
+  },
+  {
     id: "answered-means-stopped",
     at: "2027-01-01T18:45:00Z",
     title: "Whoever has answered gets no more campaign emails",

@@ -1485,13 +1485,15 @@ The page reads the numbers once when it opens. Press **Refresh** to read them ag
     pageKey: "territories",
     bodyMarkdown: `**Territories** group accounts and give each group a rep. Open the page from the **Territories** link under the header of Lead Scoring or Lead Routing. Managers and admins can change it. Everyone else can read it.
 
-**Territories.** Press **New territory** and give it a name. A territory does nothing until a routing rule assigns accounts to it. Each row says how many routing rules assign it.
+**Territories.** Press **New territory** and give it a name. A territory does nothing until a routing rule assigns accounts to it. Each row says how many routing rules assign it. The pencil renames it; its accounts and rules stay with it.
 
 **Routing rules.** Press **New routing rule** and fill in:
 
 - **Rule name** and **Priority**. A lower number is checked first.
 - The conditions: **Industry equals**, **Country/region equals**, **State equals** and **Company name contains**. A blank condition matches anything, and text matches ignoring case.
 - **Assign to territory** and **Assign to owner**.
+
+The pencil on a rule changes it. A change applies to accounts created from then on.
 
 The first rule that matches wins.
 
