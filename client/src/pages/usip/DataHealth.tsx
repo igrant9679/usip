@@ -934,13 +934,13 @@ export default function DataHealth() {
             Overview
           </h2>
           {metricsLoading ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 @2xl/page:grid-cols-3 @5xl/page:grid-cols-6 gap-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <Skeleton key={i} className="h-28 rounded-xl" />
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 @2xl/page:grid-cols-3 @5xl/page:grid-cols-6 gap-3">
               <MetricCard label="Total People" value={total} icon={Users} tone="default" />
               <MetricCard
                 label="With Email"
@@ -1019,7 +1019,7 @@ export default function DataHealth() {
           ) : (
             <Card>
               <CardContent className="pt-5 pb-4">
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <div className="grid grid-cols-2 @2xl/page:grid-cols-5 gap-4">
                   {[
                     { label: "Valid", value: metrics?.verifiedValid ?? 0, color: "bg-emerald-500" },
                     { label: "Accept-All", value: metrics?.verifiedAcceptAll ?? 0, color: "bg-yellow-500" },

@@ -17,7 +17,7 @@ import { useParams, Link, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { QueryError, Shell } from "@/components/usip/Shell";
 import { NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
-import { DetailHeader, DetailSection, RecordLayout, LifecycleStepper } from "@/components/usip/DetailShell";
+import { DetailHeader, DetailSection, RecordLayout, RecordPage, LifecycleStepper } from "@/components/usip/DetailShell";
 import { IntroducedBy } from "@/components/usip/IntroducedBy";
 import { EntityDetailTabs } from "@/components/usip/EntityDetail";
 import { RelatedTasks } from "@/pages/usip/Tasks";
@@ -186,7 +186,7 @@ export default function ProspectDetail() {
 
   return (
     <Shell title={fullName}>
-      <div className="flex flex-col h-full min-h-0">
+      <RecordPage>
       {/* v2 detail shell (phase 5): the avatar + identity + verification
           banner that used to be two stacked cards ARE the header now. The
           avatar appears only here, on the full profile — never in results. */}
@@ -262,7 +262,7 @@ export default function ProspectDetail() {
             <OutreachStanding personId={id} email={p.email} />
           </DetailSection>
 
-          <PersonDeals person={p} name={fullName} />
+          <PersonDeals person={{ ...p, linkedContactId: p.contactId }} name={fullName} />
 
           <DetailSection title="Contact">
             <div className="space-y-3 text-sm">
@@ -312,7 +312,7 @@ export default function ProspectDetail() {
 
           {/* The CRM contact's custom fields, shown nowhere since the contact
               pages were retired (R47). Renders nothing when none are defined. */}
-          {p.linkedContactId ? <CustomFieldsPanel entityType="contact" entityId={p.linkedContactId} /> : null}
+          {p.contactId ? <CustomFieldsPanel entityType="contact" entityId={p.contactId} /> : null}
 
           {/* Velocity Priority Score — explainable fit + priority breakdown */}
           <DetailSection title="Velocity priority score">
@@ -336,7 +336,7 @@ export default function ProspectDetail() {
         <EntityDetailTabs
           entityType="prospect"
           entityId={id}
-          also={p.linkedContactId ? { entityType: "contact", entityId: p.linkedContactId } : null}
+          also={p.contactId ? { entityType: "contact", entityId: p.contactId } : null}
           value={tab}
           onValueChange={(v) => setTab(v as PersonTab)}
           moreTabs={[
@@ -398,7 +398,7 @@ export default function ProspectDetail() {
           ]}
         />
       </RecordLayout>
-      </div>
+      </RecordPage>
 
       {/* Edit dialog */}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>

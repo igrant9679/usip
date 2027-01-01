@@ -314,7 +314,7 @@ describe("R33 · a deleted contact or lead leaves no link behind", () => {
 describe("R47 · the person page carries what the retired contact page had", () => {
   it("the CRM contact's custom fields render on the person's page", () => {
     expect(read("client/src/pages/usip/ProspectDetail.tsx"))
-      .toContain('{p.linkedContactId ? <CustomFieldsPanel entityType="contact" entityId={p.linkedContactId} /> : null}');
+      .toContain('{p.contactId ? <CustomFieldsPanel entityType="contact" entityId={p.contactId} /> : null}');
   });
 });
 

@@ -95,7 +95,7 @@ export function ForecastCall() {
         {/* The totals read the same query: when it fails they are not zeros
             (audit X1.6): the board's FailedLoadsBanner above names the failure. */}
         {data && <div className="text-sm text-muted-foreground">{data.period.label} · amounts in {data.currency}</div>}
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 @2xl/page:grid-cols-3 @5xl/page:grid-cols-6 gap-3">
           <StatCard label="Closed" value={money(t?.closed ?? 0)} hint="won in the period" tone="success" />
           <StatCard label="Commit" value={money(t?.commit ?? 0)} hint="marked Commit, or 90%+" tone="success" />
           <StatCard label="Best case" value={money(t?.bestCase ?? 0)} hint="Commit + Best case, or 50%+" tone="warning" />

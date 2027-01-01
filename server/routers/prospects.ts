@@ -19,7 +19,7 @@ import { TRPCError } from "@trpc/server";
 import { router } from "../_core/trpc";
 import { adminWsProcedure, isAdminRole, requireMinRole, workspaceProcedure } from "../_core/workspace";
 import { checkPermission, getDb } from "../db";
-import { closedStageKeys } from "../_core/stageSemantics";
+import { closedStageKeys, lostStageKeys } from "../_core/stageSemantics";
 import { accounts, contacts, leads, prospects, scoreResults, scoreModels, workspaceSettings, prospectLinkedinEnrichments, prospectFieldHistory } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
 import { letGoOf } from "../services/recordGone";
@@ -123,8 +123,10 @@ export async function deriveLifecycle(
     if (cust) return { ...out, stage: "customer" };
   }
   if (row.linkedContactId) {
+    // A deal that was lost is over: it leaves them where they were before it.
     const [role] = await db.select({ opportunityId: opportunityContactRoles.opportunityId }).from(opportunityContactRoles)
-      .where(and(eq(opportunityContactRoles.workspaceId, workspaceId), eq(opportunityContactRoles.contactId, row.linkedContactId)))
+      .innerJoin(opportunities, and(eq(opportunities.id, opportunityContactRoles.opportunityId), eq(opportunities.workspaceId, workspaceId)))
+      .where(and(eq(opportunityContactRoles.workspaceId, workspaceId), eq(opportunityContactRoles.contactId, row.linkedContactId), notInArray(opportunities.stage, await lostStageKeys(db, workspaceId))))
       .orderBy(descBy(opportunityContactRoles.id)).limit(1);
     if (role) return { ...out, stage: "opportunity", opportunityId: role.opportunityId };
   }
@@ -301,9 +303,16 @@ export const prospectsRouter = router({
       // in the data — as nine separate mechanisms across four tables, with
       // no single place that says where a person IS. This derives the stage
       // from the linkages so the profile can show the spine.
-      const lifecycle = await deriveLifecycle(db, ctx.workspace.id, row);
+      //
+      // Their contact, whichever side names the other. The person's own link
+      // means "Saved" and is never filled in for them (owner, 2026-08-12), so
+      // most contacts are known by the contact's side only, and what was
+      // logged on those showed nowhere (2027-01-01).
+      const contactId = row.linkedContactId ?? (await db.select({ id: contacts.id }).from(contacts)
+        .where(and(eq(contacts.workspaceId, ctx.workspace.id), eq(contacts.personProspectId, row.id))).orderBy(contacts.id).limit(1))[0]?.id ?? null;
+      const lifecycle = await deriveLifecycle(db, ctx.workspace.id, { ...row, linkedContactId: contactId });
       const company = (await linkedCompanies(db, ctx.workspace.id, [row]))(row);
-      return { ...row, companyIndustry: company?.industry ?? null, profile_image: resolveProspectProfileImage(row), lifecycle };
+      return { ...row, contactId, companyIndustry: company?.industry ?? null, profile_image: resolveProspectProfileImage(row), lifecycle };
     }),
 
   /** What the Industry filter offers to pick from. */

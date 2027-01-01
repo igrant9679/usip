@@ -162,7 +162,7 @@ describe("the deals on a person's page", () => {
   });
 
   it("stand on both pages", () => {
-    expect(read("client/src/pages/usip/ProspectDetail.tsx")).toContain("<PersonDeals person={p} name={fullName} />");
+    expect(read("client/src/pages/usip/ProspectDetail.tsx")).toContain("<PersonDeals person={{ ...p, linkedContactId: p.contactId }} name={fullName} />");
     expect(read("client/src/pages/usip/CompanyProfile.tsx")).toContain("{!(c as any).archivedAt && <CompanyStartDeal company={{ id, name: c.name }}");
     const box = read("client/src/components/usip/PersonDeals.tsx");
     expect(box).toContain("openDeals={[...theirs.filter((d) => !d.closed), ...atCompany]}");

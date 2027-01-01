@@ -22,7 +22,7 @@ describe("the CRM spine is derived and shown", () => {
     const order = ['stage: "customer"', 'stage: "opportunity"', 'stage: "lead"'].map((s) => fn.indexOf(s));
     expect(order.every((i) => i > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(r).toContain("const lifecycle = await deriveLifecycle(db, ctx.workspace.id, row);");
+    expect(r).toContain("const lifecycle = await deriveLifecycle(db, ctx.workspace.id, { ...row, linkedContactId: contactId });");
   });
   it("the Prospect page renders the stepper from the server value", () => {
     expect(client("components", "usip", "DetailShell.tsx")).toContain("export function LifecycleStepper");

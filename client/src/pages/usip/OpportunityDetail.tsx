@@ -16,7 +16,7 @@ import { trpc } from "@/lib/trpc";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { CustomFieldsPanel } from "@/components/usip/CustomFieldsPanel";
 import { Shell, EmptyState, QueryError } from "@/components/usip/Shell";
-import { DetailHeader, DetailSection, DetailBody } from "@/components/usip/DetailShell";
+import { DetailHeader, DetailSection, DetailBody, RecordPage } from "@/components/usip/DetailShell";
 import { EntityDetailTabs } from "@/components/usip/EntityDetail";
 import { RelatedTasks } from "@/pages/usip/Tasks";
 import { Button } from "@/components/ui/button";
@@ -458,7 +458,7 @@ export default function OpportunityDetail() {
 
   return (
     <Shell title={o.name}>
-      <div className="flex flex-col h-full min-h-0">
+      <RecordPage>
       {/* The side panels each have their own read; one that fails says so (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
       <DetailHeader
@@ -500,7 +500,7 @@ export default function OpportunityDetail() {
         />
       </DetailBody>
       {lostPrompt.dialog}
-      </div>
+      </RecordPage>
     </Shell>
   );
 }

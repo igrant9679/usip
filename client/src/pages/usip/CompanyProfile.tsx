@@ -20,7 +20,7 @@ import { AddToMenu } from "@/components/usip/AddToMenu";
 // files live here now, so /accounts/:id can redirect to this profile.
 import { CustomFieldsPanel } from "@/components/usip/CustomFieldsPanel";
 import { EntityDetailTabs } from "@/components/usip/EntityDetail";
-import { DetailHeader, DetailSection, RecordLayout } from "@/components/usip/DetailShell";
+import { DetailHeader, DetailSection, RecordLayout, RecordPage } from "@/components/usip/DetailShell";
 import { useUrlState, urlParam } from "@/lib/urlState";
 import { RelatedTasks } from "@/pages/usip/Tasks";
 import { Link } from "wouter";
@@ -117,7 +117,7 @@ export default function CompanyProfile() {
 
   return (
     <Shell title={c.name}>
-      <div className="flex flex-col h-full min-h-0" style={{ ["--co-accent" as any]: accent }}>
+      <RecordPage style={{ ["--co-accent" as any]: accent }}>
         {/* The shared detail header (layout step 5 part 3): the same markup
             this page drew by hand, now the one the person page uses. */}
         <DetailHeader
@@ -299,7 +299,7 @@ export default function CompanyProfile() {
             ]}
           />
         </RecordLayout>
-      </div>
+      </RecordPage>
     </Shell>
   );
 }

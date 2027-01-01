@@ -103,8 +103,9 @@ describe("RecordLayout — facts on the left, activity in the centre", () => {
     expect(html.indexOf("FACTS")).toBeGreaterThan(html.indexOf("data-record-facts"));
     expect(html.indexOf("CENTRE")).toBeGreaterThan(html.indexOf("data-record-main"));
     expect(html.indexOf("data-record-main")).toBeGreaterThan(html.indexOf("FACTS"));
-    // Two columns from lg up; stacked (facts above) below that.
-    expect(html).toContain("lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]");
+    // Two columns where the page has room for them, whatever the window; stacked (facts above) below that.
+    expect(html).toContain("@3xl/page:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]");
+    expect(html).not.toMatch(/\b(md|lg|xl):/);
   });
 });
 
@@ -191,7 +192,7 @@ describe("the person and company pages use the record layout", () => {
 
   it("the person's tabs are their own records plus their CRM contact's, kept in ?tab=", () => {
     expect(person).toContain('entityType="prospect"');
-    expect(person).toContain('also={p.linkedContactId ? { entityType: "contact", entityId: p.linkedContactId } : null}');
+    expect(person).toContain('also={p.contactId ? { entityType: "contact", entityId: p.contactId } : null}');
     expect(person).toContain('const PERSON_TABS = ["activities", "notes", "files", "tasks", "linkedin", "campaigns", "sources"] as const;');
     expect(person).toContain('useUrlState("tab", urlParam.oneOf(PERSON_TABS, "activities"))');
     expect(person).toContain('<RelatedTasks entityType="prospect" entityId={id} />');
