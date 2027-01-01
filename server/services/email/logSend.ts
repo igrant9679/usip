@@ -43,13 +43,6 @@ export type EmailLogSource =
   | "test"           // "send me a test" from a settings screen
   | "other";
 
-/**
- * Emails from one of us to one person: written by hand, or a proposal or a
- * meeting somebody here sent. Their answer is for a person, not for the AI.
- * Campaign and sequence emails find their answers by their own records.
- */
-export const ONE_TO_ONE_SOURCES: string[] = ["mailbox", "crm", "ai_draft", "proposal", "meeting_proposal", "meeting_confirmation"];
-
 export interface EmailLogMeta {
   source?: EmailLogSource | string;
   /** Campaign name, sequence name, "Proposal #12" — whatever names the source. */

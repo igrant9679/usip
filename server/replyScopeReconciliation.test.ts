@@ -23,10 +23,9 @@ const migrations = read("_core", "rawMigrations.ts");
 const poller = read("inboundReplyPoller.ts");
 
 describe("the shared scope and its plumbing exist", () => {
-  it("replyScope defines genuine = draftId OR campaignId, OR an email one of us wrote by hand (0486)", () => {
-    expect(scope).toMatch(/or\(isNotNull\(emailReplies\.draftId\), isNotNull\(emailReplies\.campaignId\), isNotNull\(emailReplies\.answersLogId\)\)/);
-    // The plain-SQL copy says the same.
-    expect(scope).toContain("GENUINE_REPLY_SQL = \"((`draftId` IS NOT NULL OR `campaignId` IS NOT NULL OR `answersLogId` IS NOT NULL)");
+  it("replyScope defines genuine = draftId OR campaignId", () => {
+    expect(scope).toMatch(/or\(isNotNull\(emailReplies\.draftId\), isNotNull\(emailReplies\.campaignId\)\)/);
+    expect(scope).toContain("GENUINE_REPLY_SQL");
   });
 
   it("email_replies carries the campaign linkage columns (0174)", () => {

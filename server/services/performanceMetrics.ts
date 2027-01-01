@@ -397,7 +397,7 @@ export async function getReplyMix(workspaceId: number, scope: MetricsScope = {})
   const [unmatched] = await db
     .select({ n: sql<number>`count(*)` })
     .from(emailReplies)
-    .where(and(eq(emailReplies.workspaceId, workspaceId), isNull(emailReplies.draftId), isNull(emailReplies.campaignId), isNull(emailReplies.answersLogId), notABounce(), notACopy(), ...within(emailReplies.receivedAt, scope)));
+    .where(and(eq(emailReplies.workspaceId, workspaceId), isNull(emailReplies.draftId), isNull(emailReplies.campaignId), notABounce(), notACopy(), ...within(emailReplies.receivedAt, scope)));
 
   const counts = new Map<string, number>();
   repliers.forEach((pid) => {
