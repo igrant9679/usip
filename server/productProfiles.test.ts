@@ -414,7 +414,7 @@ describe("the screens", () => {
   it("a workspace with no products is asked nothing new", () => {
     const list = read("client/src/pages/usip/ARECampaigns.tsx");
     expect(list).toContain("<ProductFilterGroup open=");
-    expect(read("client/src/components/usip/ProductSwitch.tsx").split("if (!view.products.any) return null;")).toHaveLength(3);
+    expect(read("client/src/components/usip/ProductSwitch.tsx").split("if (!view.products.any) return null;")).toHaveLength(4);
     expect(list).toContain("{products.any && (\n                <div>\n                  <Label htmlFor=\"campaign-product\"");
     expect(read("client/src/components/usip/are/CampaignProductCard.tsx")).toContain("if (!products.any && campaign.productId == null) return null;");
     expect(read("client/src/pages/usip/AREIcpAgent.tsx")).toContain("{(products.any || productId != null) && (");

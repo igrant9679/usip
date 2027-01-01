@@ -36,6 +36,8 @@ export type ModuleTab = {
   title: string;
   Page: ComponentType;
   adminOnly?: boolean;
+  /** It shows one product's records when asked: the hub's top bar holds the switch. */
+  byProduct?: boolean;
 };
 
 function ModuleTabBar({ name, home, tabs, current, inHeader }: { name: string; home: string; tabs: readonly ModuleTab[]; current: ModuleTab; inHeader?: boolean }) {
@@ -93,7 +95,7 @@ export function ModuleHub({ name, home, tabs, tab: fixedTab }: { name: string; h
     [name, home, tabs, shown, isAdmin, claim],
   );
   return (
-    <Shell title={name}>
+    <Shell title={name} byProduct={shown?.byProduct}>
       <div className="flex-1 min-h-0 flex flex-col" data-module-hub={name}>
         {shown && claims === 0 && <ModuleTabBar name={name} home={home} tabs={visible} current={shown} />}
         {shown && (

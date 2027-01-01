@@ -14,11 +14,19 @@ import { DetailFact, DetailHeader, DetailSection, RecordLayout, RecordPage } fro
 import { ProductDialog } from "@/components/usip/ProductDialog";
 import { QueryError, Shell } from "@/components/usip/Shell";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useProductView } from "@/hooks/useProductView";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { areStatusLabel } from "@shared/areCampaignLabels";
 import { productPriceText } from "@shared/productProfile";
 
 const site = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+
+/** The pages that hold what people come in through. They have no address of their own per form, page or chat. */
+const WAY_IN = {
+  form: { label: "Form", href: "/v2/inbound/forms" },
+  page: { label: "Landing page", href: "/v2/inbound/landing-pages" },
+  chat: { label: "Website chat", href: "/v2/inbound/chat-agents" },
+} as const;
 
 function Chips({ label, items, none }: { label: string; items: string[]; none: string }) {
   return (
@@ -41,6 +49,7 @@ export default function ProductDetail() {
   const list = trpc.products.list.useQuery();
   const { isManager: canDescribe, isAdmin: canTeach } = useWorkspaceRole();
   const { can } = usePermissions();
+  const view = useProductView();
   const [editing, setEditing] = useState(false);
   const p = q.data;
 
@@ -167,6 +176,19 @@ export default function ProductDetail() {
                 </ul>
               )}
             </DetailSection>
+            {p.waysIn.length > 0 && (
+              <DetailSection title="Forms, pages and chats that sell it" tag={String(p.waysIn.length)}>
+                <ul className="divide-y divide-border">
+                  {p.waysIn.map((w) => (
+                    <li key={`${w.kind}-${w.id}`} className="flex items-center gap-2 py-1.5">
+                      <Link href={WAY_IN[w.kind].href} onClick={() => { if (view.productId != null && view.productId !== p.id) view.set(p.id); }} className="min-w-0 break-words text-sm font-medium hover:underline">{w.name}</Link>
+                      <span className="text-[11px] text-muted-foreground shrink-0">{WAY_IN[w.kind].label}</span>
+                      {!w.live && <Badge variant="outline" className="text-[10px] shrink-0">Off</Badge>}
+                    </li>
+                  ))}
+                </ul>
+              </DetailSection>
+            )}
           </div>
         </RecordLayout>
       </RecordPage>

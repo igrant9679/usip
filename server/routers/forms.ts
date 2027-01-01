@@ -12,7 +12,7 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import { enrollments, forms, formSubmissions, leads } from "../../drizzle/schema";
+import { enrollments, forms, formSubmissions, leads, products } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { isWorkspaceLive, workspaceNameOf } from "../_core/workspaceArchive";
 import { recordAudit } from "../audit";
@@ -21,7 +21,7 @@ import { publicProcedure } from "../_core/trpc";
 import { repProcedure, workspaceProcedure } from "../_core/workspace";
 import { activeOwnerOrNull, workspaceNotifyUserId } from "../_core/activeMembers";
 import { notifyLeadRouted } from "../services/policyNotify";
-import { assertRowInWorkspace, sequenceInWorkspace } from "../services/foreignIds";
+import { assertInWorkspace, assertRowInWorkspace, sequenceInWorkspace } from "../services/foreignIds";
 import { cleanSubmission, submissionData } from "../services/publicSubmission";
 import { isAllowedRedirect, REDIRECT_URL_ERROR, safeRedirectUrl } from "@shared/safeRedirect";
 import { clientIpOf } from "../_core/clientIp";
@@ -89,12 +89,15 @@ export const formsRouter = router({
       autoCreateLead: z.boolean().optional(),
       autoRoute: z.boolean().optional(),
       autoEnrollSequenceId: z.number().nullish(),
+      /** What it sells. */
+      productId: z.number().int().positive().nullish(),
       redirectUrl: z.string().max(2048).optional().refine(isAllowedRedirect, REDIRECT_URL_ERROR),
     }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       await assertRowInWorkspace(db, "sequence", input.autoEnrollSequenceId, ctx.workspace.id);
+      await assertInWorkspace(db, products, input.productId, ctx.workspace.id, "Product");
       const publicId = nanoid(12);
       const r = await db.insert(forms).values({
         workspaceId: ctx.workspace.id,
@@ -106,6 +109,7 @@ export const formsRouter = router({
         autoCreateLead: input.autoCreateLead ?? true,
         autoRoute: input.autoRoute ?? true,
         autoEnrollSequenceId: input.autoEnrollSequenceId ?? null,
+        productId: input.productId ?? null,
         redirectUrl: input.redirectUrl ?? null,
         createdByUserId: ctx.user.id,
       } as never);
@@ -130,12 +134,14 @@ export const formsRouter = router({
       autoCreateLead: z.boolean().optional(),
       autoRoute: z.boolean().optional(),
       autoEnrollSequenceId: z.number().int().positive().nullable().optional(),
+      productId: z.number().int().positive().nullable().optional(),
       redirectUrl: z.string().max(2048).nullable().optional().refine(isAllowedRedirect, REDIRECT_URL_ERROR),
     }).strict(),
   })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     await assertRowInWorkspace(db, "sequence", input.patch.autoEnrollSequenceId, ctx.workspace.id);
+    await assertInWorkspace(db, products, input.patch.productId, ctx.workspace.id, "Product");
     if (Object.keys(input.patch).length === 0) return { ok: true };
     await db.update(forms).set(input.patch as never).where(and(eq(forms.id, input.id), eq(forms.workspaceId, ctx.workspace.id)));
     return { ok: true };

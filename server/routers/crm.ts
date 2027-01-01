@@ -38,9 +38,13 @@ import {
   contactAccountLinks,
   opportunityForecastChanges,
   areCampaigns,
+  chatAgents,
+  forms,
   icpProfiles,
   knowledgeDocuments,
+  landingPages,
 } from "../../drizzle/schema";
+import { isAdminRole } from "@shared/roleRank";
 import { recordAudit } from "../audit";
 import { letGoOf } from "../services/recordGone";
 import { checkPermission, getDb } from "../db";
@@ -3057,6 +3061,25 @@ export const territoriesRouter = router({
 
 /* ──────────────────────────────────────────────────────────────────────── */
 
+type WayIn = { kind: "form" | "page" | "chat"; id: number; name: string; live: boolean };
+
+/** The forms, landing pages and website chats that sell a product. Pages and chats are an admin's to see, as on their own pages. */
+async function waysInThatSell(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, productId: number, admin: boolean): Promise<WayIn[]> {
+  const [onForms, onPages, inChats] = await Promise.all([
+    db.select({ id: forms.id, name: forms.title, status: forms.status }).from(forms)
+      .where(and(eq(forms.workspaceId, workspaceId), eq(forms.productId, productId))).orderBy(desc(forms.id)),
+    !admin ? [] : db.select({ id: landingPages.id, name: landingPages.name, status: landingPages.status }).from(landingPages)
+      .where(and(eq(landingPages.workspaceId, workspaceId), eq(landingPages.productId, productId))).orderBy(desc(landingPages.id)),
+    !admin ? [] : db.select({ id: chatAgents.id, name: chatAgents.name, status: chatAgents.status, mode: chatAgents.mode }).from(chatAgents)
+      .where(and(eq(chatAgents.workspaceId, workspaceId), eq(chatAgents.productId, productId))).orderBy(desc(chatAgents.id)),
+  ]);
+  return [
+    ...onForms.map((f): WayIn => ({ kind: "form", id: f.id, name: f.name, live: f.status === "active" })),
+    ...onPages.map((p): WayIn => ({ kind: "page", id: p.id, name: p.name, live: p.status === "published" })),
+    ...inChats.map((c): WayIn => ({ kind: "chat", id: c.id, name: c.name, live: c.status === "published" && c.mode !== "off" })),
+  ];
+}
+
 export const productsRouter = router({
   list: workspaceProcedure.query(async ({ ctx }) => {
     const db = await getDb();
@@ -3090,6 +3113,7 @@ export const productsRouter = router({
       sequences: sells.filter((s) => seesSequence({ role: ctx.member.role, userId: ctx.user.id }, s)).slice(0, 50)
         .map((s) => ({ id: s.id, name: s.name, status: s.status })),
       documents,
+      waysIn: await waysInThatSell(db, ctx.workspace.id, product.id, isAdminRole(ctx.member.role)),
       icp: icp ? {
         version: icp.version,
         titles: icpLabels(icp.targetTitles, "title"),
@@ -3190,7 +3214,7 @@ export const productsRouter = router({
   delete: workspaceProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    const [dealLines, quoteLines, campaigns, sells, documents] = await Promise.all([
+    const [dealLines, quoteLines, campaigns, sells, documents, waysIn] = await Promise.all([
       db.select({ id: dealLineItems.id }).from(dealLineItems)
         .where(and(eq(dealLineItems.productId, input.id), eq(dealLineItems.workspaceId, ctx.workspace.id))),
       db.select({ id: quoteLineItems.id }).from(quoteLineItems)
@@ -3202,6 +3226,7 @@ export const productsRouter = router({
         .where(and(eq(sequences.productId, input.id), eq(sequences.workspaceId, ctx.workspace.id))),
       db.select({ id: knowledgeDocuments.id }).from(knowledgeDocuments)
         .where(and(eq(knowledgeDocuments.productId, input.id), eq(knowledgeDocuments.workspaceId, ctx.workspace.id))),
+      waysInThatSell(db, ctx.workspace.id, input.id, true),
     ]);
     if (dealLines.length + quoteLines.length > 0) {
       const used = [
@@ -3218,6 +3243,16 @@ export const productsRouter = router({
     if (sells.length > 0) {
       const one = sells.length === 1;
       throw new TRPCError({ code: "CONFLICT", message: `${one ? "A sequence sells" : `${sells.length} sequences sell`} this product, so it can't be deleted. Archive it instead, or choose another product in ${one ? "that sequence's" : "those sequences'"} settings first.` });
+    }
+    // The chat would answer about nothing in particular, on a page that is about this.
+    if (waysIn.length > 0) {
+      const of = (kind: WayIn["kind"], one: string, many: string) => {
+        const n = waysIn.filter((w) => w.kind === kind).length;
+        return n === 0 ? [] : [n === 1 ? `a ${one}` : `${n} ${many}`];
+      };
+      const used = [...of("form", "form", "forms"), ...of("page", "landing page", "landing pages"), ...of("chat", "website chat", "website chats")];
+      const named = used.length > 1 ? `${used.slice(0, -1).join(", ")} and ${used[used.length - 1]}` : used[0];
+      throw new TRPCError({ code: "CONFLICT", message: `This product is what ${named} sell${waysIn.length === 1 ? "s" : ""}, so it can't be deleted. Archive it instead, or choose another product there first.` });
     }
     // Left alone they would be found by nobody, and made the company's they would be quoted about everything else it sells.
     if (documents.length > 0) {

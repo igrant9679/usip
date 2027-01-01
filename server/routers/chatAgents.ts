@@ -29,7 +29,7 @@ import { activeOwnerOrNull, isActiveMember, workspaceNotifyUserId } from "../_co
 import { getDb } from "../db";
 import { isWorkspaceLive } from "../_core/workspaceArchive";
 import {
-  activities, bookingLinks, chatAgentKnowledge, chatAgents, chatSessions, enrollments, leads, notifications, tasks, workspaces,
+  activities, bookingLinks, chatAgentKnowledge, chatAgents, chatSessions, enrollments, leads, notifications, products, tasks, workspaces,
 } from "../../drizzle/schema";
 import { bookSlotForLink, openSlotsForLink } from "./bookingLinks";
 import {
@@ -47,7 +47,7 @@ import { researchUseForRecipient } from "../services/research/recipient";
 import { getChatFunnelStats } from "../services/performanceMetrics";
 import { slugify } from "@shared/slugify";
 import { escapeLike } from "../services/peopleFilter";
-import { assertOwnerInWorkspace, assertRowInWorkspace, sequenceInWorkspace } from "../services/foreignIds";
+import { assertInWorkspace, assertOwnerInWorkspace, assertRowInWorkspace, sequenceInWorkspace } from "../services/foreignIds";
 
 /** When no more codes may go out (the per-chat or per-address limits): never leave them waiting for one. */
 export const CODE_NOT_SENT = "I wasn't able to send a verification code just now, so I can't look up your details here. Someone from the team will follow up with you by email.";
@@ -111,6 +111,8 @@ const contentInput = z.object({
   autoCreateLead: z.boolean().optional(),
   autoRoute: z.boolean().optional(),
   autoEnrollSequenceId: z.number().int().positive().nullable().optional(),
+  /** What it sells: it then answers about that product alone. */
+  productId: z.number().int().positive().nullable().optional(),
 });
 
 export const chatAgentsRouter = router({
@@ -170,6 +172,7 @@ export const chatAgentsRouter = router({
     // sequence it enrols visitors into, and whose calendar it books (G4).
     await assertRowInWorkspace(db, "sequence", input.autoEnrollSequenceId, ctx.workspace.id);
     await assertOwnerInWorkspace(ctx.workspace.id, input.bookingUserId);
+    await assertInWorkspace(db, products, input.productId, ctx.workspace.id, "Product");
     const name = input.name ?? "Website chat";
     const slug = `${slugify(name) || "chat"}-${Date.now().toString(36).slice(-4)}`.slice(0, 80);
     const r = await db.insert(chatAgents).values({
@@ -194,6 +197,7 @@ export const chatAgentsRouter = router({
       autoCreateLead: input.autoCreateLead ?? true,
       autoRoute: input.autoRoute ?? true,
       autoEnrollSequenceId: input.autoEnrollSequenceId ?? null,
+      productId: input.productId ?? null,
       createdByUserId: ctx.user.id,
     } as never);
     return { id: Number((r as any)[0]?.insertId ?? 0) || 0, slug };
@@ -206,6 +210,7 @@ export const chatAgentsRouter = router({
     // Same checks as create (G4).
     await assertRowInWorkspace(db, "sequence", rest.autoEnrollSequenceId, ctx.workspace.id);
     await assertOwnerInWorkspace(ctx.workspace.id, rest.bookingUserId);
+    await assertInWorkspace(db, products, rest.productId, ctx.workspace.id, "Product");
     const set: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(rest)) if (v !== undefined) set[k] = v;
     if (Object.keys(set).length === 0) return { ok: true as const };
@@ -635,6 +640,7 @@ export const chatAgentsRouter = router({
         workspaceId: agent.workspaceId,
         displayName: agent.displayName,
         persona: agent.persona,
+        productId: agent.productId,
         qualifyingQuestions: strArray(agent.qualifyingQuestions),
         messages,
         known,

@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "ways-in-per-product",
+    title: "Forms, landing pages and the website chat can sell one product",
+    body: "Choose what a form, a landing page or a chat agent sells. The chat then answers about that product alone, and so does its follow-up email. What the AI writes to people who fill in the form or page is about that product too, unless a campaign or sequence of theirs sells another. The switch at the top shows one product's or all.",
+    href: "/v2/inbound/forms",
+    at: "2027-01-02T00:05:00Z",
+  },
+  {
     id: "sequences-per-product",
     title: "A sequence can sell one product, and you can look at one at a time",
     body: "Choose what a sequence sells when you make it, or under its Settings. Its AI steps, and the AI's answers to people in it, are then about that product alone. With more than one product, a switch at the top of Sequences and Campaigns shows one product's or all of them, and remembers your choice.",

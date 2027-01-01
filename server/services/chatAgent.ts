@@ -412,6 +412,8 @@ export interface ChatTurnInput {
   workspaceId: number;
   displayName: string;
   persona: string | null;
+  /** What this agent sells, when it is one product: it answers about that one alone. */
+  productId?: number | null;
   qualifyingQuestions: string[];
   /** Full transcript INCLUDING the visitor message being answered. */
   messages: ChatMessage[];
@@ -457,7 +459,7 @@ export async function runChatTurn(input: ChatTurnInput): Promise<ChatTurn> {
   try {
     // With the knowledge-base passages that match what the visitor is asking
     // (2026-10-05), alongside this agent's own facts below.
-    brand = await buildBrandContext(input.workspaceId, { query: chatKnowledgeQuery(input.messages, input.pageContext) });
+    brand = await buildBrandContext(input.workspaceId, { query: chatKnowledgeQuery(input.messages, input.pageContext), productId: input.productId });
   } catch {
     /* brand context is a nicety, not a requirement */
   }

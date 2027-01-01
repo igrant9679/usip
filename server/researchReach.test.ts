@@ -292,7 +292,7 @@ describe("the website chat", () => {
   it("the follow-up email is written for the market of a known address", () => {
     const follow = read("server/services/chatFollowUp.ts");
     expect(follow).toContain("research: opts.research,");
-    expect(follow).toContain('research: await researchUseForRecipient(agent.workspaceId, "reply", { leadId: (s as any).leadId ?? null }, [email]),');
+    expect(follow).toContain('...(await researchUseForRecipient(agent.workspaceId, "reply", { leadId: (s as any).leadId ?? null }, [email])),');
   });
 });
 

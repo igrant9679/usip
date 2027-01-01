@@ -20,6 +20,18 @@ export function ProductSwitch() {
   );
 }
 
+/** The same on a page whose list has no filters, while the top bar is too narrow for it. */
+export function ProductSwitchHere() {
+  const view = useProductView();
+  if (!view.products.any) return null;
+  return (
+    <div className="flex min-w-0 items-center gap-2 @3xl/page:hidden" data-product-switch-here>
+      <Package aria-hidden className={view.productId == null ? "size-4 shrink-0 text-muted-foreground" : "size-4 shrink-0 text-primary"} />
+      <ProductSelect value={view.productId} onChange={view.set} none="All products" label="Product to show" className="h-8 w-full min-w-0 text-sm" />
+    </div>
+  );
+}
+
 /** The same choice among a list's filters, where a phone finds it. */
 export function ProductFilterGroup({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const view = useProductView();

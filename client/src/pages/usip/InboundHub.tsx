@@ -15,9 +15,9 @@ import { INBOUND_HOME } from "@/lib/moduleRoutes";
 export const INBOUND_TABS: readonly ModuleTab[] = [
   { id: "leads", label: "Leads", title: "Inbound enquiries waiting to be qualified", Page: lazyChunk(() => import("@/pages/usip/Leads")) },
   { id: "website-visitors", label: "Website visitors", title: "Companies that visited your site", Page: lazyChunk(() => import("@/pages/usip/WebsiteVisitors")) },
-  { id: "forms", label: "Forms", title: "Forms that create leads when someone submits", Page: lazyChunk(() => import("@/pages/usip/FormsV2")) },
-  { id: "landing-pages", label: "Landing pages", title: "Hosted pages with a form or a booking link", Page: lazyChunk(() => import("@/pages/usip/LandingPages")), adminOnly: true },
-  { id: "chat-agents", label: "Chat agents", title: "The chat on your website, and what it may say", Page: lazyChunk(() => import("@/pages/usip/ChatAgents")), adminOnly: true },
+  { id: "forms", label: "Forms", title: "Forms that create leads when someone submits", Page: lazyChunk(() => import("@/pages/usip/FormsV2")), byProduct: true },
+  { id: "landing-pages", label: "Landing pages", title: "Hosted pages with a form or a booking link", Page: lazyChunk(() => import("@/pages/usip/LandingPages")), adminOnly: true, byProduct: true },
+  { id: "chat-agents", label: "Chat agents", title: "The chat on your website, and what it may say", Page: lazyChunk(() => import("@/pages/usip/ChatAgents")), adminOnly: true, byProduct: true },
 ];
 
 export default function InboundHub() {
