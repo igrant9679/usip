@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "formatted-text-shows",
+    at: "2027-01-01T06:15:00Z",
+    title: "Lists, headings and links show as you wrote them",
+    body: "Bullets, numbers, headings, quotes and the space between paragraphs now show in every text box, in every email preview and on the proposal page your client opens. Company briefs are laid out too. Emails are shown on white in the dark theme, so their text can always be read, and the email builder shows the whole of a long block.",
+  },
+  {
     id: "messages-with-a-gap",
     at: "2027-01-01T05:45:00Z",
     title: "A campaign message with a gap in it waits for you",

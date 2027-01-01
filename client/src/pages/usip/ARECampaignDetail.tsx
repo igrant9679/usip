@@ -1632,7 +1632,7 @@ function SequenceDrawer({ row, campaignGapDays, onClose, refetch }: { row: any; 
                 {s.subject && <div className="font-medium text-foreground">Subject: {s.subject}</div>}
                 {body
                   ? isHtmlBody(body)
-                    ? <div className="prose prose-xs dark:prose-invert max-w-none text-foreground/90"
+                    ? <div className="prose text-foreground/90"
                         dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(body) }} />
                     : <div className="whitespace-pre-wrap text-foreground/90">{body}</div>
                   : <div className="italic text-muted-foreground">No body yet — click Edit.</div>}

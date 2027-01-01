@@ -40,6 +40,7 @@ import {
 import { confirmAction, ConfirmButton } from "@/components/usip/Common";
 import { getActiveWorkspaceId } from "@/lib/activeWorkspace";
 import { pressable } from "@/lib/pressable";
+import { sanitizeEmailHtml } from "@/lib/sanitizeHtml";
 import { useIsMobile } from "@/hooks/useMobile";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
@@ -455,8 +456,9 @@ function CanvasBlock({
       case "text":
         return (
           <div
+            className="prose"
             style={{ fontSize: p.fontSize, color: p.color, padding: "8px 0" }}
-            dangerouslySetInnerHTML={{ __html: p.content || "<p>Text block</p>" }}
+            dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(p.content) || "<p>Text block</p>" }}
           />
         );
       case "image":
@@ -499,12 +501,14 @@ function CanvasBlock({
         return (
           <div className="flex gap-2">
             <div
+              className="prose"
               style={{ flex: p.split, fontSize: 12, color: "#555" }}
-              dangerouslySetInnerHTML={{ __html: p.leftContent || "" }}
+              dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(p.leftContent) }}
             />
             <div
+              className="prose"
               style={{ flex: 100 - p.split, fontSize: 12, color: "#555" }}
-              dangerouslySetInnerHTML={{ __html: p.rightContent || "" }}
+              dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(p.rightContent) }}
             />
           </div>
         );
@@ -512,8 +516,9 @@ function CanvasBlock({
         return (
           <div style={{ background: p.bgColor, padding: "10px 16px", borderRadius: 4 }}>
             <div
+              className="prose"
               style={{ color: p.textColor, fontSize: 11 }}
-              dangerouslySetInnerHTML={{ __html: p.content || "" }}
+              dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(p.content) }}
             />
           </div>
         );
@@ -544,8 +549,9 @@ function CanvasBlock({
         <span className="capitalize">{block.type.replace("_", " ")}</span>
       </div>
 
-      {/* Preview */}
-      <div className="pointer-events-none select-none overflow-hidden max-h-40">
+      {/* The block as it will be read: on white, and all of it. A long text used
+          to stop after 160 px without a word. */}
+      <div className="paper pointer-events-none select-none overflow-hidden rounded-md p-2">
         {renderPreview()}
       </div>
 
@@ -808,7 +814,7 @@ function SavedSectionsPanel({
                   <div
                     className="scale-[0.25] origin-top-left"
                     style={{ width: "400%", height: "400%" }}
-                    dangerouslySetInnerHTML={{ __html: section.previewHtml }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(section.previewHtml) }}
                   />
                 </div>
               ) : (
@@ -2059,6 +2065,8 @@ export function Builder({ templateId }: { templateId: number }) {
             >
               <iframe
                 srcDoc={previewHtml}
+                // A template can come from a colleague: nothing in it runs here.
+                sandbox=""
                 className="w-full border-0"
                 style={{ minHeight: 500 }}
                 title="Email preview"

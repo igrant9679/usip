@@ -144,7 +144,9 @@ describe("the default teal, as words (owner's yes, 2026-12-31)", () => {
   it("a dark page, the other palettes and a workspace's own colour keep theirs", () => {
     const at = css.indexOf(".dark, [data-theme] { --primary-text: var(--primary); }");
     expect(at).toBeGreaterThan(css.indexOf("--primary-text: #007058;"));
-    expect(css.match(/--primary-text:/g)).toHaveLength(2);
+    // The third is .paper, white in every theme: the deep teal is the one that reads there.
+    expect(css.match(/--primary-text:/g)).toHaveLength(3);
+    expect(css.split(".paper {")[1]!.split("}")[0]).toContain("--primary-text: #007058;");
     expect(read("client/src/components/usip/WorkspaceBrandingSync.tsx")).toContain('const BRAND_PROPS = ["--primary", "--primary-text",');
   });
 });

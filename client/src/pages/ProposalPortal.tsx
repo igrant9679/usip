@@ -50,9 +50,9 @@ import { formatMoney } from "@shared/quoteTotals";
  */
 function SectionBody({ content }: { content: string }) {
   if (/<\/?[a-z][a-z0-9]*[\s>]/i.test(content)) {
-    return <div className="prose prose-sm max-w-none text-gray-700" dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(content) }} />;
+    return <div className="paper prose text-sm text-gray-700" dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(content) }} />;
   }
-  return <div className="prose prose-sm max-w-none text-gray-700"><Streamdown>{content}</Streamdown></div>;
+  return <div className="paper prose text-sm text-gray-700"><Streamdown>{content}</Streamdown></div>;
 }
 
 /**

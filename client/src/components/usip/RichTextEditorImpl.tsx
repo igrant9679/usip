@@ -586,7 +586,7 @@ export function RichTextEditor({
           typed next went nowhere. */}
       <EditorContent
         editor={editor}
-        className="flex flex-col flex-1 overflow-y-auto prose prose-sm dark:prose-invert max-w-none focus:outline-none [&>.ProseMirror]:grow [&>.ProseMirror]:shrink-0 [&>.ProseMirror]:px-4 [&>.ProseMirror]:py-3 [&_.ProseMirror]:outline-none [&_.ProseMirror_p.is-editor-empty:first-child::before]:text-muted-foreground [&_.ProseMirror_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_.ProseMirror_p.is-editor-empty:first-child::before]:float-left [&_.ProseMirror_p.is-editor-empty:first-child::before]:pointer-events-none [&_.ProseMirror_p.is-editor-empty:first-child::before]:h-0"
+        className="flex flex-col flex-1 overflow-y-auto prose text-sm focus:outline-none [&>.ProseMirror]:grow [&>.ProseMirror]:shrink-0 [&>.ProseMirror]:px-4 [&>.ProseMirror]:py-3 [&_.ProseMirror]:outline-none [&_.ProseMirror_p.is-editor-empty:first-child::before]:text-muted-foreground [&_.ProseMirror_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_.ProseMirror_p.is-editor-empty:first-child::before]:float-left [&_.ProseMirror_p.is-editor-empty:first-child::before]:pointer-events-none [&_.ProseMirror_p.is-editor-empty:first-child::before]:h-0"
         style={{ minHeight, maxHeight }}
       />
 

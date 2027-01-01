@@ -406,6 +406,43 @@
   .focus-card {
     @apply rounded-lg border bg-card p-4 shadow-sm;
   }
+
+  /* Formatted text: what the rich editor holds, and every preview of it
+     (2027-01-01). The class stood on fourteen of them from the first version
+     with no rules behind it, so lists had no bullets, headings were the size
+     of the text and paragraphs ran together, on the page a client gets too.
+     Drawn as a mail program draws it, since that is where most of it is read;
+     sizes follow the text around it, and the colours are the app's. */
+  .prose {
+    overflow-wrap: break-word;
+  }
+  /* A sheet that stays white in the dark theme, with the words, links and rules
+     to match: an email, or a proposal a client reads. Emails carry their own
+     dark text, which was black on black in the builder and the mailbox. */
+  .paper {
+    background: #fff;
+    color: #1a1a1a;
+    --primary-text: #007058;
+    --border: #d9dcdc;
+  }
+  .prose :where(p, ul, ol, blockquote, pre) { margin-block: 1em; }
+  .prose :where(h1, h2, h3, h4, h5, h6) { font-weight: 700; line-height: 1.25; margin-block: 1em 0.5em; }
+  .prose :where(h1) { font-size: 1.75em; }
+  .prose :where(h2) { font-size: 1.4em; }
+  .prose :where(h3) { font-size: 1.15em; }
+  .prose :where(ul, ol) { padding-inline-start: 1.75em; }
+  .prose :where(ul) { list-style: disc; }
+  .prose :where(ul ul) { list-style: circle; }
+  .prose :where(ol) { list-style: decimal; }
+  .prose :where(li > p, li > ul, li > ol) { margin-block: 0.25em; }
+  .prose :where(a[href]) { color: var(--primary-text); text-decoration: underline; text-underline-offset: 2px; }
+  .prose :where(blockquote) { border-inline-start: 3px solid var(--border); padding-inline-start: 1em; }
+  .prose :where(hr) { margin-block: 1.25em; }
+  .prose :where(code) { font-family: var(--font-mono); font-size: 0.9em; }
+  .prose :where(pre) { overflow-x: auto; }
+  /* No gap above the first line or below the last; the editor has a box of its own in between. */
+  .prose > :where(:first-child), .prose > .ProseMirror > :where(:first-child) { margin-block-start: 0; }
+  .prose > :where(:last-child), .prose > .ProseMirror > :where(:last-child) { margin-block-end: 0; }
 }
 
 /* Phone sweep (owner, 2026-12-08): on a touch screen a small icon control
