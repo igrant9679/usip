@@ -15,11 +15,15 @@
  *   · its owner as a super_admin member, or the owner's pending invitation
  *     when they have never signed in (`owner.invite`);
  *   · its workspace_settings row, up front: several setters make it lazily
- *     but not all do, and a missing row makes a save look like it worked;
+ *     but not all do, and a missing row makes a save look like it worked. With
+ *     the maker's time zone when the caller knows it (2026-12-31): on the UTC
+ *     default the send window, the day's counts and the activity times are
+ *     all hours off for almost everybody;
  *   · the Help Center content, always. Demo data only when asked for: a
  *     client workspace full of invented accounts is worse than an empty one.
  */
 import { eq } from "drizzle-orm";
+import { safeTimezone } from "@shared/availability";
 import { slugify } from "@shared/slugify";
 import { workspaceMembers, workspaceSettings, workspaces } from "../../drizzle/schema";
 import { insertIdOf } from "../_core/insertId";
@@ -47,6 +51,8 @@ export type NewWorkspace = {
     invite?: { token: string; expiresAt: Date | null } | null;
   };
   seedDemoData?: boolean;
+  /** The time zone its days and send window run in; UTC when not given or not a real one. */
+  timezone?: string | null;
   /** Names the caller in the log lines ("workspace.create", "membership.provision"). */
   logTag: string;
 };
@@ -110,7 +116,7 @@ export async function createWorkspace(db: Db, input: NewWorkspace): Promise<{ id
   });
 
   try {
-    await db.insert(workspaceSettings).values({ workspaceId });
+    await db.insert(workspaceSettings).values({ workspaceId, timezone: safeTimezone(input.timezone) });
   } catch (e) {
     console.error(`[${input.logTag}] settings row failed:`, (e as Error).message);
   }

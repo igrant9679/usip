@@ -39,6 +39,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
+import { NO_AUDIENCE } from "@shared/startRefusal";
 import { TIMEZONE_UNSET_ON_LAUNCH } from "@shared/sendWindow";
 import { __resetJobRunnerForTests, tickJobs } from "./services/jobs/runner";
 
@@ -228,6 +229,19 @@ describe("a campaign's first launch on the UTC default (A31)", () => {
     // With an account connected, the same launch goes ahead.
     rows("unipile_accounts").push({ id: 90, workspaceId: WS, userId: ADMIN, unipileAccountId: "acc-admin", provider: "LINKEDIN", status: "connected" });
     await caller(ADMIN).are.campaigns.create({ ...input, name: "With account", launch: true } as any);
+    expect(rows("are_campaigns")).toHaveLength(before + 2);
+  });
+
+  it("a launch with nobody to look for is refused; its own targeting, or a persona's, is enough (2027-01-01)", async () => {
+    rows("icp_profiles").length = 0;
+    rows("unipile_accounts").push({ id: 90, workspaceId: WS, userId: ADMIN, unipileAccountId: "acc-admin", provider: "LINKEDIN", status: "connected" });
+    const input = { name: "For nobody", channelsEnabled: { email: false, linkedin: true, sms: false, voice: false }, launch: true };
+    const before = rows("are_campaigns").length;
+    await expect(caller(ADMIN).are.campaigns.create(input as any)).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: expect.stringContaining(NO_AUDIENCE) });
+    expect(rows("are_campaigns")).toHaveLength(before);
+    await caller(ADMIN).are.campaigns.create({ ...input, name: "Its own", icpOverrides: { targetTitles: ["Controller"] } } as any);
+    rows("personas").push({ id: 5, workspaceId: WS, name: "Finance", targetTitles: ["Finance Director"], targetIndustries: [], targetGeographies: [], keywords: [] });
+    await caller(ADMIN).are.campaigns.create({ ...input, name: "A persona's", personaId: 5 } as any);
     expect(rows("are_campaigns")).toHaveLength(before + 2);
   });
 

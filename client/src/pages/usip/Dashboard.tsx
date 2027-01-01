@@ -69,13 +69,12 @@ import {
 import { invalidateDealReads } from "@/lib/entityCache";
 
 /* ─── constants ───────────────────────────────────────────────────────────── */
-const DEFAULT_GOALS: Record<string, number> = {
-  pipelineValue: 5_000_000,
-  closedWon:     20,
-  activeLeads:   100,
-  customers:     50,
-  staleProposals: 5,
-};
+/**
+ * No goal until somebody sets one (2026-12-31). Every card used to start on a
+ * goal nobody chose ($5.0M of pipeline, 20 deals won), so a new workspace was
+ * at "0% of goal" against numbers this page had made up.
+ */
+const NO_GOALS: Record<string, number> = {};
 
 /* ─── helpers ─────────────────────────────────────────────────────────────── */
 const fmt$ = (n: number) => {
@@ -150,15 +149,17 @@ function GoalBar({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-  const goal = goals[goalKey] ?? DEFAULT_GOALS[goalKey] ?? 100;
-  const pct = Math.min(Math.round((current / goal) * 100), 100);
+  const chosen: number | undefined = goals[goalKey];
+  const goal = chosen ?? 0;
+  const pct = chosen ? Math.min(Math.round((current / chosen) * 100), 100) : 0;
   const met = lowerIsBetter ? current <= goal : current >= goal;
+  const word = lowerIsBetter ? "limit" : "goal";
   const barColor = lowerIsBetter
     ? (current > goal ? "#F87171" : pct >= 70 ? "#FCD34D" : "#34D399")
     : (met ? "#34D399" : pct >= 70 ? "#FCD34D" : "#60A5FA");
 
   const startEdit = () => {
-    setDraft(String(goal));
+    setDraft(chosen ? String(chosen) : "");
     setEditing(true);
     setTimeout(() => inputRef.current?.select(), 0);
   };
@@ -172,7 +173,9 @@ function GoalBar({
   return (
     <div className="mt-2 space-y-1">
       <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-        {lowerIsBetter ? (
+        {!chosen ? (
+          <span>No {word} set</span>
+        ) : lowerIsBetter ? (
           <span className={met ? "" : "text-red-600 dark:text-red-400 font-semibold"}>
             {met ? `${goal - current} under the limit` : `${current - goal} over the limit`}
           </span>
@@ -183,7 +186,7 @@ function GoalBar({
         )}
         {editing ? (
           <div className="flex items-center gap-1">
-            <input aria-label="Name"
+            <input aria-label={lowerIsBetter ? "Limit" : "Goal"}
               ref={inputRef}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -203,17 +206,19 @@ function GoalBar({
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); startEdit(); }}
             className="flex items-center gap-0.5 hover:text-foreground transition-colors"
           >
-            {lowerIsBetter ? "Limit" : "Goal"}: {isMoney ? fmt$(goal) : goal.toLocaleString()}
+            {chosen ? <>{lowerIsBetter ? "Limit" : "Goal"}: {isMoney ? fmt$(chosen) : chosen.toLocaleString()}</> : `Set a ${word}`}
             <Pencil className="size-2.5 ml-0.5" />
           </button>
         )}
       </div>
-      <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
-        <div
-          className="h-full rounded-full transition-all duration-700"
-          style={{ width: `${pct}%`, background: barColor }}
-        />
-      </div>
+      {chosen ? (
+        <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
+          <div
+            className="h-full rounded-full transition-all duration-700"
+            style={{ width: `${pct}%`, background: barColor }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -329,9 +334,9 @@ export function DashboardOverview() {
   // Goals are this browser's, and this workspace's alone (G69).
   const { current: workspace } = useWorkspace();
   const wsId = workspace?.id ?? null;
-  const [goals, setGoals] = useState<Record<string, number>>({ ...DEFAULT_GOALS });
+  const [goals, setGoals] = useState<Record<string, number>>(NO_GOALS);
   useEffect(() => {
-    if (wsId != null) setGoals(readGoals(localStorage, wsId, DEFAULT_GOALS));
+    if (wsId != null) setGoals(readGoals(localStorage, wsId, NO_GOALS));
   }, [wsId]);
 
   const handleGoalChange = useCallback((key: string, val: number) => {

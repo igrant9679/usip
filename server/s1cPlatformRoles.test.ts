@@ -223,6 +223,6 @@ describe("G39: the assistant's conversation stays in its workspace", () => {
     expect(clear).toContain("assistantStore.reset();");
     // …and both ways a tab changes workspace go through it.
     expect(ctx.slice(ctx.indexOf("const switchTo = useCallback("), ctx.indexOf("[clearWorkspaceData],"))).toContain("clearWorkspaceData();");
-    expect(ctx).toContain("if (moved) clearWorkspaceData();");
+    expect(ctx).toContain("if (clear) clearWorkspaceData();");
   });
 });

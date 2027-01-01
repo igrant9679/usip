@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { useResearchRoles } from "./ResearchFields";
 
 const OPTIONS = [
-  { id: "inferred", label: "This ICP (learned from your deals)" },
+  { id: "inferred", label: "This ICP" },
   { id: "research", label: "Your researched sectors" },
   { id: "merged", label: "Both" },
 ] as const;

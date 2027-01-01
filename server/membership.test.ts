@@ -858,6 +858,17 @@ describe("the app's door", () => {
     expect(rows("workspaces")).toHaveLength(2);
   });
 
+  it("starts on the newcomer's own clock, and on UTC when the browser's answer is no zone", async () => {
+    process.env.SELF_SERVE_SIGNUP = "trial";
+    const zoneOf = (id: number) => rows("workspace_settings").find((s) => s.workspaceId === id).timezone;
+    newcomer();
+    expect(zoneOf((await caller(7, null).workspace.createOwn({ name: "Fresh Start", timezone: "America/Chicago" })).id)).toBe("America/Chicago");
+    // One more, made from it, keeps its clock.
+    expect(zoneOf((await caller(7, rows("workspaces").at(-1).id).workspace.create({ name: "Second Site" })).id)).toBe("America/Chicago");
+    rows("users").push(user(9, "other@start.example", { emailVerifiedAt: new Date() }));
+    expect(zoneOf((await caller(9, null).workspace.createOwn({ name: "Elsewhere", timezone: "Mars/Olympus" })).id)).toBe("UTC");
+  });
+
   it("makes one workspace for a double click", async () => {
     process.env.SELF_SERVE_SIGNUP = "trial";
     const u = newcomer();

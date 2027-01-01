@@ -65,6 +65,25 @@ export function chooseWorkspace<W extends SwitchableWorkspace>(list: W[], wanted
 }
 
 /**
+ * What this tab does when the list of workspaces has answered: the workspace
+ * to move to (null: stay), and whether what is cached has to go.
+ *
+ * It goes when the tab is moved off a workspace it lost, and when the person
+ * had no workspace until now (2026-12-31). The page under the gate asks for
+ * its numbers while the list is still loading, so for somebody who just
+ * signed up each was refused, and the first thing their new workspace showed
+ * them was "Couldn't load 2 parts of this page".
+ */
+export function tabMove<W extends SwitchableWorkspace>(
+  list: W[], currentId: number | null, hadNone: boolean,
+): { to: number | null; clear: boolean } {
+  const next = chooseWorkspace(list, currentId);
+  if (!next) return { to: null, clear: false };
+  const move = next.id !== currentId;
+  return { to: move ? next.id : null, clear: hadNone || (move && currentId != null) };
+}
+
+/**
  * The cached queries a workspace switch keeps: only the list of workspaces,
  * which is the same from every one. Everything else is the old workspace's
  * data and is cleared, so it isn't shown while the new one loads (audit

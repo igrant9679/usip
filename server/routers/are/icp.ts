@@ -10,7 +10,8 @@
  *   icp.getCurrent   — latest active ICP for the workspace
  *   icp.getHistory   — all versions with summary
  *   icp.regenerate   — trigger immediate AI re-inference
- *   icp.override     — manually adjust ICP weights
+ *   icp.override     — manually adjust ICP weights, or write the first
+ *                      profile by hand when the workspace has none
  */
 import { archivedWorkspaceIds } from "../../_core/workspaceArchive";
 import { TRPCError } from "@trpc/server";
@@ -31,10 +32,16 @@ import { researchPriorForIcp } from "../../services/research/targetingPrior";
 import { router } from "../../_core/trpc";
 import { managerProcedure, workspaceProcedure } from "../../_core/workspace";
 import { icpStoredFromLabels } from "@shared/icpShape";
-import { ICP_PINNABLE_FIELDS, applyIcpPins, icpFieldChanged, readIcpPins, storedIcpPins } from "../../services/are/icpPins";
+import { ICP_PINNABLE_FIELDS, applyIcpPins, icpFieldChanged, readIcpPins, storedIcpPins, type IcpPins } from "../../services/are/icpPins";
 
 /** An edited ICP list: plain labels, as the Override dialog sends them. */
 const icpLabelList = z.array(z.string().trim().min(1).max(120)).max(50);
+
+/** What a first profile written by hand has to say: who, in which field, or where. */
+export const FIRST_ICP_NEEDS = "Add at least one job title, industry or place.";
+/** Why there is nothing to run: an answer worked out from nothing would be made up. */
+export const ICP_NO_EVIDENCE =
+  "There is nothing to learn from yet: no won or lost deals, no answers from people you wrote to, and no researched market. Write who you sell to yourself; the AI learns from your deals once there are some.";
 
 /* ─── ICP Inference Engine ───────────────────────────────────────────────── */
 
@@ -190,6 +197,13 @@ async function inferIcp(workspaceId: number): Promise<void> {
 
   // Research phase 4: the researched sectors are prior knowledge ("" without research).
   const researchPrior = await researchPriorForIcp(workspaceId);
+  // The prompt asks for a best inference whatever the sample, so with no
+  // evidence of any kind the answer would be invented, and every campaign
+  // without targeting of its own would search for it (2026-12-31). The daily
+  // run never gets here without evidence; the button on a new workspace did.
+  if (sampleCount === 0 && lostDeals.length === 0 && funnelContacted === 0 && !researchPrior) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: ICP_NO_EVIDENCE });
+  }
   const userPrompt = `
 ## Won Deal Statistics (${sampleCount} deals)
 - Average deal value: $${avgDealValue.toLocaleString()}
@@ -544,6 +558,57 @@ export async function runIcpInferenceAllWorkspaces(): Promise<{ regenerated: num
   return { regenerated, skipped, failed };
 }
 
+type IcpEdit = {
+  targetIndustries?: string[]; targetTitles?: string[]; targetGeographies?: string[]; targetTechStack?: string[]; antiPatterns?: string[];
+  targetCompanySizeMin?: number; targetCompanySizeMax?: number; targetRevenueMin?: number; targetRevenueMax?: number;
+};
+
+/**
+ * The first profile, written by a person. Only what they filled in is stored
+ * and pinned, so the AI can add the rest later. Confidence and won deals stay
+ * 0: nothing was inferred, and the page says "written by hand" instead.
+ */
+async function writeFirstIcp(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, input: IcpEdit) {
+  const list = (labels: string[] | undefined, kind: Parameters<typeof icpStoredFromLabels>[2]) => {
+    const stored = icpStoredFromLabels(labels ?? [], null, kind);
+    return stored.length > 0 ? stored : undefined;
+  };
+  const written: IcpPins = {
+    targetIndustries: list(input.targetIndustries, "industry"),
+    targetTitles: list(input.targetTitles, "title"),
+    targetGeographies: list(input.targetGeographies, "geography"),
+    targetTechStack: list(input.targetTechStack, "technology"),
+    antiPatterns: list(input.antiPatterns, "antiPattern"),
+    targetCompanySizeMin: input.targetCompanySizeMin,
+    targetCompanySizeMax: input.targetCompanySizeMax,
+    targetRevenueMin: input.targetRevenueMin === undefined ? undefined : String(input.targetRevenueMin),
+    targetRevenueMax: input.targetRevenueMax === undefined ? undefined : String(input.targetRevenueMax),
+  };
+  if (!written.targetTitles && !written.targetIndustries && !written.targetGeographies) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: FIRST_ICP_NEEDS });
+  }
+  const pins = Object.fromEntries(Object.entries(written).filter(([, v]) => v !== undefined)) as IcpPins;
+  let version = 1;
+  await db.transaction(async (tx) => {
+    const [latest] = await tx
+      .select({ version: icpProfiles.version })
+      .from(icpProfiles)
+      .where(eq(icpProfiles.workspaceId, workspaceId))
+      .orderBy(desc(icpProfiles.version))
+      .limit(1);
+    version = (latest?.version ?? 0) + 1;
+    await tx.update(icpProfiles).set({ isActive: false }).where(eq(icpProfiles.workspaceId, workspaceId));
+    await tx.insert(icpProfiles).values({
+      ...pins,
+      workspaceId,
+      version,
+      isActive: true,
+      manualOverrides: storedIcpPins(pins),
+    } as typeof icpProfiles.$inferInsert);
+  });
+  return { success: true, version, pinned: Object.keys(pins) };
+}
+
 export const icpRouter = router({
   /** Return the latest active ICP for the workspace */
   getCurrent: workspaceProcedure.query(async ({ ctx }) => {
@@ -621,11 +686,17 @@ export const icpRouter = router({
    * the version the dialog was opened on; a save over a version that has been
    * replaced since is refused, so stale values cannot overwrite a new one.
    * `releasePins` lets the AI set the pinned fields again.
+   *
+   * With no profile yet this writes the first one (2026-12-31). A new
+   * workspace has no deals to infer from, so "Say who you sell to" on its
+   * setup list led to a page where nobody could say it. What is filled in is
+   * pinned like any other edit. `baseProfileId: null` says the dialog was
+   * opened on no profile, so it can't save over one made meanwhile.
    */
   override: managerProcedure
     .input(
       z.object({
-        baseProfileId: z.number().int().optional(),
+        baseProfileId: z.number().int().nullable().optional(),
         releasePins: z.boolean().optional(),
         targetIndustries: icpLabelList.optional(),
         targetCompanySizeMin: z.number().optional(),
@@ -646,7 +717,12 @@ export const icpRouter = router({
         .from(icpProfiles)
         .where(and(eq(icpProfiles.workspaceId, ctx.workspace.id), eq(icpProfiles.isActive, true)))
         .limit(1);
-      if (!current) throw new TRPCError({ code: "NOT_FOUND", message: "No active ICP. Run regenerate first." });
+      if (!current) {
+        if (input.baseProfileId != null || input.releasePins) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "There is no ICP to change any more. Close this and open it again." });
+        }
+        return writeFirstIcp(db, ctx.workspace.id, input);
+      }
       if (input.baseProfileId !== undefined && input.baseProfileId !== current.id) {
         throw new TRPCError({
           code: "CONFLICT",

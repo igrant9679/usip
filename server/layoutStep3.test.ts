@@ -120,7 +120,8 @@ describe("every way in points at the hub", () => {
   it("the server's own links and redirects use the new addresses", () => {
     expect(read("server/graphOAuth.ts")).toContain('return res.redirect(302, "/v2/settings/connected-accounts?graph=connected");');
     expect(read("server/services/sendingStatus.ts")).toContain('href: "/v2/settings/linkedin-limits",');
-    expect(read("server/services/are/campaignPreflight.ts")).toContain('href: "/v2/settings/connected-accounts",');
+    expect(read("shared/startRefusal.ts")).toContain('LINKEDIN_HREF = "/v2/settings/connected-accounts";');
+    expect(read("server/services/are/campaignPreflight.ts")).toContain("href: LINKEDIN_HREF,");
     expect(read("server/routers/unipile.ts")).toContain('"/v2/settings/social-accounts" : "/v2/settings/connected-accounts"');
   });
 

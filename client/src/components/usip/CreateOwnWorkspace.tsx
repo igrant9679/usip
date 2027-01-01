@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ExternalLink, Loader2 } from "lucide-react";
+import { browserTimezone } from "@/lib/browserTimezone";
 
 export function CreateOwnWorkspace({ open, offer, plansUrl }: { open: boolean; offer: string; plansUrl: string | null }) {
   const [name, setName] = useState("");
@@ -48,7 +49,7 @@ export function CreateOwnWorkspace({ open, offer, plansUrl }: { open: boolean; o
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (trimmed.length < 2 || create.isPending) return;
-    create.mutate({ name: trimmed });
+    create.mutate({ name: trimmed, timezone: browserTimezone() });
   };
 
   return (

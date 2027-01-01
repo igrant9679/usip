@@ -68,11 +68,15 @@ export const workspaceRouter = router({
    * services/membership.createOwnWorkspace claims before it makes.
    */
   createOwn: protectedProcedure
-    .input(z.object({ name: z.string().trim().min(2).max(120) }))
+    .input(z.object({
+      name: z.string().trim().min(2).max(120),
+      /** The browser's time zone. One the server doesn't know is read as UTC, never refused. */
+      timezone: z.string().max(64).optional(),
+    }))
     .mutation(async ({ ctx, input }) => {
       const { createOwnWorkspace, MembershipError } = await import("../services/membership");
       try {
-        return await createOwnWorkspace(ctx.user, input.name);
+        return await createOwnWorkspace(ctx.user, input.name, input.timezone);
       } catch (e) {
         if (e instanceof MembershipError) {
           throw new TRPCError({
@@ -151,12 +155,15 @@ export const workspaceRouter = router({
       // The making of it is shared with the two sign-up doors
       // (services/workspaceCreation.ts): slug, owner, settings row, content.
       const { createWorkspace, WorkspaceCreationError } = await import("../services/workspaceCreation");
+      const { getWorkspaceTimezone } = await import("../services/workspaceTimezone");
       try {
         return await createWorkspace(db, {
           name: input.name,
           allowance,
           owner: { userId: ctx.user.id, title: "Owner" },
           seedDemoData: input.seedDemoData,
+          // The clock of the workspace it is made from; change it in its settings.
+          timezone: await getWorkspaceTimezone(ctx.workspace.id),
           logTag: "workspace.create",
         });
       } catch (e) {

@@ -11,7 +11,7 @@
  * Google Business keep their plain labels from @shared/areSources.
  */
 import { trpc } from "@/lib/trpc";
-import { ARE_SOURCES, type AreSourceId } from "@shared/areSources";
+import { ARE_SOURCES, toggledSources, type AreSourceId } from "@shared/areSources";
 import { PROSPECT_DATABASE_SLUGS, isProspectDatabase } from "@shared/prospectSources";
 import { anonymizeVendorText, type SourceName } from "@shared/sourceNames";
 
@@ -67,6 +67,46 @@ export function sourceChoices(names: Pick<SourceNamer, "label" | "list">): Array
   const place = (id: string) => (isProspectDatabase(id) ? 1 + (names.list.find((n) => n.slug === id)?.number ?? 0) : 0);
   return ARE_SOURCES.map((s) => ({ id: s.id, label: names.label(s.id), description: s.description }))
     .sort((a, b) => place(a.id) - place(b.id));
+}
+
+/**
+ * The boxes a campaign offers. A workspace on a plan finds people through one
+ * prospect database at a time (prospectSourceChoice), so only that one is
+ * offered: four boxes read as four searches, and three of them did nothing
+ * (2027-01-01). `single` is that database, null for a workspace on no plan.
+ */
+export function offeredSources(names: Pick<SourceNamer, "label" | "description" | "list">, single: string | null): Array<{ id: string; label: string; description: string }> {
+  const rows = sourceChoices(names);
+  if (!single) return rows;
+  const own = rows.filter((s) => !isProspectDatabase(s.id));
+  return [...own, rows.find((s) => s.id === single) ?? { id: single, label: names.label(single), description: names.description(single) }];
+}
+
+/** Whether a box is ticked: the plan's one database stands for any database in the list, as the engine reads it. */
+export function sourceTicked(list: readonly string[], id: string, single: string | null): boolean {
+  return id === single ? list.some((s) => isProspectDatabase(s)) : list.includes(id);
+}
+
+/**
+ * The list after a press on a box. Unticking the plan's one database takes
+ * every database out. A plan may use one that a campaign's list can't name
+ * (A-Leads and CluGTM are not in ARE_SOURCES); any database stands for it, so
+ * the first one that can be stored is.
+ */
+export function toggledOffered(list: readonly string[], id: string, single: string | null): string[] {
+  if (id !== single) return toggledSources(list, id);
+  if (sourceTicked(list, id, single)) return list.filter((s) => !isProspectDatabase(s));
+  const stored = ARE_SOURCES.some((s) => s.id === id) ? id : ARE_SOURCES.find((s) => isProspectDatabase(s.id))!.id;
+  return [...list, stored];
+}
+
+/** Beside the boxes of a workspace on a plan. */
+export const ONE_SOURCE_NOTE = "On your plan, new people come from one prospect source at a time. An admin can change which one under Settings → Data sources.";
+
+/** The one prospect database this workspace's plan searches, or null (no plan, or not known yet). */
+export function useSingleSource(enabled = true): string | null {
+  const q = trpc.prospectSources.choices.useQuery(undefined, { enabled, retry: false, staleTime: 60_000 });
+  return q.data?.onPlan ? q.data.current : null;
 }
 
 /**

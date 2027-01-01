@@ -136,7 +136,7 @@ describe("the pre-flight names what is missing, and blocks only what would fail"
 
   it("a ready email campaign: nothing blocks; the missing Reoon key is a warning", async () => {
     const r = await caller().are.campaigns.preflight({ id: 8 });
-    expect(keys(r)).toEqual({ sender: "ok", reoon: "missing", sources: "ok", timezone: "ok", pause: "ok" });
+    expect(keys(r)).toEqual({ sender: "ok", reoon: "missing", sources: "ok", audience: "ok", timezone: "ok", pause: "ok" });
     expect(r.canActivate).toBe(true);
   });
 

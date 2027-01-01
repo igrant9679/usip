@@ -69,6 +69,7 @@ beforeEach(() => {
   rows("are_campaigns").push({
     id: 13, workspaceId: WS, name: "Example counties", status: "paused", autonomyMode: "batch_approval", autoApproveThreshold: null, dailySendCap: 40,
     channelsEnabled: { email: true }, prospectSources: ["internal"], ownerUserId: ME, startedAt: new Date(Date.now() - 90 * DAY), archivedAt: null, targetProspectCount: 100,
+    icpOverrides: { targetTitles: ["County Administrator"] },
   });
   rows("ai_help_conversations").push({ id: 55, workspaceId: WS, userId: ME, lastMessageAt: new Date() });
 });

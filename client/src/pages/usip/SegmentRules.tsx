@@ -120,11 +120,13 @@ export default function SegmentRules() {
       </PageHeader>
 
       <div className="p-4 md:p-5 space-y-6">
-        {/* Said here as well as in the header, whose text an admin can replace (P21). */}
-        <p className="text-xs text-muted-foreground">
-          Rules enrol People (segments moved from CRM contacts on 2026-11-07). Every rule on a moved segment was switched off:
-          use Dry run to see who it would enrol now, then turn it on again.
-        </p>
+        {/* Said here as well as in the header, whose text an admin can replace (P21). Only where segments did move. */}
+        {segments.data?.some((s) => s.movedToPeopleAt) && (
+          <p className="text-xs text-muted-foreground">
+            Rules enrol People (segments moved from CRM contacts on 2026-11-07). Every rule on a moved segment was switched off:
+            use Dry run to see who it would enrol now, then turn it on again.
+          </p>
+        )}
 
         {isAdmin && (
           <div className="border border-border rounded-xl p-4 bg-card">

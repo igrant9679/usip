@@ -52,6 +52,8 @@ beforeEach(() => {
     topConversionSignals: [{ signal: "Budget season", correlation_score: 0.4 }],
     targetCompanySizeMin: 50, targetCompanySizeMax: 500, manualOverrides: null, createdAt: new Date(), generatedAt: new Date(),
   });
+  // Something to learn from: since 2026-12-31 an inference with no evidence at all is refused.
+  rows("opportunities").push({ id: 1, workspaceId: WS, name: "Won", stage: "won", value: "1000.00", createdAt: new Date("2026-09-01"), closeDate: new Date("2026-10-01") });
   rows("icp_profiles").push({ id: 50, workspaceId: OTHER, version: 4, isActive: true, targetTitles: [title("Theirs")], manualOverrides: null });
   h.answer = {
     targetIndustries: [{ industry: "Healthcare", weight: 100, examples: [] }],
@@ -113,8 +115,8 @@ describe("manual edits survive the next inference (A20)", () => {
 
   it("the dialog is keyed by version and sends the version it opened on", () => {
     const page = read("client/src/pages/usip/AREIcpAgent.tsx");
-    expect(page).toContain("<OverrideDialog key={icp.id} icp={icp}");
-    expect(page).toContain("baseProfileId: icp?.id,");
+    expect(page).toContain('<OverrideDialog key={icp?.id ?? "first"} icp={icp}');
+    expect(page).toContain("baseProfileId: icp?.id ?? null,");
     expect(page).not.toContain("The AI will incorporate these overrides in the");
   });
 });

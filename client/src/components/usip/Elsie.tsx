@@ -386,7 +386,8 @@ export function ElsieController() {
   return (
     // 24rem since 2026-11-15: at 20rem the three buttons had about 218px and
     // their labels wrapped onto two lines. Never wider than a phone's screen.
-    <div className="fixed bottom-6 right-6 z-[9980] w-96 max-w-[calc(100vw-2rem)] rounded-xl border bg-popover text-popover-foreground shadow-xl p-4 animate-in slide-in-from-bottom-4">
+    // Under any open box (z-50): it lay over the New campaign box's Launch (2027-01-01).
+    <div className="fixed bottom-6 right-6 z-30 w-96 max-w-[calc(100vw-2rem)] rounded-xl border bg-popover text-popover-foreground shadow-xl p-4 animate-in slide-in-from-bottom-4">
       <div className="flex items-start gap-3">
         <div className="size-8 rounded-full bg-violet-100 dark:bg-violet-500/20 flex items-center justify-center shrink-0">
           <Compass className="size-4 text-violet-600 dark:text-violet-300" />
