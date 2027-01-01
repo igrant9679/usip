@@ -128,6 +128,7 @@ import { AddToMenu } from "@/components/usip/AddToMenu";
 import { ProspectScoringPanel } from "@/components/usip/scoring/ProspectScoringPanel";
 import { SelectionToolbar } from "@/components/usip/people/SelectionToolbar";
 import { SearchSettingsSheet, type AppliedFilter } from "@/components/usip/people/SearchSettingsSheet";
+import { OutreachStanding } from "@/components/usip/people/OutreachStanding";
 import { LinkedInEnrichmentSummaryCard, EnrichButton } from "@/components/usip/people/LinkedInEnrichment";
 import { useClearOnChange } from "@/hooks/useClearOnChange";
 import { pressable } from "@/lib/pressable";
@@ -1499,6 +1500,10 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
         </div>
 
         <div className="p-4 space-y-5 text-sm">
+          <Section title="Outreach">
+            <OutreachStanding personId={d.id} email={d.email} />
+          </Section>
+
           <Section title="Recent activity">
             {activity.length === 0 ? (
               <p className="text-xs text-muted-foreground">
@@ -1565,7 +1570,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
             ) : null}
             <Field icon={Building2} label="Company" value={d.company} />
             <Field icon={Globe} label="Domain" value={d.companyDomain} />
-            <Field icon={Briefcase} label="Industry" value={d.industry || d.companyIndustry} />
+            <Field icon={Briefcase} label="Industry" value={d.companyIndustry || d.industry} />
             <Field icon={GraduationCap} label="Education" value={d.education} />
           </Section>
 

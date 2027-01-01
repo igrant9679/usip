@@ -247,6 +247,20 @@ export const prospectsRouter = router({
     }),
 
   /**
+   * Where one person stands with outreach: every campaign and sequence that
+   * has, had or left them out (and why), what was sent, whether they answered,
+   * and what keeps automatic outreach away (services/outreachStanding).
+   */
+  outreach: workspaceProcedure.input(z.object({ id: z.number().int().positive() })).query(async ({ ctx, input }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
+    const { outreachFor } = await import("../services/outreachStanding");
+    const found = await outreachFor(db, ctx.workspace.id, input.id);
+    if (!found) throw new TRPCError({ code: "NOT_FOUND" });
+    return found;
+  }),
+
+  /**
    * Of these people, who works at a company flagged "do not contact now"
    * (audit 2026-10-20, F36). The Add to… review asks before enrolling them.
    * A mutation only so up to 5,000 ids travel in a POST body rather than a
