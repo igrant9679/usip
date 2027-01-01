@@ -41,9 +41,9 @@ import { resolveProspectProfileImage } from "../services/profileImage";
 import { SWEEP_DAILY_CAP_MAX, SWEEP_DAILY_CAP_MIN } from "@shared/enrichmentLimits";
 import { promoteProspectRow } from "../services/prospectPromotion";
 import { describeWriteError } from "../services/dbWriteError";
-import { afterVerdict, carryCorrectedAddress, returnOldWorkAddress, shareVerdict } from "../services/addressFollow";
+import { afterVerdict, carryCorrectedAddress, carryCorrectedDetails, returnOldWorkAddress, shareVerdict } from "../services/addressFollow";
 import { followCompanyEdit } from "../services/company/associationService";
-import { addPersonByHand } from "../services/addedByHand";
+import { addPersonByHand, emailTyped, profileTyped, websiteTyped } from "../services/addedByHand";
 import { validZone } from "@shared/recipientTime";
 import { FIT_RATINGS } from "@shared/fitRules";
 import { commonIndustries, industryOf, industrySql, linkedCompanies } from "../services/personCompany";
@@ -616,6 +616,12 @@ export const prospectsRouter = router({
         if (v !== undefined) (patch as any)[k] = v;
       }
       if (Object.keys(patch).length === 0) return { ok: true };
+      // What is typed anew is checked the way it is when somebody is added; what
+      // was there before holds nothing up (2027-01-01).
+      const typed = (k: "email" | "linkedinUrl" | "companyDomain") => !!patch[k] && patch[k]!.toLowerCase() !== (before[k] ?? "").trim().toLowerCase();
+      if (typed("email")) emailTyped(patch.email);
+      if (typed("linkedinUrl")) Object.assign(patch, { linkedinUrl: profileTyped(patch.linkedinUrl), linkedinUrlVerified: false });
+      if (typed("companyDomain")) patch.companyDomain = websiteTyped(patch.companyDomain);
       // A person's review is a human's call; discovery reads this and leaves
       // it alone (audit 2026-10-20, P3).
       if (patch.verificationStatus !== undefined) {
@@ -643,6 +649,7 @@ export const prospectsRouter = router({
       }
       // Their contact, lead and campaign rows kept the old address (2026-12-25).
       if (emailChanged) await carryCorrectedAddress(db, ctx.workspace.id, { on: { personId: id }, from: before.email, to: patch.email, actorUserId: ctx.user.id });
+      await carryCorrectedDetails(db, ctx.workspace.id, { on: { personId: id }, before, after: patch, actorUserId: ctx.user.id });
       if (patch.company !== undefined || patch.companyDomain !== undefined) await followCompanyEdit(before, { ...before, ...patch });
       await recordAudit({
         workspaceId: ctx.workspace.id,

@@ -23,7 +23,7 @@ vi.mock("../client/src/components/usip/Shell", () => ({ useAccentColor: () => "#
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { invalidateStageIndex } from "./_core/stageSemantics";
-import { DetailBody, DetailHeader, LifecycleStepper, RecordLayout, RecordPage } from "../client/src/components/usip/DetailShell";
+import { DetailBody, DetailFact, DetailHeader, LifecycleStepper, RecordLayout, RecordPage } from "../client/src/components/usip/DetailShell";
 
 const WS = 4, OTHER = 9;
 const rows = (t: string) => h.db.rowsOf(t) as any[];
@@ -101,6 +101,14 @@ describe("a record's page", () => {
     // The window's width says nothing about the page's: no md:, lg: in the row.
     expect(row).not.toMatch(/\b(sm|md|lg|xl):/);
     expect(row).toMatch(/<div class="flex items-center gap-2 flex-wrap"><button>Edit/);
+  });
+
+  it("shows a long name whole in a narrow page, and a fact whole everywhere", () => {
+    const name = html(DetailHeader, { back: { href: "/x", label: "Deals" }, title: "Reading program for the whole county, phase one" });
+    expect(name).toMatch(/<h1 title="Reading program for the whole county, phase one" class="[^"]*\bbreak-words @3xl\/page:truncate">/);
+    expect(name).not.toMatch(/<h1[^>]* truncate\b/);
+    expect(html(DetailFact, { label: "Website", value: "https://a-long-county-name.example" })).toContain('<div class="text-[13px] break-words">https://');
+    expect(readFileSync("client/src/pages/usip/CompanyProfile.tsx", "utf8")).toContain('<div className="break-words">{value || ');
   });
 
   it("scrolls as a whole in a narrow page, and under its header in a wide one", () => {

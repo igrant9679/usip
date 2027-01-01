@@ -11,6 +11,7 @@
  *   carryCorrectedAddress  a person typed a new address on one record: each
  *                          linked record still holding the OLD one takes it,
  *                          with the old one's verdict and "has left" note gone
+ *   carryCorrectedDetails  the same for a name, a job title and a phone number
  *   shareFoundAddress      Velocity found the person a new address itself: the
  *                          contact made from them takes it, when it has none
  *                          or still holds the old one, and so does the lead
@@ -61,19 +62,7 @@ export async function carryCorrectedAddress(
   const to = input.to?.trim();
   if (!to || !input.from?.trim() || sameAddress(input.from, to)) return out;
 
-  let personId = input.on.personId ?? null;
-  if (!personId && input.on.contactId) {
-    const [c] = await db.select({ person: contacts.personProspectId }).from(contacts)
-      .where(and(eq(contacts.id, input.on.contactId), eq(contacts.workspaceId, workspaceId))).limit(1);
-    const [p] = c?.person ? [] : await db.select({ id: prospects.id }).from(prospects)
-      .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.linkedContactId, input.on.contactId))).limit(1);
-    personId = c?.person ?? p?.id ?? null;
-  }
-  if (!personId && input.on.leadId) {
-    const [p] = await db.select({ id: prospects.id }).from(prospects)
-      .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.linkedLeadId, input.on.leadId))).limit(1);
-    personId = p?.id ?? null;
-  }
+  const personId = await personOf(db, workspaceId, input.on);
   if (!personId) return out;
   const [person] = await db.select({
     id: prospects.id, email: prospects.email, linkedContactId: prospects.linkedContactId, linkedLeadId: prospects.linkedLeadId, fieldProvenance: prospects.fieldProvenance,
@@ -130,6 +119,92 @@ export async function carryCorrectedAddress(
     out.campaigns++;
   }
   return out;
+}
+
+type On = { personId?: number; contactId?: number; leadId?: number };
+
+/** Whose record this is: the person in People it was made from. */
+async function personOf(db: Db, workspaceId: number, on: On): Promise<number | null> {
+  if (on.personId) return on.personId;
+  if (on.contactId) {
+    const [c] = await db.select({ person: contacts.personProspectId }).from(contacts)
+      .where(and(eq(contacts.id, on.contactId), eq(contacts.workspaceId, workspaceId))).limit(1);
+    if (c?.person) return c.person;
+    const [p] = await db.select({ id: prospects.id }).from(prospects)
+      .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.linkedContactId, on.contactId))).limit(1);
+    if (p) return p.id;
+  }
+  if (!on.leadId) return null;
+  const [p] = await db.select({ id: prospects.id }).from(prospects)
+    .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.linkedLeadId, on.leadId))).limit(1);
+  return p?.id ?? null;
+}
+
+/** What a person is called and does, as each record made from them keeps it. */
+export type Details = { firstName?: string | null; lastName?: string | null; title?: string | null; phone?: string | null };
+const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+
+/** What of `copy` follows: what it still holds as it was, or has blank. A name is one thing, both halves of it. */
+export function detailsThatFollow(copy: Details, before: Details, after: Details): { firstName?: string; lastName?: string; title?: string | null; phone?: string | null } {
+  const out: ReturnType<typeof detailsThatFollow> = {};
+  const first = after.firstName ?? before.firstName, last = after.lastName ?? before.lastName;
+  const renamed = (first ?? "") !== (before.firstName ?? "") || (last ?? "") !== (before.lastName ?? "");
+  if (renamed && first && same(copy.firstName, before.firstName) && same(copy.lastName, before.lastName)) Object.assign(out, { firstName: first, lastName: last ?? "" });
+  for (const k of ["title", "phone"] as const) {
+    if (after[k] === undefined || (after[k] ?? "") === (before[k] ?? "")) continue;
+    if ((copy[k] ?? "") !== (after[k] ?? "") && (same(copy[k], before[k]) || !copy[k]?.trim())) out[k] = after[k];
+  }
+  return out;
+}
+
+/**
+ * Somebody corrected a person's name, job title or phone number on one record
+ * (2027-01-01). Their contact kept the old one for good: no page edits a
+ * contact by itself, so their deals, their company and every sequence went on
+ * with the name that had been put right. A record that says something else by
+ * itself keeps it. Never throws: what was typed is saved either way.
+ */
+export async function carryCorrectedDetails(db: Db, workspaceId: number, input: { on: On; before: Details; after: Details; actorUserId: number | null }): Promise<number> {
+  const follow = (copy: Details) => { const p = detailsThatFollow(copy, input.before, input.after); return Object.keys(p).length ? p : null; };
+  if (!follow(input.before)) return 0;
+  let followed = 0;
+  try {
+    const personId = await personOf(db, workspaceId, input.on);
+    const [person] = personId ? await db.select({
+      id: prospects.id, firstName: prospects.firstName, lastName: prospects.lastName, title: prospects.title, phone: prospects.phone,
+      linkedContactId: prospects.linkedContactId, linkedLeadId: prospects.linkedLeadId,
+    }).from(prospects).where(and(eq(prospects.id, personId), eq(prospects.workspaceId, workspaceId))).limit(1) : [];
+    if (!person) return 0;
+    const took = async (entityType: string, copy: Details & { id: number }, patch: object) => {
+      const before = Object.fromEntries(Object.keys(patch).map((k) => [k, copy[k as keyof Details] ?? null]));
+      await recordAudit({ workspaceId, actorUserId: input.actorUserId, action: "update", entityType, entityId: copy.id, before, after: { ...patch, reason: "corrected on a linked record" } });
+      followed++;
+    };
+
+    if (person.id !== input.on.personId) {
+      const patch = follow(person);
+      if (patch) { await db.update(prospects).set(patch).where(and(eq(prospects.id, person.id), eq(prospects.workspaceId, workspaceId))); await took("prospect", person, patch); }
+    }
+    for (const c of await linkedContacts(db, workspaceId, person)) {
+      const patch = c.id === input.on.contactId ? null : follow(c);
+      if (patch) { await db.update(contacts).set(patch).where(and(eq(contacts.id, c.id), eq(contacts.workspaceId, workspaceId))); await took("contact", c, patch); }
+    }
+    if (person.linkedLeadId && person.linkedLeadId !== input.on.leadId) {
+      const [l] = await db.select({ id: leads.id, firstName: leads.firstName, lastName: leads.lastName, title: leads.title, phone: leads.phone }).from(leads)
+        .where(and(eq(leads.id, person.linkedLeadId), eq(leads.workspaceId, workspaceId))).limit(1);
+      const patch = l && follow(l);
+      if (patch) { await db.update(leads).set(patch).where(and(eq(leads.id, l.id), eq(leads.workspaceId, workspaceId))); await took("lead", l, patch); }
+    }
+    const queued = await db.select({ id: prospectQueue.id, firstName: prospectQueue.firstName, lastName: prospectQueue.lastName, title: prospectQueue.title, phone: prospectQueue.phone })
+      .from(prospectQueue).where(and(eq(prospectQueue.workspaceId, workspaceId), eq(prospectQueue.personProspectId, person.id), inArray(prospectQueue.sequenceStatus, [...LIVE_QUEUE])));
+    for (const q of queued) {
+      const patch = follow(q);
+      if (patch) { await db.update(prospectQueue).set(withIdentityRekey(patch)).where(and(eq(prospectQueue.id, q.id), eq(prospectQueue.workspaceId, workspaceId))); followed++; }
+    }
+  } catch (e) {
+    console.error("[addressFollow] a corrected detail did not reach every record:", (e as Error)?.message ?? e);
+  }
+  return followed;
 }
 
 /**
@@ -208,7 +283,10 @@ export async function shareFoundAddress(
 const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1).trim().toLowerCase();
 
 const linkedContacts = (db: Db, workspaceId: number, person: { id: number; linkedContactId: number | null }) =>
-  db.select({ id: contacts.id, email: contacts.email, customFields: contacts.customFields, emailVerificationStatus: contacts.emailVerificationStatus }).from(contacts)
+  db.select({
+    id: contacts.id, email: contacts.email, customFields: contacts.customFields, emailVerificationStatus: contacts.emailVerificationStatus,
+    firstName: contacts.firstName, lastName: contacts.lastName, title: contacts.title, phone: contacts.phone,
+  }).from(contacts)
     .where(and(eq(contacts.workspaceId, workspaceId), person.linkedContactId
       ? or(eq(contacts.personProspectId, person.id), eq(contacts.id, person.linkedContactId))
       : eq(contacts.personProspectId, person.id)));

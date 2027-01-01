@@ -107,7 +107,7 @@ describe("R51 · a changed email is unverified", () => {
     expect(src).toContain("{isManager && (");
     expect(src).toContain("verify.mutate({ prospectId: id })");
     expect(src).toContain("trpc.prospects.verifyEmail.useMutation");
-    expect(src).toContain('r.emailUnverified ? "Saved — the new email is unverified until you verify it" : "Saved"');
+    expect(read("client/src/components/usip/EditPersonDialog.tsx")).toContain('r.emailUnverified ? "The new email is unverified until you verify it." : undefined');
   });
 });
 

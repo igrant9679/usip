@@ -155,7 +155,7 @@ describe("a person's own time zone can be stored (F18)", () => {
   });
 
   it("the person's edit form has the field, and migration 0342 adds the column", () => {
-    expect(read("client/src/pages/usip/ProspectDetail.tsx")).toContain('"city","state","country","timezone"] as const');
+    expect(read("client/src/lib/personEdit.ts")).toContain('{ name: "timezone", label: "Time zone"');
     const m = read("server/_core/rawMigrations.ts");
     expect(m).toContain("ALTER TABLE `prospects` ADD COLUMN `timezone` varchar(64) NULL");
   });
