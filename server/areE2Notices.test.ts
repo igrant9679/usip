@@ -64,10 +64,15 @@ describe("notices go to the campaign's owner and name the person (A57)", () => {
 
   it("an engagement signal names the person, links to them, and tells the campaign's owner", async () => {
     await processSignal(WS, 1, 7, "email_open", {});
-    const n = notices().find((x) => x.title === "ARE: Engagement signal received");
+    const n = notices().find((x) => x.title === "Pat Lee opened your email");
     expect(n).toMatchObject({ userId: REP, relatedType: "prospect_queue", relatedId: 1 });
     expect(n.body).toBe("Pat Lee at Acme County opened your email.");
     expect(notifyPersonLabel({ firstName: "", lastName: null })).toBe("A prospect");
+  });
+
+  it("a title longer than the column is cut, not lost (2027-01-01)", async () => {
+    await areNotify({ workspaceId: WS, eventType: "hook_enhanced", title: "x".repeat(300), body: "b", relatedId: 8, relatedType: "are_campaign" });
+    expect(notices().at(-1)!.title).toBe("x".repeat(240));
   });
 
   it("the person link resolves to their campaign, in this workspace only", async () => {
@@ -80,10 +85,11 @@ describe("notices go to the campaign's owner and name the person (A57)", () => {
 
   it("the positive-reply and meeting notices are about the person too", () => {
     const exec = read("server/routers/are/execution.ts");
-    expect(exec).toContain("title: `ARE: Positive reply from ${person}`,");
+    expect(exec).toContain("title: `Positive reply from ${person}`,");
     expect(exec).not.toContain("body: `A prospect replied positively.");
     const meeting = exec.slice(exec.indexOf('eventType: "meeting_booked",'), exec.indexOf('eventType: "meeting_booked",') + 600);
     expect(meeting).toContain('relatedType: "prospect_queue",');
+    expect(meeting).toContain("title: `${who} booked a meeting`,");
     expect(meeting).toContain("campaignId,");
   });
 });

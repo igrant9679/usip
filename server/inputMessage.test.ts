@@ -72,8 +72,16 @@ describe("the sentences", () => {
     const form = z.object({ a: z.string().min(1), b: z.string().min(1, "Name the event"), c: z.string().min(1), d: z.string().min(1), e: z.string().min(1) });
     expect(say(form, { a: "", b: "", c: "", d: "", e: "" })).toBe("Fill in the a. Name the event. Fill in the c. And 2 more.");
     expect(say(z.object({ a: z.string().min(1), b: z.string().min(1) }), { a: "", b: "" })).toBe("Fill in the a. Fill in the b.");
-    expect(say(z.object({ name: z.string().min(1).regex(/x/) }), { name: "" })).toBe("Fill in the name. Check the name: something isn't right there.");
+    expect(say(z.object({ name: z.string().min(1).regex(/x/) }), { name: "" })).toBe("Fill in the name.");
     expect(inputMessage([{ code: "too_small", origin: "string", minimum: 1, path: ["name"] }, { code: "too_small", origin: "string", minimum: 1, path: ["name"] }])).toBe("Fill in the name.");
+  });
+
+  it("one sentence a field, unless somebody worded each (2027-01-01)", () => {
+    const link = z.union([z.string().url().refine((u) => /^https:/.test(u), "Use an https:// meeting link"), z.literal("")]);
+    expect(field("meetingUrl", link, "zoom.us/j/1")).toBe("The meeting web address must be a full web address, starting with https://.");
+    expect(field("meetingUrl", link, "http://zoom.us/j/1")).toBe("Use an https:// meeting link");
+    const password = z.string().min(10, "Use at least 10 characters.").regex(/\d/, "Add a number.");
+    expect(field("password", password, "short")).toBe("Use at least 10 characters. Add a number.");
   });
 
   it("nothing a person typed: reload the page", () => {

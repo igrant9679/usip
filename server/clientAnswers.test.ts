@@ -153,6 +153,10 @@ describe("a notice opens what it is about", () => {
     expect(noticeLink({ relatedType: "prospect", relatedId: 4 })).toEqual({ href: "/prospects/4", label: "Open the person" });
     expect(noticeLink({ relatedType: "task", relatedId: 9 })?.href).toBe("/v2/tasks");
     expect(noticeLink({ relatedType: "meeting", relatedId: null })?.href).toBe("/v2/meetings");
+    expect(noticeLink({ relatedType: "icp_profile", relatedId: null })).toEqual({ href: "/are/icp", label: "Open the ICP Agent" });
+    expect(noticeLink({ relatedType: "enrichment_sweep", relatedId: null })?.href).toBe("/v2/settings/enrichment-sweep");
+    expect(noticeLink({ relatedType: "places_budget", relatedId: 2 })?.href).toBe("/v2/settings/integrations");
+    expect(noticeLink({ relatedType: "team", relatedId: null })?.href).toBe("/v2/settings/users-teams");
     expect(noticeLink({ relatedType: "sending_account", relatedId: 3 })?.href).toBe("/v2/settings/sending-accounts");
     for (const n of [{}, { relatedType: null, relatedId: 4 }, { relatedType: "proposal", relatedId: null }, { relatedType: "proposal_feedback" }, { relatedType: "constructor", relatedId: 1 }, { relatedType: "voice_call", relatedId: 1 }]) {
       expect(noticeLink(n), JSON.stringify(n)).toBeNull();
@@ -164,6 +168,9 @@ describe("a notice opens what it is about", () => {
     expect(links.length).toBeGreaterThanOrEqual(6);
     for (const l of links) expect(l).toContain("onClick={seen}");
     expect(inbox).toContain("const seen = () => { if (isUnread) markRead.mutate({ id: n.id }); };");
+    // The engine's notices without a campaign or a person have a page too (2027-01-01).
+    expect(inbox).toContain("const link = isMention || areDeepLink || isEmailReply || isVoiceCall ? null : noticeLink(n);");
+    expect(read("server/services/enrichmentSweeper.ts")).toContain('relatedType: "enrichment_sweep",');
   });
   it("the proposal's page opens on the tab in the address", () => {
     const detail = read("client/src/pages/usip/ProposalDetail.tsx");

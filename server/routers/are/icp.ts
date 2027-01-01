@@ -545,8 +545,8 @@ export async function runIcpInferenceAllWorkspaces(): Promise<{ regenerated: num
       await areNotify({
         workspaceId: ws.id,
         eventType: "icp_updated",
-        title: "ARE: ICP profile re-inferred",
-        body: "Your Ideal Customer Profile was regenerated automatically from the latest won and lost deals. Review the new version on the ICP Agent page.",
+        title: "Your ideal customer profile was updated",
+        body: "The AI wrote it again from your latest won and lost deals. Look the new version over on the ICP Agent page.",
         relatedType: "icp_profile",
       });
       console.log(`[IcpCron] ws ${ws.id} regenerated (schedule=${schedule}, closed=${closedCount}, contacted=${contactedCount})`);
@@ -666,8 +666,8 @@ export const icpRouter = router({
     await areNotify({
       workspaceId: ctx.workspace.id,
       eventType: "icp_updated",
-      title: "ARE: ICP Profile Updated",
-      body: "The AI has re-inferred your Ideal Customer Profile based on the latest won and lost deal data. Review the new version in the ICP Agent page.",
+      title: "Your ideal customer profile was updated",
+      body: "The AI wrote it again from your latest won and lost deals, as you asked. Look the new version over on the ICP Agent page.",
       relatedType: "icp_profile",
     });
     return { success: true };
@@ -803,8 +803,8 @@ export const icpRouter = router({
       await areNotify({
         workspaceId: ctx.workspace.id,
         eventType: "icp_updated",
-        title: `ARE: ICP Profile Restored to v${target.version}`,
-        body: `ICP version ${target.version} (confidence ${target.confidenceScore}%) has been restored as the active profile. All new campaigns will use this version for prospect scoring.`,
+        title: `Your ideal customer profile is back to version ${target.version}`,
+        body: `Version ${target.version} (confidence ${target.confidenceScore}%) is in use again, and new people are scored against it.`,
         relatedType: "icp_profile",
       });
       return { success: true, message: `Restored to version ${target.version}.` };

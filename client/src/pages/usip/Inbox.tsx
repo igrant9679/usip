@@ -155,7 +155,7 @@ export function NotificationsPanel() {
                     ? `/are/prospects/${n.relatedId}`
                     : null;
 
-              const link = isMention || isAreEvent || isEmailReply || isVoiceCall ? null : noticeLink(n);
+              const link = isMention || areDeepLink || isEmailReply || isVoiceCall ? null : noticeLink(n);
               // Opening what a notice is about is reading it.
               const seen = () => { if (isUnread) markRead.mutate({ id: n.id }); };
 

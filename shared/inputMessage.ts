@@ -107,9 +107,24 @@ function sentence(i: InputIssue, labels: Record<string, string>): string {
   return `Check ${the}: something isn't right there.`;
 }
 
+/**
+ * One sentence a field: "must be a full web address, starting with https://."
+ * needs no "Use an https:// meeting link." after it. Only what somebody worded,
+ * like a password's rules, is said together.
+ */
+function oncePerField(issues: ReadonlyArray<InputIssue>): InputIssue[] {
+  const worded = new Map<string, boolean>();
+  return issues.filter((i) => {
+    const field = JSON.stringify(i.path ?? []);
+    const ours = !isCheckerWording(i);
+    if (!worded.has(field)) { worded.set(field, ours); return true; }
+    return ours && worded.get(field)!;
+  });
+}
+
 /** Up to three of them, and how many more. */
 export function inputMessage(issues: ReadonlyArray<InputIssue>, labels: Record<string, string> = {}): string {
-  const all = [...new Set(issues.map((i) => sentence(i, labels)))];
+  const all = [...new Set(oncePerField(issues).map((i) => sentence(i, labels)))];
   if (all.length <= 1) return all[0] ?? STALE_PAGE;
   const shown = all.slice(0, 3).map((s) => (/[.!?]$/.test(s) ? s : `${s}.`)).join(" ");
   return all.length > 3 ? `${shown} And ${all.length - 3} more.` : shown;

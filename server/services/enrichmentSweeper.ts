@@ -376,6 +376,7 @@ async function notifyOwner(workspaceId: number, userId: number | null, title: st
     const { forMembers } = await import("./prospectPool");
     await db.insert(notifications).values({
       workspaceId, userId, kind: "system", title: await forMembers(title), body: (await forMembers(body)).slice(0, 1000),
+      relatedType: "enrichment_sweep",
     } as never);
   } catch (e) {
     console.error("[EnrichmentSweep] notify failed:", (e as Error).message);
