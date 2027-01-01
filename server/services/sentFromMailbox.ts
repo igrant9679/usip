@@ -13,7 +13,7 @@
  * leaves these rows out (SENT_FOLDER_ROW). A mailbox read over IMAP is not
  * covered.
  */
-import { and, desc, eq, gte, inArray, isNotNull, max, notInArray, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, max, notInArray, type SQL } from "drizzle-orm";
 import { sendingAccounts, unipileAccounts, unipileEmailsCache } from "../../drizzle/schema";
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { getDb } from "../db";
@@ -116,20 +116,25 @@ export async function sentFromMailboxes(db: Db, workspaceId: number, addresses: 
   return wanted.size ? (await mailboxRecipients(db, workspaceId, since)).filter((m) => wanted.has(m.to)) : [];
 }
 
+/** The newest of what the mailboxes sent: no more than this is read. */
+const MOST_READ = 5000;
+
 /** Everybody a connected mailbox in this workspace wrote to, newest first. */
 export async function mailboxRecipients(db: Db, workspaceId: number, since: Date): Promise<Array<{ to: string; at: Date }>> {
   const boxes = await db.select({ id: unipileAccounts.unipileAccountId }).from(unipileAccounts).where(eq(unipileAccounts.workspaceId, workspaceId));
   if (!boxes.length) return [];
-  const rows = await db.select({ to: unipileEmailsCache.toJson, cc: unipileEmailsCache.ccJson, subject: unipileEmailsCache.subject, at: unipileEmailsCache.emailDate })
+  const ofTheseBoxes = [...new Set(boxes.map((b) => b.id))];
+  const sent = (how: SQL) => db.select({ id: unipileEmailsCache.id, to: unipileEmailsCache.toJson, cc: unipileEmailsCache.ccJson, subject: unipileEmailsCache.subject, at: unipileEmailsCache.emailDate })
     .from(unipileEmailsCache)
-    .where(and(
-      eq(unipileEmailsCache.workspaceId, workspaceId),
-      inArray(unipileEmailsCache.unipileAccountId, [...new Set(boxes.map((b) => b.id))]),
-      gte(unipileEmailsCache.emailDate, since),
-      // Moved to another folder later, it is still one they sent.
-      or(eq(unipileEmailsCache.role, "sent"), eq(unipileEmailsCache.lastEvent, "mail_sent")),
-    ))
-    .orderBy(desc(unipileEmailsCache.emailDate)).limit(5000);
+    .where(and(eq(unipileEmailsCache.workspaceId, workspaceId), inArray(unipileEmailsCache.unipileAccountId, ofTheseBoxes), how, gte(unipileEmailsCache.emailDate, since)))
+    .orderBy(desc(unipileEmailsCache.emailDate)).limit(MOST_READ);
+  // Two questions, each with an index that ends in it (ix_uec_account_role_date,
+  // ix_uec_account_event_date). Asked as one, "or", the database opened every
+  // email the mailboxes hold: 1.4 seconds, up to three times for Home's card
+  // (2027-01-01). Moved to another folder later, it is still one they sent.
+  const found = await Promise.all([sent(eq(unipileEmailsCache.role, "sent")), sent(eq(unipileEmailsCache.lastEvent, "mail_sent"))]);
+  const rows = [...new Map(found.flat().map((r) => [r.id, r])).values()]
+    .sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0)).slice(0, MOST_READ);
   return rows.flatMap((r) => !r.at || AUTO_REPLY_SUBJECT.test(String(r.subject ?? "")) ? []
     : [...new Set([...addressesOf(r.to), ...addressesOf(r.cc)])].map((to) => ({ to, at: r.at as Date })));
 }

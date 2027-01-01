@@ -4399,6 +4399,8 @@ export const unipileEmailsCache = mysqlTable(
     byThread: index("ix_uec_thread").on(t.threadId),
     // When a mailbox last sent something, asked every few minutes (migration 0480).
     byAccountRole: index("ix_uec_account_role_date").on(t.workspaceId, t.unipileAccountId, t.role, t.emailDate),
+    // What a mailbox sent, though it was moved to another folder since (migration 0488).
+    byAccountEvent: index("ix_uec_account_event_date").on(t.workspaceId, t.unipileAccountId, t.lastEvent, t.emailDate),
     byMessageId: index("ix_uec_msgid").on(t.workspaceId, t.providerMessageId),
   }),
 );
