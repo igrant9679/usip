@@ -46,7 +46,6 @@ import {
   areExecutionQueue,
   areSuppressionList,
   contacts,
-  icpProfiles,
   leads,
   prospectIntelligence,
   prospectQueue,
@@ -132,7 +131,8 @@ import { icpLabels } from "@shared/icpShape";
 import { dropNeverTarget, neverTargetHit, neverTargetReason } from "@shared/researchTargeting";
 import { campaignNeverTarget } from "./services/research/neverTarget";
 import { downstreamAccountFor, hasSellerDownstreamLink } from "./services/research/downstreamAccounts";
-import { perSectorSliceGroups, pickFallback, researchTargeting, sliceGroupKey, vendorGroupFor, workspaceIcpFallback, type SliceGroup } from "./services/research/targetingPrior";
+import { fallbackTargeting } from "./services/are/icpFor";
+import { perSectorSliceGroups, pickFallback, sliceGroupKey, vendorGroupFor, type SliceGroup } from "./services/research/targetingPrior";
 import { isHtmlBody, htmlBodyToText, linkAddresses, linkWritten } from "@shared/emailBody";
 import { inSendWindow } from "./services/sendWindow";
 import { noticeCampaignFinished } from "./services/are/campaignFinished";
@@ -2784,24 +2784,14 @@ async function runDiscovery(campaign: Campaign, slots: number = Number.MAX_SAFE_
     employeeMax?: number;
     keywords?: string[];
   };
-  const [icp] = await db
-    .select()
-    .from(icpProfiles)
-    .where(
-      and(
-        eq(icpProfiles.workspaceId, campaign.workspaceId),
-        eq(icpProfiles.isActive, true),
-      ),
-    )
-    .limit(1);
+  // Research phase 4: a field the campaign leaves blank falls back to the
+  // learned ICP (as before), the researched sectors, or both — the
+  // workspace's ICP fallback setting (ICP page). A campaign that sells a
+  // product with its own ICP falls back to that one alone (icpFor.ts).
+  const { icp, of: icpOf, mode: fallback, researched } = await fallbackTargeting(db, campaign.workspaceId, campaign);
   // The inferred ICP stores weighted objects ({title, weight, …}); read every
   // list through the shared normalizer (2026-10-14: this fallback used to
   // cast them `as string[]`, and buildQuerySlices crashed on `.trim()`).
-  // Research phase 4: a field the campaign leaves blank falls back to the
-  // learned ICP (as before), the researched sectors, or both — the
-  // workspace's ICP fallback setting (ICP page).
-  const fallback = await workspaceIcpFallback(campaign.workspaceId);
-  const researched = fallback === "inferred" ? null : await researchTargeting(campaign.workspaceId);
   const titles = overrides.targetTitles && overrides.targetTitles.length > 0
     ? icpLabels(overrides.targetTitles, "title")
     : pickFallback(fallback, icpLabels(icp?.targetTitles, "title"), researched?.titles);
@@ -2867,7 +2857,7 @@ async function runDiscovery(campaign: Campaign, slots: number = Number.MAX_SAFE_
     (overrides.keywords?.length ?? 0) > 0;
   if (!hasOwnTargeting) {
     await emitLog(campaign.workspaceId, campaign.id, "discovery", "warn",
-      `Campaign has no targeting of its own — discovery is using ${researched && fallback === "research" ? "your researched sectors" : researched && fallback === "merged" ? "the workspace ICP profile and your researched sectors" : "the workspace ICP profile"} instead (titles: ${titles.slice(0, 3).join(", ") || "—"}; industries: ${industries.slice(0, 3).join(", ") || "—"}). If that's not this campaign's audience, add Targeting to the campaign or apply a Persona.`);
+      `Campaign has no targeting of its own — discovery is using ${researched && fallback === "research" ? "your researched sectors" : researched && fallback === "merged" ? "the workspace ICP profile and your researched sectors" : icpOf === "product" ? "its product's ICP" : "the workspace ICP profile"} instead (titles: ${titles.slice(0, 3).join(", ") || "—"}; industries: ${industries.slice(0, 3).join(", ") || "—"}). If that's not this campaign's audience, add Targeting to the campaign or apply a Persona.`);
   }
 
   // Merge with persisted state so we know which slice to run next. The same

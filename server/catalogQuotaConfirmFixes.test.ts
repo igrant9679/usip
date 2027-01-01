@@ -111,7 +111,9 @@ describe("R75: a product in use is archived, not deleted", () => {
 
   it("the page edits, archives and restores, and new quotes offer active products only", () => {
     const src = read("client/src/pages/usip/Products.tsx");
-    expect(src).toContain("update.mutate({ id: editing.id, patch:");
+    // The box that adds and edits is one file since 2027-01-01; the page opens it on the row.
+    expect(src).toContain("onClick={() => setBox(p)}");
+    expect(read("client/src/components/usip/ProductDialog.tsx")).toContain("update.mutate({ id: product.id, patch:");
     expect(src).toContain("setActive.mutate({ id: p.id, patch: { active: false } })");
     expect(src).toContain("setActive.mutate({ id: p.id, patch: { active: true } })");
     expect(src).not.toMatch(/pricing tiers/i);

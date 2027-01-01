@@ -4,6 +4,7 @@
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { accentText } from "@/lib/accentFill";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
+import { ProductSelect, useProductChoices } from "@/components/usip/ProductSelect";
 import { OutreachExplainer } from "@/components/usip/OutreachExplainer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ import {
   Loader2,
   Pause,
   Play,
+  Package,
   Plus,
   Radar,
   Rocket,
@@ -209,12 +211,20 @@ export default function ARECampaigns() {
   const [filtersSheet, setFiltersSheet] = useState(false);
   const [statusFilter, setStatusFilter] = useState<CampaignStatusFilter>("");
   const [statusOpen, setStatusOpen] = useState(true);
-  useEffect(() => setListPage(1), [showArchived, statusFilter]);
+  // Which product's campaigns (owner, 2027-01-01): offered where there are products to choose from.
+  const products = useProductChoices();
+  const [productFilter, setProductFilter] = useState("");
+  const [productOpen, setProductOpen] = useState(true);
+  const productChoices = [["", "Any product"], ...products.all.filter((p) => p.active || String(p.id) === productFilter).map((p) => [String(p.id), p.name])] as [string, string][];
+  const filters = { archived: showArchived, ...(statusFilter ? { status: statusFilter } : {}), ...(productFilter ? { productId: Number(productFilter) } : {}) };
+  const filterCount = (statusFilter ? 1 : 0) + (productFilter ? 1 : 0);
+  const clearFilters = () => { setStatusFilter(""); setProductFilter(""); };
+  useEffect(() => setListPage(1), [showArchived, statusFilter, productFilter]);
   const { data: campaigns, isLoading, isPlaceholderData } = trpc.are.campaigns.list.useQuery(
-    { limit: CAMPAIGN_PAGE, offset: (listPage - 1) * CAMPAIGN_PAGE, archived: showArchived, ...(statusFilter ? { status: statusFilter } : {}) },
+    { limit: CAMPAIGN_PAGE, offset: (listPage - 1) * CAMPAIGN_PAGE, ...filters },
     { placeholderData: (prev) => prev },
   );
-  const { data: campaignCount } = trpc.are.campaigns.count.useQuery({ archived: showArchived, ...(statusFilter ? { status: statusFilter } : {}) });
+  const { data: campaignCount } = trpc.are.campaigns.count.useQuery(filters);
   const listPages = Math.max(1, Math.ceil((campaignCount?.total ?? 0) / CAMPAIGN_PAGE));
   // Who each would write to if it ran: read after the list, which doesn't wait for it.
   const inLineIds = showArchived ? [] : (campaigns ?? []).filter((c) => !isSampleCampaign(c.name)).map((c) => c.id);
@@ -222,6 +232,8 @@ export default function ARECampaigns() {
   const inLineOf = new Map((inLineRows ?? []).map((r) => [r.id, inLineParts(r)]));
   // ?new=1 (the hub's New Campaign, A76) opens the wizard, once.
   const [showCreate, setShowCreate] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("new") === "1");
+  // &product=ID (a product's own page) starts it on that product, that once.
+  const startProduct = useRef(typeof window === "undefined" ? null : Number(new URLSearchParams(window.location.search).get("product")) || null);
   useEffect(() => {
     if (showCreate && new URLSearchParams(window.location.search).get("new") === "1") navigate("/are/campaigns", { replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -295,6 +307,8 @@ export default function ARECampaigns() {
     keywords: [] as string[],
     // From an applied persona (A62): its id, and its size when no band fits it.
     personaId: null as number | null,
+    /** What it sells; its blanks come from that product's own customers. */
+    productId: startProduct.current as number | null,
     personaEmployeeMin: null as number | null,
     personaEmployeeMax: null as number | null,
   });
@@ -321,7 +335,7 @@ export default function ARECampaigns() {
       setStep(1);
       setForm(blankForm());
       setRefused(null);
-    }
+    } else startProduct.current = null;
   }, [showCreate]);
   // Defaults that arrive after the wizard opened are applied while the person
   // has not reached the step that shows them (A17); after that their choices stand.
@@ -443,6 +457,7 @@ export default function ARECampaigns() {
       icpOverrides,
       // The persona the targeting came from, so its research reaches the writers.
       ...(form.personaId != null ? { personaId: form.personaId } : {}),
+      productId: form.productId,
       launch,
     });
   };
@@ -458,6 +473,7 @@ export default function ARECampaigns() {
   const campaignBadges = (c: CampaignRow) => (
     <>
       <Badge variant="outline" className="text-[10px]">{areStatusLabel(c.status)}</Badge>
+      {products.nameOf(c.productId) && <Badge variant="outline" data-campaign-product className="text-[10px]" title="What this campaign sells">{products.nameOf(c.productId)}</Badge>}
       {/* Every prospect finished, nothing waiting: what the Completed filter lists (@shared/areCampaignLabels). */}
       {c.status !== "completed" && areCampaignIsCompleted(c) && (
         <Badge variant="outline" data-campaign-completed className="text-[10px]" style={{ borderColor: STATUS_COLOR.completed, color: accentText(STATUS_COLOR.completed) }} title={ARE_COMPLETED_HINT}>Completed</Badge>
@@ -569,10 +585,15 @@ export default function ARECampaigns() {
 
         <div className="flex flex-1 min-h-0">
           {(phone || !hideFilters) && (
-            <FilterRail open={filtersSheet} onOpenChange={setFiltersSheet} activeCount={statusFilter ? 1 : 0} onClearAll={() => setStatusFilter("")}>
+            <FilterRail open={filtersSheet} onOpenChange={setFiltersSheet} activeCount={filterCount} onClearAll={clearFilters}>
               <FilterGroup id="status" label="Status" icon={Activity} count={statusFilter ? 1 : 0} open={statusOpen} onToggle={() => setStatusOpen((o) => !o)}>
                 <ChoiceRows value={statusFilter} options={CAMPAIGN_STATUS_CHOICES} onChange={setStatusFilter} />
               </FilterGroup>
+              {products.any && (
+                <FilterGroup id="product" label="What it sells" icon={Package} count={productFilter ? 1 : 0} open={productOpen} onToggle={() => setProductOpen((o) => !o)}>
+                  <ChoiceRows value={productFilter} options={productChoices} onChange={setProductFilter} />
+                </FilterGroup>
+              )}
             </FilterRail>
           )}
 
@@ -581,15 +602,15 @@ export default function ARECampaigns() {
               phone={phone}
               filtersHidden={hideFilters}
               onFilters={() => (phone ? setFiltersSheet(true) : setHideFilters((v) => !v))}
-              activeCount={statusFilter ? 1 : 0}
+              activeCount={filterCount}
             />
             <div className={LIST_BODY}>
               {isLoading ? (
                 <ListLoading />
               ) : !campaigns || campaigns.length === 0 ? (
-                statusFilter ? (
-                  <ListEmpty icon={Megaphone} title="No campaigns match this filter" body="Try another status.">
-                    <Button variant="outline" size="sm" className="mt-3" onClick={() => setStatusFilter("")}>Clear filter</Button>
+                filterCount > 0 ? (
+                  <ListEmpty icon={Megaphone} title="No campaigns match this filter" body={productFilter ? "Try another product, or another status." : "Try another status."}>
+                    <Button variant="outline" size="sm" className="mt-3" onClick={clearFilters}>Clear filter</Button>
                   </ListEmpty>
                 ) : showArchived ? (
                   <ListEmpty icon={Archive} title="No archived campaigns" body="Archive one from its row or its page to put it away without deleting it." />
@@ -712,6 +733,13 @@ export default function ARECampaigns() {
                   autoFocus
                 />
               </div>
+              {products.any && (
+                <div>
+                  <Label htmlFor="campaign-product" className="text-xs text-muted-foreground mb-1.5 block">What is it selling?</Label>
+                  <ProductSelect id="campaign-product" value={form.productId} onChange={(productId) => setForm((f) => ({ ...f, productId }))} none="Nothing in particular" className="text-sm" />
+                  <p className="mt-1 text-[11px] text-muted-foreground">It looks for that product's customers unless you fill in Targeting, and its emails are about that product alone.</p>
+                </div>
+              )}
               <div>
                 <Label className="text-xs text-muted-foreground mb-1.5 block">What this campaign offers</Label>
                 <RichTextEditor
@@ -774,6 +802,7 @@ export default function ARECampaigns() {
                 <span>
                   These filters drive the engine's discovery queries (which prospects to scrape) and feed
                   the per-prospect AI enrichment context. Add as many values per field as you like — comma or Enter to add.
+                  {form.productId != null && ` Leave them all empty to look for the people ${products.nameOf(form.productId) ?? "the product"} is for.`}
                 </span>
               </div>
               <PersonaApplyPicker
@@ -965,13 +994,14 @@ export default function ARECampaigns() {
                   {form.name || <span className="text-muted-foreground italic">Untitled</span>}
                 </div>
                 <dl className="text-xs space-y-1 [&>div]:flex [&>div]:gap-2 [&_dt]:w-32 [&_dt]:text-muted-foreground [&_dd]:flex-1">
+                  {form.productId != null && <div><dt>Sells</dt><dd>{products.nameOf(form.productId)}</dd></div>}
                   <div><dt>Goal</dt><dd className="capitalize">{form.goalType.replace(/_/g, " ")}</dd></div>
                   <div><dt>Autonomy</dt><dd>{areAutonomyLabel(form.autonomyMode)}</dd></div>
                   <div><dt>Titles</dt><dd>{form.targetTitles.join(", ") || <span className="text-muted-foreground italic">—</span>}</dd></div>
                   <div><dt>Industries</dt><dd>{form.targetIndustries.join(", ") || <span className="text-muted-foreground italic">—</span>}</dd></div>
                   <div><dt>Places</dt><dd>{form.targetGeographies.join(", ") || <span className="text-muted-foreground italic">—</span>}</dd></div>
                   {form.targetTitles.length + form.targetIndustries.length + form.targetGeographies.length + form.keywords.length === 0 && form.employeeBand === "any" && (
-                    <div><dt>Looks for</dt><dd>Whoever your workspace sells to (the ICP page), as nothing is filled in under Targeting</dd></div>
+                    <div><dt>Looks for</dt><dd>{form.productId != null ? `The people ${products.nameOf(form.productId)} is for (the ICP page)` : "Whoever your workspace sells to (the ICP page)"}, as nothing is filled in under Targeting</dd></div>
                   )}
                   <div><dt>Company size</dt><dd>{form.employeeBand === "persona" ? `${form.personaEmployeeMin ?? "any"}–${form.personaEmployeeMax ?? "any"} (from the persona)` : EMPLOYEE_BANDS.find((b) => b.value === form.employeeBand)?.label}</dd></div>
                   <div><dt>Keywords</dt><dd>{form.keywords.join(", ") || <span className="text-muted-foreground italic">—</span>}</dd></div>

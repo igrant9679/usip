@@ -70,6 +70,7 @@ const MeetingsHub = lazyChunk(() => import("@/pages/usip/MeetingsHub"));
 const FindProspects = lazyChunk(() => import("@/pages/usip/FindProspects"));
 const Pipeline = lazyChunk(() => import("@/pages/usip/Pipeline"));
 const Products = lazyChunk(() => import("@/pages/usip/Products"));
+const ProductDetail = lazyChunk(() => import("@/pages/usip/ProductDetail"));
 // Kept, unrouted (audit F34): /quotes redirects to /proposals, where a quote
 // is the proposal's pricing. Put its <Route> line back to undo the redirect.
 const Quotes = lazyChunk(() => import("@/pages/usip/Quotes"));
@@ -627,6 +628,7 @@ function Router() {
           at /v2/home replaces it (phase 5 item 2, 2026-10-27). */}
       <Route path="/dashboard-home2"><AuthGate><RetiredRedirect from="/dashboard-home2" /></AuthGate></Route>
       <Route path="/products"><AuthGate><Products /></AuthGate></Route>
+      <Route path="/products/:id"><AuthGate><ProductDetail /></AuthGate></Route>
       <Route path="/quotes"><AuthGate><RetiredRedirect from="/quotes" /></AuthGate></Route>
       <Route path="/territories"><MovedToSettings from="/territories" /></Route>
       <Route path="/team"><MovedToSettings from="/team" /></Route>

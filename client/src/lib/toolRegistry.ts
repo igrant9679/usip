@@ -230,7 +230,7 @@ export const TOOLS: Tool[] = [
   { href: "/proposals", label: "Proposals", icon: ClipboardList, group: "Close", primary: true,
     description: "Client-facing proposals, with their versioned pricing, and portal links the client accepts from.", keywords: ["quotes"] },
   { href: "/products", label: "Product catalog", icon: Package, group: "Close", tabOf: "/proposals",
-    description: "Your sellable catalog, used to price proposals.", keywords: ["products", "sku", "price"] },
+    description: "What you sell: what each product does, costs and who it is for. Campaigns, quotes and proposals use it.", keywords: ["products", "services", "sku", "price"] },
   { href: "/proposals/library", label: "Proposal library", icon: BookOpen, group: "Close", tabOf: "/proposals",
     description: "Case studies, services, team bios and standing instructions the AI uses to draft proposal sections.", keywords: ["case studies", "boilerplate", "content library", "bios"] },
   { href: "/customers", label: "Customers", icon: Heart, group: "Close", primary: true,

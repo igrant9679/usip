@@ -33,6 +33,7 @@ import {
 import { invokeLLM } from "../_core/llm";
 import { scoreIcpMatch } from "../areEngine";
 import { buildEffectiveIcp, scoringTargetsOf } from "./are/effectiveIcp";
+import { icpsForCampaigns } from "./are/icpFor";
 import { startOfWorkspaceDay } from "./workspaceTimezone";
 
 export const MIN_FIT = 25;
@@ -87,20 +88,18 @@ async function activeCampaignsWithTargets(workspaceId: number) {
   const campaigns = await db.select().from(areCampaigns)
     .where(and(eq(areCampaigns.workspaceId, workspaceId), eq(areCampaigns.status, "active")));
   if (campaigns.length === 0) return [];
-  // The workspace's latest active ICP fills gaps. A campaign's own
+  // Its product's active ICP fills gaps, else the workspace's (icpFor.ts). A campaign's own
   // icpProfileId — written at create and never read anywhere before phase 3
   // — wins when set, so a campaign pinned to an older profile scores
   // against the profile it was built for.
-  const [latest] = await db.select().from(icpProfiles)
-    .where(and(eq(icpProfiles.workspaceId, workspaceId), eq(icpProfiles.isActive, true)))
-    .orderBy(desc(icpProfiles.id)).limit(1);
+  const icpOf = await icpsForCampaigns(db, workspaceId, campaigns);
   const pinnedIds = Array.from(new Set(campaigns.map((c) => c.icpProfileId).filter((x): x is number => x != null)));
   const pinned = pinnedIds.length
     ? await db.select().from(icpProfiles).where(and(eq(icpProfiles.workspaceId, workspaceId), inArray(icpProfiles.id, pinnedIds)))
     : [];
   const pinnedById = new Map(pinned.map((p) => [p.id, p]));
   return campaigns.map((c) => {
-    const base = (c.icpProfileId && pinnedById.get(c.icpProfileId)) || latest;
+    const base = (c.icpProfileId && pinnedById.get(c.icpProfileId)) || icpOf(c);
     const effective = buildEffectiveIcp(base, c.icpOverrides);
     return { id: c.id, name: c.name, targets: scoringTargetsOf(effective, c.icpOverrides), hasTargeting: effective !== null };
   }).filter((c) => c.hasTargeting);

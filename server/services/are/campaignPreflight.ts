@@ -31,6 +31,7 @@ import { campaignChannelOn } from "@shared/areSequenceSteps";
 import { campaignSources } from "@shared/areSources";
 import { CANT_START, LINKEDIN_HREF, NO_AUDIENCE, NO_LINKEDIN, NO_SENDER, SENDER_HREF } from "@shared/startRefusal";
 import { campaignAudience } from "./campaignAudience";
+import { productNameOf } from "./icpFor";
 import { carryingOn } from "./campaignInLine";
 import { pickLinkedInAccount } from "./linkedinStep";
 import { peopleWithGaps } from "./stepGaps";
@@ -64,6 +65,8 @@ export interface PreflightCampaign {
   prospectSources: unknown;
   /** Its own targeting; what it leaves blank comes from the workspace. */
   icpOverrides: unknown;
+  /** What it sells; its blanks come from that product's ICP when it has one. */
+  productId?: number | null;
 }
 
 /** `viewer`: whether the person reading this sees the prospect sources' true names (prospectPool seesVendorNames). */
@@ -154,17 +157,21 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
 
     /* Who discovery looks for. With nobody to look for it is skipped, for good. */
     if (sources.length > 0) {
-      const who = await campaignAudience(db, workspaceId, c.icpOverrides).catch(() => null);
+      const who = await campaignAudience(db, workspaceId, c).catch(() => null);
+      const product = await productNameOf(db, workspaceId, c.productId).catch(() => null);
       if (who) {
         const some = [...who.titles, ...who.industries, ...who.places].slice(0, 4).join(", ");
         checks.push({
-          key: "audience", label: "Targeting", ok: who.from !== "none",
+          // A product nobody has described yet is looked for among everybody the company sells to: said, not stopped.
+          key: "audience", label: "Targeting", ok: who.from !== "none" && !(product && who.from === "workspace"),
           blocking: who.from === "none" && people === 0,
           detail: who.from === "own" ? "It looks for the people its own Targeting describes."
+            : who.from === "product" ? `It has no Targeting of its own, so it looks for the people ${product ?? "its product"} is for${some ? ` (${some})` : ""}.`
+            : who.from === "workspace" && product ? `Nobody has said who ${product} is for, so it looks for the people the whole workspace sells to${some ? ` (${some})` : ""}. Describe ${product}'s customers on the ICP page, or fill in this campaign's Targeting.`
             : who.from === "workspace" ? `It has no Targeting of its own, so it looks for the people the workspace sells to${some ? ` (${some})` : ""}.`
             : people > 0 ? "It has nobody new to look for: nothing under its Targeting, and the workspace hasn't said who it sells to. The people already in it go through it."
             : NO_AUDIENCE,
-          href: "/are/icp",
+          href: c.productId ? `/are/icp?product=${c.productId}` : "/are/icp",
         });
       }
     }

@@ -24,6 +24,7 @@ import {
   icpProfiles,
   opportunities,
   opportunityContactRoles,
+  products,
 } from "../../../drizzle/schema";
 import { getDb } from "../../db";
 import { closedStageKeys, lostStageKeys, wonStageKeys } from "../../_core/stageSemantics";
@@ -32,6 +33,8 @@ import { researchPriorForIcp } from "../../services/research/targetingPrior";
 import { router } from "../../_core/trpc";
 import { managerProcedure, workspaceProcedure } from "../../_core/workspace";
 import { icpStoredFromLabels } from "@shared/icpShape";
+import { assertInWorkspace } from "../../services/foreignIds";
+import { activeIcp, icpScope, productNameOf } from "../../services/are/icpFor";
 import { ICP_PINNABLE_FIELDS, applyIcpPins, icpFieldChanged, readIcpPins, storedIcpPins, type IcpPins } from "../../services/are/icpPins";
 
 /** An edited ICP list: plain labels, as the Override dialog sends them. */
@@ -366,25 +369,21 @@ Based on this data, produce a comprehensive ICP with:
     const [latest] = await tx
       .select({ version: icpProfiles.version })
       .from(icpProfiles)
-      .where(eq(icpProfiles.workspaceId, workspaceId))
+      .where(icpScope(workspaceId, null))
       .orderBy(desc(icpProfiles.version))
       .limit(1);
     const nextVersion = (latest?.version ?? 0) + 1;
 
     // The fields a person set by hand on the active version (A20) go over the
     // model's answer and on to the new version.
-    const [active] = await tx
-      .select({ manualOverrides: icpProfiles.manualOverrides })
-      .from(icpProfiles)
-      .where(and(eq(icpProfiles.workspaceId, workspaceId), eq(icpProfiles.isActive, true)))
-      .limit(1);
+    const active = await activeIcp(tx, workspaceId, null);
     const pins = readIcpPins(active?.manualOverrides);
 
-    // 7. Mark all previous as inactive
+    // 7. Mark all previous as inactive: the company's own, never a product's.
     await tx
       .update(icpProfiles)
       .set({ isActive: false })
-      .where(eq(icpProfiles.workspaceId, workspaceId));
+      .where(icpScope(workspaceId, null));
 
     // 8. Insert new ICP version
     await tx.insert(icpProfiles).values(applyIcpPins({
@@ -515,7 +514,7 @@ export async function runIcpInferenceAllWorkspaces(): Promise<{ regenerated: num
           sampleWonDeals: icpProfiles.sampleWonDeals,
         })
         .from(icpProfiles)
-        .where(eq(icpProfiles.workspaceId, ws.id))
+        .where(icpScope(ws.id, null))
         .orderBy(desc(icpProfiles.createdAt))
         .limit(1);
 
@@ -568,7 +567,7 @@ type IcpEdit = {
  * and pinned, so the AI can add the rest later. Confidence and won deals stay
  * 0: nothing was inferred, and the page says "written by hand" instead.
  */
-async function writeFirstIcp(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, input: IcpEdit) {
+async function writeFirstIcp(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, productId: number | null, input: IcpEdit) {
   const list = (labels: string[] | undefined, kind: Parameters<typeof icpStoredFromLabels>[2]) => {
     const stored = icpStoredFromLabels(labels ?? [], null, kind);
     return stored.length > 0 ? stored : undefined;
@@ -593,14 +592,15 @@ async function writeFirstIcp(db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
     const [latest] = await tx
       .select({ version: icpProfiles.version })
       .from(icpProfiles)
-      .where(eq(icpProfiles.workspaceId, workspaceId))
+      .where(icpScope(workspaceId, productId))
       .orderBy(desc(icpProfiles.version))
       .limit(1);
     version = (latest?.version ?? 0) + 1;
-    await tx.update(icpProfiles).set({ isActive: false }).where(eq(icpProfiles.workspaceId, workspaceId));
+    await tx.update(icpProfiles).set({ isActive: false }).where(icpScope(workspaceId, productId));
     await tx.insert(icpProfiles).values({
       ...pins,
       workspaceId,
+      productId,
       version,
       isActive: true,
       manualOverrides: storedIcpPins(pins),
@@ -609,18 +609,15 @@ async function writeFirstIcp(db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   return { success: true, version, pinned: Object.keys(pins) };
 }
 
+/** Whose profile: a product's, or the company's own when none is named (owner, 2027-01-01). */
+const whoseIcp = z.object({ productId: z.number().int().positive().nullable().optional() }).optional();
+
 export const icpRouter = router({
-  /** Return the latest active ICP for the workspace */
-  getCurrent: workspaceProcedure.query(async ({ ctx }) => {
+  /** Return the latest active ICP for the workspace, or for one product. null = it has none of its own. */
+  getCurrent: workspaceProcedure.input(whoseIcp).query(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    const [profile] = await db
-      .select()
-      .from(icpProfiles)
-      .where(and(eq(icpProfiles.workspaceId, ctx.workspace.id), eq(icpProfiles.isActive, true)))
-      .orderBy(desc(icpProfiles.version))
-      .limit(1);
-    return profile ?? null;
+    return (await activeIcp(db, ctx.workspace.id, input?.productId)) ?? null;
   }),
 
   /**
@@ -629,7 +626,7 @@ export const icpRouter = router({
    * places, tech, anti-patterns and signals, and this selected none of them,
    * so every row and every comparison showed nothing.
    */
-  getHistory: workspaceProcedure.query(async ({ ctx }) => {
+  getHistory: workspaceProcedure.input(whoseIcp).query(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     return db
@@ -652,14 +649,16 @@ export const icpRouter = router({
         manualOverrides: icpProfiles.manualOverrides,
       })
       .from(icpProfiles)
-      .where(eq(icpProfiles.workspaceId, ctx.workspace.id))
+      .where(icpScope(ctx.workspace.id, input?.productId))
       .orderBy(desc(icpProfiles.version));
   }),
 
   /**
    * Trigger immediate AI re-inference. Regenerate, override and restore change
    * the profile every campaign scores against, so they are a manager's (audit
-   * 2026-10-20, A36). Reading it stays open.
+   * 2026-10-20, A36). Reading it stays open. The company's own only: a won
+   * deal doesn't say which product it was for, so a product's is written by
+   * people.
    */
   regenerate: managerProcedure.mutation(async ({ ctx }) => {
     await runIcpInference(ctx.workspace.id);
@@ -697,6 +696,8 @@ export const icpRouter = router({
     .input(
       z.object({
         baseProfileId: z.number().int().nullable().optional(),
+        /** The product whose customers these are; none = the company's own profile. */
+        productId: z.number().int().positive().nullable().optional(),
         releasePins: z.boolean().optional(),
         targetIndustries: icpLabelList.optional(),
         targetCompanySizeMin: z.number().optional(),
@@ -712,16 +713,14 @@ export const icpRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const [current] = await db
-        .select()
-        .from(icpProfiles)
-        .where(and(eq(icpProfiles.workspaceId, ctx.workspace.id), eq(icpProfiles.isActive, true)))
-        .limit(1);
+      const productId = input.productId ?? null;
+      await assertInWorkspace(db, products, productId, ctx.workspace.id, "Product");
+      const current = await activeIcp(db, ctx.workspace.id, productId);
       if (!current) {
         if (input.baseProfileId != null || input.releasePins) {
           throw new TRPCError({ code: "NOT_FOUND", message: "There is no ICP to change any more. Close this and open it again." });
         }
-        return writeFirstIcp(db, ctx.workspace.id, input);
+        return writeFirstIcp(db, ctx.workspace.id, productId, input);
       }
       if (input.baseProfileId !== undefined && input.baseProfileId !== current.id) {
         throw new TRPCError({
@@ -764,11 +763,11 @@ export const icpRouter = router({
         const [latest] = await tx
           .select({ version: icpProfiles.version })
           .from(icpProfiles)
-          .where(eq(icpProfiles.workspaceId, ctx.workspace.id))
+          .where(icpScope(ctx.workspace.id, productId))
           .orderBy(desc(icpProfiles.version))
           .limit(1);
         version = (latest?.version ?? current.version) + 1;
-        await tx.update(icpProfiles).set({ isActive: false }).where(eq(icpProfiles.workspaceId, ctx.workspace.id));
+        await tx.update(icpProfiles).set({ isActive: false }).where(icpScope(ctx.workspace.id, productId));
         await tx.insert(icpProfiles).values({
           ...rest,
           ...updates,
@@ -780,7 +779,7 @@ export const icpRouter = router({
       });
       return { success: true, version, pinned: Object.keys(pins) };
     }),
-  /** Restore a previous ICP version — sets it as active, deactivates all others */
+  /** Restore a previous ICP version — sets it as active, deactivates the others of the same profile */
   restore: managerProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
@@ -797,14 +796,17 @@ export const icpRouter = router({
       // Deactivate all versions, then activate the target — together, so a
       // failure between the two cannot leave no active version (A39).
       await db.transaction(async (tx) => {
-        await tx.update(icpProfiles).set({ isActive: false }).where(eq(icpProfiles.workspaceId, ctx.workspace.id));
+        await tx.update(icpProfiles).set({ isActive: false }).where(icpScope(ctx.workspace.id, target.productId));
         await tx.update(icpProfiles).set({ isActive: true }).where(and(eq(icpProfiles.id, input.id), eq(icpProfiles.workspaceId, ctx.workspace.id)));
       });
+      const product = await productNameOf(db, ctx.workspace.id, target.productId);
       await areNotify({
         workspaceId: ctx.workspace.id,
         eventType: "icp_updated",
-        title: `Your ideal customer profile is back to version ${target.version}`,
-        body: `Version ${target.version} (confidence ${target.confidenceScore}%) is in use again, and new people are scored against it.`,
+        title: product ? `${product}'s ideal customer profile is back to version ${target.version}`.slice(0, 200) : `Your ideal customer profile is back to version ${target.version}`,
+        body: product
+          ? `Version ${target.version} is in use again, and new people in ${product}'s campaigns are scored against it.`
+          : `Version ${target.version} (confidence ${target.confidenceScore}%) is in use again, and new people are scored against it.`,
         relatedType: "icp_profile",
       });
       return { success: true, message: `Restored to version ${target.version}.` };

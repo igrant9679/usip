@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "products-with-their-own-customers",
+    at: "2027-01-01T18:49:00Z",
+    main: true,
+    title: "Sell several products, each to its own customers",
+    body: "Each product or service can now say what it does, what it costs and who it is for. Choose one when you make a campaign: it looks for that product's customers, scores people against them, and writes about that product alone. Start in the product catalog, then open a product and press Say who it is for.",
+    href: "/products",
+  },
+  {
     id: "correct-a-person-once",
     at: "2027-01-01T18:48:00Z",
     title: "Put a person's name or job title right once",

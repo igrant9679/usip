@@ -63,7 +63,7 @@ import { campaignPreflight, preflightRefusal } from "../../services/are/campaign
 import { assertMayStart, assertTimezoneChosen } from "../../services/are/campaignStart";
 import { addressHoldRows, campaignEmails } from "../../services/are/emailGate";
 import { peopleWithGaps } from "../../services/are/stepGaps";
-import { icpProfiles } from "../../../drizzle/schema";
+import { icpProfiles, products } from "../../../drizzle/schema";
 import { affectedRowsOf, claimRow } from "../../_core/claim";
 import { assertOwnSettings, borrowedGroups } from "../../services/sharedSettings";
 
@@ -123,13 +123,15 @@ export const campaignsRouter = router({
       status: z.string().optional(),
       limit: z.number().int().min(1).max(200).default(50),
       offset: z.number().int().min(0).default(0),
+      /** Only the campaigns that sell this product. */
+      productId: z.number().int().optional(),
       /** Archived campaigns (F15) are left out unless this is true, which lists only them. */
       archived: z.boolean().default(false),
     }))
     .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const conditions = [eq(areCampaigns.workspaceId, ctx.workspace.id), archivedIs(input.archived), statusIs(input.status)];
+      const conditions = [eq(areCampaigns.workspaceId, ctx.workspace.id), archivedIs(input.archived), statusIs(input.status), input.productId ? eq(areCampaigns.productId, input.productId) : undefined];
       return db
         .select()
         .from(areCampaigns)
@@ -141,11 +143,11 @@ export const campaignsRouter = router({
     }),
 
   count: workspaceProcedure
-    .input(z.object({ status: z.string().optional(), archived: z.boolean().default(false) }))
+    .input(z.object({ status: z.string().optional(), archived: z.boolean().default(false), productId: z.number().int().optional() }))
     .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const conditions = [eq(areCampaigns.workspaceId, ctx.workspace.id), archivedIs(input.archived), statusIs(input.status)];
+      const conditions = [eq(areCampaigns.workspaceId, ctx.workspace.id), archivedIs(input.archived), statusIs(input.status), input.productId ? eq(areCampaigns.productId, input.productId) : undefined];
       const [row] = await db.select({ n: sql<number>`count(*)` }).from(areCampaigns).where(and(...conditions));
       return { total: Number(row?.n ?? 0) };
     }),
@@ -200,6 +202,8 @@ export const campaignsRouter = router({
         personaId: z.number().optional(),
         /** Research (phase 3): the sector whose research this campaign's AI writers use. Defaults to the persona's sector. */
         researchSectorId: z.number().int().nullable().optional(),
+        /** What it sells: that product's ICP fills its blanks, and its emails are about that product. */
+        productId: z.number().int().nullable().optional(),
         /**
          * Per-campaign targeting that overrides the workspace ICP for this
          * campaign's discovery. The wizard fills this with
@@ -262,6 +266,7 @@ export const campaignsRouter = router({
       }
       // The ICP profile it targets is this workspace's (audit 2026-10-20, X1.1).
       await assertInWorkspace(db, icpProfiles, input.icpProfileId, ctx.workspace.id, "ICP profile");
+      await assertInWorkspace(db, products, input.productId, ctx.workspace.id, "Product");
       if (input.personaId) {
         const [p] = await db
           .select()
@@ -294,7 +299,7 @@ export const campaignsRouter = router({
         // skipped (2026-12-24): it started, and every step failed. Nobody is
         // in it yet, hence no id.
         const { blockers } = await campaignPreflight(db, ctx.workspace.id, {
-          id: 0, ownerUserId: ctx.user.id, channelsEnabled: input.channelsEnabled, prospectSources: input.prospectSources, icpOverrides,
+          id: 0, ownerUserId: ctx.user.id, channelsEnabled: input.channelsEnabled, prospectSources: input.prospectSources, icpOverrides, productId: input.productId ?? null,
         });
         if (blockers.length > 0) throw new TRPCError({ code: "PRECONDITION_FAILED", message: preflightRefusal(blockers) });
       }
@@ -323,6 +328,7 @@ export const campaignsRouter = router({
           signalToOpportunityEnabled: input.signalToOpportunityEnabled,
           personaId: personaIdKept,
           researchSectorId,
+          productId: input.productId ?? null,
           ownerUserId: ctx.user.id,
           ...(input.launch ? { status: "active" as const, startedAt: new Date() } : {}),
         })
@@ -699,6 +705,8 @@ export const campaignsRouter = router({
         /** Research (phase 3): which sector and persona the AI writers use; null clears. */
         researchSectorId: z.number().int().nullable().optional(),
         personaId: z.number().int().nullable().optional(),
+        /** What it sells; null is nothing in particular. */
+        productId: z.number().int().nullable().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -776,6 +784,12 @@ export const campaignsRouter = router({
           if (!p) throw new TRPCError({ code: "NOT_FOUND", message: "Persona not found" });
         }
         updates.personaId = rest.personaId ?? null;
+        bustTemplate = true;
+      }
+      // Its emails are about what it sells, so another product is another skeleton.
+      if (rest.productId !== undefined) {
+        await assertInWorkspace(db, products, rest.productId, ctx.workspace.id, "Product");
+        updates.productId = rest.productId ?? null;
         bustTemplate = true;
       }
       if (rest.sequenceTemplate !== undefined) {
@@ -1782,6 +1796,7 @@ export const campaignsRouter = router({
         icpOverrides: src.icpOverrides,
         researchSectorId: src.researchSectorId,
         personaId: src.personaId,
+        productId: src.productId,
         prospectSources: src.prospectSources,
         targetProspectCount: src.targetProspectCount,
         dailySendCap: src.dailySendCap,

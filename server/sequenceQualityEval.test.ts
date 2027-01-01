@@ -63,6 +63,6 @@ describe("evaluateSequenceQuality sees its subject", () => {
   });
 
   it("runSequenceAgent passes the dossier — not just the steps", () => {
-    expect(src).toContain("const quality = await evaluateSequenceQuality(steps, workspaceId, { prospect, intel, brief: campaignBriefBlock(campaign) });");
+    expect(src).toContain("const quality = await evaluateSequenceQuality(steps, workspaceId, { prospect, intel, brief: campaignBriefBlock(campaign, product) });");
   });
 });

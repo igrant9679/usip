@@ -12,6 +12,7 @@
  */
 import { createHash } from "node:crypto";
 import { plainText } from "@shared/htmlText";
+import { productFactLines, type ProductFacts } from "../productProfile";
 
 type BriefSource = { name?: string | null; description?: string | null };
 
@@ -41,7 +42,26 @@ function topicName(name: string | null | undefined): string {
  * name alone ("Nonprofit executives") says who, not what, and would be taken
  * for the subject.
  */
-export function campaignBriefBlock(c: BriefSource): string {
+export function campaignBriefBlock(c: BriefSource, product: ProductFacts | null = null): string {
+  return [product ? productBlock(product) : "", purposeBlock(c)].filter(Boolean).join("\n\n");
+}
+
+/**
+ * The one thing this campaign sells, out of several (owner, 2027-01-01). The
+ * sender's profile describes the whole company, so without this an email for
+ * one product offered another.
+ */
+function productBlock(p: ProductFacts): string {
+  return (
+    `## The ${p.kind === "service" ? "service" : "product"} this campaign sells\n` +
+    `${productFactLines(p)}\n` +
+    `- Every message is about ${p.name}. The sender sells other things too: never offer, describe or price them here.\n` +
+    `- These facts come before anything the sender's profile says that differs, and nothing about ${p.name} is added to them.\n` +
+    `- Give no web address but the ones above, and only where the step calls for one.`
+  );
+}
+
+function purposeBlock(c: BriefSource): string {
   const purpose = campaignPurpose(c);
   if (!purpose) return "";
   const name = topicName(c.name);
@@ -78,6 +98,7 @@ export const PLAN_HONESTY_RULES =
  * Raise the version when the plan's own instructions change.
  */
 const PLAN_VERSION = 2;
-export function campaignPlanKey(c: BriefSource): string {
-  return createHash("sha256").update(JSON.stringify([PLAN_VERSION, topicName(c.name), campaignPurpose(c)])).digest("hex").slice(0, 16);
+export function campaignPlanKey(c: BriefSource, product: ProductFacts | null = null): string {
+  // The product only when there is one: a campaign without keeps the plan it has.
+  return createHash("sha256").update(JSON.stringify([PLAN_VERSION, topicName(c.name), campaignPurpose(c), ...(product ? [productFactLines(product)] : [])])).digest("hex").slice(0, 16);
 }

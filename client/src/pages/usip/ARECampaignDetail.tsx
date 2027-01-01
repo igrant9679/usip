@@ -71,6 +71,8 @@ import { ActiveSequenceTimeline } from "@/components/usip/are/ActiveSequenceTime
 import { AreMessageDialog } from "@/components/usip/are/AreMessageDialog";
 import { IntelligenceDossier } from "@/components/usip/are/IntelligenceDossier";
 import { CampaignResearchCard } from "@/components/usip/are/CampaignResearchCard";
+import { CampaignProductCard } from "@/components/usip/are/CampaignProductCard";
+import { useProductChoices } from "@/components/usip/ProductSelect";
 import { CampaignStallPanel, STALL_JUMPS, type StallJump } from "@/components/usip/are/CampaignStallPanel";
 import { useCampaignSwitch } from "@/components/usip/are/activateConfirm";
 import { CampaignSourceHealth } from "@/components/usip/are/CampaignSourceHealth";
@@ -2691,6 +2693,7 @@ function ARECampaignDetailPage() {
   // draft (targeting, research, prompts) register it with settingsDrafts.
   const [basicsDraft, setBasicsDraft] = useState<BasicsDraft>({});
   const settingsDrafts = useSettingsDrafts();
+  const productNames = useProductChoices();
   const capCtx = trpc.are.campaigns.capContext.useQuery(undefined, { enabled: opened("settings"), staleTime: 30_000 });
   // The header's "sent today / cap" and send window: the stall panel's own
   // read (the same query key), so this costs no second request.
@@ -2975,6 +2978,11 @@ function ARECampaignDetailPage() {
             <ArrowLeft className="size-3.5" /> All Campaigns
           </Button>
         </Link>
+        {productNames.nameOf(campaign.productId) && (
+          <Link href={`/products/${campaign.productId}`}>
+            <Badge variant="outline" data-campaign-product className="text-[10px] px-2 py-0.5" title="What this campaign sells">{productNames.nameOf(campaign.productId)}</Badge>
+          </Link>
+        )}
         <Badge variant="outline" className={`text-[10px] px-2 py-0.5 border ${autonomyColor}`}>
           {areAutonomyLabel(campaign.autonomyMode)}
         </Badge>
@@ -3790,6 +3798,9 @@ function ARECampaignDetailPage() {
 
               {/* Basics (U11): name, daily cap, target, channels, goal, template. */}
               <CampaignBasicsCard campaign={campaign} draft={basicsDraft} onChange={setBasicsDraft} cap={capCtx.data} />
+
+              {/* What it sells (2027-01-01): whose customers it looks for and what its emails are about. */}
+              <CampaignProductCard campaign={campaign} />
 
               {/* Autonomy (0169 settings) */}
               <Card className="bg-card border">

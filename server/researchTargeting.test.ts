@@ -189,7 +189,9 @@ describe("the ICP and the research", () => {
     expect(pickFallback("research", ["CFO"], [])).toEqual(["CFO"]);
     expect(pickFallback("merged", ["CFO", "County Administrator"], ["county administrator", "IT Director"])).toEqual(["CFO", "County Administrator", "IT Director"]);
     const engine = read("server/areEngine.ts");
-    expect(engine).toContain('const researched = fallback === "inferred" ? null : await researchTargeting(campaign.workspaceId);');
+    // The mode and the research come from one place, which also knows a product's own ICP (2027-01-01).
+    expect(engine).toContain("const { icp, of: icpOf, mode: fallback, researched } = await fallbackTargeting(db, campaign.workspaceId, campaign);");
+    expect(read("server/services/are/icpFor.ts")).toContain('researched: mode === "inferred" ? null : await researchTargeting(workspaceId)');
     expect(engine).toContain('pickFallback(fallback, icpLabels(icp?.targetTitles, "title"), researched?.titles)');
   });
 

@@ -476,8 +476,9 @@ describe("the client fixes", () => {
       // 2026-11-06 (audit R36, R103): the new-deal form moved into one dialog
       // the Pipeline and Deals boards share. Same field, same cents.
       ["client/src/components/usip/NewOpportunityDialog.tsx", '<Field name="value" label="Value ($)" type="money"'],
-      ["client/src/pages/usip/Products.tsx", '<Field name="listPrice" label="List price" type="money"'],
-      ["client/src/pages/usip/Products.tsx", '<Field name="cost" label="Cost" type="money"'],
+      // 2027-01-01: adding and editing a product share one box.
+      ["client/src/components/usip/ProductDialog.tsx", '<Field name="listPrice" label="Price" type="money"'],
+      ["client/src/components/usip/ProductDialog.tsx", '<Field name="cost" label="Cost to you" type="money"'],
       ["client/src/pages/usip/Customers.tsx", '<Field name="arrDelta" label="Δ ARR" type="money" allowNegative'],
       ["client/src/pages/usip/Team.tsx", '<Field name="quota" label="Annual quota (optional)" type="money"'],
     ]) expect(read(f), f).toContain(field);

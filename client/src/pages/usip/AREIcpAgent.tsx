@@ -52,6 +52,9 @@ import { useSourceBudgets } from "@/components/usip/SpendPreview";
 import { aiCallText } from "@shared/spendPreview";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { invalidateCampaignReads } from "@/lib/entityCache";
+import { ProductSelect, useProductChoices } from "@/components/usip/ProductSelect";
+import { urlParam, useUrlState } from "@/lib/urlState";
+import { plainText } from "@shared/htmlText";
 
 /* ─── helpers ────────────────────────────────────────────────────────────── */
 // ICP lists are stored as weighted objects ({title, weight, …}); read them
@@ -208,10 +211,13 @@ export const writtenByHand = (v: { confidenceScore?: number | null; sampleWonDea
  */
 function OverrideDialog({
   icp,
+  product,
   open,
   onClose,
 }: {
   icp: any;
+  /** Whose customers these are; null = the whole workspace's (2027-01-01). */
+  product: { id: number; name: string; about: string } | null;
   open: boolean;
   onClose: () => void;
 }) {
@@ -240,11 +246,13 @@ function OverrideDialog({
   const override = trpc.are.icp.override.useMutation({
     onSuccess: (r) => {
       toast.success(
-        first ? "Saved. Campaigns with no targeting of their own search for these people."
+        first ? product ? `Saved. Campaigns that sell ${product.name} look for these people.` : "Saved. Campaigns with no targeting of their own search for these people."
+        : product ? `Saved as version ${r.version}.`
         : r.pinned.length > 0 ? `ICP saved as version ${r.version}. Your edits are kept when it is regenerated.`
         : "The AI sets every field again from the next regeneration.",
       );
       invalidateCampaignReads(utils);
+      utils.products.invalidate();
       utils.setup.status.invalidate(); // a step of the setup list on Home
       onClose();
     },
@@ -253,7 +261,7 @@ function OverrideDialog({
   const pinned = Object.keys((icp?.manualOverrides ?? {}) as Record<string, unknown>);
 
   // The campaign wizard's helper: one sentence in, job titles, industries and places out.
-  const [audience, setAudience] = useState("");
+  const [audience, setAudience] = useState(product?.about ?? "");
   const suggest = trpc.are.campaigns.generateTargeting.useMutation({
     onSuccess: (t) => {
       if (t.targetTitles.length + t.targetIndustries.length + t.targetGeographies.length === 0) {
@@ -280,6 +288,7 @@ function OverrideDialog({
     override.mutate({
       // The version this dialog was opened on: a save over a newer one is refused.
       baseProfileId: icp?.id ?? null,
+      productId: product?.id ?? null,
       targetIndustries: toArray(industries),
       targetTitles: toArray(titles),
       targetGeographies: toArray(geos, /\n/),
@@ -295,10 +304,12 @@ function OverrideDialog({
       <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Pencil className="size-4 text-primary" /> {first ? "Who do you sell to?" : "Override ICP Profile"}
+            <Pencil className="size-4 text-primary" /> {product ? `Who is ${product.name} for?` : first ? "Who do you sell to?" : "Override ICP Profile"}
           </DialogTitle>
           <p className="text-sm text-muted-foreground">
-            {first
+            {product
+              ? `Campaigns that sell ${product.name} look for these people wherever their own targeting is blank. Separate values with commas, and put each place on a line of its own. What you leave empty is open: no places means anywhere.`
+              : first
               ? "Campaigns with no targeting of their own search for these people. Fill in what you know and leave the rest empty; you can change it at any time."
               : "Manually adjust any ICP dimension. Comma-separate multiple values (geographies: one per line). Values you keep keep their weight from the AI. Saving makes a new version, and the fields you change are kept when the ICP is regenerated, until you let the AI set them again."}
           </p>
@@ -399,7 +410,7 @@ function OverrideDialog({
           </div>
         </div>
 
-        {pinned.length > 0 && (
+        {!product && pinned.length > 0 && (
           <p className="text-[11px] text-muted-foreground">
             Kept from your edits: {pinned.map((f) => PIN_LABEL[f] ?? f).join(", ")}.{" "}
             <button type="button" className="underline hover:text-foreground" disabled={override.isPending}
@@ -418,7 +429,7 @@ function OverrideDialog({
             ) : (
               <CheckCircle2 className="size-3.5" />
             )}
-            {first ? "Save" : "Save Override"}
+            {first || product ? "Save" : "Save Override"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -619,8 +630,15 @@ function VersionRow({ v, isActive, onRestore, isRestoring }: { v: any; isActive:
 /* ─── Main page ──────────────────────────────────────────────────────────── */
 export default function AREIcpAgent() {
   const utils = trpc.useUtils();
-  const { data: icp, isLoading } = trpc.are.icp.getCurrent.useQuery();
-  const { data: history, isLoading: loadingHistory } = trpc.are.icp.getHistory.useQuery();
+  // Whose customers: the whole workspace's, or one product's (owner, 2027-01-01). In the address, so a link opens it.
+  const products = useProductChoices();
+  const [productId, setProductId] = useUrlState("product", urlParam.id());
+  const row = productId == null ? undefined : products.all.find((p) => p.id === productId);
+  const product = row ? { id: row.id, name: row.name, about: plainText(row.valueProposition || row.description).slice(0, 500) } : null;
+  const gone = productId != null && products.loaded && !row;
+  const whose = { productId };
+  const { data: icp, isLoading } = trpc.are.icp.getCurrent.useQuery(whose);
+  const { data: history, isLoading: loadingHistory } = trpc.are.icp.getHistory.useQuery(whose);
   const [overrideOpen, setOverrideOpen] = useState(false);
   // Regenerate, override and restore are a manager's on the server (A36).
   const canChange = useWorkspaceRole().isManager;
@@ -669,8 +687,10 @@ export default function AREIcpAgent() {
     <Shell title="ICP Agent">
       {/* ── Header ── */}
       <PageHeader
-        title="ICP Agent" pageKey="are-icp-agent"
-        description="Your Ideal Customer Profile, inferred by the AI from won and lost deals and from how contacted prospects replied, and re-inferred on the schedule set in Revenue Engine settings. Fields you edit by hand are kept."
+        title={product ? `Who ${product.name} is for` : "ICP Agent"} pageKey="are-icp-agent"
+        description={productId == null
+          ? "Your Ideal Customer Profile, inferred by the AI from won and lost deals and from how contacted prospects replied, and re-inferred on the schedule set in Revenue Engine settings. Fields you edit by hand are kept."
+          : "The customers of this one product, written by your team. Its campaigns look for these people and score everyone against them; the AI doesn't change it."}
       
         icon={<Target className="size-5" />}
       >
@@ -686,9 +706,10 @@ export default function AREIcpAgent() {
               className="gap-1.5 text-xs"
               onClick={() => setOverrideOpen(true)}
             >
-              <Pencil className="size-3.5" /> Override
+              <Pencil className="size-3.5" /> {product ? "Change" : "Override"}
             </Button>
-            <Button
+            {/* A won deal doesn't say which product it was for, so the AI learns the workspace's profile only. */}
+            {productId == null && <Button
               size="sm"
               className="gap-1.5 text-xs"
               onClick={askRegenerate}
@@ -700,7 +721,7 @@ export default function AREIcpAgent() {
                 <RefreshCw className="size-3.5" />
               )}
               {regenerate.isPending ? "Regenerating…" : "Regenerate ICP"}
-            </Button>
+            </Button>}
           </>
         )}
       </PageHeader>
@@ -709,11 +730,36 @@ export default function AREIcpAgent() {
       <ResearchSubNav />
 
       <div className="p-4 md:p-6 space-y-8 max-w-6xl mx-auto">
-        <IcpFallbackCard />
+        {(products.any || productId != null) && (
+          <Card>
+            <CardContent className="pt-5 flex flex-col sm:flex-row sm:items-center gap-3 text-sm">
+              <div className="flex-1 min-w-0">
+                <Label htmlFor="icp-product" className="font-medium">Whose customers</Label>
+                <div className="text-xs text-muted-foreground">
+                  Each product can have a profile of its own. A campaign that sells it goes by that one alone, and by the whole workspace's until there is one.
+                </div>
+              </div>
+              <ProductSelect id="icp-product" value={gone ? null : productId} onChange={(id) => { setDiffPair(null); setProductId(id); }} none="The whole workspace's" className="w-full sm:w-[17rem]" />
+            </CardContent>
+          </Card>
+        )}
+        {productId == null && <IcpFallbackCard />}
         {isLoading ? (
           <div className="flex items-center gap-2 text-muted-foreground py-24 justify-center">
             <Loader2 className="size-5 animate-spin" /> Loading ICP profile…
           </div>
+        ) : gone ? (
+          <EmptyState icon={Target} title="That product is not here any more" description="Choose another above, or the whole workspace's." />
+        ) : !icp && productId != null ? (
+          <EmptyState
+            icon={Target}
+            title={`Nobody has said who ${product?.name ?? "this"} is for yet`}
+            description={canChange
+              ? "Until somebody does, its campaigns look for the people the whole workspace sells to."
+              : "A manager writes it here. Until then its campaigns look for the people the whole workspace sells to."}
+            action={canChange && product &&
+              <Button onClick={() => setOverrideOpen(true)} className="gap-1.5"><Pencil className="size-4" /> Describe {product.name}'s customers</Button>}
+          />
         ) : !icp ? (
           <EmptyState
             icon={Target}
@@ -739,7 +785,7 @@ export default function AREIcpAgent() {
             <section>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {writtenByHand(icp) ? (
-                  <StatCard label="Source" value="By hand" hint="the AI learns from your deals later" />
+                  <StatCard label="Source" value="By hand" hint={product ? "written by your team" : "the AI learns from your deals later"} />
                 ) : <StatCard
                   label="Confidence Score"
                   value={`${icp.confidenceScore ?? 0}%`}
@@ -917,7 +963,7 @@ export default function AREIcpAgent() {
         </section>
 
         {/* ── How it works ── */}
-        <section>
+        {productId == null && <section>
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-4">
             How the ICP Agent Works
           </h2>
@@ -958,14 +1004,14 @@ export default function AREIcpAgent() {
               </div>
             ))}
           </div>
-        </section>
+        </section>}
       </div>
 
       {/* ── Override dialog ── */}
-      {icp !== undefined && canChange && (
+      {icp !== undefined && canChange && (productId == null || product) && (
         // Keyed by version (A20): the form is built from the version it opened on,
         // so a new version means a new form, never stale values over it.
-        <OverrideDialog key={icp?.id ?? "first"} icp={icp} open={overrideOpen} onClose={() => setOverrideOpen(false)} />
+        <OverrideDialog key={`${productId ?? "all"}-${icp?.id ?? "first"}`} icp={icp} product={product} open={overrideOpen} onClose={() => setOverrideOpen(false)} />
       )}
     </Shell>
   );

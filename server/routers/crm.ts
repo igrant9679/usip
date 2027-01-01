@@ -37,6 +37,8 @@ import {
   pipelineAlerts,
   contactAccountLinks,
   opportunityForecastChanges,
+  areCampaigns,
+  icpProfiles,
 } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
 import { letGoOf } from "../services/recordGone";
@@ -89,6 +91,10 @@ import { companyPlace } from "@shared/places";
 import { noteAmountChange } from "./pipelineAlerts";
 import { mailboxForPerson } from "../services/mailboxChoice";
 import { readableMentions } from "@shared/mentions";
+import { icpLabels } from "@shared/icpShape";
+import { MAX_PRODUCT_LINKS, PRODUCT_KINDS, productLinksOf } from "@shared/productProfile";
+import { activeIcp } from "../services/are/icpFor";
+import { skuFor, typedLinks, webAddress } from "../services/productProfile";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { addVisitorIdsToEmail } from "../services/visitorLinks";
 import { putOnDeal, putOnDealQuietly } from "../services/dealPeople";
@@ -383,6 +389,15 @@ export const TERRITORY_PATCH = z.object({
   ownerUserId: optId,
 }).strict();
 
+/** What a product says about itself, for the people who sell it and the AI that writes for it (2027-01-01). */
+const PRODUCT_PROFILE = {
+  kind: z.enum(PRODUCT_KINDS).optional(),
+  websiteUrl: optText(500),
+  valueProposition: optText(4000),
+  links: z.array(z.object({ label: z.string().max(80), url: z.string().max(500) })).max(MAX_PRODUCT_LINKS).optional(),
+  priceOnRequest: z.boolean().optional(),
+};
+
 export const PRODUCT_PATCH = z.object({
   sku: z.string().min(1).max(60).optional(),
   name: z.string().min(1).max(200).optional(),
@@ -392,6 +407,7 @@ export const PRODUCT_PATCH = z.object({
   cost: z.number().min(0).optional(),
   billingCycle: z.enum(["one_time", "monthly", "annual"]).optional(),
   active: z.boolean().optional(),
+  ...PRODUCT_PROFILE,
 }).strict();
 
 export const TERRITORY_RULE_PATCH = z.object({
@@ -3046,25 +3062,88 @@ export const productsRouter = router({
     return db.select().from(products).where(eq(products.workspaceId, ctx.workspace.id)).orderBy(products.name);
   }),
 
+  /** One product with who it is for and the campaigns that sell it, for its own page. */
+  get: workspaceProcedure.input(z.object({ id: z.number().int() })).query(async ({ ctx, input }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    const [product] = await db.select().from(products)
+      .where(and(eq(products.id, input.id), eq(products.workspaceId, ctx.workspace.id))).limit(1);
+    if (!product) return null;
+    const [icp, campaigns] = await Promise.all([
+      activeIcp(db, ctx.workspace.id, product.id),
+      db.select({ id: areCampaigns.id, name: areCampaigns.name, status: areCampaigns.status }).from(areCampaigns)
+        .where(and(eq(areCampaigns.workspaceId, ctx.workspace.id), eq(areCampaigns.productId, product.id), isNull(areCampaigns.archivedAt)))
+        .orderBy(desc(areCampaigns.id)).limit(50),
+    ]);
+    return {
+      ...product,
+      links: productLinksOf(product.links),
+      campaigns,
+      icp: icp ? {
+        version: icp.version,
+        titles: icpLabels(icp.targetTitles, "title"),
+        industries: icpLabels(icp.targetIndustries, "industry"),
+        places: icpLabels(icp.targetGeographies, "geography"),
+        leftOut: icpLabels(icp.antiPatterns, "antiPattern"),
+        sizeMin: icp.targetCompanySizeMin,
+        sizeMax: icp.targetCompanySizeMax,
+      } : null,
+    };
+  }),
+
+  /** For the catalog: which products say who they are for, and how many campaigns sell each. */
+  usage: workspaceProcedure.query(async ({ ctx }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    const [icps, campaigns] = await Promise.all([
+      db.select({ productId: icpProfiles.productId }).from(icpProfiles)
+        .where(and(eq(icpProfiles.workspaceId, ctx.workspace.id), eq(icpProfiles.isActive, true), isNotNull(icpProfiles.productId))),
+      db.select({ productId: areCampaigns.productId }).from(areCampaigns)
+        .where(and(eq(areCampaigns.workspaceId, ctx.workspace.id), isNotNull(areCampaigns.productId), isNull(areCampaigns.archivedAt))),
+    ]);
+    const counts = new Map<number, number>();
+    for (const c of campaigns) if (c.productId != null) counts.set(c.productId, (counts.get(c.productId) ?? 0) + 1);
+    return {
+      described: Array.from(new Set(icps.map((i) => i.productId).filter((id): id is number => id != null))),
+      campaigns: Array.from(counts, ([productId, n]) => ({ productId, n })),
+    };
+  }),
+
   create: workspaceProcedure
     .input(z.object({
-      sku: z.string().min(1),
-      name: z.string().min(1),
-      description: z.string().optional(),
-      category: z.string().optional(),
-      listPrice: z.number().min(0),
+      /** Made from the name when none is given. */
+      sku: z.string().max(60).optional(),
+      name: z.string().trim().min(1, "Type the product's name.").max(200),
+      description: z.string().max(20000).optional(),
+      category: z.string().max(80).optional(),
+      listPrice: z.number().min(0).optional(),
       cost: z.number().min(0).default(0),
       billingCycle: z.enum(["one_time", "monthly", "annual"]).default("annual"),
+      ...PRODUCT_PROFILE,
     }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      try {
-        await db.insert(products).values({ ...input, listPrice: String(input.listPrice), cost: String(input.cost), workspaceId: ctx.workspace.id, active: true });
-      } catch (e) {
-        throw productWriteError(e);
+      if (input.listPrice === undefined && !input.priceOnRequest) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Type the price, or tick that it is on request." });
       }
-      return { ok: true };
+      const sku = input.sku?.trim() || skuFor(input.name, (await db.select({ sku: products.sku }).from(products)
+        .where(eq(products.workspaceId, ctx.workspace.id))).map((p) => p.sku));
+      try {
+        const ins = await db.insert(products).values({
+          ...input,
+          sku,
+          listPrice: String(input.listPrice ?? 0),
+          cost: String(input.cost),
+          websiteUrl: webAddress(input.websiteUrl),
+          links: typedLinks(input.links ?? []),
+          workspaceId: ctx.workspace.id,
+          active: true,
+        });
+        return { ok: true, id: insertIdOf(ins) };
+      } catch (e) {
+        throw e instanceof TRPCError ? e : productWriteError(e);
+      }
     }),
 
   update: workspaceProcedure.input(z.object({ id: z.number(), patch: PRODUCT_PATCH })).mutation(async ({ ctx, input }) => {
@@ -3073,6 +3152,8 @@ export const productsRouter = router({
     const patch: any = { ...input.patch };
     if (patch.listPrice !== undefined) patch.listPrice = String(patch.listPrice);
     if (patch.cost !== undefined) patch.cost = String(patch.cost);
+    if (patch.websiteUrl !== undefined) patch.websiteUrl = webAddress(patch.websiteUrl);
+    if (patch.links !== undefined) patch.links = typedLinks(patch.links);
     if (Object.keys(patch).length === 0) return { ok: true };
     try {
       await db.update(products).set(patch).where(and(eq(products.id, input.id), eq(products.workspaceId, ctx.workspace.id)));
@@ -3092,11 +3173,14 @@ export const productsRouter = router({
   delete: workspaceProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    const [dealLines, quoteLines] = await Promise.all([
+    const [dealLines, quoteLines, campaigns] = await Promise.all([
       db.select({ id: dealLineItems.id }).from(dealLineItems)
         .where(and(eq(dealLineItems.productId, input.id), eq(dealLineItems.workspaceId, ctx.workspace.id))),
       db.select({ id: quoteLineItems.id }).from(quoteLineItems)
         .where(and(eq(quoteLineItems.productId, input.id), eq(quoteLineItems.workspaceId, ctx.workspace.id))),
+      // An archived campaign counts: Unarchive would bring it back selling nothing.
+      db.select({ id: areCampaigns.id }).from(areCampaigns)
+        .where(and(eq(areCampaigns.productId, input.id), eq(areCampaigns.workspaceId, ctx.workspace.id))),
     ]);
     if (dealLines.length + quoteLines.length > 0) {
       const used = [
@@ -3105,7 +3189,15 @@ export const productsRouter = router({
       ].filter(Boolean).join(" and ");
       throw new TRPCError({ code: "CONFLICT", message: `This product is on ${used}, so it can't be deleted. Archive it instead: it leaves new quotes and stays on those lines.` });
     }
-    await db.delete(products).where(and(eq(products.id, input.id), eq(products.workspaceId, ctx.workspace.id)));
+    if (campaigns.length > 0) {
+      const one = campaigns.length === 1;
+      throw new TRPCError({ code: "CONFLICT", message: `${one ? "A campaign sells" : `${campaigns.length} campaigns sell`} this product, so it can't be deleted. Archive it instead, or choose another product in ${one ? "that campaign's" : "those campaigns'"} settings first.` });
+    }
+    // Who it was for goes with it: nobody could open that profile again.
+    await db.transaction(async (tx) => {
+      await tx.delete(icpProfiles).where(and(eq(icpProfiles.workspaceId, ctx.workspace.id), eq(icpProfiles.productId, input.id)));
+      await tx.delete(products).where(and(eq(products.id, input.id), eq(products.workspaceId, ctx.workspace.id)));
+    });
     return { ok: true };
   }),
 });

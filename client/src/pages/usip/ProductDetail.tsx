@@ -1,0 +1,145 @@
+/**
+ * One product or service: what it does, what it costs, who it is for and the
+ * campaigns that sell it (owner, 2027-01-01: several products in one
+ * workspace, each with its own customers).
+ */
+import { useState, type ReactNode } from "react";
+import { Link, useParams } from "wouter";
+import { ExternalLink, Globe, Package, Pencil, Target } from "lucide-react";
+import { isNotFoundError } from "@/components/usip/QueryState";
+import { trpc } from "@/lib/trpc";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DetailFact, DetailHeader, DetailSection, RecordLayout, RecordPage } from "@/components/usip/DetailShell";
+import { ProductDialog } from "@/components/usip/ProductDialog";
+import { QueryError, Shell } from "@/components/usip/Shell";
+import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
+import { areStatusLabel } from "@shared/areCampaignLabels";
+import { productPriceText } from "@shared/productProfile";
+
+const site = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+
+function Chips({ label, items, none }: { label: string; items: string[]; none: string }) {
+  return (
+    <div>
+      <div className="text-[11px] text-muted-foreground mb-1">{label}</div>
+      {items.length === 0
+        ? <p className="text-[13px] text-muted-foreground">{none}</p>
+        : <div className="flex flex-wrap gap-1.5">{items.map((i) => <span key={i} className="rounded-full border bg-muted/40 px-2 py-0.5 text-xs">{i}</span>)}</div>}
+    </div>
+  );
+}
+
+const Words = ({ text, empty }: { text: string | null; empty: ReactNode }) =>
+  text?.trim() ? <p className="whitespace-pre-wrap text-sm leading-relaxed">{text}</p> : <p className="text-sm text-muted-foreground">{empty}</p>;
+
+export default function ProductDetail() {
+  const id = Number(useParams<{ id: string }>().id);
+  const valid = Number.isInteger(id) && id > 0;
+  const q = trpc.products.get.useQuery({ id }, { enabled: valid });
+  const list = trpc.products.list.useQuery();
+  const canDescribe = useWorkspaceRole().isManager;
+  const [editing, setEditing] = useState(false);
+  const p = q.data;
+
+  if (q.error && !p && !isNotFoundError(q.error)) return <Shell title="Product"><QueryError what="this product" message={q.error.message} onRetry={() => { void q.refetch(); }} /></Shell>;
+  if (valid && q.isLoading) return <Shell title="Product"><div className="p-6 space-y-3">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-16 rounded-lg bg-muted/50 animate-pulse" />)}</div></Shell>;
+  if (!p) return <Shell title="Product"><div className="p-10 text-center text-sm text-muted-foreground">There is no such product here. <Link href="/products" className="underline">Open the product catalog</Link></div></Shell>;
+
+  const price = productPriceText(p);
+  const size = p.icp && (p.icp.sizeMin || p.icp.sizeMax)
+    ? p.icp.sizeMin && p.icp.sizeMax ? `${p.icp.sizeMin.toLocaleString()} to ${p.icp.sizeMax.toLocaleString()}` : p.icp.sizeMin ? `${p.icp.sizeMin.toLocaleString()} or more` : `up to ${p.icp.sizeMax!.toLocaleString()}`
+    : null;
+  const icpHref = `/are/icp?product=${p.id}`;
+
+  return (
+    <Shell title={p.name}>
+      <RecordPage>
+        <DetailHeader
+          back={{ href: "/products", label: "Product catalog" }}
+          icon={<Package className="size-5" />}
+          title={p.name}
+          badges={<>
+            <Badge variant="outline" className="text-[11px]">{p.kind === "service" ? "Service" : "Product"}</Badge>
+            {p.category && <Badge variant="secondary" className="text-[11px]">{p.category}</Badge>}
+            {!p.active && <Badge variant="outline" className="text-[11px]">Archived</Badge>}
+          </>}
+          meta={p.websiteUrl && (
+            <a href={p.websiteUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline">
+              <Globe className="size-3.5" />{site(p.websiteUrl)}
+            </a>
+          )}
+          actions={<>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditing(true)}><Pencil className="size-3.5" /> Edit</Button>
+            {canDescribe && <Button asChild size="sm" className="gap-1.5"><Link href={icpHref}><Target className="size-3.5" /> {p.icp ? "Change who it is for" : "Say who it is for"}</Link></Button>}
+          </>}
+        />
+        <RecordLayout
+          factsLabel={`About ${p.name}`}
+          facts={<>
+            <DetailSection title="Price">
+              <p className="text-sm">{price || "Nobody has set one"}</p>
+              {p.priceOnRequest && <p className="mt-1 text-xs text-muted-foreground">The AI never states or guesses a price for it.</p>}
+            </DetailSection>
+            <DetailSection title="Links the AI may give">
+              {p.links.length === 0
+                ? <p className="text-sm text-muted-foreground">None{p.websiteUrl ? " but the website" : ""}. Add the ones worth sending under Edit.</p>
+                : <ul className="space-y-1.5">{p.links.map((l) => (
+                    <li key={l.url} className="text-sm"><a href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline">{l.label} <ExternalLink className="size-3" /></a></li>
+                  ))}</ul>}
+            </DetailSection>
+            <DetailSection title="Catalog">
+              <DetailFact label="Code" value={p.sku} />
+            </DetailSection>
+          </>}
+        >
+          <div className="space-y-5">
+            <DetailSection title="What it does for the buyer">
+              <Words text={p.valueProposition} empty="Nothing yet. Campaign emails lead with this, so a sentence or two here goes a long way." />
+            </DetailSection>
+            <DetailSection title="About it">
+              <Words text={p.description} empty="Nothing yet. The AI states nothing about it that isn't written here." />
+            </DetailSection>
+            <DetailSection title="Who it is for" action={p.icp && <Link href={icpHref} className="text-xs underline">Open the full profile</Link>}>
+              {p.icp ? (
+                <div className="space-y-3">
+                  <Chips label="Job titles" items={p.icp.titles} none="Anybody" />
+                  <Chips label="Industries" items={p.icp.industries} none="Any" />
+                  <Chips label="Places" items={p.icp.places} none="Anywhere" />
+                  {size && <DetailFact label="Employees" value={size} />}
+                  {p.icp.leftOut.length > 0 && <Chips label="Not for" items={p.icp.leftOut} none="" />}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Nobody has said yet, so its campaigns look for the people the whole workspace sells to.
+                  {canDescribe ? <> <Link href={icpHref} className="underline">Say who it is for</Link></> : " A manager can say who it is for."}
+                </p>
+              )}
+            </DetailSection>
+            <DetailSection title="Campaigns that sell it" tag={p.campaigns.length ? String(p.campaigns.length) : undefined}
+              action={p.active && <Link href={`/are/campaigns?new=1&product=${p.id}`} className="text-xs underline">New campaign</Link>}>
+              {p.campaigns.length === 0 ? (
+                <p className="text-sm text-muted-foreground">None yet. One that is running already can take it on under its Settings.</p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {p.campaigns.map((c) => (
+                    <li key={c.id} className="flex items-center gap-2 py-1.5">
+                      <Link href={`/are/campaigns/${c.id}`} className="min-w-0 break-words text-sm font-medium hover:underline">{c.name}</Link>
+                      <Badge variant="outline" className="text-[10px] shrink-0">{areStatusLabel(c.status)}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </DetailSection>
+          </div>
+        </RecordLayout>
+      </RecordPage>
+      {editing && <ProductDialog product={p} groups={groupsOf(list.data)} onClose={() => setEditing(false)} />}
+    </Shell>
+  );
+}
+
+/** The groups in use, for the box that asks for one. */
+export function groupsOf(products: Array<{ category: string | null }> | undefined): string[] {
+  return Array.from(new Set((products ?? []).map((p) => p.category?.trim()).filter((c): c is string => !!c))).sort((a, b) => a.localeCompare(b));
+}
