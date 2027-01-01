@@ -121,23 +121,22 @@ export function ThisWeekView() {
   const mine = who == null || who === user?.id;
 
   const refresh = () => { void invalidateTaskReads(utils); };
-  const onError = (e: { message: string }) => toast.error(e.message);
-  const reopen = trpc.tasks.setStatus.useMutation({ onSuccess: () => { refresh(); toast.success("Open again"); }, onError });
+  const reopen = trpc.tasks.setStatus.useMutation({ onSuccess: () => { refresh(); toast.success("Open again"); }, onError: (e) => toast.error(e.message) });
   const complete = trpc.tasks.complete.useMutation({
     onSuccess: (_r, v) => { refresh(); toast.success("Done", { action: { label: "Undo", onClick: () => reopen.mutate({ id: v.id, status: "open" }) } }); },
-    onError,
+    onError: (e) => toast.error(e.message),
   });
   const putOff = trpc.tasks.update.useMutation({
     onSuccess: (_r, v) => {
       refresh();
       toast.success(v.patch.ownerUserId ? `Given to ${nameOf(v.patch.ownerUserId) ?? "them"}` : `Moved to ${dayName(String(v.patch.dueAt), "long")}, ${dayDate(String(v.patch.dueAt))}`);
     },
-    onError,
+    onError: (e) => toast.error(e.message),
   });
   const [typed, setTyped] = useState("");
   const add = trpc.tasks.create.useMutation({
     onSuccess: (_r, v) => { setTyped(""); refresh(); toast.success(v.dueAt ? `Added for ${dayName(v.dueAt, "long")}, ${dayDate(v.dueAt)}` : "Added, with no date"); },
-    onError,
+    onError: (e) => toast.error(e.message),
   });
 
   const team = (members.data ?? []) as Array<{ userId: number; name: string | null; deactivatedAt?: unknown }>;

@@ -20,7 +20,7 @@ import { withTaskRecords } from "./taskRecords";
 import { getWorkspaceTimezone } from "./workspaceTimezone";
 import { zonedDayKey } from "@shared/availability";
 import { storedToCalendarDate } from "@shared/calendarDate";
-import { confirmedMeetingStatuses, DISMISSED_PROPOSAL, type MeetingStatus } from "@shared/meetingStatus";
+import { calendarMeetingStatuses, confirmedMeetingStatuses, DISMISSED_PROPOSAL, type MeetingStatus } from "@shared/meetingStatus";
 import { OVER_AFTER_MS } from "@shared/pastMeetings";
 import { taskDueState, WORKABLE_TASK_STATUSES } from "@shared/taskRules";
 import { addDays, weekOf, type Week } from "@shared/week";
@@ -109,7 +109,7 @@ export async function buildWeek(db: Db, workspaceId: number, opts: { offset: num
     current ? db.select({ n: count() }).from(tasks).where(undated) : [{ n: 0 }],
     db.select({ n: count() }).from(tasks).where(and(mineTasks, eq(tasks.status, "done"), gte(tasks.completedAt, from), lt(tasks.completedAt, to))),
     db.select(meetingCols).from(meetings)
-      .where(and(mineMeetings, inArray(meetings.status, ["invited", "scheduled", "rescheduled", "completed", "no_show"]), gte(meetings.scheduledAt, from), lt(meetings.scheduledAt, to)))
+      .where(and(mineMeetings, inArray(meetings.status, calendarMeetingStatuses()), gte(meetings.scheduledAt, from), lt(meetings.scheduledAt, to)))
       .orderBy(asc(meetings.scheduledAt)).limit(100),
     current ? db.select(meetingCols).from(meetings)
       .where(and(mineMeetings, inArray(meetings.status, confirmedMeetingStatuses()), gte(meetings.scheduledAt, since), lt(meetings.scheduledAt, new Date(t - OVER_AFTER_MS))))

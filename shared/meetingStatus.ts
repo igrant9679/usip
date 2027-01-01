@@ -116,6 +116,13 @@ export const BOOKED_MEETING_STATUSES: readonly MeetingStatus[] = [
 ];
 
 /**
+ * What a person's calendar shows for a day gone by or ahead: booked, and an
+ * invite nobody has answered yet. Not a count of bookings, which wait for the
+ * answer (BOOKED above). Home's This week (owner, 2027-01-01).
+ */
+export const CALENDAR_MEETING_STATUSES: readonly MeetingStatus[] = ["invited", ...BOOKED_MEETING_STATUSES];
+
+/**
  * Statuses meaning THE ATTENDEE HAS AGREED and the meeting is still ahead:
  * they accepted the invite, or picked the time themselves (a booking link),
  * or moved it. What the reminder email waits for (owner ask 2026-09-24: "Hold
@@ -164,6 +171,10 @@ export function heldMeetingStatuses(): MeetingStatus[] {
 
 export function bookedMeetingStatuses(): MeetingStatus[] {
   return [...BOOKED_MEETING_STATUSES];
+}
+
+export function calendarMeetingStatuses(): MeetingStatus[] {
+  return [...CALENDAR_MEETING_STATUSES];
 }
 
 export function isLiveMeetingStatus(status: string): boolean {
