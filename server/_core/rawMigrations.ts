@@ -6051,6 +6051,19 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE TABLE IF NOT EXISTS `workspace_mailbox_past_shares` (`id` int AUTO_INCREMENT PRIMARY KEY, `ownerWorkspaceId` int NOT NULL, `ownerAccountId` int NOT NULL, `targetWorkspaceId` int NOT NULL, `targetAccountId` int NOT NULL, `endedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY `ix_wmps_owner` (`ownerWorkspaceId`, `ownerAccountId`), KEY `ix_wmps_target` (`targetWorkspaceId`))",
     ],
   },
+
+  // ── 0486: An answer to an email written by hand ──────────────────────────
+  // The email_log row an incoming email answers, when a colleague wrote that
+  // one from a shared mailbox: until then such an answer looks like private
+  // mail, and nobody is shown it. An empty column and its index, a release
+  // ahead of the code that reads and writes them (as 0478). Additive.
+  {
+    name: "0486_email_replies_answers_log.sql",
+    statements: [
+      "ALTER TABLE `email_replies` ADD COLUMN `answersLogId` int NULL",
+      "CREATE INDEX `ix_er_ws_listed` ON `email_replies` (`workspaceId`, `draftId`, `campaignId`, `answersLogId`, `receivedAt`, `replyClass`, `copyOf`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

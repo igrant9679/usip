@@ -58,6 +58,8 @@ export interface KeptEmail {
   forwarded: Array<{ filename: string; contentType: string; size: number; attachmentId: string }>;
   /** The AI's draft as it came, to tell the person's own words from it. */
   ai: string;
+  /** The mailbox it leaves from, where there was a choice. */
+  from?: number;
 }
 const emails = new Map<string, KeptEmail>();
 

@@ -66,7 +66,7 @@ export default function LeadDetail() {
           <div className="grid grid-cols-2 gap-4">
             <DetailFact icon={Briefcase} label="Title" value={lead.title} />
             <DetailFact icon={Building2} label="Company" value={lead.company} />
-            <DetailFact icon={Mail} label="Email" value={lead.email ? <a href={`mailto:${lead.email}`} className="hover:underline">{lead.email}</a> : null} />
+            <DetailFact icon={Mail} label="Email" value={lead.email ? <button type="button" title="Write to them" className="max-w-full truncate hover:underline" onClick={() => setWriting(true)}>{lead.email}</button> : null} />
             <DetailFact icon={Phone} label="Phone" value={lead.phone} />
             <DetailFact label="Source" value={lead.source ? leadSourceLabel(lead.source) : null} />
             <DetailFact label="Score" value={`${lead.score}${lead.grade ? ` · grade ${lead.grade}` : ""}`} />
@@ -116,7 +116,7 @@ export default function LeadDetail() {
           meta={<>
             {lead.title && <span className="inline-flex items-center gap-1"><Briefcase className="size-3.5" />{lead.title}</span>}
             {lead.company && <span className="inline-flex items-center gap-1"><Building2 className="size-3.5" />{lead.company}</span>}
-            {lead.email && <a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Mail className="size-3.5" />{lead.email}</a>}
+            {lead.email && <button type="button" title="Write to them" className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline" onClick={() => setWriting(true)}><Mail className="size-3.5" />{lead.email}</button>}
           </>}
           actions={<>
             {lead.email && <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setWriting(true)}><Mail className="size-3.5" /> Send email</Button>}

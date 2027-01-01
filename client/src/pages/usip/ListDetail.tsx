@@ -69,6 +69,7 @@ import {
 } from "lucide-react";
 import { QueryError } from "@/components/usip/Shell";
 import { NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
+import { EmailAddress } from "@/components/usip/WriteEmail";
 import { formatAmount } from "@shared/money";
 import { invalidateListReads } from "@/lib/entityCache";
 
@@ -508,7 +509,7 @@ export default function ListDetail() {
                           </td>
                           <td className="px-2 py-1.5"><div className="max-w-[160px] truncate" title={r.title ?? undefined}>{r.title ?? "—"}</div></td>
                           <td className="px-2 py-1.5"><div className="max-w-[150px] truncate" title={r.company ?? undefined}>{r.company ?? "—"}</div></td>
-                          <td className="px-2 py-1.5">{r.email ? <span className="text-xs inline-flex items-center gap-1"><Mail className="size-3 text-muted-foreground" /> <span className="truncate max-w-[180px]">{r.email}</span></span> : <span className="text-xs text-muted-foreground">—</span>}</td>
+                          <td className="px-2 py-1.5">{r.email ? <span className="text-xs inline-flex items-center gap-1"><Mail className="size-3 text-muted-foreground" /> <EmailAddress email={r.email} name={`${r.firstName ?? ""} ${r.lastName ?? ""}`.trim()} className="truncate max-w-[180px] hover:underline" /></span> : <span className="text-xs text-muted-foreground">—</span>}</td>
                           <td className="px-2 py-1.5 text-xs text-muted-foreground"><div className="max-w-[140px] truncate">{placeOf(m) || "—"}</div></td>
                         </>
                       )}

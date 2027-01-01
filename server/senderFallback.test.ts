@@ -79,7 +79,13 @@ describe("every fallback filters on enabled, and is deterministic", () => {
     return choice.slice(at, end);
   };
 
-  for (const name of ["ownMailbox", "sharedMailboxes"]) {
+  // ownMailbox is the first of ownMailboxes: the filters are in the list.
+  it("ownMailbox takes the first of that person's own, and asks nothing itself", () => {
+    expect(body("ownMailbox")).toContain("(await ownMailboxes(db, workspaceId, userId))[0] ?? null");
+    expect(body("ownMailbox")).not.toContain("from(sendingAccounts)");
+  });
+
+  for (const name of ["ownMailboxes", "sharedMailboxes"]) {
     it(`${name} does`, () => {
       const q = body(name);
       expect(

@@ -6,6 +6,8 @@
  *   mailbox.listFolders   — list folders/labels for an account
  *   mailbox.listThreads   — paginated thread list for a folder
  *   mailbox.getThread     — full message list for a thread
+ *   mailbox.beforeWriting — the mailboxes to write to one person from, and what would stop it
+ *   mailbox.letterFields  — what a template's fields say in an email to an address
  *   mailbox.sendNew       — compose and send a new email
  *   mailbox.sendReply     — reply to an existing thread
  *   mailbox.markRead      — mark a message read/unread
@@ -33,6 +35,7 @@ import { assertOutboundNotPausedFor, recipientAddresses } from "../services/outb
 import { describeSuppression, findSuppression } from "../services/suppression";
 import { attachmentLimitProblem, base64Bytes } from "@shared/mailCompose";
 import { cachedMailboxRead, invalidateMailboxCache } from "../services/mailboxCache";
+import { beforeWriting, letterFields, stopOnWritingTo } from "../services/writeTo";
 
 /**
  * Append the rep's email signature to outbound HTML / text if it isn't
@@ -174,6 +177,8 @@ async function assertMailboxCanSend(
   account: { enabled?: boolean | null },
   recipients: Array<string | null | undefined>,
   attachments: Array<{ content: string }> | undefined,
+  /** An answer goes to the address that wrote. Anything else asks about the person too. */
+  answering = false,
 ): Promise<void> {
   if (account.enabled === false) {
     throw new TRPCError({
@@ -181,8 +186,10 @@ async function assertMailboxCanSend(
       message: "This mailbox is switched off in Sending Accounts, so it can't send. Switch it back on there to use it.",
     });
   }
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
   for (const address of recipientAddresses(recipients)) {
-    const hit = await findSuppression(workspaceId, { email: address }, "email", { domain: false });
+    const hit = answering ? await findSuppression(workspaceId, { email: address }, "email", { domain: false }) : await stopOnWritingTo(db, workspaceId, address);
     if (hit) {
       throw new TRPCError({
         code: "BAD_REQUEST",
@@ -409,6 +416,24 @@ export const mailboxRouter = router({
       return adapter.getThread(input.threadId, input.folder);
     }),
 
+  /** Before somebody writes to a person from that person's page (services/writeTo). */
+  beforeWriting: workspaceProcedure
+    .input(z.object({ email: z.string().trim().min(3).max(320) }))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      return beforeWriting(db, { workspaceId: ctx.workspace.id, userId: ctx.user.id, email: input.email });
+    }),
+
+  /** What a template's fields say in an email to this address. */
+  letterFields: workspaceProcedure
+    .input(z.object({ email: z.string().trim().max(320), booking: z.boolean() }))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      return letterFields(db, { workspaceId: ctx.workspace.id, workspaceName: ctx.workspace.name, userId: ctx.user.id, email: input.email, booking: input.booking });
+    }),
+
   /** Send a new email */
   sendNew: workspaceProcedure
     .input(z.object({
@@ -493,7 +518,7 @@ export const mailboxRouter = router({
       await assertOutboundNotPausedFor(ctx.workspace.id, [input.to, input.cc]);
       const acc = await getAccount(input.accountId, ctx.workspace.id);
       await assertMailboxWriteOwnership(ctx, acc);
-      await assertMailboxCanSend(ctx.workspace.id, acc, [input.to, input.cc], input.attachments);
+      await assertMailboxCanSend(ctx.workspace.id, acc, [input.to, input.cc], input.attachments, true);
       const adapter = createEmailAdapter(acc);
       // Cap gate before signature so a blocked send produces a clear
       // error instead of doing the (slow) signature build for nothing.

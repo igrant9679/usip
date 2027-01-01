@@ -136,11 +136,13 @@ describe("what each screen does with half a text", () => {
     const src = read("client/src/pages/usip/Mailbox.tsx");
     const fn = src.slice(src.indexOf("const streamAIDraft = async"), src.indexOf("  useEffect(() => {\n    // An AI draft would write over"));
     expect(fn).not.toContain('setBody("")');
-    expect(fn).toContain("if (began && own) setMine(before);");
+    expect(fn).toContain("const written = body;");
+    expect(fn).toContain('if (began && own) setMine({ body: written, by: "AI draft" });');
     expect(fn).toContain("if (err instanceof CutOff && began) setCutShort(true);");
     expect(src).toContain("{cutShort && !ownWriting(body, state.body, aiText.current) && (");
     // In the box itself: a notice would lie over Send.
-    expect(src).toContain("onClick={() => { setBody(mine); setMine(null); }}>Put mine back</button>");
+    // A template brings a subject too, and the one it replaced comes back with the words.
+    expect(src).toContain("onClick={() => { setBody(mine.body); if (mine.subject !== undefined) setSubject(mine.subject); setMine(null); }}>Put mine back</button>");
     expect(ownWriting("<p>My own words</p>", "", "An AI draft")).toBe(true);
     expect(ownWriting("<p>An AI draft</p>", "", "An AI draft")).toBe(false);
     expect(ownWriting("<p></p>", "", "")).toBe(false);

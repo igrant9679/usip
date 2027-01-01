@@ -53,6 +53,7 @@ import { RecordProposals } from "@/components/usip/RecordProposals";
 import { useStageLabel } from "@/lib/stageLabels";
 import { AccountPlanPanel } from "@/components/usip/AccountPlanPanel";
 import { IntroducedBy } from "@/components/usip/IntroducedBy";
+import { EmailAddress } from "@/components/usip/WriteEmail";
 
 const RATING_STYLE: Record<string, string> = {
   excellent: "bg-emerald-100 text-emerald-800", good: "bg-blue-100 text-blue-800",
@@ -229,7 +230,7 @@ export default function CompanyProfile() {
                             <tr key={`${p.kind}-${p.id}`} className="border-b border-border/50 hover:bg-muted/40 cursor-pointer" {...pressable(() => setLocation(p.kind === "prospect" ? `/prospects/${p.id}` : `/contacts/${p.id}`), { row: true })}>
                               <td className="px-4 py-1.5 font-medium">{p.firstName} {p.lastName}</td>
                               <td className="px-2 py-1.5 text-muted-foreground max-w-[220px] truncate">{p.title || "—"}</td>
-                              <td className="px-2 py-1.5 text-muted-foreground">{p.email || "—"}</td>
+                              <td className="px-2 py-1.5 text-muted-foreground">{p.email ? <EmailAddress email={p.email} name={`${p.firstName} ${p.lastName}`.trim()} className="hover:text-foreground hover:underline" /> : "—"}</td>
                               <td className="px-2 py-1.5"><Badge variant="outline" className="text-[10px] capitalize">{p.kind}</Badge></td>
                             </tr>
                           ))}

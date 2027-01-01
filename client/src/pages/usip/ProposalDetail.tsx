@@ -99,6 +99,7 @@ import { OPEN_TASKS_GO } from "@shared/recordDelete";
 import { cleanDraftHtml, confirmPlaceholders, proposalSectionLabel, replaceConfirm, sectionPlanOf, type ProposalSectionDef } from "@shared/proposalSections";
 import { SectionPlanEditor } from "@/components/usip/SectionPlanEditor";
 import { BriefReader, type BriefResult } from "@/components/usip/BriefReader";
+import { EmailAddress } from "@/components/usip/WriteEmail";
 
 // ── Status config ─────────────────────────────────────────────────────────────
 const STATUS_CONFIG = {
@@ -289,7 +290,7 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
       <div className="grid grid-cols-2 gap-4">
         <InfoCard label="Client" value={`${proposal.clientName}${proposal.orgAbbr ? ` (${proposal.orgAbbr})` : ""}`} icon={Building2} />
         {proposal.clientEmail && (
-          <InfoCard label="Client Email" value={proposal.clientEmail} icon={Mail} href={`mailto:${proposal.clientEmail}`} />
+          <InfoCard label="Client Email" value={<EmailAddress email={proposal.clientEmail} className="block truncate text-primary hover:text-primary/80 hover:underline" />} icon={Mail} />
         )}
         {proposal.clientWebsite && (
           <InfoCard
@@ -525,7 +526,7 @@ function InfoCard({
   href,
 }: {
   label: string;
-  value: string;
+  value: React.ReactNode;
   icon: any;
   href?: string;
 }) {

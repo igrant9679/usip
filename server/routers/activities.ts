@@ -571,7 +571,7 @@ export const activitiesRouter = router({
     .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) return [];
-      const { campaignEmailsOnTimeline } = await import("../services/timelineEmails");
+      const { emailsOnTimeline } = await import("../services/timelineEmails");
       const { leadHistoryOnTimeline } = await import("../services/enquiries");
       const { minutesOnTimeline } = await import("../services/meetingDeals");
       const [logged, emailed, asLead, met] = await Promise.all([
@@ -579,7 +579,7 @@ export const activitiesRouter = router({
           .where(and(eq(activities.workspaceId, ctx.workspace.id), eq(activities.relatedType, input.relatedType), eq(activities.relatedId, input.relatedId)))
           .orderBy(desc(activities.occurredAt))
           .limit(80),
-        campaignEmailsOnTimeline(db, ctx.workspace.id, input.relatedType, input.relatedId),
+        emailsOnTimeline(db, ctx.workspace.id, input.relatedType, input.relatedId),
         // What they wrote when they first came, and the history of the lead this was (2027-01-01).
         leadHistoryOnTimeline(db, ctx.workspace.id, input.relatedType, input.relatedId),
         // The minutes of their meetings that are filed on the deal.

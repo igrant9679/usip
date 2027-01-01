@@ -22,7 +22,7 @@ import { RelatedTasks } from "@/pages/usip/Tasks";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { KanbanSquare, Building2, Heart, Users, DollarSign, Brain, Loader2, Trash2, Plus } from "lucide-react";
+import { Mail, KanbanSquare, Building2, Heart, Users, DollarSign, Brain, Loader2, Trash2, Plus } from "lucide-react";
 import { ConfirmButton } from "@/components/usip/Common";
 import { useLostReasonPrompt } from "@/components/usip/LostReasonDialog";
 import { toast } from "sonner";
@@ -43,6 +43,7 @@ import { QualificationPanel } from "@/components/usip/QualificationPanel";
 import { IntroducedBy } from "@/components/usip/IntroducedBy";
 import { StageSuggestions } from "@/components/usip/StageSuggestions";
 import { EnquirySection } from "@/components/usip/Enquiry";
+import { EmailAddress } from "@/components/usip/WriteEmail";
 import { printableName } from "@shared/fieldHygiene";
 
 function fmt$(n: any) {
@@ -342,7 +343,8 @@ export default function OpportunityDetail() {
         {/* Who it is with was only under Related (2027-01-01). */}
         {people.length > 0 && (
           <div className="flex items-center gap-2"><Users className="size-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0">{people.slice(0, 3).map((r, i) => <Fragment key={r.id}>{i > 0 && ", "}<Link href={`/contacts/${r.contact!.id}`} className="hover:underline font-medium">{printableName(r.contact!.firstName, r.contact!.lastName)}</Link></Fragment>)}
+            <span className="min-w-0">{people.slice(0, 3).map((r, i) => <Fragment key={r.id}>{i > 0 && ", "}<Link href={`/contacts/${r.contact!.id}`} className="hover:underline font-medium">{printableName(r.contact!.firstName, r.contact!.lastName)}</Link>
+              {r.contact!.email && <EmailAddress email={r.contact!.email} name={printableName(r.contact!.firstName, r.contact!.lastName)} className="tap ml-1 inline-flex align-[-2px] text-muted-foreground hover:text-foreground"><Mail className="size-3.5" /></EmailAddress>}</Fragment>)}
               {people.length > 3 && <span className="text-muted-foreground"> and {people.length - 3} more</span>}</span>
           </div>
         )}

@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "write-to-a-person",
+    at: "2027-01-01T12:20:00Z",
+    title: "Write to somebody from their page",
+    body: "Press an email address, or Send email on a person's page or in the People list, and the email opens here with their address in it. Choose the mailbox it leaves from. A template fills in their name and company, and a field left open is asked about before it goes. What you send shows on their page. Somebody who opted out is named before you write.",
+    href: "/v2/people",
+    main: true,
+  },
+  {
     id: "who-is-in-line",
     at: "2027-01-01T11:45:00Z",
     title: "See which campaign is ready to start",

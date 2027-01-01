@@ -20,6 +20,7 @@ import { CompanyLogo as BrandCompanyLogo } from "../company/CompanyLogo";
 import { LinkedInUpdateIndicator, RowEnrichAction, type LinkedInChangeSummary } from "./LinkedInEnrichment";
 import { AddToListMenu } from "./SelectionToolbar";
 import { AddToMenu, EnrollmentChip, type EnrollmentMap } from "@/components/usip/AddToMenu";
+import { EmailAddress } from "@/components/usip/WriteEmail";
 import { ScoreBadge, ScorePopover } from "../scoring/ScoreBadge";
 import {
   DropdownMenu,
@@ -393,15 +394,10 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
           }
         />
         {p.email ? (
-          <a
-            href={`mailto:${p.email}`}
-            onClick={(e) => e.stopPropagation()}
-            title={`Email ${p.email}`}
-            className={rowActionCls}
-          >
+          <EmailAddress email={p.email} name={`${p.firstName} ${p.lastName}`.trim()} className={rowActionCls}>
             <Mail className="size-3.5" />
             <span className="text-[10px] font-medium leading-none whitespace-nowrap">Send email</span>
-          </a>
+          </EmailAddress>
         ) : (
           <RowActionButton icon={Mail} label="Send email" title="No email yet — open preview" onClick={() => ctx.onAction?.("email", p)} />
         )}

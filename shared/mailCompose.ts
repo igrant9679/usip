@@ -203,9 +203,13 @@ export function eachThreadOnce<T extends { threadId: string }>(threads: T[]): T[
   return threads.filter((t) => !seen.has(t.threadId) && !!seen.add(t.threadId));
 }
 
-/** Which email a compose box is: one for each thread (a reply to all apart from a reply), and one new one for each mailbox. */
-export function emailKey(s: { mode: "new" | "reply" | "forward"; all?: boolean; accountId: number; threadId?: string; inReplyTo?: string; originalMessage?: { messageId: string } }): string {
-  if (s.mode === "new") return `new:${s.accountId}`;
+/**
+ * Which email a compose box is: one for each thread (a reply to all apart from
+ * a reply), one new one for each mailbox, and one for each person written to
+ * from their own page, whichever mailbox it leaves from.
+ */
+export function emailKey(s: { mode: "new" | "reply" | "forward"; all?: boolean; accountId?: number; person?: { email: string }; threadId?: string; inReplyTo?: string; originalMessage?: { messageId: string } }): string {
+  if (s.mode === "new") return s.person ? `to:${s.person.email.trim().toLowerCase()}` : `new:${s.accountId}`;
   if (s.mode === "forward") return `forward:${s.accountId}:${s.originalMessage?.messageId ?? s.threadId ?? ""}`;
   return `${s.all ? "reply-all" : "reply"}:${s.accountId}:${s.threadId ?? s.inReplyTo ?? ""}`;
 }

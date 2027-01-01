@@ -25,7 +25,7 @@ import { Shell, PageHeader } from "@/components/usip/Shell";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { trpc } from "@/lib/trpc";
 import { keepAtReload, keepEmail, keptEmail, useHasKeptEmail, useWarnBeforeReload, type KeptEmail } from "@/lib/keptDrafts";
-import { invalidateTaskReads } from "@/lib/entityCache";
+import { invalidateSentEmailReads, invalidateTaskReads } from "@/lib/entityCache";
 import { sanitizeEmailHtml } from "@/lib/sanitizeHtml";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { loadPerUserPref, savePerUserPref } from "@/lib/perUserPref";
@@ -35,7 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RichTextEditor } from "@/components/usip/RichTextEditor";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -50,14 +50,17 @@ import {
   Clock, Search, FileText, Download, Paperclip, X, Phone,
 } from "lucide-react";
 import { Link } from "wouter";
+import { confirmAction } from "@/components/usip/Common";
 import { NoMailboxConnected } from "@/components/usip/NoMailboxConnected";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { CutOff, readAiStream } from "@/lib/aiStream";
 import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
+import { asksForBooking, fillFields, openFields, type WritingMailbox } from "@shared/letterFields";
+import { formatCalendarDate } from "@shared/calendarDate";
 import {
   MAILBOX_ATTACHMENT_LIMIT_BYTES, attachmentLimitProblem, composeBodyHtml, forwardedAttachmentRefs, forwardedBlock,
   firstSeenUnread, newestHere, replyAddressing, replyAllAddressing,
-  eachThreadOnce, olderPage, emailChanged, emailKey, ownWriting,
+  addressList, eachThreadOnce, olderPage, emailChanged, emailKey, ownWriting,
 } from "@shared/mailCompose";
 
 /** Compact "Agent call-backs" rail link — only renders when Grok voice agents
@@ -133,6 +136,8 @@ type ComposeMode = "new" | "reply" | "forward";
 
 interface ComposeState {
   mode: ComposeMode;
+  /** A new email to one person, written from their own page or the People list (WriteEmail.tsx). */
+  person?: { email: string; name?: string };
   /** A reply to everyone: kept apart from a reply to the sender. */
   all?: boolean;
   accountId: number;
@@ -236,7 +241,20 @@ function AnswerButton({ state, label, icon: Icon, onCompose }: { state: ComposeS
 /** The first address in a To field ("Ana <ana@x.org>, bo@y.com" → "ana@x.org"), for the AI's research lookup. */
 const firstEmail = (to: string) => to.match(/[^\s<>,;"]+@[^\s<>,;"]+/)?.[0];
 
-function ComposeDialog({ state, account, onClose }: { state: ComposeState; account?: Account; onClose: () => void }) {
+/** Why an email can't go, said in the box: on top before it is written. */
+function CantSend({ children }: { children: React.ReactNode }) {
+  return (
+    <div role="status" className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+      <AlertCircle className="size-3.5 shrink-0 mt-0.5" />
+      <span>{children}</span>
+    </div>
+  );
+}
+
+/** The mailboxes an email to one person can leave from, what Velocity last sent them, and why a send would be refused (mailbox.beforeWriting). */
+type BeforeWriting = { mailboxes: WritingMailbox[]; last: { at: Date | string; from: string | null } | null; refused: string | null };
+
+export function ComposeDialog({ state, account, before, onClose }: { state: ComposeState; account?: Account; before?: BeforeWriting; onClose: () => void }) {
   // Switched off in Sending Accounts: the server refuses the send (O34), so
   // say so before the rep writes anything.
   const accountOff = account?.enabled === false;
@@ -247,10 +265,13 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
   const [subject, setSubject] = useState(kept?.subject ?? state.subject);
   const [body, setBody] = useState(kept?.body ?? state.body);
   const [cc, setCc] = useState(kept?.cc ?? state.cc);
+  const [fromId, setFromId] = useState(() => (before?.mailboxes.some((m) => m.id === kept?.from) ? kept!.from! : state.accountId));
   const aiText = useRef(kept?.ai ?? "");
   const [aiLoading, setAiLoading] = useState(false);
-  // What a person had written when an AI draft took its place.
-  const [mine, setMine] = useState<string | null>(null);
+  // What a person had written when an AI draft or a template took its place.
+  const [mine, setMine] = useState<{ body: string; subject?: string; by: "AI draft" | "template" } | null>(null);
+  // What a template put in: choosing another one doesn't make the first the person's own words.
+  const fromTemplate = useRef({ subject: "", body: "" });
   const [cutShort, setCutShort] = useState(false);
   // A forward carries the original's attachments (F26/O35); the server
   // fetches them from the mailbox. The rep can drop one before sending.
@@ -273,8 +294,8 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
     aiAbortRef.current = controller;
 
     // What stands in the box goes when the draft's first words arrive, not before, and can come back.
-    const before = body;
-    const own = ownWriting(before, state.body, aiText.current);
+    const written = body;
+    const own = ownWriting(written, state.body, aiText.current);
     let began = false;
     setCutShort(false);
     setAiLoading(true);
@@ -289,7 +310,7 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
         else toast.error(`No AI draft: ${err instanceof Error ? err.message : "something went wrong"}`);
       }
     } finally {
-      if (began && own) setMine(before);
+      if (began && own) setMine({ body: written, by: "AI draft" });
       if (aiAbortRef.current === controller) { aiAbortRef.current = null; setAiLoading(false); }
     }
   };
@@ -328,20 +349,34 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
   const done = useRef(false);
   const finish = () => { done.current = true; keepEmail(key, null); onClose(); };
   const sendNew = trpc.mailbox.sendNew.useMutation({
-    onSuccess: () => { toast.success("Email sent"); finish(); },
+    onSuccess: () => { toast.success("Email sent"); invalidateSentEmailReads(mailUtils); finish(); },
     onError: (e) => toast.error(e.message),
   });
   const sendReply = trpc.mailbox.sendReply.useMutation({
     // The open conversation shows the answer too.
-    onSuccess: () => { toast.success("Reply sent"); mailUtils.mailbox.getThread.invalidate(); finish(); },
+    onSuccess: () => { toast.success("Reply sent"); mailUtils.mailbox.getThread.invalidate(); invalidateSentEmailReads(mailUtils); finish(); },
     onError: (e) => toast.error(e.message),
   });
 
   const isLoading = sendNew.isPending || sendReply.isPending;
 
+  // Nobody fills a template's fields in an email written by hand (shared/letterFields).
+  const open = openFields(subject, body);
+  const openWords = open.slice(0, 3).join(", ") + (open.length > 3 ? ` and ${open.length - 3} more` : "");
+
   function handleSend() {
     if (!to.trim()) { toast.error("Recipient required"); return; }
     if (!subject.trim()) { toast.error("Subject required"); return; }
+    if (open.length === 0) { send(); return; }
+    confirmAction({
+      title: `Send it with ${openWords} in it?`,
+      description: "Nothing fills that in on the way: they would read it as it stands, braces and all.",
+      confirmLabel: "Send as it is",
+      destructive: false,
+    }, send);
+  }
+
+  function send() {
     // The editor's HTML as it is; an AI draft or template is plain text and
     // is escaped, so a typed "<" or "&" is sent as text, not markup (O59).
     const bodyHtml = composeBodyHtml(body);
@@ -360,7 +395,7 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
         })
       : undefined;
     if (state.mode === "new") {
-      sendNew.mutate({ accountId: state.accountId, to, subject, bodyHtml, bodyText, cc: cc || undefined, attachments: atts });
+      sendNew.mutate({ accountId: fromId, to, subject, bodyHtml, bodyText, cc: cc || undefined, attachments: atts });
     } else if (o) {
       // A forward is a new message to new people, with the original quoted
       // and its attachments fetched and carried by the server (F26/O35).
@@ -410,6 +445,7 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
     setAiLoading(false);
   }
 
+  const subjectRef = useRef<HTMLInputElement>(null);
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const { data: templatesData } = trpc.emailTemplates.list.useQuery({ status: "active" });
   const templates = (templatesData as any[]) ?? [];
@@ -424,7 +460,7 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
     state, aiText.current,
   );
   const unfinished = useRef<KeptEmail | null>(null);
-  unfinished.current = changed ? { to, cc, subject, body, attachments, forwarded: forwardedAtts, ai: aiText.current } : null;
+  unfinished.current = changed ? { to, cc, subject, body, attachments, forwarded: forwardedAtts, ai: aiText.current, from: fromId } : null;
   useWarnBeforeReload(changed);
   // However the box goes: Close, the X, Esc, or the page being left.
   useEffect(() => {
@@ -434,7 +470,11 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
   }, [key]);
 
   function close() {
-    if (changed && !isLoading) toast(`Not sent, and kept. "${continueLabel(state)}" opens it again while this tab stays open.`, { id: KEPT_NOTICE, action: undefined });
+    if (changed && !isLoading) {
+      toast(state.person
+        ? `Not sent, and kept. Write to ${state.person.name || state.person.email} again to go on with it, while this tab stays open.`
+        : `Not sent, and kept. "${continueLabel(state)}" opens it again while this tab stays open.`, { id: KEPT_NOTICE, action: undefined });
+    }
     onClose();
   }
   function discard() {
@@ -470,26 +510,59 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
     setAttachments((prev) => prev.filter((_, i) => i !== idx));
   }
 
-  function applyTemplate(tpl: any) {
-    if (tpl.subject) setSubject(tpl.subject);
-    if (tpl.plainOutput) setBody(tpl.plainOutput);
-    else if (tpl.htmlOutput) setBody(tpl.htmlOutput.replace(/<[^>]+>/g, ""));
+  const [filling, setFilling] = useState(false);
+  /** What the fields say for whoever is in To. Null when it couldn't be looked up, which the person is told. */
+  async function fieldsFor(...texts: string[]): Promise<Record<string, string> | null> {
+    setFilling(true);
+    try {
+      return await mailUtils.mailbox.letterFields.fetch({ email: firstEmail(to) ?? "", booking: asksForBooking(...texts) });
+    } catch (e) {
+      toast.error(`Couldn't look up their details: ${e instanceof Error ? e.message : "something went wrong"}`);
+      return null;
+    } finally {
+      setFilling(false);
+    }
+  }
+
+  async function applyTemplate(tpl: any) {
     setTemplatePickerOpen(false);
+    const itsSubject: string = tpl.subject ?? "";
+    const itsBody: string = tpl.plainOutput || (tpl.htmlOutput ?? "").replace(/<[^>]+>/g, "");
+    const written = { subject: unfinished.current?.subject ?? subject, body: unfinished.current?.body ?? body };
+    const fields = openFields(itsSubject, itsBody).length ? (await fieldsFor(itsSubject, itsBody)) ?? {} : {};
+    const ownBody = itsBody !== "" && ownWriting(written.body, state.body, aiText.current) && ownWriting(written.body, fromTemplate.current.body, "");
+    const ownSubject = itsSubject !== "" && ![state.subject, fromTemplate.current.subject].some((s) => s.trim() === written.subject.trim());
+    if (ownBody || ownSubject) setMine({ ...written, by: "template" });
+    if (itsSubject) setSubject(fromTemplate.current.subject = fillFields(itsSubject, fields));
+    if (itsBody) setBody(fromTemplate.current.body = fillFields(itsBody, fields));
     toast.success(`Template "${tpl.name}" applied`);
   }
 
-  const modeLabel = state.mode === "reply" ? "Reply" : state.mode === "forward" ? "Forward" : "New Email";
+  async function fillOpen() {
+    const fields = await fieldsFor(subject, body);
+    if (!fields) return;
+    const now = { subject: fillFields(subject, fields), body: fillFields(body, fields) };
+    setSubject(now.subject);
+    setBody(now.body);
+    const left = openFields(now.subject, now.body);
+    if (left.length) toast(`Nothing on file for ${left.slice(0, 3).join(", ")}${left.length > 3 ? ` and ${left.length - 3} more` : ""}. Write over ${left.length === 1 ? "it" : "them"}.`);
+  }
+
+  // Of the person it was opened for: taken out of To, it says nothing about who is left.
+  const refused = before?.refused && state.person && addressList(to, cc).includes(state.person.email.trim().toLowerCase()) ? before.refused : null;
+  const modeLabel = state.person ? `Write to ${state.person.name || state.person.email}` : state.mode === "reply" ? "Reply" : state.mode === "forward" ? "Forward" : "New Email";
   const ModeIcon = state.mode === "reply" ? Reply : state.mode === "forward" ? Forward : Pencil;
 
   return (
     <Dialog open onOpenChange={close}>
-      <DialogContent data-kept className="max-w-[calc(100%-2rem)] sm:max-w-2xl">
+      {/* Who it is to is known on a person's page: writing starts at the subject. */}
+      <DialogContent data-kept className="max-w-[calc(100%-2rem)] sm:max-w-2xl" onOpenAutoFocus={state.person ? (e) => { e.preventDefault(); subjectRef.current?.focus(); } : undefined}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 justify-between pr-10">
-            <span className="flex items-center gap-2"><ModeIcon className="size-4" /> {modeLabel}</span>
+            <span className="flex min-w-0 items-center gap-2"><ModeIcon className="size-4 shrink-0" /> <span className="truncate">{modeLabel}</span></span>
             <Popover open={templatePickerOpen} onOpenChange={setTemplatePickerOpen}>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="gap-1.5 text-xs h-7">
+                <Button variant="outline" size="sm" className="shrink-0 gap-1.5 text-xs h-7" disabled={filling}>
                   <FileText className="size-3.5" /> Use template
                 </Button>
               </PopoverTrigger>
@@ -513,7 +586,35 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          {account && (
+          {refused && <CantSend>{refused}</CantSend>}
+          {before ? (
+            <div className="space-y-1">
+              <div className="grid grid-cols-[60px_1fr] items-center gap-2 text-sm">
+                <span className="font-medium">From</span>
+                {before.mailboxes.length > 1 ? (
+                  <Select value={String(fromId)} onValueChange={(v) => setFromId(Number(v))}>
+                    <SelectTrigger aria-label="From" className="w-full min-w-0"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {([["Yours", true], ["The workspace's", false]] as const).map(([label, own]) => {
+                        const some = before.mailboxes.filter((m) => m.own === own);
+                        return some.length > 0 && (
+                          <SelectGroup key={label}>
+                            <SelectLabel>{label}</SelectLabel>
+                            {some.map((m) => <SelectItem key={m.id} value={String(m.id)}>{m.email}</SelectItem>)}
+                          </SelectGroup>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                ) : <span className="truncate text-muted-foreground">{before.mailboxes[0]?.email}</span>}
+              </div>
+              {before.last && (
+                <p className="pl-[68px] text-xs text-muted-foreground" data-last-sent="">
+                  Velocity last wrote to them on {formatCalendarDate(before.last.at)}{before.last.from ? <>, from <span className="break-all">{before.last.from}</span></> : null}.
+                </p>
+              )}
+            </div>
+          ) : account && (
             <div className="grid grid-cols-[60px_1fr] items-center gap-2 text-sm">
               <span className="font-medium">From</span>
               <span className="truncate text-muted-foreground">{account.email}</span>
@@ -529,7 +630,7 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
           </div>
           <div className="grid grid-cols-[60px_1fr] items-center gap-2">
             <Label className="text-right">Subject</Label>
-            <Input aria-label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
+            <Input aria-label="Subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} />
           </div>
           <div className="relative">
             <RichTextEditor
@@ -564,8 +665,14 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
           )}
           {mine !== null && !aiLoading && (
             <p className="text-xs text-muted-foreground" data-mine-back="">
-              The AI draft took the place of what you wrote.{" "}
-              <button type="button" className="text-primary underline underline-offset-2" onClick={() => { setBody(mine); setMine(null); }}>Put mine back</button>
+              The {mine.by} took the place of what you wrote.{" "}
+              <button type="button" className="text-primary underline underline-offset-2" onClick={() => { setBody(mine.body); if (mine.subject !== undefined) setSubject(mine.subject); setMine(null); }}>Put mine back</button>
+            </p>
+          )}
+          {open.length > 0 && !aiLoading && (
+            <p role="status" className="text-xs text-foreground" data-open-fields="">
+              Still to fill in: {openWords}.{" "}
+              <button type="button" className="text-primary underline underline-offset-2" disabled={filling} onClick={() => void fillOpen()}>{filling ? "Looking…" : "Fill in what Velocity knows"}</button>
             </p>
           )}
 
@@ -619,17 +726,12 @@ function ComposeDialog({ state, account, onClose }: { state: ComposeState; accou
               )}
             </div>
           )}
-          {accountOff && (
-            <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-              <AlertCircle className="size-3.5 shrink-0 mt-0.5" />
-              <span>This mailbox is switched off in Sending Accounts, so it can't send. Switch it back on there to use it.</span>
-            </div>
-          )}
+          {accountOff && <CantSend>This mailbox is switched off in Sending Accounts, so it can't send. Switch it back on there to use it.</CantSend>}
         </div>
         <DialogFooter>
           {changed && !isLoading && <Button variant="ghost" className="text-muted-foreground sm:mr-auto" onClick={discard}>Discard</Button>}
           <Button variant="outline" onClick={close}>Close</Button>
-          <Button onClick={handleSend} disabled={isLoading || aiLoading || accountOff}>
+          <Button onClick={handleSend} disabled={isLoading || aiLoading || filling || accountOff || !!refused}>
             {isLoading ? <Loader2 className="size-4 animate-spin mr-2" /> : <Send className="size-4 mr-2" />}
             Send
           </Button>
