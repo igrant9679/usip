@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { MailCheck, Loader2, ShieldCheck } from "lucide-react";
 import { confirmAction } from "@/components/usip/Common";
 import { isAdminRole } from "@shared/roleRank";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 
 export function ReoonVerifierCard({
   variant = "standalone",
@@ -38,6 +39,7 @@ export function ReoonVerifierCard({
   const source = status.data?.source ?? "none";
 
   const [key, setKey] = useState("");
+  useUnsavedChangesGuard(!!key.trim());
 
   const save = trpc.reoon.upsert.useMutation({
     onSuccess: () => {

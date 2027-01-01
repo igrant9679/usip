@@ -27,7 +27,8 @@ import { useTheme, PALETTES } from "@/contexts/ThemeContext";
 import { SignaturePointer } from "@/components/usip/settings/SignatureSection";
 import { cn } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
-import { useFormFrom } from "@/hooks/useFormFrom";
+import { useSettingsForm } from "@/hooks/useSettingsForm";
+import { SaveButton } from "@/components/usip/settings/SaveButton";
 import { toast } from "sonner";
 import { CommunicationsCard } from "@/components/usip/CommunicationsSwitch";
 import { confirmPaidLookup } from "@/components/usip/SpendPreview";
@@ -36,6 +37,9 @@ import { CURRENCY_OPTIONS, MONTH_NAMES } from "@shared/revenueSettings";
 import { DEFAULT_SEND_WINDOW, WEEKDAY_LABELS, describeSendWindow, isWithinSendWindow, normalizeSendWindow, parseSendDays } from "@shared/sendWindow";
 import { invalidateDealReads, invalidatePeopleReads } from "@/lib/entityCache";
 import { FollowsNote } from "@/components/usip/settings/FollowsNote";
+
+/** settings.save: a few columns of this workspace's settings. `onSuccess` is how a form hears that what it sent is stored. */
+type SaveSettings = (patch: any, opts?: { onSuccess?: () => void }) => void;
 
 /**
  * The workspace send window (owner ask 2026-09-25: "give me the ability to
@@ -48,7 +52,7 @@ import { FollowsNote } from "@/components/usip/settings/FollowsNote";
  * these make; every amount on screen shows in the currency. January and USD
  * until an admin changes them — calendar quarters and dollars, as before.
  */
-function RevenueCalendarSection({ settings, save, canEdit }: { settings: any; save: (v: any) => void; canEdit: boolean }) {
+function RevenueCalendarSection({ settings, save, canEdit }: { settings: any; save: SaveSettings; canEdit: boolean }) {
   const [fyStart, setFyStart] = useState<number>(1);
   const [currency, setCurrency] = useState<string>("USD");
   useEffect(() => {
@@ -87,7 +91,7 @@ function RevenueCalendarSection({ settings, save, canEdit }: { settings: any; sa
   );
 }
 
-function SendWindowSection({ settings, save, canEdit }: { settings: any; save: (v: any) => void; canEdit: boolean }) {
+function SendWindowSection({ settings, save, canEdit }: { settings: any; save: SaveSettings; canEdit: boolean }) {
   const [startHour, setStartHour] = useState(DEFAULT_SEND_WINDOW.startHour);
   const [endHour, setEndHour] = useState(DEFAULT_SEND_WINDOW.endHour);
   const [days, setDays] = useState<number[]>([...DEFAULT_SEND_WINDOW.days]);
@@ -354,20 +358,16 @@ function SmtpTab({ canEdit }: { canEdit: boolean }) {
     onError: (e) => toast.error(e.message),
   });
 
-  const { form, set, fill, saved } = useFormFrom(NO_SMTP);
+  const { form, set, dirty, saved } = useSettingsForm(NO_SMTP, cfg.data === undefined ? null : cfg.data === null ? NO_SMTP : {
+    host: cfg.data.host ?? "", port: String(cfg.data.port ?? 587), secure: cfg.data.secure ?? false, username: cfg.data.username ?? "",
+    fromName: cfg.data.fromName ?? "", fromEmail: cfg.data.fromEmail ?? "", replyTo: cfg.data.replyTo ?? "", enabled: cfg.data.enabled ?? true,
+  }, canEdit);
   const { host, port, secure, username, fromName, fromEmail, replyTo, enabled } = form;
   const [password, setPassword] = useState("");
   const [testEmail, setTestEmail] = useState("");
 
-  useEffect(() => {
-    if (cfg.data === null) fill(NO_SMTP);
-    if (cfg.data) {
-      fill({
-        host: cfg.data.host ?? "", port: String(cfg.data.port ?? 587), secure: cfg.data.secure ?? false, username: cfg.data.username ?? "",
-        fromName: cfg.data.fromName ?? "", fromEmail: cfg.data.fromEmail ?? "", replyTo: cfg.data.replyTo ?? "", enabled: cfg.data.enabled ?? true,
-      });
-    }
-  }, [cfg.data, fill]);
+  // Never filled from the server, so anything in it is a change.
+  useUnsavedChangesGuard(canEdit && password !== "");
 
   return (
     <Section title="Email Delivery (SMTP)" description="Configure outbound SMTP so approved email drafts are sent via your own mail server.">
@@ -419,8 +419,8 @@ function SmtpTab({ canEdit }: { canEdit: boolean }) {
           <div className="flex gap-2 flex-wrap">
             <Button
               size="sm"
-              onClick={() => save.mutate({ host, port: parseInt(port) || 587, secure, username, password: password || undefined, fromName: fromName || undefined, fromEmail, replyTo: replyTo || undefined, enabled }, { onSuccess: () => saved(form) })}
-              disabled={save.isPending || !host || !username || !fromEmail}
+              onClick={() => save.mutate({ host, port: parseInt(port) || 587, secure, username, password: password || undefined, fromName: fromName || undefined, fromEmail, replyTo: replyTo || undefined, enabled }, { onSuccess: () => { saved(form); setPassword((now) => (now === password ? "" : now)); } })}
+              disabled={save.isPending || !(dirty || password) || !host || !username || !fromEmail}
             >
               {save.isPending ? <Loader2 className="size-4 animate-spin mr-1" /> : null}
               Save config
@@ -455,27 +455,24 @@ function GeneralTab({
   summary,
 }: {
   settings: any;
-  save: (v: any) => void;
+  save: SaveSettings;
   canEdit: boolean;
   summary: any;
 }) {
-  const [timezone, setTimezone] = useState<string>("UTC");
-  const [nightlyEnabled, setNightlyEnabled] = useState(false);
-  const [nightlyThreshold, setNightlyThreshold] = useState(60);
   const [reduceMotion, setReduceMotionPref] = useReduceMotion();
-  useEffect(() => {
-    if (settings?.timezone) setTimezone(settings.timezone);
-    if (settings?.nightlyPipelineEnabled !== undefined) setNightlyEnabled(!!settings.nightlyPipelineEnabled);
-    if (settings?.nightlyScoreThreshold !== undefined) setNightlyThreshold(Number(settings.nightlyScoreThreshold));
-  }, [settings?.timezone, settings?.nightlyPipelineEnabled, settings?.nightlyScoreThreshold]);
+  const general = useSettingsForm({ timezone: "UTC" }, settings ? { timezone: String(settings.timezone || "UTC") } : null, canEdit);
+  const { timezone } = general.form;
+  const nightly = useSettingsForm({ enabled: false, threshold: 60 }, settings ? { enabled: !!settings.nightlyPipelineEnabled, threshold: Number(settings.nightlyScoreThreshold ?? 60) } : null, canEdit);
+  const { enabled: nightlyEnabled, threshold: nightlyThreshold } = nightly.form;
 
   // ── Workspace name (tenant-facing: brands emails, AI prompts, switcher) ──
   const { current } = useWorkspace();
   const utils = trpc.useUtils();
-  const [wsName, setWsName] = useState("");
+  const [wsName, setWsName] = useState(current?.name ?? "");
   useEffect(() => {
     if (current?.name) setWsName(current.name);
   }, [current?.name]);
+  useUnsavedChangesGuard(canEdit && !!current?.name && wsName.trim() !== current.name);
   const rename = trpc.workspace.rename.useMutation({
     onSuccess: (d) => {
       toast.success(`Workspace renamed to "${d.name}"`);
@@ -517,16 +514,14 @@ function GeneralTab({
         description="Default locale & workspace-wide timezone used for scheduling, reporting, and activity timestamps."
         right={
           canEdit ? (
-            <Button size="sm" onClick={() => save({ timezone })}>
-              Save
-            </Button>
+            <SaveButton dirty={general.dirty} disabled={!timezone.trim()} onClick={() => save({ timezone }, { onSuccess: () => general.saved(general.form) })} />
           ) : null
         }
       >
         <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1">
             <Label>Timezone</Label>
-            <Input aria-label="Timezone" value={timezone} onChange={(e) => setTimezone(e.target.value)} disabled={!canEdit} placeholder="UTC" />
+            <Input aria-label="Timezone" value={timezone} onChange={(e) => general.set("timezone", e.target.value)} disabled={!canEdit} placeholder="UTC" />
             <div className="text-xs text-muted-foreground">Use an IANA zone (e.g. UTC, America/New_York, Europe/London).</div>
           </div>
         </div>
@@ -541,9 +536,7 @@ function GeneralTab({
         description="Automatically run the AI Research-to-Email pipeline each night for leads above a score threshold."
         right={
           canEdit ? (
-            <Button size="sm" onClick={() => save({ nightlyPipelineEnabled: nightlyEnabled, nightlyScoreThreshold: nightlyThreshold })}>
-              Save
-            </Button>
+            <SaveButton dirty={nightly.dirty} onClick={() => save({ nightlyPipelineEnabled: nightlyEnabled, nightlyScoreThreshold: nightlyThreshold }, { onSuccess: () => nightly.saved(nightly.form) })} />
           ) : null
         }
       >
@@ -552,7 +545,7 @@ function GeneralTab({
             <Switch
               id="nightly-enabled"
               checked={nightlyEnabled}
-              onCheckedChange={(v) => { if (canEdit) setNightlyEnabled(v); }}
+              onCheckedChange={(v) => { if (canEdit) nightly.set("enabled", v); }}
               disabled={!canEdit}
             />
             <Label htmlFor="nightly-enabled" className="cursor-pointer">
@@ -569,7 +562,7 @@ function GeneralTab({
               max={100}
               step={5}
               value={[nightlyThreshold]}
-              onValueChange={([v]) => setNightlyThreshold(v)}
+              onValueChange={([v]) => nightly.set("threshold", v)}
               disabled={!canEdit || !nightlyEnabled}
             />
             <div className="text-xs text-muted-foreground">Only leads with a score ≥ {nightlyThreshold} will be included in the nightly batch.</div>
@@ -739,7 +732,7 @@ function AppearanceSection() {
   );
 }
 
-function BrandingTab(_props: { settings: any; save: (v: any) => void; canEdit: boolean }) {
+function BrandingTab(_props: { settings: any; save: SaveSettings; canEdit: boolean }) {
   // Brand COLOURS moved to the hub's Branding section (BrandingSection.tsx,
   // the richer editor); this card says where the email identity is set.
   return (
@@ -766,24 +759,20 @@ function BrandingTab(_props: { settings: any; save: (v: any) => void; canEdit: b
   );
 }
 
-function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any) => void; canEdit: boolean }) {
+function SecurityTab({ settings, save, canEdit }: { settings: any; save: SaveSettings; canEdit: boolean }) {
   const { current } = useWorkspace();
   const isSuperAdmin = current?.role === "super_admin";
   // 10080 min (7 days) is the seeded default since migration 0186 — the old
   // 480 here would have rendered a value the server does not hold.
-  const [timeout_, setTimeout_] = useState<number>(10080);
-  const [ip, setIp] = useState<string>("");
-  const [enforce2fa, setEnforce2fa] = useState<boolean>(false);
+  const security = useSettingsForm({ timeout: 10080, ip: "", enforce2fa: false }, settings ? {
+    timeout: Number(settings.sessionTimeoutMin ?? 10080),
+    ip: (Array.isArray(settings.ipAllowlist) ? settings.ipAllowlist : []).join("\n"),
+    enforce2fa: Boolean(settings.enforce2fa),
+  } : null, canEdit);
+  const { timeout: timeout_, ip, enforce2fa } = security.form;
   // Who "Require 2FA" would block (U21), read before it is turned on.
   const coverage = trpc.team.mfaCoverage.useQuery(undefined, { enabled: canEdit });
   const withoutMfa = Number(coverage.data?.withoutAuthenticator ?? 0);
-
-  useEffect(() => {
-    if (!settings) return;
-    setTimeout_(settings.sessionTimeoutMin ?? 10080);
-    setIp((Array.isArray(settings.ipAllowlist) ? settings.ipAllowlist : []).join("\n"));
-    setEnforce2fa(Boolean(settings.enforce2fa));
-  }, [settings]);
 
   const ipList = normalizeAllowlist(ip.split(/\r?\n/));
   const ipBad = invalidAllowlistEntries(ipList);
@@ -800,7 +789,7 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
       sessionTimeoutMin: Number(timeout_),
       ipAllowlist: ipList,
       enforce2fa,
-    });
+    }, { onSuccess: () => security.saved(security.form) });
 
   /**
    * The allowlist bites at once (2026-12-09), so a change to it is checked
@@ -828,8 +817,9 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
       description="Session lifetime, IP allowlist, and MFA policy."
       right={
         canEdit ? (
-          <Button
-            size="sm"
+          <SaveButton
+            // A list stored before it was enforced is a change to save as it is.
+            dirty={security.dirty || (!!settings && ipChanged)}
             onClick={() => {
               // A changed IP allowlist is confirmed in ONE dialog that also
               // names the 2FA block when both change: the shared confirm
@@ -860,9 +850,7 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
               }
               doSave();
             }}
-          >
-            Save
-          </Button>
+          />
         ) : null
       }
     >
@@ -893,7 +881,7 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
           <Input aria-label="Session timeout (minutes)"
             type="number"
             value={timeout_}
-            onChange={(e) => setTimeout_(Number(e.target.value))}
+            onChange={(e) => security.set("timeout", Number(e.target.value))}
             disabled={!canEdit}
             min={15}
             max={60 * 24 * 7}
@@ -910,7 +898,7 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
             <input
               type="checkbox"
               checked={enforce2fa}
-              onChange={(e) => setEnforce2fa(e.target.checked)}
+              onChange={(e) => security.set("enforce2fa", e.target.checked)}
               disabled={!canEdit}
             />
             Require 2FA for all members
@@ -940,7 +928,7 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
           <textarea aria-label="IP allowlist (one per line, CIDR supported)"
             className="w-full min-h-28 rounded-md border bg-transparent px-3 py-2 text-sm font-mono"
             value={ip}
-            onChange={(e) => setIp(e.target.value)}
+            onChange={(e) => security.set("ip", e.target.value)}
             disabled={!canEdit}
             placeholder={"203.0.113.0/24\n198.51.100.42"}
           />
@@ -974,7 +962,7 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
               history lists the addresses members sign in from.
             </span>
             {canEdit && myIp && !ipList.includes(myIp) && (
-              <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setIp((v) => (v.trim() ? `${v.trim()}\n${myIp}` : myIp))}>
+              <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => security.set("ip", ip.trim() ? `${ip.trim()}\n${myIp}` : myIp)}>
                 Add my address
               </Button>
             )}
@@ -985,7 +973,7 @@ function SecurityTab({ settings, save, canEdit }: { settings: any; save: (v: any
   );
 }
 
-function NotificationsTab({ settings, save, canEdit }: { settings: any; save: (v: any) => void; canEdit: boolean }) {
+function NotificationsTab({ settings, save, canEdit }: { settings: any; save: SaveSettings; canEdit: boolean }) {
   const initial: NotifyPolicy = useMemo(() => {
     const p = (settings?.notifyPolicy ?? {}) as NotifyPolicy;
     const merged: NotifyPolicy = {};
@@ -994,8 +982,7 @@ function NotificationsTab({ settings, save, canEdit }: { settings: any; save: (v
     }
     return merged;
   }, [settings]);
-  const [policy, setPolicy] = useState<NotifyPolicy>(initial);
-  useEffect(() => setPolicy(initial), [initial]);
+  const { form: policy, setForm: setPolicy, dirty, saved } = useSettingsForm<NotifyPolicy>(initial, settings ? initial : null, canEdit);
 
   return (
     <Section
@@ -1003,9 +990,7 @@ function NotificationsTab({ settings, save, canEdit }: { settings: any; save: (v
       description="Defaults for in-app bell and email notifications. Individual members can override these in their profile."
       right={
         canEdit ? (
-          <Button size="sm" onClick={() => save({ notifyPolicy: policy })}>
-            Save
-          </Button>
+          <SaveButton dirty={dirty} onClick={() => save({ notifyPolicy: policy }, { onSuccess: () => saved(policy) })} />
         ) : null
       }
     >
@@ -1113,6 +1098,10 @@ function IntegrationsTab() {
     (listQ.data ?? []).forEach((r: any) => { m[r.provider] = r; });
     return m;
   }, [listQ.data]);
+
+  const openStored = ((configOpen && rowMap[configOpen]?.config) ?? {}) as Record<string, string>;
+  const configChanged = !!configOpen && (PROVIDER_META[configOpen]?.configFields ?? []).some((f) => (configDraft[f.key] ?? "") !== (openStored[f.key] ?? ""));
+  useUnsavedChangesGuard(configChanged);
 
   // Merge server rows with static provider list
   const providers = ALL_PROVIDERS.map((p) => ({
@@ -1227,7 +1216,7 @@ function IntegrationsTab() {
                       </div>
                     ))}
                     <div className="flex gap-2 pt-1">
-                      <Button size="sm" onClick={() => saveConfig(provider)} disabled={saveMut.isPending}>Save</Button>
+                      <SaveButton dirty={configChanged} pending={saveMut.isPending} onClick={() => saveConfig(provider)} />
                       <Button size="sm" variant="ghost" onClick={() => setConfigOpen(null)}>Cancel</Button>
                     </div>
                   </div>
@@ -1262,17 +1251,10 @@ function PlacesBudgetSection({ isAdmin }: { isAdmin: boolean }) {
   });
 
   // Local form state seeded from server, expressed in dollars for display
-  const [budgetDollars, setBudgetDollars] = useState<string>("");
-  const [thresholdPct, setThresholdPct] = useState<string>("");
-  const [enabled, setEnabled] = useState<boolean>(true);
-
-  // Sync local state with server state whenever the query resolves
-  useEffect(() => {
-    if (!data) return;
-    setBudgetDollars((data.monthlyBudgetCents / 100).toFixed(2));
-    setThresholdPct(String(data.thresholdPct));
-    setEnabled(data.enabled);
-  }, [data?.monthlyBudgetCents, data?.thresholdPct, data?.enabled]);
+  const { form, set, dirty, saved } = useSettingsForm({ budgetDollars: "", thresholdPct: "", enabled: true }, data ? {
+    budgetDollars: (data.monthlyBudgetCents / 100).toFixed(2), thresholdPct: String(data.thresholdPct), enabled: data.enabled,
+  } : null, isAdmin);
+  const { budgetDollars, thresholdPct, enabled } = form;
 
   if (!data) {
     return (
@@ -1293,7 +1275,7 @@ function PlacesBudgetSection({ isAdmin }: { isAdmin: boolean }) {
       monthlyBudgetCents: cents,
       thresholdPct: threshold,
       enabled,
-    });
+    }, { onSuccess: () => saved(form, { budgetDollars: (cents / 100).toFixed(2), thresholdPct: String(threshold), enabled }) });
   };
 
   return (
@@ -1343,7 +1325,7 @@ function PlacesBudgetSection({ isAdmin }: { isAdmin: boolean }) {
               min={0}
               step="1"
               value={budgetDollars}
-              onChange={(e) => setBudgetDollars(e.target.value)}
+              onChange={(e) => set("budgetDollars", e.target.value)}
               disabled={!isAdmin}
               placeholder="200"
             />
@@ -1357,7 +1339,7 @@ function PlacesBudgetSection({ isAdmin }: { isAdmin: boolean }) {
               max={100}
               step="1"
               value={thresholdPct}
-              onChange={(e) => setThresholdPct(e.target.value)}
+              onChange={(e) => set("thresholdPct", e.target.value)}
               disabled={!isAdmin}
               placeholder="80"
             />
@@ -1366,16 +1348,14 @@ function PlacesBudgetSection({ isAdmin }: { isAdmin: boolean }) {
             <Switch
               id="places-enabled"
               checked={enabled}
-              onCheckedChange={setEnabled}
+              onCheckedChange={(v) => set("enabled", v)}
               disabled={!isAdmin}
             />
             <Label htmlFor="places-enabled" className="text-xs">
               {enabled ? "Enabled" : "Disabled"}
             </Label>
           </div>
-          <Button onClick={handleSave} disabled={!isAdmin || save.isPending}>
-            {save.isPending ? "Saving…" : "Save"}
-          </Button>
+          <SaveButton dirty={dirty} pending={save.isPending} onClick={handleSave} />
         </div>
         {!isAdmin && (
           <p className="text-xs text-muted-foreground">
@@ -1458,11 +1438,16 @@ function AIProvidersSection({ isAdmin }: { isAdmin: boolean }) {
     onError: (e) => toast.error(e.message),
   });
 
-  const [drafts, setDrafts] = useState<Record<string, { apiKey: string; model: string }>>({});
-  const setDraft = (id: string, patch: Partial<{ apiKey: string; model: string }>) =>
-    setDrafts((d) => ({ ...d, [id]: { ...(d[id] ?? { apiKey: "", model: "" }), ...patch } }));
+  // Only what was typed. A box nobody touched shows what is stored: typing a
+  // new key used to blank the model beside it, and saving the key wiped it.
+  const [drafts, setDrafts] = useState<Record<string, { apiKey?: string; model?: string }>>({});
+  const setDraft = (id: string, patch: { apiKey?: string; model?: string }) => setDrafts((d) => ({ ...d, [id]: { ...d[id], ...patch } }));
 
   const data = credsQ.data;
+  const storedModel = (id: (typeof AI_PROVIDERS)[number]["id"]) => data?.[id]?.model ?? "";
+  const draftOf = (id: (typeof AI_PROVIDERS)[number]["id"]) => ({ apiKey: drafts[id]?.apiKey ?? "", model: drafts[id]?.model ?? storedModel(id) });
+  const draftChanged = (id: (typeof AI_PROVIDERS)[number]["id"]) => !!draftOf(id).apiKey || draftOf(id).model !== storedModel(id);
+  useUnsavedChangesGuard(isAdmin && !!data && AI_PROVIDERS.some((p) => draftChanged(p.id)));
 
   return (
     <Section title="AI Providers" description="Bring your own API keys for Anthropic, OpenAI, Gemini, DeepSeek or OpenRouter. Keys are encrypted at rest. Falls back to server-level keys if none set.">
@@ -1473,7 +1458,7 @@ function AIProvidersSection({ isAdmin }: { isAdmin: boolean }) {
           <FollowsNote groups={["models"]} className="m-4 md:m-5" />
           {AI_PROVIDERS.map((p) => {
             const cur = data?.[p.id];
-            const draft = drafts[p.id] ?? { apiKey: "", model: cur?.model ?? "" };
+            const draft = draftOf(p.id);
             // OpenRouter with no key of its own runs on the platform's shared key, so it can still be tested and picked.
             const onPlatformKey = p.id === "openrouter" && !cur?.configured && !!data?.openrouter.platformKey;
             const usable = !!cur?.configured || onPlatformKey;
@@ -1565,14 +1550,14 @@ function AIProvidersSection({ isAdmin }: { isAdmin: boolean }) {
                     <div className="md:col-span-2 flex gap-2">
                       <Button
                         size="sm"
-                        disabled={upsertMut.isPending || (!draft.apiKey && draft.model === (cur?.model ?? ""))}
+                        disabled={upsertMut.isPending || !draftChanged(p.id)}
                         onClick={() => {
                           upsertMut.mutate({
                             provider: p.id,
                             ...(draft.apiKey ? { apiKey: draft.apiKey } : {}),
                             model: draft.model,
-                          });
-                          setDraft(p.id, { apiKey: "" });
+                            // A key that was refused stays in the box, to be put right.
+                          }, { onSuccess: () => setDrafts((d) => (d[p.id]?.apiKey === drafts[p.id]?.apiKey ? { ...d, [p.id]: { ...d[p.id], apiKey: undefined } } : d)) });
                         }}
                       >Save</Button>
                       {cur?.configured && !cur.sharedFrom && (
@@ -1598,14 +1583,14 @@ function AIProvidersSection({ isAdmin }: { isAdmin: boolean }) {
 }
 
 /* ─── Proposals Tab ────────────────────────────────────────────────────── */
-function ProposalsTab({ settings, save, canEdit }: { settings: any; save: (patch: any) => void; canEdit: boolean }) {
+function ProposalsTab({ settings, save, canEdit }: { settings: any; save: SaveSettings; canEdit: boolean }) {
   const [autoExtend, setAutoExtend] = useState(false);
-  const [autoExtendDays, setAutoExtendDays] = useState(7);
+  const { form, set, dirty, saved } = useSettingsForm({ autoExtendDays: 7 }, settings ? { autoExtendDays: Number(settings.autoExtendDays) || 7 } : null, canEdit);
+  const { autoExtendDays } = form;
 
   useEffect(() => {
     if (settings?.autoExtendOnOpen !== undefined) setAutoExtend(!!settings.autoExtendOnOpen);
-    if (settings?.autoExtendDays !== undefined) setAutoExtendDays(Number(settings.autoExtendDays) || 7);
-  }, [settings?.autoExtendOnOpen, settings?.autoExtendDays]);
+  }, [settings?.autoExtendOnOpen]);
 
   return (
     <Section
@@ -1647,18 +1632,12 @@ function ProposalsTab({ settings, save, canEdit }: { settings: any; save: (patch
                 min={1}
                 max={365}
                 value={autoExtendDays}
-                onChange={(e) => setAutoExtendDays(Number(e.target.value))}
+                onChange={(e) => set("autoExtendDays", Number(e.target.value))}
                 className="w-20 text-center"
                 disabled={!canEdit}
               />
               <span className="text-sm text-muted-foreground">days</span>
-              <Button
-                size="sm"
-                disabled={!canEdit}
-                onClick={() => save({ autoExtendDays })}
-              >
-                Save
-              </Button>
+              <SaveButton dirty={dirty} onClick={() => save({ autoExtendDays }, { onSuccess: () => saved(form) })} />
             </div>
           </div>
         )}
@@ -1678,14 +1657,9 @@ function WorkspaceMessagingSection({ isAdmin }: { isAdmin: boolean }) {
     onError: (e) => toast.error(e.message),
   });
 
-  const { form, set, fill, saved } = useFormFrom(NO_MESSAGING);
+  const s = settingsQ.data as any;
+  const { form, set, dirty, saved } = useSettingsForm(NO_MESSAGING, s ? { slackUrl: s.slackWebhookUrl ?? "", teamsUrl: s.teamsWebhookUrl ?? "", systemSenderId: s.systemSenderAccountId ? String(s.systemSenderAccountId) : "" } : null, isAdmin);
   const { slackUrl, teamsUrl, systemSenderId } = form;
-
-  useEffect(() => {
-    if (!settingsQ.data) return;
-    const s = settingsQ.data as any;
-    fill({ slackUrl: s.slackWebhookUrl ?? "", teamsUrl: s.teamsWebhookUrl ?? "", systemSenderId: s.systemSenderAccountId ? String(s.systemSenderAccountId) : "" });
-  }, [settingsQ.data, fill]);
 
   const handleSave = () => {
     saveMut.mutate({
@@ -1703,10 +1677,7 @@ function WorkspaceMessagingSection({ isAdmin }: { isAdmin: boolean }) {
       description="Configure Slack and Microsoft Teams webhook URLs for workflow actions, and designate a system sending account for invitation emails."
       right={
         isAdmin ? (
-          <Button size="sm" onClick={handleSave} disabled={saveMut.isPending}>
-            {saveMut.isPending ? <Loader2 className="size-3.5 animate-spin mr-1" /> : null}
-            Save
-          </Button>
+          <SaveButton dirty={dirty} pending={saveMut.isPending} onClick={handleSave} />
         ) : null
       }
     >
@@ -1804,22 +1775,14 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
     }
   };
   const keyQ = trpc.reoon.get.useQuery();
-  const [blockInvalid, setBlockInvalid] = useState(false);
-  const [reverifyInterval, setReverifyInterval] = useState<string>("disabled");
-  const [reverifyRisky, setReverifyRisky] = useState(true);
-  const [reverifyAcceptAll, setReverifyAcceptAll] = useState(true);
-
-  useEffect(() => {
-    if (settingsQ.data) setBlockInvalid(Boolean((settingsQ.data as any).blockInvalidEmailsFromSequences));
-  }, [settingsQ.data]);
-
-  useEffect(() => {
-    if (reverifyQ.data) {
-      setReverifyInterval(reverifyQ.data.reverifyIntervalDays ? String(reverifyQ.data.reverifyIntervalDays) : "disabled");
-      setReverifyRisky(reverifyQ.data.reverifyStatuses.includes("risky"));
-      setReverifyAcceptAll(reverifyQ.data.reverifyStatuses.includes("accept_all"));
-    }
-  }, [reverifyQ.data]);
+  const guard = useSettingsForm({ blockInvalid: false }, settingsQ.data ? { blockInvalid: Boolean((settingsQ.data as any).blockInvalidEmailsFromSequences) } : null, isAdmin);
+  const { blockInvalid } = guard.form;
+  const schedule = useSettingsForm({ interval: "disabled", risky: true, acceptAll: true }, reverifyQ.data ? {
+    interval: reverifyQ.data.reverifyIntervalDays ? String(reverifyQ.data.reverifyIntervalDays) : "disabled",
+    risky: reverifyQ.data.reverifyStatuses.includes("risky"),
+    acceptAll: reverifyQ.data.reverifyStatuses.includes("accept_all"),
+  } : null, isAdmin);
+  const { interval: reverifyInterval, risky: reverifyRisky, acceptAll: reverifyAcceptAll } = schedule.form;
 
   const handleSaveReverify = () => {
     const statuses: string[] = [];
@@ -1828,7 +1791,7 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
     saveReverifyMut.mutate({
       reverifyIntervalDays: reverifyInterval === "disabled" ? null : Number(reverifyInterval),
       reverifyStatuses: statuses,
-    });
+    }, { onSuccess: () => schedule.saved(schedule.form) });
   };
 
   // Compute "next run" estimate: oldest emailVerifiedAt + interval
@@ -1842,9 +1805,7 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
       description="Configure how email verification status affects sequence enrollment and automatic re-verification."
       right={
         isAdmin ? (
-          <Button size="sm" onClick={() => saveMut.mutate({ blockInvalidEmailsFromSequences: blockInvalid })} disabled={saveMut.isPending}>
-            {saveMut.isPending ? <Loader2 className="size-3.5 animate-spin mr-1" /> : null}Save Guard
-          </Button>
+          <SaveButton label="Save Guard" dirty={guard.dirty} pending={saveMut.isPending} onClick={() => saveMut.mutate({ blockInvalidEmailsFromSequences: blockInvalid }, { onSuccess: () => guard.saved(guard.form) })} />
         ) : null
       }
     >
@@ -1883,7 +1844,7 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
             <input
               type="checkbox"
               checked={blockInvalid}
-              onChange={(e) => setBlockInvalid(e.target.checked)}
+              onChange={(e) => guard.set("blockInvalid", e.target.checked)}
               disabled={!isAdmin}
               className="size-4"
             />
@@ -1912,10 +1873,7 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
                   {triggerNowMut.isPending ? <Loader2 className="size-3.5 animate-spin mr-1" /> : null}
                   Run Now
                 </Button>
-                <Button size="sm" onClick={handleSaveReverify} disabled={saveReverifyMut.isPending}>
-                  {saveReverifyMut.isPending ? <Loader2 className="size-3.5 animate-spin mr-1" /> : null}
-                  Save
-                </Button>
+                <SaveButton dirty={schedule.dirty} pending={saveReverifyMut.isPending} onClick={handleSaveReverify} />
               </div>
             )}
           </div>
@@ -1925,7 +1883,7 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
               <label className="text-xs font-medium text-muted-foreground">Re-verify interval</label>
               <select aria-label="Re-verify interval"
                 value={reverifyInterval}
-                onChange={(e) => setReverifyInterval(e.target.value)}
+                onChange={(e) => schedule.set("interval", e.target.value)}
                 disabled={!isAdmin}
                 className="w-full h-8 px-2 text-sm border rounded-md bg-background"
               >
@@ -1939,11 +1897,11 @@ function EmailVerificationSettingsSection({ isAdmin }: { isAdmin: boolean }) {
               <label className="text-xs font-medium text-muted-foreground">Re-verify these statuses</label>
               <div className="flex flex-col gap-1.5 pt-0.5">
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="checkbox" checked={reverifyRisky} onChange={(e) => setReverifyRisky(e.target.checked)} disabled={!isAdmin || reverifyInterval === "disabled"} className="size-3.5" />
+                  <input type="checkbox" checked={reverifyRisky} onChange={(e) => schedule.set("risky", e.target.checked)} disabled={!isAdmin || reverifyInterval === "disabled"} className="size-3.5" />
                   <span className="text-orange-700 dark:text-orange-400 font-medium">Risky</span>
                 </label>
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="checkbox" checked={reverifyAcceptAll} onChange={(e) => setReverifyAcceptAll(e.target.checked)} disabled={!isAdmin || reverifyInterval === "disabled"} className="size-3.5" />
+                  <input type="checkbox" checked={reverifyAcceptAll} onChange={(e) => schedule.set("acceptAll", e.target.checked)} disabled={!isAdmin || reverifyInterval === "disabled"} className="size-3.5" />
                   <span className="text-yellow-700 dark:text-yellow-400 font-medium">Accept-All</span>
                 </label>
               </div>
@@ -1977,13 +1935,9 @@ function EnrichmentTab({ canEdit }: { canEdit: boolean }) {
     onError: (e) => toast.error(e.message),
   });
 
-  const [mode, setMode] = useState<string>("off");
-  const [cap, setCap] = useState<string>("");
-  useEffect(() => {
-    if (!statusQ.data) return;
-    setMode((statusQ.data as any).mode ?? "off");
-    setCap(String((statusQ.data as any).dailyCap ?? SWEEP_DAILY_CAP_DEFAULT));
-  }, [statusQ.data]);
+  const sweep = statusQ.data as any;
+  const { form, set, dirty, saved } = useSettingsForm({ mode: "off", cap: "" }, sweep ? { mode: String(sweep.mode ?? "off"), cap: String(sweep.dailyCap ?? SWEEP_DAILY_CAP_DEFAULT) } : null, canEdit);
+  const { mode, cap } = form;
 
   const capNum = Number(cap);
   const capValid = Number.isFinite(capNum) && capNum >= SWEEP_DAILY_CAP_MIN && capNum <= SWEEP_DAILY_CAP_MAX;
@@ -1999,7 +1953,7 @@ function EnrichmentTab({ canEdit }: { canEdit: boolean }) {
           <label className="text-xs text-muted-foreground">Mode</label>
           {/* setSweepSettings is admin-gated on the server; disabled controls
               beat a Save that fails after the fact (audit 2026-09-20). */}
-          <Select value={mode} onValueChange={setMode} disabled={!canEdit}>
+          <Select value={mode} onValueChange={(v) => set("mode", v)} disabled={!canEdit}>
             <SelectTrigger className="w-full sm:w-80"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="off">Off — never sweeps</SelectItem>
@@ -2020,7 +1974,8 @@ function EnrichmentTab({ canEdit }: { canEdit: boolean }) {
             max={SWEEP_DAILY_CAP_MAX}
             className="w-48"
             value={cap}
-            onChange={(e) => setCap(e.target.value)}
+            disabled={!canEdit}
+            onChange={(e) => set("cap", e.target.value)}
           />
           {!capValid && cap !== "" && (
             <p className="text-xs text-red-600 dark:text-red-400">
@@ -2041,13 +1996,8 @@ function EnrichmentTab({ canEdit }: { canEdit: boolean }) {
         </p>
 
         {!canEdit && <p className="text-xs text-muted-foreground">Only admins can change enrichment settings.</p>}
-        <Button
-          size="sm"
-          disabled={!canEdit || saveMut.isPending || !capValid}
-          onClick={() => saveMut.mutate({ mode: mode as any, dailyCap: Math.floor(capNum) })}
-        >
-          Save
-        </Button>
+        <SaveButton dirty={dirty} pending={saveMut.isPending} disabled={!capValid}
+          onClick={() => saveMut.mutate({ mode: mode as any, dailyCap: Math.floor(capNum) }, { onSuccess: () => saved(form, { mode, cap: String(Math.floor(capNum)) }) })} />
       </div>
     </Section>
   );
@@ -2060,11 +2010,9 @@ function BillingTab({ usage, canEdit }: { usage: any; canEdit: boolean }) {
     onSuccess: () => { utils.settings.get.invalidate(); toast.success("AI budget saved"); },
     onError: (e) => toast.error(e.message),
   });
-  const [cap, setCap] = useState<string>("");
-  useEffect(() => {
-    const v = (settingsQ.data as any)?.llmMonthlyTokenCap;
-    setCap(v === null || v === undefined ? "" : String(v));
-  }, [settingsQ.data]);
+  const stored = settingsQ.data as any;
+  const { form, set, dirty, saved } = useSettingsForm({ cap: "" }, stored ? { cap: stored.llmMonthlyTokenCap == null ? "" : String(stored.llmMonthlyTokenCap) } : null, canEdit);
+  const { cap } = form;
 
   const used = Number(usage?.llmTokens ?? 0);
   const capNum = cap.trim() === "" ? null : Number(cap);
@@ -2096,18 +2044,17 @@ function BillingTab({ usage, canEdit }: { usage: any; canEdit: boolean }) {
                 placeholder="No limit"
                 className="w-48"
                 value={cap}
-                onChange={(e) => setCap(e.target.value)}
+                disabled={!canEdit}
+                onChange={(e) => set("cap", e.target.value)}
               />
             </div>
             {/* settings.save is admin-gated on the server — the budget field
                 invited every rep to a Save that could only fail. */}
-            <Button
-              size="sm"
-              disabled={!canEdit || saveMut.isPending}
-              onClick={() => saveMut.mutate({ llmMonthlyTokenCap: cap.trim() === "" ? null : Math.max(0, Math.floor(Number(cap) || 0)) })}
-            >
-              Save
-            </Button>
+            <SaveButton dirty={dirty} pending={saveMut.isPending}
+              onClick={() => {
+                const next = cap.trim() === "" ? null : Math.max(0, Math.floor(Number(cap) || 0));
+                saveMut.mutate({ llmMonthlyTokenCap: next }, { onSuccess: () => saved(form, { cap: next === null ? "" : String(next) }) });
+              }} />
           </div>
           {!canEdit && <p className="text-xs text-muted-foreground">Only admins can change the AI budget.</p>}
           <p className="text-xs text-muted-foreground">

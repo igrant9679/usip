@@ -23,6 +23,7 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { METER_LABEL, VENDOR_LABEL, type SpendSummary } from "@shared/spendReport";
 import { useSourceNames } from "@/lib/sourceNames";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { isProspectDatabase } from "@shared/prospectSources";
 
 /** A vendor as this viewer may read it: a prospect source is "Source N" to members (owner 2026-11-25). */
@@ -346,6 +347,9 @@ function PoolSourceRow({ s }: {
   });
   const slug = s.slug as "warmysender" | "quickenrich" | "apollo" | "leadocean" | "hunter" | "lemlist";
   const used = s.monthlyCeiling != null && s.usedThisMonth >= s.monthlyCeiling;
+  const ceilingChanged = ceiling.trim() !== (s.monthlyCeiling == null ? "" : String(s.monthlyCeiling));
+  const nameChanged = num.trim() !== (s.storedNumber == null ? "" : String(s.storedNumber)) || desc.trim() !== s.description.trim();
+  useUnsavedChangesGuard(ceilingChanged || nameChanged);
   return (
     <tr className="border-b last:border-0 align-top">
       <td className="px-3 py-2">
@@ -360,7 +364,7 @@ function PoolSourceRow({ s }: {
         <div className="flex items-center gap-1">
           <Input aria-label={`${s.trueName} monthly ceiling`} className="h-7 w-24 text-xs" type="number" min={0} placeholder="Not set"
             value={ceiling} onChange={(e) => setCeiling(e.target.value)} />
-          <Button size="sm" variant="outline" className="h-7" disabled={save.isPending}
+          <Button size="sm" variant="outline" className="h-7" disabled={save.isPending || !ceilingChanged}
             onClick={() => save.mutate({ slug, monthlyCeiling: ceiling.trim() === "" ? null : Math.max(0, Math.floor(Number(ceiling) || 0)) })}>
             Set
           </Button>
@@ -377,7 +381,7 @@ function PoolSourceRow({ s }: {
             value={num} onChange={(e) => setNum(e.target.value)} />
           <Input aria-label={`${s.trueName} public description`} className="h-7 w-56 text-xs" maxLength={255}
             value={desc} onChange={(e) => setDesc(e.target.value)} />
-          <Button size="sm" variant="outline" className="h-7" disabled={save.isPending}
+          <Button size="sm" variant="outline" className="h-7" disabled={save.isPending || !nameChanged}
             onClick={() => save.mutate({ slug, number: num.trim() === "" ? null : Math.max(1, Math.min(99, Math.floor(Number(num) || 1))), description: desc.trim() || null })}>
             Save
           </Button>

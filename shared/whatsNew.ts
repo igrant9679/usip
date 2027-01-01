@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "save-knows", at: "2027-01-01T04:20:00Z",
+    title: "Settings: Save tells you whether anything is unsaved",
+    body: "In the settings forms, Save is now only on when something has changed, so a Save you can press means it isn't saved yet. Velocity asks before you leave a form with changes in it, and saving one form no longer undoes what you changed in another on the same page. Typing a new AI key no longer clears the model you chose for it.",
+    href: "/v2/settings/workspace",
+  },
+  {
     id: "red-means-lost", at: "2027-01-01T04:08:00Z",
     title: "A red button now means something will be lost",
     body: "Questions such as \"Verify this address?\", \"Run discovery?\" and \"Re-score these leads?\" had the same red button as a delete. Now only a question that removes or stops something, or that gives up control of it, has a red one. What each of them costs is still said before you press.",

@@ -16,7 +16,7 @@
  */
 import { clearYear } from "@shared/clearYear";
 import { accentText, accentFill } from "@/lib/accentFill";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { ListPageHeader } from "@/components/usip/ListKit";
@@ -27,6 +27,7 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { Globe, Copy, Check, Eye, Flame, Users, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { useSettingsForm } from "@/hooks/useSettingsForm";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { QueryError } from "@/components/usip/Shell";
 
@@ -54,8 +55,8 @@ export default function WebsiteVisitors() {
   const sites = trpc.websiteVisitors.trackedSites.useQuery(undefined as any, { retry: false });
   const { isAdmin } = useWorkspaceRole();
   const utils = trpc.useUtils();
-  const [extraSites, setExtraSites] = useState("");
-  useEffect(() => { setExtraSites(sites.data?.listed ?? ""); }, [sites.data?.listed]);
+  const { form, set, dirty, saved } = useSettingsForm({ extraSites: "" }, sites.data ? { extraSites: sites.data.listed ?? "" } : null, isAdmin);
+  const { extraSites } = form;
   const saveSites = trpc.websiteVisitors.setTrackedSites.useMutation({
     onSuccess: () => { utils.websiteVisitors.trackedSites.invalidate(); toast.success("Tracked sites saved"); },
     onError: (e) => toast.error(e.message),
@@ -157,8 +158,8 @@ export default function WebsiteVisitors() {
             )}
             {isAdmin && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Input aria-label="More of your own sites" value={extraSites} onChange={(e) => setExtraSites(e.target.value)} placeholder="Other sites of yours, e.g. shop.example.com, example.co.uk" className="max-w-md h-8 text-sm" />
-                <Button size="sm" variant="outline" disabled={saveSites.isPending} onClick={() => saveSites.mutate({ domains: extraSites })}>
+                <Input aria-label="More of your own sites" value={extraSites} onChange={(e) => set("extraSites", e.target.value)} placeholder="Other sites of yours, e.g. shop.example.com, example.co.uk" className="max-w-md h-8 text-sm" />
+                <Button size="sm" variant="outline" disabled={saveSites.isPending || !dirty} onClick={() => saveSites.mutate({ domains: extraSites }, { onSuccess: () => saved(form) })}>
                   {saveSites.isPending ? "Saving…" : "Save sites"}
                 </Button>
               </div>

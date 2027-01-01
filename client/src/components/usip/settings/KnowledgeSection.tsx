@@ -8,6 +8,7 @@
  * search.
  */
 import { useRef, useState } from "react";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -81,6 +82,8 @@ export function KnowledgeSection() {
   const docs = (data?.documents ?? []) as Record<string, any>[];
   const maxBytes = data?.limits.maxUploadBytes ?? 20 * 1024 * 1024;
   const summaryText = summary ?? data?.summary ?? "";
+  const summaryChanged = summary !== null && summary !== (data?.summary ?? "");
+  useUnsavedChangesGuard(summaryChanged);
 
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -203,7 +206,7 @@ export function KnowledgeSection() {
             <div className="flex flex-wrap items-center gap-2">
               {isAdmin && (
                 <>
-                  <Button size="sm" disabled={summary === null || saveSummary.isPending} onClick={() => saveSummary.mutate({ summary: summaryText })}>Save</Button>
+                  <Button size="sm" disabled={!summaryChanged || saveSummary.isPending} onClick={() => saveSummary.mutate({ summary: summaryText })}>Save</Button>
                   <Button size="sm" variant="outline" className="gap-1.5" disabled={genSummary.isPending || !docs.some((d) => d.status === "ready" && d.enabled)}
                     onClick={() => confirmAction({ title: "Redraft the overview?", description: "It replaces the current overview, including your edits.", confirmLabel: "Redraft" }, () => genSummary.mutate())}>
                     {genSummary.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} Redraft from documents
