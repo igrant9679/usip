@@ -61,6 +61,7 @@ import { researchMatchFor, researchUseColumns } from "../../services/research/re
 import { campaignNeverTarget } from "../../services/research/neverTarget";
 import { neverTargetHit } from "@shared/researchTargeting";
 import { clipAtWordBoundary, enrichmentReasonFrom } from "@shared/enrichmentErrorLabel";
+import { forViewer, memberSourceLabel, seesVendorNames } from "../../services/prospectPool";
 import { downstreamAccountFor } from "../../services/research/downstreamAccounts";
 import { awardHook } from "@shared/downstreamMap";
 import { newsHookFor } from "../../services/companyNews";
@@ -1863,7 +1864,8 @@ export const prospectsRouter = router({
       // the server (same rule as prospects.list).
       const { resolveProspectProfileImage } = await import("../../services/profileImage");
       const held = emails ? await heldAmong(db, ctx.workspace.id, rows.map((r) => r.id)) : new Set<number>();
-      return rows.map((r) => {
+      const reasons = await forViewer(rows.map((r) => r.rejectionReason), { seesNames: seesVendorNames(ctx) });
+      return rows.map((r, i) => {
         const {
           personFirstName, personLastName, personTitle, personCompany, personCompanyDomain,
           personEmail, personEmailStatus, personCatchAllEmail, personPhone, personLinkedinUrl,
@@ -1892,7 +1894,7 @@ export const prospectsRouter = router({
               }),
             }
           : null;
-        return { ...queue, person, placeVerdict, placeJudged, addressOnHold: held.has(r.id) };
+        return { ...queue, rejectionReason: reasons[i], person, placeVerdict, placeJudged, addressOnHold: held.has(r.id) };
       });
     }),
 
@@ -3293,12 +3295,13 @@ export const prospectsRouter = router({
       );
       const groups = await db.select({ reason: prospectQueue.rejectionReason, n: sql<number>`count(*)` })
         .from(prospectQueue).where(rejected).groupBy(prospectQueue.rejectionReason);
+      // As this viewer may read them: a reason can name the source a person came
+      // from, which only some may (136 live rows did, 2026-12-31).
+      const viewer = { seesNames: seesVendorNames(ctx) };
+      const shown = await forViewer(groups.map((g) => g.reason?.trim() || NO_REASON), viewer);
       // Reasons that differ only by surrounding space, or none, read as one.
       const reasonMap = new Map<string, number>();
-      for (const g of groups) {
-        const key = g.reason?.trim() || NO_REASON;
-        reasonMap.set(key, (reasonMap.get(key) ?? 0) + Number(g.n));
-      }
+      groups.forEach((g, i) => reasonMap.set(shown[i]!, (reasonMap.get(shown[i]!) ?? 0) + Number(g.n)));
       const total = Array.from(reasonMap.values()).reduce((a, b) => a + b, 0);
       const byReason = Array.from(reasonMap.entries())
         .map(([reason, count]) => ({ reason, count }))
@@ -3315,9 +3318,11 @@ export const prospectsRouter = router({
       const byKind = Array.from(kindMap.entries())
         .map(([kind, count]) => ({ kind, label: REJECTION_KIND_LABEL[kind], count }))
         .sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind));
+      // A picked reason is the one shown, which can stand for several stored ones.
+      const picked = groups.filter((g, i) => g.reason != null && (shown[i] === input.reason || g.reason === input.reason)).map((g) => g.reason!);
       const byReasonText = input.reason == null ? rejected
         : input.reason === NO_REASON ? and(rejected, or(isNull(prospectQueue.rejectionReason), eq(prospectQueue.rejectionReason, "")))
-        : and(rejected, eq(prospectQueue.rejectionReason, input.reason));
+        : and(rejected, picked.length ? inArray(prospectQueue.rejectionReason, picked) : sql`false`);
       const where = input.kind == null ? byReasonText
         : input.kind === "other" ? and(byReasonText, or(eq(prospectQueue.rejectionKind, "other"), isNull(prospectQueue.rejectionKind)))
         : and(byReasonText, eq(prospectQueue.rejectionKind, input.kind));
@@ -3340,7 +3345,8 @@ export const prospectsRouter = router({
           .limit(input.perPage).offset((input.page - 1) * input.perPage),
         db.select({ n: sql<number>`count(*)` }).from(prospectQueue).where(where),
       ]);
-      return { total, byReason, byKind, items, itemsTotal: Number(itemsTotal), page: input.page, perPage: input.perPage };
+      const reasons = await forViewer(items.map((r) => r.rejectionReason), viewer);
+      return { total, byReason, byKind, items: items.map((r, i) => ({ ...r, rejectionReason: reasons[i]! })), itemsTotal: Number(itemsTotal), page: input.page, perPage: input.perPage };
     }),
 
   exportRejections: workspaceProcedure
@@ -3389,10 +3395,15 @@ export const prospectsRouter = router({
         "ID","First Name","Last Name","Title","Company","Industry","Geography",
         "Company Size","Email","LinkedIn URL","ICP Match Score","Rejected By","Rejection Reason","Rejected At","Source",
       ];
-      const rows = rejected.map((r) => [
+      // Its reasons and its source as this viewer may read them, as on the page.
+      const viewer = { seesNames: seesVendorNames(ctx) };
+      const reasons = await forViewer(rejected.map((r) => r.rejectionReason), viewer);
+      const sources = new Map(await Promise.all([...new Set(rejected.map((r) => r.sourceType))]
+        .map(async (s) => [s, s && !viewer.seesNames ? await memberSourceLabel(s) : s] as const)));
+      const rows = rejected.map((r, i) => [
         r.id, r.firstName, r.lastName, r.title, r.companyName, r.industry,
         r.geography, r.companySize, r.email, r.linkedinUrl, r.icpMatchScore,
-        rejectionKindLabel(r.rejectionKind), r.rejectionReason, r.rejectedAt ? new Date(r.rejectedAt).toISOString() : "", r.sourceType,
+        rejectionKindLabel(r.rejectionKind), reasons[i], r.rejectedAt ? new Date(r.rejectedAt).toISOString() : "", sources.get(r.sourceType),
       ].map(escape).join(","));
       return { csv: [headers.join(","), ...rows].join("\n"), count: rejected.length };
     }),

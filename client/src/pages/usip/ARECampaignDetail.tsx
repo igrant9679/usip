@@ -622,7 +622,7 @@ function ProspectRow({
           variant="outline"
           className={`text-[10px] px-1.5 py-0 h-5 border-0 ${p.enrichmentStatus === "failed" ? "cursor-help" : ""}`}
           style={{ backgroundColor: enrichColor + "22", color: chipText(enrichColor) }}
-          title={p.enrichmentStatus === "failed" ? (p.enrichmentError ?? "No reason recorded") : undefined}
+          title={p.enrichmentStatus === "failed" ? (describeEnrichmentError(p.enrichmentError)?.detail ?? "No reason recorded") : undefined}
         >
           {p.enrichmentStatus}
         </Badge>

@@ -397,8 +397,9 @@ describe("the campaign tabs count in SQL and page (A44, A45)", () => {
     const none = await caller().are.prospects.getRejectionStats({ campaignId: 38, reason: "No reason given" });
     expect(none.items.map((x: any) => x.id).sort((a: number, b: number) => a - b)).toEqual([10, 11, 12]);
     const below = await caller().are.prospects.getRejectionStats({ campaignId: 38, reason: "Below ICP", perPage: 10 });
-    expect(below.itemsTotal).toBe(7);
-    expect(below.items.map((x: any) => x.id)).toEqual([7, 6, 5, 4, 3, 2, 1]);
+    // All nine it was counted as, those with a stray space among them.
+    expect(below.itemsTotal).toBe(9);
+    expect(below.items.map((x: any) => x.id)).toEqual([9, 8, 7, 6, 5, 4, 3, 2, 1]);
     expect((await caller().are.prospects.getRejectionStats({ campaignId: 38, page: 2, perPage: 10 })).items.map((x: any) => x.id)).toEqual([2, 1]);
   });
 
