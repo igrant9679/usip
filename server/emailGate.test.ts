@@ -33,7 +33,7 @@ vi.mock("./services/enrichment/comprehensivePass", () => ({
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { __resetEngineLogRepeatsForTests, enrollApprovedForCampaign, runAreEngine, withCurrentName } from "./areEngine";
-import { addressHeld, addressSendable, adoptVerifiedAddresses, releaseAddresses, verifiedAddressFor } from "./services/are/emailGate";
+import { addressHeld, addressSendable, adoptVerifiedAddresses, deletedFromPeople, releaseAddresses, verifiedAddressFor } from "./services/are/emailGate";
 import { areCampaigns, prospectQueue } from "../drizzle/schema";
 
 const WS = 2, OTHER = 9, CAMPAIGN = 7;
@@ -292,6 +292,68 @@ describe("what People and Sequences know, asked by the engine (2026-12-24)", () 
 
   it("someone archived while in the campaign gets no further email", async () => {
     person(1, "valid", { status: "enrolled" }); person(2, "valid", { status: "enrolled" }); archived(2);
+    due(51, 1); due(52, 2);
+    await runAreEngine({ workspaceId: WS });
+    expect(h.sends).toEqual(["p1@example.com"]);
+    expect(step(52)).toMatchObject({ status: "skipped", failureReason: "Archived in People" });
+  });
+
+  // 2027-01-01: the campaign's row keeps its own name and address, so a person deleted halfway went on hearing from it.
+  const deleted = (id: number) => { const people = rows("prospects"); people.splice(people.findIndex((p) => p.id === 500 + id), 1); };
+
+  it("someone deleted from People gets no further email, and is not enrolled", async () => {
+    person(1, "valid", { status: "enrolled" }); person(2, "valid", { status: "enrolled" }); deleted(2);
+    due(51, 1); due(52, 2);
+    await runAreEngine({ workspaceId: WS });
+    expect(h.sends).toEqual(["p1@example.com"]);
+    expect(step(52)).toMatchObject({ status: "skipped", failureReason: "Deleted from People" });
+    person(3, "valid"); deleted(3);
+    await enrol();
+    expect(status(3)).toBe("skipped");
+    expect(find("prospect_queue", 3)).toMatchObject({ rejectionKind: "suppression", rejectionReason: "Deleted from People — not enrolled" });
+  });
+
+  it("nor a LinkedIn step, nor an email to an address a manager had let through", async () => {
+    rows("are_campaigns")[0].channelsEnabled = { email: true, linkedin: true };
+    person(1, "accept_all", { status: "enrolled", released: "p1@example.com" }); person(2, "valid", { status: "enrolled", email: null }); deleted(1); deleted(2);
+    due(51, 1); due(52, 2, "linkedin");
+    await runAreEngine({ workspaceId: WS });
+    expect(h.sends).toEqual([]);
+    expect([step(51), step(52)].map((s) => [s.status, s.failureReason])).toEqual([["skipped", "Deleted from People"], ["skipped", "Deleted from People"]]);
+  });
+
+  it("and they are not counted as waiting for an address, nor is one looked up for them", async () => {
+    person(1, "accept_all"); person(2, "accept_all"); deleted(2);
+    await enrol();
+    expect([1, 2].map(status)).toEqual(["approved", "skipped"]);
+    expect(h.checks).toEqual([501]);
+    expect(logs()).toContain("1 approved prospect is not enrolled: the address is not marked valid");
+  });
+
+  it("exactly them: the condition itself, against every other way a row can look", async () => {
+    const row = (id: number, o: { link?: number | null; email?: string | null }) => rows("prospect_queue").push({ id, workspaceId: WS, campaignId: CAMPAIGN, sequenceStatus: "approved", personProspectId: o.link === undefined ? 900 + id : o.link, email: o.email === undefined ? `q${id}@example.com` : o.email });
+    const inPeople = (id: number, email: string, workspaceId = WS) => rows("prospects").push({ id, workspaceId, email });
+    row(1, {});                                  // deleted
+    row(2, { email: null }); row(3, { email: "" }); inPeople(700, "");  // deleted, and no address to look by
+    row(4, { link: null });                      // never in People
+    row(5, {}); inPeople(905, "new5@example.com");  // in People, under another address
+    row(6, {}); inPeople(706, "q6@example.com"); // another record of theirs is there
+    row(7, {}); inPeople(907, "q7@example.com", OTHER); // another workspace's People say nothing
+    const gone = await h.db.select({ id: prospectQueue.id }).from(prospectQueue).where(deletedFromPeople(h.db));
+    expect(gone.map((r: any) => r.id).sort()).toEqual([1, 2, 3, 7]);
+  });
+
+  it("someone never in People, with an address nobody confirmed, still waits", async () => {
+    person(1, "accept_all", { row: { personProspectId: null } }); deleted(1);
+    await enrol();
+    expect(status(1)).toBe("approved");
+  });
+
+  it("unless People still holds the address: a duplicate was deleted, or they were added again", async () => {
+    person(1, "valid", { status: "enrolled" }); person(2, "valid", { status: "enrolled" }); deleted(1); deleted(2);
+    rows("prospects").push({ id: 601, workspaceId: WS, email: "p1@example.com", emailStatus: "valid", verificationStatus: "pending" });
+    rows("prospects").push({ id: 602, workspaceId: WS, email: "p2@example.com", emailStatus: "valid", verificationStatus: "rejected" });
+    rows("prospects").push({ id: 603, workspaceId: WS + 1, email: "p2@example.com", emailStatus: "valid", verificationStatus: "pending" });
     due(51, 1); due(52, 2);
     await runAreEngine({ workspaceId: WS });
     expect(h.sends).toEqual(["p1@example.com"]);

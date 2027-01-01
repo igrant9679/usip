@@ -36,6 +36,8 @@ export function stopsOnBooking(settings: unknown): boolean {
 
 /** The reason stored on an enrolment the engine ended because they booked. */
 export const BOOKED_EXIT_REASON = "booked_meeting";
+/** And because their contact, lead or People record was deleted (server/services/recordGone.ts). */
+export const GONE_EXIT_REASON = "record_deleted";
 
 /**
  * Why an enrolment ended, in words, for the enrolment list. Null for a row
@@ -44,5 +46,6 @@ export const BOOKED_EXIT_REASON = "booked_meeting";
  */
 export function exitReasonLabel(reason: unknown): string | null {
   if (reason === BOOKED_EXIT_REASON) return "Booked a meeting";
+  if (reason === GONE_EXIT_REASON) return "Their record was deleted";
   return null;
 }

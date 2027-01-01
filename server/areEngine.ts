@@ -36,7 +36,7 @@
  * Per-campaign and per-phase try/catch so one failure never blocks the rest.
  */
 import { createHash } from "node:crypto";
-import { and, desc, eq, exists, gte, inArray, isNotNull, isNull, like, lt, lte, ne, notExists, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gte, inArray, isNotNull, isNull, like, lt, lte, ne, not, notExists, notInArray, or, sql } from "drizzle-orm";
 import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import { getDb } from "./db";
 import {
@@ -123,7 +123,7 @@ import {
 import { appBaseUrl as publicAppOrigin } from "./appUrl";
 import { addVisitorIdsToEmail } from "./services/visitorLinks";
 import { makeUnsubscribeUrl, unsubscribeFooter, unsubscribeHeaders } from "./unsubscribe";
-import { describeSuppression, findSuppression, type SuppressionHit } from "./services/suppression";
+import { describeSuppression, findSuppression, setAsideInPeople, type SuppressionHit } from "./services/suppression";
 import { activeSequencesForProspects } from "./services/crossEngineEnrollment";
 import { DISPATCH_INTERRUPTED, HELD_PAUSED, HELD_REPLIED, claimStepForDispatch, releaseProspectSteps, respaced } from "./services/are/stepHold";
 import { getWorkspaceTimezone, startOfLocalDay } from "./services/workspaceTimezone";
@@ -137,7 +137,7 @@ import { isHtmlBody, htmlBodyToText, linkAddresses, linkWritten } from "@shared/
 import { inSendWindow } from "./services/sendWindow";
 import { noticeCampaignFinished } from "./services/are/campaignFinished";
 import { recountCampaignCounters } from "./services/are/campaignCounters";
-import { addressHeld, addressReady, adoptVerifiedAddresses, enrolmentHeldForAddress, isAddressHeld } from "./services/are/emailGate";
+import { addressHeld, addressReady, adoptVerifiedAddresses, deletedFromPeople, enrolmentHeldForAddress, isAddressHeld } from "./services/are/emailGate";
 import { parseTargetPlaces, placeFit, placeStringOf } from "./services/placeFit";
 import { cleanScrapedField } from "@shared/fieldHygiene";
 import { titleMatchLength, titleSpellings, titleWordings } from "@shared/jobTitles";
@@ -1093,7 +1093,8 @@ async function enrollApprovedForCampaignUnlocked(
                AND JSON_LENGTH(${prospectIntelligence.generatedSequence}) > 0)`,
           // An address nobody has confirmed waits too. Here and not in the
           // loop for the same reason: a held row must not fill the page.
-          emailOn ? addressReady(db) : undefined,
+          // Someone deleted from People is let through to be stopped below.
+          emailOn ? or(addressReady(db), deletedFromPeople(db)) : undefined,
           // Research phase 3: copy that breaks one of the research's avoid
           // rules waits for a person to release or regenerate it, in every
           // autonomy mode, since no mode has anyone read the copy first.
@@ -1275,7 +1276,7 @@ async function enrollApprovedForCampaignUnlocked(
       // Suppressed? Skip rather than enroll. The ONE check (A8): both lists,
       // by address, LinkedIn profile and company domain — this read the
       // campaign list by address only, and never the workspace list.
-      const suppression = await findSuppression(wsId, { email: row.email, linkedinUrl: row.linkedinUrl, companyDomain: row.companyDomain, personId: row.personProspectId ?? null }, "any", { archived: true });
+      const suppression = await findSuppression(wsId, { email: row.email, linkedinUrl: row.linkedinUrl, companyDomain: row.companyDomain, personId: row.personProspectId ?? null }, "any", { archived: true, deleted: true });
       if (suppression) {
         await db
           .update(prospectQueue)
@@ -1283,7 +1284,7 @@ async function enrollApprovedForCampaignUnlocked(
             sequenceStatus: "skipped",
             rejectedAt: new Date(),
             rejectionKind: "suppression",
-            rejectionReason: (suppression.list === "people" ? "Archived in People — not enrolled" : `On suppression list — not enrolled (${describeSuppression(suppression)})`).slice(0, 500),
+            rejectionReason: (setAsideInPeople(suppression) ? `${setAsideInPeople(suppression)} — not enrolled` : `On suppression list — not enrolled (${describeSuppression(suppression)})`).slice(0, 500),
           })
           .where(eq(prospectQueue.id, row.id));
         continue;
@@ -2012,13 +2013,14 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
        * Enrolment holds such people already; this is for the ones enrolled
        * before that rule, and for an address that went bad since. Only
        * `enrolled` people: the loop below still has to settle the steps of
-       * someone paused, skipped or without an address.
+       * someone paused, skipped, without an address or deleted from People.
        */
       const addressOnHold = () => db.select({ one: sql`1` }).from(prospectQueue).where(and(
         eq(prospectQueue.id, areExecutionQueue.prospectQueueId),
         eq(prospectQueue.workspaceId, areExecutionQueue.workspaceId),
         eq(prospectQueue.sequenceStatus, "enrolled"),
         addressHeld(db),
+        not(deletedFromPeople(db)),
       ));
       const duePage = (email: boolean, limit: number) => db
         .select()
@@ -2206,7 +2208,7 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
           }
           // The ONE suppression check, LinkedIn channel (A8): LinkedIn steps
           // checked no list at all. A bounce alone does not stop this channel.
-          const liSuppression = await findSuppression(wsId, { email: lp.email, linkedinUrl: lp.linkedinUrl, companyDomain: lp.companyDomain, personId: lp.personProspectId ?? null }, "linkedin", { archived: true });
+          const liSuppression = await findSuppression(wsId, { email: lp.email, linkedinUrl: lp.linkedinUrl, companyDomain: lp.companyDomain, personId: lp.personProspectId ?? null }, "linkedin", { archived: true, deleted: true });
           if (liSuppression) {
             await db.update(areExecutionQueue)
               .set({ status: "skipped", failureReason: stoppedStepReason(liSuppression), executedAt: new Date() })
@@ -2343,7 +2345,7 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
         // enrolment): the ONE check (A8) — both lists, by address, LinkedIn
         // profile and company domain. The workspace list was added here on
         // 2026-09-20; the profile and domain columns were never read.
-        const suppression = await findSuppression(wsId, { email: p.email, linkedinUrl: p.linkedinUrl, companyDomain: p.companyDomain, personId: p.personProspectId ?? null }, "email", { archived: true });
+        const suppression = await findSuppression(wsId, { email: p.email, linkedinUrl: p.linkedinUrl, companyDomain: p.companyDomain, personId: p.personProspectId ?? null }, "email", { archived: true, deleted: true });
         if (suppression) {
           await db
             .update(areExecutionQueue)
@@ -3498,7 +3500,7 @@ export type TerritoryMode = "off" | "flag" | "reject";
 
 /** What a step stopped by findSuppression records about itself. */
 function stoppedStepReason(hit: SuppressionHit): string {
-  return (hit.list === "people" ? "Archived in People" : `On suppression list (${describeSuppression(hit)})`).slice(0, 500);
+  return (setAsideInPeople(hit) ?? `On suppression list (${describeSuppression(hit)})`).slice(0, 500);
 }
 
 /**

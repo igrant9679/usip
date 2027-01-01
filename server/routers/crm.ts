@@ -39,6 +39,7 @@ import {
   opportunityForecastChanges,
 } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
+import { letGoOf } from "../services/recordGone";
 import { checkPermission, getDb } from "../db";
 import { createEmailAdapter } from "../emailAdapter";
 import { linkEmailLogToDraft } from "../services/email/logSend";
@@ -182,13 +183,15 @@ function escapeHtmlWithLinks(s: string): string {
  *  Nullable soft-links (proposals, enrollments, prospects.linkedContactId,
  *  …) are left intact — they render gracefully when their target is gone.
  *  Scoped to the workspace; child deletes are bounded by parent ids that were
- *  themselves workspace-scoped. */
+ *  themselves workspace-scoped. Returns the contacts and deals it removed: the
+ *  audit entry is the only copy of them, and letGoOf asks for them. */
 async function cascadeDeleteAccountDependents(
   db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   workspaceId: number,
   accountIds: number[],
-): Promise<void> {
-  if (accountIds.length === 0) return;
+): Promise<{ contacts: Array<typeof contacts.$inferSelect>; opportunities: Array<typeof opportunities.$inferSelect> }> {
+  const gone = { contacts: [] as Array<typeof contacts.$inferSelect>, opportunities: [] as Array<typeof opportunities.$inferSelect> };
+  if (accountIds.length === 0) return gone;
 
   // ── Customers + customer-success dependents ──────────────────────────────
   const custRows = await db
@@ -204,35 +207,43 @@ async function cascadeDeleteAccountDependents(
   }
 
   // ── Opportunities + dependents ───────────────────────────────────────────
-  const oppRows = await db
-    .select({ id: opportunities.id })
+  gone.opportunities = await db
+    .select()
     .from(opportunities)
     .where(and(eq(opportunities.workspaceId, workspaceId), inArray(opportunities.accountId, accountIds)));
-  const oppIds = oppRows.map((o) => o.id);
+  const oppIds = gone.opportunities.map((o) => o.id);
   if (oppIds.length > 0) {
     await cascadeDeleteOpportunityDependents(db, workspaceId, oppIds);
     await db.delete(opportunities).where(and(eq(opportunities.workspaceId, workspaceId), inArray(opportunities.id, oppIds)));
   }
 
   // ── Contacts + dependents ────────────────────────────────────────────────
-  const contactRows = await db
-    .select({ id: contacts.id })
+  gone.contacts = await db
+    .select()
     .from(contacts)
     .where(and(eq(contacts.workspaceId, workspaceId), inArray(contacts.accountId, accountIds)));
-  const contactIds = contactRows.map((c) => c.id);
+  const contactIds = gone.contacts.map((c) => c.id);
   if (contactIds.length > 0) {
     await db.delete(opportunityContactRoles).where(inArray(opportunityContactRoles.contactId, contactIds));
     // (Clodura execution tables removed 2026-08-11 — nothing to cascade.)
     await db.delete(contacts).where(and(eq(contacts.workspaceId, workspaceId), inArray(contacts.id, contactIds)));
+    // As contacts.delete does (R33): no People row keeps pointing at one that is gone.
+    await db.update(prospects).set({ linkedContactId: null }).where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.linkedContactId, contactIds)));
   }
+  return gone;
 }
+
+/** The ids behind what cascadeDeleteAccountDependents removed, as letGoOf asks for them. */
+const idsGoneWith = (accountIds: number[], gone: { contacts: Array<{ id: number }>; opportunities: Array<{ id: number }> }) =>
+  ({ account: accountIds, contact: gone.contacts.map((c) => c.id), opportunity: gone.opportunities.map((o) => o.id) });
 
 /**
  * The rows that belong to the given deals and mean nothing without them:
  * quotes (+ their lines), line items, contact roles, stage history, AI
  * intelligence, stage approvals and pipeline alerts. `oppIds` must already be
  * this workspace's; every delete is also scoped by workspace where the table
- * has the column. Proposals, tasks and activities are soft links and stay.
+ * has the column. Proposals and activities are soft links and stay; open tasks
+ * are cancelled by the caller (services/recordGone.ts).
  */
 async function cascadeDeleteOpportunityDependents(
   db: Pick<NonNullable<Awaited<ReturnType<typeof getDb>>>, "select" | "delete">,
@@ -533,10 +544,10 @@ export const accountsRouter = router({
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     const [before] = await db.select().from(accounts).where(and(eq(accounts.id, input.id), eq(accounts.workspaceId, ctx.workspace.id)));
-    await cascadeDeleteAccountDependents(db, ctx.workspace.id, [input.id]);
+    const gone = await cascadeDeleteAccountDependents(db, ctx.workspace.id, [input.id]);
     await db.delete(accounts).where(and(eq(accounts.id, input.id), eq(accounts.workspaceId, ctx.workspace.id)));
-    await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "delete", entityType: "account", entityId: input.id, before });
-    return { ok: true };
+    await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "delete", entityType: "account", entityId: input.id, before, after: { deletedWithIt: gone } });
+    return { ok: true, ...(await letGoOf(db, { workspaceId: ctx.workspace.id, actorUserId: ctx.user.id }, idsGoneWith([input.id], gone))) };
   }),
 
   bulkDelete: repProcedure
@@ -548,11 +559,11 @@ export const accountsRouter = router({
         .select({ id: accounts.id })
         .from(accounts)
         .where(and(eq(accounts.workspaceId, ctx.workspace.id), inArray(accounts.id, input.ids)));
-      if (rows.length === 0) return { deleted: 0 };
-      await cascadeDeleteAccountDependents(db, ctx.workspace.id, rows.map((r) => r.id));
+      if (rows.length === 0) return { deleted: 0, tasksCancelled: 0, sequencesStopped: 0 };
+      const gone = idsGoneWith(rows.map((r) => r.id), await cascadeDeleteAccountDependents(db, ctx.workspace.id, rows.map((r) => r.id)));
       await db.delete(accounts).where(and(eq(accounts.workspaceId, ctx.workspace.id), inArray(accounts.id, rows.map((r) => r.id))));
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "delete", entityType: "account_bulk", entityId: 0, after: { ids: rows.map((r) => r.id) } });
-      return { deleted: rows.length };
+      return { deleted: rows.length, ...(await letGoOf(db, { workspaceId: ctx.workspace.id, actorUserId: ctx.user.id }, gone)) };
     }),
 
   /** Detail view: account row + all associated contacts. */
@@ -683,7 +694,7 @@ export const contactsRouter = router({
         .where(and(eq(prospects.workspaceId, ctx.workspace.id), eq(prospects.linkedContactId, input.id)));
     }
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "delete", entityType: "contact", entityId: input.id, before });
-    return { ok: true };
+    return { ok: true, ...(await letGoOf(db, { workspaceId: ctx.workspace.id, actorUserId: ctx.user.id }, { contact: before ? [before.id] : [] })) };
   }),
 
   bulkDelete: repProcedure
@@ -698,7 +709,7 @@ export const contactsRouter = router({
         .select()
         .from(contacts)
         .where(and(eq(contacts.workspaceId, ctx.workspace.id), inArray(contacts.id, input.ids)));
-      if (rows.length === 0) return { deleted: 0 };
+      if (rows.length === 0) return { deleted: 0, tasksCancelled: 0, sequencesStopped: 0 };
       const ids = rows.map((r) => r.id);
       await db.delete(contacts).where(and(eq(contacts.workspaceId, ctx.workspace.id), inArray(contacts.id, ids)));
       // People rows point back at their linked contact (prospects.linkedContactId).
@@ -710,7 +721,7 @@ export const contactsRouter = router({
       await db.update(prospects).set({ linkedContactId: null })
         .where(and(eq(prospects.workspaceId, ctx.workspace.id), inArray(prospects.linkedContactId, ids)));
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "delete", entityType: "contact_bulk", entityId: 0, before: { rows }, after: { ids } });
-      return { deleted: rows.length };
+      return { deleted: rows.length, ...(await letGoOf(db, { workspaceId: ctx.workspace.id, actorUserId: ctx.user.id }, { contact: ids })) };
     }),
 
   /** Detail view: contact row + joined account row. */
@@ -1448,7 +1459,7 @@ export const leadsRouter = router({
         .where(and(eq(prospects.workspaceId, ctx.workspace.id), eq(prospects.linkedLeadId, input.id)));
     }
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "delete", entityType: "lead", entityId: input.id, before });
-    return { ok: true };
+    return { ok: true, ...(await letGoOf(db, { workspaceId: ctx.workspace.id, actorUserId: ctx.user.id }, { lead: before ? [before.id] : [] })) };
   }),
 
   bulkDelete: repProcedure
@@ -1460,12 +1471,12 @@ export const leadsRouter = router({
         .select({ id: leads.id })
         .from(leads)
         .where(and(eq(leads.workspaceId, ctx.workspace.id), inArray(leads.id, input.ids)));
-      if (rows.length === 0) return { deleted: 0 };
+      if (rows.length === 0) return { deleted: 0, tasksCancelled: 0, sequencesStopped: 0 };
       await db.delete(leads).where(and(eq(leads.workspaceId, ctx.workspace.id), inArray(leads.id, rows.map((r) => r.id))));
       await db.update(prospects).set({ linkedLeadId: null })
         .where(and(eq(prospects.workspaceId, ctx.workspace.id), inArray(prospects.linkedLeadId, rows.map((r) => r.id))));
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "delete", entityType: "lead_bulk", entityId: 0, after: { ids: rows.map((r) => r.id) } });
-      return { deleted: rows.length };
+      return { deleted: rows.length, ...(await letGoOf(db, { workspaceId: ctx.workspace.id, actorUserId: ctx.user.id }, { lead: rows.map((r) => r.id) })) };
     }),
 
   /**
@@ -2266,7 +2277,7 @@ export const opportunitiesRouter = router({
       await tx.delete(opportunities).where(and(eq(opportunities.id, before.id), eq(opportunities.workspaceId, ctx.workspace.id)));
     });
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "delete", entityType: "opportunity", entityId: input.id, before });
-    return { ok: true };
+    return { ok: true, ...(await letGoOf(db, { workspaceId: ctx.workspace.id, actorUserId: ctx.user.id }, { opportunity: [before.id] })) };
   }),
 
   /* ── Contact Roles ── */

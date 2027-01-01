@@ -161,6 +161,7 @@ describe("a sequence's own tasks", () => {
       id, workspaceId: WS, name: `S${id}`, status: "active", steps: [{ type: "task", taskTitle: "Call them" }], settings: { sendWindowStart: "00:00", sendWindowEnd: "23:59", skipWeekends: false },
       dailyCap: null, ownerUserId: null, assignedToUserId: null, createdAt: new Date(), updatedAt: new Date(), ...o,
     });
+    rows("contacts").push({ id: 100 + id, workspaceId: WS, ownerUserId: null });
     rows("enrollments").push({ id, workspaceId: WS, sequenceId: id, contactId: 100 + id, leadId: null, prospectId: null, status: "active", currentStep: 0, startedAt: new Date(), nextActionAt: new Date(Date.now() - 60_000), resumeAt: null });
   };
   const bySequence = () => Object.fromEntries(rows("tasks").map((t) => [t.relatedId - 100, t.ownerUserId]));

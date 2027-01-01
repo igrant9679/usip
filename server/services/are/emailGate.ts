@@ -31,7 +31,7 @@
  * adoptVerifiedAddresses brings the copy up to date before anything is held
  * or sent.
  */
-import { and, eq, exists, inArray, isNotNull, isNull, ne, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, isNull, ne, not, notExists, or, sql, type SQL } from "drizzle-orm";
 import { areCampaigns, contacts, prospectIntelligence, prospectQueue, prospects } from "../../../drizzle/schema";
 import { campaignChannelOn } from "@shared/areSequenceSteps";
 import { isGenericInboxEmail } from "@shared/genericEmail";
@@ -102,6 +102,22 @@ export function addressHeld(db: Db): SQL {
 }
 
 /**
+ * The row's person was deleted from People, and nobody there holds its address:
+ * the same answer as services/suppression's `deleted`. Their verdict went with
+ * them, so the row would wait for an address nobody can confirm. The engine
+ * lets it through to that check instead, which stops it and says why.
+ * Never unknown, so NOT of it can be asked.
+ */
+export function deletedFromPeople(db: Db): SQL {
+  const people = (c: SQL) => db.select({ one: sql`1` }).from(prospects).where(and(eq(prospects.workspaceId, prospectQueue.workspaceId), c));
+  return and(
+    isNotNull(prospectQueue.personProspectId),
+    notExists(people(eq(prospects.id, prospectQueue.personProspectId))),
+    notExists(people(and(hasAddress(), eq(prospects.email, prospectQueue.email))!)),
+  )!;
+}
+
+/**
  * The written sequence has an email step. Agrees with normalizeSequence, which
  * reads a step with no channel as email: JSON_SEARCH finds the ones that say
  * "email", the length compare the ones that say nothing.
@@ -120,7 +136,7 @@ export function addressReady(db: Db): SQL {
 
 /** Drizzle condition over a joined prospect_queue + prospect_intelligence: written, has an email step, and its address waits. */
 export function enrolmentHeldForAddress(db: Db): SQL {
-  return and(isNotNull(prospectIntelligence.generatedSequence), sequenceNeedsEmail(), addressHeld(db))!;
+  return and(isNotNull(prospectIntelligence.generatedSequence), sequenceNeedsEmail(), addressHeld(db), not(deletedFromPeople(db)))!;
 }
 
 /**

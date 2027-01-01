@@ -92,6 +92,8 @@ import { ProposalPricing } from "@/components/usip/ProposalPricing";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
 import { readAiStream } from "@/lib/aiStream";
 import { invalidateProposalReads } from "@/lib/entityCache";
+import { recordDeleted } from "@/lib/recordDeleted";
+import { OPEN_TASKS_GO } from "@shared/recordDelete";
 import { cleanDraftHtml, confirmPlaceholders, proposalSectionLabel, replaceConfirm, sectionPlanOf, type ProposalSectionDef } from "@shared/proposalSections";
 import { SectionPlanEditor } from "@/components/usip/SectionPlanEditor";
 import { BriefReader, type BriefResult } from "@/components/usip/BriefReader";
@@ -1776,8 +1778,8 @@ export default function ProposalDetail() {
   const refreshProposal = () => invalidateProposalReads(utils);
 
   const deleteProposal = trpc.proposals.delete.useMutation({
-    onSuccess: () => {
-      toast.success("Proposal deleted");
+    onSuccess: (r) => {
+      recordDeleted(utils, "Proposal deleted", r);
       dropUnsaved();
       navigate("/proposals");
     },
@@ -1979,7 +1981,7 @@ export default function ProposalDetail() {
           className="gap-1.5 shrink-0 text-muted-foreground hover:text-destructive"
           ariaLabel="Permanently delete this proposal"
           title="Delete this proposal?"
-          description={`"${proposal.title}" will be permanently deleted, with its sections, milestones and every pricing version. This cannot be undone.`}
+          description={`"${proposal.title}" will be permanently deleted, with its sections, milestones and every pricing version. ${OPEN_TASKS_GO} This cannot be undone.`}
           confirmLabel="Delete"
         >
           <Trash2 className="size-3.5" />

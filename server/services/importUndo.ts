@@ -25,6 +25,7 @@ import {
   accounts, contactImportRows, contactImports, contacts, enrollments, opportunities, opportunityContactRoles, prospectQueue, prospects,
 } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
+import { letGoOf } from "./recordGone";
 import type { getDb } from "../db";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -152,6 +153,8 @@ export async function undoImport(db: Db, ws: number, record: ImportRecord, actor
     workspaceId: ws, actorUserId, action: "delete", entityType: "contact_import_undo", entityId: record.id,
     before: removed, after: summary,
   });
+  const idsOf = (rows: unknown[]) => (rows as Array<{ id: number }>).map((r) => r.id);
+  await letGoOf(db, { workspaceId: ws, actorUserId }, { prospect: idsOf(removed.people), contact: idsOf(removed.contacts), account: idsOf(removed.companies) });
   await db.update(contactImports).set({ undoneAt: new Date(), undoneByUserId: actorUserId, undoSummary: summary as never })
     .where(and(eq(contactImports.id, record.id), eq(contactImports.workspaceId, ws), isNull(contactImports.undoneAt)));
   return summary;

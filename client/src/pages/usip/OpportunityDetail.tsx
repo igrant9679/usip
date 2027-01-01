@@ -29,6 +29,8 @@ import { toast } from "sonner";
 import { useSettingsForm } from "@/hooks/useSettingsForm";
 import { formatCalendarDate, storedToCalendarDate } from "@shared/calendarDate";
 import { OPPORTUNITY_DELETE_SCOPE } from "@shared/dealDelete";
+import { OPEN_TASKS_GO } from "@shared/recordDelete";
+import { recordDeleted } from "@/lib/recordDeleted";
 import { FORECAST_CATEGORIES, FORECAST_CATEGORY_LABEL, type ForecastCategory } from "@shared/forecastCategory";
 import { FailedLoadsBanner, NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
 import { formatAmount, getDisplayCurrency } from "@shared/money";
@@ -228,8 +230,8 @@ export default function OpportunityDetail() {
   // Delete was previously reachable ONLY from the pipeline board's record
   // drawer — this page had no way to remove the record you were looking at.
   const del = trpc.opportunities.delete.useMutation({
-    onSuccess: () => {
-      toast.success("Opportunity deleted");
+    onSuccess: (r) => {
+      recordDeleted(utils, "Opportunity deleted", r);
       invalidateDealReads(utils);
       setLocation("/pipeline");
     },
@@ -444,7 +446,7 @@ export default function OpportunityDetail() {
           size="sm"
           ariaLabel="Delete this opportunity"
           title="Delete this opportunity?"
-          description={`"${o.name}" will be permanently deleted, ${OPPORTUNITY_DELETE_SCOPE}. This cannot be undone.`}
+          description={`"${o.name}" will be permanently deleted, ${OPPORTUNITY_DELETE_SCOPE}. ${OPEN_TASKS_GO} This cannot be undone.`}
           confirmLabel="Delete"
           disabled={del.isPending}
           className="text-destructive hover:text-destructive hover:bg-destructive/10"

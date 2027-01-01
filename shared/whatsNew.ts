@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "deleted-person-stops",
+    at: "2027-01-01T08:00:00Z",
+    title: "Deleting someone ends what was still going on about them",
+    body: "Their campaigns and sequences stop, and open tasks about them are cancelled. Before, a campaign could still send its LinkedIn steps, and a sequence went on making tasks about nobody. Deleting a deal or a proposal cancels its open tasks too, and the box says so. To make sure nobody writes to someone again, opt them out instead.",
+    href: "/v2/people",
+  },
+  {
     id: "ai-draft-whole",
     at: "2027-01-01T07:40:00Z",
     title: "An AI draft that breaks off no longer costs you your text",

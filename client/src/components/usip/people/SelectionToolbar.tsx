@@ -54,6 +54,10 @@ import { formatPhone } from "@shared/phoneFormat";
 import { agentNumbers } from "@shared/voiceCapacity";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { invalidateListReads, invalidatePeopleReads, invalidateTaskReads } from "@/lib/entityCache";
+import { recordDeleted } from "@/lib/recordDeleted";
+
+/** What a deletion does beyond the list (services/suppression, `deleted`), and what it doesn't: they can be found again. */
+const DELETED_PEOPLE = "Campaigns and sequences stop writing to them, and open tasks about them are cancelled. To make sure nobody writes to them again, opt them out instead.";
 
 const CSV_COLS: Array<{ key: string; label: string }> = [
   { key: "firstName", label: "First name" }, { key: "lastName", label: "Last name" },
@@ -706,7 +710,7 @@ function MoreMenu({ selectedIds, onClear, matching }: { selectedIds: number[]; o
   // Real backend: prospects.bulkDelete hard-removes the selected people.
   const bulkDelete = trpc.prospects.bulkDelete.useMutation({
     onSuccess: (r: any) => {
-      toast.success(`Deleted ${r?.deleted ?? n} ${n === 1 ? "person" : "people"}`);
+      recordDeleted(utils, `${r?.deleted ?? n} ${(r?.deleted ?? n) === 1 ? "person" : "people"} deleted`, r);
       invalidatePeopleReads(utils);
       onClear();
     },
@@ -733,7 +737,7 @@ function MoreMenu({ selectedIds, onClear, matching }: { selectedIds: number[]; o
         <DropdownMenuItem
           className="text-rose-600 dark:text-rose-400 focus:text-rose-600 dark:focus:text-rose-400"
           disabled={bulkDelete.isPending || byFilter.isPending || job.running || (!!matching && n > 5000)}
-          onClick={() => { confirmAction({ title: `Delete ${n.toLocaleString()} ${matching ? "matching" : "selected"} ${n === 1 ? "person" : "people"}?`, count: { n, one: "person", many: "people" }, description: matching ? `Everyone matching the filters: ${n.toLocaleString()} ${n === 1 ? "person" : "people"}. This cannot be undone here; each deleted row is kept in the audit log.` : "This cannot be undone.", confirmLabel: matching ? `Delete ${n.toLocaleString()}` : "Delete" }, () => { if (matching) byFilter.mutate({ action: "delete", filter: matching.filter as any, expectedTotal: matching.total }); else bulkDelete.mutate({ prospectIds: selectedIds } as any); }); }}
+          onClick={() => { confirmAction({ title: `Delete ${n.toLocaleString()} ${matching ? "matching" : "selected"} ${n === 1 ? "person" : "people"}?`, count: { n, one: "person", many: "people" }, description: matching ? `Everyone matching the filters: ${n.toLocaleString()} ${n === 1 ? "person" : "people"}. ${DELETED_PEOPLE} This cannot be undone here; each deleted row is kept in the audit log.` : `${DELETED_PEOPLE} This cannot be undone.`, confirmLabel: matching ? `Delete ${n.toLocaleString()}` : "Delete" }, () => { if (matching) byFilter.mutate({ action: "delete", filter: matching.filter as any, expectedTotal: matching.total }); else bulkDelete.mutate({ prospectIds: selectedIds } as any); }); }}
         >
           <Trash2 className="size-4 mr-2" /> Delete
         </DropdownMenuItem>

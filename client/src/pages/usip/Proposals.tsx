@@ -62,6 +62,8 @@ import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmButton } from "@/components/usip/Common";
 import { invalidateProposalReads } from "@/lib/entityCache";
+import { recordDeleted } from "@/lib/recordDeleted";
+import { OPEN_TASKS_GO } from "@shared/recordDelete";
 import { urlParam, useUrlState } from "@/lib/urlState";
 
 // ── Status config ─────────────────────────────────────────────────────────────
@@ -570,9 +572,9 @@ export default function Proposals() {
 
   const utils = trpc.useUtils();
   const removeProposal = trpc.proposals.delete.useMutation({
-    onSuccess: () => {
+    onSuccess: (r) => {
       invalidateProposalReads(utils);
-      toast.success("Proposal deleted");
+      recordDeleted(utils, "Proposal deleted", r);
     },
     onError: (e) => toast.error("Failed to delete proposal", { description: e.message }),
   });
@@ -1011,7 +1013,7 @@ export default function Proposals() {
                     className="ml-1 text-muted-foreground hover:text-destructive p-1.5 h-auto rounded opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity self-center"
                     ariaLabel="Delete proposal"
                     title="Delete this proposal?"
-                    description={`"${p.title}" will be permanently deleted, with its sections, milestones and every pricing version. This cannot be undone.`}
+                    description={`"${p.title}" will be permanently deleted, with its sections, milestones and every pricing version. ${OPEN_TASKS_GO} This cannot be undone.`}
                     confirmLabel="Delete"
                     onConfirm={() => removeProposal.mutate({ id: p.id })}
                   >
