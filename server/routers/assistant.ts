@@ -49,6 +49,7 @@ import { AUTONOMY_DIALS, CAMPAIGN_STATUS_PATH, COMMUNICATIONS_SWITCH_PATH, LOOKU
 import { asElsieMaySay, sourcesLine } from "../services/elsieSources";
 import { campaignStatusCard, type CampaignStatus } from "../services/are/campaignStart";
 import { seesVendorNames } from "../services/prospectPool";
+import { CHAT_CUT, lastMessages } from "../services/chatMemory";
 import { describeScreen, screenLine } from "@shared/assistantScreen";
 import type { LookupSave } from "@shared/recordLookup";
 import { PRODUCT_KNOWLEDGE } from "../productKnowledge";
@@ -490,10 +491,7 @@ export const assistantRouter = router({
         .limit(1);
       if (!conv) throw new TRPCError({ code: "NOT_FOUND", message: "Conversation not found" });
 
-      const prior = await db.select().from(aiHelpMessages)
-        .where(eq(aiHelpMessages.conversationId, input.conversationId))
-        .orderBy(aiHelpMessages.createdAt)
-        .limit(24);
+      const prior = await lastMessages(db, input.conversationId, 24);
 
       await db.insert(aiHelpMessages).values({ conversationId: input.conversationId, role: "user", body: input.message });
 
@@ -501,8 +499,8 @@ export const assistantRouter = router({
       // Prospect sources by the names this user may read (services/elsieSources).
       const viewer = { seesNames: seesVendorNames(ctx) };
       const messages: Message[] = [
-        { role: "system", content: `${SYSTEM_PROMPT(input.pageKey, screenLine(describeScreen(input.pagePath)))}\n\n${await sourcesLine(viewer)}` },
-        ...prior.map((m) => ({ role: m.role as "user" | "assistant", content: m.body })),
+        { role: "system", content: `${SYSTEM_PROMPT(input.pageKey, screenLine(describeScreen(input.pagePath)))}\n\n${await sourcesLine(viewer)}${prior.cut ? `\n\n${CHAT_CUT}` : ""}` },
+        ...prior.turns,
         { role: "user", content: input.message },
       ];
 

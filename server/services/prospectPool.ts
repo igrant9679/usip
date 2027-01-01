@@ -426,8 +426,7 @@ export function seesVendorNames(ctx: {
  */
 export async function forViewer<T>(value: T, viewer: { seesNames: boolean }): Promise<T> {
   if (viewer.seesNames) return value;
-  let labels: VendorLabel[];
-  try { labels = await memberVendorLabels(); } catch { return value; }
+  const labels = await memberVendorLabels();
   const slugs = new Set(labels.map((l) => l.slug));
   const walk = (v: unknown): unknown => {
     if (typeof v === "string") return slugs.has(v) ? v : anonymizeVendorText(v, labels);

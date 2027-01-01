@@ -37,6 +37,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "long-chats-go-on", at: "2027-01-01T03:05:00Z",
+    title: "Elsie keeps up in a long chat",
+    body: "After about a dozen questions in one chat, Elsie went on from how it began and had lost her latest answers. She now goes on from the last thing said, and asks you to say it again when you mean something from too far back. Ask AI in Help does the same.",
+  },
+  {
     id: "left-out-reasons-say-it-alike", at: "2027-01-01T02:50:00Z",
     title: "A campaign's left-out reasons count and read alike",
     body: "On a campaign's Rejections tab, picking a reason now lists everybody it was counted for; some were missing before. Where a reason mentions a data source, it is called by its number, such as Source 1, there, in the CSV file, in the weekly digest and on a person's page, as in the rest of Velocity.",

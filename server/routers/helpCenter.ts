@@ -17,6 +17,7 @@ import {
 } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { assertInWorkspace } from "../services/foreignIds";
+import { CHAT_CUT, lastMessages } from "../services/chatMemory";
 
 /**
  * An article's category and tour are this workspace's (audit 2026-10-20,
@@ -333,12 +334,7 @@ export const helpCenterRouter = router({
         scored.filter(({ a }) => !deepIds.has(a.id)).map(({ a }) => `[Article ID ${a.id}] "${a.title}" — ${a.summary ?? ""}`).join("\n");
 
       // Fetch prior messages in conversation
-      const priorMessages = await db
-        .select()
-        .from(aiHelpMessages)
-        .where(eq(aiHelpMessages.conversationId, input.conversationId))
-        .orderBy(aiHelpMessages.createdAt)
-        .limit(10);
+      const prior = await lastMessages(db, input.conversationId, 10);
 
       const systemPrompt = `You are the in-app enablement coach for Velocity, a B2B revenue platform whose primary users are SDRs who live in prospecting and CRM all day.
 
@@ -353,11 +349,11 @@ Product model (the vocabulary and page map the articles assume — use it to int
 ${PRODUCT_KNOWLEDGE}
 
 Knowledge base articles:
-${articleContext}`;
+${articleContext}${prior.cut ? `\n\n${CHAT_CUT}` : ""}`;
 
       const messages = [
         { role: "system" as const, content: systemPrompt },
-        ...priorMessages.map((m) => ({ role: m.role as "user" | "assistant", content: m.body })),
+        ...prior.turns,
         { role: "user" as const, content: input.message },
       ];
 
