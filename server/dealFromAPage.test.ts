@@ -34,6 +34,7 @@ const deal = (id: number, over: Record<string, unknown> = {}, on: number[] = [])
   rows("opportunities").push({ id, workspaceId: WS, accountId: 80, name: `Deal ${id}`, stage: "lead_in", pipelineId: 1, value: "0", winProb: 15, wonAt: null, lostAt: null, createdAt: new Date(), updatedAt: new Date(), campaignId: null, ...over });
   for (const c of on) rows("opportunity_contact_roles").push({ id: id * 100 + c, workspaceId: WS, opportunityId: id, contactId: c, role: "other", isPrimary: true });
 };
+const person = (id: number) => rows("prospects").find((p) => p.id === id);
 const names = (ds: Array<{ name: string }>) => ds.map((d) => d.name);
 
 beforeEach(() => {
@@ -78,9 +79,55 @@ describe("a deal from a person's page", () => {
     await expect(api().start({ person: { kind: "prospect", id: 502 }, name: "X" })).rejects.toThrow(/no email address yet/);
     await expect(api().start({ person: { kind: "prospect", id: 600 }, name: "X" })).rejects.toThrow(/isn't in People/);
     expect(rows("opportunities")).toHaveLength(0);
-    expect(missingForADeal({ email: null, company: "" })).toBe("To start a deal with them, add their email address and their company first: press Edit above.");
-    expect(missingForADeal({ email: "a@b.example", companyDomain: "b.example" })).toBeNull();
-    expect(missingForADeal({ linkedContactId: 70 })).toBeNull();
+    // The page says the same, as the server tells it.
+    expect((await api().ofPerson({ prospectId: 502 })).lacks).toEqual(["email address"]);
+    Object.assign(person(502), { company: " " });
+    expect(missingForADeal((await api().ofPerson({ prospectId: 502 })).lacks)).toBe("To start a deal with them, add their email address and their company first: press Edit above.");
+    for (const prospectId of [500, 501]) expect(missingForADeal((await api().ofPerson({ prospectId })).lacks)).toBeNull();
+  });
+
+  it("a contact already, though People has no address for them and the contact no company", async () => {
+    rows("contacts").push({ id: 72, workspaceId: WS, accountId: null, firstName: "Ann", lastName: "Hall", email: null, personProspectId: 502 });
+    Object.assign(person(502), { accountId: 81, company: null });
+    expect(await api().ofPerson({ prospectId: 502 })).toMatchObject({ lacks: [], isContact: true, company: { id: 81, name: "Elm Trust" } });
+    const { id } = await api().start({ person: { kind: "prospect", id: 502 }, name: "Elm" });
+    expect(rows("opportunities").find((o) => o.id === id).accountId).toBe(81);
+    expect(rows("opportunity_contact_roles")).toMatchObject([{ opportunityId: id, contactId: 72 }]);
+    expect(rows("contacts")).toHaveLength(3);
+    expect(rows("contacts")[2].accountId).toBe(81);
+    // "Saved" on People stays a person's own decision.
+    expect(person(502).linkedContactId).toBeNull();
+  });
+
+  it("with the company only their contact names, where People knows none", async () => {
+    rows("contacts").push({ id: 72, workspaceId: WS, accountId: 81, firstName: "Ann", lastName: "Hall", email: null, personProspectId: 502 });
+    Object.assign(person(502), { company: null });
+    expect(await api().ofPerson({ prospectId: 502 })).toMatchObject({ lacks: [], company: { id: 81, name: "Elm Trust" } });
+    const { id } = await api().start({ person: { kind: "prospect", id: 502 }, name: "Elm" });
+    expect(rows("opportunities").find((o) => o.id === id).accountId).toBe(81);
+  });
+
+  it("is with the company they are linked to, however its name is written in People", async () => {
+    Object.assign(person(501), { accountId: 81, company: "Elm Trust, Inc. (head office)", companyDomain: null });
+    expect((await api().ofPerson({ prospectId: 501 })).company).toEqual({ id: 81, name: "Elm Trust" });
+    const { id } = await api().start({ person: { kind: "prospect", id: 501 }, name: "Elm" });
+    expect(rows("opportunities").find((o) => o.id === id).accountId).toBe(81);
+    expect([rows("accounts").length, person(501).accountId]).toEqual([3, 81]);
+  });
+
+  it("but not with one that was put away: then the one of that name that is there", async () => {
+    rows("accounts").push({ id: 82, workspaceId: WS, name: "Elm Trust", domain: null, archivedAt: new Date() });
+    Object.assign(person(501), { accountId: 82 });
+    const { id } = await api().start({ person: { kind: "prospect", id: 501 }, name: "Elm" });
+    expect(rows("opportunities").find((o) => o.id === id).accountId).toBe(81);
+  });
+
+  it("somebody whose contact was left at their last company: the one their page shows", async () => {
+    Object.assign(person(500), { accountId: 81 });
+    expect((await api().ofPerson({ prospectId: 500 })).company?.id).toBe(81);
+    const { id } = await api().start({ person: { kind: "prospect", id: 500 }, name: "X" });
+    expect(rows("opportunities").find((o) => o.id === id).accountId).toBe(81);
+    expect(rows("opportunity_contact_roles")).toMatchObject([{ opportunityId: id, contactId: 70 }]);
   });
 
   it("counts for the campaign that wrote to them, and for no campaign that only listed them", async () => {
@@ -95,6 +142,16 @@ describe("a deal from a person's page", () => {
     const { id } = await api().start({ person: { kind: "prospect", id: 500 }, name: "Third" });
     expect(rows("prospect_queue")[0].linkedOpportunityId).toBe(id);
     expect(rows("opportunities").find((o) => o.id === id).campaignId).toBe(8);
+  });
+
+  it("counts for the campaign that wrote, not for a newer one that hasn't", async () => {
+    rows("are_campaigns").push({ id: 8, workspaceId: WS, name: "Wrote", opportunitiesCreated: 0 }, { id: 9, workspaceId: WS, name: "Newer", opportunitiesCreated: 0 }, { id: 10, workspaceId: WS, name: "Wrote before", opportunitiesCreated: 0 });
+    for (const [id, campaignId] of [[30, 8], [31, 9], [32, 10]]) rows("prospect_queue").push({ id, workspaceId: WS, campaignId, personProspectId: 500, linkedOpportunityId: null, linkedContactId: null, sequenceStatus: "enrolled" });
+    const step = (id: number, q: number, status: string, day: number) => rows("are_execution_queue").push({ id, workspaceId: WS, prospectQueueId: q, status, executedAt: new Date(Date.UTC(2026, 10, day)) });
+    step(1, 30, "sent", 20); step(2, 31, "scheduled", 25); step(3, 32, "sent", 5);
+    const { id } = await api().start({ person: { kind: "prospect", id: 500 }, name: "Third" });
+    expect(rows("prospect_queue").map((q) => q.linkedOpportunityId)).toEqual([id, null, null]);
+    expect(rows("are_campaigns").map((c) => Number(c.opportunitiesCreated))).toEqual([1, 0, 0]);
   });
 
   it("needs somebody who may make deals", async () => {
@@ -114,6 +171,9 @@ describe("a deal from a company's page", () => {
 
   it("not with somebody who is at another company, another workspace's company, or nobody", async () => {
     await expect(api().start({ accountId: 80, person: { kind: "contact", id: 71 }, name: "X" })).rejects.toThrow(/at another company in your contacts/);
+    // Nor somebody in People who is elsewhere, and then nothing is made of them.
+    await expect(api().start({ accountId: 80, person: { kind: "prospect", id: 501 }, name: "X" })).rejects.toThrow(/at another company/);
+    expect([rows("contacts").length, person(501).linkedContactId]).toEqual([2, null]);
     await expect(api().start({ accountId: 90, name: "X" })).rejects.toThrow();
     await expect(api().start({ name: "X" })).rejects.toThrow("Say who the deal is with.");
     expect(rows("opportunities")).toHaveLength(0);
@@ -158,16 +218,19 @@ describe("the deals on a person's page", () => {
   it("none for somebody without a company or a deal, and none of another workspace's people", async () => {
     deal(3);
     Object.assign(rows("prospects").find((p) => p.id === 600), { company: "Westbrook Library", accountId: null });
-    for (const prospectId of [502, 600]) expect(await api().ofPerson({ prospectId })).toEqual({ theirs: [], atCompany: [] });
+    for (const prospectId of [502, 600]) expect(await api().ofPerson({ prospectId })).toMatchObject({ theirs: [], atCompany: [] });
+    expect(await api().ofPerson({ prospectId: 600 })).toEqual({ theirs: [], atCompany: [], company: null, isContact: false, lacks: [] });
   });
 
   it("stand on both pages", () => {
-    expect(read("client/src/pages/usip/ProspectDetail.tsx")).toContain("<PersonDeals person={{ ...p, linkedContactId: p.contactId }} name={fullName} />");
+    expect(read("client/src/pages/usip/ProspectDetail.tsx")).toContain("<PersonDeals personId={p.id} name={fullName} />");
     expect(read("client/src/pages/usip/CompanyProfile.tsx")).toContain("{!(c as any).archivedAt && <CompanyStartDeal company={{ id, name: c.name }}");
     const box = read("client/src/components/usip/PersonDeals.tsx");
     expect(box).toContain("openDeals={[...theirs.filter((d) => !d.closed), ...atCompany]}");
     expect(box).toContain("openOnly: true");
-    expect(box).toContain("joins={!person.linkedContactId}");
+    expect(box).toContain("joins={!data.isContact || !company?.id}");
+    // An address added under Edit frees the button at once.
+    expect(read("client/src/lib/entityCache.ts")).toContain("utils.opportunities.ofPerson.invalidate()");
     expect(box.match(/useReadOnlyWorkspace\(\)/g)).toHaveLength(2);
   });
 });

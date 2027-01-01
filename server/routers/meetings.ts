@@ -726,7 +726,7 @@ export const meetingsRouter = router({
       });
       // Typed in by hand, it is linked to nobody: to its deal from now on, so a second press finds it.
       if (!m.relatedId) await db.update(meetings).set({ relatedType: "opportunity", relatedId: id }).where(and(eq(meetings.id, m.id), eq(meetings.workspaceId, ws)));
-      await creditTheCampaign(db, ws, m, { id, contactId }).catch((e) => console.error("[meetings] the campaign's count of deals:", (e as Error).message));
+      await creditTheCampaign(db, ws, m, { id, contactId }, true).catch((e) => console.error("[meetings] the campaign's count of deals:", (e as Error).message));
       return { id, already: false };
     }),
 

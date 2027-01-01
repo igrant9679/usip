@@ -186,6 +186,9 @@ describe("a deal started from a meeting", () => {
     expect(rows("contacts").at(-1)).toMatchObject({ firstName: "Lee", lastName: "van Dorn", email: "lee@newplace.example", accountId: made().accountId, workspaceId: WS });
     expect(rows("accounts").find((x) => x.id === made().accountId).name).toBe("New Place");
     expect((await caller(REP).meetings.ofDeal({ opportunityId: b.id })).map((m) => m.id)).toEqual([fresh]);
+    // Everybody among the contacts is in People too.
+    await vi.waitFor(() => expect(rows("prospects").at(-1)).toMatchObject({ firstName: "Lee", lastName: "van Dorn", email: "lee@newplace.example" }));
+    expect(rows("contacts").at(-1).personProspectId).toBe(rows("prospects").at(-1).id);
     // Nobody named: the deal is with the company.
     const n = rows("contacts").length;
     const nobody = meet({ ...byHand, contactName: null, contactEmail: null });
@@ -194,6 +197,19 @@ describe("a deal started from a meeting", () => {
     // Without an address to go by it would offer a second one.
     expect((await listed(nobody)).deal?.id).toBe(c.id);
     expect(await caller(REP).meetings.startDeal({ id: nobody, name: "C again", company: "Elm Trust" })).toEqual({ id: c.id, already: true });
+  });
+  it("a meeting typed in by hand with somebody in People: that person, not a second one", async () => {
+    Object.assign(rows("prospects")[0], { accountId: 81 });
+    const m = meet({ relatedType: null, relatedId: null, contactName: "O. Finch", contactEmail: "Omar@elmtrust.example", company: null });
+    const r = await caller(REP).meetings.startDeal({ id: m, name: "Elm", company: "Somewhere else" });
+    expect(made()).toMatchObject({ id: r.id, accountId: 81 });
+    expect(rows("contacts").at(-1)).toMatchObject({ firstName: "Omar", lastName: "Finch", personProspectId: 500, accountId: 81 });
+    expect([rows("prospects").length, rows("accounts").length]).toEqual([2, 2]);
+  });
+  it("and with a contact that has no company: the one named with the meeting", async () => {
+    const m = meet({ relatedType: null, relatedId: null, contactEmail: "ida@lone.example", company: null });
+    await caller(REP).meetings.startDeal({ id: m, name: "Lone", company: "Elm Trust" });
+    expect([made().accountId, rows("contacts").find((c) => c.id === 71).accountId, rows("contacts").length]).toEqual([81, 81, 3]);
   });
   it("the campaign that found them counts it, once", async () => {
     rows("are_campaigns").push({ id: 3, workspaceId: WS, name: "C", opportunitiesCreated: 2 }, { id: 4, workspaceId: WS, name: "D", opportunitiesCreated: 0 });
@@ -216,12 +232,13 @@ describe("a deal started from a meeting", () => {
     rows("leads").push({ id: 30, workspaceId: WS, convertedContactId: null, convertedOpportunityId: null });
     expect([
       await no({ relatedType: "contact", relatedId: 71 }), await no({ relatedType: "prospect", relatedId: 501 }), await no({ relatedType: "prospect", relatedId: 999 }),
-      await no({ relatedType: "lead", relatedId: 30 }), await no({ relatedType: null, relatedId: null, contactEmail: "who@nobody.example", company: null }),
+      await no({ relatedType: "lead", relatedId: 30 }), await no({ relatedType: "lead", relatedId: 31 }), await no({ relatedType: null, relatedId: null, contactEmail: "who@nobody.example", company: null }),
     ]).toEqual([
       "They have no company yet. Add one on their page, then start the deal.",
       "They have no email address yet. Add one on their page in People, then start the deal.",
       "This person isn't in People any more, so there is nobody to start a deal with.",
       "Convert this lead first: that makes its company, its person and the deal.",
+      "This lead was deleted, so there is nobody to start a deal with. Start it on their company's page.",
       "Name the company this deal is with.",
     ]);
     expect(rows("opportunities")).toHaveLength(0);

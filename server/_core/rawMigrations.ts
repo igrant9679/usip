@@ -6085,6 +6085,23 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
     name: "0488_mailbox_sent_event_index.sql",
     statements: ["CREATE INDEX `ix_uec_account_event_date` ON `unipile_emails_cache` (`workspaceId`, `unipileAccountId`, `lastEvent`, `emailDate`)"],
   },
+
+  // ── 0489: Everybody at a company is on its page ──────────────────────────
+  // A company's page lists people by contact_account_links; the person's row
+  // says which company they are at (account_id). Becoming a contact wrote the
+  // second and not the first, so about one in six of one workspace's contacts
+  // were missing from their own company's page (2027-01-01). Adds the missing
+  // links, and marks as past those to a company they have left since, their
+  // contact's too: it stood on the old company's page in their place. Takes no
+  // row out; run again it finds nothing to do.
+  {
+    name: "0489_everybody_on_their_company.sql",
+    statements: [
+      "INSERT INTO `contact_account_links` (`workspaceId`, `person_type`, `person_id`, `account_id`, `global_organization_id`, `relationship_type`, `title_at_company`, `is_current`, `source_type`) SELECT p.`workspaceId`, 'prospect', p.`id`, p.`account_id`, p.`global_organization_id`, 'current_employer', p.`title`, 1, 'backfill_0489' FROM `prospects` p JOIN `accounts` a ON a.`id` = p.`account_id` AND a.`workspaceId` = p.`workspaceId` LEFT JOIN `contact_account_links` l ON l.`workspaceId` = p.`workspaceId` AND l.`person_type` = 'prospect' AND l.`person_id` = p.`id` AND l.`account_id` = p.`account_id` WHERE l.`id` IS NULL",
+      "UPDATE `contact_account_links` l JOIN `prospects` p ON p.`id` = l.`person_id` AND p.`workspaceId` = l.`workspaceId` SET l.`is_current` = 0 WHERE l.`person_type` = 'prospect' AND l.`is_current` = 1 AND p.`account_id` IS NOT NULL AND p.`account_id` <> l.`account_id`",
+      "UPDATE `contact_account_links` l JOIN `contacts` c ON c.`id` = l.`person_id` AND c.`workspaceId` = l.`workspaceId` JOIN `prospects` p ON p.`id` = c.`person_prospect_id` AND p.`workspaceId` = l.`workspaceId` SET l.`is_current` = 0 WHERE l.`person_type` = 'contact' AND l.`is_current` = 1 AND p.`account_id` IS NOT NULL AND p.`account_id` <> l.`account_id`",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

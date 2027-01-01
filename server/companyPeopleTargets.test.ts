@@ -137,8 +137,8 @@ describe("R3 · the profile enrols the people it lists, as the kind they are", (
   it("the page hands AddToMenu prospect ids and contact ids from the real People section rows", async () => {
     seedCompany();
     const listed = await getCompanyContacts(WS, ACCT);
-    expect(listed.map((r: any) => `${r.kind}:${r.id}`).sort()).toEqual(["contact:30", "contact:31", "contact:5", "prospect:5", "prospect:6"]);
-    h.data["companies.get"] = { id: ACCT, name: "Acme", contactCount: 5, score: null };
+    expect(listed.map((r: any) => `${r.kind}:${r.id}`).sort()).toEqual(["contact:30", "contact:5", "prospect:5", "prospect:6"]);
+    h.data["companies.get"] = { id: ACCT, name: "Acme", contactCount: 4, score: null };
     h.data["companies.contacts"] = listed;
     const html = profile();
     expect(h.addTo).toHaveLength(1);
@@ -253,7 +253,7 @@ describe("R65 · one people count for a company", () => {
     const section = (await c.companies.contacts({ accountId: ACCT })).length;
     const list = (await c.companies.search({ filters: {}, sort: { field: "name", direction: "asc" }, page: 1, perPage: 50 })).data.find((a) => a.id === ACCT)!.contactCount;
     const merge = (await c.companies.duplicates()).flatMap((g) => g.accounts).find((a) => a.id === ACCT)!.contactCount;
-    expect({ header, section, list, merge }).toEqual({ header: 5, section: 5, list: 5, merge: 5 });
+    expect({ header, section, list, merge }).toEqual({ header: 4, section: 4, list: 4, merge: 4 });
   });
 
   it("the Most contacts sort counts the same people", async () => {
@@ -263,8 +263,9 @@ describe("R65 · one people count for a company", () => {
     const sql = q.sql.replace(/\s+/g, " ");
     expect(sql).toContain("COUNT(DISTINCT cal.`person_type`, cal.`person_id`)");
     expect(sql).toContain("EXISTS (SELECT 1 FROM `prospects` p WHERE p.`id` = cal.`person_id` AND p.`workspaceId` = ?)");
-    expect(sql).toContain("EXISTS (SELECT 1 FROM `contacts` c WHERE c.`id` = cal.`person_id` AND c.`workspaceId` = ?)");
-    expect(q.params).toEqual([WS, WS, WS]);
+    // A contact only where its person isn't listed: the two are one.
+    expect(sql).toContain("EXISTS (SELECT 1 FROM `contacts` c WHERE c.`id` = cal.`person_id` AND c.`workspaceId` = ? AND NOT EXISTS (");
+    expect(q.params).toEqual([WS, WS, WS, WS, WS]);
   });
 });
 

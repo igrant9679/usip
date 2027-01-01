@@ -19,10 +19,8 @@ import { formatAmount } from "@shared/money";
 
 type Deal = { id: number; name: string; stage: string; value: string; closed: boolean };
 
-/** What they lack before a deal can name them. A contact is complete. */
-export function missingForADeal(p: { linkedContactId?: number | null; email?: string | null; company?: string | null; companyDomain?: string | null }): string | null {
-  if (p.linkedContactId) return null;
-  const lacks = [!p.email && "email address", !p.company && !p.companyDomain && "company"].filter(Boolean);
+/** What they lack before a deal can name them: the server says, as it is the one that starts it. */
+export function missingForADeal(lacks: readonly string[]): string | null {
   return lacks.length ? `To start a deal with them, add their ${lacks.join(" and their ")} first: press Edit above.` : null;
 }
 
@@ -37,13 +35,13 @@ function DealLine({ d }: { d: Deal }) {
   );
 }
 
-export function PersonDeals({ person, name }: { person: { id: number; email?: string | null; company?: string | null; companyDomain?: string | null; linkedContactId?: number | null }; name: string }) {
+export function PersonDeals({ personId, name }: { personId: number; name: string }) {
   const readOnly = useReadOnlyWorkspace();
   const [open, setOpen] = useState(false);
-  const { data } = trpc.opportunities.ofPerson.useQuery({ prospectId: person.id });
+  const { data } = trpc.opportunities.ofPerson.useQuery({ prospectId: personId });
   if (!data) return null;
-  const { theirs, atCompany } = data;
-  const missing = missingForADeal(person);
+  const { theirs, atCompany, company } = data;
+  const missing = missingForADeal(data.lacks);
   // Nothing to read and nothing they may do.
   if (readOnly && !theirs.length && !atCompany.length) return null;
   return (
@@ -53,7 +51,7 @@ export function PersonDeals({ person, name }: { person: { id: number; email?: st
         : <p className="text-[13px] text-muted-foreground">{atCompany.length ? "They aren't on a deal." : "No deal yet."}</p>}
       {atCompany.length > 0 && (
         <div className="mt-3">
-          <p className="mb-1 text-xs text-muted-foreground">Open at {person.company || "their company"}</p>
+          <p className="mb-1 text-xs text-muted-foreground">Open at {company?.name ?? "their company"}</p>
           <ul className="space-y-2">{atCompany.slice(0, 3).map((d) => <DealLine key={d.id} d={d} />)}</ul>
           {atCompany.length > 3 && <p className="mt-1 text-xs text-muted-foreground">and {atCompany.length - 3} more</p>}
         </div>
@@ -63,7 +61,7 @@ export function PersonDeals({ person, name }: { person: { id: number; email?: st
         : <Button size="sm" variant="outline" className="mt-3 gap-1.5" onClick={() => setOpen(true)}><Plus className="size-3.5" /> Start a deal</Button>)}
       {open && (
         <StartDealHereDialog
-          person={{ kind: "prospect", id: person.id, name }} company={{ name: person.company || "" }} joins={!person.linkedContactId}
+          person={{ kind: "prospect", id: personId, name }} company={{ name: company?.name ?? "" }} joins={!data.isContact || !company?.id}
           openDeals={[...theirs.filter((d) => !d.closed), ...atCompany]} onClose={() => setOpen(false)}
         />
       )}

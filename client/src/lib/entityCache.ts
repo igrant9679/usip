@@ -55,6 +55,8 @@ export function invalidatePeopleReads(utils: Utils): Promise<void> {
     utils.companies.contacts.invalidate(),
     utils.companies.get.invalidate(),
     utils.accounts.getWithContacts.invalidate(),
+    // Whether a deal can be started with them, and with which company.
+    utils.opportunities.ofPerson.invalidate(),
     utils.dataHealth.invalidate(),
     utils.segments.getContacts.invalidate(),
     utils.scoring.invalidate(),

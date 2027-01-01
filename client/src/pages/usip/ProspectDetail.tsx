@@ -63,7 +63,7 @@ import {
   Globe,
   Calendar,
 } from "lucide-react";
-import { invalidatePeopleReads } from "@/lib/entityCache";
+import { invalidateCompanyReads, invalidatePeopleReads } from "@/lib/entityCache";
 
 /** The centre's tabs, kept in the address as ?tab= (layout step 5 part 3). */
 const PERSON_TABS = ["activities", "notes", "files", "tasks", "linkedin", "campaigns", "sources"] as const;
@@ -108,7 +108,7 @@ export default function ProspectDetail() {
   );
   // A changed address comes back unverified (R51); say so where Verify is.
   const update = trpc.prospects.update.useMutation({
-    onSuccess: (r) => { toast.success(r.emailUnverified ? "Saved — the new email is unverified until you verify it" : "Saved"); invalidatePeopleReads(utils); setEditing(null); },
+    onSuccess: (r) => { toast.success(r.emailUnverified ? "Saved — the new email is unverified until you verify it" : "Saved"); invalidatePeopleReads(utils); invalidateCompanyReads(utils); setEditing(null); },
     onError: (e) => toast.error(e.message),
   });
   const archive = trpc.prospects.archive.useMutation({
@@ -264,7 +264,7 @@ export default function ProspectDetail() {
             <OutreachStanding personId={id} email={p.email} />
           </DetailSection>
 
-          <PersonDeals person={{ ...p, linkedContactId: p.contactId }} name={fullName} />
+          <PersonDeals personId={p.id} name={fullName} />
 
           <DetailSection title="Contact">
             <div className="space-y-3 text-sm">

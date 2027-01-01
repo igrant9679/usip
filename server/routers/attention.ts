@@ -49,15 +49,15 @@ import { ATTENTION_DAYS, splitAttention, type AttentionQueueKey, type AttentionT
 const tallyOf = (fresh: SQL) => ({ n: sql<number>`count(*)`, fresh: sql<number>`sum(case when ${fresh} then 1 else 0 end)` });
 const tally = (r: { n: number; fresh: number } | undefined): AttentionTally => ({ count: Number(r?.n ?? 0), fresh: Number(r?.fresh ?? 0) });
 
-/**
- * The newest three proposals whose invite may go out (2026-12-27): each has an
- * Approve button on Home, which would only refuse for one whose address is held.
- */
 /** As the Meetings page's "Did these meetings take place?" (shared/pastMeetings): an emailed yes has made its invite "scheduled" by then. */
 const goneByUnmarked = (ws: number) => and(
   eq(meetings.workspaceId, ws), inArray(meetings.status, confirmedMeetingStatuses()), lt(meetings.scheduledAt, new Date(Date.now() - OVER_AFTER_MS)),
 );
 
+/**
+ * The newest three proposals whose invite may go out (2026-12-27): each has an
+ * Approve button on Home, which would only refuse for one whose address is held.
+ */
 async function meetingsToApprove(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, ws: number, cutoff: Date) {
   const open = await db.select({
     id: meetings.id, title: meetings.title, contactName: meetings.contactName, contactEmail: meetings.contactEmail,

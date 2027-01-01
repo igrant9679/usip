@@ -152,11 +152,15 @@ describe("Most contacts is ordered in SQL across every match", () => {
   it("counts this workspace's links to the row being sorted", () => {
     const q = new MySqlDialect().sqlToQuery(searchOrder(LSI, { field: "contactCount", direction: "desc" })[0] as SQL);
     expect(q.sql.replace(/\s+/g, " ")).toBe(
-      "( SELECT COUNT(DISTINCT cal.`person_type`, cal.`person_id`) FROM `contact_account_links` cal WHERE cal.`workspaceId` = ? AND cal.`account_id` = `accounts`.`id` "
+      "( SELECT COUNT(DISTINCT cal.`person_type`, cal.`person_id`) FROM `contact_account_links` cal WHERE cal.`workspaceId` = ? AND cal.`account_id` = `accounts`.`id` AND cal.`is_current` = 1 "
       + "AND ((cal.`person_type` = 'prospect' AND EXISTS (SELECT 1 FROM `prospects` p WHERE p.`id` = cal.`person_id` AND p.`workspaceId` = ?)) "
-      + "OR (cal.`person_type` = 'contact' AND EXISTS (SELECT 1 FROM `contacts` c WHERE c.`id` = cal.`person_id` AND c.`workspaceId` = ?))) ) desc",
+      + "OR (cal.`person_type` = 'contact' AND EXISTS (SELECT 1 FROM `contacts` c WHERE c.`id` = cal.`person_id` AND c.`workspaceId` = ? "
+      // Somebody in People and their own contact are one person.
+      + "AND NOT EXISTS (SELECT 1 FROM `contact_account_links` own JOIN `prospects` op ON op.`id` = own.`person_id` AND op.`workspaceId` = ? "
+      + "WHERE own.`workspaceId` = ? AND own.`account_id` = cal.`account_id` AND own.`person_type` = 'prospect' AND own.`is_current` = 1 "
+      + "AND (op.`id` = c.`person_prospect_id` OR op.`linked_contact_id` = c.`id`))))) ) desc",
     );
-    expect(q.params).toEqual([LSI, LSI, LSI]);
+    expect(q.params).toEqual([LSI, LSI, LSI, LSI, LSI]);
   });
 
   it("the default sort is newest first", () => {
