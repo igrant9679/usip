@@ -47,7 +47,8 @@ export function DrawerTimeline({ rows, onDelete }: { rows: ActivityRow[]; onDele
               <span className="font-semibold uppercase tracking-wide">{v.kind}</span>
               {v.disposition && <StatusPill tone={v.disposition === "connected" ? "success" : v.disposition === "not_interested" ? "danger" : "warning"}>{v.disposition.replace(/_/g, " ")}</StatusPill>}
               <span className="ml-auto text-muted-foreground">{fmtDate(v.at)}</span>
-              <ConfirmButton
+              {/* An email a campaign sent is a record of what went out (services/timelineEmails): nothing to delete. */}
+              {a.id > 0 && <ConfirmButton
                 ariaLabel="Delete activity"
                 className="text-muted-foreground hover:text-destructive p-0.5 h-auto rounded opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
                 title="Delete this activity?"
@@ -56,7 +57,7 @@ export function DrawerTimeline({ rows, onDelete }: { rows: ActivityRow[]; onDele
                 onConfirm={() => onDelete(a.id)}
               >
                 <Trash2 className="size-3" />
-              </ConfirmButton>
+              </ConfirmButton>}
             </div>
             {v.subject && <div className="text-sm font-semibold mt-1">{v.subject}</div>}
             {v.text && <div className="text-sm whitespace-pre-wrap mt-1 text-foreground/90">{v.text}</div>}

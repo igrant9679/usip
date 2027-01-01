@@ -54,6 +54,9 @@ export type CrmEntityType = "account" | "contact" | "lead" | "opportunity" | "cu
  */
 export type AlsoRecord = { entityType: CrmEntityType; entityId: number } | null | undefined;
 
+/** A person and their contact share an address, so both bring the campaign emails sent to it (services/timelineEmails). */
+export function onceEach(rows: any[]): any[] { return [...new Map(rows.map((r) => [r.id, r])).values()]; }
+
 const byNewest = (at: (r: any) => unknown) => (a: any, b: any) =>
   new Date(at(b) as any).getTime() - new Date(at(a) as any).getTime();
 
@@ -78,7 +81,7 @@ function ActivitiesTab({ entityType, entityId, also }: { entityType: CrmEntityTy
     { relatedType: also?.entityType ?? entityType, relatedId: also?.entityId ?? 0 },
     { enabled: !!also },
   );
-  const data = also && linked?.length ? [...(own ?? []), ...linked].sort(byNewest((a) => a.occurredAt ?? a.createdAt)) : own;
+  const data = also && linked?.length ? onceEach([...(own ?? []), ...linked]).sort(byNewest((a) => a.occurredAt ?? a.createdAt)) : own;
   const [callOpen, setCallOpen] = useState(false);
   const invalidate = () => utils.activities.list.invalidate({ relatedType: entityType, relatedId: entityId });
   // Shared with the record's drawer: the same call, wherever its notes were begun.

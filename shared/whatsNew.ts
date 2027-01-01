@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "campaign-mail-on-timeline", at: "2027-01-01T01:45:00Z",
+    title: "A person's activity shows the emails campaigns sent them",
+    body: "Activities said \"No activity yet\" for people a campaign had written to. Each email is now there with its date, its campaign and how it began, and says so when it came back undelivered. The same goes for their lead.",
+    href: "/v2/people",
+  },
+  {
     id: "person-outreach-standing", at: "2027-01-01T01:10:00Z", main: true,
     title: "See where a person stands with outreach",
     body: "A person's page, and the panel beside People, now say whether anybody has written to them and whether they answered. Under it is every campaign and sequence that has them, had them or left them out, with the reason, and what keeps automatic outreach away. One press opens their emails.",

@@ -302,7 +302,6 @@ const REVIEWED: Record<string, { calls: number; reason: string }> = {
   "pages/usip/Team.tsx::team.deactivate": { calls: 1, reason: `${OWN_DIALOG}, with the picker for who takes over their records` },
   "pages/usip/Team.tsx::team.delete": { calls: 1, reason: `${OWN_DIALOG}, with the picker for who takes over their records` },
   "pages/usip/Team.tsx::team.bulkDeactivate": { calls: 1, reason: `${OWN_DIALOG}, with the count and the picker for who takes over` },
-  "pages/usip/Settings.tsx::dangerZone.removeSampleData": { calls: 1, reason: "the danger zone's inline panel says how many sample records are deleted for good before its Delete button" },
   "pages/usip/Settings.tsx::dangerZone.archiveWorkspace": { calls: 1, reason: "the person must type ARCHIVE first" },
   "pages/usip/SettingsHub.tsx::profile.disableTotp": { calls: 1, reason: `${OWN_DIALOG}: turning two-step sign-in off needs a current code or the password` },
   "pages/usip/SettingsPipelines.tsx::crmPipelines.deleteStage": { calls: 1, reason: `${OWN_DIALOG}: it names the deals in the stage and where they move` },

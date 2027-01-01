@@ -2139,7 +2139,6 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
   const [archiveConfirm, setArchiveConfirm] = useState("");
   const [showTransfer, setShowTransfer] = useState(false);
   const [showArchive, setShowArchive] = useState(false);
-  const [showSample, setShowSample] = useState(false);
 
   const membersQ = trpc.team.list.useQuery();
   const activeMembers = (membersQ.data ?? []).filter((m) => !m.deactivatedAt);
@@ -2155,7 +2154,6 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
           ? `Sample data removed — ${removed.map(([k, v]) => `${v} ${k}`).join(" · ")}`
           : "No sample data found — nothing to remove",
       );
-      setShowSample(false);
       // The demo rows lived on nearly every list surface.
       utils.invalidate();
     },
@@ -2227,25 +2225,18 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
               size="sm"
               className="text-rose-700"
               disabled={!superOnly || sampleTotal === 0 || removeSample.isPending}
-              onClick={() => setShowSample((v) => !v)}
+              // Asked in the dialog every other deletion uses. A strip under the card
+              // held the button that does it, and was taken for done (2026-12-31).
+              onClick={() => confirmAction({
+                title: `Delete ${sampleTotal.toLocaleString()} sample record${sampleTotal === 1 ? "" : "s"}?`,
+                description: "They are deleted for good and can't be brought back. Your own data is untouched.",
+                confirmLabel: "Delete sample data",
+              }, () => removeSample.mutate())}
             >
               {removeSample.isPending ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
               Remove
             </Button>
           </div>
-          {showSample && (
-            <div className="space-y-2 border border-rose-200 rounded-md p-3 bg-rose-50 dark:bg-rose-950/20">
-              <p className="text-xs text-rose-700">
-                This permanently deletes {sampleTotal} sample record{sampleTotal === 1 ? "" : "s"}. It cannot be undone.
-              </p>
-              <div className="flex gap-2">
-                <Button size="sm" variant="destructive" disabled={removeSample.isPending} onClick={() => removeSample.mutate()}>
-                  {removeSample.isPending ? <Loader2 className="size-4 animate-spin" /> : null} Delete sample data
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setShowSample(false)}>Cancel</Button>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Transfer ownership */}

@@ -571,10 +571,16 @@ export const activitiesRouter = router({
     .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) return [];
-      return db.select().from(activities)
-        .where(and(eq(activities.workspaceId, ctx.workspace.id), eq(activities.relatedType, input.relatedType), eq(activities.relatedId, input.relatedId)))
-        .orderBy(desc(activities.occurredAt))
-        .limit(80);
+      const { campaignEmailsOnTimeline } = await import("../services/timelineEmails");
+      const [logged, emailed] = await Promise.all([
+        db.select().from(activities)
+          .where(and(eq(activities.workspaceId, ctx.workspace.id), eq(activities.relatedType, input.relatedType), eq(activities.relatedId, input.relatedId)))
+          .orderBy(desc(activities.occurredAt))
+          .limit(80),
+        campaignEmailsOnTimeline(db, ctx.workspace.id, input.relatedType, input.relatedId),
+      ]);
+      if (!emailed.length) return logged;
+      return [...logged, ...emailed].sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime()).slice(0, 80);
     }),
 
   logCall: repProcedure
