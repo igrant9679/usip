@@ -23,6 +23,7 @@ import { clearYear } from "@shared/clearYear";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { toast } from "sonner";
 import { Link, useSearch } from "wouter";
+import { useHistoryState } from "@/lib/leaveGuard";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { trpc } from "@/lib/trpc";
@@ -294,8 +295,10 @@ export default function EmailsV2() {
     const n = Number(initial.get("sequence"));
     return Number.isInteger(n) && n > 0 ? n : null;
   });
-  const [search, setSearch] = useState("");
-  const [searchDebounced, setSearchDebounced] = useState("");
+  // One person's mail, from their record. Handed over beside the address, not in it: it is somebody's email address.
+  const asked = (useHistoryState() as { search?: unknown } | null)?.search;
+  const [search, setSearch] = useState(typeof asked === "string" ? asked : "");
+  const [searchDebounced, setSearchDebounced] = useState(search);
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<EmailFeedRow | null>(null);
   const [composeOpen, setComposeOpen] = useState(false);

@@ -103,6 +103,7 @@ export function invalidateSequenceReads(utils: Utils): Promise<void> {
     utils.sequenceAb.invalidate(),
     utils.sequenceTimeline.invalidate(),
     utils.prospects.enrollmentsFor.invalidate(),
+    utils.prospects.outreach.invalidate(),
     utils.emailActivity.sequenceDraftsWaiting.invalidate(),
     utils.attention.summary.invalidate(),
   ]);
@@ -118,6 +119,7 @@ export function invalidateSequenceReads(utils: Utils): Promise<void> {
 export function invalidateCampaignReads(utils: Utils): Promise<void> {
   return all([
     utils.are.invalidate(),
+    utils.prospects.outreach.invalidate(),
     utils.attention.summary.invalidate(),
   ]);
 }

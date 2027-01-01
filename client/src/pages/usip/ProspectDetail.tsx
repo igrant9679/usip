@@ -5,7 +5,7 @@
  * company page:
  *   - Header : name + confidence chip + verification + quick actions
  *              (Add to, Re-enrich, Edit, Approve, Archive, back to list)
- *   - Left   : the facts — contact details, work, custom fields, the
+ *   - Left   : the facts — outreach so far, contact details, work, custom fields, the
  *              priority score and the discovery run that found them
  *   - Centre : tabs, opening on Activities — Activities, Notes, Files (the
  *              person's own and their CRM contact's), Tasks, LinkedIn,
@@ -24,6 +24,7 @@ import { RelatedTasks } from "@/pages/usip/Tasks";
 import { useUrlState, urlParam } from "@/lib/urlState";
 import { AddToMenu } from "@/components/usip/AddToMenu";
 import { ProfileImageUploader, ProfileImageSourceBadge } from "@/components/usip/ProspectAvatar";
+import { OutreachStanding } from "@/components/usip/people/OutreachStanding";
 import { LinkedInEnrichmentFullPanel } from "@/components/usip/people/LinkedInEnrichment";
 import { ProspectScoringPanel } from "@/components/usip/scoring/ProspectScoringPanel";
 import { IntelligenceDossier } from "@/components/usip/are/IntelligenceDossier";
@@ -193,7 +194,8 @@ export default function ProspectDetail() {
         title={fullName}
         tourId="page-prospect-detail"
         badges={<>
-          <Badge className={`text-[11px] gap-1 ${tierClass}`}><TierIcon className="size-3" /> {p.confidenceScore ?? "—"}/100 · {p.confidenceTier ?? "unscored"}</Badge>
+          {/* How sure the finder was of these details. Most people were never graded: "—/100 · unscored" said nothing, beside a fit score further down. */}
+          {p.confidenceScore != null && <Badge className={`text-[11px] gap-1 ${tierClass}`} title="How sure Velocity is that these details are right"><TierIcon className="size-3" /> {p.confidenceScore}/100 · {p.confidenceTier ?? "unscored"}</Badge>}
           {p.verificationStatus === "verified" && <Badge variant="outline" className="text-[11px] border-emerald-500/40 text-emerald-700">verified</Badge>}
           {p.verificationStatus === "needs_review" && <Badge variant="outline" className="text-[11px] border-amber-500/40 text-amber-700">needs review</Badge>}
           {p.verificationStatus === "rejected" && <Badge variant="outline" className="text-[11px] border-destructive/40 text-destructive">archived</Badge>}
@@ -251,6 +253,12 @@ export default function ProspectDetail() {
       <RecordLayout
         factsLabel={`About ${fullName}`}
         facts={<>
+          {/* Whether anybody has written to them, and what has, had or left them out (2026-12-31).
+              First: it is what to know before using the address, which the header shows. */}
+          <DetailSection title="Outreach">
+            <OutreachStanding personId={id} email={p.email} />
+          </DetailSection>
+
           <DetailSection title="Contact">
             <div className="space-y-3 text-sm">
               <ProfileField icon={Mail} label="Email">
@@ -293,7 +301,7 @@ export default function ProspectDetail() {
               <ProfileField icon={Globe} label="Company domain">
                 {p.companyDomain ? <ExtLink href={p.companyDomain.startsWith("http") ? p.companyDomain : `https://${p.companyDomain}`}>{p.companyDomain}</ExtLink> : <Muted />}
               </ProfileField>
-              <ProfileField icon={Building2} label="Industry">{p.industry || <Muted />}</ProfileField>
+              <ProfileField icon={Building2} label="Industry">{p.companyIndustry || p.industry || <Muted />}</ProfileField>
             </div>
           </DetailSection>
 

@@ -21,6 +21,8 @@
  */
 import { useEffect } from "react";
 import { navigate, useBrowserLocation } from "wouter/use-browser-location";
+/** What a link handed its page beside the address (`<Link state>`). Read only, so it passes no guard. */
+export { useHistoryState } from "wouter/use-browser-location";
 import { confirmAction } from "@/components/usip/Common";
 import { anythingKept } from "@/lib/keptDrafts";
 

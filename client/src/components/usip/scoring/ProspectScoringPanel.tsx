@@ -83,7 +83,8 @@ export function ProspectScoringPanel({ objectType, objectId }: { objectType: Obj
             </div>
             <div>
               <div className="text-[10px] uppercase text-muted-foreground">Priority</div>
-              <ScoreBadge score={prio?.priorityScore} rating={prio?.priorityRating as Rating} showLabel muted />
+              {/* A number only: its steps borrowed the fit's names, so an excellent fit read "Not a fit 47" here. */}
+              <span className="text-[13px] font-medium tabular-nums">{prio?.priorityScore == null ? "—" : Math.round(Number(prio.priorityScore))}</span>
             </div>
           </div>
           {(modelName || calculatedAt) && (

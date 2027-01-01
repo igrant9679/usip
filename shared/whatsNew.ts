@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "person-outreach-standing", at: "2027-01-01T01:10:00Z", main: true,
+    title: "See where a person stands with outreach",
+    body: "A person's page, and the panel beside People, now say whether anybody has written to them and whether they answered. Under it is every campaign and sequence that has them, had them or left them out, with the reason, and what keeps automatic outreach away. One press opens their emails.",
+    href: "/v2/people",
+  },
+  {
     id: "teal-words-read-easily", at: "2027-01-01T00:40:00Z",
     title: "Links in the teal theme are easier to read",
     body: "On a light page, links and other teal words were too pale to read comfortably. They are now a deeper teal. Buttons, icons, dark mode, the other colour themes and your workspace's own brand colour look the same as before.",
