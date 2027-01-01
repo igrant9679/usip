@@ -41,6 +41,7 @@ import { stageResolver } from "../_core/stageSemantics";
 import { notifyIfEnabled } from "./policyNotify";
 import { normalizeLostReason } from "@shared/lostReason";
 import { ensureCustomerForWonOpp } from "./wonToCustomer";
+import { stopCampaignsFor } from "./are/businessBegins";
 import { affectedRowsOf } from "../_core/claim";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -179,6 +180,10 @@ export async function changeOpportunityStage(
       console.warn(`[stageChange] owner notice failed for opportunity ${opportunityId}:`, e);
     }
   }
+
+  // Open again: as with a new deal, no campaign goes on writing to them.
+  const was = stages.resolve(before.pipelineId ?? null, before.stage);
+  if ((was.isWon || was.isLost) && !meta.isWon && !meta.isLost) await stopCampaignsFor(db, workspaceId, { deal: opportunityId });
 
   // Closed Won → the account becomes a Customer (post-sale handoff). The CSM
   // fallback must be an active member: the mover, or — on the portal, which

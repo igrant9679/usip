@@ -13,6 +13,7 @@ import { accounts, customers } from "../../drizzle/schema";
 import { activeOwnerOrNull } from "../_core/activeMembers";
 import { calendarDateToStored } from "@shared/calendarDate";
 import { getWorkspaceTimezone, workspaceDayKeyOf } from "./workspaceTimezone";
+import { stopCampaignsFor } from "./are/businessBegins";
 import type { getDb } from "../db";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -65,5 +66,6 @@ export async function ensureCustomerForWonOpp(
     cmUserId,
     renewalStage: "early",
   } as never);
+  await stopCampaignsFor(db, workspaceId, { customer: opp.accountId });
   return true;
 }

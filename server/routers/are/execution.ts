@@ -47,6 +47,7 @@ import { choosePoolAccount } from "../../emailDelivery";
 import { openingStageFor } from "../../_core/stageSemantics";
 import { findOrCreateAccount } from "../../services/crmMatching";
 import { putOnDealQuietly } from "../../services/dealPeople";
+import { stopCampaignsFor } from "../../services/are/businessBegins";
 import { invokeLLM } from "../../_core/llm";
 import { router } from "../../_core/trpc";
 import { adminWsProcedure, workspaceProcedure } from "../../_core/workspace";
@@ -54,7 +55,7 @@ import { activeOwnerOrNull, workspaceNotifyUserId } from "../../_core/activeMemb
 import { areNotify, areNotifyRecipient, notifyPersonLabel } from "./notify";
 import { isSendableChannel, unsendableReason } from "@shared/areSequenceSteps";
 import { REJECTED_AFTER_REPLY, REJECTED_BOUNCED } from "@shared/rejectionKind";
-import { markAreProspectReplied, stopProspectSteps } from "../../services/are/stepHold";
+import { HELD_PAUSED, HELD_PREFIX, markAreProspectReplied, stopProspectSteps } from "../../services/are/stepHold";
 import { normaliseAreSuppression, suppressionPersonId } from "../../services/suppression";
 import { affectedRowsOf } from "../../_core/claim";
 
@@ -273,6 +274,7 @@ export async function promoteProspectToCrm(
     }).$returningId();
     opportunityId = newOpp.id;
     await putOnDealQuietly(db, { workspaceId, opportunityId, contactId });
+    await stopCampaignsFor(db, workspaceId, { deal: opportunityId });
     await db.execute(sql`UPDATE are_campaigns SET opportunitiesCreated = opportunitiesCreated + 1 WHERE id = ${campaignId} AND workspaceId = ${workspaceId}`);
   }
 
@@ -741,13 +743,17 @@ export const executionRouter = router({
           status: areExecutionQueue.status,
           scheduledAt: areExecutionQueue.scheduledAt,
           executedAt: areExecutionQueue.executedAt,
+          reason: areExecutionQueue.failureReason,
         })
         .from(areExecutionQueue)
         .where(and(
           eq(areExecutionQueue.workspaceId, ctx.workspace.id),
           eq(areExecutionQueue.campaignId, input.campaignId),
         ));
-      return reduceStepStates(rows);
+      // Why Velocity holds a step, where no person paused it (2027-01-01).
+      return reduceStepStates(rows).map(({ reason, ...r }) => ({
+        ...r, heldBecause: r.status === "paused" && reason !== HELD_PAUSED && reason?.startsWith(HELD_PREFIX) ? reason.slice(HELD_PREFIX.length) : null,
+      }));
     }),
 
   getQueue: workspaceProcedure
@@ -779,8 +785,12 @@ export const executionRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      await db.update(areExecutionQueue).set({ status: "paused" })
-        .where(and(eq(areExecutionQueue.id, input.id), eq(areExecutionQueue.workspaceId, ctx.workspace.id)));
+      // Only a step still to come (2027-01-01): a sent one, paused and then resumed, went out again.
+      const res = await db.update(areExecutionQueue).set({ status: "paused" })
+        .where(and(eq(areExecutionQueue.id, input.id), eq(areExecutionQueue.workspaceId, ctx.workspace.id), eq(areExecutionQueue.status, "scheduled")));
+      if (affectedRowsOf(res) !== 1) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Only a step that hasn't gone out yet can be paused." });
+      }
       return { success: true };
     }),
 

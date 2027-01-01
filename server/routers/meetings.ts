@@ -715,7 +715,7 @@ export const meetingsRouter = router({
       /** For a meeting linked to nobody: the company it was with. */
       company: z.string().trim().max(200).optional() }))
     // Its type is written out: it calls the router this one is part of.
-    .mutation(async ({ ctx, input }): Promise<{ id: number; already: boolean }> => {
+    .mutation(async ({ ctx, input }): Promise<{ id: number; already: boolean; stopped: number }> => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       const ws = ctx.workspace.id;
@@ -723,20 +723,20 @@ export const meetingsRouter = router({
       if (!m) throw new TRPCError({ code: "NOT_FOUND", message: "Meeting not found" });
       // A colleague started it, or the campaign did: one open deal is enough.
       const there = (await dealsOfMeetings(db, ws, [m])).get(m.id);
-      if (there && !there.closed) return { id: there.id, already: true };
+      if (there && !there.closed) return { id: there.id, already: true, stopped: 0 };
       const first = await openingStageFor(db, ws);
       if (!first) throw new TRPCError({ code: "BAD_REQUEST", message: "Your pipeline has no open stage to start a deal in. An admin can add one in Settings." });
       const { accountId, contactId } = await whoTheyMet(db, ws, ctx.user.id, m, input.company ?? "");
       // Through the one place a deal is made: its checks, its record, its rules.
       const { appRouter } = await import("../routers");
-      const { id } = await appRouter.createCaller(ctx).opportunities.create({
+      const { id, stopped } = await appRouter.createCaller(ctx).opportunities.create({
         name: input.name, accountId, contactId: contactId ?? undefined, value: input.value,
         stage: first.key, pipelineId: first.pipelineId ?? undefined, closeDate: input.closeDate,
       });
       // Typed in by hand, it is linked to nobody: to its deal from now on, so a second press finds it.
       if (!m.relatedId) await db.update(meetings).set({ relatedType: "opportunity", relatedId: id }).where(and(eq(meetings.id, m.id), eq(meetings.workspaceId, ws)));
       await creditTheCampaign(db, ws, m, { id, contactId }, true).catch((e) => console.error("[meetings] the campaign's count of deals:", (e as Error).message));
-      return { id, already: false };
+      return { id, already: false, stopped };
     }),
 
   /** What is known before a deal is started from this meeting: their company, and the deals open there. */

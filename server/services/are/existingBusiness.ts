@@ -52,7 +52,7 @@ const profileKey = (v: unknown) => { const s = String(v ?? "").trim(); return s 
 const domainKey = (v: unknown) => { const d = normalizeDomain(String(v ?? "")); return d && !isConsumerDomain(d) ? d : ""; };
 
 export async function loadExistingBusiness(db: Db, workspaceId: number): Promise<ExistingBusiness> {
-  const out: ExistingBusiness = { accounts: new Map(), contacts: new Set(), domains: new Map(), names: new Map(), emails: new Set(), profiles: new Set() };
+  const out = { accounts: new Map<number, BusinessKind>(), contacts: new Set<number>() };
   const closed = (await stageIndexFor(db, workspaceId)).closedKeys();
   const openDeal = and(eq(opportunities.workspaceId, workspaceId), closed.length > 0 ? notInArray(opportunities.stage, closed) : undefined);
   const [customerRows, dealRows, roleRows] = await Promise.all([
@@ -66,7 +66,12 @@ export async function loadExistingBusiness(db: Db, workspaceId: number): Promise
   // A customer with a deal open is said to be a customer.
   for (const r of customerRows) if (Number(r.id) > 0) out.accounts.set(Number(r.id), "customer");
   for (const r of roleRows) if (Number(r.id) > 0) out.contacts.add(Number(r.id));
+  return businessOf(db, workspaceId, out);
+}
 
+/** These companies and contacts, with everything a person can be known to belong to them by. */
+export async function businessOf(db: Db, workspaceId: number, who: Pick<ExistingBusiness, "accounts" | "contacts">): Promise<ExistingBusiness> {
+  const out: ExistingBusiness = { ...who, domains: new Map(), names: new Map(), emails: new Set(), profiles: new Set() };
   const accountIds = Array.from(out.accounts.keys());
   for (let i = 0; i < accountIds.length; i += PAGE) {
     const rows = await db.select({ id: accounts.id, name: accounts.name, domain: accounts.domain }).from(accounts)

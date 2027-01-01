@@ -26,6 +26,8 @@ export interface ExecRow {
   status: "scheduled" | "sent" | "failed" | "skipped" | "paused";
   scheduledAt: string | Date | null;
   sentAt?: string | Date | null;
+  /** Why Velocity holds this step, where no person paused it. */
+  heldBecause?: string | null;
 }
 
 const STATE = {
@@ -65,6 +67,7 @@ export function ActiveSequenceTimeline({
     .sort((a, b) => new Date(a.scheduledAt!).getTime() - new Date(b.scheduledAt!).getTime())[0];
 
   const sent = exec.filter((e) => e.status === "sent").length;
+  const held = exec.find((e) => e.heldBecause)?.heldBecause;
 
   return (
     <div className={cn("rounded-md border border-border/70 bg-muted/20 px-2.5 py-2", className)}>
@@ -77,6 +80,7 @@ export function ActiveSequenceTimeline({
           </span>
         )}
       </div>
+      {held && <p className="mb-1.5 text-xs text-amber-800 dark:text-amber-300">On hold: {held}. Press Resume to go on with them.</p>}
       <ol className="flex flex-wrap items-stretch gap-1">
         {steps.map((raw, pos) => {
           const idx = stepIndexOf(raw, pos);

@@ -6,7 +6,8 @@
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { invalidateCompanyReads, invalidateDealReads, invalidateMeetingReads, invalidatePeopleReads } from "@/lib/entityCache";
+import { outOfCampaigns } from "@/lib/outOfCampaigns";
+import { invalidateCompanyReads, invalidateCampaignReads, invalidateDealReads, invalidateMeetingReads, invalidatePeopleReads } from "@/lib/entityCache";
 import { Field, FormDialog } from "@/components/usip/Common";
 import { Label } from "@/components/ui/label";
 
@@ -16,13 +17,14 @@ export type MetWith = { id: number; title: string; contactName?: string | null; 
 function useStarted(onClose: () => void) {
   const utils = trpc.useUtils();
   const [, setLocation] = useLocation();
-  return (id: number, said = "Deal started") => {
+  return (id: number, stopped: number, said = "Deal started") => {
+    if (stopped) void invalidateCampaignReads(utils);
     void invalidateMeetingReads(utils);
     // Somebody who was only in People is now a contact, at a company.
     void invalidatePeopleReads(utils);
     void invalidateCompanyReads(utils);
     onClose();
-    toast.success(said, { action: { label: "Open deal", onClick: () => setLocation(`/opportunities/${id}`) } });
+    toast.success(said, { description: outOfCampaigns(stopped), action: { label: "Open deal", onClick: () => setLocation(`/opportunities/${id}`) } });
   };
 }
 
@@ -52,7 +54,7 @@ export function StartDealDialog({ meeting, onClose }: { meeting: MetWith | null;
   const utils = trpc.useUtils();
   const started = useStarted(onClose);
   const start = trpc.meetings.startDeal.useMutation({
-    onSuccess: (r) => { void invalidateDealReads(utils); started(r.id, r.already ? "They are on a deal already" : undefined); },
+    onSuccess: (r) => { void invalidateDealReads(utils); started(r.id, r.stopped, r.already ? "They are on a deal already" : undefined); },
     onError: (e) => toast.error(e.message),
   });
   const known = trpc.meetings.beforeDeal.useQuery({ id: meeting?.id ?? 0 }, { enabled: !!meeting, retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false });
@@ -96,7 +98,7 @@ export function StartDealHereDialog({ person, joins = false, company, people = [
   const utils = trpc.useUtils();
   const started = useStarted(onClose);
   const start = trpc.opportunities.start.useMutation({
-    onSuccess: (r) => { void invalidateDealReads(utils); started(r.id); },
+    onSuccess: (r) => { void invalidateDealReads(utils); started(r.id, r.stopped); },
     onError: (e) => toast.error(e.message),
   });
   const who = [person?.name, company.name].filter(Boolean).join(" at ");
