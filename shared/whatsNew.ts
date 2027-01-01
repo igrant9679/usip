@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "knowledge-per-product",
+    at: "2027-01-01T21:45:00Z",
+    main: true,
+    title: "Teach the AI about each product separately",
+    body: "The knowledge base can now hold documents about one product. The AI uses them only when it writes about that product: a campaign's emails, its answers to people in that campaign and their meeting invites. One product's prices no longer turn up in a message about another. Choose the product at the top of Settings, Knowledge base.",
+    href: "/v2/settings/knowledge",
+  },
+  {
     id: "products-with-their-own-customers",
     at: "2027-01-01T18:49:00Z",
     main: true,

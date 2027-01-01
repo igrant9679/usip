@@ -124,6 +124,8 @@ export type InvokeParams = {
    * communications informed by each workspace's own messaging). Writers that
    * already build the brand block themselves leave it off, as do internal
    * calls (scoring, research, classification, summaries for the rep).
+   * When `research` names a campaign that sells one product, that product's
+   * facts and documents come along, and no other product's do (2027-01-01).
    */
   sendersBrand?: boolean;
   /**
@@ -1642,7 +1644,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
   const workspaceId = params.workspaceId ?? getRequestWorkspaceId();
   if (params.sendersBrand && workspaceId) {
     const { withSendersBrand } = await import("../services/brandContext");
-    params = { ...params, messages: await withSendersBrand(workspaceId, params.messages) };
+    params = { ...params, messages: await withSendersBrand(workspaceId, params.messages, { campaignId: params.research?.campaignId }) };
   }
   if (params.research && workspaceId) {
     const { withResearch } = await import("../services/research/context");

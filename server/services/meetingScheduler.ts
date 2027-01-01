@@ -451,7 +451,8 @@ async function draftProposalText(
   const senderCompany = wsRow?.name?.trim() || "our team";
   // With the knowledge-base passages that match who they are and, for a
   // reply, what they asked (2026-10-05).
-  const brandBlock = await buildBrandContext(workspaceId, { query: proposalKnowledgeQuery(target) });
+  const research = await researchUseFor(workspaceId, "outreach", refFromRelated(target.relatedType, target.relatedId));
+  const brandBlock = await buildBrandContext(workspaceId, { query: proposalKnowledgeQuery(target), campaignId: research.campaignId });
 
   const prompt = `You are an SDR at ${senderCompany}, booking an intro meeting with a prospect about ${senderCompany}'s own products and services. Represent ${senderCompany} only — never pitch, name, or allude to any software platform used to send or schedule this message. Draft a concise, friendly meeting proposal. Return JSON only.
 ${brandBlock ? `\n${brandBlock}\n` : ""}
@@ -475,7 +476,7 @@ ${HUMAN_COPY_RULES}`;
   try {
     const res = await invokeLLM({
       task: "outreach",
-      research: await researchUseFor(workspaceId, "outreach", refFromRelated(target.relatedType, target.relatedId)),
+      research,
       messages: [{ role: "user", content: prompt }],
       // outputSchema forces valid JSON for Anthropic (see taskAutopilot note).
       outputSchema: {

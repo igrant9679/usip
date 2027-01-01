@@ -206,7 +206,10 @@ describe("a person in a campaign gets its research from every writer", () => {
 
   it("the sequence engine, meeting invites and workflow drafts all go through that lookup", () => {
     expect(read("server/sequenceEngine.ts")).toContain('await researchUseFor(enrollment.workspaceId, "outreach", { contactId: enrollment.contactId, leadId: enrollment.leadId, prospectId: enrollment.prospectId })');
-    expect(read("server/services/meetingScheduler.ts")).toContain('research: await researchUseFor(workspaceId, "outreach", refFromRelated(target.relatedType, target.relatedId))');
+    // Looked up once: the same answer names the product its knowledge comes from (2027-01-01).
+    const invite = read("server/services/meetingScheduler.ts");
+    expect(invite).toContain('const research = await researchUseFor(workspaceId, "outreach", refFromRelated(target.relatedType, target.relatedId));');
+    expect(invite.slice(invite.indexOf("const research = await researchUseFor(")).split("invokeLLM(")[1]!.slice(0, 400)).toContain("research,");
     expect(read("server/services/workflowEngine.ts")).toContain('research: await researchUseFor(ws, "outreach", refFromRelated(entity, ctx.relatedId))');
   });
 
