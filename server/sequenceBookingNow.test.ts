@@ -11,10 +11,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrpcContext } from "./_core/context";
 
-const h = vi.hoisted(() => ({ db: null as any, answer: "none" as string, calendarDown: false }));
+const h = vi.hoisted(() => ({ db: null as any, answer: "none" as string, calendarDown: false, audits: [] as any[] }));
 
 vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: async () => h.db, checkPermission: async () => {} }));
-vi.mock("./audit", async (a) => ({ ...(await a<typeof import("./audit")>()), recordAudit: async () => {} }));
+vi.mock("./audit", async (a) => ({ ...(await a<typeof import("./audit")>()), recordAudit: async (a: unknown) => { h.audits.push(a); } }));
 vi.mock("./_core/workspaceArchive", async (a) => ({ ...(await a<typeof import("./_core/workspaceArchive")>()), archivedWorkspaceIds: async () => new Set<number>(), isWorkspaceLive: async () => true }));
 vi.mock("./services/workspaceTimezone", async (a) => ({ ...(await a<typeof import("./services/workspaceTimezone")>()), getWorkspaceTimezone: async () => "UTC" }));
 vi.mock("./services/outboundPause", async (a) => ({ ...(await a<typeof import("./services/outboundPause")>()), isOutboundPaused: async () => false, assertOutboundNotPaused: async () => {}, assertOutboundNotPausedFor: async () => {} }));
@@ -108,6 +108,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(T0));
   h.db = makeSqlFakeDb({ realMembers: true });
   h.answer = "none";
+  h.audits = [];
   h.calendarDown = false;
   __resetCalendarFreeBusyCacheForTests();
   rows("workspaces").push({ id: LSI, name: "LSI Media", slug: "lsi", ownerUserId: REP, archivedAt: null, plan: "trial" });
@@ -323,6 +324,19 @@ describe("every way a meeting gets booked stops them then", () => {
     meeting(1, { relatedType: "contact", relatedId: 101, status: "proposed", scheduledAt: null });
     await caller().meetings.reschedule({ id: 1, scheduledAt: AT.toISOString() });
     expect(row("meetings", 1).status).toBe("rescheduled");
+    booked(11);
+  });
+
+  it("a rep moving an invite nobody has accepted: it still waits for a yes, so nothing ends", async () => {
+    const later = new Date(AT.getTime() + DAY), m = meeting(1, { relatedType: "contact", relatedId: 101, status: "invited", attendeeResponse: "tentative" });
+    await caller().meetings.reschedule({ id: 1, scheduledAt: later.toISOString() });
+    expect([m.status, m.scheduledAt]).toEqual(["invited", later]);
+    running(11);
+    expect(h.audits).toEqual([expect.objectContaining({ actorUserId: REP, entityType: "meeting", entityId: 1, before: { scheduledAt: AT }, after: expect.objectContaining({ scheduledAt: later }) })]);
+    // One whose times were only sent has no time yet: giving it one books it.
+    meeting(2, { relatedType: "contact", relatedId: 101, status: "invited", scheduledAt: null });
+    await caller().meetings.reschedule({ id: 2, scheduledAt: later.toISOString() });
+    expect(row("meetings", 2).status).toBe("rescheduled");
     booked(11);
   });
 

@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "move-a-meeting",
+    at: "2027-01-01T16:04:00Z",
+    title: "Move a booked meeting to another time",
+    body: "Meetings → Upcoming: the menu on a meeting has Move to another time. The calendar invite moves with it and the other person gets the new time; when there is no invite, it says so, so you can tell them yourself. Until now a meeting could only be cancelled there.",
+    href: "/v2/meetings?view=upcoming",
+  },
+  {
     id: "customers-by-hand",
     at: "2027-01-01T16:03:00Z",
     title: "Add a customer yourself, and put a contract right",

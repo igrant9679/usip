@@ -106,6 +106,14 @@ export async function personBehind(db: Db, workspaceId: number, by: { contactId?
   return c?.personId ?? null;
 }
 
+/** The company on the contact's own record: all there is to go by for one who isn't in People yet (that match runs nightly). READ ONLY. */
+export async function companyBehind(db: Db, workspaceId: number, by: { contactId?: number | null; address?: string }): Promise<{ id: number; name: string } | null> {
+  const contactId = by.contactId ?? (await whoHas(db, workspaceId, (by.address ?? "").trim())).contactId;
+  if (!contactId) return null;
+  const [c] = await db.select({ accountId: contacts.accountId }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId))).limit(1);
+  return firstLiveAccount(db, workspaceId, [c?.accountId]);
+}
+
 /** Who a meeting typed in by hand names: by the address, among the contacts and then in People, else somebody new at the company named with it. */
 export async function withNamed(db: Db, workspaceId: number, userId: number, m: { contactEmail: string | null; contactName: string | null }, company: string): Promise<DealWith> {
   const email = (m.contactEmail ?? "").trim(), orAt = company.trim();

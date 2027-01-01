@@ -12,8 +12,9 @@ import { activities, areCampaigns, areExecutionQueue, contacts, leads, meetings,
 import { bookedMeetingStatuses } from "@shared/meetingStatus";
 import type { getDb } from "../db";
 import { stageResolver } from "../_core/stageSemantics";
-import { personBehind, withContact, withNamed, withPerson, type DealWith } from "./dealWith";
-import { dealsOfPerson } from "./pageDeals";
+import { firstLiveAccount } from "./crmMatching";
+import { companyBehind, personBehind, withContact, withNamed, withPerson, type DealWith } from "./dealWith";
+import { dealsOfPerson, NO_DEALS, openDealsAt } from "./pageDeals";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 export type MeetingDeal = { id: number; name: string; stage: string; closed: boolean };
@@ -169,12 +170,15 @@ export const minutesSubject = (title: string) => `Minutes: ${title}`;
  * there already, which the same box on that page shows. READ ONLY.
  */
 export async function beforeADeal(db: Db, workspaceId: number, m: Pick<MeetingRef, "relatedType" | "relatedId" | "contactEmail">): Promise<{ company: string | null; open: Array<{ id: number; name: string }> }> {
-  const personId = m.relatedType === "prospect" ? m.relatedId
-    : m.relatedType === "contact" ? await personBehind(db, workspaceId, { contactId: m.relatedId })
-      : await personBehind(db, workspaceId, { address: addressOf(m) });
-  if (!personId) return { company: null, open: [] };
-  const { company, theirs, atCompany } = await dealsOfPerson(db, workspaceId, personId);
-  return { company: company?.name ?? null, open: [...theirs.filter((d) => !d.closed), ...atCompany].map((d) => ({ id: d.id, name: d.name })) };
+  const by = m.relatedType === "contact" ? { contactId: m.relatedId } : { address: addressOf(m) };
+  const personId = m.relatedType === "prospect" ? m.relatedId : await personBehind(db, workspaceId, by);
+  const { company, theirs, atCompany } = personId ? await dealsOfPerson(db, workspaceId, personId) : NO_DEALS;
+  const open = [...theirs.filter((d) => !d.closed), ...atCompany].map((d) => ({ id: d.id, name: d.name }));
+  if (company) return { company: company.name, open };
+  // A contact who isn't in People yet: the box asked for their company, and the
+  // deal then went to the one on their record whatever was typed (2027-01-01).
+  const at = m.relatedType === "account" ? await firstLiveAccount(db, workspaceId, [m.relatedId]) : await companyBehind(db, workspaceId, by);
+  return at ? { company: at.name, open: (await openDealsAt(db, workspaceId, [at.id])).map((d) => ({ id: d.id, name: d.name })) } : { company: null, open };
 }
 
 /** The company and person a deal from this meeting is with (dealWith). */

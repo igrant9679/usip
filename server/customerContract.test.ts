@@ -185,8 +185,22 @@ describe("a customer nobody has scored", () => {
     const same = calcHealth({ usageScore: 50, engagementScore: 50, supportScore: 50, npsScore: 0 });
     expect(isUnscored({ healthScore: same.score, healthTier: same.tier })).toBe(false);
     expect(isUnscored({ healthScore: 60, healthTier: "watch" })).toBe(false);
+    // Worked out again from the starting numbers alone, it is no better known.
+    const again = { healthScore: same.score, healthTier: same.tier, usageScore: 50, engagementScore: 50, supportScore: 50, npsHistory: null };
+    expect(isUnscored(again)).toBe(true);
+    for (const said of [{ usageScore: 60 }, { engagementScore: 30 }, { supportScore: 90 }, { npsHistory: [{ month: 0, score: 0 }] }]) expect(isUnscored({ ...again, ...said })).toBe(false);
+    expect(isUnscored({ ...again, healthScore: 52 })).toBe(false);
     expect(healthShown(start)).toEqual({ label: "Not scored", tone: "muted", score: "—" });
     expect(healthShown({ healthScore: 60, healthTier: "watch" })).toEqual({ label: "Watch", tone: "info", score: "60" });
+  });
+
+  it("is not counted as at risk", async () => {
+    const atRisk = async () => (await caller().cs.kpis()).atRisk;
+    const [c] = rows("customers");
+    Object.assign(c, { healthScore: 50, healthTier: "at_risk", usageScore: 50, engagementScore: 50, supportScore: 50, npsScore: 0, npsHistory: null, churnedAt: null });
+    const without = await atRisk();
+    c.supportScore = 49;
+    expect(await atRisk()).toBe(without + 1);
   });
 
   it("is not at a churn risk on any page", () => {

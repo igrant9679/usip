@@ -229,6 +229,19 @@ describe("a deal started from a meeting", () => {
     expect(await ask(asPerson)).toEqual({ company: null, open: [] });
     expect([rows("contacts").length, rows("prospects").length, rows("accounts").length]).toEqual([3, 2, 2]);
   });
+  it("a contact who isn't in People yet has a company all the same: it is known, not asked for and then ignored", async () => {
+    const ask = (id: number) => caller(REP).meetings.beforeDeal({ id });
+    Object.assign(rows("contacts")[0], { personProspectId: null, accountId: 81 });
+    deal(44, { accountId: 81, stage: "lead_in" });
+    const byAddress = meet({ relatedType: null, relatedId: null, contactEmail: rows("contacts")[0].email, company: null });
+    for (const id of [byAddress, meet({ relatedType: "contact", relatedId: 70 }), meet({ relatedType: "account", relatedId: 81 })]) {
+      const r = await ask(id);
+      expect([r.company, r.open.map((d) => d.id)]).toEqual(["Elm Trust", [44]]);
+    }
+    // One whose company was deleted is asked for it.
+    rows("accounts").find((a) => a.id === 81).workspaceId = OTHER;
+    expect((await ask(byAddress)).company).toBeNull();
+  });
   it("and with a contact that has no company: the one named with the meeting", async () => {
     const m = meet({ relatedType: null, relatedId: null, contactEmail: "ida@lone.example", company: null });
     await caller(REP).meetings.startDeal({ id: m, name: "Lone", company: "Elm Trust" });

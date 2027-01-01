@@ -54,6 +54,8 @@ import { invalidateMeetingReads } from "@/lib/entityCache";
 import { ConvertLeadDialog } from "@/components/usip/ConvertLeadDialog";
 import { MinutesDialog } from "@/components/usip/MinutesDialog";
 import { StartDealDialog } from "@/components/usip/StartDealDialog";
+import { MoveMeetingDialog } from "@/components/usip/MoveMeetingDialog";
+import { toLocalInput } from "@/lib/meetingMove";
 import { answerLabel, latestFirst, offeredAgain, toClose, unanswered, type PastMeeting } from "@shared/pastMeetings";
 
 /** Past meetings fetched at first, and how many more each "Show more" adds. */
@@ -173,6 +175,7 @@ export default function MeetingsV2() {
   const [minutesFor, setMinutesFor] = useState<{ id: number; title: string } | null>(null);
   // What came of a meeting that took place (2027-01-01): a deal, or its lead converted into one.
   const [dealFor, setDealFor] = useState<Meeting | null>(null);
+  const [moveFor, setMoveFor] = useState<Meeting | null>(null);
   const [convertLead, setConvertLead] = useState<number | null>(null);
 
   const invalidateAll = () => {
@@ -729,9 +732,10 @@ export default function MeetingsV2() {
                     </div>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild><Button aria-label="Meeting actions" variant="ghost" size="icon" className="size-7 shrink-0"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-44">
+                      <DropdownMenuContent align="end" className="w-52">
                         {m.scheduledAt && <DropdownMenuItem onClick={() => complete.mutate({ id: m.id })}><Check className="size-3.5 mr-2" /> Mark completed</DropdownMenuItem>}
                         {m.scheduledAt && <DropdownMenuItem onClick={() => complete.mutate({ id: m.id, disposition: "no_show" })}>Mark no-show</DropdownMenuItem>}
+                        {m.scheduledAt && <DropdownMenuItem onClick={() => setMoveFor(m)}><Clock className="size-3.5 mr-2" /> Move to another time</DropdownMenuItem>}
                         {m.scheduledAt && <DropdownMenuSeparator />}
                         <DropdownMenuItem
                           // Asks first (audit O28): one stray click used to cancel a real meeting.
@@ -889,17 +893,11 @@ export default function MeetingsV2() {
 
       <MinutesDialog meeting={minutesFor} onClose={() => setMinutesFor(null)} onSaved={() => invalidateMeetingReads(utils)} />
       <StartDealDialog meeting={dealFor} onClose={() => setDealFor(null)} />
+      <MoveMeetingDialog meeting={moveFor} onClose={() => setMoveFor(null)} />
       <ConvertLeadDialog leadId={convertLead} dealToo onOpenChange={(o) => { if (!o) setConvertLead(null); }} onConverted={() => invalidateMeetingReads(utils)} />
       <NewMeetingDialog open={newOpen} onOpenChange={setNewOpen} onCreate={(v) => create.mutate(v)} pending={create.isPending} />
     </Shell>
   );
-}
-
-/** ISO instant → the browser-local value a datetime-local input shows. */
-function toLocalInput(iso: string): string {
-  const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 function ProposalCard({
