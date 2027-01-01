@@ -36,6 +36,30 @@ export function calcHealth(c: { usageScore: number; engagementScore: number; sup
   return { score, tier: healthTierFor(score) };
 }
 
+type Scored = { healthScore: number; healthTier: string };
+
+/**
+ * Nobody has said how this customer is doing (2027-01-01). A new one starts at
+ * 50 and "watch", which no scoring gives (50 is "at risk"), and was called
+ * "Churn risk: medium" the moment its deal was won.
+ */
+export function isUnscored(c: Scored): boolean {
+  return c.healthScore === 50 && c.healthTier === "watch";
+}
+
+/** The score and tier as a page shows them. */
+export function healthShown(c: Scored): { label: string; tone: "success" | "info" | "warning" | "danger" | "muted"; score: string } {
+  if (isUnscored(c)) return { label: "Not scored", tone: "muted", score: "—" };
+  const tier = c.healthTier as HealthTier;
+  return { label: HEALTH_TIER_LABEL[tier] ?? c.healthTier, tone: HEALTH_TIER_TONE[tier] ?? "muted", score: String(c.healthScore) };
+}
+
+/** The same for an AI prompt, which took the starting numbers for a judgement. */
+export function healthForPrompt(c: Scored & { usageScore: number; engagementScore: number; supportScore: number }): string {
+  return isUnscored(c) ? "Health: nobody has scored this customer yet, so its health is unknown"
+    : `Health: ${c.healthScore}/100 (${c.healthTier}); usage ${c.usageScore}/100, engagement ${c.engagementScore}/100, support ${c.supportScore}/100`;
+}
+
 /** Churn risk is the tier, read as a risk: never a second set of cut-offs. */
 export function churnRiskFor(tier: string): ChurnRisk {
   if (tier === "healthy") return "low";

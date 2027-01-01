@@ -161,7 +161,7 @@ The **Forecast** view beside the board is Velocity's one forecast: the forecast 
 
 **Proposals** (/proposals) are client-facing documents with sections, milestones, a portal link and an e-signature on accept; their **Pricing** section is a versioned quote priced from the **Product catalog** (/products, on the Proposals strip), and saving it can set the deal's value.
 
-**Customers** (/customers) are won accounts with health tiers; on its strip, **Renewals** (/renewals) track contract stages from 90 days out; **QBRs** (/qbrs) hold AI-drafted prep and history.
+**Customers** (/customers) are won accounts, and companies you add yourself, with health tiers; on its strip, **Renewals** (/renewals) track contract stages from 90 days out; **QBRs** (/qbrs) hold AI-drafted prep and history, and turn next actions into tasks.
 
 ## Automate and measure
 

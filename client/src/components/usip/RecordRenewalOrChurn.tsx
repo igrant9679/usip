@@ -41,8 +41,32 @@ export function RecordRenewalOrChurn({ customer, accountName, size = "sm", class
   size?: "sm" | "xs";
   className?: string;
 }) {
-  const utils = trpc.useUtils();
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button type="button" variant="outline" size="sm" className={size === "xs" ? `h-6 px-2 text-[11px] ${className ?? ""}` : className} onClick={() => setOpen(true)}>
+        Record renewal or churn
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Record renewal or churn{accountName ? ` — ${accountName}` : ""}</DialogTitle>
+            <DialogDescription>Updates the contract and ARR; the Customers figures follow.</DialogDescription>
+          </DialogHeader>
+          <Outcome key={customer.id} customer={customer} onDone={() => setOpen(false)} />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/**
+ * Made anew each time the box opens (2027-01-01): its amount and dates were
+ * those of whichever customer the button was first drawn for, so going from
+ * one customer to the next could record a renewal at the other one's figure.
+ */
+function Outcome({ customer, onDone }: { customer: { id: number; arr?: unknown; contractStart?: unknown; contractEnd?: unknown; renewalStage?: string }; onDone: () => void }) {
+  const utils = trpc.useUtils();
   const [mode, setMode] = useState<"renewal" | "churn">("renewal");
   const term = defaultRenewalTerm(customer);
   const [newArr, setNewArr] = useState(String(Number(customer.arr ?? 0)));
@@ -52,11 +76,11 @@ export function RecordRenewalOrChurn({ customer, accountName, size = "sm", class
   const [reason, setReason] = useState("");
   // Every customer read refreshes (R31): the KPIs, the boards and this company.
   const renew = trpc.cs.recordRenewal.useMutation({
-    onSuccess: () => { invalidateCustomerReads(utils); toast.success("Renewal recorded"); setOpen(false); },
+    onSuccess: () => { invalidateCustomerReads(utils); toast.success("Renewal recorded"); onDone(); },
     onError: (e) => toast.error(e.message),
   });
   const churn = trpc.cs.recordChurn.useMutation({
-    onSuccess: () => { invalidateCustomerReads(utils); toast.success("Churn recorded"); setOpen(false); },
+    onSuccess: () => { invalidateCustomerReads(utils); toast.success("Churn recorded"); onDone(); },
     onError: (e) => toast.error(e.message),
   });
   const churned = customer.renewalStage === "churned";
@@ -64,16 +88,6 @@ export function RecordRenewalOrChurn({ customer, accountName, size = "sm", class
   const renewOk = newArr.trim() !== "" && Number.isFinite(arrNum) && arrNum >= 0 && !!termEnd && termEnd > termStart;
   return (
     <>
-      <Button type="button" variant="outline" size="sm" className={size === "xs" ? `h-6 px-2 text-[11px] ${className ?? ""}` : className}
-        onClick={() => { setMode("renewal"); setOpen(true); }}>
-        Record renewal or churn
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Record renewal or churn{accountName ? ` — ${accountName}` : ""}</DialogTitle>
-            <DialogDescription>Updates the contract and ARR; the Customers figures follow.</DialogDescription>
-          </DialogHeader>
           <div {...tablistProps("Outcome")} className="flex rounded-md border overflow-hidden text-sm">
             {(["renewal", "churn"] as const).map((m) => (
               <button key={m} {...tabProps(mode === m)} type="button" disabled={m === "churn" && churned}
@@ -101,7 +115,7 @@ export function RecordRenewalOrChurn({ customer, accountName, size = "sm", class
               </div>
               {churned && <p className="text-xs text-muted-foreground">This customer is recorded as churned; a renewal brings them back.</p>}
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={onDone}>Cancel</Button>
                 <Button type="submit" disabled={!renewOk || renew.isPending}>Record renewal</Button>
               </DialogFooter>
             </form>
@@ -123,13 +137,11 @@ export function RecordRenewalOrChurn({ customer, accountName, size = "sm", class
               </label>
               <p className="text-xs text-muted-foreground">Their ARR leaves the ARR total and counts as churned ARR for the period.</p>
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={onDone}>Cancel</Button>
                 <Button type="submit" variant="destructive" disabled={!reason.trim() || !churnedOn || churn.isPending}>Record churn</Button>
               </DialogFooter>
             </form>
           )}
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

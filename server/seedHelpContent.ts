@@ -2152,8 +2152,8 @@ export const TOURS: TourSeed[] = [
     route: "/customers",
     roleTags: ["sdr"],
     steps: [
-      { title: "Where a won deal goes", bodyMarkdown: "Moving an opportunity into a stage ticked **Won** creates the customer record automatically. This is the post-sale view: health, renewal risk and expansion.", routeTo: "/customers", targetDataTourId: "page-customers", visualTreatment: "spotlight", advanceCondition: "next_button" },
-      { title: "Renewals start here", bodyMarkdown: "A customer's **contract end date** is what feeds the Renewals page — it is the field that decides which column the card sits in. Health scores then tell you which of those need attention early.", visualTreatment: "coach", advanceCondition: "next_button" },
+      { title: "Where a won deal goes", bodyMarkdown: "Moving an opportunity into a stage ticked **Won** creates the customer record automatically, and **Add a customer** is for a company you work with already. This is the post-sale view: health, renewal risk and expansion.", routeTo: "/customers", targetDataTourId: "page-customers", visualTreatment: "spotlight", advanceCondition: "next_button" },
+      { title: "Renewals start here", bodyMarkdown: "A customer's **contract end date** is what feeds the Renewals page — it is the field that decides which column the card sits in. **Edit contract** corrects it. Health scores then tell you which of those need attention early.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
   },
   {
@@ -2178,7 +2178,7 @@ export const TOURS: TourSeed[] = [
     route: "/qbrs",
     roleTags: ["sdr"],
     steps: [
-      { title: "The review, prepared for you", bodyMarkdown: "Usage, health and history are pulled together into a review you can walk a customer through, instead of rebuilding a deck each quarter.", routeTo: "/qbrs", targetDataTourId: "page-qbrs", visualTreatment: "spotlight", advanceCondition: "next_button" },
+      { title: "The review, prepared for you", bodyMarkdown: "Usage, health and history are pulled together into a review you can walk a customer through, instead of rebuilding a deck each quarter. When you complete one, its next actions can become tasks.", routeTo: "/qbrs", targetDataTourId: "page-qbrs", visualTreatment: "spotlight", advanceCondition: "next_button" },
     ],
   },
   {

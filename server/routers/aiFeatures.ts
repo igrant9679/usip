@@ -47,7 +47,7 @@ import { getWorkspaceTimezone } from "../services/workspaceTimezone";
 import { invokeLLM, contentText } from "../_core/llm";
 import { router } from "../_core/trpc";
 import { adminWsProcedure, repProcedure, workspaceProcedure } from "../_core/workspace";
-import { CHURN_ESTIMATE_PREFIX } from "@shared/customerHealth";
+import { CHURN_ESTIMATE_PREFIX, healthForPrompt, isUnscored } from "@shared/customerHealth";
 import { npsOf } from "@shared/nps";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -95,10 +95,7 @@ export const csAiRouter = router({
 
 Customer: ${acct?.name ?? "Unknown"}
 ARR: $${Number(cust.arr ?? 0).toLocaleString()}
-Health score: ${cust.healthScore}/100 (${cust.healthTier})
-Usage score: ${cust.usageScore}/100
-Engagement score: ${cust.engagementScore}/100
-Support score: ${cust.supportScore}/100
+${healthForPrompt(cust)}
 NPS score: ${npsOf(cust) == null ? "never surveyed" : `${npsOf(cust)} (-100 to +100)`}
 Renewal stage: ${renewalStage}
 Days to renewal: ${daysToRenewal !== null ? daysToRenewal : "unknown"}
@@ -120,6 +117,8 @@ churnRiskScore: 0=no risk, 100=certain churn. Be calibrated — a healthy custom
         score = Math.max(0, Math.min(100, Math.round(Number(parsed.churnRiskScore ?? 50))));
         rationale = String(parsed.rationale ?? rationale).slice(0, 300);
       } catch {
+        // Nobody has scored them, so there is nothing to estimate from.
+        if (isUnscored(cust)) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "The AI couldn't score this customer right now, so nothing was saved. Try again in a minute." });
         // Use heuristic fallback
         score = cust.healthScore < 35 ? 75 : cust.healthScore < 55 ? 45 : 15;
         // The prefix is how the board knows to call this an estimate (R74).
@@ -159,7 +158,7 @@ churnRiskScore: 0=no risk, 100=certain churn. Be calibrated — a healthy custom
         const daysToRenewal = daysUntilContractEnd(cust.contractEnd);
         const renewalStage = renewalStageFor({ current: cust.renewalStage, contractEnd: cust.contractEnd });
         const prompt = `Customer success AI. Churn risk JSON only.
-Customer: ${acct?.name ?? "Unknown"}, ARR $${Number(cust.arr ?? 0).toLocaleString()}, health ${cust.healthScore}/100 (${cust.healthTier}), NPS ${npsOf(cust) ?? "never surveyed"}, renewal stage ${renewalStage}, days to renewal ${daysToRenewal ?? "unknown"}.
+Customer: ${acct?.name ?? "Unknown"}, ARR $${Number(cust.arr ?? 0).toLocaleString()}, ${healthForPrompt(cust)}, NPS ${npsOf(cust) ?? "never surveyed"}, renewal stage ${renewalStage}, days to renewal ${daysToRenewal ?? "unknown"}.
 Return: { "churnRiskScore": <0-100>, "rationale": "<one sentence>" }`;
         const res = await invokeLLM({ task: "scoring", messages: [{ role: "user", content: prompt }], response_format: { type: "json_object" }, max_tokens: 100 });
         const parsed = JSON.parse(contentText(res.choices?.[0]?.message?.content) || "{}");

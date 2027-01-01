@@ -87,6 +87,21 @@ const SURFACES: Array<{
   gate: RegExp;
 }> = [
   {
+    // 2027-01-01: whoever looks after a customer, set on its contract.
+    what: "a customer is looked after by somebody who works here",
+    file: "server/services/customerRevenue.ts",
+    start: "async function keeperOf(",
+    end: "return here;",
+    gate: /await activeOwnerOrNull\(workspaceId, userId\)/,
+  },
+  {
+    what: "a review's next actions go to an active keeper, or to whoever completed it",
+    file: "server/routers/cs.ts",
+    start: "completeQbr: repProcedure",
+    end: "db.insert(tasks)",
+    gate: /\(await activeOwnerOrNull\(ws, c\?\.cmUserId\)\) \?\? ctx\.user\.id/,
+  },
+  {
     // 2026-12-31: somebody declined a booked meeting by email.
     what: "a declined meeting is told to an active owner, not a departed one",
     file: "server/services/inviteAnswers.ts",
@@ -603,7 +618,8 @@ describe("every session-less path that names a member gates on active membership
     // a caller leaves with the agent; 55 with the emails about an ended membership.
     // 2026-12-31: 58, with the Task and Deal Autopilots' tasks and a sequence's
     // task step, which had no owner at all.
-    expect(SURFACES.length).toBe(60);
+    // 2027-01-01: 62, with a customer's keeper and the tasks from a review.
+    expect(SURFACES.length).toBe(62);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

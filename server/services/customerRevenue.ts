@@ -22,8 +22,10 @@
  * and the company page move with them.
  */
 import { TRPCError } from "@trpc/server";
-import { and, eq } from "drizzle-orm";
-import { contractAmendments, customers } from "../../drizzle/schema";
+import { and, eq, isNull } from "drizzle-orm";
+import { accounts, contractAmendments, customers } from "../../drizzle/schema";
+import { activeOwnerOrNull } from "../_core/activeMembers";
+import { insertIdOf } from "../_core/insertId";
 import { recordAudit } from "../audit";
 import type { getDb } from "../db";
 import { calendarDayFrom } from "./calendarDeadline";
@@ -37,6 +39,72 @@ async function customerOrThrow(db: Db, workspaceId: number, customerId: number) 
   const [c] = await db.select().from(customers).where(and(eq(customers.id, customerId), eq(customers.workspaceId, workspaceId)));
   if (!c) throw new TRPCError({ code: "NOT_FOUND", message: "Customer not found" });
   return c;
+}
+
+/** The contract's days as stored; the end, where there is one, comes after the start. */
+function termOf(start: string | Date | null | undefined, end: string | Date | null | undefined) {
+  const contractStart = calendarDayFrom(start), contractEnd = calendarDayFrom(end);
+  if (contractStart && contractEnd && contractEnd.getTime() - contractStart.getTime() < DAY_MS) throw new TRPCError({ code: "BAD_REQUEST", message: "The contract must end after it starts." });
+  return { contractStart, contractEnd };
+}
+
+/** Who looks after them works here, or nobody does. */
+async function keeperOf(workspaceId: number, userId: number | null | undefined) {
+  if (userId == null) return null;
+  const here = await activeOwnerOrNull(workspaceId, userId);
+  if (here == null) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick somebody who works in this workspace." });
+  return here;
+}
+
+/**
+ * A company you work with already, made a customer without a deal (2027-01-01).
+ * Only a won deal made one, so a customer from before Velocity needed a deal
+ * that never was, which then counted as won.
+ */
+export async function addCustomer(db: Db, input: {
+  workspaceId: number; actorUserId: number; accountId: number; arr: number;
+  /** "YYYY-MM-DD", or null where it isn't known or doesn't end. */
+  contractStart?: string | null; contractEnd?: string | null; cmUserId?: number | null;
+}): Promise<{ id: number; name: string; existed: boolean }> {
+  const [company] = await db.select({ id: accounts.id, name: accounts.name }).from(accounts)
+    .where(and(eq(accounts.id, input.accountId), eq(accounts.workspaceId, input.workspaceId), isNull(accounts.archivedAt))).limit(1);
+  if (!company) throw new TRPCError({ code: "NOT_FOUND", message: "That company isn't in Companies any more." });
+  const [existing] = await db.select({ id: customers.id }).from(customers)
+    .where(and(eq(customers.workspaceId, input.workspaceId), eq(customers.accountId, company.id))).limit(1);
+  if (existing) return { id: existing.id, name: company.name, existed: true };
+  const row = { arr: String(input.arr), ...termOf(input.contractStart, input.contractEnd), cmUserId: await keeperOf(input.workspaceId, input.cmUserId) };
+  const id = insertIdOf(await db.insert(customers).values({
+    workspaceId: input.workspaceId, accountId: company.id, ...row, renewalStage: renewalStageFor({ current: "early", contractEnd: row.contractEnd }),
+  }));
+  await recordAudit({ workspaceId: input.workspaceId, actorUserId: input.actorUserId, action: "create", entityType: "customer", entityId: id, after: { accountId: company.id, ...row } });
+  return { id, name: company.name, existed: false };
+}
+
+/**
+ * Put a customer's contract right (2027-01-01): a won deal fills it with the
+ * deal's amount and a year from that day, which may not be what was signed.
+ * No amendment and no renewal is recorded, since nothing happened.
+ */
+export async function correctContract(db: Db, input: {
+  workspaceId: number; actorUserId: number; id: number;
+  arr?: number; contractStart?: string | null; contractEnd?: string | null; cmUserId?: number | null;
+}) {
+  const c = await customerOrThrow(db, input.workspaceId, input.id);
+  if (c.renewalStage === "churned") throw new TRPCError({ code: "BAD_REQUEST", message: "This customer is recorded as churned. Record a renewal to bring them back." });
+  const dates = input.contractStart !== undefined || input.contractEnd !== undefined;
+  const term = dates && termOf(input.contractStart === undefined ? c.contractStart : input.contractStart, input.contractEnd === undefined ? c.contractEnd : input.contractEnd);
+  const patch = {
+    ...(input.arr !== undefined && { arr: String(input.arr) }),
+    ...(term && { ...term, renewalStage: renewalStageFor({ current: "early", contractEnd: term.contractEnd }) }),
+    ...(input.cmUserId !== undefined && { cmUserId: await keeperOf(input.workspaceId, input.cmUserId) }),
+  };
+  if (!Object.keys(patch).length) return { ok: true as const };
+  await db.update(customers).set(patch).where(and(eq(customers.id, c.id), eq(customers.workspaceId, input.workspaceId)));
+  await recordAudit({
+    workspaceId: input.workspaceId, actorUserId: input.actorUserId, action: "update", entityType: "customer", entityId: c.id,
+    before: { arr: c.arr, contractStart: c.contractStart, contractEnd: c.contractEnd, cmUserId: c.cmUserId, renewalStage: c.renewalStage }, after: patch,
+  });
+  return { ok: true as const };
 }
 
 export async function recordCustomerRenewal(db: Db, input: {

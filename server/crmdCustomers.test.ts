@@ -110,7 +110,7 @@ describe("U26: the company page shows the customer's health and ARR", () => {
     expect(page).toContain("<CustomerHealthCard accountId={id} accountName={c.name} />");
     const card = page.slice(page.indexOf("export function CustomerHealthCard("), page.indexOf("function Detail("));
     expect(card).toContain("trpc.cs.forAccount.useQuery({ accountId }");
-    expect(card).toContain('label="Health score" value={`${cust.healthScore} / 100`}');
+    expect(card).toContain('label="Health score" value={isUnscored(cust) ? null : `${cust.healthScore} / 100`}');
     expect(card).toContain("formatAmount(cust.activeArr)");
     expect(card).toContain("<RecordRenewalOrChurn customer={cust} accountName={accountName} />");
   });

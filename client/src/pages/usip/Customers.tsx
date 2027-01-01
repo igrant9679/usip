@@ -13,22 +13,21 @@ import { useEffect, useRef, useState } from "react";
 import { urlParam, useUrlState } from "@/lib/urlState";
 import { toast } from "sonner";
 import { pressable } from "@/lib/pressable";
-import { churnRiskFor, HEALTH_TIER_LABEL, HEALTH_TIER_TONE, type HealthTier } from "@shared/customerHealth";
+import { churnRiskFor, healthShown, isUnscored } from "@shared/customerHealth";
 import { npsOf } from "@shared/nps";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIsMobile } from "@/hooks/useMobile";
 import { RecordCards } from "@/components/usip/RecordCards";
 import { RecordRenewalOrChurn } from "@/components/usip/RecordRenewalOrChurn";
+import { AddCustomer, CustomerContract } from "@/components/usip/CustomerContract";
+import { formatCalendarDate } from "@shared/calendarDate";
 
 type CustomerSort = "health" | "arr" | "renewal" | "name" | "nps";
 /** What the table's headings sort by, for the cards a phone shows. */
 const CUSTOMER_SORTS: Array<[CustomerSort, string]> = [["health", "Health"], ["arr", "ARR"], ["renewal", "Renewal"], ["name", "Name"], ["nps", "NPS"]];
 
-// The tiers the server writes, coloured from the one shared reading (R58).
-// This listed "thriving" and "neutral", which no customer holds, and missed
-// "watch", so a watch customer's pill had no colour.
-const TIER_TONE: Record<string, "success" | "info" | "warning" | "danger"> = HEALTH_TIER_TONE;
-const tierName = (tier: string) => HEALTH_TIER_LABEL[tier as HealthTier] ?? tier;
+/** The amendment types by the words people use; the page showed "price_change". */
+const AMENDMENT: Record<string, string> = { upgrade: "Upgrade", downgrade: "Downgrade", addon: "Add-on", renewal: "Renewal", termination: "Termination", price_change: "Price change" };
 
 export default function Customers() {
   // In the address, so a deal that was won and the company's page can open theirs (2027-01-01).
@@ -121,6 +120,7 @@ export default function Customers() {
       <PageHeader title="Customers" description="Track customer health scores, renewal risk and NPS after the sale, and spot at-risk accounts early." pageKey="customers"
         icon={<HeartHandshake className="size-5" />}
       >
+        {(kpis?.recordCount ?? 0) > 0 && <AddCustomer onAdded={setSelected} />}
         {isAdminRole(current?.role) && (kpis?.recordCount ?? 0) > 0 && (
           <ConfirmButton
             size="sm"
@@ -173,15 +173,15 @@ export default function Customers() {
                       primary={(c: any) => (
                         <div className="flex items-start gap-2">
                           <span className="min-w-0 flex-1">{c.account?.name ?? "—"}</span>
-                          <StatusPill tone={TIER_TONE[c.healthTier] ?? "muted"}>{tierName(c.healthTier)}</StatusPill>
+                          <StatusPill tone={healthShown(c).tone}>{healthShown(c).label}</StatusPill>
                           <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{deleteButton(c)}</span>
                         </div>
                       )}
                       fields={[
-                        { key: "health", label: "Health", render: (c: any) => c.healthScore },
+                        { key: "health", label: "Health", render: (c: any) => healthShown(c).score },
                         { key: "arr", label: "ARR", render: (c: any) => fmt$(Number(c.arr ?? 0)) },
                         { key: "nps", label: "NPS", render: (c: any) => npsOf(c) },
-                        { key: "renewal", label: "Renewal", render: (c: any) => fmtDate(c.contractEnd) },
+                        { key: "renewal", label: "Renewal", render: (c: any) => formatCalendarDate(c.contractEnd) },
                       ]} />
                   </>
                 ) :
@@ -196,13 +196,13 @@ export default function Customers() {
                     {list!.map((c: any) => (
                       <tr key={c.id} {...pressable(() => setSelected(c.id), { row: true })} className={`cursor-pointer hover:bg-secondary/30 ${selected === c.id ? "bg-secondary/40" : ""}`}>
                         <td className="px-3 py-2 font-medium">{c.account?.name ?? "—"}</td>
-                        <td className="px-3 py-2"><StatusPill tone={TIER_TONE[c.healthTier] ?? "muted"}>{tierName(c.healthTier)}</StatusPill></td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums">{c.healthScore}</td>
+                        <td className="px-3 py-2"><StatusPill tone={healthShown(c).tone}>{healthShown(c).label}</StatusPill></td>
+                        <td className="px-3 py-2 text-right font-mono tabular-nums">{healthShown(c).score}</td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums whitespace-nowrap">{fmt$(Number(c.arr ?? 0))}</td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums">{npsOf(c) ?? "—"}</td>
                         {/* contractEnd, not renewalDate — the latter is not a
                             column, so this cell was always empty. */}
-                        <td className="px-3 py-2 text-right text-xs text-muted-foreground">{fmtDate(c.contractEnd)}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right text-xs text-muted-foreground">{formatCalendarDate(c.contractEnd)}</td>
                         <td className="px-1 py-2 text-right" onClick={(e) => e.stopPropagation()}>
                           {deleteButton(c)}
                         </td>
@@ -227,7 +227,7 @@ export default function Customers() {
               <>
                 {(() => {
                   const r = churnRisk(detail.data.healthTier);
-                  return r.tier !== "low" ? (
+                  return r.tier !== "low" && !isUnscored(detail.data) ? (
                     <div className={`rounded-md border p-3 flex items-start gap-2 text-xs ${r.tone === "danger" ? "bg-rose-50 border-rose-300 dark:bg-rose-950/30 dark:border-rose-900" : "bg-amber-50 border-amber-300 dark:bg-amber-950/30 dark:border-amber-900"}`}>
                       <AlertTriangle className="size-4 mt-0.5" />
                       <div>
@@ -243,10 +243,10 @@ export default function Customers() {
                 <div className="flex items-center gap-2 text-xs">
                   <RecordRenewalOrChurn customer={detail.data} accountName={detail.data.account?.name ?? null} />
                   {detail.data.renewalStage === "churned" && (detail.data as any).churnReason && (
-                    <span className="text-muted-foreground">Churned{(detail.data as any).churnedAt ? ` ${fmtDate((detail.data as any).churnedAt)}` : ""}: {(detail.data as any).churnReason}</span>
+                    <span className="text-muted-foreground">Churned{(detail.data as any).churnedAt ? ` ${formatCalendarDate((detail.data as any).churnedAt)}` : ""}: {(detail.data as any).churnReason}</span>
                   )}
                 </div>
-                <Section title={detail.data.account?.name ?? "Customer"} description={`Health ${detail.data.healthScore} · ${tierName(detail.data.healthTier)}`} right={<Button size="sm" variant="outline" className="bg-card" onClick={() => setDrawer({ id: detail.data!.id, name: detail.data!.account?.name ?? "Customer" })}><FolderOpen className="size-3 mr-1" />Timeline & files</Button>}>
+                <Section title={detail.data.account?.name ?? "Customer"} description={isUnscored(detail.data) ? "Not scored yet: move the sliders to say how they are doing." : `Health ${detail.data.healthScore} · ${healthShown(detail.data).label}`} right={<Button size="sm" variant="outline" className="bg-card" onClick={() => setDrawer({ id: detail.data!.id, name: detail.data!.account?.name ?? "Customer" })}><FolderOpen className="size-3 mr-1" />Timeline & files</Button>}>
                   <div className="p-3 space-y-2 text-xs">
                     {/* Each slider saves when it is let go, and sends only
                         its own value (R58): every step of a drag sent all
@@ -262,6 +262,7 @@ export default function Customers() {
                     <span className="ml-auto font-mono font-semibold text-emerald-700 dark:text-emerald-400">{fmt$(Number(detail.data.expansionPotential ?? 0))}</span>
                   </div>}
                 </Section>
+                <CustomerContract key={detail.data.id} customer={detail.data} />
                 <Section title="NPS trend">
                   {npsOf(detail.data) == null
                     ? <p className="p-3 text-xs text-muted-foreground">No score yet. Add one below.</p>
@@ -286,7 +287,7 @@ export default function Customers() {
                   <ul className="divide-y">
                     {(amendments.data ?? []).length === 0 ? <li className="p-3 text-xs text-muted-foreground">No amendments yet.</li> : amendments.data!.map((a) => (
                       <li key={a.id} className="p-3 text-xs">
-                        <div className="flex items-center gap-2"><StatusPill tone="info">{a.type}</StatusPill><span className="font-mono tabular-nums whitespace-nowrap">{fmt$(Number(a.arrDelta ?? 0))}</span><span className="text-muted-foreground ml-auto whitespace-nowrap">{fmtDate(a.effectiveAt)}</span></div>
+                        <div className="flex items-center gap-2"><StatusPill tone="info">{AMENDMENT[a.type] ?? a.type}</StatusPill><span className="font-mono tabular-nums whitespace-nowrap">{fmt$(Number(a.arrDelta ?? 0))}</span><span className="text-muted-foreground ml-auto whitespace-nowrap">{formatCalendarDate(a.effectiveAt)}</span></div>
                         <div className="text-muted-foreground mt-1">{a.notes}</div>
                       </li>
                     ))}
@@ -306,7 +307,7 @@ export default function Customers() {
           effectiveAt: f.get("effectiveAt") ? new Date(String(f.get("effectiveAt"))).toISOString() : new Date().toISOString(),
           notes: String(f.get("notes") ?? "") || undefined,
         })}>
-        <SelectField name="type" label="Type" options={["upgrade", "downgrade", "addon", "renewal", "termination", "price_change"].map((t) => ({ value: t, label: t }))} defaultValue="upgrade" />
+        <SelectField name="type" label="Type" options={Object.entries(AMENDMENT).map(([value, label]) => ({ value, label }))} defaultValue="upgrade" />
         <Field name="arrDelta" label="Δ ARR" type="money" allowNegative defaultValue={0} />
         <Field name="effectiveAt" label="Effective" type="date" />
         <TextareaField name="notes" label="Notes" />

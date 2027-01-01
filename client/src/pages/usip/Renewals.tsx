@@ -1,4 +1,5 @@
-import { fmt$, fmtDate, StatusPill } from "@/components/usip/Common";
+import { fmt$, StatusPill } from "@/components/usip/Common";
+import { formatCalendarDate } from "@shared/calendarDate";
 import { CUSTOMERS_STRIP } from "@/lib/pageStrips";
 import { NoCustomersYet } from "@/components/usip/NoCustomersYet";
 import { PageHeader, QueryError, Shell, TableSkeleton, SubNav } from "@/components/usip/Shell";
@@ -7,8 +8,9 @@ import { invalidateCustomerReads } from "@/lib/crmCache";
 import { RecordRenewalOrChurn } from "@/components/usip/RecordRenewalOrChurn";
 import { RENEWAL_STAGES, RENEWAL_STAGE_LABELS, type RenewalStage } from "@shared/renewalStage";
 import { RefreshCw, RotateCw, Sparkles, AlertTriangle } from "lucide-react";
-import { HEALTH_TIER_TONE, isChurnEstimate, type HealthTier } from "@shared/customerHealth";
+import { healthShown, isChurnEstimate, isUnscored } from "@shared/customerHealth";
 import { useMemo } from "react";
+import { Link } from "wouter";
 import { toast } from "sonner";
 
 /**
@@ -87,17 +89,17 @@ export default function Renewals() {
                 <div className="flex-1 p-2 space-y-2 min-h-[60vh]">
                   {items.map((c) => (
                     <div key={c.id} className="bg-card border rounded p-2.5">
-                      <div className="text-sm font-medium truncate">{c.account?.name ?? "—"}</div>
+                      <Link href={`/customers?customer=${c.id}`} className="block truncate text-sm font-medium hover:underline">{c.account?.name ?? "—"}</Link>
                       <div className="flex items-center justify-between mt-1.5">
                         <div className="font-mono text-sm tabular-nums whitespace-nowrap">{fmt$(Number(c.arr ?? 0))}</div>
-                        <StatusPill tone={HEALTH_TIER_TONE[c.healthTier as HealthTier] ?? "muted"}>
-                          {c.healthScore}
+                        <StatusPill tone={healthShown(c).tone}>
+                          {isUnscored(c) ? healthShown(c).label : c.healthScore}
                         </StatusPill>
                       </div>
                       {/* The column is contractEnd — customers has no
                           renewalDate field, so this line rendered "—" on
                           every card (audit 2026-09-20). */}
-                      <div className="text-[11px] text-muted-foreground mt-1">Renewal {fmtDate(c.contractEnd)}</div>
+                      <div className="text-[11px] text-muted-foreground mt-1">Renewal {formatCalendarDate(c.contractEnd)}</div>
                       {c.renewalStage === "churned" && c.churnReason && <div className="text-[11px] text-muted-foreground mt-0.5 truncate" title={c.churnReason}>Why: {c.churnReason}</div>}
                       {/* The outcome, recorded from the card (F36). */}
                       <RecordRenewalOrChurn customer={c} accountName={c.account?.name ?? null} size="xs" className="mt-1.5" />

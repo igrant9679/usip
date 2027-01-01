@@ -3,9 +3,11 @@ import { and, asc, count, desc, eq, inArray, like, sql } from "drizzle-orm";
 import { calendarDayFrom } from "../services/calendarDeadline";
 import { currentRanges, customerArrTotals } from "../services/dealMetrics";
 import { getWorkspaceTimezone } from "../services/workspaceTimezone";
-import { recordCustomerChurn, recordCustomerRenewal } from "../services/customerRevenue";
+import { addCustomer, correctContract, recordCustomerChurn, recordCustomerRenewal } from "../services/customerRevenue";
 import { z } from "zod";
-import { accounts, contractAmendments, customers, qbrs, supportTickets } from "../../drizzle/schema";
+import { accounts, contractAmendments, customers, qbrs, supportTickets, tasks } from "../../drizzle/schema";
+import { activeOwnerOrNull } from "../_core/activeMembers";
+import { startOfNextWorkspaceDay } from "../services/workspaceTimezone";
 import { recordAudit } from "../audit";
 import { getDb } from "../db";
 import { invokeLLM } from "../_core/llm";
@@ -13,7 +15,7 @@ import { router } from "../_core/trpc";
 import { adminWsProcedure, managerProcedure, repProcedure, workspaceProcedure } from "../_core/workspace";
 import { renewalStageFor, type RenewalStage } from "@shared/renewalStage";
 // The one score → tier reading (R58), shared with the pages that colour it.
-import { calcHealth } from "@shared/customerHealth";
+import { calcHealth, healthForPrompt } from "@shared/customerHealth";
 import { npsOf, npsTotals } from "@shared/nps";
 import { affectedRowsOf } from "../_core/claim";
 
@@ -50,6 +52,10 @@ export function qbrWhen(scheduledAt: string, durationMinutes?: number): { schedu
   if (!day) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick the QBR's day." });
   return { scheduledAt: day, durationMinutes: null };
 }
+
+const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a day");
+/** A contract as typed: what it is worth a year, its days, and who looks after them. */
+const CONTRACT = { arr: z.number().min(0).max(1e12), contractStart: DAY.nullish(), contractEnd: DAY.nullish(), cmUserId: z.number().int().positive().nullish() };
 
 /** The companies behind these customers. Reading every company in the workspace for them took three seconds at 4,810. */
 async function accountsOf(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, cs: Array<{ accountId: number }>) {
@@ -120,6 +126,20 @@ export const csRouter = router({
     if (!c) return null;
     const totals = customerArrTotals([c]);
     return { ...withStage(c), activeArr: totals.arr };
+  }),
+
+  /** A company that is a customer already, without a deal (2027-01-01). */
+  add: repProcedure.input(z.object({ accountId: z.number().int().positive(), ...CONTRACT })).mutation(async ({ ctx, input }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    return addCustomer(db, { workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, ...input });
+  }),
+
+  /** Put the contract's figure, days or keeper right: a correction, no renewal. */
+  updateContract: repProcedure.input(z.object({ id: z.number(), ...CONTRACT, arr: CONTRACT.arr.optional() })).mutation(async ({ ctx, input }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    return correctContract(db, { workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, ...input });
   }),
 
   /** Record a renewal: the new term and ARR (F36). Through services/customerRevenue. */
@@ -374,7 +394,7 @@ export const csRouter = router({
         task: "documents",
         messages: [
           { role: "system", content: "You prepare quarterly business review briefs. Output JSON only." },
-          { role: "user", content: `Customer: ${a?.name}\nARR: $${c?.arr}\nHealth: ${c?.healthTier} (score ${c?.healthScore})\nNPS: ${(c && npsOf(c)) ?? "never surveyed"}\nUsage: ${c?.usageScore} Engagement: ${c?.engagementScore} Support: ${c?.supportScore}\n\nReturn JSON {wins:[string],risks:[string],asks:[string],agenda:[string]} — 3 items each.` },
+          { role: "user", content: `Customer: ${a?.name}\nARR: $${c?.arr}\n${healthForPrompt(c)}\nNPS: ${npsOf(c) ?? "never surveyed"}\n\nReturn JSON {wins:[string],risks:[string],asks:[string],agenda:[string]} — 3 items each.` },
         ],
         response_format: {
           type: "json_schema",
@@ -411,10 +431,40 @@ export const csRouter = router({
     return { prep };
   }),
 
-  completeQbr: repProcedure.input(z.object({ id: z.number(), notes: z.string().optional(), nextActions: z.array(z.string()).optional() })).mutation(async ({ ctx, input }) => {
+  /**
+   * With `asTasks`, each next action is also a task on the company, due in a
+   * week, for whoever looks after the customer (2027-01-01): the actions were
+   * lines under a finished review, where nobody came back to them.
+   */
+  completeQbr: repProcedure.input(z.object({
+    id: z.number(), notes: z.string().optional(), nextActions: z.array(z.string().trim().min(1).max(500)).max(50).optional(), asTasks: z.boolean().optional(),
+  })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    await db.update(qbrs).set({ status: "completed", completedAt: new Date(), notes: input.notes, nextActions: input.nextActions ?? [] }).where(and(eq(qbrs.id, input.id), eq(qbrs.workspaceId, ctx.workspace.id)));
+    const ws = ctx.workspace.id, actions = input.nextActions ?? [];
+    // Claimed first, so a second press makes no second set of tasks.
+    const done = await db.update(qbrs).set({ status: "completed", completedAt: new Date(), notes: input.notes, nextActions: actions })
+      .where(and(eq(qbrs.id, input.id), eq(qbrs.workspaceId, ws), eq(qbrs.status, "scheduled")));
+    if (!affectedRowsOf(done)) throw new TRPCError({ code: "BAD_REQUEST", message: "This review is no longer waiting to be held." });
+    if (!input.asTasks || !actions.length) return { ok: true, tasks: 0 };
+    const [c] = await db.select({ accountId: customers.accountId, cmUserId: customers.cmUserId }).from(customers)
+      .innerJoin(qbrs, eq(qbrs.customerId, customers.id)).where(and(eq(qbrs.id, input.id), eq(qbrs.workspaceId, ws), eq(customers.workspaceId, ws))).limit(1);
+    const ownerUserId = (await activeOwnerOrNull(ws, c?.cmUserId)) ?? ctx.user.id;
+    // The end of the workspace's day, a week on.
+    const dueAt = new Date((await startOfNextWorkspaceDay(ws, new Date(Date.now() + 7 * 86_400_000))).getTime() - 60_000);
+    await db.insert(tasks).values(actions.map((a) => ({
+      workspaceId: ws, title: a.slice(0, 240), description: "From a quarterly business review.", type: "follow_up" as const, ownerUserId, dueAt,
+      ...(c ? { relatedType: "account", relatedId: c.accountId } : {}),
+    })));
+    return { ok: true, tasks: actions.length };
+  }),
+
+  /** A review that won't be held (2027-01-01): the page had a Cancelled group and no way into it, so it stayed overdue. Nothing is sent. */
+  cancelQbr: repProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    const r = await db.update(qbrs).set({ status: "cancelled" }).where(and(eq(qbrs.id, input.id), eq(qbrs.workspaceId, ctx.workspace.id), eq(qbrs.status, "scheduled")));
+    if (!affectedRowsOf(r)) throw new TRPCError({ code: "BAD_REQUEST", message: "Only a scheduled QBR can be cancelled." });
     return { ok: true };
   }),
 
