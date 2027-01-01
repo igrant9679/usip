@@ -100,7 +100,9 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-header"
-      className={cn("flex flex-col gap-1.5 p-4", className)}
+      // shrink-0: a .flex may shrink here (index.css), so in a panel longer
+      // than the screen the title was printed over the line under it (2027-01-01).
+      className={cn("flex shrink-0 flex-col gap-1.5 p-4", className)}
       {...props}
     />
   );
@@ -110,7 +112,7 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-footer"
-      className={cn("mt-auto flex flex-col gap-2 p-4", className)}
+      className={cn("mt-auto flex shrink-0 flex-col gap-2 p-4", className)}
       {...props}
     />
   );

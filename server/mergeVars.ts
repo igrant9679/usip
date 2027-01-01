@@ -23,7 +23,7 @@ import { getDb } from "./db";
 import { isActiveMember } from "./_core/activeMembers";
 import { contacts, accounts, leads, prospects, bookingLinks, users, workspaceSettings } from "../drizzle/schema";
 import { escapeHtml } from "@shared/escapeHtml";
-import { isHtmlBody } from "@shared/emailBody";
+import { isHtmlBody, linkAddresses, linkWritten } from "@shared/emailBody";
 import { printableName } from "@shared/fieldHygiene";
 import { unguessableSlug } from "@shared/slugify";
 import { isValidTimezone } from "@shared/availability";
@@ -366,13 +366,8 @@ export function textToHtml(text: string): string {
   const escaped = escapeHtml(text);
 
   // Render Markdown links [label](url) AND bare URLs in a single pass so a URL
-  // inside a Markdown link isn't double-wrapped. The Markdown alternative is
-  // tried first and consumes the whole token, so its url can't re-match as bare.
-  const linked = escaped.replace(
-    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"]+)/g,
-    (_m, label: string, mdUrl: string, bareUrl: string) =>
-      mdUrl ? `<a href="${mdUrl}">${label}</a>` : `<a href="${bareUrl}">${bareUrl}</a>`,
-  );
+  // inside a Markdown link isn't double-wrapped.
+  const linked = linkAddresses(escaped);
 
   // Wrap in minimal HTML
   return `<!DOCTYPE html><html><body><p>${linked.replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p></body></html>`;
@@ -389,7 +384,7 @@ export function textToHtml(text: string): string {
  */
 export function bodyToHtmlDocument(body: string): string {
   if (isHtmlBody(body)) {
-    return `<!DOCTYPE html><html><body>${body}</body></html>`;
+    return `<!DOCTYPE html><html><body>${linkWritten(body)}</body></html>`;
   }
   return textToHtml(body);
 }

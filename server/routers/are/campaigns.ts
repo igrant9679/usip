@@ -61,6 +61,7 @@ import { assertInWorkspace, requireInWorkspace } from "../../services/foreignIds
 import { campaignPreflight, preflightRefusal } from "../../services/are/campaignPreflight";
 import { assertMayStart, assertTimezoneChosen } from "../../services/are/campaignStart";
 import { addressHoldRows, campaignEmails } from "../../services/are/emailGate";
+import { peopleWithGaps } from "../../services/are/stepGaps";
 import { icpProfiles } from "../../../drizzle/schema";
 import { affectedRowsOf, claimRow } from "../../_core/claim";
 import { assertOwnSettings, borrowedGroups } from "../../services/sharedSettings";
@@ -1315,6 +1316,11 @@ export const campaignsRouter = router({
         .orderBy(desc(sql`count(*)`))
         .limit(3);
 
+      // A message with a gap nobody has filled ("[your link]"): nothing goes to
+      // its person until somebody does (stepGaps.ts). Theirs are listed on the
+      // Sequences tab under "Has a gap".
+      const withGaps = await peopleWithGaps(db, wsId, { campaignId: campId });
+
       // "Paused" is THREE distinct facts, and collapsing them would reproduce
       // exactly the uselessness F11 exists to fix: a campaign can be `active`
       // itself while every prospect is held and the workspace pause is on.
@@ -1360,6 +1366,7 @@ export const campaignsRouter = router({
           count: num(copyHeld),
           reasons: heldReasons.map((r) => ({ reason: r.reason, count: Number(r.n) })),
         },
+        gaps: withGaps.size,
         cap: {
           cap: campaign.dailySendCap,
           sentToday: num(sentToday),
@@ -1395,6 +1402,7 @@ export const campaignsRouter = router({
         : !windowOpen && num(due) > 0 ? "windowClosed"
         : gates.cap.remaining === 0 ? "capUsed"
         : gates.copyHeld.count > 0 ? "copyHeld"
+        : gates.gaps > 0 ? "gaps"
         : gates.addressHeld > 0 ? "addressHeld"
         : gates.noEmail > 0 ? "noEmail"
         : gates.unusableSequence > 0 ? "unusableSequence"

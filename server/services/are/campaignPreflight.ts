@@ -18,7 +18,8 @@
  * nothing behind it holds those steps, the UTC zone is asked about by the
  * first launch itself, and the pause holds every send until it is lifted. A
  * campaign that has been stopped a while also says who has not heard from it
- * for over QUIET_DAYS days (2026-12-31).
+ * for over QUIET_DAYS days (2026-12-31), and one with an unfinished message who
+ * waits for it (2027-01-01).
  *
  * Read-only. Each read that fails reads as "not ready" for its own check
  * only, so one bad read never hides the others.
@@ -31,6 +32,7 @@ import { campaignSources } from "@shared/areSources";
 import { CANT_START, LINKEDIN_HREF, NO_AUDIENCE, NO_LINKEDIN, NO_SENDER, SENDER_HREF } from "@shared/startRefusal";
 import { campaignAudience } from "./campaignAudience";
 import { pickLinkedInAccount } from "./linkedinStep";
+import { peopleWithGaps } from "./stepGaps";
 import { getReoonKey } from "../reoon";
 import { isOutboundPaused } from "../outboundPause";
 import { sourceListFor } from "../prospectPool";
@@ -38,7 +40,7 @@ import { applySingleSource, singleSourceFor } from "../prospectSourceChoice";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
-export type PreflightKey = "sender" | "linkedin" | "reoon" | "sources" | "audience" | "quiet" | "timezone" | "pause";
+export type PreflightKey = "sender" | "linkedin" | "reoon" | "sources" | "audience" | "gaps" | "quiet" | "timezone" | "pause";
 
 /** A person whose last step went out longer ago than this is named before the campaign starts again. */
 export const QUIET_DAYS = 30;
@@ -164,6 +166,21 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
           href: "/are/icp",
         });
       }
+    }
+  }
+
+  /* A message with a gap in it ("[your link]") is not sent, nor is anything
+     after it to that person, until somebody fills it in (stepGaps.ts). */
+  {
+    const gaps = await peopleWithGaps(db, workspaceId, { campaignId: c.id }).catch(() => null);
+    if (gaps && gaps.size > 0) {
+      const one = gaps.size === 1;
+      const like = Array.from(gaps.values())[0]![0]!.gaps[0]!;
+      checks.push({
+        key: "gaps", label: "Unfinished messages", ok: false, blocking: false,
+        detail: `${gaps.size.toLocaleString("en-US")} ${one ? "person's message has" : "people's messages have"} a gap to fill in, like ${like}. Nothing goes to ${one ? "them" : "those people"} until somebody fills it in.`,
+        href: `/are/campaigns/${c.id}?tab=sequences&seq=gaps`,
+      });
     }
   }
 

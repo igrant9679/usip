@@ -97,7 +97,8 @@ import { mergeOwnRequestContext, mergeRequestContext } from "./_core/requestCont
 import { queueIdentityIndexFor, queueIdentityKeys } from "./services/are/queueIdentity";
 import { promoteApprovedProspects } from "./services/are/approvePromotion";
 import { areNotify } from "./routers/are/notify";
-import { applyMerge, underCurrentName } from "./services/are/stepText";
+import { peopleWithGaps } from "./services/are/stepGaps";
+import { applyMerge, stepSubject, underCurrentName } from "./services/are/stepText";
 export { applyMerge };
 import {
   buildQuickenrichFilters,
@@ -132,7 +133,7 @@ import { dropNeverTarget, neverTargetHit, neverTargetReason } from "@shared/rese
 import { campaignNeverTarget } from "./services/research/neverTarget";
 import { downstreamAccountFor, hasSellerDownstreamLink } from "./services/research/downstreamAccounts";
 import { perSectorSliceGroups, pickFallback, researchTargeting, sliceGroupKey, vendorGroupFor, workspaceIcpFallback, type SliceGroup } from "./services/research/targetingPrior";
-import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
+import { isHtmlBody, htmlBodyToText, linkAddresses, linkWritten } from "@shared/emailBody";
 import { inSendWindow } from "./services/sendWindow";
 import { noticeCampaignFinished } from "./services/are/campaignFinished";
 import { recountCampaignCounters } from "./services/are/campaignCounters";
@@ -248,14 +249,8 @@ function textToHtml(text: string): string {
   // and everything after it parsed as more attributes — in outreach HTML that
   // goes to a prospect.
   const esc = escapeHtml(text);
-  // Render Markdown links [label](url) AND bare URLs in one pass (no double-wrap),
-  // so a {{bookingLink}} CTA — or any link — is actually clickable.
-  const linked = esc.replace(
-    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"]+)/g,
-    (_m, label: string, mdUrl: string, bareUrl: string) =>
-      mdUrl ? `<a href="${mdUrl}">${label}</a>` : `<a href="${bareUrl}">${bareUrl}</a>`,
-  );
-  return linked
+  // So a {{bookingLink}} CTA — or any link — is actually clickable.
+  return linkAddresses(esc)
     .split(/\n{2,}/)
     .map((para) => `<p>${para.replace(/\n/g, "<br>")}</p>`)
     .join("\n");
@@ -2107,6 +2102,13 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
         for (const r of held) heldCopy.add(r.id);
       }
       let copyHeldSteps = 0;
+      /**
+       * Nor is anything sent to somebody one of whose messages still has a gap
+       * in it ("[your asset link]"): a person fills it in first (stepGaps.ts).
+       * All of theirs wait, as with held copy: a later step speaks of this one.
+       */
+      const withGaps = dueProspectIds.length > 0 ? await peopleWithGaps(db, wsId, { campaignId: campId, ids: dueProspectIds }) : new Map<number, unknown>();
+      let gapSteps = 0;
 
       /**
        * A tick that is already sending stops when someone pauses (audit A29).
@@ -2125,10 +2127,10 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
           if (stoppedMidTick) break;
           sendsSinceCheck = 0;
         }
-        if (heldCopy.has(step.prospectQueueId)) {
+        if (heldCopy.has(step.prospectQueueId) || withGaps.has(step.prospectQueueId)) {
           await db.update(areExecutionQueue).set({ scheduledAt: new Date(Date.now() + COPY_HELD_MS) })
             .where(and(eq(areExecutionQueue.id, step.id), eq(areExecutionQueue.status, "scheduled")));
-          copyHeldSteps++;
+          if (heldCopy.has(step.prospectQueueId)) copyHeldSteps++; else gapSteps++;
           continue;
         }
         /**
@@ -2358,7 +2360,7 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
         // self-book from fully-autonomous ARE outreach. Resolved once per campaign.
         if (bookingUrl === undefined) bookingUrl = await resolveBookingUrl(wsId, campaign.ownerUserId);
         const named = await withCurrentName(db, wsId, p);
-        const subject = applyMerge(mc.subject || `A quick note for ${named.firstName || "you"}`, named, bookingUrl);
+        const subject = applyMerge(stepSubject(mc.subject, named), named, bookingUrl);
         const body = applyMerge(mc.body ?? "", named, bookingUrl);
         // Send through the workspace sender POOL (rotates across connected
         // accounts, per-account daily-limit enforced) — better cold-outreach
@@ -2393,7 +2395,7 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
           optOutMessage = prefs?.optOutEnabled ? (prefs.optOutText ?? null) : null;
         }
         let html = injectTracking(
-          bodyIsHtml ? `<!DOCTYPE html><html><body>${body}</body></html>` : textToHtml(body),
+          bodyIsHtml ? `<!DOCTYPE html><html><body>${linkWritten(body)}</body></html>` : textToHtml(body),
           trackingToken,
           appBaseUrl,
           {
@@ -2553,6 +2555,10 @@ async function tickCampaign(campaign: Campaign, result: AreEngineResult, step: E
       if (copyHeldSteps > 0) {
         await emitLog(wsId, campId, "dispatch", "warn",
           `${copyHeldSteps} due step${copyHeldSteps === 1 ? " was" : "s were"} not sent: the prospect's copy breaks an avoid rule from your research — open the prospect to release or regenerate it.`);
+      }
+      if (gapSteps > 0) {
+        await emitLog(wsId, campId, "dispatch", "warn",
+          `${gapSteps} due step${gapSteps === 1 ? " was" : "s were"} not sent: a message to that person still has a gap in it, like [your link]. Fill it in on the Sequences tab, under "Has a gap".`);
       }
     }
     await emitLog(wsId, campId, "dispatch", "info",

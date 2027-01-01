@@ -256,7 +256,7 @@ describe("every suggestion the rules can make", () => {
       areApprovals: { count: 2, byCampaign: [{ campaignId: 1, name: "A", count: 2 }] }, routingSuggestions: { count: 2 }, campaignProposals: { count: 2 },
       pausedCampaigns: [{ id: 1, name: "A" }],
     }, { activeCampaigns: 0 }),
-    ...["workspacePaused", "campaignNotActive", "windowClosed", "capUsed", "copyHeld", "noEmail", "unusableSequence", "noDossier", "enrichmentFailed", "prospectsPaused", "queueFull"]
+    ...["workspacePaused", "campaignNotActive", "windowClosed", "capUsed", "copyHeld", "gaps", "noEmail", "unusableSequence", "noDossier", "enrichmentFailed", "prospectsPaused", "queueFull"]
       .flatMap((r) => campaignCandidates({ id: 1, name: "A", status: "paused" }, { topReason: r, gates: {}, sending: {} }, 2)),
     ...inboxCandidates({ unhandledReplies: { count: 5 }, socialReplies: { count: 1 } }, { willing_to_meet: 1, follow_up_question: 1, person_referral: 1 }),
     ...personCandidates({ id: 1, hasEmail: true, repliesWaiting: 1, latestReplyClass: "unsubscribe", overdueTasks: 1, campaigns: [{ name: "A", status: "pending" }] }),
@@ -276,7 +276,7 @@ describe("every suggestion the rules can make", () => {
       expect(["navigate", "ask"], c.id).toContain(c.action.type);
       expect(c.action.label.length, c.id).toBeGreaterThan(3);
       if (c.action.type === "navigate") {
-        const path = c.action.href.split("?")[0];
+        const path = c.action.href.split("?")[0].replace(/\/\d+$/, "/:id");
         // A settings link must name a section the hub really has.
         const section = path.startsWith("/v2/settings/") ? path.slice("/v2/settings/".length) : null;
         const routed = section

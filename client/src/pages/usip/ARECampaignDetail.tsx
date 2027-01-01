@@ -1133,7 +1133,7 @@ const STATUS_STYLE: Record<string, { label: string; cls: string }> = {
   replied:   { label: "Replied",   cls: "bg-violet-500/15 text-violet-700 dark:text-violet-400" },
   skipped:   { label: "Skipped",   cls: "bg-zinc-500/10 text-zinc-600 dark:text-zinc-400" },
 };
-const FILTERS = ["all", "enrolled", "paused", "approved", "pending", "canceled", "completed", "replied"] as const;
+const FILTERS = ["all", "enrolled", "paused", "approved", "pending", "canceled", "completed", "replied", "gaps"] as const;
 type FilterKey = typeof FILTERS[number];
 
 /** The campaign page's tabs, as ?tab= takes them (audit U6). */
@@ -1149,6 +1149,11 @@ const ENRICH_PARAM: UrlParam<EnrichmentState | null> = {
 function StatusBadgeMini({ status }: { status: string }) {
   const s = STATUS_STYLE[status] ?? STATUS_STYLE.pending;
   return <Badge className={`text-[10px] ${s.cls}`}>{s.label}</Badge>;
+}
+
+/** Which messages of a person's sequence still have a gap to fill in, and what stands there. */
+function gapLine(gaps: { stepIndex: number; gaps: string[] }[]): string {
+  return gaps.map((g) => `Step ${g.stepIndex + 1} still says ${g.gaps.join(" and ")}.`).join(" ");
 }
 
 /** A prospect to show on the Sequences tab, from the dossier's "Open in Sequences" (U23). */
@@ -1319,8 +1324,10 @@ function SequencesTab({ campaignId, campaign, focus, onOpenSettings }: { campaig
         />
         <div className="flex flex-wrap gap-1">
           {FILTERS.map((f) => {
-            const n = f === "all" ? allCount : (countsByStatus[f] ?? 0);
-            const label = f === "all" ? "All" : (STATUS_STYLE[f]?.label ?? f);
+            const n = f === "all" ? allCount : f === "gaps" ? (seqData?.gapCount ?? 0) : (countsByStatus[f] ?? 0);
+            // Offered only while somebody has one, or while it is what's shown.
+            if (f === "gaps" && n === 0 && filter !== "gaps") return null;
+            const label = f === "all" ? "All" : f === "gaps" ? "Has a gap" : (STATUS_STYLE[f]?.label ?? f);
             return (
               <Button
                 key={f}
@@ -1339,7 +1346,7 @@ function SequencesTab({ campaignId, campaign, focus, onOpenSettings }: { campaig
       {filteredRows.length === 0 ? (
         <EmptyState
           icon={ListOrdered}
-          title={search ? "No matches" : filter === "all" ? "No approved prospects yet" : `No prospects in '${STATUS_STYLE[filter]?.label ?? filter}'`}
+          title={search ? "No matches" : filter === "gaps" ? "No message has a gap to fill in" : filter === "all" ? "No approved prospects yet" : `No prospects in '${STATUS_STYLE[filter]?.label ?? filter}'`}
           description={search ? "Try a different search term." : filter === "all" ? "Add prospects to this campaign to populate this list." : "Switch filter above to see other statuses."}
         />
       ) : (
@@ -1387,6 +1394,11 @@ function SequencesTab({ campaignId, campaign, focus, onOpenSettings }: { campaig
                 {r.copyHoldReason && (
                   <span className="text-[10px] shrink-0 rounded px-1.5 py-0.5 bg-amber-500/15 text-amber-800 dark:text-amber-300" title={r.copyHoldReason}>
                     Held for review
+                  </span>
+                )}
+                {r.gaps?.length > 0 && (
+                  <span className="text-[10px] shrink-0 rounded px-1.5 py-0.5 bg-amber-500/15 text-amber-800 dark:text-amber-300" title={gapLine(r.gaps)}>
+                    Has a gap
                   </span>
                 )}
                 {r.addressOnHold && <AddressHoldBadge />}
@@ -1517,7 +1529,8 @@ function SequenceDrawer({ row, campaignGapDays, onClose, refetch }: { row: any; 
         prospectId: row.prospectId, arrayIndex: editing.arrayIndex,
         subject: editing.subject, body: editing.body,
       });
-      toast.success(res.scheduledRowsUpdated > 0
+      if (res.gapsLeft.length > 0) toast.warning(`Saved, but ${res.gapsLeft.join(" and ")} still stands in it.`);
+      else toast.success(res.scheduledRowsUpdated > 0
         ? `Saved — ${res.scheduledRowsUpdated} scheduled email${res.scheduledRowsUpdated === 1 ? "" : "s"} updated`
         : "Saved");
       setEditing(null);
@@ -1546,12 +1559,21 @@ function SequenceDrawer({ row, campaignGapDays, onClose, refetch }: { row: any; 
           {row.email && <span className="ml-1">· {row.email}</span>}
         </SheetDescription>
       </SheetHeader>
-      <div className="py-4 space-y-3">
+      <div className="px-4 pb-4 space-y-3">
         {row.addressOnHold && (
           <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs space-y-1">
             <div className="font-medium">Address on hold</div>
             <div className="text-muted-foreground">
               The emails below wait because {row.email} is not marked valid. They go once it is confirmed, or once a manager selects this person and chooses Email anyway. LinkedIn steps go on.
+            </div>
+          </div>
+        )}
+        {row.gaps?.length > 0 && (
+          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs space-y-1">
+            <div className="font-medium">A gap to fill in</div>
+            <div className="break-words">{gapLine(row.gaps)}</div>
+            <div className="text-muted-foreground">
+              Nothing more goes to this person while it is there. Press Edit on that step, and write what belongs there or take the sentence out.
             </div>
           </div>
         )}
@@ -1599,6 +1621,9 @@ function SequenceDrawer({ row, campaignGapDays, onClose, refetch }: { row: any; 
                   <span title={dayOffsets ? "Custom timeline set for this prospect" : `Campaign cadence — every ${campaignGapDays} days`}>
                     · day {day}{dayOffsets ? " (custom)" : ""}
                   </span>
+                  {row.gaps?.some((g: { stepIndex: number }) => g.stepIndex + 1 === labelIdx) && (
+                    <span className="text-amber-700 dark:text-amber-400">· has a gap</span>
+                  )}
                   <Button size="sm" variant="ghost" className="ml-auto h-6 px-2 text-[11px]"
                     onClick={() => { const linkedin = String(s.channel ?? "").toLowerCase() === "linkedin"; setEditing({ arrayIndex: idx, linkedin, subject: String(s.subject ?? ""), body: linkedin ? chatText(body) : body }); }}>
                     <Pencil className="size-3 mr-1" /> Edit
@@ -2618,6 +2643,15 @@ function ARECampaignDetailPage() {
   const [dossierTab, setDossierTab] = useState<"intel" | "notes">("intel");
   // The dossier's "Open in Sequences" (U23).
   const [seqFocus, setSeqFocus] = useState<SequenceFocus | null>(null);
+  // "Why is nothing sending" leads to the people whose messages have a gap.
+  const [, setSeqFilter] = useUrlState<FilterKey>("seq", urlParam.oneOf(FILTERS, "enrolled"));
+  const [, setSeqSearch] = useUrlState("seqq", urlParam.string());
+  const jumpTo = (to: string) => {
+    if (to !== "gaps") { setTab(to); return; }
+    setTab("sequences");
+    setSeqSearch("");
+    setSeqFilter("gaps");
+  };
   const openInSequences = (p: DossierProspect) => {
     const nm = `${p.firstName ?? ""} ${p.lastName ?? ""}`.trim();
     setDossierOpen(false);
@@ -3030,7 +3064,7 @@ function ARECampaignDetailPage() {
             Above the tabs, not inside one: "why is nothing happening" is the
             first question a stalled campaign raises, and the answer used to
             live in the Logs tab as prose an operator had to reconstruct. */}
-        <CampaignStallPanel campaignId={campaignId} onJump={setTab} />
+        <CampaignStallPanel campaignId={campaignId} onJump={jumpTo} />
 
         {/* ── Tabs ── */}
         <Tabs value={tab} onValueChange={setTab}>
@@ -4479,7 +4513,7 @@ function ARECampaignDetailPage() {
               </button>
             </div>
           </div>
-          <div className="mt-4">
+          <div className="px-4 pb-4">
             {!selectedProspect ? (
               <EmptyState icon={Eye} title="No prospect selected" description="Select a prospect from the queue to view their dossier." />
             ) : dossierTab === "intel" ? (
@@ -4582,11 +4616,11 @@ function ARECampaignDetailPage() {
             </SheetDescription>
           </SheetHeader>
           {funnelList?.stepIndex !== null && funnelList?.stepIndex !== undefined && (
-            <Button size="sm" variant="outline" className="mt-3 h-7 text-xs gap-1.5" onClick={() => void openStepPreview(funnelList.stepIndex)}>
+            <Button size="sm" variant="outline" className="mx-4 h-7 self-start text-xs gap-1.5" onClick={() => void openStepPreview(funnelList.stepIndex)}>
               <Eye className="size-3.5" /> Read the message step {funnelList.stepIndex + 1} sent
             </Button>
           )}
-          <div className="mt-3 space-y-2">
+          <div className="px-4 pb-4 space-y-2">
             {(funnelRows.data?.length ?? 0) > 0 && (
               <label className="flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer select-none">
                 <Checkbox checked={funnelSel.allSelected} onCheckedChange={funnelSel.toggleAll} aria-label="Select all listed" />

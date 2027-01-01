@@ -132,8 +132,8 @@ describe("the send boundary fills, then scrubs, then names the sender in the Fro
     const proc = exec.slice(exec.indexOf("getMessage: workspaceProcedure"), exec.indexOf("findStepMessage: workspaceProcedure"));
     expect(proc).toContain("senderDisplayName({ fromName: row.accountFromName, name: row.accountName, fromEmail: row.accountEmail })");
     expect(proc).toContain("const pick = await choosePoolAccount(ctx.workspace.id);");
-    expect(proc).toContain("subject: fill(mc?.subject),");
-    expect(proc).toContain("body: fill(mc?.body),");
+    expect(proc).toContain("subject: fill(subjectAsRead(mc?.subject, reader)),");
+    expect(proc).toContain("body: fill(stepAsRead(mc?.body, reader)),");
     expect(proc).toContain("resolveSenderTokens(text, senderShape)");
     // And the dialog says whose name that is for a pending step.
     const dialog = read("..", "client", "src", "components", "usip", "are", "AreMessageDialog.tsx");

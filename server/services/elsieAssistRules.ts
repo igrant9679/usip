@@ -155,6 +155,7 @@ export type StallFacts = {
     unusableSequence?: number;
     enrichmentFailed?: { count?: number };
     copyHeld?: { count?: number };
+    gaps?: number;
     addressHeld?: number;
     cap?: { cap?: number; sentToday?: number; remaining?: number };
     paused?: { prospects?: number };
@@ -222,6 +223,16 @@ export function campaignCandidates(
         "Their emails were written but did not pass the checks, so nothing goes to them until the copy is fixed or released.",
         ask("Ask Elsie what is held", `Why is the copy held for ${c} ${plural(c, "prospect", "prospects")} in ${about}, and what should I do about it?`),
         { prospectsWithCopyHeld: c },
+      );
+      break;
+    }
+    case "gaps": {
+      const c = n(g.gaps);
+      blocked(
+        `${c} ${plural(c, "person's message has", "people's messages have")} a gap to fill in`,
+        "Something like [your link] still stands in the text, so nothing goes to them until somebody fills it in.",
+        { type: "navigate", label: "Show them", href: `/are/campaigns/${id}?tab=sequences&seq=gaps` },
+        { peopleWithGaps: c },
       );
       break;
     }

@@ -20,6 +20,7 @@ import { makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
 import { findSuppression, recordSuppressionTarget } from "./suppression";
 import { ownMailbox, sharedMailbox, type Mailbox } from "./mailboxChoice";
 import { appBaseUrl } from "../appUrl";
+import { linkAddresses } from "@shared/emailBody";
 import { escapeHtml } from "@shared/escapeHtml";
 import { formatInZone } from "@shared/availability";
 
@@ -78,7 +79,7 @@ function paragraphsHtml(text: string): string {
   return text
     .split("\n")
     .map((line) => {
-      const linked = escapeHtml(line).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
+      const linked = linkAddresses(escapeHtml(line));
       return `<p style="margin:0 0 8px">${linked || "&nbsp;"}</p>`;
     })
     .join("");

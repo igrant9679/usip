@@ -42,7 +42,7 @@ import {
 } from "../../../drizzle/schema";
 import { getDb } from "../../db";
 import { resolveSenderTokens, senderDisplayName } from "../../mergeVars";
-import { readerColumns, readerOf, stepAsRead } from "../../services/are/stepText";
+import { readerColumns, readerOf, stepAsRead, subjectAsRead } from "../../services/are/stepText";
 import { choosePoolAccount } from "../../emailDelivery";
 import { openingStageFor } from "../../_core/stageSemantics";
 import { findOrCreateAccount } from "../../services/crmMatching";
@@ -884,7 +884,7 @@ export const executionRouter = router({
       return rows.map(({ messageContent, readerFirstName, readerLastName, readerCompany, readerTitle, nowFirstName, nowLastName, ...row }) => {
         const mc = (messageContent ?? null) as { subject?: string } | null;
         const reader = readerOf({ readerFirstName, readerLastName, readerCompany, readerTitle, nowFirstName, nowLastName });
-        return { ...row, messageContent: mc ? { subject: stepAsRead(mc.subject, reader) } : null };
+        return { ...row, messageContent: mc ? { subject: subjectAsRead(mc.subject, reader) } : null };
       });
     }),
 
@@ -980,8 +980,7 @@ export const executionRouter = router({
       }
       const senderShape = sender ? { fromName: sender.name, fromEmail: sender.email } : null;
       const reader = readerOf(row);
-      const fill = (s: string | null | undefined) => {
-        const text = stepAsRead(s, reader);
+      const fill = (text: string | null) => {
         return text && senderShape ? resolveSenderTokens(text, senderShape) : text;
       };
 
@@ -998,8 +997,8 @@ export const executionRouter = router({
         failureReason: row.q.status === "sent" ? null : row.q.failureReason,
         scheduledAt: row.q.scheduledAt,
         executedAt: row.q.executedAt,
-        subject: fill(mc?.subject),
-        body: fill(mc?.body),
+        subject: fill(subjectAsRead(mc?.subject, reader)),
+        body: fill(stepAsRead(mc?.body, reader)),
         variantKey: mc?.variantKey ?? "A",
         // Engagement. openCount is HUMAN opens since migration 0165;
         // machineOpenCount is the prefetch traffic, shown separately so the
