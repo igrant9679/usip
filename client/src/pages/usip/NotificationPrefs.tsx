@@ -73,7 +73,7 @@ export default function NotificationPrefs() {
 
   return (
     <Shell title="Notification Preferences">
-      <PageHeader title="Notification Preferences" description="Mute any event per channel — bell is the in-app notification, email is its emailed copy. These switches narrow what your workspace has enabled in Settings → Notifications; a greyed-out switch is off for the whole workspace, and an admin can turn it on there." pageKey="notification-prefs"
+      <PageHeader title="Notification Preferences" description="Mute any event per channel — bell is the in-app notification, email is its emailed copy. These switches narrow what your workspace has enabled in Settings → Notification policy; a greyed-out switch is off for the whole workspace, and an admin can turn it on there." pageKey="notification-prefs"
         icon={<BellRing className="size-5" />}
       >
         <Button onClick={handleSave} disabled={!dirty || update.isPending}>

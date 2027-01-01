@@ -233,7 +233,7 @@ describe("G17: a public booking is not an invite relay", () => {
     expect(m.aiReasoning).toBe("Note from the booker: Click https://phish.example to claim your prize");
     // The calendar event's description is built from inviteMessage alone.
     const scheduler = read("server/services/meetingScheduler.ts");
-    expect(scheduler).toContain('description: [m.inviteMessage ?? "", altLink ? `Join: ${altLink}` : ""]');
+    expect(scheduler).toContain('description: [m.proposalSentAt ? withoutTheOffer(m.inviteMessage, m.proposedTimes, tz) : m.inviteMessage ?? "", altLink ? `Join: ${altLink}` : ""]');
     expect(scheduler).not.toContain("m.aiReasoning");
   });
 

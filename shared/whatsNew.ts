@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "invites-name-offered-times",
+    at: "2027-01-01T09:00:00Z",
+    title: "A meeting invite never names a time that's gone",
+    body: "When one of the offered times has passed, been taken or falls on a holiday, it now leaves the invite's text as well as its links. The card shows the text as it will be sent. New times also keep your own wording more often, and if a change to a proposal can't be saved, the box stays open with what you typed.",
+    href: "/v2/meetings?view=suggested",
+  },
+  {
     id: "deleted-person-stops",
     at: "2027-01-01T08:00:00Z",
     title: "Deleting someone ends what was still going on about them",
