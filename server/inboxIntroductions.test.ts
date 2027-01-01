@@ -254,6 +254,98 @@ describe("I1 and I3: the introductions record", () => {
     expect(rows("introductions").find((i) => i.id === ids[0])).toMatchObject({ workspaceId: 2, status: "open", source: "pasted", accountId: 30, createdBy: ME });
   });
 
+  it("confirmed, they are in People and at their company at once, one record each", async () => {
+    rows("introductions").push({ id: 1, workspaceId: 2, introducerName: "Ivy", introducedName: "Dana Doe", introducedEmail: "dana@maple.example", introducedCompany: "Maple Library", status: "suggested", source: "inbox", introducedAt: new Date() });
+    // Another workspace knows her too: that is no contact of ours.
+    rows("contacts").push({ id: 77, workspaceId: 4, firstName: "Dana", lastName: "Doe", email: "dana@maple.example", accountId: null });
+    const r = await caller(2).introductions.confirm({ id: 1 });
+    expect(r.contactId).not.toBe(77);
+    const person = rows("prospects").find((p) => p.email === "dana@maple.example");
+    const company = rows("accounts").find((a) => a.name === "Maple Library");
+    expect(r).toEqual({ contactId: rows("contacts").find((c) => c.workspaceId === 2 && c.email === "dana@maple.example").id, isNew: true });
+    expect(rows("contacts").find((c) => c.id === r.contactId)).toMatchObject({ workspaceId: 2, firstName: "Dana", lastName: "Doe", accountId: company.id, personProspectId: person.id, ownerUserId: ME });
+    // The company is on the introduction too, so the deal it led to can be named.
+    expect(rows("introductions")[0]).toMatchObject({ status: "open", introducedContactId: r.contactId, accountId: company.id });
+    await caller(2).introductions.confirm({ id: 1 });
+    expect(rows("prospects")).toHaveLength(1);
+    expect(rows("contacts").filter((c) => c.workspaceId === 2 && c.email === "dana@maple.example")).toHaveLength(1);
+  });
+
+  it("somebody in People without an address, by that name at that company, gets it: not a second person", async () => {
+    rows("prospects").push({ id: 300, workspaceId: 2, firstName: "Dana", lastName: "Doe", company: "Pike Co", companyDomain: "pike.example", accountId: 30, email: null });
+    rows("introductions").push({ id: 1, workspaceId: 2, introducedName: "Dana Doe", introducedEmail: "dana@pike.example", accountId: 30, status: "suggested", source: "inbox", introducedAt: new Date() });
+    const { contactId } = await caller(2).introductions.confirm({ id: 1 });
+    expect(rows("prospects")).toHaveLength(1);
+    expect(rows("prospects")[0].email).toBe("dana@pike.example");
+    expect(rows("contacts").find((c) => c.id === contactId)).toMatchObject({ personProspectId: 300, accountId: 30 });
+  });
+
+  it("what was missing is added while confirming, and an address found later still makes them a contact", async () => {
+    rows("introductions").push({ id: 1, workspaceId: 2, introducedName: "Dana", introducedEmail: null, status: "suggested", source: "inbox", introducedAt: new Date() });
+    expect(await caller(2).introductions.confirm({ id: 1, introducedName: "Dana Doe", introducedEmail: "" })).toEqual({ contactId: null, isNew: false });
+    expect(rows("introductions")[0]).toMatchObject({ status: "open", introducedName: "Dana Doe", introducedContactId: null });
+    expect(rows("prospects")).toHaveLength(0);
+    const r = await caller(2).introductions.confirm({ id: 1, introducedEmail: "Dana@Pike.example", introducedTitle: "COO" });
+    expect(r.isNew).toBe(true);
+    expect(rows("contacts").find((c) => c.id === r.contactId)).toMatchObject({ email: "dana@pike.example", accountId: 30, title: "COO" });
+    expect(rows("introductions")[0]).toMatchObject({ status: "open", introducedEmail: "dana@pike.example", accountId: 30 });
+    // Read from the wrong address: the company of the one typed, not of the one it was.
+    rows("accounts").push({ id: 36, workspaceId: 2, name: "Wrong Co", domain: "wrong.example", normalizedDomain: "wrong.example" });
+    rows("introductions").push({ id: 2, workspaceId: 2, introducedName: "Max Roe", introducedEmail: "max@wrong.example", accountId: 36, status: "suggested", source: "inbox", introducedAt: new Date() });
+    const max = await caller(2).introductions.confirm({ id: 2, introducedEmail: "max@pike.example" });
+    expect([rows("contacts").find((c) => c.id === max.contactId).accountId, rows("introductions")[1].accountId]).toEqual([30, 30]);
+    // Corrected to somebody who is a contact: that one, and nobody new.
+    expect(await caller(2).introductions.confirm({ id: 1, introducedEmail: "pat@pike.example" })).toEqual({ contactId: 40, isNew: false });
+  });
+
+  it("with no company known anywhere they are a contact all the same", async () => {
+    rows("introductions").push({ id: 1, workspaceId: 2, introducedName: "Lee Moss", introducedEmail: "lee.moss@unlisted.example", status: "suggested", source: "inbox", introducedAt: new Date() });
+    const r = await caller(2).introductions.confirm({ id: 1 });
+    expect(rows("contacts").find((c) => c.id === r.contactId)).toMatchObject({ firstName: "Lee", lastName: "Moss", ownerUserId: ME, personProspectId: rows("prospects")[0].id });
+  });
+
+  it("one pasted in joins at once; one dismissed comes back as it was", async () => {
+    const { ids } = await caller(2).introductions.create({ introducer: { name: "Ivy" }, introduced: [{ name: "Dana Doe", email: "dana@pike.example" }, { name: "No Address" }], source: "pasted" });
+    const [dana, bare] = ids.map((id: number) => rows("introductions").find((i) => i.id === id));
+    expect(rows("contacts").find((c) => c.id === dana.introducedContactId)).toMatchObject({ email: "dana@pike.example", accountId: 30 });
+    expect(bare.introducedContactId).toBeNull();
+    rows("introductions").push(
+      { id: 90, workspaceId: 2, introducedEmail: "a@b.example", status: "dismissed", source: "inbox", introducedAt: new Date() },
+      { id: 91, workspaceId: 2, introducedEmail: "a@b.example", status: "replied", source: "inbox", introducedAt: new Date() },
+    );
+    for (const id of [90, 91]) await caller(2).introductions.restore({ id });
+    expect([90, 91].map((id) => rows("introductions").find((i) => i.id === id).status)).toEqual(["suggested", "replied"]);
+    await caller(2).introductions.dismiss({ id: dana.id });
+    await caller(2).introductions.restore({ id: dana.id });
+    expect(dana.status).toBe("open");
+    expect((await refusal(caller(4).introductions.restore({ id: 90 }))).code).toBe("NOT_FOUND");
+  });
+
+  it("the help and Elsie name every tab of the Inbox", async () => {
+    const { INBOX_TABS } = await import("../client/src/lib/inboxTabs");
+    const help = read("server/seedHelpContent.ts"), manual = read("server/seedHelpOperatorManual.ts"), digest = read("server/productKnowledge.ts");
+    const article = help.slice(help.indexOf('slug: "unified-inbox"'), help.indexOf('slug: "email-drafts-sending"'));
+    expect(article).toContain("It has seven tabs");
+    expect(INBOX_TABS).toHaveLength(7);
+    for (const t of INBOX_TABS) {
+      expect(article).toContain(`**${t.label}**`);
+      if (t.key === "replies") continue;
+      expect(manual).toContain(`**${t.label}** (?tab=${t.key})`);
+      expect(digest.slice(digest.indexOf("Inbox /v2/inbox (Replies; ?tab="), digest.indexOf("Tasks /v2/tasks"))).toContain(t.key);
+    }
+  });
+
+  it("the page asks before they join, and says what happened", async () => {
+    const panel = read("client/src/components/usip/IntroductionsPanel.tsx");
+    expect(panel).toContain("<ConfirmIntroduced row={checking} onClose={() => setChecking(null)} />");
+    expect(panel.split("onClick={() => setChecking(r)}").length).toBe(4);
+    expect(panel).toContain('{r.status === "dismissed" && (');
+    const { joinedSaid } = await import("../client/src/lib/introduced");
+    expect(joinedSaid({ contactId: null, isNew: false })).toContain("Add their email");
+    expect(joinedSaid({ contactId: 1, isNew: true })).toContain("added to your people");
+    expect(joinedSaid({ contactId: 1, isNew: false })).toContain("already");
+  });
+
   it("the reply thanks the introducer, copies them, offers open times, and is sent by no one", async () => {
     rows("email_replies").push({ id: 20, workspaceId: 2, sendingAccountId: 11, userId: ME, fromEmail: "ivy@partner.example", subject: "Introduction: Sam meet Dana", bodyText: "Dana runs ops.", messageId: "<intro@partner>", receivedAt: new Date() });
     rows("introductions").push({ id: 5, workspaceId: 2, introducerName: "Ivy", introducerEmail: "ivy@partner.example", introducedName: "Dana Doe", introducedEmail: "dana@pike.example", emailReplyId: 20, status: "open", introducedAt: new Date() });

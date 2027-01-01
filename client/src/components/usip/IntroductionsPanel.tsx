@@ -1,7 +1,7 @@
 /**
  * Inbox → Introductions (step 3, I1-I3): who introduced whom. Introductions
- * spotted in the inbox wait as suggestions until you confirm (the person is
- * added as a contact) or dismiss them. Paste an introduction email to add
+ * spotted in the inbox wait as suggestions until you confirm (the person joins
+ * People and your contacts) or dismiss them. Paste an introduction email to add
  * one. Draft reply thanks the introducer and offers your open times; you
  * read it, change it and press Send.
  */
@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
+import { ConfirmIntroduced, type IntroducedRow } from "@/components/usip/ConfirmIntroduced";
+import { invalidateCompanyReads, invalidatePeopleReads } from "@/lib/entityCache";
 import { ReplyComposer, type ReplyDraft } from "@/components/usip/ReplyComposer";
 import { IntroducersReport } from "@/components/usip/IntroducedBy";
 import { Check, ClipboardPaste, Handshake, Sparkles, X } from "lucide-react";
@@ -23,6 +25,7 @@ type Draftable = { name: string; email: string; title: string; company: string }
 const STATUS_LABEL: Record<string, string> = { suggested: "Spotted in your inbox", open: "Confirmed", replied: "Replied", dismissed: "Dismissed" };
 
 function PasteIntroduction({ onDone }: { onDone: () => void }) {
+  const utils = trpc.useUtils();
   const [text, setText] = useState("");
   const [introducer, setIntroducer] = useState({ name: "", email: "" });
   const [people, setPeople] = useState<Draftable[] | null>(null);
@@ -37,7 +40,8 @@ function PasteIntroduction({ onDone }: { onDone: () => void }) {
     onError: (e) => toast.error(e.message),
   });
   const create = trpc.introductions.create.useMutation({
-    onSuccess: () => { toast.success("Introduction added"); onDone(); },
+    // Those with an address join People and the contacts with it.
+    onSuccess: () => { void invalidatePeopleReads(utils); void invalidateCompanyReads(utils); toast.success("Introduction added"); onDone(); },
     onError: (e) => toast.error(e.message),
   });
   const clean = (s: string) => s.trim() || undefined;
@@ -114,7 +118,8 @@ export function IntroductionsPanel() {
   const refresh = () => void utils.introductions.list.invalidate();
   const [drafts, setDrafts] = useState<Record<number, ReplyDraft>>({});
   const [busy, setBusy] = useState<number | null>(null);
-  const confirm = trpc.introductions.confirm.useMutation({ onSuccess: () => { toast.success("Confirmed, and added as a contact"); refresh(); }, onError: (e) => toast.error(e.message) });
+  const [checking, setChecking] = useState<IntroducedRow | null>(null);
+  const restore = trpc.introductions.restore.useMutation({ onSuccess: refresh, onError: (e) => toast.error(e.message) });
   const dismiss = trpc.introductions.dismiss.useMutation({ onSuccess: refresh, onError: (e) => toast.error(e.message) });
   const replied = trpc.introductions.markReplied.useMutation({ onSuccess: refresh, onError: (e) => toast.error(`Sent, but not marked replied: ${e.message}`) });
   const draft = trpc.introductions.draftReply.useMutation({
@@ -172,20 +177,30 @@ export function IntroductionsPanel() {
               ) : (r.status === "suggested" || r.status === "open") && (
                 <div className="flex flex-wrap gap-2">
                   {r.status === "suggested" ? (
-                    <Button size="sm" variant="outline" disabled={confirm.isPending} onClick={() => confirm.mutate({ id: r.id })}><Check className="size-3.5" /> Confirm</Button>
+                    <Button size="sm" variant="outline" onClick={() => setChecking(r)}><Check className="size-3.5" /> Confirm</Button>
+                  ) : !r.introducedEmail ? (
+                    <Button size="sm" variant="outline" onClick={() => setChecking(r)}><Check className="size-3.5" /> Add their email</Button>
                   ) : (
-                    <Button size="sm" variant="outline" disabled={busy === r.id || !r.introducedEmail} title={r.introducedEmail ? undefined : "Add their email first"}
+                    <Button size="sm" variant="outline" disabled={busy === r.id}
                       onClick={() => { setBusy(r.id); draft.mutate({ id: r.id }); }}>
                       <Sparkles className="size-3.5" /> {busy === r.id ? "Drafting…" : "Draft reply with my times"}
                     </Button>
                   )}
+                  {/* Confirmed before they joined People with it (until 2027-01-01). */}
+                  {r.status === "open" && r.introducedEmail && !r.introducedContactId && (
+                    <Button size="sm" variant="outline" onClick={() => setChecking(r)}><Check className="size-3.5" /> Add to your people</Button>
+                  )}
                   <Button size="sm" variant="ghost" disabled={dismiss.isPending} onClick={() => dismiss.mutate({ id: r.id })}><X className="size-3.5" /> Dismiss</Button>
                 </div>
+              )}
+              {r.status === "dismissed" && (
+                <Button size="sm" variant="outline" disabled={restore.isPending} onClick={() => restore.mutate({ id: r.id })}>Put it back</Button>
               )}
             </li>
           ))}
         </ul>
       )}
+      <ConfirmIntroduced row={checking} onClose={() => setChecking(null)} />
     </div>
   );
 }

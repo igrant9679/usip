@@ -3,8 +3,7 @@
  *
  * Rows arrive "suggested" from the inbox (inboundReplyPoller) or from a
  * pasted email, and nothing happens until a person confirms one. Confirming
- * adds the introduced person as a contact (at their company when its domain
- * is known). Draft reply writes the reply with three open times; it is sent
+ * adds the introduced person to People and the contacts, at their company. Draft reply writes the reply with three open times; it is sent
  * from the Inbox like any reply, never from here.
  */
 import { TRPCError } from "@trpc/server";
@@ -17,6 +16,7 @@ import { insertIdOf } from "../_core/insertId";
 import { repProcedure, workspaceProcedure } from "../_core/workspace";
 import { accountForEmail, draftIntroductionReply, ownMailboxEmails, readPastedIntroduction } from "../services/introductions";
 import { introducerReport } from "../services/introducerCredit";
+import { joinIntroduced } from "../services/introducedPerson";
 
 const STATUSES = ["suggested", "open", "replied", "dismissed"] as const;
 
@@ -80,9 +80,9 @@ export const introductionsRouter = router({
       for (const p of input.introduced) {
         if (!p.name?.trim() && !p.email) continue;
         const email = p.email?.toLowerCase() ?? null;
-        const [known] = email
-          ? await db.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.workspaceId, ws), eq(contacts.email, email))).limit(1)
-          : [];
+        const at = email ? await accountForEmail(db, ws, email) : null;
+        // Typed or checked by a person, so they join at once: the page calls it confirmed.
+        const joined = await joinIntroduced(db, ws, ctx.user.id, { name: p.name ?? null, email, title: p.title ?? null, company: p.company ?? null, accountId: at });
         const r = await db.insert(introductions).values({
           workspaceId: ws,
           introducerName: input.introducer.name?.trim() || null,
@@ -92,8 +92,8 @@ export const introductionsRouter = router({
           introducedEmail: email,
           introducedTitle: p.title?.trim() || null,
           introducedCompany: p.company?.trim() || null,
-          introducedContactId: known?.id ?? null,
-          accountId: email ? await accountForEmail(db, ws, email) : null,
+          introducedContactId: joined.contactId,
+          accountId: at ?? joined.accountId,
           subject: input.subject?.trim() || null,
           summary: input.summary?.trim() || null,
           source: input.source,
@@ -107,45 +107,49 @@ export const introductionsRouter = router({
     }),
 
   /**
-   * Confirm a suggested introduction: the introduced person becomes a contact
-   * (unless they already are), at their company when its domain is known.
+   * Confirm an introduction, with what was corrected on the way: they join
+   * People and the contacts, at their company (services/introducedPerson.ts).
+   * One that is open already is filled in the same way, so an address found
+   * later still makes them a contact.
    */
   confirm: repProcedure
-    .input(z.object({ id: z.number().int(), introducedName: z.string().max(200).optional(), introducedTitle: z.string().max(200).optional() }))
+    .input(z.object({
+      id: z.number().int(), introducedName: z.string().max(200).optional(), introducedTitle: z.string().max(200).optional(),
+      introducedEmail: z.union([z.literal(""), z.string().email().max(320)]).optional(), introducedCompany: z.string().max(200).optional(),
+    }))
     .mutation(async ({ ctx, input }) => {
       const db = await dbOrThrow();
       const ws = ctx.workspace.id;
       const row = await introOrThrow(db, input.id, ws);
-      const name = (input.introducedName ?? row.introducedName ?? "").trim();
-      const title = (input.introducedTitle ?? row.introducedTitle ?? "").trim() || null;
-      let contactId = row.introducedContactId;
-      if (!contactId && row.introducedEmail) {
-        const [known] = await db.select({ id: contacts.id }).from(contacts)
-          .where(and(eq(contacts.workspaceId, ws), eq(contacts.email, row.introducedEmail))).limit(1);
-        contactId = known?.id ?? null;
-      }
-      if (!contactId && row.introducedEmail) {
-        const [firstName, ...rest] = (name || row.introducedEmail.split("@")[0]).split(/\s+/);
-        const r = await db.insert(contacts).values({
-          workspaceId: ws,
-          firstName: (firstName || "").slice(0, 80),
-          lastName: rest.join(" ").slice(0, 80),
-          email: row.introducedEmail,
-          title,
-          accountId: row.accountId ?? null,
-          ownerUserId: ctx.user.id,
-        } as never);
-        contactId = insertIdOf(r) || null;
-      }
+      const now = (typed: string | undefined, was: string | null) => (typed ?? was ?? "").trim() || null;
+      const email = now(input.introducedEmail, row.introducedEmail)?.toLowerCase() ?? null;
+      const moved = email !== (row.introducedEmail?.toLowerCase() ?? null);
+      const who = {
+        name: now(input.introducedName, row.introducedName), email, title: now(input.introducedTitle, row.introducedTitle), company: now(input.introducedCompany, row.introducedCompany),
+        // Another address may be at another company.
+        accountId: moved ? (email ? await accountForEmail(db, ws, email) : null) : row.accountId,
+      };
+      const known = moved ? null : row.introducedContactId;
+      const joined = known ? { contactId: known, accountId: who.accountId, isNew: false } : await joinIntroduced(db, ws, ctx.user.id, who);
       await db.update(introductions).set({
-        introducedName: name || null,
-        introducedTitle: title,
-        introducedContactId: contactId,
-      } as never).where(and(eq(introductions.id, input.id), eq(introductions.workspaceId, ws)));
+        introducedName: who.name, introducedTitle: who.title, introducedEmail: who.email, introducedCompany: who.company,
+        introducedContactId: joined.contactId, accountId: who.accountId ?? joined.accountId,
+      }).where(and(eq(introductions.id, input.id), eq(introductions.workspaceId, ws)));
       // Only a suggestion becomes open: one dismissed or replied meanwhile keeps its status.
       await db.update(introductions).set({ status: "open" } as never)
         .where(and(eq(introductions.id, input.id), eq(introductions.workspaceId, ws), eq(introductions.status, "suggested")));
-      return { contactId };
+      return { contactId: joined.contactId, isNew: joined.isNew };
+    }),
+
+  /** Dismissed by mistake: back among those to act on. */
+  restore: repProcedure
+    .input(z.object({ id: z.number().int() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await dbOrThrow();
+      const row = await introOrThrow(db, input.id, ctx.workspace.id);
+      await db.update(introductions).set({ status: row.introducedContactId || row.source !== "inbox" ? "open" : "suggested" })
+        .where(and(eq(introductions.id, input.id), eq(introductions.workspaceId, ctx.workspace.id), eq(introductions.status, "dismissed")));
+      return { ok: true };
     }),
 
   dismiss: repProcedure
