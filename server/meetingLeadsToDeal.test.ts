@@ -174,7 +174,7 @@ describe("a deal started from a meeting", () => {
   it("pressed again, or after a colleague: the same open deal, not a second", async () => {
     const m = meet();
     const first = await caller(REP).meetings.startDeal({ id: m, name: "One" });
-    expect(await caller(REP_B).meetings.startDeal({ id: m, name: "Two" })).toEqual({ id: first.id, already: true });
+    expect(await caller(REP_B).meetings.startDeal({ id: m, name: "Two" })).toEqual({ id: first.id, already: true, stopped: 0 });
     expect(rows("opportunities")).toHaveLength(1);
   });
   it("a meeting typed in by hand: its person by address, else a new contact at the company named", async () => {
@@ -197,7 +197,7 @@ describe("a deal started from a meeting", () => {
     expect([made().accountId, rows("contacts").length]).toEqual([81, n]);
     // Without an address to go by it would offer a second one.
     expect((await listed(nobody)).deal?.id).toBe(c.id);
-    expect(await caller(REP).meetings.startDeal({ id: nobody, name: "C again", company: "Elm Trust" })).toEqual({ id: c.id, already: true });
+    expect(await caller(REP).meetings.startDeal({ id: nobody, name: "C again", company: "Elm Trust" })).toEqual({ id: c.id, already: true, stopped: 0 });
   });
   it("a meeting typed in by hand with somebody in People: that person, not a second one", async () => {
     Object.assign(rows("prospects")[0], { accountId: 81 });

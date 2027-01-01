@@ -92,6 +92,7 @@ import { readableMentions } from "@shared/mentions";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { addVisitorIdsToEmail } from "../services/visitorLinks";
 import { putOnDeal, putOnDealQuietly } from "../services/dealPeople";
+import { stopCampaignsFor } from "../services/are/businessBegins";
 import { withContact, withPerson } from "../services/dealWith";
 import { creditTheCampaign } from "../services/meetingDeals";
 import { dealsOfPerson, NO_DEALS, openDealsAt } from "../services/pageDeals";
@@ -1662,6 +1663,7 @@ export const leadsRouter = router({
         return { accountId: accountId!, contactId: contactId!, opportunityId, accountCreated, contactCreated };
       });
       const { accountId, contactId, opportunityId } = done;
+      if (opportunityId) await stopCampaignsFor(db, ws, { deal: opportunityId });
 
       if (done.contactCreated) {
         // People-as-master (0160): the converted lead's contact links to a
@@ -2209,7 +2211,7 @@ export const opportunitiesRouter = router({
       name: z.string().trim().min(1).max(200), value: z.number().min(0).default(0), closeDate: z.string().max(40).optional(),
     }))
     // Its type is written out: it calls the router this one is part of.
-    .mutation(async ({ ctx, input }): Promise<{ id: number }> => {
+    .mutation(async ({ ctx, input }): Promise<{ id: number; stopped: number }> => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       const ws = ctx.workspace.id;
@@ -2220,7 +2222,7 @@ export const opportunitiesRouter = router({
       const found = p ? await (p.kind === "prospect" ? withPerson : withContact)(db, ws, ctx.user.id, p.id, { at: input.accountId }) : { accountId: input.accountId!, contactId: null };
       // Through the one place a deal is made: its checks, its record, its rules.
       const { appRouter } = await import("../routers");
-      const { id } = await appRouter.createCaller(ctx).opportunities.create({
+      const { id, stopped } = await appRouter.createCaller(ctx).opportunities.create({
         name: input.name, accountId: found.accountId, contactId: found.contactId ?? undefined, value: input.value,
         stage: first.key, pipelineId: first.pipelineId ?? undefined, closeDate: input.closeDate,
       });
@@ -2228,7 +2230,7 @@ export const opportunitiesRouter = router({
         try { await creditTheCampaign(db, ws, { relatedType: "prospect", relatedId: p.id }, { id, contactId: found.contactId }); }
         catch (e) { console.error("[deals] the campaign's count of deals:", (e as Error).message); }
       }
-      return { id };
+      return { id, stopped };
     }),
 
   create: repProcedure
@@ -2275,13 +2277,15 @@ export const opportunitiesRouter = router({
       } as never);
       const id = Number((r as any)[0]?.insertId ?? 0);
       await putOnDealQuietly(db, { workspaceId: ctx.workspace.id, opportunityId: id, contactId: input.contactId });
+      const stopped = await stopCampaignsFor(db, ctx.workspace.id, { deal: id });
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "opportunity", entityId: id, after: { ...input, winProb } });
       void import("../services/workflowEngine")
         .then((m) => m.fireRecordCreated(ctx.workspace.id, "opportunity", id, {
           name: input.name, stage: input.stage, value: input.value, winProb, accountId: input.accountId,
         }, ctx.user.id))
         .catch(() => { /* workflow firing is best-effort */ });
-      return { id };
+      /** `stopped`: how many people a campaign was writing to get no more of it. */
+      return { id, stopped };
     }),
 
   /**
@@ -2335,6 +2339,8 @@ export const opportunitiesRouter = router({
     if (patch.closeDate !== undefined) patch.closeDate = normalizeCalendarDate(patch.closeDate);
     if (Object.keys(patch).length === 0) return { ok: true };
     await db.update(opportunities).set(patch).where(and(eq(opportunities.id, input.id), eq(opportunities.workspaceId, ctx.workspace.id)));
+    // With another company from now on: as when a deal begins there.
+    if (patch.accountId && patch.accountId !== before.accountId) await stopCampaignsFor(db, ctx.workspace.id, { deal: input.id });
     // R38: a large change of amount is an alert (it was named, never raised).
     if (patch.value != null) await noteAmountChange(db, ctx.workspace.id, before, Number(before.value ?? 0), Number(patch.value));
     // A forecast call that changed is on the record: who, when, from what (F29).
@@ -2396,6 +2402,7 @@ export const opportunitiesRouter = router({
       } catch (e) {
         throw new TRPCError({ code: "CONFLICT", message: "That contact already has that role on this opportunity." });
       }
+      await stopCampaignsFor(db, ctx.workspace.id, { deal: input.opportunityId, onlyContact: input.contactId });
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "opportunity_contact_role", after: input });
       return { ok: true };
     }),

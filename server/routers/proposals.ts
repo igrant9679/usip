@@ -69,6 +69,7 @@ import { normalizeSectionPlan, SECTION_KEY_RE, sectionPlanOf } from "@shared/pro
 import { activeTaskStatuses } from "@shared/taskStatus";
 import { unansweredConfirms } from "../services/proposalReview";
 import { putOnDealQuietly } from "../services/dealPeople";
+import { stopCampaignsFor } from "../services/are/businessBegins";
 
 // Sections: each proposal's own plan, else the default eight (shared/proposalSections.ts).
 
@@ -1694,6 +1695,7 @@ export const proposalsRouter = router({
       } as never);
       const opportunityId = Number((r as any)[0]?.insertId ?? 0);
       await putOnDealQuietly(db, { workspaceId: ctx.workspace.id, opportunityId, contactId: proposal.contactId });
+      await stopCampaignsFor(db, ctx.workspace.id, { deal: opportunityId });
       await db.update(proposals).set({ linkedOpportunityId: opportunityId })
         .where(and(eq(proposals.id, proposal.id), eq(proposals.workspaceId, ctx.workspace.id)));
       await logProposalActivity(db, {

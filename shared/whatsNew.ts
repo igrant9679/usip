@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "deal-stops-campaign",
+    at: "2027-01-01T18:47:00Z",
+    title: "Start a deal, and your campaigns stop writing to them",
+    body: "A campaign never looks for customers or for people at a company with a deal open, but it went on writing to those it had already. Now a new deal, or a new customer, puts them on hold at once, and the message that the deal is made says how many. To go on with somebody, press Resume on the campaign's Sequences tab.",
+    href: "/pipeline",
+    main: true,
+  },
+  {
     id: "change-territories-and-rules",
     at: "2027-01-01T18:46:00Z",
     title: "Change a territory or a routing rule, and share a sequence",

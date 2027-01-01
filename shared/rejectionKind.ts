@@ -24,6 +24,7 @@ export const REJECTION_KINDS = [
   "enrichment_failed",
   "no_steps",
   "unidentifiable",
+  "business",
   "other",
 ] as const;
 export type RejectionKind = (typeof REJECTION_KINDS)[number];
@@ -40,6 +41,7 @@ export const REJECTION_KIND_LABEL: Record<RejectionKind, string> = {
   enrichment_failed: "Enrichment failed",
   no_steps: "No usable steps",
   unidentifiable: "Can't be identified",
+  business: "Customer or open deal",
   other: "Other",
 };
 

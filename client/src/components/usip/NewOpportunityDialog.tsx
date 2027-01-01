@@ -13,6 +13,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { invalidateDealReads } from "@/lib/crmCache";
+import { invalidateCampaignReads } from "@/lib/entityCache";
+import { outOfCampaigns } from "@/lib/outOfCampaigns";
 import { Field, FormDialog } from "@/components/usip/Common";
 import { Label } from "@/components/ui/label";
 import { CompanyPick } from "@/components/usip/CompanyPick";
@@ -76,7 +78,8 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, pipelineId, o
       onOpenChange(false);
       setStage(undefined);
       setAccountId(null);
-      toast.success("Deal created");
+      toast.success("Deal created", { description: outOfCampaigns(r.stopped) });
+      if (r.stopped) void invalidateCampaignReads(utils);
       onCreated?.(r.id);
     },
     onError: (e) => toast.error(e.message),

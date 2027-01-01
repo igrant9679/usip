@@ -28,6 +28,7 @@ import { activeOwnerOrNull } from "../_core/activeMembers";
 import { insertIdOf } from "../_core/insertId";
 import { recordAudit } from "../audit";
 import type { getDb } from "../db";
+import { stopCampaignsFor } from "./are/businessBegins";
 import { calendarDayFrom } from "./calendarDeadline";
 import { renewalStageFor } from "@shared/renewalStage";
 
@@ -77,6 +78,7 @@ export async function addCustomer(db: Db, input: {
     workspaceId: input.workspaceId, accountId: company.id, ...row, renewalStage: renewalStageFor({ current: "early", contractEnd: row.contractEnd }),
   }));
   await recordAudit({ workspaceId: input.workspaceId, actorUserId: input.actorUserId, action: "create", entityType: "customer", entityId: id, after: { accountId: company.id, ...row } });
+  await stopCampaignsFor(db, input.workspaceId, { customer: company.id });
   return { id, name: company.name, existed: false };
 }
 
