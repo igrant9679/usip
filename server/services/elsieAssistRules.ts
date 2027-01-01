@@ -231,7 +231,7 @@ export function campaignCandidates(
       blocked(
         `${c} ${plural(c, "person's message has", "people's messages have")} a gap to fill in`,
         "Something like [your link] still stands in the text, so nothing goes to them until somebody fills it in.",
-        { type: "navigate", label: "Show them", href: `/are/campaigns/${id}?tab=sequences&seq=gaps` },
+        { type: "navigate", label: "Show them", href: `/are/campaigns/${id}?tab=sequences&seq=gaps#lists` },
         { peopleWithGaps: c },
       );
       break;

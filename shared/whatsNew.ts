@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "who-is-in-line",
+    at: "2027-01-01T11:45:00Z",
+    title: "See which campaign is ready to start",
+    body: "Each campaign in the list now says how many people are in line for a message, how many wait for approval and how many are on hold because their address isn't marked valid. Starting a campaign says the same first. And on a campaign's own page, Show opens exactly the people a count is about.",
+    href: "/are/campaigns",
+  },
+  {
     id: "first-steps-for-a-colleague",
     at: "2027-01-01T11:25:00Z",
     title: "New colleagues get their own first steps",

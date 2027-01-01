@@ -101,6 +101,8 @@ describe("Elsie's card", () => {
 
   it("lists what the Activate dialog lists, each on a line of its own", async () => {
     settings().outboundPausedAt = new Date();
+    rows("prospects").push({ id: 107, workspaceId: WS, email: "p7@them.example", emailStatus: "valid" });
+    rows("prospect_queue").push({ id: 7, workspaceId: WS, campaignId: 13, personProspectId: 107, email: "p7@them.example", sequenceStatus: "enrolled" });
     rows("are_execution_queue").push(
       { id: 1, workspaceId: WS, campaignId: 13, prospectQueueId: 7, channel: "email", status: "sent", executedAt: new Date(Date.now() - 41 * DAY - 3_600_000) },
       { id: 2, workspaceId: WS, campaignId: 13, prospectQueueId: 7, channel: "email", status: "scheduled", executedAt: null },

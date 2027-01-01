@@ -272,7 +272,7 @@ describe("where a person sees it", () => {
     person(1, "paused", [GAP]);
     const pre = async () => (await caller().are.campaigns.preflight({ id: CAMPAIGN })).checks.find((c) => c.key === "gaps");
     expect(await pre()).toMatchObject({
-      ok: false, blocking: false, href: `/are/campaigns/${CAMPAIGN}?tab=sequences&seq=gaps`,
+      ok: false, blocking: false, href: `/are/campaigns/${CAMPAIGN}?tab=sequences&seq=gaps#lists`,
       detail: "1 person's message has a gap to fill in, like [your asset link]. Nothing goes to them until somebody fills it in.",
     });
     person(2, "approved", [GAP]);
@@ -284,7 +284,7 @@ describe("where a person sees it", () => {
   it("Elsie and the campaign's own panel lead to them", () => {
     const [s] = campaignCandidates({ id: 7, name: "Counties", status: "active" }, { topReason: "gaps", gates: { gaps: 2 }, sending: {} }, 0);
     expect(s.title).toBe("2 people's messages have a gap to fill in");
-    expect(s.action).toMatchObject({ type: "navigate", href: "/are/campaigns/7?tab=sequences&seq=gaps" });
+    expect(s.action).toMatchObject({ type: "navigate", href: "/are/campaigns/7?tab=sequences&seq=gaps#lists" });
     expect(campaignCandidates({ id: 7, name: "Counties", status: "active" }, { topReason: "gaps", gates: { gaps: 1 }, sending: {} }, 0)[0].title).toBe("1 person's message has a gap to fill in");
     const page = read("client/src/pages/usip/ARECampaignDetail.tsx");
     expect(page).toContain("onJump={jumpTo}");

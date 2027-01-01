@@ -58,6 +58,7 @@ import { EMPTY_FIXED_COPY, usableFixedSteps } from "@shared/areFixedCopy";
 import { describeSources } from "../../services/prospectSources/registry";
 import { spendDay } from "../../services/spend";
 import { assertInWorkspace, requireInWorkspace } from "../../services/foreignIds";
+import { campaignsInLine } from "../../services/are/campaignInLine";
 import { campaignPreflight, preflightRefusal } from "../../services/are/campaignPreflight";
 import { assertMayStart, assertTimezoneChosen } from "../../services/are/campaignStart";
 import { addressHoldRows, campaignEmails } from "../../services/are/emailGate";
@@ -1697,8 +1698,25 @@ export const campaignsRouter = router({
       const [campaign] = await db.select().from(areCampaigns)
         .where(and(eq(areCampaigns.id, input.id), eq(areCampaigns.workspaceId, ctx.workspace.id))).limit(1);
       if (!campaign) throw new TRPCError({ code: "NOT_FOUND" });
-      const r = await campaignPreflight(db, ctx.workspace.id, campaign, { seesNames: seesVendorNames(ctx) });
-      return { ...r, archived: !!campaign.archivedAt, canActivate: r.blockers.length === 0 && !campaign.archivedAt };
+      const [r, inLine] = await Promise.all([
+        campaignPreflight(db, ctx.workspace.id, campaign, { seesNames: seesVendorNames(ctx) }),
+        campaignsInLine(db, ctx.workspace.id, [campaign]).catch(() => null),
+      ]);
+      return { ...r, inLine: inLine?.get(campaign.id) ?? null, archived: !!campaign.archivedAt, canActivate: r.blockers.length === 0 && !campaign.archivedAt };
+    }),
+
+  /**
+   * Who each of these campaigns would write to if it ran now, for the list
+   * (services/are/campaignInLine). Its own read, so the list doesn't wait for it.
+   */
+  inLine: workspaceProcedure
+    .input(z.object({ ids: z.array(z.number().int().positive()).max(200) }))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db || !input.ids.length) return [];
+      const mine = await db.select({ id: areCampaigns.id, channelsEnabled: areCampaigns.channelsEnabled }).from(areCampaigns)
+        .where(and(eq(areCampaigns.workspaceId, ctx.workspace.id), inArray(areCampaigns.id, input.ids)));
+      return Array.from(await campaignsInLine(db, ctx.workspace.id, mine), ([id, l]) => ({ id, ...l }));
     }),
 
   /**

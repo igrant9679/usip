@@ -176,6 +176,11 @@ describe("the pre-flight names what is missing, and blocks only what would fail"
       scheduledAt: ago(1), executedAt: sentDaysAgo == null ? null : ago(sentDaysAgo), ...o,
     });
     const quiet = async () => (await caller().are.campaigns.preflight({ id: 8 })).checks.find((c) => c.key === "quiet");
+    // All of them are in it, at an address that may be written to.
+    for (const who of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      rows("prospects").push({ id: 100 + who, workspaceId: WS, email: `p${who}@them.example`, emailStatus: "valid" });
+      rows("prospect_queue").push({ id: who, workspaceId: WS, campaignId: who === 5 ? 7 : 8, personProspectId: 100 + who, email: `p${who}@them.example`, sequenceStatus: "enrolled" });
+    }
     // Heard from it lately; never written to; finished; stopped by hand; another campaign's.
     step(1, "sent", 45); step(1, "sent", 12); step(1, "scheduled", null);
     step(2, "scheduled", null);

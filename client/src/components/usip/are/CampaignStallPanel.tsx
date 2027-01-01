@@ -21,6 +21,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import type { EnrichmentState, ProspectView } from "@shared/areProspectViews";
 import { describeEnrichmentError, type EnrichmentErrorTone } from "@shared/enrichmentErrorLabel";
 import { trpc } from "@/lib/trpc";
 import { Clock, Loader2, Users } from "lucide-react";
@@ -100,13 +101,28 @@ function Gate({ label, value, note, children, onJump, jumpLabel }: {
   );
 }
 
+/**
+ * Where a gate's button leads: the tab, and what it is narrowed to there. Until
+ * 2027-01-01 it only switched the tab, and since Prospects is the one a
+ * campaign opens on, "Show" beside "Address on hold: 43" did nothing anyone
+ * could see. Approved is as near as the tab gets for the gates it has no
+ * filter for; each of them counts approved people only.
+ */
+type StallTarget = { tab: string; gaps?: true; people?: { view: ProspectView; hold: boolean; enrich: EnrichmentState | null } };
+export type StallJump = "logs" | "sequences" | "gaps" | "held" | "approved" | "failed";
+export const STALL_JUMPS: Record<StallJump, StallTarget> = {
+  logs: { tab: "logs" },
+  sequences: { tab: "sequences" },
+  gaps: { tab: "sequences", gaps: true },
+  held: { tab: "prospects", people: { view: "review", hold: true, enrich: null } },
+  approved: { tab: "prospects", people: { view: "approved", hold: false, enrich: null } },
+  failed: { tab: "prospects", people: { view: "all", hold: false, enrich: "failed" } },
+};
+
 export function CampaignStallPanel({ campaignId, onJump }: {
   campaignId: number;
-  /** Switches the page's tab — the detail page keeps `tab` in state, so a gate
-   *  points at the tab that holds its rows. It does not pre-filter that tab:
-   *  no per-gate filter exists there, and a button that claimed to filter and
-   *  did not would be its own small lie. */
-  onJump: (tab: string) => void;
+  /** Opens the people a gate counts (STALL_JUMPS); the page brings them into view. */
+  onJump: (to: StallJump) => void;
 }) {
   const { data, isLoading, isError, error } = trpc.are.campaigns.stallReasons.useQuery(
     { campaignId },
@@ -238,18 +254,18 @@ export function CampaignStallPanel({ campaignId, onJump }: {
                 label="Waiting for an email address"
                 value={g.noEmail}
                 note="Approved, the written sequence has an email step, no address found yet."
-                onJump={() => onJump("prospects")}
+                onJump={() => onJump("approved")}
               />
               <Gate
                 label="Address on hold"
                 value={g.addressHeld}
                 note="Campaigns email only addresses marked valid. Their LinkedIn steps go on. A manager can let an address through on the Prospects tab, under Address on hold."
-                onJump={() => onJump("prospects")}
+                onJump={() => onJump("held")}
               />
               <Gate
                 label="Enrichment failed"
                 value={g.enrichmentFailed.count}
-                onJump={() => onJump("prospects")}
+                onJump={() => onJump("failed")}
               >
                 {g.enrichmentFailed.reasons.length > 0 && (
                   <ul className="mt-1 space-y-0.5">
@@ -277,7 +293,7 @@ export function CampaignStallPanel({ campaignId, onJump }: {
                 label="No written sequence yet"
                 value={g.noDossier}
                 note="Approved, and the engine has not written their copy yet — it does a page per tick."
-                onJump={() => onJump("prospects")}
+                onJump={() => onJump("approved")}
               />
               <Gate
                 label="Sequence has no sendable steps"
@@ -290,7 +306,7 @@ export function CampaignStallPanel({ campaignId, onJump }: {
                 label="Copy held for something it says"
                 value={g.copyHeld.count}
                 note="Release or regenerate on the person's dossier."
-                onJump={() => onJump("prospects")}
+                onJump={() => onJump("approved")}
               >
                 {g.copyHeld.reasons.length > 0 && (
                   <ul className="mt-1 space-y-0.5">
