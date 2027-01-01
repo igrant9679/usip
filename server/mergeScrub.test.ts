@@ -121,7 +121,7 @@ describe("the scrub sits at every template egress", () => {
   it("the ARE path keeps its own strip policy — belt under the emailDelivery scrub", () => {
     const src = read("server/services/are/stepText.ts");
     // The engine sends with this filling and no other (2026-12-31).
-    expect(read("server/areEngine.ts")).toMatch(/import \{ applyMerge, underCurrentName \} from "\.\/services\/are\/stepText";/);
+    expect(read("server/areEngine.ts")).toMatch(/import \{ applyMerge, stepSubject, underCurrentName \} from "\.\/services\/are\/stepText";/);
     // Sender tokens are the one deferred set (filled by emailDelivery once
     // the mailbox is known); everything else unresolved is still stripped.
     expect(src.includes('if (hit === undefined) return name && isDeferredSenderToken(name) ? match : "";')).toBe(true);

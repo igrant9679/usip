@@ -263,7 +263,7 @@ describe("the top reason is ordered by what it blocks, not by size", () => {
 
 describe("the panel is where the question is asked", () => {
   it("sits above the tabs on the campaign detail page", () => {
-    const mount = page.indexOf("<CampaignStallPanel campaignId={campaignId} onJump={setTab} />");
+    const mount = page.indexOf("<CampaignStallPanel campaignId={campaignId} onJump={jumpTo} />");
     const tabs = page.indexOf("<Tabs value={tab} onValueChange={setTab}>");
     expect(mount, "the panel is mounted").toBeGreaterThan(-1);
     expect(mount).toBeLessThan(tabs);

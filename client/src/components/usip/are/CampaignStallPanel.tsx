@@ -43,6 +43,7 @@ const TOP_REASON: Record<string, string> = {
   windowClosed: "The send window is closed, and steps are waiting on it.",
   capUsed: "Today's send cap is used up.",
   copyHeld: "Sequences are held because of something they say, and need a person.",
+  gaps: "Some messages still have a gap to fill in, so nothing goes to those people.",
   addressHeld: "Some people's email addresses are not marked valid, so their email is on hold.",
   noEmail: "Approved people are waiting for an email address.",
   unusableSequence: "Written sequences have no sendable steps — they need regenerating.",
@@ -301,6 +302,13 @@ export function CampaignStallPanel({ campaignId, onJump }: {
                   </ul>
                 )}
               </Gate>
+              <Gate
+                label="Message with a gap to fill in"
+                value={g.gaps}
+                note="Something like [your link] still stands in the text. Their sequence waits until somebody fills it in."
+                onJump={() => onJump("gaps")}
+                jumpLabel="Sequences"
+              />
               <Gate
                 label="Sent today, against the daily cap"
                 value={`${g.cap.sentToday}/${g.cap.cap}`}

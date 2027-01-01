@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "messages-with-a-gap",
+    at: "2027-01-01T05:45:00Z",
+    title: "A campaign message with a gap in it waits for you",
+    body: "If the AI left something like [your link] or [time] in a message, nothing goes to that person until somebody fills it in. The campaign's Sequences tab lists them under “Has a gap”, and Start tells you how many there are. Your name and your booking link are filled in by themselves. Editing a paused person's message now changes the one that will be sent.",
+    href: "/are/campaigns",
+    main: true,
+  },
+  {
     id: "tasks-of-deleted-records",
     at: "2027-01-01T05:20:00Z",
     title: "Clear the tasks nobody can do any more",

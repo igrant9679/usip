@@ -35,6 +35,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, like, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { enqueueJob, findActiveJob, getJob, kickJobs, registerJobKind } from "../../services/jobs/runner";
 import { retryAt } from "../../services/are/retryBackoff";
+import { fillKnownGaps, gapsInStep, peopleWithGaps } from "../../services/are/stepGaps";
 import { HELD_PAUSED, holdProspectSteps, releaseProspectSteps, stopProspectSteps } from "../../services/are/stepHold";
 import { z } from "zod";
 import {
@@ -197,6 +198,8 @@ import { affectedRowsOf } from "../../_core/claim";
 
 /** Reads and tries of one step edit before it gives up on a sequence that keeps changing (A75). */
 export const SEQUENCE_EDIT_ATTEMPTS = 3;
+/** Most people the "Has a gap" filter lists; a long IN () list is slow. */
+const GAP_PEOPLE_MAX = 150;
 
 /** How the Rejections tab names a rejection with no reason recorded. */
 const NO_REASON = "No reason given";
@@ -1069,7 +1072,8 @@ async function personalizeForProspect(
     // the prompt asks, the scrub guarantees. Runs BEFORE the signature
     // append so the owner's own signature text is never rewritten.
     s = { ...s, subject: humanizeAiCopy(String(s.subject ?? "")) };
-    const body = humanizeAiCopy(String(s.body ?? ""));
+    // "[Your name]" and "[calendar link]" are Velocity's to fill, and the viewer shows them as the fields they become.
+    const body = fillKnownGaps(humanizeAiCopy(String(s.body ?? "")));
     // The only variant that exists. Assigned here rather than accepted from the
     // model, and normalised again at the read in shared/areSequenceSteps.ts so
     // sequences generated before this still fold into the same cell.
@@ -2259,7 +2263,7 @@ export const prospectsRouter = router({
     .input(z.object({
       campaignId: z.number(),
       /** One of the tab's filters; "all" is every row the tab lists. */
-      status: z.enum(["all", "pending", "approved", "enrolled", "paused", "canceled", "completed", "replied", "skipped"]).default("all"),
+      status: z.enum(["all", "pending", "approved", "enrolled", "paused", "canceled", "completed", "replied", "skipped", "gaps"]).default("all"),
       search: z.string().max(200).optional(),
       limit: z.number().int().min(1).max(200).default(100),
       offset: z.number().int().min(0).default(0),
@@ -2312,9 +2316,18 @@ export const prospectsRouter = router({
         .groupBy(prospectQueue.sequenceStatus);
       const countsByStatus: Record<string, number> = {};
       for (const c of cells) countsByStatus[String(c.seq)] = Number(c.n);
+      // Who waits for a person to fill a gap in one of their messages (stepGaps.ts), whatever their status.
+      const gaps = await peopleWithGaps(db, ctx.workspace.id, { campaignId: input.campaignId });
+      const gapRows = gaps.size === 0 ? [] : await db.select({ id: prospectQueue.id })
+        .from(prospectQueue)
+        .leftJoin(prospectIntelligence, intelJoin)
+        .where(and(...base, inArray(prospectQueue.id, Array.from(gaps.keys()).slice(0, GAP_PEOPLE_MAX))));
+      const withGaps = gapRows.map((r) => r.id);
       const total = input.status === "all"
         ? Object.values(countsByStatus).reduce((s, n) => s + n, 0)
+        : input.status === "gaps" ? withGaps.length
         : (countsByStatus[input.status] ?? 0);
+      if (input.status === "gaps" && withGaps.length === 0) return { rows: [], total, countsByStatus, gapCount: 0 };
       const rows = await db
         .select({
           prospectId: prospectQueue.id,
@@ -2338,7 +2351,9 @@ export const prospectsRouter = router({
         .leftJoin(prospectIntelligence, intelJoin)
         .where(and(
           ...base,
-          input.status === "all" ? undefined : eq(prospectQueue.sequenceStatus, input.status),
+          input.status === "all" ? undefined
+            : input.status === "gaps" ? inArray(prospectQueue.id, withGaps)
+            : eq(prospectQueue.sequenceStatus, input.status),
         ))
         // Active sequences FIRST, then a stable id order.
         //
@@ -2357,7 +2372,7 @@ export const prospectsRouter = router({
         .limit(input.limit)
         .offset(input.offset);
       const held = (await campaignEmails(db, ctx.workspace.id, input.campaignId)) ? await heldAmong(db, ctx.workspace.id, rows.map((r) => r.prospectId)) : new Set<number>();
-      return { rows: rows.map((r) => ({ ...r, addressOnHold: held.has(r.prospectId) })), total, countsByStatus };
+      return { rows: rows.map((r) => ({ ...r, addressOnHold: held.has(r.prospectId), gaps: gaps.get(r.prospectId) ?? [] })), total, countsByStatus, gapCount: withGaps.length };
     }),
 
   /**
@@ -2369,7 +2384,7 @@ export const prospectsRouter = router({
    * `step` and has no body field).
    *
    * Also pushes the edit forward into `are_execution_queue.messageContent`
-   * for any scheduled (not-yet-sent) rows belonging to this prospect at
+   * for any scheduled or held (not-yet-sent) rows belonging to this prospect at
    * the matching stepIndex, so the next dispatcher tick sends the EDITED
    * content instead of the stale enrollment-time snapshot.
    */
@@ -2481,13 +2496,14 @@ export const prospectsRouter = router({
       const { updatedStep, resolvedStepIndex } = saved;
 
       // Push the edit into any not-yet-sent execution queue rows so the
-      // dispatcher uses the edited content. Only `scheduled` rows are
-      // touched — sent/failed/skipped rows are immutable history.
+      // dispatcher uses the edited content. Held ones too (2027-01-01): a
+      // step edited while its person was paused went out in its old words
+      // once they were resumed. Sent/failed/skipped rows are immutable history.
       const queueWhere = and(
         eq(areExecutionQueue.workspaceId, ctx.workspace.id),
         eq(areExecutionQueue.prospectQueueId, input.prospectId),
         eq(areExecutionQueue.stepIndex, resolvedStepIndex),
-        eq(areExecutionQueue.status, "scheduled"),
+        inArray(areExecutionQueue.status, ["scheduled", "paused"]),
       );
       const [pre] = await db
         .select({ n: sql<number>`count(*)` })
@@ -2510,7 +2526,7 @@ export const prospectsRouter = router({
           .where(queueWhere);
       }
 
-      return { success: true, scheduledRowsUpdated };
+      return { success: true, scheduledRowsUpdated, gapsLeft: gapsInStep(updatedStep) };
     }),
 
   /**

@@ -36,18 +36,61 @@ export function isEmptyEmailBody(body: string | null | undefined): boolean {
   return (isHtmlBody(body) ? htmlBodyToText(body) : body).trim().length === 0;
 }
 
+/** "[Grab 15 minutes]({{bookingLink}})", as the AI writers write a link: what it says, and a web address or a merge field. */
+const WRITTEN_LINK = /\[([^[\]\n<>]+)\]\((\{\{[^{}\n"<>]+\}\}|https?:\/\/[^\s()"<>]+)\)/g;
+
+/**
+ * Written links as real ones, in escaped text or markup. A step opened in the
+ * rich editor and saved kept "[Grab 15 minutes](…)" as words, and that is how
+ * the person would have read it: only plain-text mail has its links made at
+ * sending (2027-01-01).
+ */
+export function linkWritten(html: string): string {
+  return html.replace(WRITTEN_LINK, '<a href="$2">$1</a>');
+}
+
+/** Where an address in running text ends: what closes the sentence is not part of it. */
+function addressEnd(raw: string): number {
+  let url = raw;
+  for (;;) {
+    let next = url.replace(/(?:&(?:quot|gt|#0?39|#x27);|[.,:!?\]'])$/, "");
+    if (next === url && url.endsWith(")") && !url.includes("(")) next = url.slice(0, -1);
+    if (next === url && url.endsWith(";") && !/&#?\w+;$/.test(url)) next = url.slice(0, -1);
+    if (next === url) return url.length;
+    url = next;
+  }
+}
+
+/**
+ * ESCAPED plain text with its links made: written ones, and bare web
+ * addresses. "Grab a time here: https://…/b/sam." led to a page called
+ * "sam." (2027-01-01); the full stop is the sentence's.
+ */
+export function linkAddresses(escaped: string): string {
+  return escaped.replace(
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"]+)/g,
+    (_m, label: string | undefined, written: string | undefined, bare: string) => {
+      if (written) return `<a href="${written}">${label}</a>`;
+      const end = addressEnd(bare);
+      const url = bare.slice(0, end);
+      return `<a href="${url}">${url}</a>${bare.slice(end)}`;
+    },
+  );
+}
+
 /**
  * Plain text → the HTML a rich editor would hold for it. Used when a legacy
  * plain-text body (AI-generated, or written in an old textarea) is loaded
  * into a Tiptap editor — fed in raw, Tiptap would parse it as HTML and
  * collapse every newline. Blank-line-separated chunks become paragraphs,
- * single newlines become <br>, markup-looking text is escaped visible.
+ * single newlines become <br>, markup-looking text is escaped visible, and a
+ * written link becomes one the editor shows as a link.
  */
 export function plainTextToHtml(text: string): string {
   if (!text.trim()) return "";
   return text
     .split(/\n{2,}/)
-    .map((para) => `<p>${escapeHtml(para).replace(/\n/g, "<br>")}</p>`)
+    .map((para) => `<p>${linkWritten(escapeHtml(para)).replace(/\n/g, "<br>")}</p>`)
     .join("");
 }
 

@@ -8,9 +8,10 @@
  * them what the person was going to read.
  */
 import { prospectQueue, prospects } from "../../../drizzle/schema";
-import { cleanScrapedField, printableName } from "@shared/fieldHygiene";
+import { cleanScrapedField, isPlaceholderToken, printableName } from "@shared/fieldHygiene";
 import { buildMergeLookup, isEmptyLinkToken, normalizeMergeKey, parseMergeToken, resolveMergeName, stripEmptyLinkCarriers } from "@shared/mergeKeys";
 import { isDeferredSenderToken } from "../../mergeVars";
+import { fillKnownGaps } from "./stepGaps";
 
 /** What a step's text can name about its person. */
 export type StepReader = Pick<typeof prospectQueue.$inferSelect, "firstName" | "lastName" | "companyName" | "title">;
@@ -19,6 +20,11 @@ export type StepReader = Pick<typeof prospectQueue.$inferSelect, "firstName" | "
 export function underCurrentName<T extends Pick<StepReader, "firstName" | "lastName">>(p: T, person: { firstName: string | null; lastName: string | null } | null | undefined): T {
   const firstName = cleanScrapedField(person?.firstName, 100);
   return firstName ? { ...p, firstName, lastName: cleanScrapedField(person?.lastName, 100) ?? p.lastName } : p;
+}
+
+/** The subject an email goes out under. Six said "<UNKNOWN>", which is none (2027-01-01). */
+export function stepSubject(subject: string | null | undefined, p: Pick<StepReader, "firstName">): string {
+  return isPlaceholderToken(subject) ? `A quick note for ${printableName(p.firstName) || "you"}` : String(subject);
 }
 
 /**
@@ -66,7 +72,7 @@ export function applyMerge(text: string, p: StepReader, bookingUrl = ""): string
    * stranger "Book a time here: ". Runs BEFORE substitution — afterwards the
    * token is gone and its carrier can no longer be found.
    */
-  const carried = stripEmptyLinkCarriers(String(text ?? ""), (tok) =>
+  const carried = stripEmptyLinkCarriers(fillKnownGaps(text), (tok) =>
     isEmptyLinkToken(tok, lookup),
   );
 
@@ -100,12 +106,23 @@ export function stepAsRead(text: string | null | undefined, p: StepReader): stri
   return text ? applyMerge(text, p, BOOKING_LINK_SHOWN) : null;
 }
 
+/** Its subject, likewise. A message without one, as on LinkedIn, has none to show. */
+export function subjectAsRead(subject: string | null | undefined, p: StepReader): string | null {
+  return subject ? stepAsRead(stepSubject(subject, p), p) : null;
+}
+
 /**
  * The same in a list of emails, which doesn't ask the pool whose turn it is:
  * the words of the mailbox say so (237 emails on the Emails page ended in
  * "{{senderName}}", 2026-12-31). Only those are left by now.
  */
 export function stepAsListed(text: string | null | undefined, p: StepReader): string | null {
-  return stepAsRead(text, p)?.replace(/\{\{([^}]+)\}\}/g, (_, inner: string) =>
+  return withoutSender(stepAsRead(text, p));
+}
+export function subjectAsListed(subject: string | null | undefined, p: StepReader): string | null {
+  return withoutSender(subjectAsRead(subject, p));
+}
+function withoutSender(text: string | null): string | null {
+  return text?.replace(/\{\{([^}]+)\}\}/g, (_, inner: string) =>
     normalizeMergeKey(parseMergeToken(inner).name ?? "") === normalizeMergeKey("senderEmail") ? "[sender's address]" : "[sender's name]") ?? null;
 }

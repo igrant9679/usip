@@ -153,7 +153,7 @@ function EmailDetail({ row, onClose }: { row: EmailFeedRow | null; onClose: () =
           <SheetTitle className="text-base pr-6 break-words">{row?.subject || "(no subject)"}</SheetTitle>
         </SheetHeader>
         {!row ? null : (
-          <div className="mt-4 space-y-4">
+          <div className="px-4 pb-4 space-y-4">
             <div className="rounded-xl border bg-card p-3">
               <Fact label={row.direction === "inbound" ? "From" : "To"}>
                 {row.direction === "inbound" ? (row.fromEmail ?? "—") : (row.toEmail ?? "—")}
