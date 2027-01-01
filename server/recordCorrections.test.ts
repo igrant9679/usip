@@ -205,8 +205,11 @@ describe("A8: whoever a lead is routed to is told", () => {
     row("chat_agents", 83).createdByUserId = LEFT;
     h.turn = turn("zed@visitor.example");
     await caller(null).chatAgents.send({ slug: "help", message: "Hi, I'm zed@visitor.example" } as any);
-    expect(routed().map((n) => n.userId)).toEqual([REP, ADMIN]);
-    expect(routed()[0].body).toContain('came in via the "Help" website chat');
+    expect(routed().map((n) => n.userId)).toEqual([REP]);
+    expect(routed()[0].body).toContain('came in via the "Help" website chat and is now assigned to you.');
+    // 2027-01-01: the workspace's contact was told it was "assigned to you", when nobody owned it.
+    const unowned = rows("notifications").filter((n) => /^New lead with no owner yet: Vee Doe/.test(n.title));
+    expect(unowned).toMatchObject([{ userId: ADMIN, body: 'Vee Doe came in via the "Help" website chat. Nobody owns this lead yet.' }]);
   });
 });
 

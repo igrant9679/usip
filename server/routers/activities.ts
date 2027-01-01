@@ -572,15 +572,28 @@ export const activitiesRouter = router({
       const db = await getDb();
       if (!db) return [];
       const { campaignEmailsOnTimeline } = await import("../services/timelineEmails");
-      const [logged, emailed] = await Promise.all([
+      const { leadHistoryOnTimeline } = await import("../services/enquiries");
+      const [logged, emailed, asLead] = await Promise.all([
         db.select().from(activities)
           .where(and(eq(activities.workspaceId, ctx.workspace.id), eq(activities.relatedType, input.relatedType), eq(activities.relatedId, input.relatedId)))
           .orderBy(desc(activities.occurredAt))
           .limit(80),
         campaignEmailsOnTimeline(db, ctx.workspace.id, input.relatedType, input.relatedId),
+        // What they wrote when they first came, and the history of the lead this was (2027-01-01).
+        leadHistoryOnTimeline(db, ctx.workspace.id, input.relatedType, input.relatedId),
       ]);
-      if (!emailed.length) return logged;
-      return [...logged, ...emailed].sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime()).slice(0, 80);
+      if (!emailed.length && !asLead.length) return logged;
+      return [...logged, ...emailed, ...asLead].sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime()).slice(0, 80);
+    }),
+
+  /** What the person behind a lead or a deal wrote when they first came to us (services/enquiries). */
+  enquiries: workspaceProcedure
+    .input(z.object({ relatedType: z.enum(["lead", "contact", "opportunity", "account", "prospect"]), relatedId: z.number().int().positive() }))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) return [];
+      const { enquiriesOf, leadsBehind } = await import("../services/enquiries");
+      return enquiriesOf(db, ctx.workspace.id, await leadsBehind(db, ctx.workspace.id, input.relatedType, input.relatedId));
     }),
 
   logCall: repProcedure

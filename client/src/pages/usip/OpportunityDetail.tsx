@@ -11,7 +11,7 @@
  * discount (R34).
  */
 import { useParams, Link, useLocation } from "wouter";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { CustomFieldsPanel } from "@/components/usip/CustomFieldsPanel";
@@ -39,6 +39,8 @@ import { AgreementsPanel } from "@/components/usip/AgreementsPanel";
 import { QualificationPanel } from "@/components/usip/QualificationPanel";
 import { IntroducedBy } from "@/components/usip/IntroducedBy";
 import { StageSuggestions } from "@/components/usip/StageSuggestions";
+import { EnquirySection } from "@/components/usip/Enquiry";
+import { printableName } from "@shared/fieldHygiene";
 
 function fmt$(n: any) {
   // Full, comma-grouped amount to match the list pages (e.g. $1,250,000).
@@ -250,6 +252,9 @@ export default function OpportunityDetail() {
   if (!data) return <Shell title="Deal"><NotFoundState what="deal" backHref="/pipeline" backLabel="Back to deals" /></Shell>;
 
   const { opportunity: o, account, contactRoles } = data;
+  // One line per person, whatever parts they play; the main one first.
+  const people = contactRoles.filter((r) => r.contact).sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
+    .filter((r, i, all) => all.findIndex((x) => x.contactId === r.contactId) === i);
   // Flags, not the key — see crm.getWithRelated.
   const isClosedWon = !!data.stageMeta?.isWon;
   const isClosedLost = !!data.stageMeta?.isLost;
@@ -266,6 +271,7 @@ export default function OpportunityDetail() {
     <div className="space-y-5">
     {/* Stage moves suggested from the client's email (MissionForge review E4). */}
     <StageSuggestions opportunityId={o.id} />
+    <EnquirySection relatedType="opportunity" relatedId={o.id} />
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       <DetailSection title="Deal" className="md:col-span-2">
         <div className="space-y-2 text-sm">
@@ -325,6 +331,13 @@ export default function OpportunityDetail() {
         {account && (
           <div className="flex items-center gap-2 pt-2"><Building2 className="size-4 text-muted-foreground" />
             <Link href={`/accounts/${account.id}`} className="hover:underline font-medium">{account.name}</Link>
+          </div>
+        )}
+        {/* Who it is with was only under Related (2027-01-01). */}
+        {people.length > 0 && (
+          <div className="flex items-center gap-2"><Users className="size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0">{people.slice(0, 3).map((r, i) => <Fragment key={r.id}>{i > 0 && ", "}<Link href={`/contacts/${r.contact!.id}`} className="hover:underline font-medium">{printableName(r.contact!.firstName, r.contact!.lastName)}</Link></Fragment>)}
+              {people.length > 3 && <span className="text-muted-foreground"> and {people.length - 3} more</span>}</span>
           </div>
         )}
         {(isClosedWon || isClosedLost) && (
@@ -432,7 +445,7 @@ export default function OpportunityDetail() {
         title={o.name}
         tourId="page-opportunity-detail"
         badges={<>
-          <Badge variant="outline" className="text-[11px]">{o.stage}</Badge>
+          <Badge variant="outline" className="text-[11px]">{stageOptions.find((s) => s.key === o.stage)?.label ?? o.stage}</Badge>
           <Badge variant="secondary" className="text-[11px]">{fmt$(o.value)}</Badge>
           <Badge className="text-[11px]">{o.winProb}%</Badge>
         </>}

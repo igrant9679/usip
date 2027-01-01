@@ -46,6 +46,7 @@ import { readerColumns, readerOf, stepAsRead, subjectAsRead } from "../../servic
 import { choosePoolAccount } from "../../emailDelivery";
 import { openingStageFor } from "../../_core/stageSemantics";
 import { findOrCreateAccount } from "../../services/crmMatching";
+import { putOnDealQuietly } from "../../services/dealPeople";
 import { invokeLLM } from "../../_core/llm";
 import { router } from "../../_core/trpc";
 import { adminWsProcedure, workspaceProcedure } from "../../_core/workspace";
@@ -271,6 +272,7 @@ export async function promoteProspectToCrm(
       stageEnteredAt: new Date(),
     }).$returningId();
     opportunityId = newOpp.id;
+    await putOnDealQuietly(db, { workspaceId, opportunityId, contactId });
     await db.execute(sql`UPDATE are_campaigns SET opportunitiesCreated = opportunitiesCreated + 1 WHERE id = ${campaignId} AND workspaceId = ${workspaceId}`);
   }
 

@@ -34,6 +34,8 @@ import { randomBytes } from "node:crypto";
 import { bookingIcsUid } from "@shared/ics";
 import { describeConfirmationFailure, sendBookingConfirmationEmail, type BookingConfirmationResult } from "../services/bookingConfirmationEmail";
 import { hostedPageChatSlug } from "../services/hostedChat";
+import { BOOKER_NOTE } from "../services/enquiries";
+import { bookingNote } from "@shared/enquiry";
 import {
   DEFAULT_HORIZON_DAYS, DEFAULT_WORK_DAYS, formatInZone, generateSlots, isValidTimezone,
 } from "@shared/availability";
@@ -254,7 +256,7 @@ async function assertBookingCaps(db: NonNullable<Awaited<ReturnType<typeof getDb
 /** The booker's note as the meeting card's internal line, capped. Null when there is none. */
 export function bookerNoteLine(notes: string | null | undefined): string | null {
   const t = String(notes ?? "").trim();
-  return t ? `Note from the booker: ${t}`.slice(0, 1000) : null;
+  return t ? `${BOOKER_NOTE}${t}`.slice(0, 1000) : null;
 }
 
 /**
@@ -465,7 +467,8 @@ export async function bookSlotForLink(link: BookingLink, opts: BookSlotOpts) {
       userId: link.userId,
       kind: "system",
       title: `New meeting booked: ${opts.name}`,
-      body: `${opts.name} booked "${link.title}" for ${whenLabel}. ${outcome}${opts.notificationSuffix ? ` ${opts.notificationSuffix}` : ""}`,
+      // Their note too: it was on the meeting's own card and nowhere a host looks first (2027-01-01).
+      body: [`${opts.name} booked "${link.title}" for ${whenLabel}.`, bookingNote(opts.notes), outcome, opts.notificationSuffix].filter(Boolean).join(" "),
       relatedType: "meeting",
     } as never);
   } catch (e) {
@@ -479,7 +482,7 @@ export async function bookSlotForLink(link: BookingLink, opts: BookSlotOpts) {
         relatedType: "lead",
         relatedId: leadId,
         subject: `Meeting booked via link: ${opts.name}`.slice(0, 240),
-        body: `${opts.name} <${opts.email}> booked "${link.title}" for ${whenLabel}. ${outcome}`,
+        body: [`${opts.name} <${opts.email}> booked "${link.title}" for ${whenLabel}.`, bookingNote(opts.notes, 1000), outcome].filter(Boolean).join(" "),
         actorUserId: null,
       } as never);
     } catch (e) {

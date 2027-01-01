@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { submissionExtras } from "../client/src/lib/submissionFields";
+import { submissionExtras } from "@shared/submissionFields";
 import { SubmissionExtras } from "../client/src/components/usip/SubmissionExtras";
 import { DashboardChartRenderer } from "../client/src/components/usip/DashboardChartRenderer";
 import { chartText } from "../client/src/lib/chartText";

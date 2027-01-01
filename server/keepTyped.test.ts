@@ -111,7 +111,7 @@ describe("what closing the box does to the text", () => {
   it("each box whose text waits is marked", () => {
     const src = (p: string) => readFileSync(new URL(`../client/src/${p}`, import.meta.url), "utf8");
     expect(src("pages/usip/Mailbox.tsx")).toContain("<DialogContent data-kept ");
-    expect(src("pages/usip/Leads.tsx")).toMatch(/<div data-kept [^>]*>\s*<Input aria-label="Subject"/);
+    expect(src("components/usip/SendEmailModal.tsx")).toMatch(/<div data-kept [^>]*>\s*<Input aria-label="Subject"/);
     expect(src("components/usip/EntityDetail.tsx")).toContain('<Textarea data-kept aria-label="New note"');
     expect(src("components/usip/DebriefPanel.tsx")).toContain("<Textarea data-kept aria-label={meetingId");
     expect(src("components/usip/detail/LinkedInActionsPanel.tsx").match(/<Textarea data-kept /g)).toHaveLength(2);

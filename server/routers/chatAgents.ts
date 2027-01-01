@@ -40,6 +40,7 @@ import { formatKnowledge, selectKnowledge } from "../services/chatKnowledge";
 import { checkCode, issueDecoyCode, resolveChatIdentity, sendCode } from "../services/chatIdentity";
 import { appUrl } from "../appUrl";
 import { notifyLeadRouted } from "../services/policyNotify";
+import { FROM_CHAT } from "@shared/enquiry";
 import { describePageContext } from "../services/chatPageContext";
 import { researchContextFor } from "../services/research/context";
 import { researchUseForRecipient } from "../services/research/recipient";
@@ -835,7 +836,7 @@ export const chatAgentsRouter = router({
         startAt: start,
         name,
         email,
-        notes: session.aiSummary ? `From website chat: ${session.aiSummary}` : null,
+        notes: session.aiSummary ? `${FROM_CHAT}${session.aiSummary}` : null,
         leadSource: `chat:${agent.slug}`,
         existingLeadId: session.leadId,
         meetingSource: "inbound",
@@ -942,6 +943,7 @@ async function createLeadForSession(
     name: visitor.name ?? visitor.email,
     company: visitor.company,
     source: `the "${agent.name}" website chat`,
+    owned: ownerUserId != null,
   });
 
   // One lead per chat session. Placed below the insert so the

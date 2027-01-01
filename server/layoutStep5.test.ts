@@ -83,7 +83,8 @@ describe("the filter the Leads column builds", () => {
     expect(leadGradeLabel(NONE)).toBe("Not scored");
     expect(leadGradeLabel("B")).toBe("Grade B");
     expect(leadSourceLabel(NONE)).toBe("No source");
-    expect(leadSourceLabel("webform")).toBe("webform");
+    expect(leadSourceLabel("webform")).toBe("Website form");
+    expect(leadSourceLabel("trade show")).toBe("trade show");
   });
 });
 

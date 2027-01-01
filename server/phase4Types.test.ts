@@ -148,7 +148,7 @@ describe("the bugs behind the other errors are fixed", () => {
   });
 
   it("Leads' Send Email sends one per lead, the input the server takes", () => {
-    const s = read("client/src/pages/usip/Leads.tsx");
+    const s = read("client/src/components/usip/SendEmailModal.tsx");
     // 2026-11-06 (audit R5): one call to the capped bulk procedure, which
     // takes leadIds and sends one per lead on the server, instead of a loop
     // here. Still the input the server takes: leadIds only reach the bulk one.

@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "enquiry-follows-them",
+    at: "2027-01-01T11:05:00Z",
+    title: "What somebody asked comes along with them",
+    body: "The message somebody leaves on a form, a landing page or a booking is in the notice you get, at the top of their lead, and on the timeline of the person, company and deal they become. Answer from the lead with Write back. A deal made from a lead, a proposal or a campaign meeting now has its person on it.",
+    href: "/v2/inbound/leads",
+  },
+  {
     id: "import-without-email",
     at: "2027-01-01T11:00:00Z",
     title: "Importing people who have no email address",

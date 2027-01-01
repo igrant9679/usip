@@ -65,6 +65,7 @@ import { buildIsRunning, checkRequirements, MAX_BRIEF_CHARS, readBrief, runPropo
 import { normalizeSectionPlan, SECTION_KEY_RE, sectionPlanOf } from "@shared/proposalSections";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import { unansweredConfirms } from "../services/proposalReview";
+import { putOnDealQuietly } from "../services/dealPeople";
 
 // Sections: each proposal's own plan, else the default eight (shared/proposalSections.ts).
 
@@ -1148,6 +1149,7 @@ export const proposalsRouter = router({
           nextStep: `Kickoff: follow up on accepted proposal "${proposal.title}"`,
         } as never);
         opportunityId = Number((oppResult as any)[0]?.insertId ?? 0) || null;
+        await putOnDealQuietly(db, { workspaceId: ctx.workspace.id, opportunityId, contactId: proposal.contactId });
         // Link the opportunity back to the proposal
         if (opportunityId) {
           await db
@@ -1501,6 +1503,7 @@ export const proposalsRouter = router({
           nextStep: `Kickoff: ${proposal.clientName} accepted the proposal via client portal.`,
         } as never);
         opportunityId = Number((oppResult as any)[0]?.insertId ?? 0) || null;
+        await putOnDealQuietly(db, { workspaceId: proposal.workspaceId, opportunityId, contactId: proposal.contactId });
         if (opportunityId) {
           await db
             .update(proposals)
@@ -1659,6 +1662,7 @@ export const proposalsRouter = router({
         ...stageDatesForNewDeal(meta),
       } as never);
       const opportunityId = Number((r as any)[0]?.insertId ?? 0);
+      await putOnDealQuietly(db, { workspaceId: ctx.workspace.id, opportunityId, contactId: proposal.contactId });
       await db.update(proposals).set({ linkedOpportunityId: opportunityId })
         .where(and(eq(proposals.id, proposal.id), eq(proposals.workspaceId, ctx.workspace.id)));
       await logProposalActivity(db, {

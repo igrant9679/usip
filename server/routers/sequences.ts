@@ -2618,6 +2618,10 @@ export const emailDraftsRouter = router({
         if (l) {
           contextLine = `Recipient: ${printableName(l.firstName, l.lastName)}, ${l.title ?? "?"} at ${l.company ?? "?"}`;
           toEmail = l.email ?? null;
+          // Somebody who wrote to us is answered, not approached (2027-01-01).
+          const { enquiryForPrompt } = await import("../services/enquiries");
+          const asked = await enquiryForPrompt(db, ctx.workspace.id, l.id);
+          if (asked) contextLine += `\n\n${asked}\nThis email answers that enquiry. Open with what they asked, not with a cold introduction. Where the answer isn't known, say you will come back to them on it.`;
         }
       }
 
