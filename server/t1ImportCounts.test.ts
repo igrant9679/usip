@@ -59,7 +59,7 @@ describe("duplicates are counted once", () => {
   it("the page shows the server's counts and adds nothing to them", () => {
     const page = readFileSync("client/src/pages/usip/ImportContacts.tsx", "utf8");
     expect(page).not.toContain("validCount + (skipDuplicates ? 0 : duplicateCount)");
-    expect(page).toContain("Import {importCount} Contacts");
+    expect(page).toContain("Import {importCount} {destination === ");
     expect(page).toContain("setImportCount(result.importCount);");
     expect(page).toContain("setNewCount(result.newCount);");
     expect(page).toContain("disabled={importCount === 0}");

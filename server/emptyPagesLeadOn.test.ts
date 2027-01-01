@@ -12,6 +12,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Router } from "wouter";
+import { HealthRing } from "../client/src/components/usip/HealthRing";
 import { NoCustomersYet } from "../client/src/components/usip/NoCustomersYet";
 
 const page = (name: string) => readFileSync(`client/src/pages/usip/${name}.tsx`, "utf8").replace(/\r\n/g, "\n");
@@ -58,10 +59,15 @@ describe("the other pages a newcomer opens", () => {
   });
 
   it("nobody in People is nobody missing an email", () => {
+    const ring = (total: number | undefined, pct?: number) => renderToStaticMarkup(createElement(HealthRing, { total, pct, count: pct === undefined ? undefined : 4, color: "red", have: "have an email", missing: "missing email" }));
+    expect(ring(0, 0)).toContain("No people yet");
+    expect(ring(0, 0)).not.toContain("missing email");
+    expect(ring(10, 40)).toMatch(/40% have an email.*60% missing email/);
+    // Nor while the numbers are on their way, nor when they can't be had.
+    expect(ring(undefined)).toContain("—");
+    expect(ring(undefined)).not.toMatch(/%|No people/);
     const src = page("DataEnrichment");
-    for (const m of ["pctWithEmail", "pctWithPhone", "pctEnriched"]) {
-      const at = src.indexOf(`{100 - (metrics?.${m}`);
-      expect(src.slice(at - 420, at), m).toContain('{metrics?.total === 0 ? <LegendDot color="#cbd5e1" label="No people yet" /> : <>');
-    }
+    for (const m of ["pctWithEmail", "pctWithPhone", "pctEnriched"]) expect(src).toContain(`<HealthRing total={metrics?.total} pct={metrics?.${m}}`);
+    expect(src).not.toMatch(/metrics\?\.\w+ \?\? 0/);
   });
 });

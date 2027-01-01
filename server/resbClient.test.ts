@@ -206,7 +206,7 @@ describe("verify People from the screen (F39) and the credits card (F10)", () =>
     const center = block(de, '{tab === "Data health center" && (', '{tab === "Import contacts" && <ImportContactsPanel />}');
     expect(center).toContain("<CreditsCard />");
     expect(center).not.toContain("What enrichment has cost");
-    const card = block(de, "function CreditsCard() {", "/* ── inline donut chart ── */");
+    const card = block(de, "function CreditsCard() {", "function Card({ title, tag");
     expect(card).toContain("trpc.dataHealth.credits.useQuery(");
     expect(card).toContain("Reoon balance");
     expect(card).toContain("LinkedIn lookups");

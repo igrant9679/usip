@@ -74,7 +74,7 @@ describe("wiring — every stage renders what the server now returns", () => {
   });
 
   it("the confirm summary states destination and dedupe rule; the done step's CTA lands where the rows are", () => {
-    expect(page).toContain('{destination === "prospects" ? "Prospects — cleaned by the sweeper first" : "CRM Contacts — usable immediately"}');
+    expect(page).toContain('{destination === "prospects" ? "People — not contacts yet" : "CRM Contacts — ready to use"}');
     expect(page).toContain('{matchOnNameCompany ? "email, or name + company" : "email only"}');
     // The CTA used to fork on the destination because a prospects import sent
     // the reader to a page its rows were not on. Both destinations land on

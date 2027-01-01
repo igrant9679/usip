@@ -650,7 +650,7 @@ export const importsRouter = router({
       const errorRows: Array<{ rowIndex: number; reason: string }> = [];
       const seenEmails = new Set<string>();
       const seenNameKeys = new Set<string>();
-      /** Rows carrying no email — these cannot be deduped by email at all. */
+      /** Rows that come in with no email: these cannot be deduped by email at all. */
       let noEmailRows = 0;
       /** Of those, how many also produced no name+company key to fall back on. */
       let unmatchableRows = 0;
@@ -676,14 +676,15 @@ export const importsRouter = router({
           requiredFields,
         });
 
-        if (!mapped.email) {
-          noEmailRows++;
-          if (!verdict.nameKey && !verdict.linkedinKey) unmatchableRows++;
-        }
-
         if (verdict.status === "error") {
           errorRows.push({ rowIndex, reason: verdict.reason });
           return;
+        }
+        // Of the rows that come in. A refused one was counted too, and the
+        // page said it "will import" and had no company (2027-01-01).
+        if (!mapped.email) {
+          noEmailRows++;
+          if (!verdict.nameKey && !verdict.linkedinKey) unmatchableRows++;
         }
         if (verdict.isDuplicate) {
           duplicateRows.push(rowIndex);
@@ -883,7 +884,7 @@ export const importsRouter = router({
           requiredFields,
         });
 
-        if (!mapped.email) noEmailRows++;
+        if (!mapped.email && verdict.status !== "error") noEmailRows++;
 
         if (verdict.status === "error") {
           importRowValues.push({ importId, rowIndex, rowData: row, mappedData: mapped, status: "error", errorReason: verdict.reason });
