@@ -19,7 +19,7 @@ import { describeSuppression, findSuppression } from "./suppression";
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
 /** What an email somebody wrote or approved by hand is logged as. A campaign's or sequence's next step answers nobody. */
-const BY_A_PERSON = ["mailbox", "crm", "ai_draft"];
+const BY_A_PERSON = ["mailbox", "crm", "ai_draft", "proposal"];
 
 /** Everything an answer to this reply needs, or null where the Replies list has no such reply. READ ONLY. */
 export async function answering(db: Db, o: { workspaceId: number; userId: number; replyId: number }) {

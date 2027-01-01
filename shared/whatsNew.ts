@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "answers-come-back",
+    at: "2027-01-01T13:20:00Z",
+    title: "An answer to your email comes back to you",
+    body: "When somebody answers an email you wrote from one of the workspace's shared mailboxes, or a proposal you sent from one, your bell rings and the answer stands under Inbox, Replies, marked as yours. The AI says what kind of answer it is and leaves the conversation to you. Answers to your own connected mailbox stay with you alone.",
+    href: "/v2/inbox",
+  },
+  {
     id: "answer-where-you-read",
     at: "2027-01-01T12:50:00Z",
     title: "Answer a reply right where you read it",
