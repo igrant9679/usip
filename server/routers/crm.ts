@@ -38,11 +38,14 @@ import {
   contactAccountLinks,
   opportunityForecastChanges,
   areCampaigns,
+  audienceSegments,
   chatAgents,
+  emailTemplates,
   forms,
   icpProfiles,
   knowledgeDocuments,
   landingPages,
+  recordLists,
 } from "../../drizzle/schema";
 import { isAdminRole } from "@shared/roleRank";
 import { recordAudit } from "../audit";
@@ -3080,6 +3083,17 @@ async function waysInThatSell(db: NonNullable<Awaited<ReturnType<typeof getDb>>>
   ];
 }
 
+/** How many lists, segments and email templates are for a product; of the templates, those this member may see. */
+async function keptForProduct(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, productId: number, me: { userId: number; manager: boolean }) {
+  const [lists, segments, templates] = await Promise.all([
+    db.select({ id: recordLists.id }).from(recordLists).where(and(eq(recordLists.workspaceId, workspaceId), eq(recordLists.productId, productId))),
+    db.select({ id: audienceSegments.id }).from(audienceSegments).where(and(eq(audienceSegments.workspaceId, workspaceId), eq(audienceSegments.productId, productId))),
+    db.select({ id: emailTemplates.id, visibility: emailTemplates.visibility, by: emailTemplates.createdByUserId }).from(emailTemplates)
+      .where(and(eq(emailTemplates.workspaceId, workspaceId), eq(emailTemplates.productId, productId), ne(emailTemplates.status, "archived"))),
+  ]);
+  return { lists: lists.length, segments: segments.length, templates: templates.filter((t) => me.manager || t.visibility === "team" || t.by === me.userId).length };
+}
+
 export const productsRouter = router({
   list: workspaceProcedure.query(async ({ ctx }) => {
     const db = await getDb();
@@ -3114,6 +3128,7 @@ export const productsRouter = router({
         .map((s) => ({ id: s.id, name: s.name, status: s.status })),
       documents,
       waysIn: await waysInThatSell(db, ctx.workspace.id, product.id, isAdminRole(ctx.member.role)),
+      kept: await keptForProduct(db, ctx.workspace.id, product.id, { userId: ctx.user.id, manager: rankOf(ctx.member.role) >= rankOf("manager") }),
       icp: icp ? {
         version: icp.version,
         titles: icpLabels(icp.targetTitles, "title"),
@@ -3259,8 +3274,11 @@ export const productsRouter = router({
       const one = documents.length === 1;
       throw new TRPCError({ code: "CONFLICT", message: `The knowledge base has ${one ? "a document" : `${documents.length} documents`} about this product. Archive the product instead, or first move ${one ? "it" : "them"} elsewhere under Settings → Knowledge base.` });
     }
-    // Who it was for goes with it: nobody could open that profile again.
+    // Who it was for goes with it: nobody could open that profile again. Lists, segments and templates stay, for any product.
     await db.transaction(async (tx) => {
+      await tx.update(recordLists).set({ productId: null }).where(and(eq(recordLists.workspaceId, ctx.workspace.id), eq(recordLists.productId, input.id)));
+      await tx.update(audienceSegments).set({ productId: null }).where(and(eq(audienceSegments.workspaceId, ctx.workspace.id), eq(audienceSegments.productId, input.id)));
+      await tx.update(emailTemplates).set({ productId: null }).where(and(eq(emailTemplates.workspaceId, ctx.workspace.id), eq(emailTemplates.productId, input.id)));
       await tx.delete(icpProfiles).where(and(eq(icpProfiles.workspaceId, ctx.workspace.id), eq(icpProfiles.productId, input.id)));
       await tx.delete(products).where(and(eq(products.id, input.id), eq(products.workspaceId, ctx.workspace.id)));
     });

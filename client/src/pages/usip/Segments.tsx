@@ -25,6 +25,9 @@ import { useParams, useLocation, Link } from "wouter";
 import { NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
 import { EMAIL_STATUS_VALUES as STATUS_VALUES, segmentFieldsFor, type SegmentSubject } from "@shared/segmentRules";
 import { invalidateListReads } from "@/lib/entityCache";
+import { ProductField, ProductMark } from "@/components/usip/ProductSelect";
+import { ProductSwitchHere } from "@/components/usip/ProductSwitch";
+import { useProductView } from "@/hooks/useProductView";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type RuleField =
@@ -48,6 +51,7 @@ interface SegmentForm {
   description: string;
   matchType: "all" | "any";
   rules: Rule[];
+  productId: number | null;
 }
 
 // ─── Field/Operator Config ────────────────────────────────────────────────────
@@ -266,11 +270,14 @@ function RuleRow({
 function SegmentBuilderModal({
   open,
   initial,
+  startOn,
   onClose,
   onSaved,
 }: {
   open: boolean;
-  initial?: { id: number; name: string; description: string; matchType: "all" | "any"; rules: Rule[]; subject?: SegmentSubject };
+  /** What a new one is for until somebody says otherwise: the product being looked at. */
+  startOn: number | null;
+  initial?: { id: number; name: string; description: string; matchType: "all" | "any"; rules: Rule[]; productId: number | null; subject?: SegmentSubject };
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -280,8 +287,8 @@ function SegmentBuilderModal({
   const who = subject === "people" ? "people" : "CRM contacts";
   const [form, setForm] = useState<SegmentForm>(() =>
     initial
-      ? { name: initial.name, description: initial.description, matchType: initial.matchType, rules: initial.rules }
-      : { name: "", description: "", matchType: "all", rules: [] }
+      ? { name: initial.name, description: initial.description, matchType: initial.matchType, rules: initial.rules, productId: initial.productId }
+      : { name: "", description: "", matchType: "all", rules: [], productId: startOn }
   );
   const [previewCount, setPreviewCount] = useState<number | null>(null);
   const [previewing, setPreviewing] = useState(false);
@@ -333,9 +340,9 @@ function SegmentBuilderModal({
     const unfinished = form.rules.find((r) => needsValue(r.operator) && !r.value.trim());
     if (unfinished) { toast.error("Every rule needs a value (or use \"is empty\")."); return; }
     if (initial) {
-      updateMut.mutate({ id: initial.id, name: form.name, description: form.description, matchType: form.matchType, rules: form.rules });
+      updateMut.mutate({ id: initial.id, name: form.name, description: form.description, matchType: form.matchType, rules: form.rules, productId: form.productId });
     } else {
-      createMut.mutate({ name: form.name, description: form.description, matchType: form.matchType, rules: form.rules });
+      createMut.mutate({ name: form.name, description: form.description, matchType: form.matchType, rules: form.rules, productId: form.productId });
     }
   };
 
@@ -385,6 +392,7 @@ function SegmentBuilderModal({
               className="text-sm resize-none h-16"
             />
           </div>
+          <ProductField id="segment-product" value={form.productId} onChange={(productId) => setForm((f) => ({ ...f, productId }))} label="Which product it is for" none="Any of them" labelClassName="text-xs">The switch at the top of this page shows one product's segments. It changes nobody who is in it.</ProductField>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -549,7 +557,10 @@ function SegmentIndex() {
   const [editing, setEditing] = useState<any>(null);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
 
-  const { data: segments, isLoading, error, refetch } = trpc.segments.list.useQuery();
+  // One product's segments, or all (owner, 2027-01-01).
+  const view = useProductView();
+  const { data: all, isLoading, error, refetch } = trpc.segments.list.useQuery();
+  const segments = view.productId == null ? all : all?.filter((s) => s.productId === view.productId);
   const utils = trpc.useUtils();
 
   const deleteMut = trpc.segments.delete.useMutation({
@@ -572,7 +583,7 @@ function SegmentIndex() {
 
         icon={<Filter className="size-5" />}
       >
-        {segments && segments.length > 0 && (
+        {all && all.length > 0 && (
           <Button size="sm" variant="outline" onClick={() => refreshMut.mutate({})} disabled={refreshMut.isPending}>
             <RefreshCw className={`size-3.5 mr-1.5${refreshMut.isPending ? " animate-spin" : ""}`} />
             Refresh counts
@@ -586,9 +597,10 @@ function SegmentIndex() {
       {/* Auto-enroll rules is the tab beside this one on Lists (2026-12-07). */}
 
       <div className="p-4 md:p-6">
+        <div className="mb-4 empty:hidden"><ProductSwitchHere /></div>
         {/* Said here as well as in the header, whose text an admin can replace (P21). Only where
             segments did move: to a workspace made since, this is about nothing it has. */}
-        {segments?.some((s) => s.movedToPeopleAt) && (
+        {all?.some((s) => s.movedToPeopleAt) && (
           <p className="text-xs text-muted-foreground mb-4">
             Segments read People (since 2026-11-07; they read CRM contacts before). Segments that moved kept their rules, and the
             auto-enroll rules on them were switched off: check each rule's dry run on Auto-enroll rules, then turn it on again.
@@ -602,6 +614,13 @@ function SegmentIndex() {
           </div>
         ) : error && !segments ? (
           <QueryError what="segments" message={error.message} onRetry={() => refetch()} />
+        ) : segments?.length === 0 && view.productId != null && all?.length ? (
+          <EmptyState
+            icon={Filter}
+            title={`No segment is for ${view.name} yet`}
+            description="Edit a segment to say which product it is for, or make a new one."
+            action={<Button size="sm" variant="outline" onClick={() => view.set(null)}>Show every segment</Button>}
+          />
         ) : !segments || segments.length === 0 ? (
           <EmptyState
             icon={Filter}
@@ -624,6 +643,7 @@ function SegmentIndex() {
                     {seg.description && (
                       <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{seg.description}</p>
                     )}
+                    <ProductMark id={seg.productId} verb="For" />
                   </div>
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0">
                     <Button aria-label="Edit segment"
@@ -700,12 +720,14 @@ function SegmentIndex() {
         <SegmentBuilderModal
           key={editing?.id ?? "new"}
           open
+          startOn={view.startOn}
           initial={editing ? {
             id: editing.id,
             name: editing.name,
             description: editing.description ?? "",
             matchType: editing.matchType === "any" ? "any" : "all",
             rules: Array.isArray(editing.rules) ? editing.rules : [],
+            productId: editing.productId ?? null,
             subject: editing.subject === "people" ? "people" : "contacts",
           } : undefined}
           onClose={() => { setBuilderOpen(false); setEditing(null); }}

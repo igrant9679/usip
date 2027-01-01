@@ -28,6 +28,12 @@ const WAY_IN = {
   chat: { label: "Website chat", href: "/v2/inbound/chat-agents" },
 } as const;
 
+const KEPT = [
+  { key: "lists", one: "list", many: "lists", href: "/v2/lists" },
+  { key: "segments", one: "segment", many: "segments", href: "/v2/lists/segments" },
+  { key: "templates", one: "email template", many: "email templates", href: "/email-builder" },
+] as const;
+
 function Chips({ label, items, none }: { label: string; items: string[]; none: string }) {
   return (
     <div>
@@ -63,6 +69,10 @@ export default function ProductDetail() {
     : null;
   const icpHref = `/are/icp?product=${p.id}`;
   const knowsHref = `/v2/settings/knowledge?product=${p.id}`;
+
+  // The page it opens may be showing another product's: this one's would not be on it.
+  const notHidden = () => { if (view.productId != null && view.productId !== p.id) view.set(p.id); };
+  const kept = KEPT.filter((k) => p.kept[k.key] > 0);
 
   return (
     <Shell title={p.name}>
@@ -181,11 +191,18 @@ export default function ProductDetail() {
                 <ul className="divide-y divide-border">
                   {p.waysIn.map((w) => (
                     <li key={`${w.kind}-${w.id}`} className="flex items-center gap-2 py-1.5">
-                      <Link href={WAY_IN[w.kind].href} onClick={() => { if (view.productId != null && view.productId !== p.id) view.set(p.id); }} className="min-w-0 break-words text-sm font-medium hover:underline">{w.name}</Link>
+                      <Link href={WAY_IN[w.kind].href} onClick={notHidden} className="min-w-0 break-words text-sm font-medium hover:underline">{w.name}</Link>
                       <span className="text-[11px] text-muted-foreground shrink-0">{WAY_IN[w.kind].label}</span>
                       {!w.live && <Badge variant="outline" className="text-[10px] shrink-0">Off</Badge>}
                     </li>
                   ))}
+                </ul>
+              </DetailSection>
+            )}
+            {kept.length > 0 && (
+              <DetailSection title="Kept for it">
+                <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  {kept.map((k) => <li key={k.key}><Link href={k.href} onClick={() => view.set(p.id)} className="font-medium hover:underline">{p.kept[k.key]} {p.kept[k.key] === 1 ? k.one : k.many}</Link></li>)}
                 </ul>
               </DetailSection>
             )}

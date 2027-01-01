@@ -58,6 +58,9 @@ import { pressable } from "@/lib/pressable";
 import { createSingleFlight } from "@/lib/singleFlight";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { invalidateListReads } from "@/lib/entityCache";
+import { ProductField, ProductMark } from "@/components/usip/ProductSelect";
+import { ProductSwitchHere } from "@/components/usip/ProductSwitch";
+import { useProductView } from "@/hooks/useProductView";
 
 type RecordList = {
   id: number;
@@ -66,6 +69,7 @@ type RecordList = {
   entityType: string; // people | companies
   memberCount?: number;
   createdByUserId?: number | null;
+  productId?: number | null;
   updatedAt?: string | Date | null;
   createdAt?: string | Date | null;
 };
@@ -131,6 +135,7 @@ function ListRow({ l, accent, selected, onSelect, onOpen, onRename, onDelete }: 
       <div className="min-w-44 flex-1">
         <div className="text-[13px] font-medium truncate">{l.name}</div>
         {l.description ? <div className="text-[11px] text-muted-foreground truncate">{l.description}</div> : null}
+        <ProductMark id={l.productId} verb="For" />
       </div>
       {/* On a phone these go under the name; beside it they left the name 1 px. */}
       <div className="flex w-full shrink-0 items-center gap-3 pl-[4.5rem] sm:w-auto sm:pl-0">
@@ -141,11 +146,11 @@ function ListRow({ l, accent, selected, onSelect, onOpen, onRename, onDelete }: 
           <DropdownMenuTrigger asChild>
             {/* Always shown (owner ask 2026-11-13): hidden until hovered, the
                 way to delete a list could not be found, and a phone has no hover. */}
-            <Button aria-label={`Actions for ${l.name}`} title="Rename or delete" variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground"><MoreHorizontal className="size-4" /></Button>
+            <Button aria-label={`Actions for ${l.name}`} title="Edit or delete" variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground"><MoreHorizontal className="size-4" /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={onOpen}><ExternalLink className="size-4 mr-2" /> Open list</DropdownMenuItem>
-            <DropdownMenuItem onClick={onRename}><Pencil className="size-4 mr-2" /> Rename</DropdownMenuItem>
+            <DropdownMenuItem onClick={onRename}><Pencil className="size-4 mr-2" /> Edit</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive"><Trash2 className="size-4 mr-2" /> Delete list</DropdownMenuItem>
           </DropdownMenuContent>
@@ -179,9 +184,9 @@ function SectionEmpty({ object, hasQuery, onReset, onCreate }: { object: string;
         <Search className="size-5 text-muted-foreground" />
       </div>
       <div className="text-sm font-medium">{hasQuery ? "No lists match your criteria" : `No ${kind} lists yet`}</div>
-      <p className="text-xs text-muted-foreground mt-1">{hasQuery ? "Try adjusting your search to find what you're looking for." : `Create a ${kind} list to start saving records.`}</p>
+      <p className="text-xs text-muted-foreground mt-1">{hasQuery ? "Try another search, or show every list." : `Create a ${kind} list to start saving records.`}</p>
       {hasQuery ? (
-        <Button variant="outline" size="sm" className="mt-3" onClick={onReset}>Reset filters</Button>
+        <Button variant="outline" size="sm" className="mt-3" onClick={onReset}>Show every list</Button>
       ) : (
         <Button variant="outline" size="sm" className="mt-3" onClick={onCreate}><Plus className="size-3.5 mr-1.5" /> Create a list</Button>
       )}
@@ -194,6 +199,8 @@ export default function Lists() {
   const accent = useAccentColor();
   const utils = trpc.useUtils();
 
+  // One product's lists, or all (owner, 2027-01-01).
+  const view = useProductView();
   const { data, isLoading, error, refetch } = trpc.recordLists.list.useQuery();
   const lists = (data ?? []) as RecordList[];
 
@@ -226,17 +233,18 @@ export default function Lists() {
   const [renaming, setRenaming] = useState<RecordList | null>(null);
   const [renameTo, setRenameTo] = useState("");
   const renameMut = trpc.recordLists.update.useMutation({
-    onSuccess: () => { invalidateListReads(utils); setRenaming(null); toast.success("List renamed"); },
+    onSuccess: () => { invalidateListReads(utils); setRenaming(null); toast.success("List saved"); },
     onError: (e) => toast.error(e.message),
   });
   // Rename edits the description too (U31): it was shown and never enterable.
   const [renameDescription, setRenameDescription] = useState("");
-  const openRename = (l: RecordList) => { setRenaming(l); setRenameTo(l.name); setRenameDescription(l.description ?? ""); };
+  const [renameProduct, setRenameProduct] = useState<number | null>(null);
+  const openRename = (l: RecordList) => { setRenaming(l); setRenameTo(l.name); setRenameDescription(l.description ?? ""); setRenameProduct(l.productId ?? null); };
   const rename = () => {
     if (!renaming || !renameTo.trim()) return;
     const description = renameDescription.trim() || null;
-    if (renameTo.trim() === renaming.name && description === (renaming.description ?? null)) { setRenaming(null); return; }
-    renameMut.mutate({ id: renaming.id, name: renameTo.trim(), description });
+    if (renameTo.trim() === renaming.name && description === (renaming.description ?? null) && renameProduct === (renaming.productId ?? null)) { setRenaming(null); return; }
+    renameMut.mutate({ id: renaming.id, name: renameTo.trim(), description, productId: renameProduct });
   };
 
   const [search, setSearch] = useState("");
@@ -251,6 +259,7 @@ export default function Lists() {
   const [newObject, setNewObject] = useState<"People" | "Companies">("People");
   const [newName, setNewName] = useState("");
   const [newDescription, setNewDescription] = useState("");
+  const [newProduct, setNewProduct] = useState<number | null>(null);
 
   const toggleSection = (k: string) => setOpenSections((p) => { const n = new Set(p); n.has(k) ? n.delete(k) : n.add(k); return n; });
 
@@ -258,6 +267,7 @@ export default function Lists() {
   const sortAndFilter = (entityType: string) => {
     const q = search.trim().toLowerCase();
     const subset = lists.filter((l) => l.entityType === entityType && ownerMatches(l)
+      && (view.productId == null || l.productId === view.productId)
       && (!q || l.name.toLowerCase().includes(q) || (l.description ?? "").toLowerCase().includes(q)));
     const cmp: Record<string, (a: RecordList, b: RecordList) => number> = {
       modified: (a, b) => new Date(b.updatedAt ?? 0).getTime() - new Date(a.updatedAt ?? 0).getTime(),
@@ -267,17 +277,20 @@ export default function Lists() {
     return [...subset].sort(cmp[sort] ?? cmp.modified);
   };
 
-  const peopleLists = useMemo(() => sortAndFilter("people"), [lists, search, sort, owner, user?.id]);
-  const companyLists = useMemo(() => sortAndFilter("companies"), [lists, search, sort, owner, user?.id]);
+  const peopleLists = useMemo(() => sortAndFilter("people"), [lists, search, sort, owner, user?.id, view.productId]);
+  const companyLists = useMemo(() => sortAndFilter("companies"), [lists, search, sort, owner, user?.id, view.productId]);
+  // "Made by" and the product hid lists too, and an empty section then said there were none yet.
+  const narrowed = (type: "people" | "companies") => (!!search || !!owner || view.productId != null) && !!lists?.some((l) => l.entityType === type);
+  const showAll = () => { setSearch(""); setOwner(""); if (view.productId != null) view.set(null); };
 
-  const openCreate = (object: "People" | "Companies") => { setNewObject(object); setNewName(""); setNewDescription(""); setCreateOpen(true); };
+  const openCreate = (object: "People" | "Companies") => { setNewObject(object); setNewName(""); setNewDescription(""); setNewProduct(view.startOn); setCreateOpen(true); };
   // Enter twice made two lists: only the button was disabled while one was
   // being made, and isPending lags the keypress (audit 2026-10-20, P135).
   const createOnce = useRef(createSingleFlight()).current;
   const create = () => {
     if (!newName.trim()) return;
     createOnce((done) => createMut.mutate(
-      { name: newName.trim(), entityType: newObject === "People" ? "people" : "companies", description: newDescription.trim() || undefined },
+      { name: newName.trim(), entityType: newObject === "People" ? "people" : "companies", description: newDescription.trim() || undefined, productId: newProduct },
       { onSettled: done },
     ));
   };
@@ -335,13 +348,14 @@ export default function Lists() {
         />
 
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-4">
+          <ProductSwitchHere />
           <Section title="People" icon={Users} count={peopleLists.length} accent={accent} open={openSections.has("People")} onToggle={() => toggleSection("People")}>
             {isLoading ? (
               <div className="p-3 space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-12 rounded bg-muted/50 animate-pulse" />)}</div>
             ) : error && !data ? (
               <QueryError compact what="lists" message={error.message} onRetry={() => refetch()} />
             ) : peopleLists.length === 0 ? (
-              <SectionEmpty object="People" hasQuery={!!search} onReset={() => setSearch("")} onCreate={() => openCreate("People")} />
+              <SectionEmpty object="People" hasQuery={narrowed("people")} onReset={showAll} onCreate={() => openCreate("People")} />
             ) : (
               peopleLists.map((l) => <ListRow key={l.id} l={l} accent={accent} selected={selected.has(l.id)} onSelect={() => toggleSelected(l.id)} onOpen={() => setLocation(`/v2/lists/${l.id}`)} onRename={() => openRename(l)} onDelete={() => del(l)} />)
             )}
@@ -353,7 +367,7 @@ export default function Lists() {
             ) : error && !data ? (
               <QueryError compact what="lists" message={error.message} onRetry={() => refetch()} />
             ) : companyLists.length === 0 ? (
-              <SectionEmpty object="Companies" hasQuery={!!search} onReset={() => setSearch("")} onCreate={() => openCreate("Companies")} />
+              <SectionEmpty object="Companies" hasQuery={narrowed("companies")} onReset={showAll} onCreate={() => openCreate("Companies")} />
             ) : (
               companyLists.map((l) => <ListRow key={l.id} l={l} accent={accent} selected={selected.has(l.id)} onSelect={() => toggleSelected(l.id)} onOpen={() => setLocation(`/v2/lists/${l.id}`)} onRename={() => openRename(l)} onDelete={() => del(l)} />)
             )}
@@ -398,6 +412,7 @@ export default function Lists() {
               <div className="text-[13px] font-medium mb-1.5">Description <span className="font-normal text-muted-foreground">(optional)</span></div>
               <Input aria-label="List description" value={newDescription} onChange={(e) => setNewDescription(e.target.value)} maxLength={1000} placeholder="What this list is for" />
             </div>
+            <ProductField id="new-list-product" value={newProduct} onChange={setNewProduct} label="Which product it is for" none="Any of them">The switch at the top of this page shows one product's lists.</ProductField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
@@ -410,7 +425,7 @@ export default function Lists() {
 
       <Dialog open={!!renaming} onOpenChange={(o) => { if (!o) setRenaming(null); }}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>Rename list</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Edit list</DialogTitle></DialogHeader>
           <div className="py-1 space-y-3">
             <div>
               <div className="text-[13px] font-medium mb-1.5">List name</div>
@@ -420,6 +435,7 @@ export default function Lists() {
               <div className="text-[13px] font-medium mb-1.5">Description</div>
               <Input aria-label="List description" value={renameDescription} onChange={(e) => setRenameDescription(e.target.value)} maxLength={1000} placeholder="What this list is for" onKeyDown={(e) => { if (e.key === "Enter") rename(); }} />
             </div>
+            <ProductField id="edit-list-product" value={renameProduct} onChange={setRenameProduct} label="Which product it is for" none="Any of them" />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRenaming(null)}>Cancel</Button>

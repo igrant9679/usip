@@ -30,6 +30,7 @@ vi.mock("@/lib/trpc", () => {
   const mutation = { useMutation: () => ({ mutate: () => {}, isPending: false }) };
   return {
     trpc: {
+      products: { list: { useQuery: () => ({ data: [], isLoading: false }) } },
       useUtils: () => new Proxy({}, { get: () => new Proxy({}, { get: () => ({ invalidate: () => {} }) }) }),
       sequences: {
         pauseEnrollment: mutation, resumeEnrollment: mutation, exitEnrollment: mutation,

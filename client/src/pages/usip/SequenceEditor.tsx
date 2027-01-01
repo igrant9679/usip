@@ -475,6 +475,7 @@ export default function SequenceEditor() {
                               onChange={(patch) => patchStep(i, patch)}
                               accent={accent}
                               blocked={stepsBlocked}
+                              productId={seq.productId}
                               onPickTemplate={(t: TemplateChoice) => withEmailStep(i, (e) => applyTemplate(e, t))}
                               onDetachTemplate={() => withEmailStep(i, detachTemplate)}
                               onCommit={(patch) => commitPatch(i, patch)}
@@ -852,11 +853,13 @@ const AI_LENGTHS = [
   { value: "long", label: "Long (a full paragraph)" },
 ] as const;
 
-function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachTemplate, onCommit, enrolledCount, hasVariants, allSteps, index, bookingStops, clicks }: {
+function StepEditor({ step, onChange, accent, blocked, productId, onPickTemplate, onDetachTemplate, onCommit, enrolledCount, hasVariants, allSteps, index, bookingStops, clicks }: {
   step: Step;
   onChange: (patch: Partial<Step>) => void;
   accent: string;
   blocked: string | null;
+  /** What the sequence sells. */
+  productId?: number | null;
   onPickTemplate: (template: TemplateChoice) => void;
   onDetachTemplate: () => void;
   /** Saved at once, for controls that leave no field behind to blur. */
@@ -990,7 +993,7 @@ function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachT
           </div>
         ) : (
           <>
-            <StepTemplatePicker step={step} blocked={blocked} onPick={onPickTemplate} />
+            <StepTemplatePicker step={step} blocked={blocked} productId={productId} onPick={onPickTemplate} />
             <Input aria-label="Subject" value={step.subject} placeholder="Subject line" onChange={(e) => onChange({ subject: e.target.value } as any)} />
             {step.templateId ? (
               /* The rich-text editor can't hold Email Builder HTML faithfully, and

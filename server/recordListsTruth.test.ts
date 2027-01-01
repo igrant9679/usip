@@ -336,7 +336,7 @@ describe("the Lists index", () => {
     html(createElement(Lists));
     const actions = h.buttons.find((b) => b["aria-label"] === "Actions for Buyers");
     expect(actions.className).not.toContain("opacity-0");
-    expect(actions.title).toBe("Rename or delete");
+    expect(actions.title).toBe("Edit or delete");
   });
 
   it("Enter twice makes one list (P135)", () => {

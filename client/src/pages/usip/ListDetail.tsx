@@ -72,6 +72,7 @@ import { NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
 import { EmailAddress } from "@/components/usip/WriteEmail";
 import { formatAmount } from "@shared/money";
 import { invalidateListReads } from "@/lib/entityCache";
+import { ProductSelect, useProductChoices } from "@/components/usip/ProductSelect";
 
 // The shared compact format (R98); a dash for no amount.
 function fmtMoney(n: number) {
@@ -99,7 +100,7 @@ export default function ListDetail() {
   const utils = trpc.useUtils();
 
   const listQ = trpc.recordLists.get.useQuery({ id }, { enabled: Number.isFinite(id) });
-  const list = listQ.data as { id: number; name: string; entityType: string; description?: string | null } | null | undefined;
+  const list = listQ.data as { id: number; name: string; entityType: string; description?: string | null; productId?: number | null } | null | undefined;
   const isCompanies = list?.entityType === "companies";
   const { enrichList, running: enriching } = useEnrichJob();
 
@@ -163,6 +164,13 @@ export default function ListDetail() {
   const [descDraft, setDescDraft] = useState("");
   const descMut = trpc.recordLists.update.useMutation({
     onSuccess: () => { invalidateListReads(utils); setEditingDesc(false); toast.success("Description saved"); },
+    onError: (e) => toast.error(e.message),
+  });
+
+  // The product it is for (owner, 2027-01-01), saved as it is chosen.
+  const products = useProductChoices();
+  const productMut = trpc.recordLists.update.useMutation({
+    onSuccess: () => { invalidateListReads(utils); },
     onError: (e) => toast.error(e.message),
   });
 
@@ -305,6 +313,10 @@ export default function ListDetail() {
               </Badge>
             )}
             <span className="text-xs text-muted-foreground">{total.toLocaleString()} {total === 1 ? "record" : "records"}</span>
+            {list && (products.any || list.productId != null) && (
+              <ProductSelect value={productMut.isPending ? productMut.variables.productId ?? null : list.productId ?? null} onChange={(v) => productMut.mutate({ id: list.id, productId: v })}
+                none="For any product" label="Which product it is for" className="h-7 w-44 text-xs" />
+            )}
             <div className="flex-1" />
             {list && !editingDesc && (
               <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setDescDraft(list.description ?? ""); setEditingDesc(true); }}>

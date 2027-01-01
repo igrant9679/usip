@@ -159,8 +159,8 @@ describe("a list's description can be entered (U31)", () => {
 
   it("the New list and Rename dialogs and the list page take a description", () => {
     const lists = read("client/src/pages/usip/Lists.tsx");
-    expect(lists).toContain(`description: newDescription.trim() || undefined },`);
-    expect(lists).toContain("renameMut.mutate({ id: renaming.id, name: renameTo.trim(), description });");
+    expect(lists).toContain(`description: newDescription.trim() || undefined, productId: newProduct },`);
+    expect(lists).toContain("renameMut.mutate({ id: renaming.id, name: renameTo.trim(), description, productId: renameProduct });");
     expect(read("client/src/pages/usip/ListDetail.tsx")).toContain("descMut.mutate({ id: list.id, description: descDraft.trim() || null })");
   });
 });

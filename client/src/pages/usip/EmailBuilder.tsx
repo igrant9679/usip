@@ -9,6 +9,9 @@ import { useRoute, useLocation, Link } from "wouter";
 import { Shell, PageHeader, SubNav, QueryError } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { ResearchSectorPicker, rememberSector, useRememberedSector } from "@/components/usip/research/ResearchSectorPicker";
+import { ProductField, ProductMark, useProductChoices } from "@/components/usip/ProductSelect";
+import { ProductSwitchHere } from "@/components/usip/ProductSwitch";
+import { useProductView } from "@/hooks/useProductView";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,7 +35,7 @@ import {
   ChevronLeft, Columns2, Copy, Eye,
   FileText, Footprints, GripVertical,
   Heading, Image, Info, LayoutTemplate, Link2, Minus,
-  Monitor, Pencil, Plus, Save, Smartphone,
+  Monitor, Package, Pencil, Plus, Save, Smartphone,
   Space, Square, Tag, Trash2, Type,
   Wand2, X, Zap, Sparkles, Lightbulb,
   Loader2, RefreshCw, PenLine
@@ -570,12 +573,15 @@ function CanvasBlock({
 
 /* ─── AI Generate Template Dialog ────────────────────────────────────────────── */
 function AIGenerateDialog({
-  open, onClose, onGenerated,
+  open, onClose, onGenerated, startOn,
 }: {
   open: boolean;
   onClose: () => void;
-  onGenerated: (subject: string, blocks: any[], sectorId: number | undefined) => void;
+  onGenerated: (subject: string, blocks: any[], sectorId: number | undefined, productId: number | null) => void;
+  /** What it is about until somebody says otherwise: the product being looked at. */
+  startOn: number | null;
 }) {
+  const [productId, setProductId] = useState(startOn);
   const [prompt, setPrompt] = useState("");
   const [sectorId, setSectorId] = useState<number | undefined>(undefined);
   const [tone, setTone] = useState<"concise" | "warm" | "formal" | "punchy" | "storytelling">("concise");
@@ -584,7 +590,7 @@ function AIGenerateDialog({
 
   const generate = trpc.emailTemplates.generateTemplate.useMutation({
     onSuccess: (data) => {
-      onGenerated(data.subject, data.blocks, sectorId);
+      onGenerated(data.subject, data.blocks, sectorId, productId);
       toast.success("Template generated! Review and edit as needed.");
       onClose();
     },
@@ -633,6 +639,7 @@ function AIGenerateDialog({
               </div>
             </div>
           </div>
+          <ProductField id="generate-product" value={productId} onChange={setProductId} label="Which product it is for" none="Any of them" labelClassName="text-sm">With one chosen, the AI writes about that product alone.</ProductField>
           <ResearchSectorPicker value={sectorId} onChange={setSectorId} />
           <p className="text-xs text-muted-foreground">
             Merge variables <code>{"{{firstName}}"}</code>, <code>{"{{company}}"}</code>, <code>{"{{senderName}}"}</code> will be inserted automatically where appropriate.
@@ -641,7 +648,7 @@ function AIGenerateDialog({
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button
-            onClick={() => generate.mutate({ prompt, tone, includeHeader, includeCta, sectorId })}
+            onClick={() => generate.mutate({ prompt, tone, includeHeader, includeCta, sectorId, productId })}
             disabled={generate.isPending || prompt.trim().length < 5}
           >
             {generate.isPending ? "Generating…" : <><Sparkles size={14} className="mr-1" /> Generate</>}
@@ -654,7 +661,10 @@ function AIGenerateDialog({
 
 /* ─── Template list (left panel) ──────────────────────────────────────────────────── */
 function TemplateList({ onOpen }: { onOpen: (id: number) => void }) {
-  const { data: templates } = trpc.emailTemplates.list.useQuery({ status: "all" });
+  // One product's templates, or all (owner, 2027-01-01).
+  const view = useProductView();
+  const { data: all } = trpc.emailTemplates.list.useQuery({ status: "all" });
+  const templates = view.productId == null ? all : all?.filter((t) => t.productId === view.productId);
   const brand = useBrandColor();
   const [showAIGenerate, setShowAIGenerate] = useState(false);
   const utils = trpc.useUtils();
@@ -679,7 +689,7 @@ function TemplateList({ onOpen }: { onOpen: (id: number) => void }) {
             size="sm"
             variant="ghost"
             className="h-7 px-2 text-xs"
-            onClick={() => createMutation.mutate({ name: "Untitled Template", designData: [] })}
+            onClick={() => createMutation.mutate({ name: "Untitled Template", designData: [], productId: view.startOn })}
             disabled={createMutation.isPending}
           >
             <Plus size={12} className="mr-1" /> New
@@ -695,17 +705,23 @@ function TemplateList({ onOpen }: { onOpen: (id: number) => void }) {
         </Button>
       </div>
       <AIGenerateDialog
+        key={`generate-${showAIGenerate}`}
         open={showAIGenerate}
+        startOn={view.startOn}
         onClose={() => setShowAIGenerate(false)}
-        onGenerated={(subject, blocks, sectorId) => {
+        onGenerated={(subject, blocks, sectorId, productId) => {
           createMutation.mutate(
-            { name: "AI Generated Template", subject, designData: blocksInBrand(blocks, brand) },
+            { name: "AI Generated Template", subject, designData: blocksInBrand(blocks, brand), productId },
             { onSuccess: (data) => { rememberSector(`template:${data.id}`, sectorId); utils.emailTemplates.list.invalidate(); onOpen(data.id); } }
           );
         }}
       />     <ScrollArea className="flex-1">
         <div className="p-2 space-y-1">
-          {!templates?.length && (
+          <ProductSwitchHere />
+          {templates?.length === 0 && !!all?.length && (
+            <p className="text-xs text-muted-foreground text-center py-6">No template is for {view.name} yet. <button type="button" className="underline" onClick={() => view.set(null)}>Show every template</button></p>
+          )}
+          {!all?.length && (
             <p className="text-xs text-muted-foreground text-center py-6">No templates yet. Create one to get started.</p>
           )}
           {templates?.map((t) => (
@@ -724,6 +740,7 @@ function TemplateList({ onOpen }: { onOpen: (id: number) => void }) {
                   </Badge>
                 </div>
                 <p className="text-[10px] text-muted-foreground mt-0.5 truncate">{t.category}</p>
+                <ProductMark id={t.productId} verb="For" />
               </button>
               {/* span stops the click reaching the row behind it — ConfirmButton
                   has no onClick of its own to call stopPropagation in. */}
@@ -1083,6 +1100,16 @@ export function Builder({ templateId }: { templateId: number }) {
   const [sectorId, setSectorId] = useRememberedSector(`template:${templateId}`);
   const sectorRef = useRef(sectorId);
   sectorRef.current = sectorId;
+  // The product it is for: what the AI writes here is then about that one alone.
+  const products = useProductChoices();
+  const productId = template?.productId ?? null;
+  const productRef = useRef(productId);
+  productRef.current = productId;
+  // Saved as it is chosen, by itself: a published template can't be edited, and may still be given one.
+  const productMutation = trpc.emailTemplates.save.useMutation({
+    onSuccess: () => { utils.emailTemplates.get.invalidate({ id: templateId }); utils.emailTemplates.list.invalidate(); },
+    onError: (e) => toast.error(e.message),
+  });
 
   const rewriteBlock = async (block: Block, instruction: "rewrite" | "shorten" | "lengthen" | "make_formal" | "make_casual") => {
     const field = block.type === "text" ? "content" : "headline";
@@ -1095,7 +1122,7 @@ export function Builder({ templateId }: { templateId: number }) {
     setRewriting({ blockId: block.id, soFar: "" });
     try {
       const { text } = await readAiStream("/api/email-builder/rewrite/stream", {
-        body: { content: original, instruction, sectorId: sectorRef.current }, signal: controller.signal,
+        body: { content: original, instruction, sectorId: sectorRef.current, productId: productRef.current }, signal: controller.signal,
         onText: (soFar) => setRewriting({ blockId: block.id, soFar }),
       });
       if (!text.trim()) throw new Error("The AI wrote nothing. Try again.");
@@ -1433,7 +1460,8 @@ export function Builder({ templateId }: { templateId: number }) {
   return (
     <div className="flex flex-col h-full">
       {/* Top bar */}
-      <div className="flex items-center gap-3 px-4 py-2 border-b bg-card shrink-0">
+      {/* Short of room, the subject has a row of its own: on a phone the parts lay over each other (2027-01-01). */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 border-b bg-card shrink-0">
         {/* Template name — click-to-edit with pencil affordance */}
         {editingName && !isReadOnly ? (
           <Input aria-label="Template name"
@@ -1455,7 +1483,7 @@ export function Builder({ templateId }: { templateId: number }) {
             {!isReadOnly && <Pencil size={11} className="shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity" />}
           </button>
         )}
-        <div className="flex-1 flex items-center gap-2">
+        <div className="order-3 flex min-w-0 basis-full items-center gap-2 @5xl/page:order-none @5xl/page:flex-1">
           <Label className="text-xs text-muted-foreground shrink-0">Subject:</Label>
           <Input aria-label="Subject"
             value={subject}
@@ -1487,7 +1515,7 @@ export function Builder({ templateId }: { templateId: number }) {
                         .replace(/\s+/g, " ")
                         .trim()
                         .slice(0, 2000);
-                      suggestSubjectsMutation.mutate({ bodyText, currentSubject: subject || undefined, count: 5, sectorId });
+                      suggestSubjectsMutation.mutate({ bodyText, currentSubject: subject || undefined, count: 5, sectorId, productId });
                     }
                     setShowSubjectSuggestions(!showSubjectSuggestions);
                   }}
@@ -1514,7 +1542,7 @@ export function Builder({ templateId }: { templateId: number }) {
                       .replace(/\s+/g, " ")
                       .trim()
                       .slice(0, 2000);
-                    suggestSubjectsMutation.mutate({ bodyText, currentSubject: subject || undefined, count: 5, sectorId });
+                    suggestSubjectsMutation.mutate({ bodyText, currentSubject: subject || undefined, count: 5, sectorId, productId });
                   }}>
                     <RefreshCw size={11} />
                   </Button>
@@ -1552,9 +1580,26 @@ export function Builder({ templateId }: { templateId: number }) {
               </PopoverContent>
             </Popover>
           )}
-          {!isReadOnly && <ResearchSectorPicker compact value={sectorId} onChange={setSectorId} />}
+          {othersTemplate || !(products.any || productId != null) ? (
+            !isReadOnly && <ResearchSectorPicker compact value={sectorId} onChange={setSectorId} />
+          ) : (
+            // Both choices behind one button: two selects left the subject no room.
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 min-w-0 max-w-44 shrink-0 px-2 text-xs font-normal" title="Which product it is for, and what the AI writes about">
+                  <Package size={13} className={productId == null ? "shrink-0 text-muted-foreground" : "shrink-0 text-primary"} />
+                  <span className="truncate">{products.nameOf(productId) ?? "Any product"}</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)] space-y-4">
+                <ProductField id="template-product" value={productMutation.isPending ? productMutation.variables.productId ?? null : productId}
+                  onChange={(v) => productMutation.mutate({ id: templateId, productId: v })} label="Which product it is for" none="Any of them" labelClassName="text-sm">With one chosen, the AI writes about that product alone. Sequences that sell it are offered this template first.</ProductField>
+                {!isReadOnly && <ResearchSectorPicker value={sectorId} onChange={setSectorId} />}
+              </PopoverContent>
+            </Popover>
+          )}
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {/* Multi-select mode controls */}
           {!isReadOnly && (
             multiSelectMode ? (
@@ -2039,7 +2084,7 @@ export default function EmailBuilderPage() {
 
   // Template list view
   return (
-    <Shell title="Email Builder">
+    <Shell title="Email Builder" byProduct>
       <PageHeader
         title="Email Builder" pageKey="email-builder"
         description="Design and preview HTML email templates using drag-and-drop content blocks. Build reusable layouts for campaigns, sequences, and one-off sends with live mobile preview."
