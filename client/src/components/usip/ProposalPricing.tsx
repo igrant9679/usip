@@ -189,7 +189,7 @@ export function ProposalPricing({ proposalId }: { proposalId: number }) {
               onClick={() => confirmAction({
                 title: "Get AI pricing advice?",
                 description: aiCallText(1, budgets.data?.ai, "over this pricing and up to 20 of your won deals"),
-                confirmLabel: "Get advice",
+                confirmLabel: "Get advice", destructive: false,
               }, () => aiPricing.mutate({ quoteId: current.id }))}>
               <Sparkles className="size-3" />{aiPricing.isPending ? "Analysing…" : "Get AI pricing advice"}
             </button>

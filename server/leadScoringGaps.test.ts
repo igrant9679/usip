@@ -501,8 +501,8 @@ describe("the Lead Scoring page (P35, P44, P116, P121, P123)", () => {
     expect(read("client/src/pages/usip/LeadScoring.tsx")).toContain("width: `${b.widthPct}%`");
   });
 
-  it("Save waits for the saved weights to load (P35)", () => {
-    expect(read("client/src/pages/usip/LeadScoring.tsx")).toContain("disabled={save.isPending || !serverCfg || !!tierProblem}");
+  it("Save waits for the saved weights to load (P35), and for a change", () => {
+    expect(read("client/src/pages/usip/LeadScoring.tsx")).toContain("disabled={save.isPending || !serverCfg || !!tierProblem || unsaved.length === 0}");
   });
 
   it("a refused value toasts a sentence, not zod's issue list (P121)", () => {

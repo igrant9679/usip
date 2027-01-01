@@ -324,7 +324,7 @@ export function SourceSearchPanel() {
     confirmAction({
       title: `Create ${rows.length} ${rows.length === 1 ? "record" : "records"}?`,
       description: `This spends ${cost.text}. Rows from LinkedIn and from prospect sources that search for free cost nothing.`,
-      confirmLabel: `Create and spend ${cost.total}`,
+      confirmLabel: `Create and spend ${cost.total}`, destructive: false,
     }, go);
   };
 
@@ -650,7 +650,7 @@ export function SourceSearchPanel() {
               description: toAcquire > 0
                 ? `${toAcquire} record${toAcquire === 1 ? "" : "s"} will be acquired now (${toAcquire} lead unit${toAcquire === 1 ? "" : "s"} spent — only net-new people are charged). Previews already held are free. Every address still goes through verification before it can be mailed.`
                 : "Nothing will be spent — these records are already held or come from free sources.",
-              confirmLabel: toAcquire > 0 ? `Spend ${toAcquire} and promote` : "Promote",
+              confirmLabel: toAcquire > 0 ? `Spend ${toAcquire} and promote` : "Promote", destructive: false,
             }, () => promote.mutate({ runId, resultIds: selIds }))}>
             {promote.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null} Promote selected
           </Button>

@@ -134,7 +134,7 @@ export default function ResearchPipeline() {
       toast.error(e?.message ?? "Couldn't work out what the run costs");
       return;
     }
-    confirmAction({ title: "Run the 5-stage pipeline?", description: pipelineSpendLine(estimate), confirmLabel: "Run pipeline" }, () => {
+    confirmAction({ title: "Run the 5-stage pipeline?", description: pipelineSpendLine(estimate), confirmLabel: "Run pipeline", destructive: false }, () => {
       start.mutate({ goal: goal.trim(), tone, contactId: recipient[0] });
     });
   };

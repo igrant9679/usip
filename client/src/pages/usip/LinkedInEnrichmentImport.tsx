@@ -113,7 +113,7 @@ function DailyCheckCard({ isAdmin }: { isAdmin: boolean }) {
     confirmAction({
       title: `Check ${p.due} LinkedIn profile${p.due === 1 ? "" : "s"} now?`,
       description: `Each check is one LinkedIn profile lookup. Your accounts have ${p.lookupsLeftToday} lookup${p.lookupsLeftToday === 1 ? "" : "s"} left today; the checks run at the pace the account limits allow, and what does not fit today continues tomorrow.`,
-      confirmLabel: "Check now",
+      confirmLabel: "Check now", destructive: false,
     }, () => run.mutate());
   };
   return (

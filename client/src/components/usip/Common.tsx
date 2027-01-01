@@ -44,6 +44,9 @@ export type ConfirmOptions = ConfirmFacts & {
   description?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** Red, and the default: say `false` for a question after which nothing is
+   *  lost (a check, a new record, a spend). Red on both teaches people to press
+   *  red without reading (2027-01-01, server/redMeansLost.test.ts). */
   destructive?: boolean;
 };
 

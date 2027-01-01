@@ -781,7 +781,7 @@ export default function ARESettings() {
                 onClick={() => confirmAction({
                   title: "Set every campaign to Batch approval?",
                   description: "Every campaign in this workspace, and the default for new ones, switches to Batch approval: nothing is approved for sending until a person approves it. Fully autonomous campaigns stop approving on their own.",
-                  confirmLabel: "Set all to Batch approval",
+                  confirmLabel: "Set all to Batch approval", destructive: false,
                 }, () => resetAll.mutate({ mode: "batch_approval" }))}
               >
                 {resetAll.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Shield className="size-3.5" />}

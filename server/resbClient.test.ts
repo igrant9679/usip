@@ -139,7 +139,7 @@ describe("spend is said before it happens (F8, U16)", () => {
     expect(st).not.toContain("onClick={startFull}");
     const people = read("client/src/pages/usip/People.tsx");
     // 2026-11-08 (audit U5): the same sentence, as a typed cost.
-    expect(people).toContain("cost: { kind: \"enrichFully\", people: 1, budgets: enrichBudgets.data }, confirmLabel: \"Spend and enrich\" }, () => enrichFull.mutate({ prospectId: p.id }))");
+    expect(people).toContain("cost: { kind: \"enrichFully\", people: 1, budgets: enrichBudgets.data }, confirmLabel: \"Spend and enrich\", destructive: false }, () => enrichFull.mutate({ prospectId: p.id }))");
     expect(people).not.toContain("onClick={() => enrichFull.mutate({ prospectId: p.id })}");
   });
 
