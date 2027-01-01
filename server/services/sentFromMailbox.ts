@@ -113,7 +113,11 @@ const addressesOf = (json: unknown): string[] =>
 /** Each email a connected mailbox in this workspace sent to one of these people, newest first. */
 export async function sentFromMailboxes(db: Db, workspaceId: number, addresses: string[], since: Date): Promise<Array<{ to: string; at: Date }>> {
   const wanted = new Set(addresses.map((a) => a.trim().toLowerCase()).filter(Boolean));
-  if (!wanted.size) return [];
+  return wanted.size ? (await mailboxRecipients(db, workspaceId, since)).filter((m) => wanted.has(m.to)) : [];
+}
+
+/** Everybody a connected mailbox in this workspace wrote to, newest first. */
+export async function mailboxRecipients(db: Db, workspaceId: number, since: Date): Promise<Array<{ to: string; at: Date }>> {
   const boxes = await db.select({ id: unipileAccounts.unipileAccountId }).from(unipileAccounts).where(eq(unipileAccounts.workspaceId, workspaceId));
   if (!boxes.length) return [];
   const rows = await db.select({ to: unipileEmailsCache.toJson, cc: unipileEmailsCache.ccJson, subject: unipileEmailsCache.subject, at: unipileEmailsCache.emailDate })
@@ -127,5 +131,5 @@ export async function sentFromMailboxes(db: Db, workspaceId: number, addresses: 
     ))
     .orderBy(desc(unipileEmailsCache.emailDate)).limit(5000);
   return rows.flatMap((r) => !r.at || AUTO_REPLY_SUBJECT.test(String(r.subject ?? "")) ? []
-    : [...new Set([...addressesOf(r.to), ...addressesOf(r.cc)])].filter((a) => wanted.has(a)).map((to) => ({ to, at: r.at as Date })));
+    : [...new Set([...addressesOf(r.to), ...addressesOf(r.cc)])].map((to) => ({ to, at: r.at as Date })));
 }

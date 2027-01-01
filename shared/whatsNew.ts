@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "people-by-outreach", at: "2027-01-01T02:15:00Z",
+    title: "List the people nobody has written to",
+    body: "People has an Outreach filter: no email yet and in no campaign, in a campaign but no email yet, emailed without an answer, or answered. With Fit score it finds the good fits nobody has contacted. It stays in a saved search, and Select all takes exactly those people.",
+    href: "/v2/people?outreach=untouched",
+  },
+  {
     id: "campaign-mail-on-timeline", at: "2027-01-01T01:45:00Z",
     title: "A person's activity shows the emails campaigns sent them",
     body: "Activities said \"No activity yet\" for people a campaign had written to. Each email is now there with its date, its campaign and how it began, and says so when it came back undelivered. The same goes for their lead.",

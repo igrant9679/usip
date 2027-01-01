@@ -38,7 +38,9 @@ const STATE: Record<PlaceState, string> = {
 };
 const PARKED = { paused: "is paused", draft: "hasn't started", ended: "has ended" } as const;
 /** Still being worked: whether the whole campaign or sequence runs matters to these. */
-const LIVE: readonly PlaceState[] = ["sourcing", "pending", "approved", "enrolled", "paused", "active"];
+export const LIVE_IN_CAMPAIGN = ["sourcing", "pending", "approved", "enrolled", "paused"] as const;
+export const LIVE_IN_SEQUENCE = ["active", "paused"] as const;
+const LIVE: readonly PlaceState[] = [...LIVE_IN_CAMPAIGN, ...LIVE_IN_SEQUENCE];
 export const isLivePlace = (p: Pick<OutreachPlace, "state">): boolean => LIVE.includes(p.state);
 
 export function placeWords(p: Pick<OutreachPlace, "kind" | "state" | "parked">): string {
@@ -84,6 +86,24 @@ export function whyLeftOut(kind: string | null | undefined, reason: string | nul
     default: return r || "No reason was noted";
   }
 }
+
+/** People's Outreach filter (services/outreachFilter.ts): everybody is exactly one of these. */
+export const OUTREACH_FILTERS = [
+  { id: "untouched", label: "No email yet, in no campaign" },
+  { id: "waiting", label: "In a campaign, no email yet" },
+  { id: "written", label: "Emailed, no answer" },
+  { id: "answered", label: "Answered" },
+] as const;
+export type OutreachFilter = (typeof OUTREACH_FILTERS)[number]["id"];
+export const OUTREACH_FILTER_IDS = OUTREACH_FILTERS.map((f) => f.id) as [OutreachFilter, ...OutreachFilter[]];
+/** Only what is one of them, once each: an address or a saved view can hold anything. */
+export const outreachFilters = (v: Iterable<unknown>): OutreachFilter[] => {
+  const asked = new Set(v);
+  return OUTREACH_FILTER_IDS.filter((id) => asked.has(id));
+};
+/** Which of them one person is. A campaign that left them out doesn't have them. */
+export const outreachState = (o: Outreach): OutreachFilter =>
+  o.answeredAt ? "answered" : o.lastSentAt ? "written" : o.places.some(isLivePlace) ? "waiting" : "untouched";
 
 const day = (d: Date) => new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 

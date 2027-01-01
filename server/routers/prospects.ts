@@ -1034,6 +1034,7 @@ export const prospectsRouter = router({
         tiers: z.array(z.enum(["high", "medium", "low"])).optional(),
         /** How good a fit by the workspace's own rules: any of these (services/peopleFilter.ts). */
         fits: PEOPLE_FILTER_SHAPE.fits,
+        outreach: PEOPLE_FILTER_SHAPE.outreach,
         /** Seniority contains-match against ANY of these tokens (e.g. "vp"). */
         seniorities: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
         /** Whole-dataset sort (replaces the client-side loaded-page sort). */
@@ -1055,7 +1056,7 @@ export const prospectsRouter = router({
       // The filters as SQL, shared with "Select all N matching" (audit
       // 2026-10-20, F30): services/peopleFilter.ts. `promotedConds` stays
       // apart so the Total/Net new/Saved tiles count the whole filtered set.
-      const { conditions, promotedConds } = peopleFilterConditions(db, ctx.workspace.id, input);
+      const { conditions, promotedConds } = await peopleFilterConditions(db, ctx.workspace.id, input);
       // "At least good" is the fit filter with the ratings from there up.
       if (input.scoreMinRating) {
         conditions.push(fitCondition(db, ctx.workspace.id, FIT_RATINGS.slice(0, FIT_RATINGS.findIndex((r) => r.id === input.scoreMinRating) + 1).map((r) => r.id)));
