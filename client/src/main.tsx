@@ -1,7 +1,7 @@
 import { trpc } from "@/lib/trpc";
 import { UNAUTHED_ERR_MSG, WORKSPACE_UNAVAILABLE_ERR_MSG } from "@shared/const";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { httpBatchLink, TRPCClientError } from "@trpc/client";
+import { httpBatchLink, httpLink, splitLink, TRPCClientError } from "@trpc/client";
 import { WORKSPACE_UNAVAILABLE_EVENT, getActiveWorkspaceId } from "@/lib/activeWorkspace";
 import { createRoot } from "react-dom/client";
 import superjson from "superjson";
@@ -10,6 +10,7 @@ import { getLoginUrl } from "./const";
 import { IP_NOT_ALLOWED_EVENT, MFA_REQUIRED_EVENT, isIpNotAllowedError, isMfaRequiredError, returnPathFor, shouldRedirectToLogin } from "./lib/authRedirect";
 import { shouldRetryQuery } from "./lib/queryRetry";
 import { answerOf } from "./lib/serverAnswer";
+import { goesAlone } from "./lib/askAlone";
 import { installClientErrorReporting } from "./lib/clientErrors";
 import { carryDraftsOverReloads } from "./lib/keptDrafts";
 import { showCutOffTitles } from "./lib/cutOffTitles";
@@ -82,25 +83,25 @@ queryClient.getMutationCache().subscribe((event) => {
   }
 });
 
+const server = {
+  url: "/api/trpc",
+  transformer: superjson,
+  fetch(input: RequestInfo | URL | string, init?: RequestInit) {
+    // This TAB's workspace, not the last one any tab switched to
+    // (lib/activeWorkspace.ts, audit 2026-10-20).
+    const wsId = getActiveWorkspaceId();
+    const headers = new Headers(init?.headers);
+    if (wsId) headers.set("x-workspace-id", wsId);
+    return answerOf(() => globalThis.fetch(input, {
+      ...(init ?? {}),
+      headers,
+      credentials: "include",
+    }));
+  },
+};
 const trpcClient = trpc.createClient({
-  links: [
-    httpBatchLink({
-      url: "/api/trpc",
-      transformer: superjson,
-      fetch(input, init) {
-        // This TAB's workspace, not the last one any tab switched to
-        // (lib/activeWorkspace.ts, audit 2026-10-20).
-        const wsId = getActiveWorkspaceId();
-        const headers = new Headers(init?.headers);
-        if (wsId) headers.set("x-workspace-id", wsId);
-        return answerOf(() => globalThis.fetch(input, {
-          ...(init ?? {}),
-          headers,
-          credentials: "include",
-        }));
-      },
-    }),
-  ],
+  // Together in one request, but for a question known to take long (lib/askAlone.ts).
+  links: [splitLink({ condition: goesAlone, true: httpLink(server), false: httpBatchLink(server) })],
 });
 
 // Uncaught errors and unhandled rejections reach the admin engine status page (F49).

@@ -6075,6 +6075,16 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
     name: "0487_email_replies_answers_index.sql",
     statements: ["CREATE INDEX `ix_er_answers` ON `email_replies` (`answersLogId`)"],
   },
+
+  // ── 0488: What a mailbox sent, found through an index either way ─────────
+  // "In the Sent folder" has an index (0480); "sent, and moved since" had
+  // none, so Home's people card opened every stored email (2027-01-01).
+  // Until it is there the second question is as slow as the old one was.
+  // Additive.
+  {
+    name: "0488_mailbox_sent_event_index.sql",
+    statements: ["CREATE INDEX `ix_uec_account_event_date` ON `unipile_emails_cache` (`workspaceId`, `unipileAccountId`, `lastEvent`, `emailDate`)"],
+  },
 ];
 
 // ---------------------------------------------------------------------------

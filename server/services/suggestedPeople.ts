@@ -23,7 +23,7 @@ import { repairNamePair } from "./enrichment/personName";
 import { peopleFilterConditions, type PeopleFilter } from "./peopleFilter";
 import { screenForSequence, type SequenceCandidate } from "./playbooks";
 import { getPrimaryModel } from "./scoring/modelService";
-import { SENT_LOOKBACK_DAYS, sentFromMailboxes } from "./sentFromMailbox";
+import { SENT_LOOKBACK_DAYS, mailboxRecipients } from "./sentFromMailbox";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 export type Fit = "excellent" | "good" | "fair";
@@ -104,13 +104,13 @@ async function everEngaged(db: Db, workspaceId: number): Promise<(r: Row) => boo
  * are both somebody's decision), or a call, meeting or email written on their
  * timeline.
  */
-async function alreadyBegun(db: Db, workspaceId: number, rows: Row[], now: number): Promise<Set<number>> {
+async function alreadyBegun(db: Db, workspaceId: number, rows: Row[], writtenByHand: () => Promise<Set<string>>): Promise<Set<number>> {
   if (!rows.length) return new Set();
   const ids = rows.map((r) => r.id), emails = rows.map((r) => normalizeSuppressionEmail(r.email));
   const [sent, answered, byHand, asContact, asLead, tasked, met, metByAddress, logged] = await Promise.all([
     db.select({ email: emailLog.toEmail }).from(emailLog).where(and(eq(emailLog.workspaceId, workspaceId), inArray(emailLog.toEmail, emails))),
     db.select({ email: emailReplies.fromEmail }).from(emailReplies).where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.fromEmail, emails))),
-    sentFromMailboxes(db, workspaceId, emails, new Date(now - SENT_LOOKBACK_DAYS * DAY)),
+    writtenByHand(),
     db.select({ email: contacts.email }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), inArray(contacts.email, emails))),
     db.select({ email: leads.email }).from(leads).where(and(eq(leads.workspaceId, workspaceId), inArray(leads.email, emails))),
     db.select({ id: tasks.relatedId }).from(tasks)
@@ -122,7 +122,7 @@ async function alreadyBegun(db: Db, workspaceId: number, rows: Row[], now: numbe
     db.select({ id: activities.relatedId }).from(activities)
       .where(and(eq(activities.workspaceId, workspaceId), eq(activities.relatedType, "prospect"), inArray(activities.relatedId, ids), inArray(activities.type, ["call", "meeting", "email"]))),
   ]);
-  const known = new Set([...sent, ...answered, ...asContact, ...asLead, ...metByAddress].map((r) => r.email).concat(byHand.map((r) => r.to)).map((e) => normalizeSuppressionEmail(e)));
+  const known = new Set([...sent, ...answered, ...asContact, ...asLead, ...metByAddress].map((r) => normalizeSuppressionEmail(r.email)).concat([...byHand]));
   const busy = new Set([...tasked, ...met, ...logged].map((r) => Number(r.id)));
   return new Set(rows.filter((r) => busy.has(r.id) || known.has(normalizeSuppressionEmail(r.email))).map((r) => r.id));
 }
@@ -138,11 +138,15 @@ export async function suggestedPeople(db: Db, workspaceId: number, limit = 5, no
   const [engaged, fitsLeftOut] = await Promise.all([everEngaged(db, workspaceId), model ? unconfirmedFits(db, workspaceId) : { unconfirmed: 0, unchecked: 0 }]);
   const people: SuggestedPerson[] = [];
   const addresses = new Set<string>();
+  // What the connected mailboxes sent: read once, for the fits and for the newest.
+  let byHand: Promise<Set<string>> | undefined;
+  const writtenByHand = () => (byHand ??= mailboxRecipients(db, workspaceId, new Date(now - SENT_LOOKBACK_DAYS * DAY))
+    .then((mails) => new Set(mails.map((m) => normalizeSuppressionEmail(m.to)))));
   const take = async (rows: Row[]) => {
     const never = rows.filter((r) => normalizeSuppressionEmail(r.email) && !engaged(r));
     // Asked of all of them at once, before the screen: it read 200 at most, so
     // with 200 of the best begun already nobody further down ever came up.
-    const begun = await alreadyBegun(db, workspaceId, never, now);
+    const begun = await alreadyBegun(db, workspaceId, never, writtenByHand);
     const fresh = never.filter((r) => !begun.has(r.id));
     for (let at = 0; at < fresh.length && people.length < limit; at += SCREEN) {
       const part = fresh.slice(at, at + SCREEN);

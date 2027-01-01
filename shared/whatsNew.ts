@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "home-opens-sooner",
+    at: "2027-01-01T14:50:00Z",
+    title: "Home opens sooner",
+    body: "Home used to wait for its slowest card before it showed anything. Your tasks, replies and deals now appear as soon as they are ready, and People to reach out to fills in by itself.",
+    href: "/v2/home",
+  },
+  {
     id: "answers-come-back",
     at: "2027-01-01T14:20:00Z",
     title: "An answer to your email comes back to you",

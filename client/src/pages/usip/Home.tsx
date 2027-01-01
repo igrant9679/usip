@@ -34,6 +34,7 @@ import { SetupChecklist } from "@/components/usip/SetupChecklist";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { trpc } from "@/lib/trpc";
+import { ASK_ALONE } from "@/lib/askAlone";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -308,7 +309,8 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
   // leads" rendered "No prospects yet." against 1,190 real People (owner
   // screenshot 2026-08-26). A filter either narrows the view or it lies —
   // and so does a silently-defaulted error.
-  const suggestedQ = trpc.prospects.suggested.useQuery();
+  // Goes through everybody in People: the rest of the page does not wait for it.
+  const suggestedQ = trpc.prospects.suggested.useQuery(undefined, ASK_ALONE);
   // The companies card shows five, the last changed first.
   const companiesQ = trpc.accounts.list.useQuery({ limit: 5 });
   const companies = (companiesQ.data ?? []) as any[];

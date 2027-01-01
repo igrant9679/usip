@@ -199,7 +199,8 @@ describe("metrics router wiring", () => {
     const { areRouter } = await import("./routers/are");
     const record = (areRouter as any)._def?.record ?? (areRouter as any)._def?.procedures ?? {};
     expect(Object.keys(record)).toContain("metrics");
-  });
+    // The import is the whole app's: over five seconds on a busy machine.
+  }, 60_000);
 
   it("exposes every procedure the dashboard queries", async () => {
     const { metricsRouter } = await import("./routers/are/metrics");
