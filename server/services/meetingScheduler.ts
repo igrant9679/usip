@@ -60,7 +60,7 @@ import { findSuppression } from "./suppression";
 import { proposalsWaiting } from "./approvalQueue";
 import { prospectOwners } from "./prospectOwners";
 import { approvalRoom } from "@shared/approvalQueue";
-import { moveInviteTimes } from "@shared/proposalDates";
+import { moveInviteTimes, nameOnlyOffered, withoutTheOffer } from "@shared/proposalDates";
 import { startOfWorkspaceDay } from "./workspaceTimezone";
 
 // Every offerable time derives from the workspace's configured zone rather than
@@ -895,7 +895,8 @@ export async function sendMeetingInvite(
       const altLink = m.meetingUrl?.trim() || null;
       const result = await adapter.createEvent(acc.calendarId ?? "primary", {
         title: m.title,
-        description: [m.inviteMessage ?? "", altLink ? `Join: ${altLink}` : ""].filter(Boolean).join("\n\n") || undefined,
+        // Once they have picked, the question of which time suits is answered.
+        description: [m.proposalSentAt ? withoutTheOffer(m.inviteMessage, m.proposedTimes, tz) : m.inviteMessage ?? "", altLink ? `Join: ${altLink}` : ""].filter(Boolean).join("\n\n") || undefined,
         startAt: start,
         endAt: end,
         attendees,
@@ -978,6 +979,9 @@ async function emailProposal(
   const db = await getDb();
   if (!db) return { sent: false, scheduledAt: null, reason: "no_db" };
   const { newProposalToken, sendProposalEmail } = await import("./meetingProposalEmail");
+  // A time that has passed, been taken or falls on a holiday has no link below
+  // the text, so the text doesn't name it either (2027-01-01).
+  const inviteMessage = m.inviteMessage ? nameOnlyOffered(m.inviteMessage, m.proposedTimes, offered, timezone) : m.inviteMessage;
   const token = newProposalToken();
   const claimed = await db.update(meetings).set({ proposalToken: token } as never).where(and(
     eq(meetings.id, m.id), eq(meetings.workspaceId, workspaceId),
@@ -987,7 +991,7 @@ async function emailProposal(
   const res = await sendProposalEmail({
     workspaceId,
     meeting: {
-      id: m.id, title: m.title, inviteMessage: m.inviteMessage, contactEmail: m.contactEmail!.trim(),
+      id: m.id, title: m.title, inviteMessage, contactEmail: m.contactEmail!.trim(),
       contactName: m.contactName, ownerUserId: m.ownerUserId, relatedType: m.relatedType, relatedId: m.relatedId,
     },
     times: offered,
@@ -1002,7 +1006,7 @@ async function emailProposal(
   }
   const times = offered.map((t) => t.toISOString());
   await db.update(meetings).set({
-    status: "invited", inviteSent: true, proposalSentAt: new Date(), proposedTimes: times,
+    status: "invited", inviteSent: true, proposalSentAt: new Date(), proposedTimes: times, inviteMessage,
     attendeeResponse: "none", attendeeRespondedAt: null, calendarAccountId,
   } as never).where(and(eq(meetings.id, m.id), eq(meetings.workspaceId, workspaceId)));
   return { sent: true, scheduledAt: null, offered: times };

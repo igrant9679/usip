@@ -91,6 +91,8 @@ type Meeting = {
   meetingUrl?: string | null;
   location?: string | null;
   inviteMessage?: string | null;
+  /** The text as it would go out now, where a time it names can't be offered any more. */
+  inviteAsSent?: string | null;
   source?: string | null;
   aiReasoning?: string | null;
   aiConfidence?: number | null;
@@ -649,7 +651,7 @@ export default function MeetingsV2() {
                     }, () => approveSend.mutate({ id: m.id, ...(anyway.length ? { anyway } : {}) }))}
                     onDismiss={() => dismiss.mutate({ ids: [m.id] })}
                     onRegenerate={() => regenerate.mutate({ id: m.id })}
-                    onEdit={(patch) => updateProposal.mutate({ id: m.id, ...patch })}
+                    onEdit={(patch, saved) => updateProposal.mutate({ id: m.id, ...patch }, { onSuccess: saved })}
                     owners={owners}
                     onReassign={(toUserId) => reassign.mutate({ toUserId, ids: [m.id] })}
                     editPending={updateProposal.isPending}
@@ -904,7 +906,7 @@ function ProposalCard({
   onApprove: (anyway: InviteOverride[], note?: string) => void;
   onDismiss: () => void;
   onRegenerate: () => void;
-  onEdit: (patch: { title?: string; inviteMessage?: string; proposedTimes?: string[]; meetingUrl?: string }) => void;
+  onEdit: (patch: { title?: string; inviteMessage?: string; proposedTimes?: string[]; meetingUrl?: string }, saved: () => void) => void;
   owners: ProposalOwner[];
   onReassign: (toUserId: number) => void;
   editPending: boolean;
@@ -922,7 +924,8 @@ function ProposalCard({
   const [opened, setOpened] = useState(held);
   useUnsavedChangesGuard(editing && typedIn(held, opened).length > 0, "The changes to this meeting aren't saved yet. Leave without saving them?");
   const startEdit = () => {
-    const start = { title: m.title, message: m.inviteMessage ?? "", link: m.meetingUrl ?? "", times: ((m.proposedTimes ?? []) as string[]).map(toLocalInput) };
+    // A time that has passed can't be saved again, so it isn't put in the box.
+    const start = { title: m.title, message: m.inviteAsSent ?? m.inviteMessage ?? "", link: m.meetingUrl ?? "", times: ((m.proposedTimes ?? []) as string[]).filter((t) => !isPastTime(t)).map(toLocalInput) };
     setDraftTitle(start.title);
     setDraftMessage(start.message);
     setDraftLink(start.link);
@@ -938,8 +941,7 @@ function ProposalCard({
       proposedTimes: times.length ? times : undefined,
       // "" clears an alternate link, so the invite goes back to a Teams link.
       meetingUrl: draftLink.trim(),
-    });
-    setEditing(false);
+    }, () => setEditing(false)); // only once it is saved: a refusal used to close the box and lose the words
   };
   const owner = owners.find((o) => o.userId === m.ownerUserId);
   const noEmail = !m.contactEmail?.trim();
@@ -984,7 +986,8 @@ function ProposalCard({
             {typeof m.aiConfidence === "number" && <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">{m.aiConfidence}% conf.</span>}
           </div>
           {ContactLine}
-          {m.inviteMessage && <div className="text-xs text-muted-foreground mt-1.5 rounded-md bg-muted/50 px-2.5 py-1.5 italic">“{m.inviteMessage}”</div>}
+          {m.inviteMessage && <div className="text-xs text-muted-foreground mt-1.5 rounded-md bg-muted/50 px-2.5 py-1.5 italic">“{m.inviteAsSent ?? m.inviteMessage}”</div>}
+          {m.inviteAsSent && <div className="text-[11px] text-muted-foreground mt-1">The text as it will be sent: it names only the times that can still be offered.</div>}
           {m.aiReasoning && <div className="text-[11px] text-muted-foreground mt-1">{m.aiReasoning}</div>}
           {times.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 mt-2">
@@ -1075,7 +1078,7 @@ function ProposalCard({
               <div className="space-y-1">
                 <Label className="text-[11px]">Invite text</Label>
                 <Textarea aria-label="Invite text" value={draftMessage} onChange={(e) => setDraftMessage(e.target.value)} rows={4} className="text-xs" />
-                <div className="text-[11px] text-muted-foreground">The invite quotes the times in words. If you change a time below, change it here too.</div>
+                <div className="text-[11px] text-muted-foreground">Change or remove a time below and the times named here follow. Each offered time is also a button under the text.</div>
               </div>
               <div className="space-y-1">
                 <Label className="text-[11px]">Meeting link (optional)</Label>

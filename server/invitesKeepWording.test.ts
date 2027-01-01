@@ -62,11 +62,16 @@ describe("moving the times in an invite", () => {
     expect(moveInviteTimes(invite(OLD).replace(/ (AM|PM)/g, "\u202f$1"), OLD, NEW, NY)).toBe(invite(NEW));
   });
 
-  it("leaves it to the model when the times are written another way, or do not pair up", () => {
-    expect(moveInviteTimes("Would Tue, Oct 6 at 10:00 AM, 2:00 PM or 3:00 PM EDT work?", OLD, NEW, NY)).toBeNull();
-    expect(moveInviteTimes(invite(OLD), OLD, NEW.slice(0, 2), NY)).toBeNull();
+  it("times written another way, or more or fewer of them, move too, and the person's words stay (2027-01-01)", () => {
+    const all = `${f(NEW[0])}, ${f(NEW[1])}, or ${f(NEW[2])}`;
+    expect(moveInviteTimes("Would Tue, Oct 6 at 10:00 AM, 2:00 PM or 3:00 PM EDT work?", OLD, NEW, NY)).toBe(`Would ${all} work?`);
+    expect(moveInviteTimes(invite(OLD), OLD, NEW.slice(0, 2), NY)).toBe(invite(OLD).replace(/Would .* work/, `Would ${f(NEW[0])} or ${f(NEW[1])} work`));
+    expect(moveInviteTimes(`${invite(OLD)} I'd pick ${f(OLD[0])}.`, OLD, NEW, NY))
+      .toBe("Hi Ada, our talk on access reviews made me think of you. Would one of the times below work for you?");
+  });
+
+  it("leaves it to the model when the text names other times, or none can be offered", () => {
     expect(moveInviteTimes(invite(OLD), OLD, [], NY)).toBeNull();
-    expect(moveInviteTimes(`${invite(OLD)} I'd pick ${f(OLD[0])}.`, OLD, NEW, NY)).toBeNull();
     expect(moveInviteTimes(invite(OLD), ["nonsense"], NEW, NY)).toBeNull();
     expect(moveInviteTimes("", OLD, NEW, NY)).toBeNull();
     // Offered in one zone, asked for in another: the text no longer matches.

@@ -32,7 +32,7 @@ vi.mock("./services/meetingProposalEmail", async (a) => ({
 
 import { confirmProposalPick, expireUnpickedProposals, proposalForPick, sendMeetingInvite, __resetLiveBusyCacheForTests } from "./services/meetingScheduler";
 import { proposalEmailBodies, proposalPickUrl } from "./services/meetingProposalEmail";
-import { localDateOf, wallTimeToUtcMs } from "@shared/availability";
+import { formatInZone, localDateOf, wallTimeToUtcMs } from "@shared/availability";
 
 const DAY = 86_400_000;
 const NY = "America/New_York";
@@ -128,6 +128,45 @@ beforeEach(() => {
   h.createEvent.mockReset().mockImplementation(async (_c: string, e: any) => ({ externalId: "evt", title: e.title, startAt: e.startAt, endAt: e.endAt, meetingUrl: "https://teams.microsoft.com/l/x" }));
   h.attribute.mockReset();
   h.email.mockReset().mockResolvedValue({ ok: true, fromEmail: "khaja@communityforce.com", messageId: "m1" });
+});
+
+describe("the words above the links", () => {
+  const label = (t: string) => formatInZone(t, NY);
+  const text = (t: string[]) => `Hi Ada, we work with libraries like yours. Would one of these times work: ${label(t[0])}, ${label(t[1])}, or ${label(t[2])}?`;
+  const busy = (t: string) => ({ startAt: new Date(t), endAt: new Date(+new Date(t) + 1_800_000), title: "Taken" });
+  beforeEach(() => { Object.assign(st.meeting, { status: "proposed", proposalToken: null, proposalSentAt: null, inviteMessage: text(T) }); });
+
+  it("name only the times that are still free, in the email and on the record of what was sent", async () => {
+    h.listEvents.mockResolvedValue([busy(T[0])]);
+    expect(await sendMeetingInvite(4, 9)).toMatchObject({ sent: true, offered: [T[1], T[2]] });
+    const said = `Hi Ada, we work with libraries like yours. Would one of these times work: ${label(T[1])} or ${label(T[2])}?`;
+    expect(h.email.mock.calls[0][0].meeting.inviteMessage).toBe(said);
+    expect(st.meeting).toMatchObject({ status: "invited", inviteMessage: said, proposedTimes: [T[1], T[2]] });
+  });
+
+  it("go out as they were written when every time can be offered", async () => {
+    await sendMeetingInvite(4, 9);
+    expect(h.email.mock.calls[0][0].meeting.inviteMessage).toBe(text(T));
+  });
+
+  it("stay as they were when the email could not be sent", async () => {
+    h.listEvents.mockResolvedValue([busy(T[0])]);
+    h.email.mockResolvedValue({ ok: false, reason: "send_failed" });
+    await sendMeetingInvite(4, 9);
+    expect(st.meeting.inviteMessage).toBe(text(T));
+  });
+
+  it("the calendar event no longer asks which time suits, once they have picked", async () => {
+    Object.assign(st.meeting, { ...invited(), inviteMessage: text(T), scheduledAt: new Date(T[1]) });
+    await sendMeetingInvite(4, 9);
+    expect((h.createEvent.mock.calls[0] as any[])[1].description).toBe("Hi Ada, we work with libraries like yours.");
+  });
+
+  it("a meeting that was never emailed as a proposal keeps its words in the event", async () => {
+    Object.assign(st.meeting, { inviteMessage: `See you on ${label(T[0])}.`, scheduledAt: new Date(T[0]) });
+    await sendMeetingInvite(4, 9);
+    expect((h.createEvent.mock.calls[0] as any[])[1].description).toBe(`See you on ${label(T[0])}.`);
+  });
 });
 
 describe("the email", () => {

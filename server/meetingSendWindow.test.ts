@@ -77,7 +77,8 @@ function makeDb() {
             mb: { id: 1, userId: 2, workspaceId: 2, role: w.role, deactivatedAt: null, lastActiveAt: new Date() } }]);
         // ownerCommitments reads proposedTimes across proposals: none here.
         // ...and the one-invite-per-person check reads ids only: none here.
-        } else if (st.table === meetings) res(fields && ("proposedTimes" in (fields as object) || (Object.keys(fields as object).length === 1 && "id" in (fields as object))) ? [] : [w.meeting]);
+        } else if (st.table === meetings) // An edit reads the one it changes, its text with it; the others are what the owner already has.
+          res(fields && (("proposedTimes" in (fields as object) && !("inviteMessage" in (fields as object))) || (Object.keys(fields as object).length === 1 && "id" in (fields as object))) ? [] : [w.meeting]);
         else if (st.table === calendarAccounts) res([{ id: 1, workspaceId: 2, userId: 2, calendarId: null, unipileAccountId: "acc" }]);
         else if (st.table === prospects) res([{ email: "ada@example.org", status: "valid", at: null }]);
         else res([]);

@@ -26,6 +26,7 @@ import { cancelSentInvites } from "../services/cancelInvites";
 import { firstBookable } from "../services/bookableCalendar";
 import { DISMISSED_PROPOSAL, liveMeetingStatuses, MEETING_STATUSES, remindableMeetingStatuses } from "@shared/meetingStatus";
 import { INVITE_OVERRIDES } from "@shared/meetingInviteRefusal";
+import { nameOnlyOffered } from "@shared/proposalDates";
 import { publicHolidayAt } from "@shared/publicHolidays";
 import { usableEmailOrNull } from "@shared/fieldHygiene";
 import { approvalHold, type ApprovalHold } from "@shared/approvalQueue";
@@ -205,6 +206,13 @@ export const meetingsRouter = router({
       const tz = open.length ? await getWorkspaceTimezone(ctx.workspace.id) : null;
       const holidays = new Map(open.map((m) => [m.id, (Array.isArray(m.proposedTimes) ? (m.proposedTimes as string[]) : [])
         .flatMap((time) => { const name = publicHolidayAt(time, tz); return name ? [{ time, name }] : []; })]));
+      // The text as it would go out now, where that differs: a time with no link is not named.
+      const asSent = new Map(open.flatMap((m) => {
+        const times = Array.isArray(m.proposedTimes) ? (m.proposedTimes as string[]) : [];
+        const offered = times.filter((t) => +new Date(t) > Date.now() && startsInProposalWindow(t, tz!) && !publicHolidayAt(t, tz));
+        const text = m.inviteMessage && offered.length ? nameOnlyOffered(m.inviteMessage, times, offered, tz!) : null;
+        return text && text !== m.inviteMessage ? [[m.id, text] as const] : [];
+      }));
       // Invites whose time went by unanswered on the calendar: their email may have the answer (2026-12-31).
       const answered = await emailedAnswersFor(db, ctx.workspace.id,
         rows.filter((m) => m.status === "invited" && m.scheduledAt && +new Date(m.scheduledAt) < Date.now()));
@@ -219,6 +227,7 @@ export const meetingsRouter = router({
         addressUnconfirmed: standing.get(m.id)?.addressUnconfirmed ?? null,
         declinedAt: standing.get(m.id)?.declinedAt ?? null,
         holidayTimes: holidays.get(m.id) ?? [],
+        inviteAsSent: asSent.get(m.id) ?? null,
       }));
     }),
 
@@ -349,7 +358,7 @@ export const meetingsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const [m] = await db.select({ status: meetings.status, scheduledAt: meetings.scheduledAt }).from(meetings)
+      const [m] = await db.select({ status: meetings.status, scheduledAt: meetings.scheduledAt, proposedTimes: meetings.proposedTimes, inviteMessage: meetings.inviteMessage }).from(meetings)
         .where(and(eq(meetings.workspaceId, ctx.workspace.id), eq(meetings.id, input.id))).limit(1);
       if (!m) throw new TRPCError({ code: "NOT_FOUND", message: "Proposal not found." });
       if (m.status !== "proposed" || m.scheduledAt) {
@@ -372,6 +381,10 @@ export const meetingsRouter = router({
           throw new TRPCError({ code: "BAD_REQUEST", message: `Every offered time must start between 9:00 AM and 4:00 PM ${tz.replace(/_/g, " ")} time.` });
         }
         set.proposedTimes = times;
+        // A time changed or taken out goes from the text too.
+        const words = input.inviteMessage ?? m.inviteMessage;
+        const was = Array.isArray(m.proposedTimes) ? (m.proposedTimes as string[]) : [];
+        if (words && was.some((t) => !times.some((n) => +new Date(n) === +new Date(t)))) set.inviteMessage = nameOnlyOffered(words, was, times, tz);
       }
       if (Object.keys(set).length === 0) return { ok: true };
       await db.update(meetings).set(set as never)

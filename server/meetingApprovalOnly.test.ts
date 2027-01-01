@@ -123,7 +123,7 @@ describe("a proposal can be edited before approval", () => {
   });
 
   it("the card offers Edit and saves through updateProposal", () => {
-    expect(meetingsPage).toContain("onEdit={(patch) => updateProposal.mutate({ id: m.id, ...patch })}");
+    expect(meetingsPage).toContain("onEdit={(patch, saved) => updateProposal.mutate({ id: m.id, ...patch }, { onSuccess: saved })}");
     expect(meetingsPage).toContain('{editing ? "Close" : "Edit"}');
     expect(meetingsPage).toContain('type="datetime-local"');
   });
