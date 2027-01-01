@@ -3,6 +3,8 @@ import { taskDueState } from "@shared/taskRules";
 
 /** People under the filter the server counts (services/suggestedPeople.ts, UNCONFIRMED_FITS), best fit first. */
 export const UNCONFIRMED_FITS_HREF = "/v2/people?fit=excellent,good&emailStatus=unknown&hasEmail=1&sort=fit";
+/** And those with a confirmed address who have had no email (UNWRITTEN_FITS). */
+export const UNWRITTEN_FITS_HREF = "/v2/people?fit=excellent,good&emailStatus=valid&outreach=untouched&sort=fit";
 
 type Dated = { dueAt?: Date | string | null };
 const ms = (d: Date | string | null | undefined) => (d ? new Date(d).getTime() : NaN);

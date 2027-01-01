@@ -46,7 +46,7 @@ import { ResponsiveRail } from "@/components/usip/ResponsiveRail";
 import { useStageLabel } from "@/lib/stageLabels";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
 import { taskRecordHref, taskRecordName, taskWithoutRecord } from "@/lib/taskRecord";
-import { UNCONFIRMED_FITS_HREF, cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome, type CardState } from "@/lib/homeCards";
+import { UNCONFIRMED_FITS_HREF, UNWRITTEN_FITS_HREF, cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome, type CardState } from "@/lib/homeCards";
 
 const LS_KEY = "velocity_home_layout_v1";
 const LS_HEIGHTS = "velocity_home_heights_v1";
@@ -54,7 +54,7 @@ const LS_HEIGHTS = "velocity_home_heights_v1";
 type Ctx = {
   accent: string;
   isManager: boolean;
-  suggested: { basis: keyof typeof SUGGESTED_BECAUSE; people: Array<{ id: number; name: string; title: string | null; company: string | null; fit: keyof typeof FIT_WORDS | null }>; unconfirmed?: number; unchecked?: number } | undefined;
+  suggested: { basis: keyof typeof SUGGESTED_BECAUSE; people: Array<{ id: number; name: string; title: string | null; company: string | null; fit: keyof typeof FIT_WORDS | null }>; unconfirmed?: number; unchecked?: number; unwritten?: number } | undefined;
   companies: any[];
   tasks: any[];
   sequences: any[];
@@ -135,11 +135,19 @@ const WIDGETS: Record<string, WidgetDef> = {
     // rows of People, whoever they were (services/suggestedPeople.ts).
     title: "People to reach out to", category: "Execution", icon: Users, all: { label: "All people", href: "/v2/people?sort=fit" },
     render: (c) => {
-      const { basis, people, unconfirmed = 0, unchecked = unconfirmed } = c.suggested ?? { basis: "newest" as const, people: [] };
+      const { basis, people, unconfirmed = 0, unchecked = unconfirmed, unwritten = 0 } = c.suggested ?? { basis: "newest" as const, people: [] };
       // Checking one again seldom says more: how many of them that is, before somebody pays for it.
       const noAnswer = unconfirmed - unchecked;
       // Said here because nothing else does: they are in no list of problems,
       // they just never come up.
+      // No good fit is new: the ones already known are a way on, where the card ended.
+      const known = unwritten > 0 && (
+        <p className="pt-2 text-xs text-muted-foreground">
+          {unwritten.toLocaleString()} good {unwritten === 1 ? "fit has" : "fits have"} a confirmed address and no email yet.{" "}
+          They aren't new: a campaign left them out, for instance, or they have a task already.{" "}
+          <Link href={UNWRITTEN_FITS_HREF} className="font-medium text-foreground underline underline-offset-2">Show them</Link>
+        </p>
+      );
       const more = unconfirmed > 0 && (
         <p className="pt-2 text-xs text-muted-foreground">
           {unconfirmed.toLocaleString()} good {unconfirmed === 1 ? "fit has" : "fits have"} an email address that isn't confirmed, so campaigns leave them out.{" "}
@@ -152,7 +160,7 @@ const WIDGETS: Record<string, WidgetDef> = {
         </p>
       );
       return people.length === 0
-        ? <><EmptyHint text="Nobody new to suggest. People with a checked address show up here until somebody starts on them." />{more}</>
+        ? <><EmptyHint text="Nobody new to suggest. People with a checked address show up here until somebody starts on them." />{known}{more}</>
         : (
           <div>
             <p className="pb-1 text-[11px] text-muted-foreground">
@@ -162,6 +170,7 @@ const WIDGETS: Record<string, WidgetDef> = {
               <MiniRow key={p.id} href={`/prospects/${p.id}`} primary={p.name} secondary={[p.title, p.company].filter(Boolean).join(" · ") || undefined}
                 right={<span className="shrink-0 text-[11px] text-muted-foreground">{p.fit ? FIT_WORDS[p.fit] : "Not scored yet"}</span>} />
             ))}
+            {known}
             {more}
           </div>
         );
