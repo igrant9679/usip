@@ -34,6 +34,7 @@ import {
   X,
   Zap,
   Megaphone,
+  MoreHorizontal,
   Activity,
   Sparkles,
 } from "lucide-react";
@@ -58,9 +59,11 @@ import { invalidateCampaignReads } from "@/lib/entityCache";
 import { pressable } from "@/lib/pressable";
 import { useIsMobile } from "@/hooks/useMobile";
 import {
-  ChoiceRows, FilterGroup, FilterRail, LIST_BODY, LIST_ROW, LIST_SECTION, LIST_TD, LIST_TH,
+  ChoiceRows, FilterGroup, FilterRail, LIST_ACTIONS_TD, LIST_ACTIONS_TH, LIST_BODY, LIST_ROW, LIST_SECTION, LIST_TD, LIST_TH,
   ListEmpty, ListHead, ListLoading, ListPage, ListPageHeader, ListPager, ListTable, ListToolbar, ListViews,
 } from "@/components/usip/ListKit";
+import { RecordCards } from "@/components/usip/RecordCards";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const WIZARD_CHANNELS = ["email", "linkedin", "sms", "voice"] as const;
 // Channel names as members read them (not the stored key, CSS-capitalised).
@@ -438,6 +441,82 @@ export default function ARECampaigns() {
     });
   };
 
+  type CampaignRow = NonNullable<typeof campaigns>[number];
+  const campaignName = (c: CampaignRow, width = "") => (
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: STATUS_COLOR[c.status] ?? "#94A3B8" }} />
+      <Link href={`/are/campaigns/${c.id}`} onClick={(e) => e.stopPropagation()} title={c.name}
+        className={`font-medium text-foreground underline-offset-2 hover:underline ${width ? `truncate ${width}` : "min-w-0 break-words"}`}>{c.name}</Link>
+    </span>
+  );
+  const campaignBadges = (c: CampaignRow) => (
+    <>
+      <Badge variant="outline" className="text-[10px]">{areStatusLabel(c.status)}</Badge>
+      {/* Every prospect finished, nothing waiting: what the Completed filter lists (@shared/areCampaignLabels). */}
+      {c.status !== "completed" && areCampaignIsCompleted(c) && (
+        <Badge variant="outline" data-campaign-completed className="text-[10px]" style={{ borderColor: STATUS_COLOR.completed, color: accentText(STATUS_COLOR.completed) }} title={ARE_COMPLETED_HINT}>Completed</Badge>
+      )}
+      <Badge variant="secondary" className="text-[10px]">{areAutonomyLabel(c.autonomyMode)}</Badge>
+    </>
+  );
+  // A campaign's own actions: the table's last column and a phone card's footer.
+  // The one used most is a button; the rest are in the menu (2027-01-01).
+  const campaignActions = (c: CampaignRow) => (
+    <>
+      {c.archivedAt ? (
+        <Button size="sm" variant="ghost" className="gap-1 text-xs" disabled={unarchive.isPending} onClick={() => unarchive.mutate({ id: c.id })}>
+          <ArchiveRestore className="size-3" /> Unarchive
+        </Button>
+      ) : c.status === "active" ? (
+        <Button size="sm" variant="ghost" className="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 gap-1 text-xs"
+          onClick={() => campaignSwitch.pause(c.id)}>
+          <Pause className="size-3" /> Pause
+        </Button>
+      ) : c.status === "paused" || c.status === "draft" ? (
+        <Button size="sm" variant="ghost" className="text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 gap-1 text-xs"
+          disabled={campaignSwitch.isPending}
+          onClick={() => campaignSwitch.start(c)}>
+          <Play className="size-3" /> Activate
+        </Button>
+      ) : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button aria-label={`Actions for ${c.name}`} variant="ghost" size="icon-sm"><MoreHorizontal className="size-4" /></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => navigate(`/are/campaigns/${c.id}`)}><ArrowRight className="size-4 mr-2" /> Open</DropdownMenuItem>
+          <DropdownMenuItem disabled={clone.isPending} title="Copy this campaign's setup into a new draft" onClick={() => clone.mutate({ id: c.id })}>
+            <Copy className="size-4 mr-2" /> Clone
+          </DropdownMenuItem>
+          {!c.archivedAt && (
+            <DropdownMenuItem disabled={archive.isPending} onClick={() => confirmAction({
+              title: `Archive "${c.name}"?`,
+              description: c.status === "active"
+                ? "It is paused and leaves the list: nothing more is sent from it. Its people, steps and replies are kept, and Unarchive brings it back."
+                : "It leaves the list. Its people, steps and replies are kept, and Unarchive brings it back.",
+              confirmLabel: "Archive",
+              destructive: false,
+            }, () => archive.mutate({ id: c.id }))}>
+              <Archive className="size-4 mr-2" /> Archive
+            </DropdownMenuItem>
+          )}
+          {canDelete && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={deleteCampaign.isPending} onClick={() => confirmAction({
+                title: `Delete "${c.name}"?`,
+                description: "The campaign is deleted and its unsent steps are stopped. The people still in it are taken out, so they can be added to another campaign; what was already sent to them stays in their history. This cannot be undone.",
+                confirmLabel: "Delete",
+              }, () => { deleteCampaign.mutate({ id: c.id }); })}>
+                <Trash2 className="size-4 mr-2" /> Delete
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  );
+
   return (
     <Shell title="Campaigns">
       <ListPage accent={accent}>
@@ -502,30 +581,44 @@ export default function ARECampaigns() {
                     </Button>
                   </ListEmpty>
                 )
+              ) : phone ? (
+                // One card per campaign on a phone, with the row's own actions (2027-01-01).
+                <RecordCards
+                  label="Campaigns"
+                  rows={campaigns}
+                  rowKey={(c) => c.id}
+                  busy={isPlaceholderData}
+                  primary={(c) => (
+                    <div className="space-y-1">
+                      {campaignName(c)}
+                      <div className="flex flex-wrap items-center gap-1">{campaignBadges(c)}</div>
+                    </div>
+                  )}
+                  fields={[
+                    { key: "people", label: "People", render: (c) => `${c.prospectsDiscovered.toLocaleString()} found · ${c.prospectsEnriched.toLocaleString()} enriched · ${c.prospectsContacted.toLocaleString()} contacted` },
+                    { key: "answers", label: "Answers", render: (c) => `${c.prospectsReplied.toLocaleString()} replied · ${c.meetingsBooked.toLocaleString()} meeting${c.meetingsBooked === 1 ? "" : "s"}` },
+                  ]}
+                  footer={campaignActions}
+                  onOpen={(c) => navigate(`/are/campaigns/${c.id}`)}
+                />
               ) : (
                 <ListTable busy={isPlaceholderData}>
                   <ListHead>
-                    <th className={`${LIST_TH} pl-3`}>Campaign</th>
+                    <th className={`${LIST_TH} pl-3 min-w-[230px]`}>Campaign</th>
                     <th className={`${LIST_TH} text-right`}>Discovered</th>
                     <th className={`${LIST_TH} text-right`}>Enriched</th>
                     <th className={`${LIST_TH} text-right`}>Contacted</th>
                     <th className={`${LIST_TH} text-right`}>Replied</th>
                     <th className={`${LIST_TH} text-right`}>Meetings</th>
-                    <th className={`${LIST_TH} text-right`}>Actions</th>
+                    <th className={LIST_ACTIONS_TH}>Actions</th>
                   </ListHead>
                   <tbody>
                     {campaigns.map((c) => (
                       <tr key={c.id} className={LIST_ROW} {...pressable(() => navigate(`/are/campaigns/${c.id}`), { row: true })}>
                         <td className="px-3 py-1.5">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <div className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: STATUS_COLOR[c.status] ?? "#94A3B8" }} />
-                            <span className="font-medium text-foreground truncate max-w-[260px]" title={c.name}>{c.name}</span>
-                            <Badge variant="outline" className="text-[10px]">{areStatusLabel(c.status)}</Badge>
-                            {/* Every prospect finished, nothing waiting: what the Completed filter lists (@shared/areCampaignLabels). */}
-                            {c.status !== "completed" && areCampaignIsCompleted(c) && (
-                              <Badge variant="outline" data-campaign-completed className="text-[10px]" style={{ borderColor: STATUS_COLOR.completed, color: accentText(STATUS_COLOR.completed) }} title={ARE_COMPLETED_HINT}>Completed</Badge>
-                            )}
-                            <Badge variant="secondary" className="text-[10px]">{areAutonomyLabel(c.autonomyMode)}</Badge>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            {campaignName(c, "max-w-[260px]")}
+                            {campaignBadges(c)}
                           </div>
                         </td>
                         <td className={`${LIST_TD} text-right tabular-nums`}>{c.prospectsDiscovered}</td>
@@ -533,74 +626,8 @@ export default function ARECampaigns() {
                         <td className={`${LIST_TD} text-right tabular-nums`}>{c.prospectsContacted}</td>
                         <td className={`${LIST_TD} text-right tabular-nums`}>{c.prospectsReplied}</td>
                         <td className={`${LIST_TD} text-right tabular-nums`}>{c.meetingsBooked}</td>
-                        <td className={`${LIST_TD} text-right`} onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center justify-end gap-1 shrink-0">
-                  {c.status === "active" ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 gap-1 text-xs"
-                      onClick={() => campaignSwitch.pause(c.id)}
-                    >
-                      <Pause className="size-3" /> Pause
-                    </Button>
-                  ) : (c.status === "paused" || c.status === "draft") && !c.archivedAt ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 gap-1 text-xs"
-                      disabled={campaignSwitch.isPending}
-                      onClick={() => campaignSwitch.start(c)}
-                    >
-                      <Play className="size-3" /> Activate
-                    </Button>
-                  ) : null}
-                  <Button size="sm" variant="ghost" className="gap-1 text-xs" disabled={clone.isPending}
-                    title="Copy this campaign's setup into a new draft"
-                    onClick={() => clone.mutate({ id: c.id })}>
-                    <Copy className="size-3" /> Clone
-                  </Button>
-                  {c.archivedAt ? (
-                    <Button size="sm" variant="ghost" className="gap-1 text-xs" disabled={unarchive.isPending}
-                      onClick={() => unarchive.mutate({ id: c.id })}>
-                      <ArchiveRestore className="size-3" /> Unarchive
-                    </Button>
-                  ) : (
-                    <Button size="sm" variant="ghost" className="gap-1 text-xs text-muted-foreground" disabled={archive.isPending}
-                      onClick={() => confirmAction({
-                        title: `Archive "${c.name}"?`,
-                        description: c.status === "active"
-                          ? "It is paused and leaves the list: nothing more is sent from it. Its people, steps and replies are kept, and Unarchive brings it back."
-                          : "It leaves the list. Its people, steps and replies are kept, and Unarchive brings it back.",
-                        confirmLabel: "Archive",
-                        destructive: false,
-                      }, () => archive.mutate({ id: c.id }))}>
-                      <Archive className="size-3" /> Archive
-                    </Button>
-                  )}
-                  {canDelete && (
-                  <Button aria-label="Delete campaign"
-                    size="sm"
-                    variant="ghost"
-                    className="text-destructive gap-1 text-xs"
-                    disabled={deleteCampaign.isPending}
-                    onClick={() => {
-                      confirmAction({
-                        title: `Delete "${c.name}"?`,
-                        description: "The campaign is deleted and its unsent steps are stopped. The people still in it are taken out, so they can be added to another campaign; what was already sent to them stays in their history. This cannot be undone.",
-                        confirmLabel: "Delete",
-                      }, () => { deleteCampaign.mutate({ id: c.id }); });
-                    }}
-                  >
-                    <Trash2 className="size-3" />
-                  </Button>
-                  )}
-                  <Link href={`/are/campaigns/${c.id}`}>
-                    <Button size="sm" variant="ghost" className="gap-1 text-xs">
-                      Open <ArrowRight className="size-3" />
-                    </Button>
-                  </Link>
-                </div>
+                        <td className={LIST_ACTIONS_TD} onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1">{campaignActions(c)}</div>
                         </td>
                       </tr>
                     ))}

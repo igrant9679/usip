@@ -35,9 +35,10 @@ import { RecordCards } from "@/components/usip/RecordCards";
 import { useIsMobile } from "@/hooks/useMobile";
 import { urlParam, useUrlState } from "@/lib/urlState";
 import {
-  BulkBar, CheckRow, FacetList, FilterGroup, FilterRail, LIST_BODY, LIST_ROW, LIST_SECTION, LIST_TD, LIST_TH,
+  BulkBar, CheckRow, FacetList, FilterGroup, FilterRail, LIST_ACTIONS_TD, LIST_ACTIONS_TH, LIST_BODY, LIST_ROW, LIST_SECTION, LIST_TD, LIST_TH,
   ListEmpty, ListError, ListHead, ListLoading, ListPage, ListPageHeader, ListPager, ListTable, ListTickCell, ListToolbar, SelectAllMatching,
 } from "@/components/usip/ListKit";
+import { cn } from "@/lib/utils";
 import {
   LEAD_GRADES, LEAD_STATUSES, LEAD_STATUS_LABEL, leadFilterCount, leadFilterFrom, leadGradeLabel, leadSourceLabel, type LeadStatus,
 } from "@shared/leadFilters";
@@ -281,7 +282,6 @@ export default function Leads() {
   // A lead's row actions: the table's last column and a phone card's footer (U8).
   const renderLeadActions = (l: NonNullable<typeof data>[number]) => (
     <>
-      <Button size="sm" variant="ghost" onClick={() => rescore.mutate({ leadId: l.id })} disabled={rescore.isPending}><Sparkles className="size-3.5" /> AI score</Button>
       {l.status !== "converted" && (
         <Button size="sm" variant="outline" className="bg-card" onClick={() => setConvertingId(l.id)}><UserCheck className="size-3.5" /> Convert</Button>
       )}
@@ -292,6 +292,9 @@ export default function Leads() {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem disabled={rescore.isPending} onClick={() => rescore.mutate({ leadId: l.id })}>
+            <Sparkles className="size-4 mr-2" />AI score
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setEditLead(l)}>
             <Pencil className="size-4 mr-2" />Edit
           </DropdownMenuItem>
@@ -491,19 +494,19 @@ export default function Leads() {
                   <th className={LIST_TH}>Score</th>
                   <th className={LIST_TH}>Next action</th>
                   <th className={LIST_TH}>Status</th>
-                  <th className={`${LIST_TH} text-right`}>Actions</th>
+                  <th className={LIST_ACTIONS_TH}>Actions</th>
                 </ListHead>
                 <tbody>
                   {rows.map((l) => (
                     <tr key={l.id} className={`${LIST_ROW} ${selectedIds.has(l.id) ? "bg-primary/5" : ""}`} {...pressable(() => openLead(l), { row: true })}>
                       <ListTickCell label={`Select ${l.firstName} ${l.lastName}`} checked={matchingAll || selectedIds.has(l.id)} onChange={() => toggleOne(l.id)} />
-                      <td className={`${LIST_TD} font-medium`} onClick={(e) => e.stopPropagation()}>
+                      <td className={`${LIST_TD} font-medium whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
                         <Link href={`/leads/${l.id}`} className="underline-offset-2 hover:underline">{l.firstName} {l.lastName}</Link>
                       </td>
                       <td className={`${LIST_TD} text-muted-foreground`}><div className="max-w-[220px] truncate">{[l.title, l.company].filter(Boolean).join(" · ") || "—"}</div></td>
                       <td className={`${LIST_TD} text-muted-foreground`}><div className="max-w-[200px] truncate">{l.email || "—"}</div></td>
                       <td className={`${LIST_TD} text-muted-foreground`}>{l.source || "—"}</td>
-                      <td className={LIST_TD}>
+                      <td className={`${LIST_TD} whitespace-nowrap`}>
                         <span className="font-mono tabular-nums">{l.score}</span>
                         {/* An unscored lead reads neutral in BOTH badges. It used
                             to show "—" tinted as if it were a C, next to "Cold" —
@@ -537,7 +540,7 @@ export default function Leads() {
                         )}
                       </td>
                       <td className={`${LIST_TD} text-muted-foreground`}>{LEAD_STATUS_LABEL[l.status as LeadStatus] ?? l.status}</td>
-                      <td className={`${LIST_TD} text-right space-x-1 whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
+                      <td className={cn(LIST_ACTIONS_TD, "space-x-1", selectedIds.has(l.id) && "bg-[color-mix(in_srgb,var(--primary)_5%,var(--background))]")} onClick={(e) => e.stopPropagation()}>
                         {renderLeadActions(l)}
                       </td>
                     </tr>

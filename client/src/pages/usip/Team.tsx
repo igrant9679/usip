@@ -14,6 +14,9 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { PINNED_ACTIONS } from "@/components/usip/ListKit";
+import { cn } from "@/lib/utils";
 import {
   CheckCircle2,
   Clock,
@@ -22,6 +25,7 @@ import {
   Link2,
   LogIn,
   Mail,
+  MoreHorizontal,
   Pencil,
   RefreshCw,
   Shield,
@@ -487,6 +491,16 @@ export default function Team() {
     return <Clock className="size-3.5 text-amber-500" />;
   }
 
+  const openEdit = (m: any) => {
+    setEditTarget(m);
+    setEditName(m.name ?? "");
+    setEditEmail(m.email ?? "");
+    setEditTitle(m.title ?? "");
+    setEditRole(m.role as Role);
+    setEditQuota(m.quota ? String(m.quota) : "");
+    setEditNotifEmail(m.notifEmail ?? "");
+  };
+
   return (
     <Shell title="Team">
       <PageHeader title="Workspace team" description="Manage team members, roles, permissions, and workspace access controls. Invite new members, assign roles, view login history, and configure SSO and SCIM provisioning." pageKey="team"
@@ -614,9 +628,10 @@ export default function Team() {
                       <th className="px-3 py-2">2FA</th>
                       <th className="px-3 py-2">Quota</th>
                       <th className="px-3 py-2">Last active</th>
-                      <th className="px-3 py-2">Deactivated</th>
+                      {/* Empty for everyone unless deactivated people are shown. */}
+                      {showInactive && <th className="px-3 py-2">Deactivated</th>}
                       <th className="px-3 py-2">Status</th>
-                      <th className="px-3 py-2 text-right">Actions</th>
+                      <th className={cn(PINNED_ACTIONS, "bg-card px-3 py-2")}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -712,7 +727,7 @@ export default function Team() {
                             ) : inviteState === "pending" || inviteState === "expired" ? (
                               <span className="text-muted-foreground">—</span>
                             ) : (
-                              <span className="text-muted-foreground">Not set up</span>
+                              <span className="whitespace-nowrap text-muted-foreground">Not set up</span>
                             )}
                           </td>
                           <td className="px-3 py-2 tabular-nums text-xs">
@@ -721,9 +736,11 @@ export default function Team() {
                           <td className="px-3 py-2 text-xs text-muted-foreground">
                             {m.lastActiveAt ? fmtDate(m.lastActiveAt) : "—"}
                           </td>
-                          <td className="px-3 py-2 text-xs text-muted-foreground">
-                            {m.deactivatedAt ? fmtDate(m.deactivatedAt) : "—"}
-                          </td>
+                          {showInactive && (
+                            <td className="px-3 py-2 text-xs text-muted-foreground">
+                              {m.deactivatedAt ? fmtDate(m.deactivatedAt) : "—"}
+                            </td>
+                          )}
                           <td className="px-3 py-2">
                             {inviteState === "deactivated" ? (
                               <StatusPill tone="muted">deactivated</StatusPill>
@@ -747,146 +764,82 @@ export default function Team() {
                               </div>
                             )}
                           </td>
-                          <td className="px-3 py-2 text-right">
+                          <td className={cn(PINNED_ACTIONS, "bg-card px-3 py-2")}>
                             {isAdmin && (
-                              <div className="flex items-center gap-1 justify-end flex-wrap">
+                              <div className="flex items-center gap-1 justify-end">
                                 {isInactive ? (
-                                  <>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      onClick={() => reactivate.mutate({ memberId: m.memberId })}
-                                    >
-                                      Reactivate
-                                    </Button>
-                                    {editable && (
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="text-rose-600 dark:text-rose-400"
-                                        title="Permanently delete — as if never invited"
-                                        onClick={() => { setDeleteTarget(m); setDeleteReassignTo(defaultReassignFor(m)); }}
-                                      >
-                                        <Trash2 className="size-3.5" /> Delete
-                                      </Button>
-                                    )}
-                                  </>
-                                ) : (
-                                  <>
-                                    {editable && (
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        title="Edit member"
-                                        onClick={() => {
-                                          setEditTarget(m);
-                                          setEditName(m.name ?? "");
-                                          setEditEmail(m.email ?? "");
-                                          setEditTitle(m.title ?? "");
-                                          setEditRole(m.role as Role);
-                                          setEditQuota(m.quota ? String(m.quota) : "");
-                                          setEditNotifEmail(m.notifEmail ?? "");
-                                        }}
-                                      >
-                                        <Pencil className="size-3.5" />
-                                        <span className="hidden sm:inline ml-1">Edit</span>
-                                      </Button>
-                                    )}
-                                    {editable && !inviteOpen && (
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        title="Set password"
-                                        onClick={() => { setPwTarget(m); setPwValue(""); setPwConfirm(""); }}
-                                      >
-                                        <KeyRound className="size-3.5" />
-                                        <span className="hidden sm:inline ml-1">Set Password</span>
-                                      </Button>
-                                    )}
-                                    {inviteOpen && editable && (
-                                      <>
-                                        <Button
-                                          size="sm"
-                                          variant="ghost"
-                                          title="Resend invitation email"
-                                          disabled={resendInvitation.isPending}
-                                          onClick={() => resendInvitation.mutate({ memberId: m.memberId, origin: window.location.origin })}
-                                        >
-                                          <RefreshCw className="size-3.5" />
-                                          <span className="hidden sm:inline ml-1">Resend</span>
-                                        </Button>
-                                        <Button
-                                          size="sm"
-                                          variant="ghost"
-                                          title="Copy invite link"
-                                          disabled={copyInviteLink.isPending}
-                                          onClick={() => copyInviteLink.mutate({ memberId: m.memberId, origin: window.location.origin })}
-                                        >
-                                          <Link2 className="size-3.5" />
-                                          <span className="hidden sm:inline ml-1">Copy Link</span>
-                                        </Button>
-                                      </>
-                                    )}
-                                    {missedPasswordStep && editable && (
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        title="Send password setup email"
-                                        disabled={resendPasswordSetup.isPending}
-                                        onClick={() => resendPasswordSetup.mutate({ memberId: m.memberId })}
-                                      >
-                                        <Mail className="size-3.5" />
-                                        <span className="hidden sm:inline ml-1">Send Password Setup</span>
-                                      </Button>
-                                    )}
-                                    {editable && Number(m.mfaEnabled) === 1 && (
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        title="Reset two-factor sign-in"
-                                        disabled={resetMfa.isPending}
-                                        onClick={() => confirmAction({
-                                          title: `Reset 2FA for ${m.name ?? m.email}?`,
-                                          description: "Their authenticator app stops working for Velocity and they are signed out everywhere, Claude included. They sign in with their password, and set up an app again if this workspace requires one.",
-                                          confirmLabel: "Reset 2FA",
-                                        }, () => resetMfa.mutate({ memberId: m.memberId }))}
-                                      >
-                                        <ShieldOff className="size-3.5" />
-                                        <span className="hidden sm:inline ml-1">Reset 2FA</span>
-                                      </Button>
-                                    )}
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      title="View login history"
-                                      onClick={() => { setHistoryTarget(m); setActiveTab("login_history"); }}
-                                    >
-                                      <LogIn className="size-3.5" />
-                                    </Button>
-                                    {editable && (
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="text-rose-600 dark:text-rose-400"
-                                        onClick={() => { setDeactivateTarget(m); setReassignTo(defaultReassignFor(m)); }}
-                                      >
-                                        <UserMinus className="size-3.5" /> Deactivate
-                                      </Button>
-                                    )}
-                                    {editable && (
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="text-rose-600 dark:text-rose-400"
-                                        title={inviteOpen
-                                          ? "Permanently delete this invitation — as if never sent"
-                                          : "Permanently delete this member — as if never invited"}
-                                        onClick={() => { setDeleteTarget(m); setDeleteReassignTo(defaultReassignFor(m)); }}
-                                      >
-                                        <Trash2 className="size-3.5" /> Delete
-                                      </Button>
-                                    )}
-                                  </>
+                                  <Button size="sm" variant="ghost" onClick={() => reactivate.mutate({ memberId: m.memberId })}>
+                                    Reactivate
+                                  </Button>
+                                ) : editable && inviteOpen ? (
+                                  <Button size="sm" variant="ghost" title="Resend invitation email" disabled={resendInvitation.isPending}
+                                    onClick={() => resendInvitation.mutate({ memberId: m.memberId, origin: window.location.origin })}>
+                                    <RefreshCw className="size-3.5" /> Resend
+                                  </Button>
+                                ) : editable ? (
+                                  <Button size="sm" variant="ghost" title="Edit member" onClick={() => openEdit(m)}>
+                                    <Pencil className="size-3.5" /> Edit
+                                  </Button>
+                                ) : null}
+                                {(editable || !isInactive) && (
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button aria-label={`Actions for ${m.name ?? m.email}`} size="icon-sm" variant="ghost"><MoreHorizontal className="size-4" /></Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                      {!isInactive && editable && inviteOpen && (
+                                        <>
+                                          <DropdownMenuItem onClick={() => openEdit(m)}><Pencil className="size-4 mr-2" /> Edit</DropdownMenuItem>
+                                          <DropdownMenuItem disabled={copyInviteLink.isPending} onClick={() => copyInviteLink.mutate({ memberId: m.memberId, origin: window.location.origin })}>
+                                            <Link2 className="size-4 mr-2" /> Copy invite link
+                                          </DropdownMenuItem>
+                                        </>
+                                      )}
+                                      {!isInactive && editable && !inviteOpen && (
+                                        <DropdownMenuItem onClick={() => { setPwTarget(m); setPwValue(""); setPwConfirm(""); }}>
+                                          <KeyRound className="size-4 mr-2" /> Set password
+                                        </DropdownMenuItem>
+                                      )}
+                                      {!isInactive && missedPasswordStep && editable && (
+                                        <DropdownMenuItem disabled={resendPasswordSetup.isPending} onClick={() => resendPasswordSetup.mutate({ memberId: m.memberId })}>
+                                          <Mail className="size-4 mr-2" /> Send password setup email
+                                        </DropdownMenuItem>
+                                      )}
+                                      {!isInactive && editable && Number(m.mfaEnabled) === 1 && (
+                                        <DropdownMenuItem disabled={resetMfa.isPending}
+                                          onClick={() => confirmAction({
+                                            title: `Reset 2FA for ${m.name ?? m.email}?`,
+                                            description: "Their authenticator app stops working for Velocity and they are signed out everywhere, Claude included. They sign in with their password, and set up an app again if this workspace requires one.",
+                                            confirmLabel: "Reset 2FA",
+                                          }, () => resetMfa.mutate({ memberId: m.memberId }))}>
+                                          <ShieldOff className="size-4 mr-2" /> Reset 2FA
+                                        </DropdownMenuItem>
+                                      )}
+                                      {!isInactive && (
+                                        <DropdownMenuItem onClick={() => { setHistoryTarget(m); setActiveTab("login_history"); }}>
+                                          <LogIn className="size-4 mr-2" /> View login history
+                                        </DropdownMenuItem>
+                                      )}
+                                      {!isInactive && editable && (
+                                        <>
+                                          <DropdownMenuSeparator />
+                                          <DropdownMenuItem className="text-rose-600 dark:text-rose-400 focus:text-rose-600 dark:focus:text-rose-400"
+                                            onClick={() => { setDeactivateTarget(m); setReassignTo(defaultReassignFor(m)); }}>
+                                            <UserMinus className="size-4 mr-2" /> Deactivate
+                                          </DropdownMenuItem>
+                                        </>
+                                      )}
+                                      {editable && (
+                                        <DropdownMenuItem className="text-rose-600 dark:text-rose-400 focus:text-rose-600 dark:focus:text-rose-400"
+                                          title={inviteOpen
+                                            ? "Permanently delete this invitation — as if never sent"
+                                            : "Permanently delete this member — as if never invited"}
+                                          onClick={() => { setDeleteTarget(m); setDeleteReassignTo(defaultReassignFor(m)); }}>
+                                          <Trash2 className="size-4 mr-2" /> Delete
+                                        </DropdownMenuItem>
+                                      )}
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
                                 )}
                               </div>
                             )}
@@ -1050,7 +1003,7 @@ export default function Team() {
                     <th className="px-3 py-2">Created</th>
                     <th className="px-3 py-2">Created by</th>
                     <th className="px-3 py-2">Expires in</th>
-                    <th className="px-3 py-2 text-right">Actions</th>
+                    <th className={cn(PINNED_ACTIONS, "bg-[color-mix(in_srgb,var(--muted)_30%,var(--background))] px-3 py-2")}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1075,7 +1028,7 @@ export default function Team() {
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className={cn(PINNED_ACTIONS, "bg-background px-3 py-2")}>
                           <div className="flex items-center gap-1 justify-end">
                             <Button
                               size="sm"

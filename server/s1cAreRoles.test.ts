@@ -140,7 +140,7 @@ describe("A36: the manager-only engine actions refuse a rep", () => {
     expect(block(icp, "{canChange && icp && (\n          <>", "</PageHeader>")).toContain("setOverrideOpen(true)");
     expect(icp).toContain("onRestore={canChange ? () => { setRestoringId(v.id); restore.mutate({ id: v.id }); } : undefined}");
     const list = read("client/src/pages/usip/ARECampaigns.tsx");
-    expect(block(list, "{canDelete && (", "</Button>")).toContain('aria-label="Delete campaign"');
+    expect(block(list, "{canDelete && (", "</DropdownMenuItem>")).toContain("deleteCampaign.mutate({ id: c.id });");
   });
 });
 

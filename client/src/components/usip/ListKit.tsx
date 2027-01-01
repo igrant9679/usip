@@ -413,7 +413,19 @@ export function ListHead({ allTicked, onTickAll, children }: { allTicked?: boole
 
 export const LIST_TH = "px-2 py-1.5 font-medium";
 export const LIST_TD = "px-2 py-1.5";
-export const LIST_ROW = "border-b border-border/60 hover:bg-muted/50 cursor-pointer";
+export const LIST_ROW = "group/row border-b border-border/60 hover:bg-muted/50 cursor-pointer";
+
+/**
+ * A row's buttons stay at the right edge while the columns scroll under them
+ * (2027-01-01). Campaigns was 1,100 px wide in a 750 px space, so Activate,
+ * Archive and Delete were out of sight with nothing to say so. Keep them few:
+ * the one action used most, and the rest in a "⋯" menu. Needs the solid
+ * background of what it lies on, `bg-card` in a card.
+ */
+export const PINNED_ACTIONS = "sticky right-0 z-[1] border-l border-border/60 whitespace-nowrap text-right";
+export const LIST_ACTIONS_TH = cn(LIST_TH, PINNED_ACTIONS, "bg-card");
+/** As solid as the page, and as grey as the row under the pointer. */
+export const LIST_ACTIONS_TD = cn(LIST_TD, PINNED_ACTIONS, "bg-background group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))]");
 
 /** A row's tick box; a click on it does not open the row. */
 export function ListTickCell({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {

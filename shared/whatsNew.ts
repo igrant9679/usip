@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "buttons-stay-in-reach", at: "2027-01-01T04:06:00Z",
+    title: "The buttons in a list stay where you can reach them",
+    body: "On Campaigns, Leads, Sequences, Products, Lead routing and Users and teams, a row's buttons no longer slide off the right edge. The one you use most stays visible and the rest are under the three dots. On a phone, Campaigns and Sequences are cards now, with the numbers and the buttons on them.",
+    href: "/are/campaigns",
+  },
+  {
     id: "say-who-you-sell-to", at: "2027-01-01T04:05:00Z", main: true,
     title: "Say who you sell to yourself",
     body: "The ICP page only worked once the AI had won deals to learn from. A manager can now write the first profile by hand: job titles, industries and places, or one sentence the AI turns into those. What you write is kept when the AI learns more later. The setup list on Home now shows on both Today and Pipeline.",

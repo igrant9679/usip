@@ -3,6 +3,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmptyState, PageHeader, QueryError, Shell, SubNav, TableSkeleton } from "@/components/usip/Shell";
+import { PINNED_ACTIONS } from "@/components/usip/ListKit";
+import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
 import { LEAD_ASSIGNMENT_NAV } from "@/lib/leadAssignmentNav";
 import {
@@ -96,7 +98,7 @@ export default function LeadRouting() {
                   <th className="text-left px-3 py-2">Targets</th>
                   <th className="text-left px-3 py-2">Matches</th>
                   <th className="text-left px-3 py-2">Status</th>
-                  <th className="text-right px-3 py-2">Actions</th>
+                  <th className={cn(PINNED_ACTIONS, "bg-[color-mix(in_srgb,var(--secondary)_50%,var(--card))] px-3 py-2")}>Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -154,7 +156,7 @@ export default function LeadRouting() {
                     ) : (
                       <span className="px-1.5 rounded text-xs bg-emerald-100 text-emerald-700">Active</span>
                     )}</td>
-                    <td className="px-3 py-2 text-right space-x-1">
+                    <td className={cn(PINNED_ACTIONS, "bg-card px-3 py-2 space-x-1")}>
                       {isAdmin && (<>
                       <Button size="sm" variant="ghost" onClick={() => setEditing({
                         id: r.id, name: r.name, priority: r.priority, enabled: r.enabled,
