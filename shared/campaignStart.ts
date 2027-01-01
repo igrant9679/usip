@@ -10,6 +10,7 @@
  */
 import { describeSendWindow, normalizeSendWindow } from "./sendWindow";
 import { approveThresholdSummary } from "./areApproveThreshold";
+import { SAMPLE_CANT_START, isSampleCampaign } from "./sampleCampaign";
 
 export interface ActivatingCampaign {
   /** When given, the pre-flight is read before the confirm (F15). */
@@ -54,6 +55,8 @@ export function activateMessage(c: ActivatingCampaign, settings: SendWindowFacts
 export function activateDialog(c: ActivatingCampaign, settings: SendWindowFacts | null | undefined, checks: PreflightLine[] | null) {
   const blockers = (checks ?? []).filter((x) => x.blocking);
   const warnings = (checks ?? []).filter((x) => !x.ok && !x.blocking);
+  // Nothing to fix there: its people are made up.
+  if (isSampleCampaign(c.name)) return { blocked: true as const, title: `"${c.name}" can't be started`, lead: SAMPLE_CANT_START, lines: [], confirmLabel: "OK" };
   if (blockers.length > 0) {
     return {
       blocked: true as const,

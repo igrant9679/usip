@@ -52,6 +52,7 @@ import {
 } from "../../drizzle/schema";
 import { SEED_FINGERPRINT } from "../seed";
 import { affectedRowsOf } from "../_core/claim";
+import { SAMPLE_CAMPAIGN_LIKE } from "@shared/sampleCampaign";
 
 export interface SampleDataCounts {
   accounts: number;
@@ -99,7 +100,7 @@ async function demoAreCampaignIds(db: NonNullable<Awaited<ReturnType<typeof getD
   const rows = await db
     .select({ id: areCampaigns.id })
     .from(areCampaigns)
-    .where(and(eq(areCampaigns.workspaceId, ws), like(areCampaigns.name, "[demo]%")));
+    .where(and(eq(areCampaigns.workspaceId, ws), like(areCampaigns.name, SAMPLE_CAMPAIGN_LIKE)));
   return rows.map((r) => r.id);
 }
 
