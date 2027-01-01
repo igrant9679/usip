@@ -1,5 +1,6 @@
 import { fmt$, fmtDate, StatusPill } from "@/components/usip/Common";
 import { CUSTOMERS_STRIP } from "@/lib/pageStrips";
+import { NoCustomersYet } from "@/components/usip/NoCustomersYet";
 import { PageHeader, QueryError, Shell, TableSkeleton, SubNav } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { invalidateCustomerReads } from "@/lib/crmCache";
@@ -71,7 +72,7 @@ export default function Renewals() {
         icon={<RefreshCw className="size-5" />}
       />
       <SubNav items={CUSTOMERS_STRIP} />
-      {error ? <QueryError message={error.message} onRetry={() => refetch()} /> : isLoading ? <TableSkeleton rows={6} className="p-4" /> : (
+      {error ? <QueryError message={error.message} onRetry={() => refetch()} /> : isLoading ? <TableSkeleton rows={6} className="p-4" /> : (data ?? []).length === 0 ? <div data-tour-id="renewals-board"><NoCustomersYet /></div> : (
       <div className="p-4 overflow-x-auto">
         <div className="flex gap-3 min-w-max" data-tour-id="renewals-board">
           {STAGES.map((s) => {

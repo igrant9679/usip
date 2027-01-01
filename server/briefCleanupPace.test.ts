@@ -165,7 +165,7 @@ describe("Monday brief", () => {
       ] },
     ].sort((a, b) => a.userId - b.userId));
     const { subject, body } = briefText(b);
-    expect(subject).toBe("Monday brief: week of 2026-12-07");
+    expect(subject).toBe("Monday brief: week of Dec 7, 2026");
     for (const s of ["Last week", "Won: 1 deal, $12,000", "Going quiet", "This week's deadlines", "Deal closes: New this week", "Agreement ends: NDA ends", "Top three each", "Rae Rep", "  - Urgent, no date"]) expect(body).toContain(s);
     expect(body).not.toContain("Theirs");
   });

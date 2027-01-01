@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Field, fmtDateTime, FormDialog, Section, SelectField, TextareaField } from "@/components/usip/Common";
 import { CUSTOMERS_STRIP } from "@/lib/pageStrips";
+import { NoCustomersYet } from "@/components/usip/NoCustomersYet";
 import { EmptyState, PageHeader, QueryError, Shell, TableSkeleton, SubNav } from "@/components/usip/Shell";
 import { trpc } from "@/lib/trpc";
 import { invalidateCustomerReads } from "@/lib/crmCache";
@@ -160,11 +161,11 @@ export default function QBRs() {
       <PageHeader title="QBRs" description="Quarterly business reviews: prepare, schedule and record them, with AI-generated talking points and health summaries. Share QBR decks with customers and capture action items in one structured workflow." pageKey="qbrs"
         icon={<Presentation className="size-5" />}
       >
-        <Button onClick={() => setOpen(true)}><Plus className="size-4" /> Schedule QBR</Button>
+        {customers?.length !== 0 && <Button onClick={() => setOpen(true)}><Plus className="size-4" /> Schedule QBR</Button>}
       </PageHeader>
       <SubNav items={CUSTOMERS_STRIP} />
       <div className="p-4 md:p-5 space-y-5">
-        {error ? <QueryError message={error.message} onRetry={() => refetch()} /> : isLoading ? <TableSkeleton rows={5} /> : (data ?? []).length === 0 ? <EmptyState icon={CalendarCheck2} title="No QBRs scheduled" description="Quarterly business reviews you schedule for customers appear here — a good cadence for at-risk and high-value accounts." /> : (
+        {error ? <QueryError message={error.message} onRetry={() => refetch()} /> : isLoading ? <TableSkeleton rows={5} /> : (data ?? []).length === 0 ? customers?.length === 0 ? <NoCustomersYet /> : <EmptyState icon={CalendarCheck2} title="No QBRs scheduled" description="Quarterly business reviews you schedule for customers appear here — a good cadence for at-risk and high-value accounts." /> : (
           GROUPS.filter((g) => groups[g.key].length > 0 || g.key === "upcoming").map((g) => (
             <section key={g.key} className="space-y-2" aria-label={`${g.title} QBRs`}>
               <div className="flex items-baseline gap-2">

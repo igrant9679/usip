@@ -172,13 +172,14 @@ function Section({ title, icon: Icon, count, accent, open, onToggle, children }:
 }
 
 function SectionEmpty({ object, hasQuery, onReset, onCreate }: { object: string; hasQuery: boolean; onReset: () => void; onCreate: () => void }) {
+  const kind = object === "Companies" ? "company" : object.toLowerCase();
   return (
     <div className="text-center py-12 px-4">
       <div className="mx-auto size-11 rounded-full bg-secondary flex items-center justify-center mb-2">
         <Search className="size-5 text-muted-foreground" />
       </div>
-      <div className="text-sm font-medium">{hasQuery ? "No lists match your criteria" : `No ${object.toLowerCase()} lists yet`}</div>
-      <p className="text-xs text-muted-foreground mt-1">{hasQuery ? "Try adjusting your search to find what you're looking for." : `Create a ${object.toLowerCase()} list to start saving records.`}</p>
+      <div className="text-sm font-medium">{hasQuery ? "No lists match your criteria" : `No ${kind} lists yet`}</div>
+      <p className="text-xs text-muted-foreground mt-1">{hasQuery ? "Try adjusting your search to find what you're looking for." : `Create a ${kind} list to start saving records.`}</p>
       {hasQuery ? (
         <Button variant="outline" size="sm" className="mt-3" onClick={onReset}>Reset filters</Button>
       ) : (

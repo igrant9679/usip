@@ -225,6 +225,6 @@ describe("R99: the NPS chart scales, and loading is not 'Select a customer'", ()
     const src = read("client/src/pages/usip/Customers.tsx");
     const spark = block(src, "function NpsSparkline(", "\n}\n");
     expect(spark).toContain("viewBox={`0 0 ${w} ${h}`}");
-    expect(src).toContain(`{!selected ? <EmptyState icon={Heart} title="Select a customer" /> : detail.isLoading ? <TableSkeleton rows={4} /> : detail.error ?`);
+    expect(src).toContain(`{!selected ? (total > 0 && <EmptyState icon={Heart} title="Select a customer" />) : detail.isLoading ? <TableSkeleton rows={4} /> : detail.error ?`);
   });
 });

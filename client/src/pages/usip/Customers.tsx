@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmButton, fmt$, fmtDate, Field, FormDialog, Section, SelectField, StatusPill, TextareaField } from "@/components/usip/Common";
 import { CUSTOMERS_STRIP } from "@/lib/pageStrips";
 import { EmptyState, PageHeader, QueryError, Shell, StatCard, TableSkeleton, SubNav } from "@/components/usip/Shell";
+import { NoCustomersYet } from "@/components/usip/NoCustomersYet";
 import { RecordDrawer } from "@/components/usip/RecordDrawer";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { isAdminRole, rankOf } from "@shared/roleRank";
@@ -149,7 +150,7 @@ export default function Customers() {
               right={<input aria-label="Search customers" type="search" value={q} placeholder="Search by company…"
                 onChange={(e) => { setQ(e.target.value); setPage(1); }}
                 className="h-8 w-48 rounded-md border bg-background px-2 text-sm" />}>
-              {listError ? <QueryError message={listError.message} onRetry={() => listRefetch()} /> : listLoading ? <TableSkeleton rows={6} /> : (list ?? []).length === 0 ? <EmptyState icon={Heart} title={query ? "No customers match" : "No customers"} /> : (
+              {listError ? <QueryError message={listError.message} onRetry={() => listRefetch()} /> : listLoading ? <TableSkeleton rows={6} /> : (list ?? []).length === 0 ? (query ? <EmptyState icon={Heart} title="No customers match" /> : <NoCustomersYet />) : (
                 phone ? (
                   <>
                     <label className="flex items-center gap-2 border-b px-3 py-2 text-xs text-muted-foreground">
@@ -212,7 +213,7 @@ export default function Customers() {
           <div ref={detailBox} className="scroll-mt-4 space-y-4">
             {/* "Select a customer" only when none is selected (R99): it also
                 showed while the picked one loaded, and when it failed. */}
-            {!selected ? <EmptyState icon={Heart} title="Select a customer" /> : detail.isLoading ? <TableSkeleton rows={4} /> : detail.error ? <QueryError message={detail.error.message} what="this customer" onRetry={() => detail.refetch()} /> : !detail.data ? <EmptyState icon={Heart} title="Customer not found" description="It may have been deleted." /> : (
+            {!selected ? (total > 0 && <EmptyState icon={Heart} title="Select a customer" />) : detail.isLoading ? <TableSkeleton rows={4} /> : detail.error ? <QueryError message={detail.error.message} what="this customer" onRetry={() => detail.refetch()} /> : !detail.data ? <EmptyState icon={Heart} title="Customer not found" description="It may have been deleted." /> : (
               <>
                 {(() => {
                   const r = churnRisk(detail.data.healthTier);

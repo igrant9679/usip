@@ -483,9 +483,10 @@ export default function Leads() {
                 <ListEmpty
                   icon={Target}
                   title={activeCount ? "No leads match these filters" : "No leads yet"}
-                  body={activeCount ? "Try loosening the filters." : "Create one or wait for inbound."}
+                  body={activeCount ? "Try loosening the filters." : "People who fill in your form, book a time or chat with your agent land here. You can also add one by hand."}
                 >
-                  {activeCount ? <Button variant="outline" size="sm" className="mt-3" onClick={clearAll}>Clear filters</Button> : null}
+                  {activeCount ? <Button variant="outline" size="sm" className="mt-3" onClick={clearAll}>Clear filters</Button>
+                    : <Button asChild size="sm" className="mt-3"><Link href="/v2/inbound/forms">Make a form</Link></Button>}
                 </ListEmpty>
               ) : phone ? (
               // One card per lead on a phone, with the row's own actions (audit U8).

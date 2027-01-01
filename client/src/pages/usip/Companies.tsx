@@ -484,10 +484,15 @@ export default function Companies() {
                 <ListEmpty
                   icon={Building2}
                   title={activeCount ? "No companies match these filters" : "No companies yet"}
-                  body={activeCount ? "Try loosening the filters." : "Companies are created automatically from your uploaded prospects."}
+                  body={activeCount ? "Try loosening the filters." : "Companies come with the people you import or find."}
                 >
                   {activeCount ? <Button variant="outline" size="sm" className="mt-3" onClick={clearAll}>Clear filters</Button>
-                    : <Button size="sm" className="mt-3 gap-1.5" disabled={backfill.isPending} onClick={() => backfill.mutate({})}><Sparkles className="size-4" /> Sync companies from prospects</Button>}
+                    : (
+                      <div className="mt-3 flex flex-wrap justify-center gap-2">
+                        <Button size="sm" className="gap-1.5" onClick={() => setLocation("/v2/data-enrichment?tab=import-contacts")}><Upload className="size-4" /> Import people</Button>
+                        <Button size="sm" variant="outline" className="gap-1.5" disabled={backfill.isPending} onClick={() => backfill.mutate({})}><Sparkles className="size-4" /> Sync companies from prospects</Button>
+                      </div>
+                    )}
                 </ListEmpty>
               ) : phone ? (
                 // One card per company on a phone (audit U8): the same columns, stacked.
