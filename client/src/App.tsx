@@ -132,6 +132,7 @@ const ARECampaigns = lazyChunk(() => import("@/pages/usip/ARECampaigns"));
 const Playbooks = lazyChunk(() => import("@/pages/usip/Playbooks"));
 const ARECampaignDetail = lazyChunk(() => import("@/pages/usip/ARECampaignDetail"));
 const AREApprovals = lazyChunk(() => import("@/pages/usip/AREApprovals"));
+const AgreementRedirect = lazyChunk(() => import("@/pages/usip/AgreementRedirect"));
 const AREProspectRedirect = lazyChunk(() => import("@/pages/usip/AREProspectRedirect"));
 const ARESettings = lazyChunk(() => import("@/pages/usip/ARESettings"));
 const HelpCenter = lazyChunk(() => import("@/pages/usip/HelpCenter"));
@@ -596,6 +597,7 @@ function Router() {
       <Route path="/accounts/:id"><AuthGate><AccountRedirect /></AuthGate></Route>
       <Route path="/leads/:id"><AuthGate><LeadDetail /></AuthGate></Route>
       <Route path="/opportunities/:id"><AuthGate><OpportunityDetail /></AuthGate></Route>
+      <Route path="/agreements/:id"><AuthGate><AgreementRedirect /></AuthGate></Route>
       <Route path="/pipeline"><AuthGate><Pipeline /></AuthGate></Route>
       <Route path="/settings/pipelines"><MovedToSettings from="/settings/pipelines" /></Route>
       <Route path="/settings/linkedin-limits"><MovedToSettings from="/settings/linkedin-limits" /></Route>

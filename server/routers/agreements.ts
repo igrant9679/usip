@@ -50,6 +50,12 @@ const editable = {
 /** The link the other side signs on. */
 export const signUrlFor = (token: string) => appUrl(`/sign/${token}`);
 
+/** To sign on while it waits; once signed, the same page is the signer's copy. */
+const linksOf = (a: Pick<typeof agreements.$inferSelect, "shareToken" | "status">) => ({
+  signUrl: a.shareToken && a.status === "sent" ? signUrlFor(a.shareToken) : null,
+  copyUrl: a.shareToken && ["signed", "expired"].includes(a.status) ? signUrlFor(a.shareToken) : null,
+});
+
 export const agreementsRouter = router({
   list: workspaceProcedure
     .input(z.object({ accountId: z.number().int().positive().optional(), opportunityId: z.number().int().positive().optional() }))
@@ -61,8 +67,14 @@ export const agreementsRouter = router({
       if (input.accountId) where.push(eq(agreements.accountId, input.accountId));
       if (input.opportunityId) where.push(eq(agreements.opportunityId, input.opportunityId));
       const rows = await db.select().from(agreements).where(and(...where)).orderBy(desc(agreements.createdAt)).limit(100);
-      return rows.map(({ body, ...a }) => ({ ...a, hasBody: !!body, signUrl: a.shareToken && a.status === "sent" ? signUrlFor(a.shareToken) : null }));
+      return rows.map(({ body, ...a }) => ({ ...a, hasBody: !!body, ...linksOf(a) }));
     }),
+
+  /** One in full: what it says and the record of its signing. Only the signer could read the text before (2027-01-01). */
+  get: workspaceProcedure.input(z.object({ id: z.number().int().positive() })).query(async ({ ctx, input }) => {
+    const { shareToken, ...a } = await own(await dbOrThrow(), ctx.workspace.id, input.id);
+    return { ...a, ...linksOf({ shareToken, status: a.status }) };
+  }),
 
   create: repProcedure
     .input(z.object({ ...editable, accountId: z.number().int().positive().nullable().optional(), opportunityId: z.number().int().positive().nullable().optional() }))
@@ -81,7 +93,7 @@ export const agreementsRouter = router({
       return { id: insertIdOf(r) };
     }),
 
-  /** Dates and the link can change any time; the text and signer only while it is a draft. */
+  /** The dates can change any time; the text and signer only while it is a draft, and so what was sent on a link to be signed. */
   update: repProcedure
     .input(z.object({ id: z.number().int(), ...Object.fromEntries(Object.entries(editable).map(([k, v]) => [k, (v as z.ZodTypeAny).optional()])) as { [K in keyof typeof editable]: z.ZodOptional<(typeof editable)[K]> } }))
     .mutation(async ({ ctx, input }) => {
@@ -90,6 +102,10 @@ export const agreementsRouter = router({
       const locked = a.status !== "draft";
       if (locked && (input.body !== undefined || input.signerName !== undefined || input.signerEmail !== undefined || input.kind !== undefined)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Its text and signer are fixed once it has been sent. Cancel it and make a new one to change them." });
+      }
+      // The title and the document are what the signer saw beside their name.
+      if (locked && a.shareToken && (input.title !== undefined || input.documentUrl !== undefined)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Its title and document are fixed once it has been sent to be signed. Make a new one to change them." });
       }
       const set: Record<string, unknown> = {};
       if (input.title !== undefined) set.title = input.title;
@@ -164,13 +180,15 @@ export const agreementSignRouter = router({
   view: publicProcedure.input(z.object({ token: z.string().min(16).max(64) })).query(async ({ input }) => {
     const db = await dbOrThrow();
     const [a] = await db.select().from(agreements).where(eq(agreements.shareToken, input.token)).limit(1);
-    if (!a || !["sent", "signed"].includes(a.status)) throw new TRPCError({ code: "NOT_FOUND", message: UNAVAILABLE });
+    // A signer keeps their copy after the end date.
+    if (!a || !["sent", "signed", "expired"].includes(a.status)) throw new TRPCError({ code: "NOT_FOUND", message: UNAVAILABLE });
     visiting(a.workspaceId);
     const [ws] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, a.workspaceId)).limit(1);
     return {
       title: a.title, kind: a.kind, body: a.body, documentUrl: a.documentUrl, from: ws?.name ?? "", status: a.status,
       signerName: a.signerName, signerEmail: a.signerEmail,
-      signed: a.status === "signed" ? { name: a.signedName, at: a.signedAt } : null,
+      signed: a.status === "sent" ? null : { name: a.signedName, at: a.signedAt },
+      ended: a.status === "expired" ? a.endDate : null,
     };
   }),
 
@@ -181,7 +199,7 @@ export const agreementSignRouter = router({
       const [a] = await db.select().from(agreements).where(eq(agreements.shareToken, input.token)).limit(1);
       if (!a) throw new TRPCError({ code: "NOT_FOUND", message: UNAVAILABLE });
       visiting(a.workspaceId);
-      if (a.status === "signed") return { ok: true, alreadySigned: true };
+      if (a.status === "signed" || a.status === "expired") return { ok: true, alreadySigned: true };
       const ip = (ctx.req ? clientIpOf(ctx.req as never) : null)?.slice(0, 64) || null;
       // The update names the status it signs from, so of two clicks one lands.
       const r = await db.update(agreements)
@@ -192,6 +210,7 @@ export const agreementSignRouter = router({
         if (now?.status === "signed") return { ok: true, alreadySigned: true };
         throw new TRPCError({ code: "NOT_FOUND", message: UNAVAILABLE });
       }
+      await recordAudit({ workspaceId: a.workspaceId, actorUserId: null, action: "update", entityType: "agreement", entityId: a.id, after: { status: "signed", signedName: input.signedName, on: "the signing link" }, ip });
       const userId = (await activeOwnerOrNull(a.workspaceId, a.ownerUserId)) ?? (await workspaceNotifyUserId(a.workspaceId));
       if (userId) {
         await db.insert(notifications).values({

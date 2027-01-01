@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { PublicLoadFailed } from "@/components/usip/PublicLoadFailed";
 import { isPassingFault } from "@/lib/queryRetry";
-import { CheckCircle2, ExternalLink, FileSignature } from "lucide-react";
+import { CheckCircle2, ExternalLink, FileSignature, Printer } from "lucide-react";
 import { toast } from "sonner";
 
 export default function AgreementSign() {
@@ -51,11 +51,18 @@ export default function AgreementSign() {
                 Read the document <ExternalLink className="size-3.5" />
               </a>
             )}
-            {data.body && <div className="mt-4 max-h-[50vh] overflow-y-auto whitespace-pre-wrap rounded-md border bg-background p-4 text-sm text-foreground">{data.body}</div>}
+            {data.body && <div className="mt-4 max-h-[50vh] overflow-y-auto whitespace-pre-wrap break-words rounded-md border print:max-h-none print:overflow-visible bg-background p-4 text-sm text-foreground">{data.body}</div>}
             {data.signed ? (
-              <p className="mt-5 flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400" data-agreement-signed="">
-                <CheckCircle2 className="size-4" /> Signed by {data.signed.name}{data.signed.at ? ` on ${new Date(data.signed.at).toLocaleDateString()}` : ""}.
-              </p>
+              <div className="mt-5 space-y-3 text-sm" data-agreement-signed="">
+                <p className="flex items-start gap-2 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+                  <span>Signed by {data.signed.name}{data.signed.at ? ` on ${new Date(data.signed.at).toLocaleDateString(undefined, { dateStyle: "long" })}` : ""}.{data.ended ? ` It ended on ${new Date(data.ended).toLocaleDateString(undefined, { dateStyle: "long" })}.` : ""}</span>
+                </p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
+                  <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => window.print()}><Printer className="size-4" /> Print or save a copy</Button>
+                  <p className="text-xs text-muted-foreground">This link keeps showing your copy.</p>
+                </div>
+              </div>
             ) : (
               <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); if (agree) sign.mutate({ token, signedName: name.trim(), signedEmail: email.trim(), agree: true }); }}>
                 <div className="space-y-1">
@@ -70,7 +77,10 @@ export default function AgreementSign() {
                   <input type="checkbox" className="mt-1" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
                   I have read this and agree to it. Typing my name is my signature.
                 </label>
-                <Button type="submit" disabled={!agree || name.trim().length < 2 || sign.isPending}>{sign.isPending ? "Signing…" : "Sign"}</Button>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Button type="submit" disabled={!agree || name.trim().length < 2 || sign.isPending}>{sign.isPending ? "Signing…" : "Sign"}</Button>
+                  {(!agree || name.trim().length < 2) && <p className="text-xs text-muted-foreground">Type your full name and tick the box to sign.</p>}
+                </div>
                 <p className="text-[11px] text-muted-foreground">The time, your name, the email you give and your network address are kept as the record of signing.</p>
               </form>
             )}
