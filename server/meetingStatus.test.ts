@@ -208,8 +208,7 @@ describe("rescheduling clears the reminder stamp", () => {
     expect(proc.length).toBeGreaterThan(200);
 
     expect(proc).toMatch(/status: "rescheduled"/);
-    expect(proc).toMatch(/scheduledAt: new Date\(input\.scheduledAt\)/);
     expect(proc, "a rescheduled meeting still carries its old reminder stamp")
-      .toMatch(/reminderSentAt: null/);
+      .toMatch(/scheduledAt: newStart,\s+reminderSentAt: null,/);
   });
 });

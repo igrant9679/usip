@@ -9,6 +9,8 @@
  * reader now takes the tier, the churn risk and the colour from here.
  */
 
+import { npsOf, type NpsFields } from "./nps";
+
 export type HealthTier = "healthy" | "watch" | "at_risk" | "critical";
 export type ChurnRisk = "low" | "medium" | "high";
 
@@ -36,15 +38,21 @@ export function calcHealth(c: { usageScore: number; engagementScore: number; sup
   return { score, tier: healthTierFor(score) };
 }
 
-type Scored = { healthScore: number; healthTier: string };
+/** The starting score of everything, until somebody says otherwise. */
+const START = 50;
+type Scored = { healthScore: number; healthTier: string; usageScore?: number; engagementScore?: number; supportScore?: number } & NpsFields;
 
 /**
  * Nobody has said how this customer is doing (2027-01-01). A new one starts at
  * 50 and "watch", which no scoring gives (50 is "at risk"), and was called
- * "Churn risk: medium" the moment its deal was won.
+ * "Churn risk: medium" the moment its deal was won. One whose tier was worked
+ * out again from nothing but those starting numbers reads "at risk" and is no
+ * better known.
  */
 export function isUnscored(c: Scored): boolean {
-  return c.healthScore === 50 && c.healthTier === "watch";
+  if (c.healthScore !== START) return false;
+  if (c.healthTier === "watch") return true;
+  return npsOf(c) === null && c.usageScore === START && c.engagementScore === START && c.supportScore === START;
 }
 
 /** The score and tier as a page shows them. */

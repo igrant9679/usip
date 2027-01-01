@@ -15,7 +15,7 @@ import { router } from "../_core/trpc";
 import { adminWsProcedure, managerProcedure, repProcedure, workspaceProcedure } from "../_core/workspace";
 import { renewalStageFor, type RenewalStage } from "@shared/renewalStage";
 // The one score → tier reading (R58), shared with the pages that colour it.
-import { calcHealth, healthForPrompt } from "@shared/customerHealth";
+import { calcHealth, healthForPrompt, isUnscored } from "@shared/customerHealth";
 import { npsOf, npsTotals } from "@shared/nps";
 import { affectedRowsOf } from "../_core/claim";
 
@@ -191,7 +191,7 @@ export const csRouter = router({
     const revenue = customerArrTotals(all, { range: quarter });
     const arr = revenue.arr;
     const expansion = cs.reduce((s, c) => s + Number(c.expansionPotential ?? 0), 0);
-    const atRisk = cs.filter((c) => c.healthTier === "at_risk" || c.healthTier === "critical").length;
+    const atRisk = cs.filter((c) => !isUnscored(c) && (c.healthTier === "at_risk" || c.healthTier === "critical")).length;
     // Counted off the DERIVED stage — the stored column never moved, so this
     // read 0 in every real workspace while contracts expired (2026-09-20).
     const renewing90 = cs.filter((c) => ["thirty", "sixty", "ninety", "at_risk"].includes(withStage(c).renewalStage)).length;

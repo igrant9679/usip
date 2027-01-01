@@ -42,6 +42,7 @@ vi.mock("./services/sendWindow", async (importActual) => ({
 }));
 
 import { appRouter } from "./routers";
+import { movedSaid, toLocalInput } from "../client/src/lib/meetingMove";
 
 const WS = { id: 4, name: "CommunityForce" };
 const ME = 2;
@@ -199,9 +200,36 @@ describe("rescheduling a meeting moves its invite", () => {
     expect(meetingSets()).toHaveLength(1);
   });
 
+  it("an invite nobody has accepted is moved and still waits for their answer: it isn't booked by moving it", async () => {
+    h.meeting = { ...booked(), status: "invited", attendeeResponse: "tentative" };
+    const when = new Date(Date.now() + 5 * 86400000);
+    await caller().meetings.reschedule({ id: 596, scheduledAt: when.toISOString() });
+    expect(h.updateEvent).toHaveBeenCalledTimes(1);
+    expect(meetingSets()).toEqual([{ attendeeResponse: null, attendeeRespondedAt: null, scheduledAt: when, reminderSentAt: null }]);
+  });
+
+  it("not to a time gone by, and not a meeting that is over or cancelled", async () => {
+    await expect(caller().meetings.reschedule({ id: 596, scheduledAt: new Date(Date.now() - 60_000).toISOString() })).rejects.toThrow("still ahead");
+    for (const status of ["completed", "no_show", "cancelled"]) {
+      h.meeting = { ...booked(), status };
+      await expect(caller().meetings.reschedule({ id: 596, scheduledAt: new Date(Date.now() + 86400000).toISOString() })).rejects.toThrow("can't be moved");
+    }
+    expect(h.updateEvent).not.toHaveBeenCalled();
+    expect(meetingSets()).toEqual([]);
+  });
+
+  it("the page moves one, and says whether the other person was told", () => {
+    const page = readFileSync(path.join(__dirname, "..", "client/src/pages/usip/MeetingsV2.tsx"), "utf8");
+    expect(page).toContain("{m.scheduledAt && <DropdownMenuItem onClick={() => setMoveFor(m)}>");
+    expect(page).toContain("<MoveMeetingDialog meeting={moveFor} onClose={() => setMoveFor(null)} />");
+    expect(movedSaid("done", "Pat")).toBe("The calendar sent Pat the new time.");
+    for (const k of ["gone", "none"]) expect(movedSaid(k, "Pat")).toContain("nothing was sent: tell Pat yourself");
+    expect(new Date(toLocalInput("2027-01-05T15:30:00Z")).toISOString()).toBe("2027-01-05T15:30:00.000Z");
+  });
+
   it("an unknown meeting is not found", async () => {
     h.meeting = null;
-    await expect(caller().meetings.reschedule({ id: 1, scheduledAt: new Date().toISOString() })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(caller().meetings.reschedule({ id: 1, scheduledAt: new Date(Date.now() + 86400000).toISOString() })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
 

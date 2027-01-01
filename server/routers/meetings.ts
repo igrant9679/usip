@@ -644,6 +644,11 @@ export const meetingsRouter = router({
       if (!m) throw new TRPCError({ code: "NOT_FOUND" });
       const newStart = new Date(input.scheduledAt);
       if (!Number.isFinite(newStart.getTime())) throw new TRPCError({ code: "BAD_REQUEST", message: "That is not a valid time." });
+      if (newStart.getTime() < Date.now()) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick a time that is still ahead." });
+      if ((CLOSED_MEETING_STATUSES as readonly string[]).includes(m.status)) throw new TRPCError({ code: "BAD_REQUEST", message: "This meeting is over or cancelled, so it can't be moved." });
+      // An invite they haven't accepted is still one at its new time. Moved, it
+      // counted as booked (owner ask 2026-09-24: only when the prospect accepts).
+      const unanswered = m.status === "invited" && !!m.scheduledAt;
       /**
        * The invite moves with the meeting (audit 2026-10-20, O28). The row
        * used to move alone: the attendee's calendar kept the old time while
@@ -673,14 +678,15 @@ export const meetingsRouter = router({
        * said about the old one.
        */
       await db.update(meetings).set({
-        status: "rescheduled",
-        scheduledAt: new Date(input.scheduledAt),
+        ...(unanswered ? { attendeeResponse: null, attendeeRespondedAt: null } : { status: "rescheduled" }),
+        scheduledAt: newStart,
         reminderSentAt: null,
         // Removed from the calendar by hand: there is no event left to point at.
         ...(calendar.kind === "gone" ? { calendarEventId: null } : {}),
       } as never)
         .where(and(eq(meetings.id, input.id), eq(meetings.workspaceId, ctx.workspace.id)));
-      await stopSequencesForBooking(db, ctx.workspace.id, input.id);
+      await stopSequencesForBooking(db, ctx.workspace.id, input.id); // none for an invite still waiting for its yes
+      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "meeting", entityId: m.id, before: { scheduledAt: m.scheduledAt }, after: { scheduledAt: newStart, calendar: calendar.kind } });
       return { ok: true, calendar: calendar.kind };
     }),
 
