@@ -22,7 +22,6 @@ describe("a page that holds typed work", () => {
     "client/src/pages/usip/Customers.tsx": "in a pop-up form",
     "client/src/pages/usip/LinkedInEnrichmentImport.tsx": "a pasted list",
     "client/src/pages/usip/MindmapCanvas.tsx": "saves itself",
-    "client/src/pages/usip/Products.tsx": "in a pop-up form",
     "client/src/pages/usip/QBRs.tsx": "in a pop-up form",
     "client/src/pages/usip/Quotes.tsx": "in a pop-up form",
     "client/src/pages/usip/ResearchPipeline.tsx": "one line that starts a run",
