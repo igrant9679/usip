@@ -56,7 +56,7 @@ import { HeaderActions } from "@/components/usip/HeaderActions";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
-import { taskRecordHref, taskRecordName, taskWithoutRecord } from "@/lib/taskRecord";
+import { goneTasksLine, RECORD_KINDS, taskRecordHref, taskRecordName, taskWithoutRecord } from "@/lib/taskRecord";
 import { RelatedRecordPicker, type RelatedRecord } from "@/components/usip/RelatedRecordPicker";
 import { bucketTasks, recentlyClosed, seesAllTasks, taskDueState } from "@shared/taskRules";
 import { ATTENTION_DAYS } from "@shared/attentionQueues";
@@ -160,7 +160,8 @@ export function taskViewFrom(search: string): TaskView {
 }
 
 /** The record kinds a task links to; /tasks' "Related" filter. */
-const RELATED_TYPES = ["account", "contact", "lead", "opportunity", "prospect"] as const;
+/** In the "Related" filter: the tasks whose record was deleted. */
+const GONE = "gone";
 /** AI drafts shown before "Show more". */
 const DRAFTS_FIRST = 5;
 
@@ -337,7 +338,7 @@ export default function TasksV2() {
   const filtersOn = !!assigneeFilter || !!relTypeFilter;
   const passes = (t: Task) =>
     (!assigneeFilter || String(t.ownerUserId ?? "none") === assigneeFilter) &&
-    (!relTypeFilter || t.relatedType === relTypeFilter);
+    (!relTypeFilter || (relTypeFilter === GONE ? !!t.recordGone : t.relatedType === relTypeFilter));
 
   const mode = autopilot.data?.mode ?? "off";
   const activeTasks = (active.data ?? []) as Task[];
@@ -438,6 +439,20 @@ export default function TasksV2() {
     cancelLabel: "Keep",
     destructive: false,
   }, () => cancelMany.mutate({ ids: [...sel.selected] }));
+  // Deleting a person or a deal left its open tasks on the list for good: the
+  // oldest in one workspace were eight months overdue (2027-01-01). Only ever
+  // on a press, as somebody may still want what the task says.
+  const gone = useMemo(() => queueAll.filter((t) => t.recordGone), [queueAll]);
+  const askCancelGone = () => confirmAction({
+    title: `Cancel ${nTasks(gone.length)}?`,
+    description: `${goneTasksLine(gone)} ${gone.length === 1 ? "It stays under All, where it can be reopened." : "They stay under All, where each can be reopened."}`,
+    confirmLabel: gone.length === 1 ? "Cancel it" : "Cancel them",
+    cancelLabel: "Keep",
+    destructive: false,
+  }, () => {
+    cancelMany.mutate({ ids: gone.map((t) => t.id) });
+    if (relTypeFilter === GONE) setRelTypeFilter("");
+  });
   // The queue is below them: 50 drafts put it 5,000 px down the page (2026-12-31).
   const draftRows = useShowMore(draftTasks, null, SHOW_MORE_STEP, DRAFTS_FIRST);
   // "Recently closed" deliberately includes CANCELLED, not just done.
@@ -808,7 +823,8 @@ export default function TasksV2() {
                     onChange={(e) => setRelTypeFilter(e.target.value)}
                   >
                     <option value="">Any</option>
-                    {RELATED_TYPES.map((r) => <option key={r} value={r}>{r}</option>)}
+                    {Object.entries(RECORD_KINDS).map(([type, kind]) => <option key={type} value={type}>{kind.charAt(0).toUpperCase()}{kind.slice(1)}</option>)}
+                    <option value={GONE}>Deleted record</option>
                   </select>
                 </span>
                 {/* Only a manager's queue holds other people's tasks (R72). */}
@@ -834,6 +850,15 @@ export default function TasksV2() {
                 )}
               </div>
             </div>
+            {gone.length > 0 && (
+              <div role="status" data-gone-tasks className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border bg-card px-3 py-2 text-xs">
+                <span className="min-w-0 flex-1 basis-56">{goneTasksLine(gone)}</span>
+                <span className="flex items-center gap-1.5">
+                  {relTypeFilter !== GONE && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setAssigneeFilter(""); setRelTypeFilter(GONE); setView("queue"); }}>Show {gone.length === 1 ? "it" : "them"}</Button>}
+                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={cancelMany.isPending} onClick={askCancelGone}>Cancel {gone.length === 1 ? "it" : "them"}</Button>
+                </span>
+              </div>
+            )}
             {/* /tasks' tabs, folded in (R72, X6.3). Counts are this list's,
                 with the filters above applied. */}
             <div {...tablistProps("Task views")} className="mb-2 flex flex-wrap items-center gap-1">

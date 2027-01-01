@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "tasks-of-deleted-records",
+    at: "2027-01-01T05:20:00Z",
+    title: "Clear the tasks nobody can do any more",
+    body: "When a person or a deal is deleted, its open tasks stayed on the list for good. Tasks now says how many there are, shows them, and cancels them in one go if you say so. They stay under All, where each can be reopened.",
+    href: "/v2/tasks",
+  },
+  {
     id: "phone-lists",
     at: "2027-01-01T05:00:00Z",
     title: "Mailboxes, customers and lists fit a phone",
