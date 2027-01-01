@@ -363,8 +363,9 @@ async function pauseSequencesOf(
   enrollmentId: number | null | undefined,
   emailReplyId: number,
   pausedIds: number[],
+  writtenTo?: string,
 ): Promise<void> {
-  const theirs = await enrollmentsOfSender(db, data.workspaceId, { email: data.fromEmail, enrollmentId });
+  const theirs = await enrollmentsOfSender(db, data.workspaceId, { email: data.fromEmail, writtenTo, enrollmentId });
   if (theirs) {
     const activeEnrollments = await db.select().from(enrollments).where(and(
       eq(enrollments.workspaceId, data.workspaceId),
@@ -543,6 +544,8 @@ export async function processInboundReply(received: InboundReplyData) {
    * One to somebody's own mailbox stays theirs. A colleague's answer is neither.
    */
   const toOneOfUs = sentMatch.oneToOne && !(await teamEmails(data.workspaceId)).has(data.fromEmail.trim().toLowerCase()) ? sentMatch.oneToOne : null;
+  // They may answer from another address than the one we wrote to, and it is that one a campaign has.
+  const writtenTo = toOneOfUs ? sentMatch.writtenTo : undefined;
   const answersLogId = toOneOfUs?.shared ? sentMatch.logId ?? null : null;
   const writer = answersLogId ? await activeOwnerOrNull(data.workspaceId, toOneOfUs?.userId) : null;
 
@@ -620,7 +623,7 @@ export async function processInboundReply(received: InboundReplyData) {
       .where(
         and(
           eq(prospectQueue.workspaceId, data.workspaceId),
-          eq(prospectQueue.email, data.fromEmail),
+          inArray(prospectQueue.email, [data.fromEmail, ...(writtenTo ? [writtenTo] : [])]),
         ),
       )
       .orderBy(desc(prospectQueue.id))
@@ -676,7 +679,7 @@ export async function processInboundReply(received: InboundReplyData) {
   //     answered (2026-12-31).
   const pausedIds: number[] = [];
   await handledOrRetried(`[InboundReplyPoller] pausing sequences for reply ${emailReplyId}`,
-    () => pauseSequencesOf(db, data, matchedDraft?.enrollmentId, emailReplyId, pausedIds));
+    () => pauseSequencesOf(db, data, matchedDraft?.enrollmentId, emailReplyId, pausedIds, writtenTo));
   const answeredFrom = matchedQueueRow?.id;
   if (answeredFrom) {
     await handledOrRetried(`[InboundReplyPoller] stopping the campaign for reply ${emailReplyId}`,

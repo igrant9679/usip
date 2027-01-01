@@ -142,6 +142,35 @@ describe("an answer to an email somebody here wrote by hand", () => {
   });
 });
 
+describe("an answer from another address than the one we wrote to", () => {
+  const inCampaign = () => rows("prospect_queue").push({ id: 70, workspaceId: WS, campaignId: 8, email: "pat@pine.example", sequenceStatus: "enrolled" });
+  const inSequence = () => {
+    rows("contacts").push({ id: 40, workspaceId: WS, firstName: "Pat", lastName: "Moss", email: "pat@pine.example" });
+    rows("sequences").push({ id: 4, workspaceId: WS, name: "Hello", status: "active", exitConditions: null });
+    rows("enrollments").push({ id: 60, workspaceId: WS, sequenceId: 4, contactId: 40, leadId: null, prospectId: null, status: "active", resumeAt: null });
+  };
+
+  it("stops the campaign and the sequence the first one is in", async () => {
+    sent(1, { toEmail: " Pat@Pine.example " });
+    inCampaign(); inSequence();
+    // And what the address they answered from is in, as ever.
+    rows("contacts").push({ id: 41, workspaceId: WS, firstName: "Pat", lastName: "Moss", email: "p.moss@home.example" });
+    rows("enrollments").push({ id: 61, workspaceId: WS, sequenceId: 4, contactId: 41, leadId: null, prospectId: null, status: "active", resumeAt: null });
+    expect(await arrives({ fromEmail: "p.moss@home.example" })).toMatchObject({ campaignId: 8, prospectQueueId: 70, answersLogId: 1 });
+    expect(rows("prospect_queue")[0].sequenceStatus).toBe("replied");
+    expect(rows("enrollments").map((e) => e.status)).toEqual(["paused", "paused"]);
+  });
+
+  it("not when it answers nothing we sent, nor for a colleague's answer", async () => {
+    sent(1);
+    inCampaign(); inSequence();
+    await arrives({ fromEmail: "someone@home.example", inReplyTo: "" });
+    await arrives({ fromEmail: "bo.reed@home.example" }); // a colleague, from home
+    expect(rows("prospect_queue")[0].sequenceStatus).toBe("enrolled");
+    expect(rows("enrollments")[0].status).toBe("active");
+  });
+});
+
 describe("the reply autopilot", () => {
   const run = () => runConversationAutopilotForWorkspace(WS, "auto", 25);
 

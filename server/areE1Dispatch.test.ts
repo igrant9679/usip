@@ -126,3 +126,79 @@ describe("copy held for an avoid rule (A13/A40)", () => {
     expect(h.sends).toHaveLength(3);
   });
 });
+
+/**
+ * Whoever has answered is not written to again (2027-01-01). A reply stops its
+ * sender as it arrives, but only since 2026-10-26: whoever answered before that
+ * was still enrolled, and would have had the next step when the campaign ran.
+ */
+describe("whoever has answered is out of line before anything goes", () => {
+  const before = new Date("2026-09-16T12:00:00Z"), answered = new Date("2026-09-29T12:00:00Z"), after = new Date("2026-10-02T12:00:00Z");
+  const reply = (q: number, over: Record<string, unknown> = {}) => rows("email_replies").push({
+    id: 900 + rows("email_replies").length, workspaceId: WS, prospectQueueId: q, campaignId: 7, draftId: null, answersLogId: null, copyOf: null,
+    fromEmail: `p${q}@example.com`, replyClass: "not_interested", receivedAt: answered, ...over,
+  });
+  const person = (id: number) => rows("prospect_queue").find((p) => p.id === id);
+  const step = (id: number) => steps().find((s) => s.prospectQueueId === id);
+
+  beforeEach(() => { for (const p of rows("prospect_queue")) { p.approvedAt = before; p.approvedByUserId = null; } });
+
+  it("they are stopped, their step is held, the others get theirs, and the log says so", async () => {
+    reply(1);
+    reply(1, { receivedAt: after }); // twice from one person is one person
+    reply(2, { replyClass: null }); // nobody has said yet what it is
+    await runAreEngine({ workspaceId: WS });
+    expect(h.sends).toEqual(["p3@example.com"]);
+    expect([1, 2, 3].map((id) => person(id).sequenceStatus)).toEqual(["replied", "replied", "completed"]); // the third had one step
+    expect(step(1)).toMatchObject({ status: "paused", failureReason: "Held: the prospect replied" });
+    expect(logs()).toContain("2 people who have answered were still in line: stopped, and they get no more from this campaign.");
+    await runAreEngine({ workspaceId: WS });
+    expect(logs().filter((l) => l.includes("still in line"))).toHaveLength(1);
+  });
+
+  it("in a paused campaign too, so the list doesn't count them as next", async () => {
+    rows("are_campaigns")[0].status = "paused";
+    person(1).sequenceStatus = "paused";
+    person(2).sequenceStatus = "approved";
+    reply(1); reply(2);
+    await runAreEngine();
+    expect([1, 2, 3].map((id) => person(id).sequenceStatus)).toEqual(["replied", "replied", "enrolled"]);
+    expect([1, 2, 3].map((id) => step(id).status)).toEqual(["paused", "paused", "scheduled"]);
+    expect(h.sends).toEqual([]);
+  });
+
+  it("an away note, a bounce, a copy, and a reply of another workspace stop nobody", async () => {
+    reply(1, { replyClass: "out_of_office" });
+    reply(2, { replyClass: "bounce" });
+    reply(2, { copyOf: 1 });
+    reply(3, { workspaceId: 9 });
+    await runAreEngine({ workspaceId: WS });
+    expect(h.sends).toHaveLength(3);
+    expect(logs().some((l) => l.includes("still in line"))).toBe(false);
+  });
+
+  it("somebody a person approved after the answer goes on; one the engine approved by itself doesn't", async () => {
+    reply(1); reply(2); reply(3);
+    Object.assign(person(1), { approvedAt: after, approvedByUserId: 20 });
+    Object.assign(person(2), { approvedAt: after, approvedByUserId: null });
+    Object.assign(person(3), { approvedAt: before, approvedByUserId: 20 });
+    await runAreEngine({ workspaceId: WS });
+    expect(h.sends).toEqual(["p1@example.com"]);
+    expect([1, 2, 3].map((id) => person(id).sequenceStatus)).toEqual(["completed", "replied", "replied"]);
+    expect(logs()).toContain("2 people who have answered were still in line: stopped, and they get no more from this campaign.");
+  });
+
+  it("asked for one workspace, it leaves another's alone; the schedule does them all", async () => {
+    rows("prospect_queue").push({ id: 40, workspaceId: 9, campaignId: 70, email: "x@example.com", sequenceStatus: "enrolled", approvedAt: before, approvedByUserId: null });
+    reply(40, { workspaceId: 9, campaignId: 70 });
+    reply(2, { workspaceId: 9, campaignId: 70 }); // theirs, and it names one of ours
+    person(2).sequenceStatus = "paused";
+    await runAreEngine({ workspaceId: WS });
+    expect(person(40).sequenceStatus).toBe("enrolled");
+    await runAreEngine();
+    expect(person(40).sequenceStatus).toBe("replied");
+    expect(person(2).sequenceStatus).toBe("paused");
+    expect(rows("are_engine_logs").find((l) => String(l.message).includes("still in line"))).toMatchObject({ workspaceId: 9, campaignId: 70 });
+    expect(logs()).toContain("1 person who has answered was still in line: stopped, and gets no more from this campaign.");
+  });
+});

@@ -125,7 +125,7 @@ import { addVisitorIdsToEmail } from "./services/visitorLinks";
 import { makeUnsubscribeUrl, unsubscribeFooter, unsubscribeHeaders } from "./unsubscribe";
 import { describeSuppression, findSuppression, setAsideInPeople, type SuppressionHit } from "./services/suppression";
 import { activeSequencesForProspects } from "./services/crossEngineEnrollment";
-import { DISPATCH_INTERRUPTED, HELD_PAUSED, HELD_REPLIED, claimStepForDispatch, releaseProspectSteps, respaced } from "./services/are/stepHold";
+import { DISPATCH_INTERRUPTED, HELD_PAUSED, HELD_REPLIED, claimStepForDispatch, releaseProspectSteps, respaced, stopWhoeverAnswered } from "./services/are/stepHold";
 import { getWorkspaceTimezone, startOfLocalDay } from "./services/workspaceTimezone";
 import { escapeHtml } from "@shared/escapeHtml";
 import { icpLabels } from "@shared/icpShape";
@@ -369,7 +369,7 @@ let engineRunning = false;
  * model call or lookup made anywhere below a step is recorded under it
  * rather than as "background". A call that names itself keeps its name.
  */
-type EngineStep = (name: "enrich" | "screen" | "sequence" | "enroll" | "dispatch" | "complete" | "counters" | "discovery") => void;
+type EngineStep = (name: "answered" | "enrich" | "screen" | "sequence" | "enroll" | "dispatch" | "complete" | "counters" | "discovery") => void;
 
 /**
  * With a scope, a person asking for a tick of their own workspace. The schedule
@@ -399,6 +399,17 @@ export async function runAreEngine(scope?: { workspaceId: number }): Promise<Are
       const step: EngineStep = (name) => {
         ctx.feature = `are.${name}`;
       };
+
+      // Before anything is written or sent: nobody who has answered is still in line.
+      step("answered");
+      try {
+        for (const c of await stopWhoeverAnswered(db, scope?.workspaceId)) {
+          await emitLog(c.workspaceId, c.campaignId, "enroll", "info",
+            `${c.stopped} ${c.stopped === 1 ? "person who has" : "people who have"} answered ${c.stopped === 1 ? "was" : "were"} still in line: stopped, and ${c.stopped === 1 ? "gets" : "they get"} no more from this campaign.`);
+        }
+      } catch (e) {
+        console.error("[AreEngine] stopping whoever answered failed:", e);
+      }
 
       // Global, serial, bounded enrichment FIRST — active campaigns only, one
       // LLM call at a time. Paused campaigns spend nothing until resumed.

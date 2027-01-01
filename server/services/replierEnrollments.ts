@@ -29,11 +29,13 @@ export function anyOf(who: SQL[]): SQL | null {
 export async function enrollmentsOfSender(
   db: Db,
   workspaceId: number,
-  sender: { email: string; enrollmentId?: number | null },
+  /** `writtenTo`: the address the email they answer went to, when it is another of theirs. */
+  sender: { email: string; writtenTo?: string; enrollmentId?: number | null },
 ): Promise<SQL | null> {
+  const addresses = [sender.email, ...(sender.writtenTo ? [sender.writtenTo] : [])];
   const sameAddress = async (tbl: typeof contacts | typeof leads | typeof prospects): Promise<number[]> =>
     (await db.select({ id: tbl.id }).from(tbl)
-      .where(and(eq(tbl.workspaceId, workspaceId), eq(tbl.email, sender.email)))).map((r) => r.id);
+      .where(and(eq(tbl.workspaceId, workspaceId), inArray(tbl.email, addresses)))).map((r) => r.id);
   const [contactIds, leadIds, prospectIds] = await Promise.all([sameAddress(contacts), sameAddress(leads), sameAddress(prospects)]);
   return anyOf([
     ...(sender.enrollmentId ? [eq(enrollments.id, sender.enrollmentId)] : []),

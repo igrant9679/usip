@@ -177,7 +177,7 @@ describe("an engine tick names each step", () => {
   }
   const steps = (seen: Array<{ feature?: string }>) =>
     seen.map((s) => s.feature).filter((f, i, all) => f !== all[i - 1]);
-  const ORDER = ["are.enrich", "are.screen", "are.sequence", "are.enroll", "are.dispatch", "are.complete", "are.counters", "are.discovery"];
+  const ORDER = ["are.answered", "are.enrich", "are.screen", "are.sequence", "are.enroll", "are.dispatch", "are.complete", "are.counters", "are.discovery"];
 
   beforeEach(() => {
     vi.stubGlobal("fetch", async () => { throw new Error("no network in tests"); });
