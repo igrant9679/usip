@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "introduced-joins-people",
+    at: "2027-01-01T16:05:00Z",
+    title: "Somebody you were introduced to joins People, at their company",
+    body: "Inbox → Introductions: Confirm opens a box with what the email said, so you can add a missing address or company first. They then join People and your contacts at once. One you paste in joins too, and a dismissed introduction can be put back.",
+    href: "/v2/inbox?tab=introductions",
+  },
+  {
     id: "move-a-meeting",
     at: "2027-01-01T16:04:00Z",
     title: "Move a booked meeting to another time",

@@ -307,7 +307,7 @@ describe("the nav entries move to the one page", () => {
     expect(manual).toContain("**Inbox** (/v2/inbox)");
     for (const p of OLD) expect(manual, p).not.toContain(`(${p})`);
     const digest = read("server/productKnowledge.ts");
-    expect(digest).toContain("Inbox /v2/inbox (Replies; ?tab= mailbox, social, calls, notifications)");
+    expect(digest).toContain("Inbox /v2/inbox (Replies; ?tab= waiting, introductions, mailbox, social, calls, notifications)");
     expect(digest).not.toContain("Unified Inbox /unified-inbox");
   });
 });
