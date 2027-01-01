@@ -132,6 +132,7 @@ describe("a search stores the query, not just the columns", () => {
     if (/id: `tier:\$\{/.test(pillSrc)) pillKeys.add("tiers");
     if (/id: `sen:\$\{/.test(pillSrc)) pillKeys.add("seniorities");
     if (/id: `fit:\$\{/.test(pillSrc)) pillKeys.add("fits");
+    if (/id: `outreach:\$\{/.test(pillSrc)) pillKeys.add("outreach");
 
     expect(schemaKeys.size).toBeGreaterThan(10); // guards the two scanners
     expect(Array.from(pillKeys).sort()).toEqual(Array.from(schemaKeys).sort());
@@ -238,7 +239,7 @@ const full: ViewConfig = {
     emailStatus: "valid", hasEmail: true, missingEmail: true, verification: "needs_review",
     promoted: "promoted", enrolled: "yes", search: "jane", titleQ: "vp", companyQ: "acme",
     locationQ: "london", industryQ: "saas", educationQ: "mit", linkedinQ: "in/jane",
-    hasPhone: true, hasLinkedin: true, tiers: ["high", "low"], seniorities: ["vp", "c-level"], fits: ["excellent", "none"],
+    hasPhone: true, hasLinkedin: true, tiers: ["high", "low"], seniorities: ["vp", "c-level"], fits: ["excellent", "none"], outreach: ["untouched", "answered"],
   },
   sort: { field: "company", dir: "asc" },
 };

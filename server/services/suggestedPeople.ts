@@ -40,7 +40,7 @@ export type Suggestions = {
 /** Those, as People's own filter, so the number is the list it opens (lib/homeCards.ts, UNCONFIRMED_FITS_HREF). */
 export const UNCONFIRMED_FITS = { fits: ["excellent", "good"], emailStatus: "unknown", hasEmail: true } satisfies PeopleFilter;
 async function unconfirmedFits(db: Db, workspaceId: number): Promise<Pick<Suggestions, "unconfirmed" | "unchecked">> {
-  const { conditions } = peopleFilterConditions(db, workspaceId, UNCONFIRMED_FITS);
+  const { conditions } = await peopleFilterConditions(db, workspaceId, UNCONFIRMED_FITS);
   const n = async (...more: SQL[]) => Number((await db.select({ n: count() }).from(prospects).where(and(...conditions, ...more)))[0]?.n ?? 0);
   const [unconfirmed, unchecked] = await Promise.all([n(), n(isNull(prospects.emailVerifiedAt))]);
   return { unconfirmed, unchecked };

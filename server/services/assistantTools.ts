@@ -21,6 +21,7 @@
  */
 import { z } from "zod";
 import type { Tool } from "../_core/llm";
+import { OUTREACH_FILTERS, OUTREACH_FILTER_IDS } from "@shared/outreach";
 import { EXPLORER_SPEC } from "./assistantDataExplorer";
 
 /** What happens to people added to a campaign, said the same on every card and result. */
@@ -49,6 +50,7 @@ export const PEOPLE_FILTER = z.object({
   tiers: z.array(z.enum(["high", "medium", "low"])).min(1).max(3).optional(),
   seniorities: z.array(z.string().trim().min(1).max(40)).min(1).max(12).optional(),
   scoreMinRating: z.enum(["fair", "good", "excellent"]).optional(),
+  outreach: z.array(z.enum(OUTREACH_FILTER_IDS)).min(1).max(OUTREACH_FILTER_IDS.length).optional(),
 });
 export type PeopleFilter = z.infer<typeof PEOPLE_FILTER>;
 
@@ -70,6 +72,7 @@ export function describePeopleFilter(f: PeopleFilter): string {
   if (f.tiers?.length) parts.push(`${f.tiers.join("/")} data confidence`);
   if (f.seniorities?.length) parts.push(`seniority ${f.seniorities.join("/")}`);
   if (f.scoreMinRating) parts.push(`fit score ${f.scoreMinRating}${f.scoreMinRating === "excellent" ? "" : " or better"}`);
+  if (f.outreach?.length) parts.push(`outreach: ${OUTREACH_FILTERS.filter((o) => f.outreach!.includes(o.id)).map((o) => o.label.charAt(0).toLowerCase() + o.label.slice(1)).join(" or ")}`);
   return parts.join(", ") || "no filter";
 }
 
@@ -467,6 +470,7 @@ const FILTER_SCHEMA = {
     tiers: { type: "array", items: { type: "string", enum: ["high", "medium", "low"] }, description: "Data confidence: how complete and well-sourced the record is. NOT how good a fit someone is; that is scoreMinRating" },
     seniorities: { type: "array", items: { type: "string" }, description: "Seniority tokens, e.g. ['vp','c-level']" },
     scoreMinRating: { type: "string", enum: ["fair", "good", "excellent"], description: "How good a fit, at least, by the workspace's own fit rules. Use this for 'good fits', 'best prospects', 'high fit'. Matches nobody in a workspace without fit rules (Settings → Fit rules)" },
+    outreach: { type: "array", items: { type: "string", enum: [...OUTREACH_FILTER_IDS] }, description: "Where they stand with outreach, any of: untouched (no email yet and in no campaign or sequence; use for 'not contacted'), waiting (in one, no email yet), written (emailed, no answer), answered" },
   },
 };
 

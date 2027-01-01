@@ -95,8 +95,10 @@ import {
   Settings2,
   SlidersHorizontal,
   Gauge,
+  Send,
 } from "lucide-react";
 import { FIT_FILTERS, fitFilters, type FitFilter } from "@shared/fitRules";
+import { OUTREACH_FILTERS, outreachFilters, type OutreachFilter } from "@shared/outreach";
 import {
   type Prospect,
   type ColumnKey,
@@ -150,7 +152,7 @@ import { SORT_FIELD_VALUES } from "@/components/usip/people/savedSearchConfig";
 const PEOPLE_URL_KEYS = [
   "emailStatus", "hasEmail", "missingEmail", "q", "companyId",
   "verification", "promoted", "page", "title", "company", "location", "industry", "education", "linkedin",
-  "enrolled", "hasPhone", "hasLinkedin", "tier", "fit", "seniority", "sort", "dir", "person",
+  "enrolled", "hasPhone", "hasLinkedin", "tier", "fit", "outreach", "seniority", "sort", "dir", "person",
   // Saved or Net new (layout step 2). Not a filter: it is left out below, so
   // ?tab=net-new does not stop the remembered search from being restored.
   "tab",
@@ -324,6 +326,9 @@ export default function People() {
   const [fitWords, setFitWords] = useUrlState("fit", urlParam.set());
   const fits = useMemo(() => fitFilters(fitWords), [fitWords]);
   const toggleFit = (id: FitFilter) => { setFitWords(new Set(fits.includes(id) ? fits.filter((f) => f !== id) : [...fits, id])); };
+  const [outreachWords, setOutreachWords] = useUrlState("outreach", urlParam.set());
+  const outreach = useMemo(() => outreachFilters(outreachWords), [outreachWords]);
+  const toggleOutreach = (id: OutreachFilter) => { setOutreachWords(new Set(outreach.includes(id) ? outreach.filter((o) => o !== id) : [...outreach, id])); };
 
   // ── sort (field + direction, applied by the Sort popover) ──
   const [sortField, setSortField] = useUrlState<SortField>("sort", urlParam.oneOf(SORT_FIELD_VALUES, "relevance"));
@@ -373,7 +378,7 @@ export default function People() {
   });
   const [pinned, setPinned] = useState<Set<string>>(new Set(["emailStatus", "jobTitles"]));
   const [openGroups, setOpenGroups] = useState<Set<string>>(
-    new Set(["quick", "fitScore", "emailStatus", "jobTitles", ...(urlParams?.get("companyId") ? ["company"] : [])]),
+    new Set(["quick", "fitScore", "emailStatus", "jobTitles", ...(urlParams?.get("companyId") ? ["company"] : []), ...(urlParams?.get("outreach") ? ["outreach"] : [])]),
   );
 
   const toggleGroup = (id: string) =>
@@ -422,7 +427,7 @@ export default function People() {
   };
   // Tier / seniority / sort are whole-dataset (server) filters — reset paging
   // whenever they change so Total + page 1 reflect the new query.
-  useEffect(() => { setPage(1); }, [tiers, seniorities, fits, sortField, sortDir]);
+  useEffect(() => { setPage(1); }, [tiers, seniorities, fits, outreach, sortField, sortDir]);
   const listQuery = {
     page,
     perPage,
@@ -444,6 +449,7 @@ export default function People() {
     tiers: tiers.size ? ([...tiers] as ("high" | "medium" | "low")[]) : undefined,
     seniorities: seniorities.size ? [...seniorities] : undefined,
     fits: fits.length ? fits : undefined,
+    outreach: outreach.length ? outreach : undefined,
     hasPhone: hasPhone || undefined,
     hasLinkedin: hasLinkedin || undefined,
     sortField: SERVER_SORT[sortField],
@@ -518,7 +524,7 @@ export default function People() {
   // whether any *server-backed* filter is set — distinguishes "no results for
   // this query" (show the adjust-filters state) from "empty workspace".
   const serverFilterActive = !!(
-    fits.length || tiers.size || seniorities.size || missingEmail || hasPhone || hasLinkedin ||
+    fits.length || outreach.length || tiers.size || seniorities.size || missingEmail || hasPhone || hasLinkedin ||
     emailStatus || hasEmail || verification || promoted !== "all" || enrolled !== "all" || companyId ||
     qText.search || qText.titleQ || qText.companyQ || qText.locationQ || qText.industryQ || qText.educationQ || qText.linkedinQ
   );
@@ -546,6 +552,7 @@ export default function People() {
     (hasLinkedin ? 1 : 0) +
     tiers.size +
     fits.length +
+    outreach.length +
     seniorities.size;
 
   // applied filters for the Search-settings → Filters panel (removable pills)
@@ -568,10 +575,11 @@ export default function People() {
     if (hasPhone) f.push({ id: "hasPhone", group: "Contact info", label: "Has phone" });
     if (hasLinkedin) f.push({ id: "hasLinkedin", group: "Contact info", label: "Has LinkedIn" });
     fits.forEach((r) => f.push({ id: `fit:${r}`, group: "Fit score", label: FIT_FILTERS.find((x) => x.id === r)!.label }));
+    outreach.forEach((o) => f.push({ id: `outreach:${o}`, group: "Outreach", label: OUTREACH_FILTERS.find((x) => x.id === o)!.label }));
     tiers.forEach((t) => f.push({ id: `tier:${t}`, group: "Data confidence", label: cap(t) }));
     seniorities.forEach((s) => f.push({ id: `sen:${s}`, group: "Management level", label: cap(s) }));
     return f;
-  }, [emailStatus, hasEmail, missingEmail, verification, promoted, companyId, companyName, enrolled, qText, hasPhone, hasLinkedin, tiers, fits, seniorities]);
+  }, [emailStatus, hasEmail, missingEmail, verification, promoted, companyId, companyName, enrolled, qText, hasPhone, hasLinkedin, tiers, fits, outreach, seniorities]);
 
   const removeFilter = (id: string) => {
     // Dropping a filter means the table is no longer the saved search, so the
@@ -579,6 +587,7 @@ export default function People() {
     // that is not Q4 VPs is a promise the screen is not keeping.
     setActiveViewId("default");
     if (id.startsWith("fit:")) { setFitWords(new Set(fits.filter((f) => f !== id.slice(4)))); return; }
+    if (id.startsWith("outreach:")) { setOutreachWords(new Set(outreach.filter((o) => o !== id.slice(9)))); return; }
     if (id.startsWith("tier:")) { const v = id.slice(5); setTiers((p) => { const n = new Set(p); n.delete(v); return n; }); return; }
     if (id.startsWith("sen:")) { const v = id.slice(4); setSeniorities((p) => { const n = new Set(p); n.delete(v); return n; }); return; }
     switch (id) {
@@ -605,7 +614,7 @@ export default function People() {
     setEmailStatus(""); setHasEmail(false); setMissingEmail(false); setVerification(""); setPromoted("all"); setCompanyId(null);
     setSearch(""); setTitleQ(""); setCompanyQ(""); setLocationQ(""); setIndustryQ(""); setEducationQ("");
     setLinkedinQ(""); setEnrolled("all");
-    setHasPhone(false); setHasLinkedin(false); setTiers(new Set()); setFitWords(new Set()); setSeniorities(new Set());
+    setHasPhone(false); setHasLinkedin(false); setTiers(new Set()); setFitWords(new Set()); setOutreachWords(new Set()); setSeniorities(new Set());
     setPage(1);
     // Same reason as removeFilter: an unfiltered table is not the saved search.
     setActiveViewId("default");
@@ -664,6 +673,7 @@ export default function People() {
     // the same way the prospects.list call's is.
     if (tiers.size) filters.tiers = Array.from(tiers) as TierValue[];
     if (fits.length) filters.fits = fits;
+    if (outreach.length) filters.outreach = outreach;
     if (seniorities.size) filters.seniorities = Array.from(seniorities);
     if (companyId) filters.companyId = companyId;
     return { columns: visibleColumns, filters, sort: { field: sortField, dir: sortDir } };
@@ -691,6 +701,7 @@ export default function People() {
     setHasLinkedin(!!f.hasLinkedin);
     setTiers(new Set(f.tiers ?? []));
     setFitWords(new Set(f.fits ?? []));
+    setOutreachWords(new Set(f.outreach ?? []));
     setSeniorities(new Set(f.seniorities ?? []));
     setCompanyId(f.companyId ?? null);
     setSearch(f.search ?? "");
@@ -783,7 +794,7 @@ export default function People() {
   };
 
   /* ── pinned groups render first ── */
-  const groupOrder = ["quick", "fitScore", "sequence", "emailStatus", "verification", "saved", "jobTitles", "seniority", "company", "location", "industry", "education", "linkedinUrl", "fit", "contactInfo"];
+  const groupOrder = ["quick", "fitScore", "outreach", "sequence", "emailStatus", "verification", "saved", "jobTitles", "seniority", "company", "location", "industry", "education", "linkedinUrl", "fit", "contactInfo"];
 
   // More Filters "+" → open THAT group in the rail and scroll to it. The
   // dialog used to be a static catalogue whose + icons did nothing.
@@ -949,6 +960,15 @@ export default function People() {
             <p className="text-[11px] text-muted-foreground">
               How good a fit by your workspace's own rules. <Link href="/v2/settings/fit-rules" className="underline underline-offset-2">See the fit rules</Link>
             </p>
+          </FilterGroup>
+        );
+      case "outreach":
+        return (
+          <FilterGroup key={id} {...common} label="Outreach" icon={Send} count={outreach.length}>
+            <div className="space-y-0.5">
+              {OUTREACH_FILTERS.map((o) => <CheckRow key={o.id} checked={outreach.includes(o.id)} onChange={() => toggleOutreach(o.id)} label={o.label} />)}
+            </div>
+            <p className="text-[11px] text-muted-foreground">Sequences count as campaigns here. A campaign that left somebody out doesn't have them.</p>
           </FilterGroup>
         );
       case "fit":
@@ -1812,7 +1832,7 @@ function MoreFiltersDialog({ open, onClose, count, onPick }: { open: boolean; on
       items: [
         { label: "Fit score", group: "fitScore" }, { label: "Data confidence", group: "fit" }, { label: "Lead or contact", group: "saved" },
         { label: "Stage", group: "verification" },
-        { label: "Sequence", group: "sequence" },
+        { label: "Outreach", group: "outreach" }, { label: "Sequence", group: "sequence" },
       ],
     },
   ];

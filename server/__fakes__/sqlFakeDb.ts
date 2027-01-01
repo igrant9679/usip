@@ -197,7 +197,8 @@ export function makeSqlFakeDb(opts: {
       return v != null && new RegExp(String(p)).test(String(v).toLowerCase()) !== !!m[2];
     }
     if ((m = clause.match(new RegExp(`^${REF} <> \\?$`)))) return !same(lookup(ctx, m[1]), params[pi.i++]);
-    if ((m = clause.match(new RegExp(`^${REF} = ${REF}$`)))) return same(lookup(ctx, m[1]), lookup(ctx, m[2]));
+    // NULL is equal to nothing, another NULL included.
+    if ((m = clause.match(new RegExp(`^${REF} = ${REF}$`)))) { const x = lookup(ctx, m[1]), y = lookup(ctx, m[2]); return x != null && y != null && same(x, y); }
     if ((m = clause.match(new RegExp(`^${REF} <> ${REF}$`)))) { const x = lookup(ctx, m[1]), y = lookup(ctx, m[2]); return x != null && y != null && !same(x, y); }
     // NULL is neither before nor after anything.
     if ((m = clause.match(new RegExp(`^${REF} < ${REF}$`)))) { const x = lookup(ctx, m[1]), y = lookup(ctx, m[2]); return x != null && y != null && cmp(x, y) < 0; }

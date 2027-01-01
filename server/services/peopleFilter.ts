@@ -13,6 +13,8 @@ import { prospects, scoreModels, scoreResults } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { levelRule } from "@shared/managementLevel";
 import { FIT_FILTER_IDS, type FitFilter } from "@shared/fitRules";
+import { OUTREACH_FILTER_IDS } from "@shared/outreach";
+import { outreachCondition } from "./outreachFilter";
 import { industryCondition } from "./personCompany";
 
 /**
@@ -44,6 +46,8 @@ export const PEOPLE_FILTER_SHAPE = {
   seniorities: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
   /** How good a fit by the workspace's own rules (Settings → Fit rules); any of these. "none": no score yet. */
   fits: z.array(z.enum(FIT_FILTER_IDS)).max(FIT_FILTER_IDS.length).optional(),
+  /** Where they stand with outreach; any of these. */
+  outreach: z.array(z.enum(OUTREACH_FILTER_IDS)).max(OUTREACH_FILTER_IDS.length).optional(),
 };
 export const PEOPLE_FILTER = z.object(PEOPLE_FILTER_SHAPE);
 export type PeopleFilter = z.infer<typeof PEOPLE_FILTER>;
@@ -99,7 +103,7 @@ export function fitCondition(db: Db, ws: number, fits: FitFilter[]): SQL {
  * Total / Net new / Saved tiles can count across the whole filtered set
  * whichever tile is active; anything acting on the list applies both.
  */
-export function peopleFilterConditions(db: Db, ws: number, input: PeopleFilter): { conditions: SQL[]; promotedConds: SQL[] } {
+export async function peopleFilterConditions(db: Db, ws: number, input: PeopleFilter): Promise<{ conditions: SQL[]; promotedConds: SQL[] }> {
   const conditions: SQL[] = [eq(prospects.workspaceId, ws)];
   if (input.emailStatus) conditions.push(emailStatusCondition(input.emailStatus));
   // '' counts as missing on BOTH sides: imports write empty strings, and
@@ -161,6 +165,8 @@ export function peopleFilterConditions(db: Db, ws: number, input: PeopleFilter):
     conditions.push(or(like(prospects.city, s), like(prospects.state, s), like(prospects.country, s))!);
   }
   if (input.fits?.length) conditions.push(fitCondition(db, ws, input.fits));
+  const outreach = input.outreach?.length ? await outreachCondition(db, ws, input.outreach) : undefined;
+  if (outreach) conditions.push(outreach);
   if (input.tiers?.length) conditions.push(inArray(prospects.confidenceTier, input.tiers));
   if (input.seniorities?.length) {
     conditions.push(or(...input.seniorities.map(seniorityCondition))!);
@@ -175,7 +181,7 @@ export const PEOPLE_MATCH_MAX = 5000;
 export async function matchingPeopleIds(ws: number, filter: PeopleFilter, cap = PEOPLE_MATCH_MAX): Promise<{ ids: number[]; total: number }> {
   const db = await getDb();
   if (!db) return { ids: [], total: 0 };
-  const { conditions, promotedConds } = peopleFilterConditions(db, ws, filter);
+  const { conditions, promotedConds } = await peopleFilterConditions(db, ws, filter);
   const where = and(...conditions, ...promotedConds);
   const [rows, [{ total }]] = await Promise.all([
     db.select({ id: prospects.id }).from(prospects).where(where).orderBy(asc(prospects.id)).limit(cap),
