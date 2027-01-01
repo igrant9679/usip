@@ -95,7 +95,7 @@ export function ConvertLeadDialog({
         ) : (
           <div className="space-y-4 text-sm">
             <fieldset className="space-y-1.5">
-              <legend className="font-medium mb-1">Account</legend>
+              <legend className="font-medium mb-1">Company</legend>
               {d.accountMatches.map((a) => (
                 <label key={a.id} className="flex items-center gap-2">
                   <input type="radio" name="account" checked={account === String(a.id)} onChange={() => setAccount(String(a.id))} />
@@ -104,20 +104,20 @@ export function ConvertLeadDialog({
               ))}
               <label className="flex items-center gap-2">
                 <input type="radio" name="account" checked={account === "new"} onChange={() => setAccount("new")} />
-                <span>Create a new account <strong>{d.newAccountName}</strong></span>
+                <span>Create a new company <strong>{d.newAccountName}</strong></span>
               </label>
             </fieldset>
             <fieldset className="space-y-1.5">
-              <legend className="font-medium mb-1">Contact</legend>
+              <legend className="font-medium mb-1">Person</legend>
               {d.contactMatch && (
                 <label className="flex items-center gap-2">
                   <input type="radio" name="contact" checked={contact === String(d.contactMatch.id)} onChange={() => setContact(String(d.contactMatch!.id))} />
-                  <span>Use the existing contact <strong>{d.contactMatch.firstName} {d.contactMatch.lastName}</strong> ({d.contactMatch.email})</span>
+                  <span>Use the existing person <strong>{d.contactMatch.firstName} {d.contactMatch.lastName}</strong> ({d.contactMatch.email})</span>
                 </label>
               )}
               <label className="flex items-center gap-2">
                 <input type="radio" name="contact" checked={contact === "new"} onChange={() => setContact("new")} />
-                <span>Create a new contact</span>
+                <span>Create a new person</span>
               </label>
             </fieldset>
             <fieldset className="space-y-2">
@@ -149,7 +149,7 @@ export function ConvertLeadDialog({
                   <option key={m.userId} value={String(m.userId)}>{m.name ?? `User ${m.userId}`}</option>
                 ))}
               </select>
-              <p className="text-xs text-muted-foreground">A new contact and deal go to this person. A new account does too, except that with the lead's owner kept, a territory rule that names an owner takes it.</p>
+              <p className="text-xs text-muted-foreground">A new person and deal go to them. A new company does too, except that with the lead's owner kept, a territory rule that names an owner takes it.</p>
             </div>
           </div>
         )}

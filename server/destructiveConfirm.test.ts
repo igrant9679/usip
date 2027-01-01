@@ -283,7 +283,7 @@ const REVIEWED: Record<string, { calls: number; reason: string }> = {
   "components/usip/ReplyComposer.tsx::mailbox.sendReply": { calls: 1, reason: `${COMPOSER} (an AI draft they read and could change; blocked while a [CONFIRM] is left)` },
   "pages/usip/UnifiedInbox.tsx::unipile.sendMessage": { calls: 1, reason: COMPOSER },
   "pages/ChatPage.tsx::chatAgents.send": { calls: 1, reason: "a website visitor's own chat message on the public chat page" },
-  "pages/usip/Leads.tsx::leads.sendAdHocEmailBulk": { calls: 1, reason: `one lead is ${COMPOSER}; several go through a confirm with the count first (sendAll)` },
+  "components/usip/SendEmailModal.tsx::leads.sendAdHocEmailBulk": { calls: 1, reason: `one lead is ${COMPOSER}; several go through a confirm with the count first (sendAll)` },
 
   // Dedicated dialogs that already say what happens.
   "components/usip/AddToMenu.tsx::sequences.bulkEnroll": { calls: 1, reason: "Confirm sits under the menu's own review, which states how many people, the sequence and what each step does (F36)" },

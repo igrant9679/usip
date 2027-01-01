@@ -1,4 +1,4 @@
-import { submissionExtras } from "@/lib/submissionFields";
+import { submissionExtras } from "@shared/submissionFields";
 
 /** A submission's other fields (phone, message, …) under its name line (G63). */
 export function SubmissionExtras({ data }: { data: unknown }) {

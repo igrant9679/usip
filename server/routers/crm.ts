@@ -89,6 +89,8 @@ import { mailboxForPerson } from "../services/mailboxChoice";
 import { readableMentions } from "@shared/mentions";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { addVisitorIdsToEmail } from "../services/visitorLinks";
+import { putOnDeal } from "../services/dealPeople";
+import { leadsBehind } from "../services/enquiries";
 import { LEAD_GRADES, LEAD_LIST_COLUMNS, LEAD_ORDER, LEAD_STATUSES, leadWhere, searchLeads } from "../services/leadSearch";
 import { affectedRowsOf } from "../_core/claim";
 
@@ -1605,6 +1607,8 @@ export const leadsRouter = router({
             ...stageDatesForNewDeal(deal.meta),
           } as never);
           opportunityId = Number((oR as any)[0]?.insertId ?? 0);
+          // The deal is with the person who asked (2027-01-01): it knew only their company.
+          await putOnDeal(tx, { workspaceId: ws, opportunityId, contactId });
         }
 
         await tx.update(leads).set({
@@ -3083,11 +3087,15 @@ export const crmNotesRouter = router({
     .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) return [];
+      // With the notes kept on the lead this was: converting it left them behind (2027-01-01).
+      const asLead = input.entityType === "lead" ? [] : await leadsBehind(db, ctx.workspace.id, input.entityType, input.entityId);
       return db.select().from(crmNotes)
         .where(and(
           eq(crmNotes.workspaceId, ctx.workspace.id),
-          eq(crmNotes.entityType, input.entityType),
-          eq(crmNotes.entityId, input.entityId),
+          or(
+            and(eq(crmNotes.entityType, input.entityType), eq(crmNotes.entityId, input.entityId)),
+            asLead.length ? and(eq(crmNotes.entityType, "lead"), inArray(crmNotes.entityId, asLead)) : undefined,
+          ),
         ))
         .orderBy(desc(crmNotes.pinned), desc(crmNotes.createdAt))
         .limit(200);

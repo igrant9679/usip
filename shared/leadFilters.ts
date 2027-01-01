@@ -53,4 +53,13 @@ export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
   new: "New", working: "Working", qualified: "Qualified", unqualified: "Unqualified", converted: "Converted",
 };
 export const leadGradeLabel = (g: string) => (g === NONE ? "Not scored" : `Grade ${g}`);
-export const leadSourceLabel = (s: string) => (s === NONE ? "No source" : s);
+/** A lead's source in words; one a person typed stays as they typed it. */
+export function leadSourceLabel(s: string): string {
+  if (s === NONE) return "No source";
+  if (s === "webform") return "Website form";
+  if (s === "booking_link") return "Booking page";
+  const [, kind, slug] = /^(landing|chat):(.+)$/.exec(s) ?? [];
+  return kind ? `${kind === "chat" ? "Website chat" : "Landing page"}: ${slug}` : s;
+}
+/** They came by themself: a form, a page, a chat or a booking, not a list or an import. */
+export const cameToUs = (source: string | null | undefined): boolean => /^(webform|booking_link|landing:.+|chat:.+)$/.test(source ?? "");

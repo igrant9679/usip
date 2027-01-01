@@ -203,6 +203,8 @@ export const leadsAiRouter = router({
         ? Math.round((Date.now() - lastActivity.createdAt.getTime()) / 86400000)
         : daysSinceCreated;
 
+      const { enquiryForPrompt } = await import("../services/enquiries");
+      const asked = await enquiryForPrompt(db, ctx.workspace.id, lead.id);
       const prompt = `You are a sales AI. Suggest the single best next action for this lead. Return JSON only.
 
 Lead: ${lead.firstName} ${lead.lastName}, ${lead.title ?? "unknown title"} at ${lead.company ?? "unknown company"}
@@ -212,7 +214,7 @@ Score: ${lead.score}/100 (grade: ${lead.grade ?? "ungraded"})
 Days since created: ${daysSinceCreated}
 Days since last activity: ${daysSinceActivity}
 Recent activities: ${recentActivities.map((a) => `${a.type}: ${a.subject ?? "(no subject)"}`).join("; ") || "none"}
-
+${asked ? `${asked}\n` : ""}
 Return: { "action": "call|email|linkedin|wait", "note": "<one sentence explaining why and what to say/do>" }`;
 
       let action = "email";

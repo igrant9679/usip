@@ -204,7 +204,7 @@ describe("the editor assistant", () => {
     // Contacts.tsx held a contactId editor too; the page was deleted on
     // 2026-10-27 (phase 5 item 2). RecordDrawer below is the reachable
     // contact-keyed editor and is still pinned.
-    expect(read("client/src/pages/usip/Leads.tsx")).toContain("aiContext={{ subject, leadId: leadIds.length === 1 ? leadIds[0] : undefined }}");
+    expect(read("client/src/components/usip/SendEmailModal.tsx")).toContain("aiContext={{ subject, leadId: leadIds.length === 1 ? leadIds[0] : undefined }}");
     const drawer = read("client/src/components/usip/RecordDrawer.tsx");
     expect(drawer).toContain("aiContext={{ subject, leadId }}");
     expect(drawer).toContain("aiContext={{ subject, contactId }}");

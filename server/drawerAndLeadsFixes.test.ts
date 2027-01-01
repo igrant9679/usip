@@ -278,13 +278,14 @@ describe("R5 · one capped request, a result per lead", () => {
   });
 
   it("the Leads page sends once, through the bulk procedure, and says when the selection is too big", () => {
-    const src = read("client/src/pages/usip/Leads.tsx");
-    const modal = src.slice(src.indexOf("function SendEmailModal("), src.indexOf("/* ─── Main Leads page"));
+    const src = read("client/src/components/usip/SendEmailModal.tsx");
+    const modal = src.slice(src.indexOf("function SendEmailModal("));
     expect(modal).toContain("trpc.leads.sendAdHocEmailBulk.useMutation");
     expect(modal).toContain("send.mutate({ leadIds, subject, body, aiGenerated: byAi });");
     expect(modal).not.toContain("for (const leadId of leadIds)");
     expect(modal).toContain("disabled={!subject || isEmptyEmailBody(body) || sending || tooMany}");
     expect(src).toContain("const LEAD_BULK_SEND_MAX = 50;");
+    expect(read("client/src/pages/usip/Leads.tsx")).toContain("<SendEmailModal open={sendEmailOpen}");
     expect(read("server/routers/crm.ts")).toContain("export const LEAD_BULK_SEND_MAX = 50;");
   });
 });
@@ -305,7 +306,7 @@ describe("R50 · Use AI writes copy, not a draft", () => {
   });
 
   it("every Use AI beside a send form asks for preview copy for its recipient", () => {
-    const leads = read("client/src/pages/usip/Leads.tsx");
+    const leads = read("client/src/components/usip/SendEmailModal.tsx");
     expect(leads).toContain("compose.mutate({ prompt: aiPrompt, toLeadId: leadIds.length === 1 ? leadIds[0] : undefined, previewOnly: true })");
     const drawer = read("client/src/components/usip/RecordDrawer.tsx");
     expect(drawer).toContain("generate.mutate({ prompt: aiPrompt, toLeadId: leadId, previewOnly: true })");

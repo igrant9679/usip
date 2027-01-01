@@ -111,7 +111,7 @@ describe("notes, debriefs and written replies", () => {
 });
 
 describe("an email to leads or a contact, and a LinkedIn message", () => {
-  const leads = code("client/src/pages/usip/Leads.tsx"), drawer = code("client/src/components/usip/RecordDrawer.tsx"), linkedin = code("client/src/components/usip/detail/LinkedInActionsPanel.tsx");
+  const leads = code("client/src/components/usip/SendEmailModal.tsx"), drawer = code("client/src/components/usip/RecordDrawer.tsx"), linkedin = code("client/src/components/usip/detail/LinkedInActionsPanel.tsx");
 
   it("belongs to the leads ticked, in whatever order", () => {
     expect(lettersToLeads([30, 4, 200])).toBe(lettersToLeads([200, 30, 4]));

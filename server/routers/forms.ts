@@ -271,6 +271,9 @@ export const formsRouter = router({
           name,
           company,
           source: "webform",
+          how: `filled in the form "${form.title}"`,
+          wrote: str(data.message, 2000),
+          owned: ownerUserId != null,
         });
 
         // One lead per submit, so this is a single-record dispatch site. The

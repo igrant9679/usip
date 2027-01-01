@@ -7,15 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { RecordDrawer } from "@/components/usip/RecordDrawer";
-import { RichTextEditor } from "@/components/usip/RichTextEditor";
-import { isEmptyEmailBody } from "@shared/emailBody";
+import { LEAD_BULK_SEND_MAX, SendEmailModal } from "@/components/usip/SendEmailModal";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { trpc } from "@/lib/trpc";
-import { dropLetter, lettersToLeads, useKeptLetter } from "@/lib/keptDrafts";
 import { usePermissions } from "@/hooks/usePermissions";
 import {
   Loader2, Plus, Sparkles, Target, UserCheck,
-  MoreHorizontal, Pencil, Trash2, Send, Wand2, Download, UserPlus,
+  MoreHorizontal, Pencil, Trash2, Send, Download, UserPlus,
   Phone, Mail, Linkedin, Clock, CircleDot, Gauge, Inbox, ListPlus, ChevronDown,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -46,8 +44,6 @@ import {
 } from "@shared/leadFilters";
 
 const NEUTRAL_TONE = "bg-slate-200 text-slate-700";
-/** leads.sendAdHocEmailBulk's cap (server/routers/crm.ts LEAD_BULK_SEND_MAX). */
-const LEAD_BULK_SEND_MAX = 50;
 const PAGE_SIZE = 50;
 /** CSV export: fetched this many at a time, up to the most one file holds. */
 const LEAD_EXPORT_PAGE = 5000;
@@ -75,96 +71,6 @@ const TIER_TONE: Record<LeadTier, string> = {
 function tierBadge(grade: string | null | undefined): { label: string; cls: string } {
   const tier = tierForGrade(grade);
   return { label: leadTierLabel(tier), cls: tier ? TIER_TONE[tier] : NEUTRAL_TONE };
-}
-
-/* ─── Send Email Modal ──────────────────────────────────────────────────── */
-function SendEmailModal({ open, onOpenChange, leadIds, onComplete }: { open: boolean; onOpenChange: (v: boolean) => void; leadIds: number[]; onComplete: () => void }) {
-  const utils = trpc.useUtils();
-  // Kept under the leads ticked: one letter for the list was still there, ready to go, for the next ones.
-  const { subject, setSubject, body, setBody, byAi, setByAi } = useKeptLetter(lettersToLeads(leadIds));
-  const [aiPrompt, setAiPrompt] = useState("");
-  const [useAi, setUseAi] = useState(false);
-  const [sent, setSent] = useState(false);
-  // Copy only: "Use AI" fills this form and saves no draft (R50).
-  const compose = trpc.emailDrafts.compose.useMutation({
-    onSuccess: (d) => { setSubject(d.subject ?? ""); setBody(d.body ?? ""); setByAi(); setUseAi(false); },
-    onError: (e: any) => toast.error(e.message),
-  });
-  // One request for every selected lead, capped on the server, one result
-  // per lead (R5). It looped the single send from here, one call a lead.
-  const tooMany = leadIds.length > LEAD_BULK_SEND_MAX;
-  const send = trpc.leads.sendAdHocEmailBulk.useMutation({
-    onSuccess: (r, sent) => {
-      const failed = r.results.filter((x) => !x.ok);
-      if (r.sent === 0) { toast.error(failed[0]?.error ?? "Nothing was sent"); return; }
-      if (failed.length) toast.warning(`Sent to ${r.sent} of ${r.results.length}. ${failed.length} not sent: ${failed[0]?.error ?? "failed"}`);
-      dropLetter(lettersToLeads(sent.leadIds));
-      setSent(true);
-      invalidateLeadReads(utils);
-      onComplete();
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
-  const sending = send.isPending;
-  function sendAll() {
-    const go = () => send.mutate({ leadIds, subject, body, aiGenerated: byAi });
-    // One lead is the composer's own Send; several are a bulk send, said
-    // first with the number (audit U5, X1.8).
-    if (leadIds.length <= 1) { go(); return; }
-    confirmAction({
-      title: `Email ${leadIds.length} leads?`,
-      description: `"${subject}" goes to each of them separately.`,
-      count: { n: leadIds.length, one: "lead" },
-      consequence: { kind: "sends", channel: "email", n: leadIds.length },
-      confirmLabel: `Send ${leadIds.length}`,
-      destructive: false,
-    }, go);
-  }
-  function reset() { setAiPrompt(""); setUseAi(false); setSent(false); }
-  return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) { reset(); } onOpenChange(v); }}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader><DialogTitle className="flex items-center gap-2"><Send className="size-4 text-blue-500" />Send Email to {leadIds.length} lead{leadIds.length !== 1 ? "s" : ""}</DialogTitle></DialogHeader>
-        {sent ? (
-          <div className="py-8 text-center space-y-3">
-            <div className="text-4xl">✅</div>
-            <p className="text-sm text-muted-foreground">Email sent successfully.</p>
-            <Button variant="outline" onClick={reset}>Send another</Button>
-          </div>
-        ) : (
-          <div className="space-y-3 py-2">
-            <div className="flex items-center gap-2">
-              <Button variant={useAi ? "default" : "outline"} size="sm" onClick={() => setUseAi(!useAi)} className="gap-1.5">
-                <Wand2 className="size-3.5" />Use AI
-              </Button>
-              {useAi && (
-                <>
-                  <Input aria-label="Describe the email" placeholder="Describe the email…" value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value)} className="flex-1 h-8 text-sm" />
-                  <Button size="sm" onClick={() => compose.mutate({ prompt: aiPrompt, toLeadId: leadIds.length === 1 ? leadIds[0] : undefined, previewOnly: true })} disabled={!aiPrompt || compose.isPending}>
-                    {compose.isPending ? <Loader2 className="size-3.5 animate-spin" /> : "Generate"}
-                  </Button>
-                </>
-              )}
-            </div>
-            <div data-kept className="space-y-3">
-            <Input aria-label="Subject" placeholder="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
-            <RichTextEditor placeholder="Body…" value={body} onChange={setBody} minHeight="160px" compact aiContext={{ subject, leadId: leadIds.length === 1 ? leadIds[0] : undefined }} />
-            </div>
-            {tooMany && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">Send to at most {LEAD_BULK_SEND_MAX} leads at a time — {leadIds.length} are selected. For more, add them to a sequence.</p>
-            )}
-            <div className="flex gap-2 justify-end">
-              <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button onClick={sendAll} disabled={!subject || isEmptyEmailBody(body) || sending || tooMany}>
-                {sending ? <Loader2 className="size-4 animate-spin mr-1" /> : <Send className="size-4 mr-1" />}
-                Send
-              </Button>
-            </div>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 /* ─── Main Leads page ───────────────────────────────────────────────────── */
@@ -499,7 +405,7 @@ export default function Leads() {
                 fields={[
                   { key: "title", label: "Title", render: (l) => [l.title, l.company].filter(Boolean).join(" · ") || "—" },
                   { key: "email", label: "Email", render: (l) => l.email || "—" },
-                  { key: "source", label: "Source", render: (l) => l.source || "—" },
+                  { key: "source", label: "Source", render: (l) => (l.source ? leadSourceLabel(l.source) : "—") },
                   { key: "score", label: "Score", render: (l) => <><span className="font-mono tabular-nums">{l.score}</span> <span className={`ml-1 inline-block px-1.5 rounded text-xs ${l.grade ? GRADE_TONE[l.grade] ?? NEUTRAL_TONE : NEUTRAL_TONE}`}>{l.grade ?? "—"}</span> <span className="text-[10px] text-muted-foreground">{scoredAgo(l.scoredAt)}</span></> },
                   { key: "next", label: "Next action", render: (l) => <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{renderNextAction(l)}</span> },
                   { key: "status", label: "Status", render: (l) => LEAD_STATUS_LABEL[l.status as LeadStatus] ?? l.status },
@@ -533,7 +439,7 @@ export default function Leads() {
                       </td>
                       <td className={`${LIST_TD} text-muted-foreground`}><div className="max-w-[220px] truncate">{[l.title, l.company].filter(Boolean).join(" · ") || "—"}</div></td>
                       <td className={`${LIST_TD} text-muted-foreground`}><div className="max-w-[200px] truncate">{l.email || "—"}</div></td>
-                      <td className={`${LIST_TD} text-muted-foreground`}>{l.source || "—"}</td>
+                      <td className={`${LIST_TD} text-muted-foreground`}>{l.source ? leadSourceLabel(l.source) : "—"}</td>
                       <td className={`${LIST_TD} whitespace-nowrap`}>
                         <span className="font-mono tabular-nums">{l.score}</span>
                         {/* An unscored lead reads neutral in BOTH badges. It used

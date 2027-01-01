@@ -22,6 +22,7 @@ import { and, eq } from "drizzle-orm";
 import { isEmailEnabled, isInAppEnabled, memberWantsEmail, memberWantsInApp } from "@shared/notifyPolicy";
 import { escapeHtml } from "@shared/escapeHtml";
 import { readableMentions } from "@shared/mentions";
+import { theyWrote } from "@shared/enquiry";
 import { notifications, users, workspaceMembers, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { appUrl } from "../appUrl";
@@ -225,6 +226,10 @@ export interface LeadRoutedNotice {
   source: string;
   /** How it reached them, when "came in via <source>" isn't it. */
   how?: string;
+  /** What they wrote, quoted in the notice: it said who, and never what they wanted (2027-01-01). */
+  wrote?: string | null;
+  /** False when nobody owns it and this goes to the workspace's own contact. */
+  owned?: boolean;
 }
 
 /**
@@ -243,8 +248,11 @@ export async function notifyLeadRouted(notice: LeadRoutedNotice): Promise<boolea
     userId: notice.ownerUserId,
     event: "newLeadRouted",
     kind: "system",
-    title: `New lead routed to you: ${who}`,
-    body: `${who}${where ? ` from ${where}` : ""} ${notice.how ?? `came in via ${notice.source}`} and is now assigned to you.`,
+    title: notice.owned === false ? `New lead with no owner yet: ${who}` : `New lead routed to you: ${who}`,
+    body: [
+      `${who}${where ? ` from ${where}` : ""} ${notice.how ?? `came in via ${notice.source}`}${notice.owned === false ? ". Nobody owns this lead yet." : " and is now assigned to you."}`,
+      theyWrote(notice.wrote),
+    ].filter(Boolean).join(" "),
     relatedType: "lead",
     relatedId: notice.leadId,
   });

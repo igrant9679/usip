@@ -381,6 +381,9 @@ export const landingPagesRouter = router({
           name: [firstName, lastName].filter(Boolean).join(" ") || email || "Unknown",
           company,
           source: `landing:${page.slug}`,
+          how: `filled in the page "${page.name}"`,
+          wrote: str(data.message, 2000),
+          owned: ownerUserId != null,
         });
 
         // One lead per submit — see forms.submit. Public endpoint, so the
