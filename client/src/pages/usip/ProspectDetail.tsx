@@ -26,6 +26,7 @@ import { AddToMenu } from "@/components/usip/AddToMenu";
 import { ProfileImageUploader, ProfileImageSourceBadge } from "@/components/usip/ProspectAvatar";
 import { OutreachStanding } from "@/components/usip/people/OutreachStanding";
 import { EmailAddress, SendEmailButton } from "@/components/usip/WriteEmail";
+import { PersonDeals } from "@/components/usip/PersonDeals";
 import { LinkedInEnrichmentFullPanel } from "@/components/usip/people/LinkedInEnrichment";
 import { ProspectScoringPanel } from "@/components/usip/scoring/ProspectScoringPanel";
 import { IntelligenceDossier } from "@/components/usip/are/IntelligenceDossier";
@@ -260,6 +261,8 @@ export default function ProspectDetail() {
           <DetailSection title="Outreach">
             <OutreachStanding personId={id} email={p.email} />
           </DetailSection>
+
+          <PersonDeals person={p} name={fullName} />
 
           <DetailSection title="Contact">
             <div className="space-y-3 text-sm">

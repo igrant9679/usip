@@ -175,7 +175,7 @@ const WHY_NOT: Record<string, string> = {
  * in People is put among the contacts, and so is somebody a meeting typed in by
  * hand names, at the company named with it.
  */
-export async function whoTheyMet(db: Db, workspaceId: number, userId: number, m: typeof meetings.$inferSelect, company: string): Promise<{ accountId: number; contactId: number | null }> {
+export async function whoTheyMet(db: Db, workspaceId: number, userId: number, m: Pick<typeof meetings.$inferSelect, "relatedType" | "relatedId" | "contactEmail" | "contactName">, company: string): Promise<{ accountId: number; contactId: number | null }> {
   const no = (message: string): never => { throw new TRPCError({ code: "BAD_REQUEST", message }); };
   let contactId: number | null = null;
   if (m.relatedType === "account" && m.relatedId) return { accountId: m.relatedId, contactId: null };

@@ -54,6 +54,7 @@ import { useStageLabel } from "@/lib/stageLabels";
 import { AccountPlanPanel } from "@/components/usip/AccountPlanPanel";
 import { IntroducedBy } from "@/components/usip/IntroducedBy";
 import { EmailAddress } from "@/components/usip/WriteEmail";
+import { CompanyStartDeal } from "@/components/usip/PersonDeals";
 
 const RATING_STYLE: Record<string, string> = {
   excellent: "bg-emerald-100 text-emerald-800", good: "bg-blue-100 text-blue-800",
@@ -247,7 +248,10 @@ export default function CompanyProfile() {
                   <section className="rounded-lg border border-border">
                     <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
                       <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Deals ({opps.length})</div>
-                      <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setLocation("/pipeline")}>Open pipeline</Button>
+                      <div className="flex items-center gap-1.5">
+                        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setLocation("/pipeline")}>Open pipeline</Button>
+                        {!(c as any).archivedAt && <CompanyStartDeal company={{ id, name: c.name }} people={(contacts ?? []) as any[]} />}
+                      </div>
                     </div>
                     {opps.length > 0 ? (
                       <ul className="divide-y divide-border">

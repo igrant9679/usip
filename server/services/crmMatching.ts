@@ -31,6 +31,29 @@ export interface AccountIdentity {
   ownerUserId?: number | undefined;
 }
 
+/** The account findOrCreateAccount would find: by web address, then by name. None is made. */
+export async function findAccount(
+  db: ReadDb,
+  workspaceId: number,
+  identity: { companyName?: string | null; companyDomain?: string | null },
+): Promise<number | null> {
+  if (identity.companyDomain) {
+    const [byDomain] = await db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(and(attachableAccount(workspaceId), eq(accounts.domain, identity.companyDomain)))
+      .limit(1);
+    if (byDomain) return byDomain.id;
+  }
+  if (!identity.companyName) return null;
+  const [byName] = await db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(and(attachableAccount(workspaceId), eq(accounts.name, identity.companyName)))
+    .limit(1);
+  return byName?.id ?? null;
+}
+
 /**
  * The account for this company, creating it if there is none.
  *
@@ -49,20 +72,8 @@ export async function findOrCreateAccount(
   workspaceId: number,
   identity: AccountIdentity,
 ): Promise<number> {
-  if (identity.companyDomain) {
-    const [byDomain] = await db
-      .select({ id: accounts.id })
-      .from(accounts)
-      .where(and(attachableAccount(workspaceId), eq(accounts.domain, identity.companyDomain)))
-      .limit(1);
-    if (byDomain) return byDomain.id;
-  }
-  const [byName] = await db
-    .select({ id: accounts.id })
-    .from(accounts)
-    .where(and(attachableAccount(workspaceId), eq(accounts.name, identity.companyName)))
-    .limit(1);
-  if (byName) return byName.id;
+  const there = await findAccount(db, workspaceId, identity);
+  if (there) return there;
 
   const [created] = await db
     .insert(accounts)

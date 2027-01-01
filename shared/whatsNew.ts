@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "deal-from-a-page",
+    at: "2027-01-01T13:50:00Z",
+    title: "Start a deal from a person's or a company's page",
+    body: "A person's page now lists the deals they are on and the open ones at their company, with Start a deal below them. A company's page has the button on its Deals tab. Give it a name, and an amount if one was said. It starts in the first stage of your pipeline with the person on it. If a deal is open there already, the box says so first.",
+    href: "/v2/people",
+  },
+  {
     id: "answer-where-you-read",
     at: "2027-01-01T12:50:00Z",
     title: "Answer a reply right where you read it",
