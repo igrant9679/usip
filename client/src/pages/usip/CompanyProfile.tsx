@@ -468,7 +468,7 @@ function Detail({ icon: Icon, label, value }: { icon: any; label: string; value?
       <Icon className="size-4 mt-0.5 shrink-0 text-muted-foreground" />
       <div className="min-w-0">
         <div className="text-[11px] text-muted-foreground">{label}</div>
-        <div className="truncate">{value || <span className="text-muted-foreground">—</span>}</div>
+        <div className="break-words">{value || <span className="text-muted-foreground">—</span>}</div>
       </div>
     </div>
   );

@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "correct-a-person-once",
+    at: "2027-01-01T18:48:00Z",
+    title: "Put a person's name or job title right once",
+    body: "Correct a name, a job title or a phone number on a person's page, and their contact, their lead and the campaigns they are in have it too. Until now only a new email address did that, so their deals and sequences went on with the old name. An email address, LinkedIn profile or website you type is checked before it is saved.",
+    href: "/v2/people",
+  },
+  {
     id: "deal-stops-campaign",
     at: "2027-01-01T18:47:00Z",
     title: "Start a deal, and your campaigns stop writing to them",

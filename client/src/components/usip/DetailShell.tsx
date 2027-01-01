@@ -53,7 +53,8 @@ export function DetailHeader({
           ) : null)}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-semibold tracking-tight truncate max-w-full">{title}</h1>
+              {/* Whole in a narrow page: cut, a long name stood nowhere on a phone. */}
+              <h1 title={title} className="text-xl font-semibold tracking-tight max-w-full break-words @3xl/page:truncate">{title}</h1>
               {badges}
             </div>
             {meta && <div className="mt-1 flex items-center gap-3 text-[13px] text-muted-foreground flex-wrap">{meta}</div>}
@@ -98,7 +99,7 @@ export function DetailFact({ icon: Icon, label, value }: { icon?: any; label: st
   return (
     <div className="min-w-0">
       <div className="text-[11px] text-muted-foreground flex items-center gap-1">{Icon ? <Icon className="size-3" /> : null}{label}</div>
-      <div className="text-[13px] truncate">{value}</div>
+      <div className="text-[13px] break-words">{value}</div>
     </div>
   );
 }

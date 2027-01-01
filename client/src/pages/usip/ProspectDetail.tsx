@@ -27,6 +27,7 @@ import { ProfileImageUploader, ProfileImageSourceBadge } from "@/components/usip
 import { OutreachStanding } from "@/components/usip/people/OutreachStanding";
 import { EmailAddress, SendEmailButton } from "@/components/usip/WriteEmail";
 import { PersonDeals } from "@/components/usip/PersonDeals";
+import { EditPersonDialog } from "@/components/usip/EditPersonDialog";
 import { LinkedInEnrichmentFullPanel } from "@/components/usip/people/LinkedInEnrichment";
 import { ProspectScoringPanel } from "@/components/usip/scoring/ProspectScoringPanel";
 import { IntelligenceDossier } from "@/components/usip/are/IntelligenceDossier";
@@ -35,10 +36,6 @@ import { confirmAction } from "@/components/usip/Common";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { confirmPaidLookup, useSourceBudgets } from "@/components/usip/SpendPreview";
 import {
@@ -63,7 +60,7 @@ import {
   Globe,
   Calendar,
 } from "lucide-react";
-import { invalidateCompanyReads, invalidatePeopleReads } from "@/lib/entityCache";
+import { invalidatePeopleReads } from "@/lib/entityCache";
 
 /** The centre's tabs, kept in the address as ?tab= (layout step 5 part 3). */
 const PERSON_TABS = ["activities", "notes", "files", "tasks", "linkedin", "campaigns", "sources"] as const;
@@ -74,23 +71,6 @@ function tierStyle(tier: string | null) {
   if (tier === "medium") return { c: "bg-amber-500/15 text-amber-800 dark:text-amber-400", Icon: AlertTriangle };
   if (tier === "low") return { c: "bg-red-500/15 text-red-700 dark:text-red-400", Icon: AlertCircle };
   return { c: "bg-muted text-muted-foreground", Icon: AlertCircle };
-}
-
-interface EditDraft {
-  firstName: string;
-  lastName: string;
-  title: string;
-  company: string;
-  companyDomain: string;
-  linkedinUrl: string;
-  email: string;
-  phone: string;
-  city: string;
-  state: string;
-  country: string;
-  /** IANA zone (F18): where recipient-time sequences schedule this person. */
-  timezone: string;
-  industry: string;
 }
 
 export default function ProspectDetail() {
@@ -106,11 +86,6 @@ export default function ProspectDetail() {
     { ids: [id] },
     { enabled: !Number.isNaN(id) && id > 0 },
   );
-  // A changed address comes back unverified (R51); say so where Verify is.
-  const update = trpc.prospects.update.useMutation({
-    onSuccess: (r) => { toast.success(r.emailUnverified ? "Saved — the new email is unverified until you verify it" : "Saved"); invalidatePeopleReads(utils); invalidateCompanyReads(utils); setEditing(null); },
-    onError: (e) => toast.error(e.message),
-  });
   const archive = trpc.prospects.archive.useMutation({
     onSuccess: () => { toast.success("Archived — hidden from People until restored"); invalidatePeopleReads(utils); },
     onError: (e) => toast.error(e.message),
@@ -148,7 +123,7 @@ export default function ProspectDetail() {
     onError: (e) => toast.error(e.message),
   });
 
-  const [editing, setEditing] = useState<EditDraft | null>(null);
+  const [editing, setEditing] = useState(false);
   const [tab, setTab] = useUrlState("tab", urlParam.oneOf(PERSON_TABS, "activities"));
 
   // A failed load and a missing person are different facts (audit X1.6).
@@ -169,21 +144,6 @@ export default function ProspectDetail() {
   const campaigns = (enrollments?.[id]?.campaigns ?? []) as any[];
   const { c: tierClass, Icon: TierIcon } = tierStyle(p.confidenceTier);
 
-  const startEdit = () => setEditing({
-    firstName: p.firstName ?? "",
-    lastName: p.lastName ?? "",
-    title: p.title ?? "",
-    company: p.company ?? "",
-    companyDomain: p.companyDomain ?? "",
-    linkedinUrl: p.linkedinUrl ?? "",
-    email: p.email ?? "",
-    phone: p.phone ?? "",
-    city: p.city ?? "",
-    state: p.state ?? "",
-    country: p.country ?? "",
-    timezone: (p as { timezone?: string | null }).timezone ?? "",
-    industry: p.industry ?? "",
-  });
 
   return (
     <Shell title={fullName}>
@@ -232,7 +192,7 @@ export default function ProspectDetail() {
             {reEnrich.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
             Re-enrich
           </Button>
-          <Button variant="outline" size="sm" onClick={startEdit} className="gap-1.5"><Pencil className="size-3.5" /> Edit</Button>
+          <Button variant="outline" size="sm" onClick={() => setEditing(true)} className="gap-1.5"><Pencil className="size-3.5" /> Edit</Button>
           {/* Awaiting review, the page can approve as well as archive (audit 2026-10-20, P17). */}
           {p.verificationStatus === "needs_review" && (
             <Button variant="outline" size="sm" onClick={() => approve.mutate({ ids: [id], decision: "verified" })} disabled={approve.isPending} className="gap-1.5">
@@ -402,33 +362,7 @@ export default function ProspectDetail() {
       </RecordLayout>
       </RecordPage>
 
-      {/* Edit dialog */}
-      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-2xl max-h-[90dvh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Edit prospect</DialogTitle></DialogHeader>
-          {editing && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(["firstName","lastName","title","company","companyDomain","industry","email","phone","linkedinUrl","city","state","country","timezone"] as const).map((k) => (
-                <div key={k} className="space-y-1.5">
-                  <Label className="text-xs capitalize">{k.replace(/([A-Z])/g, " $1")}</Label>
-                  <Input aria-label={k.replace(/([A-Z])/g, " $1")} value={(editing as any)[k]} onChange={(e) => setEditing({ ...editing, [k]: e.target.value })} />
-                </div>
-              ))}
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
-            <Button
-              onClick={() => editing && update.mutate({ id, ...editing })}
-              disabled={update.isPending}
-              className="gap-1.5"
-            >
-              {update.isPending && <Loader2 className="size-3.5 animate-spin" />}
-              Save changes
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {editing && <EditPersonDialog person={p} onClose={() => setEditing(false)} />}
     </Shell>
   );
 }

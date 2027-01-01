@@ -45,11 +45,7 @@ export type AddedPerson = {
 };
 
 export async function addPersonByHand(db: Db, workspaceId: number, input: PersonByHand): Promise<AddedPerson> {
-  const email = usableEmailOrNull(input.email);
-  if (input.email?.trim() && !email) throw refuse("That isn't a whole email address.");
-  const slug = input.linkedinUrl?.trim() ? extractLinkedInIdentifier(input.linkedinUrl) : null;
-  if (input.linkedinUrl?.trim() && !slug) throw refuse("That isn't the address of a LinkedIn profile. It looks like linkedin.com/in/their-name.");
-  const linkedinUrl = slug ? `https://www.linkedin.com/in/${slug}` : null;
+  const email = emailTyped(input.email), linkedinUrl = profileTyped(input.linkedinUrl);
   const company = await companyOf(db, workspaceId, input, email);
 
   const row = {
@@ -93,6 +89,21 @@ async function companyOf(db: Db, workspaceId: number, input: PersonByHand, email
   if (!domain) return null;
   const at = await db.select(cols).from(accounts).where(and(live, eq(accounts.normalizedDomain, domain))).limit(2);
   return at.length === 1 ? at[0] : null;
+}
+
+/** What was typed as somebody's email address. Blank is none; half an address is refused. */
+export function emailTyped(raw: string | null | undefined): string | null {
+  const email = usableEmailOrNull(raw);
+  if (raw?.trim() && !email) throw refuse("That isn't a whole email address.");
+  return email;
+}
+
+/** What was typed as somebody's LinkedIn profile, as a link that opens: "linkedin.com/in/…" alone led nowhere. */
+export function profileTyped(raw: string | null | undefined): string | null {
+  if (!raw?.trim()) return null;
+  const slug = extractLinkedInIdentifier(raw);
+  if (!slug) throw refuse("That isn't the address of a LinkedIn profile. It looks like linkedin.com/in/their-name.");
+  return `https://www.linkedin.com/in/${slug}`;
 }
 
 /** What was typed as a company's website, as its domain. Blank is none; anything else that isn't one is refused. */

@@ -53,7 +53,7 @@ import { closedStageKeys, invalidateStageIndex, openingStageFor, resolvedStageFo
 import { makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
 import { describeSuppression, findSuppression, leadLinkedinUrl, personIdForLead } from "../services/suppression";
 import { markedDeparted } from "../services/personStanding";
-import { carryCorrectedAddress } from "../services/addressFollow";
+import { carryCorrectedAddress, carryCorrectedDetails } from "../services/addressFollow";
 import { trackingChoice } from "../services/email/trackingChoice";
 import { withOpenImage } from "../services/email/openImage";
 import { notifyIfEnabled, notifyLeadRouted } from "../services/policyNotify";
@@ -82,7 +82,7 @@ import { printableName } from "@shared/fieldHygiene";
 import { renderMergeFields, resolveBookingUrl, scrubForSend } from "../mergeVars";
 import { carryCompanyEdit } from "../services/company/associationService";
 import { businessDomainFromEmail, normalizedAccountFields } from "../services/company/normalize";
-import { companyHere, isItsSite, typedByHand, websiteTyped } from "../services/addedByHand";
+import { companyHere, emailTyped, isItsSite, typedByHand, websiteTyped } from "../services/addedByHand";
 import { accountMatchesForLead, findContactByEmail } from "../services/crmMatching";
 import { applyTerritoryRules } from "../services/companyRouting";
 import { companyPlace } from "@shared/places";
@@ -346,7 +346,8 @@ export const CONTACT_PATCH = z.object({
 
 export const LEAD_PATCH = z.object({
   firstName: z.string().min(1).max(80).optional(),
-  lastName: z.string().min(1).max(80).optional(),
+  /** Blank when nobody knows it: their other details can still be put right. */
+  lastName: z.string().max(80).optional(),
   email: optText(320),
   phone: optText(40),
   company: optText(200),
@@ -705,6 +706,7 @@ export const contactsRouter = router({
     // A new address is unverified: it kept the old address's verdict, so one
     // nobody had checked read as valid (as People did until R51).
     const readdressed = input.patch.email !== undefined && (input.patch.email ?? "").trim().toLowerCase() !== (before.email ?? "").trim().toLowerCase();
+    if (readdressed) emailTyped(input.patch.email);
     // So does "they have left the company", which a reply noted about the old one.
     const cf = (input.patch as { customFields?: Record<string, unknown> | null }).customFields ?? (before.customFields as Record<string, unknown> | null);
     const returned = readdressed && markedDeparted(cf) ? { customFields: { ...cf, departed: false } } : {};
@@ -712,6 +714,7 @@ export const contactsRouter = router({
       .where(and(eq(contacts.id, input.id), eq(contacts.workspaceId, ctx.workspace.id)));
     // Their People, lead and campaign rows kept the old address (2026-12-25).
     if (readdressed) await carryCorrectedAddress(db, ctx.workspace.id, { on: { contactId: input.id }, from: before.email, to: input.patch.email, actorUserId: ctx.user.id });
+    await carryCorrectedDetails(db, ctx.workspace.id, { on: { contactId: input.id }, before, after: input.patch, actorUserId: ctx.user.id });
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "contact", entityId: input.id, before, after: input.patch });
     void import("../services/workflowEngine")
       .then((m) => m.fireRecordUpdated(ctx.workspace.id, "contact", input.id, before, input.patch, before.ownerUserId ?? null))
@@ -1454,9 +1457,11 @@ export const leadsRouter = router({
     if (Object.keys(input.patch).length === 0) return { ok: true };
     // As for a contact: a new address drops "has left the company", which was about the old one.
     const readdressed = input.patch.email !== undefined && (input.patch.email ?? "").trim().toLowerCase() !== (before.email ?? "").trim().toLowerCase();
+    if (readdressed) emailTyped(input.patch.email);
     const returned = readdressed && markedDeparted(before.customFields) ? { customFields: { ...(before.customFields as Record<string, unknown>), departed: false } } : {};
     await db.update(leads).set({ ...input.patch, ...returned }).where(and(eq(leads.id, input.id), eq(leads.workspaceId, ctx.workspace.id)));
     if (readdressed) await carryCorrectedAddress(db, ctx.workspace.id, { on: { leadId: input.id }, from: before.email, to: input.patch.email, actorUserId: ctx.user.id });
+    await carryCorrectedDetails(db, ctx.workspace.id, { on: { leadId: input.id }, before, after: input.patch, actorUserId: ctx.user.id });
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "lead", entityId: input.id, before, after: input.patch });
 
     // record_updated was offered in the rule builder but had no dispatch site

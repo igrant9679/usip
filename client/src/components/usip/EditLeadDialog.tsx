@@ -11,20 +11,20 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LEAD_EDIT_STATUSES, leadEditPatch, type LeadEditValues } from "@/lib/leadEdit";
-import { invalidateLeadReads } from "@/lib/entityCache";
+import { invalidateLeadReads, invalidatePeopleReads } from "@/lib/entityCache";
 
 export function EditLeadDialog({ lead, open, onOpenChange, onSaved }: { lead: any; open: boolean; onOpenChange: (v: boolean) => void; onSaved?: () => void }) {
   const utils = trpc.useUtils();
   const { data: members = [] } = trpc.workspace.members.useQuery(undefined, { enabled: open });
   const updateMut = trpc.leads.update.useMutation({
-    onSuccess: () => { toast.success("Lead updated"); invalidateLeadReads(utils); onSaved?.(); onOpenChange(false); },
+    onSuccess: () => { toast.success("Lead updated"); invalidateLeadReads(utils); void invalidatePeopleReads(utils); onSaved?.(); onOpenChange(false); },
     onError: (e: any) => toast.error(e.message),
   });
   const converted = lead?.status === "converted";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Edit Lead</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Edit lead</DialogTitle></DialogHeader>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -36,10 +36,10 @@ export function EditLeadDialog({ lead, open, onOpenChange, onSaved }: { lead: an
         >
           <div className="grid grid-cols-2 gap-3">
             <Field name="firstName" label="First name" required defaultValue={lead?.firstName} />
-            <Field name="lastName" label="Last name" required defaultValue={lead?.lastName} />
+            <Field name="lastName" label="Last name" defaultValue={lead?.lastName} />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field name="email" label="Email" type="email" defaultValue={lead?.email} />
+            <Field name="email" label="Email" defaultValue={lead?.email} />
             <Field name="phone" label="Phone" type="tel" defaultValue={lead?.phone} />
           </div>
           <div className="grid grid-cols-2 gap-3">
