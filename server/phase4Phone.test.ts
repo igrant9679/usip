@@ -303,7 +303,7 @@ describe("the audit's screens each use the fix (O58, R78, G65, P45, P59, A65)", 
 
   it("the campaign's eight tabs scroll in their strip; log rows stack (A65)", () => {
     const s = read("client/src/pages/usip/ARECampaignDetail.tsx");
-    expect(s).toContain('<TabsList className="bg-muted/50 border max-w-full overflow-x-auto justify-start">');
+    expect(s).toContain('className="bg-muted/50 border max-w-full overflow-x-auto justify-start scroll-mt-4">');
     expect(s).toContain("w-full px-3 py-2 flex flex-wrap sm:flex-nowrap items-start");
     expect(s).toContain("basis-full sm:basis-auto min-w-0 sm:flex-1");
     expect(s).toContain('"pl-3 sm:pl-[180px] pr-3 pb-3 space-y-2"');

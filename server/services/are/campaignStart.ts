@@ -15,6 +15,7 @@ import { TIMEZONE_UNSET_ON_LAUNCH } from "@shared/sendWindow";
 import { WORTH_KNOWING, activateDialog } from "@shared/campaignStart";
 import { SAMPLE_CANT_START, isSampleCampaign } from "@shared/sampleCampaign";
 import { campaignCapMessage, campaignHeadroom } from "./campaignConcurrency";
+import { campaignsInLine } from "./campaignInLine";
 import { campaignPreflight, preflightRefusal } from "./campaignPreflight";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -80,7 +81,7 @@ export async function campaignStatusCard(
     sendWindowStartHour: workspaceSettings.sendWindowStartHour, sendWindowEndHour: workspaceSettings.sendWindowEndHour,
     sendWindowDays: workspaceSettings.sendWindowDays, timezone: workspaceSettings.timezone, outboundPausedAt: workspaceSettings.outboundPausedAt,
   }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, workspaceId)).limit(1);
-  const { checks } = await campaignPreflight(db, workspaceId, c, viewer);
-  const d = activateDialog(c, settings as Parameters<typeof activateDialog>[1], checks);
-  return { description: [d.title, d.lead, ...(d.lines.length ? [WORTH_KNOWING, ...d.lines.map((l) => `• ${l}`)] : [])].join("\n") };
+  const [{ checks }, inLine] = await Promise.all([campaignPreflight(db, workspaceId, c, viewer), campaignsInLine(db, workspaceId, [c]).catch(() => null)]);
+  const d = activateDialog(c, settings as Parameters<typeof activateDialog>[1], checks, inLine?.get(c.id));
+  return { description: [d.title, ...(d.blocked || !d.who ? [] : [d.who]), d.lead, ...(d.lines.length ? [WORTH_KNOWING, ...d.lines.map((l) => `• ${l}`)] : [])].join("\n") };
 }

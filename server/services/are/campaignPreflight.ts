@@ -31,6 +31,7 @@ import { campaignChannelOn } from "@shared/areSequenceSteps";
 import { campaignSources } from "@shared/areSources";
 import { CANT_START, LINKEDIN_HREF, NO_AUDIENCE, NO_LINKEDIN, NO_SENDER, SENDER_HREF } from "@shared/startRefusal";
 import { campaignAudience } from "./campaignAudience";
+import { carryingOn } from "./campaignInLine";
 import { pickLinkedInAccount } from "./linkedinStep";
 import { peopleWithGaps } from "./stepGaps";
 import { getReoonKey } from "../reoon";
@@ -179,7 +180,7 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
       checks.push({
         key: "gaps", label: "Unfinished messages", ok: false, blocking: false,
         detail: `${gaps.size.toLocaleString("en-US")} ${one ? "person's message has" : "people's messages have"} a gap to fill in, like ${like}. Nothing goes to ${one ? "them" : "those people"} until somebody fills it in.`,
-        href: `/are/campaigns/${c.id}?tab=sequences&seq=gaps`,
+        href: `/are/campaigns/${c.id}?tab=sequences&seq=gaps#lists`,
       });
     }
   }
@@ -189,7 +190,7 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
      passed. Nothing said so, and by 2026-12-31 about 230 people in paused
      campaigns had heard nothing for 41 to 48 days. Said, never blocking. */
   {
-    const quiet = await quietPeople(db, workspaceId, c.id).catch(() => null);
+    const quiet = await quietPeople(db, workspaceId, c).catch(() => null);
     if (quiet && quiet.people > 0) {
       const one = quiet.people === 1;
       checks.push({
@@ -231,15 +232,22 @@ export async function campaignPreflight(db: Db, workspaceId: number, c: Prefligh
   return { checks, blockers: checks.filter((x) => x.blocking) };
 }
 
-/** People with a step still to come whose last one went out over QUIET_DAYS ago, and the longest silence among them. */
-async function quietPeople(db: Db, workspaceId: number, campaignId: number, now: number = Date.now()): Promise<{ people: number; longest: number }> {
-  const rows = await db.select({ who: areExecutionQueue.prospectQueueId, status: areExecutionQueue.status, sentAt: areExecutionQueue.executedAt })
-    .from(areExecutionQueue)
-    .where(and(eq(areExecutionQueue.workspaceId, workspaceId), eq(areExecutionQueue.campaignId, campaignId), inArray(areExecutionQueue.status, ["scheduled", "sent"])));
-  const waiting = new Set(rows.filter((r) => r.status === "scheduled").map((r) => r.who));
+/**
+ * People who carry on when it starts and whose last message went out over
+ * QUIET_DAYS ago, and the longest silence among them. Somebody whose email is
+ * on hold doesn't carry on, so isn't one (2027-01-01).
+ */
+async function quietPeople(db: Db, workspaceId: number, c: PreflightCampaign, now: number = Date.now()): Promise<{ people: number; longest: number }> {
+  const [carrying, rows] = await Promise.all([
+    carryingOn(db, workspaceId, [c]),
+    db.select({ who: areExecutionQueue.prospectQueueId, sentAt: areExecutionQueue.executedAt })
+      .from(areExecutionQueue)
+      .where(and(eq(areExecutionQueue.workspaceId, workspaceId), eq(areExecutionQueue.campaignId, c.id), eq(areExecutionQueue.status, "sent"))),
+  ]);
+  const waiting = carrying.get(c.id)!;
   const last = new Map<number, number>();
   for (const r of rows) {
-    if (r.status !== "sent" || !r.sentAt || !waiting.has(r.who)) continue;
+    if (!r.sentAt || !waiting.has(r.who)) continue;
     last.set(r.who, Math.max(last.get(r.who) ?? 0, new Date(r.sentAt).getTime()));
   }
   const silent = Array.from(last.values()).map((t) => Math.floor((now - t) / 86_400_000)).filter((d) => d > QUIET_DAYS);

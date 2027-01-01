@@ -55,6 +55,8 @@ import { APPROVE_THRESHOLD_START, approveThresholdSummary } from "@shared/areApp
 import { EMPLOYEE_BANDS, employeeRangeOf, personaToTargeting, wizardDefaults, type EmployeeBand } from "./areCampaignsModel";
 import { AreSubNav } from "@/components/usip/are/AreSubNav";
 import { areAutonomyLabel, areStatusLabel, areCampaignIsCompleted, ARE_COMPLETED_HINT } from "@shared/areCampaignLabels";
+import { inLineParts } from "@shared/campaignInLine";
+import { isSampleCampaign } from "@shared/sampleCampaign";
 import { invalidateCampaignReads } from "@/lib/entityCache";
 import { pressable } from "@/lib/pressable";
 import { useIsMobile } from "@/hooks/useMobile";
@@ -214,6 +216,10 @@ export default function ARECampaigns() {
   );
   const { data: campaignCount } = trpc.are.campaigns.count.useQuery({ archived: showArchived, ...(statusFilter ? { status: statusFilter } : {}) });
   const listPages = Math.max(1, Math.ceil((campaignCount?.total ?? 0) / CAMPAIGN_PAGE));
+  // Who each would write to if it ran: read after the list, which doesn't wait for it.
+  const inLineIds = showArchived ? [] : (campaigns ?? []).filter((c) => !isSampleCampaign(c.name)).map((c) => c.id);
+  const { data: inLineRows } = trpc.are.campaigns.inLine.useQuery({ ids: inLineIds }, { enabled: inLineIds.length > 0, placeholderData: (prev) => prev });
+  const inLineOf = new Map((inLineRows ?? []).map((r) => [r.id, inLineParts(r)]));
   // ?new=1 (the hub's New Campaign, A76) opens the wizard, once.
   const [showCreate, setShowCreate] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("new") === "1");
   useEffect(() => {
@@ -459,6 +465,19 @@ export default function ARECampaigns() {
       <Badge variant="secondary" className="text-[10px]">{areAutonomyLabel(c.autonomyMode)}</Badge>
     </>
   );
+  // Which to start, or what an active one is doing: who is next, and who waits for what.
+  const campaignInLine = (c: CampaignRow) => {
+    const l = inLineOf.get(c.id);
+    if (!l) return null;
+    const link = "underline-offset-2 hover:underline";
+    return (
+      <span data-in-line className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground tabular-nums">
+        <span className={l.total ? "font-medium text-foreground" : undefined} title="People who get their next message, or their first, while the campaign runs">{l.line}</span>
+        {l.toApprove && <><span aria-hidden>·</span><Link href={`/are/campaigns/${c.id}#lists`} className={link} onClick={(e) => e.stopPropagation()} title="People waiting for somebody's approval">{l.toApprove}</Link></>}
+        {l.held && <><span aria-hidden>·</span><Link href={`/are/campaigns/${c.id}?hold=1#lists`} className={link} onClick={(e) => e.stopPropagation()} title="Their address is not marked valid, so their email waits">{l.held}</Link></>}
+      </span>
+    );
+  };
   // A campaign's own actions: the table's last column and a phone card's footer.
   // The one used most is a button; the rest are in the menu (2027-01-01).
   const campaignActions = (c: CampaignRow) => (
@@ -592,6 +611,7 @@ export default function ARECampaigns() {
                     <div className="space-y-1">
                       {campaignName(c)}
                       <div className="flex flex-wrap items-center gap-1">{campaignBadges(c)}</div>
+                      {campaignInLine(c)}
                     </div>
                   )}
                   fields={[
@@ -620,6 +640,7 @@ export default function ARECampaigns() {
                             {campaignName(c, "max-w-[260px]")}
                             {campaignBadges(c)}
                           </div>
+                          {campaignInLine(c) && <div className="mt-0.5 pl-[18px]">{campaignInLine(c)}</div>}
                         </td>
                         <td className={`${LIST_TD} text-right tabular-nums`}>{c.prospectsDiscovered}</td>
                         <td className={`${LIST_TD} text-right tabular-nums`}>{c.prospectsEnriched}</td>

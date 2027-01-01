@@ -71,7 +71,7 @@ import { ActiveSequenceTimeline } from "@/components/usip/are/ActiveSequenceTime
 import { AreMessageDialog } from "@/components/usip/are/AreMessageDialog";
 import { IntelligenceDossier } from "@/components/usip/are/IntelligenceDossier";
 import { CampaignResearchCard } from "@/components/usip/are/CampaignResearchCard";
-import { CampaignStallPanel } from "@/components/usip/are/CampaignStallPanel";
+import { CampaignStallPanel, STALL_JUMPS, type StallJump } from "@/components/usip/are/CampaignStallPanel";
 import { useCampaignSwitch } from "@/components/usip/are/activateConfirm";
 import { CampaignSourceHealth } from "@/components/usip/are/CampaignSourceHealth";
 import { PlaceVerdictBadge } from "@/components/usip/are/PlaceVerdictBadge";
@@ -2319,6 +2319,10 @@ function SignalRow({ s, onOpen, selected, onToggleSelect }: { s: SignalFeedRow; 
 }
 
 /* ─── Main page ────────────────────────────────────────────────────────────── */
+/** The tabs with its people in them: what a link ending in #lists opens on. */
+const CAMPAIGN_LISTS = "lists";
+const bringListsIntoView = () => setTimeout(() => document.getElementById(CAMPAIGN_LISTS)?.scrollIntoView({ block: "start" }), 0);
+
 const AddExistingProspectsDialog = lazyChunk(() => import("@/components/usip/are/AddExistingProspectsDialog").then((m) => ({ default: m.AddExistingProspectsDialog })));
 
 /**
@@ -2362,6 +2366,12 @@ function ARECampaignDetailPage() {
     });
   }, [tab]);
   const opened = (t: string) => validId && (tab === t || openedTabs.has(t));
+  // A link that ends in #lists is about the people in it, and those are below
+  // the figures and the panel: bring them up once the page is there.
+  const campaignRead = !!campaign;
+  useEffect(() => {
+    if (campaignRead && window.location.hash === `#${CAMPAIGN_LISTS}`) bringListsIntoView();
+  }, [campaignRead]);
   const pageVisible = usePageVisible();
   // A page of the review queue, and the counts for all of it (A45). The tab
   // opens on the rows that still need a decision, so an approved prospect
@@ -2643,14 +2653,15 @@ function ARECampaignDetailPage() {
   const [dossierTab, setDossierTab] = useState<"intel" | "notes">("intel");
   // The dossier's "Open in Sequences" (U23).
   const [seqFocus, setSeqFocus] = useState<SequenceFocus | null>(null);
-  // "Why is nothing sending" leads to the people whose messages have a gap.
+  // "Why is nothing sending" leads to the people each of its counts is about.
   const [, setSeqFilter] = useUrlState<FilterKey>("seq", urlParam.oneOf(FILTERS, "enrolled"));
   const [, setSeqSearch] = useUrlState("seqq", urlParam.string());
-  const jumpTo = (to: string) => {
-    if (to !== "gaps") { setTab(to); return; }
-    setTab("sequences");
-    setSeqSearch("");
-    setSeqFilter("gaps");
+  const jumpTo = (to: StallJump) => {
+    const j = STALL_JUMPS[to];
+    setTab(j.tab);
+    if (j.gaps) { setSeqSearch(""); setSeqFilter("gaps"); }
+    if (j.people) { setProspectSearch(""); setProspectView(j.people.view); setHoldFilter(j.people.hold); setEnrichFilter(j.people.enrich); }
+    bringListsIntoView();
   };
   const openInSequences = (p: DossierProspect) => {
     const nm = `${p.firstName ?? ""} ${p.lastName ?? ""}`.trim();
@@ -3069,7 +3080,7 @@ function ARECampaignDetailPage() {
         {/* ── Tabs ── */}
         <Tabs value={tab} onValueChange={setTab}>
           {/* Eight tabs are wider than a phone: the strip scrolls, the page does not (A65). */}
-          <TabsList className="bg-muted/50 border max-w-full overflow-x-auto justify-start">
+          <TabsList id={CAMPAIGN_LISTS} className="bg-muted/50 border max-w-full overflow-x-auto justify-start scroll-mt-4">
             <TabsTrigger value="prospects" className="text-xs gap-1.5">
               <Users className="size-3.5" />
               Prospects

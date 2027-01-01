@@ -11,6 +11,7 @@
 import { describeSendWindow, normalizeSendWindow } from "./sendWindow";
 import { approveThresholdSummary } from "./areApproveThreshold";
 import { SAMPLE_CANT_START, isSampleCampaign } from "./sampleCampaign";
+import { inLineSentence, type InLine } from "./campaignInLine";
 
 export interface ActivatingCampaign {
   /** When given, the pre-flight is read before the confirm (F15). */
@@ -50,9 +51,10 @@ export function activateMessage(c: ActivatingCampaign, settings: SendWindowFacts
 
 /**
  * The dialog Activate raises, given the pre-flight (or none, when it could
- * not be read: the server still refuses the blockers). Pure, for the tests.
+ * not be read: the server still refuses the blockers) and who is in line.
+ * Pure, for the tests.
  */
-export function activateDialog(c: ActivatingCampaign, settings: SendWindowFacts | null | undefined, checks: PreflightLine[] | null) {
+export function activateDialog(c: ActivatingCampaign, settings: SendWindowFacts | null | undefined, checks: PreflightLine[] | null, inLine?: InLine | null) {
   const blockers = (checks ?? []).filter((x) => x.blocking);
   const warnings = (checks ?? []).filter((x) => !x.ok && !x.blocking);
   // Nothing to fix there: its people are made up.
@@ -69,6 +71,8 @@ export function activateDialog(c: ActivatingCampaign, settings: SendWindowFacts 
   return {
     blocked: false as const,
     title: `Activate "${c.name}" and start sending?`,
+    // Who hears from it stands first, by itself: that is what is being decided.
+    who: inLine ? inLineSentence(inLine) : null,
     lead: activateMessage(c, settings),
     lines: warnings.map((w) => `${w.label}: ${w.detail}`),
     confirmLabel: "Activate",

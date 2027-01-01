@@ -22,18 +22,20 @@ import { createElement, type ReactNode } from "react";
 import { confirmAction } from "@/components/usip/Common";
 import { trpc } from "@/lib/trpc";
 import { WORTH_KNOWING, activateDialog, type ActivatingCampaign, type PreflightLine, type SendWindowFacts } from "@shared/campaignStart";
+import type { InLine } from "@shared/campaignInLine";
 import { invalidateCampaignReads } from "@/lib/entityCache";
 import { askLaunchOnUtc } from "./launchTimezone";
 import { useRef } from "react";
 import { toast } from "sonner";
 
-function dialogBody(lead: string, lines: string[], heading?: string): ReactNode {
-  if (lines.length === 0) return lead;
+function dialogBody(lead: string, lines: string[], heading?: string, who?: string | null): ReactNode {
+  if (lines.length === 0 && !who) return lead;
   return createElement("span", { className: "block space-y-2" },
+    who ? createElement("span", { className: "block font-medium text-foreground" }, who) : null,
     createElement("span", { className: "block" }, lead),
-    heading ? createElement("span", { className: "block font-medium text-foreground" }, heading) : null,
-    createElement("span", { className: "block space-y-1" },
-      ...lines.map((l, i) => createElement("span", { key: i, className: "block" }, `• ${l}`))),
+    heading && lines.length ? createElement("span", { className: "block font-medium text-foreground" }, heading) : null,
+    lines.length ? createElement("span", { className: "block space-y-1" },
+      ...lines.map((l, i) => createElement("span", { key: i, className: "block" }, `• ${l}`))) : null,
   );
 }
 
@@ -42,22 +44,22 @@ function useConfirmActivate(): (c: ActivatingCampaign, onYes: () => void) => voi
   const settings = trpc.settings.get.useQuery(undefined, { staleTime: 60_000 });
   const utils = trpc.useUtils();
   return (c, onYes) => {
-    const ask = (checks: PreflightLine[] | null) => {
-      const d = activateDialog(c, settings.data as SendWindowFacts | undefined, checks);
+    const ask = (checks: PreflightLine[] | null, inLine?: InLine | null) => {
+      const d = activateDialog(c, settings.data as SendWindowFacts | undefined, checks, inLine);
       if (d.blocked) {
         confirmAction({ title: d.title, description: dialogBody(d.lead, d.lines), confirmLabel: d.confirmLabel, cancelLabel: "Close", destructive: false }, () => {});
         return;
       }
       confirmAction({
         title: d.title,
-        description: dialogBody(d.lead, d.lines, WORTH_KNOWING),
+        description: dialogBody(d.lead, d.lines, WORTH_KNOWING, d.who),
         confirmLabel: d.confirmLabel,
         destructive: false,
       }, onYes);
     };
     if (c.id == null) { ask(null); return; }
     // Fresh each time: a mailbox added a minute ago counts.
-    utils.are.campaigns.preflight.fetch({ id: c.id }, { staleTime: 0 }).then((r) => ask(r.checks), () => ask(null));
+    utils.are.campaigns.preflight.fetch({ id: c.id }, { staleTime: 0 }).then((r) => ask(r.checks, r.inLine), () => ask(null));
   };
 }
 
