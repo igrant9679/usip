@@ -20,6 +20,7 @@ import { MIGRATIONS } from "./_core/rawMigrations";
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { getRepPerformance, getReplyMix } from "./services/performanceMetrics";
 import { healthForAccounts } from "./services/relationshipHealth";
+import { genuineReplyScope } from "./services/replyScope";
 
 const WS = 2, OTHER = 4, NOW = Date.UTC(2026, 11, 31, 18), DAY = 86_400_000;
 const ago = (d: number) => new Date(NOW - d * DAY);
@@ -85,12 +86,12 @@ describe("when a company last wrote", () => {
 });
 
 describe("the counts on Campaign results and Team performance", () => {
-  it("mail that answers nothing we sent: neither a draft nor a campaign, no bounce, no second copy", async () => {
+  it("mail that answers nothing we sent: neither a draft, a campaign nor an email written by hand, no bounce, no second copy", async () => {
     reply({}); reply({ replyClass: "not_interested" });
-    reply({ draftId: 5 }); reply({ campaignId: 3 }); reply({ replyClass: "bounce" }); reply({ copyOf: 1 }); reply({ workspaceId: OTHER });
+    reply({ draftId: 5 }); reply({ campaignId: 3 }); reply({ answersLogId: 9 }); reply({ replyClass: "bounce" }); reply({ copyOf: 1 }); reply({ workspaceId: OTHER });
     expect((await getReplyMix(WS)).unattributedInbound).toBe(2);
     const q = h.asked.find((x) => x.sql.includes("`email_replies`.`draftId` is null"))!;
-    expect(q.sql).toMatch(/`workspaceId` = \?.*`draftId` is null.*`campaignId` is null/);
+    expect(q.sql).toMatch(/`workspaceId` = \?.*`draftId` is null.*`campaignId` is null.*`answersLogId` is null/);
   });
 
   it("a teammate's replies: to their own emails, in this workspace", async () => {
@@ -112,12 +113,24 @@ describe("the indexes", () => {
     for (const name of ["ix_er_ws_company", "ix_er_ws_contact", "ix_er_ws_answered"]) {
       expect(made).toContain(`CREATE INDEX \`${name}\` ON \`email_replies\` (${cols(name).map((c: string) => `\`${c}\``).join(", ")})`);
     }
+    const listed = MIGRATIONS.find((m) => m.name.startsWith("0486"))!.statements.join("\n");
+    expect(listed).toContain(`\`ix_er_ws_listed\` ON \`email_replies\` (${cols("ix_er_ws_listed").map((c: string) => `\`${c}\``).join(", ")})`);
+  });
+  it("every way onto the Replies list starts an index of its own", () => {
+    // The list asks for one way OR another, and the database joins what each
+    // one's index gives. On 2027-01-01 the third way had none: it read every
+    // stored email, and the list took 7 to 12 seconds instead of 0.2.
+    const ways = Array.from(new MySqlDialect().sqlToQuery(genuineReplyScope()).sql.matchAll(/`email_replies`\.`(\w+)` is not null/g), (m) => m[1]);
+    expect(ways).toEqual(["draftId", "campaignId", "answersLogId"]);
+    const starts = getTableConfig(emailReplies).indexes.map((i) => (i.config.columns[0] as any).name);
+    expect(ways.filter((w) => !starts.includes(w))).toEqual([]);
+    expect(MIGRATIONS.find((m) => m.name.startsWith("0487"))!.statements).toEqual(["CREATE INDEX `ix_er_answers` ON `email_replies` (`answersLogId`)"]);
   });
   it("the counts read nothing but their index: 61,000 emails are kept with their text", async () => {
     await getReplyMix(WS, { since: ago(30), until: ago(0) });
     const q = h.asked.find((x) => x.sql.includes("`email_replies`.`draftId` is null"))!;
     const used = new Set(Array.from(q.sql.matchAll(/`email_replies`\.`(\w+)`/g), (m) => m[1]));
-    expect([...used].filter((c) => !cols("ix_er_ws_answered").includes(c))).toEqual([]);
+    expect([...used].filter((c) => !cols("ix_er_ws_listed").includes(c))).toEqual([]);
     expect(used).toContain("receivedAt");
   });
 });
