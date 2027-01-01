@@ -6150,6 +6150,17 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE INDEX `ix_enr_lead` ON `enrollments` (`leadId`)",
     ],
   },
+  // Nor had what somebody filled in, or a chat of theirs: both are now asked
+  // for when a message is written to them, for what it was about.
+  {
+    name: "0493_enquiry_person_indexes.sql",
+    statements: [
+      "CREATE INDEX `ix_fsub_lead` ON `form_submissions` (`leadId`)",
+      "CREATE INDEX `ix_lpsub_lead` ON `landing_page_submissions` (`leadId`)",
+      "CREATE INDEX `ix_chat_session_lead` ON `chat_sessions` (`leadId`)",
+      "CREATE INDEX `ix_lead_email` ON `leads` (`workspaceId`, `email`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

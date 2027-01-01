@@ -103,7 +103,7 @@ describe("the hubs", () => {
   });
 
   it("a hub embeds its page inside the Shell's embed context, under one row of tabs", () => {
-    expect(hubSrc).toContain("<Shell title={name}>");
+    expect(hubSrc).toContain("<Shell title={name} byProduct={shown?.byProduct}>");
     expect(hubSrc).toContain("<ShellEmbedContext.Provider value={true}>");
     expect(hubSrc).toContain("<shown.Page />");
     // A member never sees an admin tab listed, and a name that is no tab goes home.

@@ -27,6 +27,9 @@ import { SaveTracker, confirmLeaveWhile } from "@/lib/saveTracker";
 import { isAdminRole } from "@shared/roleRank";
 import { conversionRate } from "@shared/publicForm";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
+import { ProductField, ProductMark } from "@/components/usip/ProductSelect";
+import { ProductSwitchHere } from "@/components/usip/ProductSwitch";
+import { useProductView } from "@/hooks/useProductView";
 
 const ALL_FIELDS = [
   { key: "name", label: "Full name" },
@@ -45,6 +48,8 @@ export default function LandingPages() {
   const isAdmin = isAdminRole(current?.role);
 
   const utils = trpc.useUtils();
+  // One product's pages, or all (owner, 2027-01-01).
+  const view = useProductView();
   const list = trpc.landingPages.list.useQuery(undefined as any, { retry: false, enabled: isAdmin });
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const detail = trpc.landingPages.get.useQuery({ id: selectedId! }, { enabled: isAdmin && !!selectedId, retry: false });
@@ -58,7 +63,7 @@ export default function LandingPages() {
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
   const update = trpc.landingPages.update.useMutation({
-    onSuccess: () => { utils.landingPages.list.invalidate(); utils.landingPages.get.invalidate(); toast.success("Saved"); },
+    onSuccess: () => { utils.landingPages.list.invalidate(); utils.landingPages.get.invalidate(); utils.products.get.invalidate(); toast.success("Saved"); },
     onError: (e: any) => toast.error(e?.message ?? "Save failed"),
   });
   const setStatus = trpc.landingPages.setStatus.useMutation({
@@ -102,7 +107,8 @@ export default function LandingPages() {
     );
   };
 
-  const pages = (list.data as any[]) ?? [];
+  const all = (list.data as any[]) ?? [];
+  const pages = view.productId == null ? all : all.filter((p) => p.productId === view.productId);
   /**
    * Submissions are only stored from migration 0145 onward, so a page whose
    * counter runs ahead of its stored rows captured those before the table
@@ -132,6 +138,7 @@ export default function LandingPages() {
         ctaButtonLabel: form.ctaButtonLabel, formFields: form.formFields,
         autoCreateLead: form.autoCreateLead, autoRoute: form.autoRoute,
         autoEnrollSequenceId: form.autoEnrollSequenceId ?? null,
+        productId: form.productId ?? null,
         redirectUrl: form.redirectUrl, showBookingCta: form.showBookingCta,
       } as any);
     } catch {
@@ -169,7 +176,7 @@ export default function LandingPages() {
   }
 
   return (
-    <Shell title="Landing Pages">
+    <Shell title="Landing Pages" byProduct>
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
       <div data-tour-id="landing-pages-list" className="flex h-full min-h-0">
@@ -181,12 +188,15 @@ export default function LandingPages() {
             <span className="text-sm font-semibold">Landing Pages</span>
             <div className="flex-1" />
             <Button size="sm" className="h-7 gap-1" style={accentFill(accent)}
-              disabled={create.isPending} onClick={() => leaveEditor(() => create.mutate({ name: "Untitled landing page", headline: "Your headline here" } as any))}>
+              disabled={create.isPending} onClick={() => leaveEditor(() => create.mutate({ name: "Untitled landing page", headline: "Your headline here", productId: view.startOn } as any))}>
               <Plus className="size-3.5" /> New
             </Button>
           </div>
           <div className="flex-1 overflow-auto p-2 space-y-1">
-            {pages.length === 0 ? (
+            <ProductSwitchHere />
+            {pages.length === 0 && all.length > 0 ? (
+              <p className="text-xs text-muted-foreground p-3">No page sells {view.name} yet. <button type="button" className="underline" onClick={() => view.set(null)}>Show every page</button></p>
+            ) : pages.length === 0 ? (
               <p className="text-xs text-muted-foreground p-3">No landing pages yet. Click <b>New</b> to create one.</p>
             ) : pages.map((p) => (
               <button key={p.id} onClick={() => p.id !== selectedId && leaveEditor(() => setSelectedId(p.id))}
@@ -195,6 +205,7 @@ export default function LandingPages() {
                   <span className="text-[13px] font-medium truncate flex-1">{p.name}</span>
                   <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${p.status === "published" ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground"}`}>{p.status}</span>
                 </div>
+                <ProductMark id={p.productId} />
                 <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-2">
                   <span className="inline-flex items-center gap-0.5"><Eye className="size-3" /> {p.viewCount}</span>
                   <span className="inline-flex items-center gap-0.5"><Send className="size-3" /> {p.submitCount}</span>
@@ -239,6 +250,8 @@ export default function LandingPages() {
                 </Button>
                 <Button variant="ghost" size="sm" className="h-7 gap-1 shrink-0" disabled={form.status !== "published"} onClick={() => window.open(publicUrl, "_blank")}><ExternalLink className="size-3.5" /> View</Button>
               </div>
+
+              <ProductField id="page-product" value={form.productId ?? null} onChange={(v) => patch("productId", v)}>With one chosen, what the AI writes to whoever fills in this page is about that product, unless they are in a campaign or sequence for another.</ProductField>
 
               {/* Hero */}
               <Section title="Hero">

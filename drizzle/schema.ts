@@ -471,6 +471,7 @@ export const leads = mysqlTable(
     byWs: index("ix_lead_ws").on(t.workspaceId),
     byScore: index("ix_lead_score").on(t.workspaceId, t.score),
     byScoredAt: index("ix_lead_scored").on(t.workspaceId, t.scoredAt),
+    byEmail: index("ix_lead_email").on(t.workspaceId, t.email),
   }),
 );
 export type Lead = typeof leads.$inferSelect;
@@ -815,6 +816,8 @@ export const forms = mysqlTable(
     autoCreateLead: boolean("autoCreateLead").default(true).notNull(),
     autoRoute: boolean("autoRoute").default(true).notNull(),         // assign owner via leadRouting rules
     autoEnrollSequenceId: int("autoEnrollSequenceId"),               // enroll the new lead into this sequence
+    /** The product or service it sells (0491); null for nothing in particular. */
+    productId: int("productId"),
     redirectUrl: text("redirectUrl"),
     submitCount: int("submitCount").default(0).notNull(),
     // Visitors who opened the form, once per visitor per day, so the list can
@@ -848,6 +851,7 @@ export const formSubmissions = mysqlTable(
   },
   (t) => ({
     byForm: index("ix_fsub_form").on(t.workspaceId, t.formId),
+    byLead: index("ix_fsub_lead").on(t.leadId),
   }),
 );
 export type FormSubmission = typeof formSubmissions.$inferSelect;
@@ -883,6 +887,7 @@ export const landingPageSubmissions = mysqlTable(
   },
   (t) => ({
     byPage: index("ix_lpsub_page").on(t.workspaceId, t.pageId),
+    byLead: index("ix_lpsub_lead").on(t.leadId),
   }),
 );
 export type LandingPageSubmission = typeof landingPageSubmissions.$inferSelect;
@@ -2485,6 +2490,8 @@ export const landingPages = mysqlTable(
     // Show a "Book a meeting" CTA that links to the page creator's self-serve
     // booking page (/b/:slug), so a visitor can book directly (Migration 0113).
     showBookingCta: boolean("showBookingCta").default(false).notNull(),
+    /** The product or service it sells (0491); null for nothing in particular. */
+    productId: int("productId"),
     // ── Metrics ──
     viewCount: int("viewCount").default(0).notNull(),
     submitCount: int("submitCount").default(0).notNull(),
@@ -2581,6 +2588,8 @@ export const chatAgents = mysqlTable(
     // ── Outcomes ──
     /** Whose calendar gets booked. Null: nobody's, the agent cannot book. */
     bookingUserId: int("bookingUserId"),
+    /** The product or service it sells (0491); null for nothing in particular. */
+    productId: int("productId"),
     autoCreateLead: boolean("autoCreateLead").default(true).notNull(),
     autoRoute: boolean("autoRoute").default(true).notNull(),
     autoEnrollSequenceId: int("autoEnrollSequenceId"),
@@ -2662,6 +2671,7 @@ export const chatSessions = mysqlTable(
   (t) => ({
     byToken: uniqueIndex("ux_chat_session_token").on(t.token),
     byAgent: index("ix_chat_session_agent").on(t.workspaceId, t.agentId, t.status),
+    byLead: index("ix_chat_session_lead").on(t.leadId),
   }),
 );
 export type ChatSession = typeof chatSessions.$inferSelect;

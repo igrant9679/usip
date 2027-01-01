@@ -5,7 +5,7 @@
  * scoped to the workspace; a missing row just means less to match on.
  */
 import { and, desc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
-import { accounts, areCampaigns, contacts, enrollments, leads, proposals, prospectQueue, prospects, sequences } from "../../../drizzle/schema";
+import { accounts, areCampaigns, chatAgents, chatSessions, contacts, enrollments, forms, formSubmissions, landingPages, landingPageSubmissions, leads, proposals, prospectQueue, prospects, sequences } from "../../../drizzle/schema";
 import { getDb } from "../../db";
 import type { ResearchSurface, ResearchUse } from "./context";
 
@@ -53,14 +53,12 @@ async function campaignOfPerson(
 /**
  * What the newest sequence they were put in sells (owner, 2027-01-01), for a
  * reply or a message of its own. One lookup per key, each on its own index
- * (ix_enr_prospect, ix_enr_contact, ix_enr_lead). Null when none of their
- * sequences sells anything in particular, or their campaign does: it sourced
- * them for that product.
+ * (ix_enr_prospect, ix_enr_contact, ix_enr_lead).
  */
 async function sequenceProductOfPerson(
   db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   workspaceId: number,
-  who: { prospectId?: number | null; contactId?: number | null; leadId?: number | null; campaignId?: number | null },
+  who: { prospectId?: number | null; contactId?: number | null; leadId?: number | null },
 ): Promise<number | null> {
   const newest = (key: SQL) =>
     db
@@ -75,11 +73,47 @@ async function sequenceProductOfPerson(
     who.contactId ? newest(eq(enrollments.contactId, who.contactId)) : [],
     who.leadId ? newest(eq(enrollments.leadId, who.leadId)) : [],
   ]);
-  const productId = found.flat().sort((x, y) => y.id - x.id)[0]?.productId ?? null;
-  if (productId == null || who.campaignId == null) return productId;
+  return found.flat().sort((x, y) => y.id - x.id)[0]?.productId ?? null;
+}
+
+/** Whether a campaign sells one product: it sourced its people for that, so nothing below overrules it. */
+async function campaignSells(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, campaignId: number | null | undefined): Promise<boolean> {
+  if (campaignId == null) return false;
   const [c] = await db.select({ productId: areCampaigns.productId }).from(areCampaigns)
-    .where(and(eq(areCampaigns.id, who.campaignId), eq(areCampaigns.workspaceId, workspaceId))).limit(1);
-  return c?.productId != null ? null : productId;
+    .where(and(eq(areCampaigns.id, campaignId), eq(areCampaigns.workspaceId, workspaceId))).limit(1);
+  return c?.productId != null;
+}
+
+/**
+ * What they came to us about (owner, 2027-01-01): what the form, the page or
+ * the website chat they last used sells. For whoever no campaign and no
+ * sequence says it of. One lookup per table, each on its own index (0493).
+ */
+async function enquiryProductOfLead(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, leadId: number): Promise<number | null> {
+  const found = await Promise.all([
+    db.select({ at: formSubmissions.createdAt, productId: forms.productId }).from(formSubmissions)
+      .innerJoin(forms, and(eq(forms.id, formSubmissions.formId), eq(forms.workspaceId, formSubmissions.workspaceId)))
+      .where(and(eq(formSubmissions.workspaceId, workspaceId), eq(formSubmissions.leadId, leadId), isNotNull(forms.productId)))
+      .orderBy(desc(formSubmissions.id)).limit(1),
+    db.select({ at: landingPageSubmissions.createdAt, productId: landingPages.productId }).from(landingPageSubmissions)
+      .innerJoin(landingPages, and(eq(landingPages.id, landingPageSubmissions.pageId), eq(landingPages.workspaceId, landingPageSubmissions.workspaceId)))
+      .where(and(eq(landingPageSubmissions.workspaceId, workspaceId), eq(landingPageSubmissions.leadId, leadId), isNotNull(landingPages.productId)))
+      .orderBy(desc(landingPageSubmissions.id)).limit(1),
+    db.select({ at: chatSessions.createdAt, productId: chatAgents.productId }).from(chatSessions)
+      .innerJoin(chatAgents, and(eq(chatAgents.id, chatSessions.agentId), eq(chatAgents.workspaceId, chatSessions.workspaceId)))
+      .where(and(eq(chatSessions.workspaceId, workspaceId), eq(chatSessions.leadId, leadId), isNotNull(chatAgents.productId)))
+      .orderBy(desc(chatSessions.id)).limit(1),
+  ]);
+  return found.flat().sort((x, y) => y.at.getTime() - x.at.getTime())[0]?.productId ?? null;
+}
+
+/** The lead a person came in as, found by their address: a contact or a person in People holds no lead's id. */
+async function leadWithEmail(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, email: string | null): Promise<number | null> {
+  const e = String(email ?? "").trim().toLowerCase();
+  if (!e.includes("@")) return null;
+  const [l] = await db.select({ id: leads.id }).from(leads)
+    .where(and(eq(leads.workspaceId, workspaceId), eq(leads.email, e))).orderBy(desc(leads.id)).limit(1);
+  return l?.id ?? null;
 }
 
 export async function researchUseFor(workspaceId: number, surface: ResearchSurface, ref: RecipientRef): Promise<ResearchUse> {
@@ -151,8 +185,10 @@ export async function researchUseFor(workspaceId: number, surface: ResearchSurfa
         .where(and(eq(sequences.id, ref.sequenceId), eq(sequences.workspaceId, workspaceId))).limit(1);
       if (s?.productId != null) use.productId = s.productId;
     }
-    if (use.productId == null) {
-      const productId = await sequenceProductOfPerson(db, workspaceId, { ...ref, campaignId: use.campaignId });
+    if (use.productId == null && !(await campaignSells(db, workspaceId, use.campaignId))) {
+      const leadId = ref.leadId ?? (await leadWithEmail(db, workspaceId, email));
+      const productId = (await sequenceProductOfPerson(db, workspaceId, { ...ref, leadId }))
+        ?? (leadId == null ? null : await enquiryProductOfLead(db, workspaceId, leadId));
       if (productId != null) use.productId = productId;
     }
   } catch {

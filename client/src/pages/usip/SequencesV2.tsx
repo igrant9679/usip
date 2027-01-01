@@ -39,7 +39,7 @@ import {
 import {
   Send, Plus, ArrowUpDown,
   UserCircle2, Activity, Share2,
-  MoreHorizontal, ExternalLink, Layers, Lock, Package, Users, Sparkles, BookOpen, PenLine,
+  MoreHorizontal, ExternalLink, Layers, Lock, Users, Sparkles, BookOpen, PenLine,
 } from "lucide-react";
 import { toast } from "sonner";
 import { isAdminRole } from "@shared/roleRank";
@@ -50,7 +50,7 @@ import {
 } from "@/components/usip/ListKit";
 import { RecordCards } from "@/components/usip/RecordCards";
 import { useIsMobile } from "@/hooks/useMobile";
-import { ProductSelect } from "@/components/usip/ProductSelect";
+import { ProductField, ProductMark } from "@/components/usip/ProductSelect";
 import { ProductFilterGroup } from "@/components/usip/ProductSwitch";
 import { useProductView } from "@/hooks/useProductView";
 import { Label } from "@/components/ui/label";
@@ -208,12 +208,8 @@ export default function SequencesV2() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const createWith = (name: string, steps: any[] = []) => createMut.mutate({ name, steps, productId: newProduct });
-  const productField = (id: string) => products.any && (
-    <div>
-      <Label htmlFor={id} className="text-[13px] font-medium mb-1.5">What it sells</Label>
-      <ProductSelect id={id} value={newProduct} onChange={setNewProduct} none="Nothing in particular" className="w-full text-sm" />
-      <p className="text-[11px] text-muted-foreground mt-1">With one chosen, its AI steps and the AI's answers to replies are about that product alone.</p>
-    </div>
+  const productField = (id: string) => (
+    <ProductField id={id} value={newProduct} onChange={setNewProduct}>With one chosen, its AI steps and the AI's answers to replies are about that product alone.</ProductField>
   );
 
   const toggleGroup = (k: string) => setOpenGroups((p) => { const n = new Set(p); n.has(k) ? n.delete(k) : n.add(k); return n; });
@@ -242,10 +238,6 @@ export default function SequencesV2() {
 
   const privateMark = (
     <span className="flex items-center gap-0.5 mt-0.5 text-[10px] font-normal text-muted-foreground" title="Only its owner, managers and the rep it is assigned to see it"><Lock className="size-2.5" /> Private</span>
-  );
-
-  const sells = (s: (typeof rows)[number]) => products.nameOf(s.productId) && (
-    <span data-sequence-product className="flex items-center gap-0.5 mt-0.5 text-[10px] font-normal text-muted-foreground" title={`Sells ${products.nameOf(s.productId)}`}><Package className="size-2.5 shrink-0" /> <span className="truncate">{products.nameOf(s.productId)}</span></span>
   );
 
   // A sequence's own actions: the table's last column and a phone card's footer.
@@ -353,7 +345,7 @@ export default function SequencesV2() {
                   label="Sequences"
                   rows={rows}
                   rowKey={(s) => s.id}
-                  primary={(s) => <div className="flex items-start justify-between gap-2"><span className="min-w-0 break-words">{s.name}{s.visibility === "private" && privateMark}{sells(s)}</span><span className="shrink-0">{statusBadge(s.status)}</span></div>}
+                  primary={(s) => <div className="flex items-start justify-between gap-2"><span className="min-w-0 break-words">{s.name}{s.visibility === "private" && privateMark}<ProductMark id={s.productId} /></span><span className="shrink-0">{statusBadge(s.status)}</span></div>}
                   fields={[
                     { key: "steps", label: "Steps", render: (s) => s.steps?.length ?? 0 },
                     { key: "enrolled", label: "Enrolled", render: (s) => (s.enrolledCount ?? 0).toLocaleString() },
@@ -379,7 +371,7 @@ export default function SequencesV2() {
                         <td className="px-3 py-1.5 font-medium">
                           <div className="max-w-[280px] truncate" title={s.name}>{s.name}</div>
                           {s.visibility === "private" && privateMark}
-                          {sells(s)}
+                          <ProductMark id={s.productId} />
                           {s.assignedToUserId ? <div className="text-[10px] text-muted-foreground flex items-center gap-0.5 mt-0.5"><UserCircle2 className="size-2.5" /> {memberName(s.assignedToUserId)}</div> : null}
                         </td>
                         <td className={LIST_TD}>{statusBadge(s.status)}</td>

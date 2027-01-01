@@ -76,7 +76,7 @@ describe("chatKnowledgeQuery", () => {
 
   it("the chat agent searches with it", () => {
     const src = readFileSync(path.join(__dirname, "services", "chatAgent.ts"), "utf8");
-    expect(src).toContain("buildBrandContext(input.workspaceId, { query: chatKnowledgeQuery(input.messages, input.pageContext) })");
+    expect(src).toContain("buildBrandContext(input.workspaceId, { query: chatKnowledgeQuery(input.messages, input.pageContext), productId: input.productId })");
   });
 });
 

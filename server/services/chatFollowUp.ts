@@ -310,7 +310,11 @@ export async function runChatFollowUps(): Promise<FollowUpRunResult> {
             // reader: unlike the live chat, nothing here can tell a stranger
             // that an address is on file. The reply view carries no market
             // figures, which this email may not state anyway.
-            research: await researchUseForRecipient(agent.workspaceId, "reply", { leadId: (s as any).leadId ?? null }, [email]),
+            research: {
+              ...(await researchUseForRecipient(agent.workspaceId, "reply", { leadId: (s as any).leadId ?? null }, [email])),
+              // The chat's own message: about what the chat sells, whatever else they are in.
+              ...(agent.productId != null ? { productId: agent.productId } : {}),
+            },
           });
           if (!draft) { out.failed += 1; continue; }
 

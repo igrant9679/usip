@@ -23,6 +23,9 @@ import { Switch } from "@/components/ui/switch";
 import { confirmAction } from "@/components/usip/Common";
 import { SubmissionExtras } from "@/components/usip/SubmissionExtras";
 import { conversionRate } from "@shared/publicForm";
+import { ProductField, ProductMark } from "@/components/usip/ProductSelect";
+import { ProductSwitchHere } from "@/components/usip/ProductSwitch";
+import { useProductView } from "@/hooks/useProductView";
 import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from "@/components/ui/select";
@@ -34,7 +37,7 @@ type Form = {
   id: number; publicId: string; title: string; description?: string | null;
   fields?: any; status: string; autoCreateLead?: boolean; autoRoute?: boolean;
   autoEnrollSequenceId?: number | null; submitCount?: number | null; viewCount?: number | null; updatedAt?: string | Date | null;
-  redirectUrl?: string | null;
+  redirectUrl?: string | null; productId?: number | null;
 };
 
 const FIELD_PALETTE = [
@@ -71,7 +74,9 @@ export default function FormsV2() {
   const list = trpc.forms.list.useQuery(undefined as any, { retry: false });
   const seqs = trpc.sequences.list.useQuery(undefined as any, { retry: false });
 
-  const invalidate = () => utils.forms.list.invalidate();
+  const invalidate = () => { void utils.products.get.invalidate(); return utils.forms.list.invalidate(); };
+  // One product's forms, or all (owner, 2027-01-01).
+  const view = useProductView();
   const toggle = trpc.forms.toggle.useMutation({ onSuccess: invalidate, onError: (e) => toast.error(e.message) });
   const del = trpc.forms.delete.useMutation({ onSuccess: () => { invalidate(); toast.success("Form deleted"); }, onError: (e) => toast.error(e.message) });
   const create = trpc.forms.create.useMutation({
@@ -86,7 +91,8 @@ export default function FormsV2() {
     onError: (e) => toast.error(e.message),
   });
 
-  const forms = (list.data as Form[]) ?? [];
+  const all = (list.data as Form[]) ?? [];
+  const forms = view.productId == null ? all : all.filter((f) => f.productId === view.productId);
   const sequences = ((seqs.data as any[]) ?? []).map((s) => ({ id: s.id, name: s.name ?? `Sequence ${s.id}` }));
 
   const copyUrl = (publicId: string) => {
@@ -101,13 +107,14 @@ export default function FormsV2() {
   };
 
   return (
-    <Shell title="Forms">
+    <Shell title="Forms" byProduct>
       <div data-tour-id="forms-list" className="flex flex-col h-full min-h-0">
         <ListPageHeader icon={FileText} title="Forms" accent={accent}>
           <Button size="sm" className="h-7 gap-1.5" onClick={() => setCreateOpen(true)}><Plus className="size-3.5" /> New form</Button>
         </ListPageHeader>
 
         <div className="flex-1 min-h-0 overflow-auto p-4 md:p-6 space-y-4">
+          <ProductSwitchHere />
           <div className="rounded-lg border bg-card px-4 py-2.5 flex items-center gap-3 shadow-sm">
             <span className="shrink-0 size-8 rounded-full flex items-center justify-center" style={{ backgroundColor: "#7c3aed1f", color: "#7c3aed" }}><Zap className="size-4" /></span>
             <div className="text-xs text-muted-foreground">Submissions run autonomously: a new lead is created, <b>auto-routed</b> to a rep, and (optionally) <b>auto-enrolled</b> into a sequence — no manual triage.</div>
@@ -119,6 +126,14 @@ export default function FormsV2() {
             <div className="rounded-xl border bg-card text-center py-12 px-4">
               <p className="text-sm text-muted-foreground">Couldn’t load forms. {list.error.message}</p>
               <Button variant="outline" size="sm" className="mt-3" onClick={() => list.refetch()}>Retry</Button>
+            </div>
+          ) : forms.length === 0 && all.length > 0 ? (
+            <div className="rounded-xl border bg-card text-center py-12 px-4">
+              <p className="text-sm text-muted-foreground">No form sells {view.name} yet.</p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => view.set(null)}>Show every form</Button>
+                <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}><Plus className="size-3.5" /> New form</Button>
+              </div>
             </div>
           ) : forms.length === 0 ? (
             <div className="rounded-xl border bg-card text-center py-14 px-4">
@@ -137,6 +152,7 @@ export default function FormsV2() {
                         {f.title}
                         <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px]", f.status === "active" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" : "bg-secondary text-muted-foreground")}>{f.status}</span>
                       </div>
+                      <ProductMark id={f.productId} />
                       {/* Views, submissions and the rate between them (F47). */}
                       <div className="text-[11px] text-muted-foreground mt-0.5">
                         {f.viewCount ?? 0} views · {f.submitCount ?? 0} submissions ·{" "}
@@ -166,7 +182,7 @@ export default function FormsV2() {
         </div>
       </div>
 
-      <CreateFormDialog open={createOpen} onOpenChange={setCreateOpen} sequences={sequences} onCreate={(v) => create.mutate(v as any)} pending={create.isPending} />
+      <CreateFormDialog key={`new-${createOpen}`} open={createOpen} onOpenChange={setCreateOpen} startOn={view.startOn} sequences={sequences} onCreate={(v) => create.mutate(v as any)} pending={create.isPending} />
       {editing && (
         <CreateFormDialog key={editing.id} open onOpenChange={(o) => { if (!o) setEditing(null); }} sequences={sequences} pending={update.isPending}
           editing={editing} onCreate={(v) => update.mutate({ id: editing.id, patch: v })} />
@@ -194,10 +210,13 @@ export function formFieldsFrom(selected: Record<string, boolean>, required: Reco
  * changed after it was made). Editing keeps the public link: only the fields
  * below change, through forms.update.
  */
-function CreateFormDialog({ open, onOpenChange, sequences, onCreate, pending, editing }: {
+function CreateFormDialog({ open, onOpenChange, sequences, onCreate, pending, editing, startOn }: {
   open: boolean; onOpenChange: (v: boolean) => void; sequences: { id: number; name: string }[];
   onCreate: (v: any) => void; pending: boolean; editing?: Form | null;
+  /** What a new one sells until somebody says otherwise: the product being looked at. */
+  startOn?: number | null;
 }) {
+  const [productId, setProductId] = useState<number | null>(editing ? editing.productId ?? null : startOn ?? null);
   const existing: FormFieldDef[] = Array.isArray(editing?.fields) ? (editing!.fields as FormFieldDef[]) : [];
   const [title, setTitle] = useState(editing?.title ?? "");
   const [description, setDescription] = useState(editing?.description ?? "");
@@ -221,6 +240,7 @@ function CreateFormDialog({ open, onOpenChange, sequences, onCreate, pending, ed
         title: title.trim(), description: description.trim() || null, fields,
         autoCreateLead, autoRoute,
         autoEnrollSequenceId: enrollSeq !== "none" ? Number(enrollSeq) : null,
+        productId,
         redirectUrl: redirectUrl.trim() || null,
       });
       return;
@@ -229,6 +249,7 @@ function CreateFormDialog({ open, onOpenChange, sequences, onCreate, pending, ed
       title: title.trim(), description: description.trim() || undefined, fields,
       autoCreateLead, autoRoute,
       autoEnrollSequenceId: enrollSeq !== "none" ? Number(enrollSeq) : null,
+      productId,
       ...(redirectUrl.trim() ? { redirectUrl: redirectUrl.trim() } : {}),
     });
     setTitle(""); setDescription(""); setSelected({ firstName: true, lastName: true, email: true, company: true }); setRequired({ email: true }); setEnrollSeq("none"); setRedirectUrl("");
@@ -250,6 +271,7 @@ function CreateFormDialog({ open, onOpenChange, sequences, onCreate, pending, ed
             <Label htmlFor="f-desc">Description</Label>
             <Textarea id="f-desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Optional intro shown above the form" />
           </div>
+          <ProductField id="f-product" value={productId} onChange={setProductId} labelClassName="text-sm">With one chosen, what the AI writes to whoever fills it in is about that product, unless they are in a campaign or sequence for another.</ProductField>
           <div className="space-y-1.5">
             <Label>Fields</Label>
             <div className="flex flex-wrap gap-1.5">

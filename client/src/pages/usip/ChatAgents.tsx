@@ -32,6 +32,9 @@ import { cn } from "@/lib/utils";
 import { isAdminRole } from "@shared/roleRank";
 import { renderChatInline } from "@/components/usip/ChatMarkdown";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
+import { ProductField, ProductMark } from "@/components/usip/ProductSelect";
+import { ProductSwitchHere } from "@/components/usip/ProductSwitch";
+import { useProductView } from "@/hooks/useProductView";
 
 const MODES = [
   { value: "off", label: "Off", blurb: "The widget refuses to serve." },
@@ -45,6 +48,8 @@ export default function ChatAgents() {
   const isAdmin = isAdminRole(current?.role);
 
   const utils = trpc.useUtils();
+  // One product's chats, or all (owner, 2027-01-01).
+  const view = useProductView();
   const list = trpc.chatAgents.list.useQuery(undefined as any, { retry: false, enabled: isAdmin });
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const detail = trpc.chatAgents.get.useQuery({ id: selectedId! }, { enabled: isAdmin && !!selectedId, retry: false });
@@ -63,7 +68,7 @@ export default function ChatAgents() {
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
   const update = trpc.chatAgents.update.useMutation({
-    onSuccess: () => { utils.chatAgents.list.invalidate(); utils.chatAgents.get.invalidate(); toast.success("Saved"); },
+    onSuccess: () => { utils.chatAgents.list.invalidate(); utils.chatAgents.get.invalidate(); utils.products.get.invalidate(); toast.success("Saved"); },
     onError: (e: any) => toast.error(e?.message ?? "Save failed"),
   });
   const removeSession = trpc.chatAgents.sessionRemove.useMutation({
@@ -124,7 +129,8 @@ export default function ChatAgents() {
     setOpenSession(deepQ.data.id);
   }, [deepQ.data]);
 
-  const agents = (list.data as any[]) ?? [];
+  const all = (list.data as any[]) ?? [];
+  const agents = view.productId == null ? all : all.filter((a) => a.productId === view.productId);
   const publicUrl = form?.slug ? `${window.location.origin}/c/${form.slug}` : "";
   // A launcher bubble, not a permanently-open 380x560 iframe: the snippet has
   // to be something a real marketing site would accept. Colour and name come
@@ -153,6 +159,7 @@ export default function ChatAgents() {
       qualifyThreshold: form.qualifyThreshold,
       autoCreateLead: form.autoCreateLead, autoRoute: form.autoRoute,
       autoEnrollSequenceId: form.autoEnrollSequenceId ?? null,
+      productId: form.productId ?? null,
     } as any, { onError: () => { for (const k of sent) typed.current.add(k); } });
   };
 
@@ -213,7 +220,7 @@ export default function ChatAgents() {
   }
 
   return (
-    <Shell title="Chat agents">
+    <Shell title="Chat agents" byProduct>
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
       <div className="flex h-full min-h-0">
@@ -225,12 +232,15 @@ export default function ChatAgents() {
             <span className="text-sm font-semibold">Chat agents</span>
             <div className="flex-1" />
             <Button size="sm" className="h-7 gap-1" style={accentFill(accent)}
-              disabled={create.isPending} onClick={() => askBeforeLeaving(() => create.mutate({ name: "Website chat" } as any))}>
+              disabled={create.isPending} onClick={() => askBeforeLeaving(() => create.mutate({ name: "Website chat", productId: view.startOn } as any))}>
               <Plus className="size-3.5" /> New
             </Button>
           </div>
           <div className="flex-1 min-h-0 overflow-auto p-2 space-y-1">
-            {agents.length === 0 ? (
+            <ProductSwitchHere />
+            {agents.length === 0 && all.length > 0 ? (
+              <p className="text-xs text-muted-foreground p-3">No chat sells {view.name} yet. <button type="button" className="underline" onClick={() => view.set(null)}>Show every chat</button></p>
+            ) : agents.length === 0 ? (
               <p className="text-xs text-muted-foreground p-3">No chat agents yet. Click <b>New</b> to create one — it captures meetings from your website without sending a single email.</p>
             ) : agents.map((a) => (
               <button key={a.id} onClick={() => open(a.id)}
@@ -239,6 +249,7 @@ export default function ChatAgents() {
                   <span className="text-[13px] font-medium truncate flex-1">{a.name}</span>
                   <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${a.status === "published" ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground"}`}>{a.status}</span>
                 </div>
+                <ProductMark id={a.productId} />
                 <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-2">
                   <span className="inline-flex items-center gap-0.5"><MessageSquare className="size-3" /> {a.sessionCount}</span>
                   <span className="inline-flex items-center gap-0.5"><Users className="size-3" /> {a.leadCount}</span>
@@ -270,6 +281,8 @@ export default function ChatAgents() {
                 )}
                 <Button size="sm" className="h-8" disabled={update.isPending || !dirty} onClick={save}>Save</Button>
               </div>
+
+              <ProductField id="chat-product" value={form.productId ?? null} onChange={(v) => patch("productId", v)}>With one chosen, it answers about that product alone, from what the AI knows about it, and so does its follow-up email. The facts you give this agent below always count.</ProductField>
 
               {/* Autonomy — the thing that decides whether it books */}
               <Section title="Autonomy" tourId="chat-autonomy" help="autonomy.mode">
