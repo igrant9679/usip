@@ -248,6 +248,8 @@ async function runAction(
           workspaceId: ws, userId: Number(uid), kind: "workflow_fired",
           title: String(p.title ?? `Rule fired: ${rule.name}`).slice(0, 240),
           body: p.message ?? null,
+          // The record the rule fired on, so the notice opens it.
+          ...(ctx.relatedType && ctx.relatedId ? { relatedType: ctx.relatedType, relatedId: ctx.relatedId } : {}),
         } as never);
         return null;
       }

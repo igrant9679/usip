@@ -1073,6 +1073,7 @@ async function handoffToRep(
         kind: "system",
         title: copy.title(who).slice(0, 240),
         body: `${summary ?? "A visitor needs attention on the website chat."} ${copy.why}`,
+        ...(leadId ? { relatedType: "lead", relatedId: leadId } : { relatedType: "task" }),
       } as never);
     } catch { /* best-effort */ }
   }

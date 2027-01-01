@@ -466,6 +466,7 @@ export async function bookSlotForLink(link: BookingLink, opts: BookSlotOpts) {
       kind: "system",
       title: `New meeting booked: ${opts.name}`,
       body: `${opts.name} booked "${link.title}" for ${whenLabel}. ${outcome}${opts.notificationSuffix ? ` ${opts.notificationSuffix}` : ""}`,
+      relatedType: "meeting",
     } as never);
   } catch (e) {
     console.error("[bookingLinks] rep notification failed:", (e as Error).message);
@@ -540,7 +541,7 @@ async function tellHost(m: ManagedMeeting, title: string, body: string): Promise
   if (!db) return;
   if (m.ownerUserId) {
     try {
-      await db.insert(notifications).values({ workspaceId: m.workspaceId, userId: m.ownerUserId, kind: "system", title: title.slice(0, 240), body } as never);
+      await db.insert(notifications).values({ workspaceId: m.workspaceId, userId: m.ownerUserId, kind: "system", title: title.slice(0, 240), body, relatedType: "meeting", relatedId: m.id } as never);
     } catch (e) { console.error("[bookingLinks] manage notification failed:", (e as Error).message); }
   }
   if (m.relatedType && m.relatedId) {

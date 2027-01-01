@@ -179,6 +179,7 @@ export async function settleEmailedAnswers(nowMs = Date.now()): Promise<number> 
             workspaceId, userId: owner, kind: "system",
             title: `Meeting declined: ${who}`.slice(0, 240),
             body: `${who} declined "${m.title}", booked for ${formatInZone(m.scheduledAt as Date, await getWorkspaceTimezone(workspaceId))}. The event stays on your calendar until you remove it.`,
+            relatedType: "meeting", relatedId: m.id,
           } as never);
         }
       }

@@ -33,7 +33,7 @@ import { normalizeSuppressionEmail } from "./unsubscribe";
 import { suppressionPersonId } from "./services/suppression";
 import { escapeHtml } from "@shared/escapeHtml";
 import { requireScheduledSecret } from "./scheduledTaskAuth";
-import { activeOwnerOrNull, workspaceNotifyUserId } from "./_core/activeMembers";
+import { activeOwnerOrNull, recordOwnerOrNotifyUser, workspaceNotifyUserId } from "./_core/activeMembers";
 import { noteLeadEngagement } from "./services/leadRescoreQueue";
 import { isSignedClick } from "./services/trackedLinks";
 import { mayFileAutoTask } from "./services/autoTaskCap";
@@ -739,7 +739,8 @@ export function registerEmailTrackingRoutes(app: Express) {
            * nobody still occupies the dedupe check below, so the follow-up is
            * not merely unseen: it is also never re-raised for anyone else.
            */
-          const ownerUserId = await workspaceNotifyUserId(proposal.workspaceId);
+          // Its author first (2027-01-01): the follow-up is theirs to do.
+          const ownerUserId = await recordOwnerOrNotifyUser(proposal.workspaceId, proposal.createdBy);
           if (!ownerUserId) continue;
 
           // Check if a follow-up task already exists for this proposal.
@@ -790,6 +791,8 @@ export function registerEmailTrackingRoutes(app: Express) {
             kind: "system",
             title: `Follow-up needed: "${proposal.title}"`,
             body: `This proposal was sent 48+ hours ago but the client hasn't opened the email yet. A follow-up task has been created.`,
+            relatedType: "proposal",
+            relatedId: proposal.id,
             // unread = readAt NULL (default); the old isRead key doesn't exist on the table
           });
 
@@ -922,6 +925,8 @@ export function registerEmailTrackingRoutes(app: Express) {
             kind: "system",
             title: "Extension request overdue",
             body: `The extension request for "${propTitle}" has been pending for over 48 hours without a response.`,
+            relatedType: "proposal",
+            relatedId: pendingAct.relatedId!,
             // unread = readAt NULL (default); the old `read` key doesn't exist on the table
             createdAt: new Date(),
           });

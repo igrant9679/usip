@@ -16,9 +16,10 @@ import { EmptyState, PageHeader, QueryError, Shell } from "@/components/usip/She
 import { trpc } from "@/lib/trpc";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
+import { noticeLink } from "@/lib/noticeLink";
 import {
   Activity, CheckCheck, Inbox as InboxIcon, Mail, Bell, AlertTriangle,
-  CheckCircle2, XCircle, CalendarClock, Zap, AtSign, ClipboardList, MailOpen, Bot, Sparkles, Phone
+  CheckCircle2, XCircle, CalendarClock, Zap, AtSign, ClipboardList, MailOpen, Bot, Sparkles, Phone, ArrowUpRight
 } from "lucide-react";
 
 const KIND_META: Record<string, { label: string; icon: any; color: string }> = {
@@ -154,6 +155,10 @@ export function NotificationsPanel() {
                     ? `/are/prospects/${n.relatedId}`
                     : null;
 
+              const link = isMention || isAreEvent || isEmailReply || isVoiceCall ? null : noticeLink(n);
+              // Opening what a notice is about is reading it.
+              const seen = () => { if (isUnread) markRead.mutate({ id: n.id }); };
+
               return (
                 <li key={n.id} className={cn("p-3 flex items-start gap-3 transition-colors", isUnread && "bg-primary/5")}>
                   <div className={cn("mt-0.5 shrink-0", kindMeta.color)}><Icon className="size-4" /></div>
@@ -174,29 +179,35 @@ export function NotificationsPanel() {
                               ? `/v2/inbox?tab=mailbox&reply=${n.relatedId}`
                               : "/v2/inbox?tab=mailbox"
                           }
+                          onClick={seen}
                           className="text-[11px] text-primary hover:underline flex items-center gap-1"
                         >
                           <Mail className="size-3" /> Open in Mailbox
                         </Link>
                       )}
                       {isMention && mentionDeepLink && (
-                        <Link href={mentionDeepLink} className="text-[11px] text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1">
+                        <Link href={mentionDeepLink} onClick={seen} className="text-[11px] text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1">
                           <AtSign className="size-3" /> View Prospect
                         </Link>
                       )}
                       {isAreEvent && areDeepLink && (
-                        <Link href={areDeepLink} className="text-[11px] text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1">
+                        <Link href={areDeepLink} onClick={seen} className="text-[11px] text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1">
                           <Sparkles className="size-3" /> {n.relatedType === "prospect_queue" ? "View prospect" : "View Campaign"}
                         </Link>
                       )}
                       {n.relatedType === "engine_status" && (
-                        <Link href="/engine-status" className="text-[11px] text-primary hover:underline flex items-center gap-1">
+                        <Link href="/engine-status" onClick={seen} className="text-[11px] text-primary hover:underline flex items-center gap-1">
                           <Activity className="size-3" /> See what failed
                         </Link>
                       )}
                       {isVoiceCall && (
-                        <Link href="/v2/calls" className="text-[11px] text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1">
+                        <Link href="/v2/calls" onClick={seen} className="text-[11px] text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1">
                           <Phone className="size-3" /> View call
+                        </Link>
+                      )}
+                      {link && (
+                        <Link href={link.href} onClick={seen} className="text-[11px] text-primary hover:underline flex items-center gap-1">
+                          <ArrowUpRight className="size-3" /> {link.label}
                         </Link>
                       )}
                     </div>

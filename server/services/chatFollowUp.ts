@@ -399,6 +399,7 @@ export async function runChatFollowUps(): Promise<FollowUpRunResult> {
                 kind: "approval_request",
                 title: "Chat follow-up ready to review",
                 body: `${(s as any).visitorName || email} left without booking. A draft is waiting.`,
+                relatedType: "task",
               } as never).catch(() => {});
             }
             out.queuedForApproval += 1;

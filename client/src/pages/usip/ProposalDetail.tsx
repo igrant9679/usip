@@ -7,6 +7,7 @@ import { zonedDayKey } from "@shared/availability";
 import { formatCalendarDate, storedToCalendarDate } from "@shared/calendarDate";
 import { trpc } from "@/lib/trpc";
 import { askBeforeLeaving, dropUnsaved, useUnsavedChangesGuard } from "@/lib/leaveGuard";
+import { urlParam, useUrlState } from "@/lib/urlState";
 import { typedIn } from "@/hooks/useFormFrom";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -1385,6 +1386,8 @@ function TimelineTab({ proposal, milestones, onRefetch }: { proposal: any; miles
   );
 }
 
+const PROPOSAL_TABS = ["overview", "content", "pricing", "timeline", "feedback", "history", "review", "share"] as const;
+
 // ── Feedback Tab ──────────────────────────────────────────────────────────────
 function FeedbackTab({ feedback }: { feedback: any[] }) {
   return (
@@ -1803,7 +1806,9 @@ function ScoreSparkline({ proposalId }: { proposalId: number }) {
 export default function ProposalDetail() {
   const params = useParams<{ id: string }>();
   const [, navigate] = useLocation();
-  const [tab, setTab] = useState("overview");
+  // In the address, so a notice can open the tab it is about.
+  const [tab, pickTab] = useUrlState("tab", urlParam.oneOf(PROPOSAL_TABS, "overview"));
+  const setTab = (v: string) => pickTab(v as (typeof PROPOSAL_TABS)[number]);
   const { current } = useWorkspace();
   const proposalId = parseInt(params.id ?? "0", 10);
 

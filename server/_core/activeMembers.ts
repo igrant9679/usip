@@ -106,6 +106,18 @@ export async function recordOwnerOrNotifyUser(workspaceId: number, ownerUserId: 
 }
 
 /**
+ * Who hears a client's answer to a proposal (2027-01-01): `owner`, whose work it
+ * is, is its author while they work here; `told` adds whoever hears about the
+ * workspace's unattended work. Only the second was ever told, so a rep whose
+ * proposal was accepted, declined or asked about learned it from somebody else.
+ */
+export async function proposalAnswerPeople(p: { workspaceId: number; createdBy: number | null | undefined }): Promise<{ owner: number | null; told: number[] }> {
+  const standing = await workspaceNotifyUserId(p.workspaceId);
+  const owner = (await activeOwnerOrNull(p.workspaceId, p.createdBy)) ?? standing;
+  return { owner, told: [...new Set([owner, standing])].filter((u): u is number => u != null) };
+}
+
+/**
  * Who to address an UNATTENDED notification to — "the workspace owner", but
  * resolved to somebody who will actually read it.
  *

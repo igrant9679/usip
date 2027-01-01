@@ -103,7 +103,8 @@ const STATUS_CONFIG = {
   under_review: { label: "Awaiting your review", color: "bg-amber-50 text-amber-700 border-amber-200" },
   accepted: { label: "Accepted", color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   not_accepted: { label: "Not accepted", color: "bg-red-50 text-red-700 border-red-200" },
-  revision_requested: { label: "Revision requested", color: "bg-orange-50 text-orange-700 border-orange-200" },
+  revision_requested: { label: "Changes requested", color: "bg-orange-50 text-orange-700 border-orange-200" },
+  expired: { label: "Expired", color: "bg-red-50 text-red-700 border-red-200" },
 } as const;
 
 /** Statuses a client can still answer from — the server's ACCEPTABLE_STATUSES (proposals.ts). */
@@ -116,7 +117,8 @@ export default function ProposalPortal() {
   const params = useParams<{ token: string }>();
   const token = params.token ?? "";
 
-  const { data, isLoading, error } = trpc.proposals.getByShareToken.useQuery(
+  // An answer reads the page again: the badge went on saying "Awaiting your review" after a yes.
+  const { data, isLoading, error, refetch } = trpc.proposals.getByShareToken.useQuery(
     { token },
     { enabled: !!token },
   );
@@ -138,6 +140,7 @@ export default function ProposalPortal() {
   const submitFeedback = trpc.proposals.submitFeedback.useMutation({
     onSuccess: () => {
       setSubmitted(true);
+      void refetch();
       toast.success("Change request sent. The team will get back to you.");
     },
     onError: (e) => toast.error(e.message),
@@ -150,7 +153,7 @@ export default function ProposalPortal() {
   const [extensionDialogOpen, setExtensionDialogOpen] = useState(false);
   const [extensionReason, setExtensionReason] = useState("");
   const [extensionSubmitted, setExtensionSubmitted] = useState(false);
-  const { data: extensionHistory } = trpc.proposals.getExtensionHistory.useQuery(
+  const { data: extensionHistory, refetch: refetchHistory } = trpc.proposals.getExtensionHistory.useQuery(
     { token: token ?? "" },
     { enabled: !!token },
   );
@@ -161,6 +164,7 @@ export default function ProposalPortal() {
   const requestExtensionMutation = trpc.proposals.requestExtension.useMutation({
     onSuccess: () => {
       setExtensionSubmitted(true);
+      void refetchHistory();
       setExtensionDialogOpen(false);
       toast.success("Extension request sent \u2014 the team has been notified.");
     },
@@ -173,6 +177,7 @@ export default function ProposalPortal() {
   const declineMutation = trpc.proposals.declineByToken.useMutation({
     onSuccess: () => {
       setDeclined(true);
+      void refetch();
       setDeclineDialogOpen(false);
       toast.success("Thanks for letting us know. The team has been told.");
     },
@@ -181,6 +186,7 @@ export default function ProposalPortal() {
   const acceptMutation = trpc.proposals.acceptByToken.useMutation({
     onSuccess: (data) => {
       setAccepted(true);
+      void refetch();
       setAcceptDialogOpen(false);
       if (data.alreadyAccepted) {
         toast.info("This proposal was already accepted.");
@@ -222,7 +228,12 @@ export default function ProposalPortal() {
   const { proposal, sections, milestones } = data;
   // The proposal's pricing section: its current quote version (F34).
   const pricing = data.pricing ?? null;
-  const statusCfg: { label: string; color: string } | undefined = STATUS_CONFIG[proposal.status as keyof typeof STATUS_CONFIG];
+  // They asked for something and it is the team's turn, whatever the team's own status says.
+  const waitingOnTeam = !!proposal.changesRequestedAt && (proposal.status === "sent" || proposal.status === "under_review");
+  // Past its last day the server refuses a yes, so the button isn't offered.
+  const expired = !!proposal.expiresAt && new Date(proposal.expiresAt).getTime() <= Date.now();
+  const state = expired && isOpenForAnswer(proposal.status) ? "expired" : waitingOnTeam ? "revision_requested" : proposal.status;
+  const statusCfg: { label: string; color: string } | undefined = STATUS_CONFIG[state as keyof typeof STATUS_CONFIG];
   const sectionMap: Record<string, string> = {};
   for (const s of sections) sectionMap[s.sectionKey] = s.content;
   // In the proposal's own order, under its own names (templates); a section
@@ -238,12 +249,12 @@ export default function ProposalPortal() {
       {/* Header */}
       <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
         <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ClipboardList className="size-5 text-teal-600" />
-            <span className="font-semibold text-gray-800">Proposal</span>
+          <div className="flex min-w-0 items-center gap-2">
+            <ClipboardList className="size-5 shrink-0 text-teal-600" />
+            <span className="min-w-0 truncate font-semibold text-gray-800">{proposal.from || "Proposal"}</span>
           </div>
           {statusCfg && (
-            <span className={cn("text-xs px-2.5 py-1 rounded-full border font-medium", statusCfg.color)}>
+            <span className={cn("ml-3 shrink-0 text-xs px-2.5 py-1 rounded-full border font-medium", statusCfg.color)}>
               {statusCfg.label}
             </span>
           )}
@@ -269,7 +280,7 @@ export default function ProposalPortal() {
           <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500 mt-2">
             <span className="flex items-center gap-1.5">
               <Building2 className="size-4 text-teal-500" />
-              {proposal.clientName}
+              For {proposal.clientName}
               {proposal.orgAbbr && ` (${proposal.orgAbbr})`}
             </span>
             {proposal.projectType && (
@@ -300,13 +311,15 @@ export default function ProposalPortal() {
               client: the server refuses both on any other status (R24, G70). */}
           {isOpenForAnswer(proposal.status) && !accepted && !declined && (
             <div className="mt-4 pt-4 border-t border-gray-100 flex flex-wrap items-center gap-3">
-              <Button
-                onClick={() => setAcceptDialogOpen(true)}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
-              >
-                <ThumbsUp className="size-4" />
-                Accept This Proposal
-              </Button>
+              {!expired && (
+                <Button
+                  onClick={() => setAcceptDialogOpen(true)}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+                >
+                  <ThumbsUp className="size-4" />
+                  Accept This Proposal
+                </Button>
+              )}
               <Button
                 variant="outline"
                 onClick={() => setDeclineDialogOpen(true)}
@@ -357,7 +370,11 @@ export default function ProposalPortal() {
                 );
               })()}
               <p className="text-xs text-gray-500">
-                Accepting notifies the team and creates a follow-up action.
+                {!expired
+                  ? "The team that sent it is told as soon as you answer."
+                  : extensionSubmitted || (extensionStatus && extensionStatus.status !== "none")
+                    ? "Its last day has passed. Use Request changes below to write to the team."
+                    : "To accept it after its last day, request an extension first."}
               </p>
             </div>
           )}
@@ -375,7 +392,7 @@ export default function ProposalPortal() {
           )}
         </div>
 
-        <Tabs defaultValue={hasContent ? "content" : "timeline"} className="space-y-4">
+        <Tabs defaultValue={hasContent ? "content" : milestones.length > 0 ? "timeline" : "feedback"} className="space-y-4">
           <TabsList className="bg-white border border-gray-200 rounded-lg p-1 gap-1 h-auto flex-wrap">
             {hasContent && (
               <TabsTrigger value="content" className="rounded-md data-[state=active]:bg-teal-600 data-[state=active]:text-white text-sm">
@@ -459,6 +476,11 @@ export default function ProposalPortal() {
                 Want something changed, or have a question first? Tell the team what you need and they will come back to you with a revised proposal or an answer.
               </p>
 
+              {!submitted && proposal.changesRequestedAt && (
+                <p className="mb-4 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800">
+                  Your request of {new Date(proposal.changesRequestedAt).toLocaleDateString()} has reached the team. Anything to add? Send it below.
+                </p>
+              )}
               {submitted ? (
                 <div className="flex flex-col items-center py-8 text-center">
                   <CheckCircle2 className="size-12 text-teal-500 mb-3" />
@@ -620,8 +642,8 @@ export default function ProposalPortal() {
             <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-emerald-800 text-xs">
               <p className="font-medium mb-1">What happens next:</p>
               <ul className="space-y-0.5">
-                <li>• The proposal team is notified immediately</li>
-                <li>• A follow-up task is created for your account manager</li>
+                <li>• The team that sent it is told right away</li>
+                <li>• They come back to you about the next steps</li>
                 <li>• You can still ask for changes from the Request changes tab</li>
               </ul>
             </div>

@@ -197,14 +197,14 @@ const SURFACES: Array<{
     file: "server/emailTracking.ts",
     start: "for (const proposal of staleProposals)",
     end: "db.insert(tasks)",
-    gate: /const ownerUserId = await workspaceNotifyUserId\(proposal\.workspaceId\);\s*if \(!ownerUserId\) continue;/,
+    gate: /const ownerUserId = await recordOwnerOrNotifyUser\(proposal\.workspaceId, proposal\.createdBy\);\s*if \(!ownerUserId\) continue;/,
   },
   {
     what: "a proposal about to expire tells an active member",
     file: "server/services/proposalExpiryReminder.ts",
     start: "export async function runProposalExpiryReminders(",
     end: "db.insert(notifications)",
-    gate: /const userId = await workspaceNotifyUserId\(p\.workspaceId\);/,
+    gate: /const userId = await recordOwnerOrNotifyUser\(p\.workspaceId, p\.createdBy\);/,
   },
   {
     what: "a mailbox that can't sign in is reported to an active member",
@@ -225,7 +225,7 @@ const SURFACES: Array<{
     file: "server/routers/proposals.ts",
     start: `if (proposal.status === "accepted") return { ok: true, alreadyAccepted: true };`,
     end: "db.insert(tasks)",
-    gate: /const ownerUserId = await workspaceNotifyUserId\(proposal\.workspaceId\);/,
+    gate: /const \{ owner: ownerUserId, told \} = await proposalAnswerPeople\(proposal\);/,
   },
   {
     what: "a proposal's engagement drop tells its author only while they are here",
