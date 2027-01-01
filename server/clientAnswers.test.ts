@@ -126,7 +126,7 @@ describe("the client's page", () => {
     rows("proposals")[0].sentAt = new Date("2026-12-08T00:00:00Z");
     expect((await client().getByShareToken({ token: "tok-1" })).proposal.changesRequestedAt).toBeNull();
     expect(page).toContain('{proposal.from || "Proposal"}');
-    expect(page).toContain("For {proposal.clientName}");
+    expect(page).toContain("For {clientLabel(proposal)}");
     expect(page).toContain('expired && isOpenForAnswer(proposal.status) ? "expired" : waitingOnTeam ? "revision_requested" : proposal.status;');
   });
   it("reads itself again after each answer", () => {

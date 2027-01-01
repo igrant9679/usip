@@ -346,6 +346,14 @@ describe("13: a client is reminded before their proposal expires", () => {
     return body;
   }
 
+  it("greets the person the proposal is for (2027-01-01)", async () => {
+    mailbox(5);
+    rows("contacts").push({ id: 61, workspaceId: WS, firstName: "Ann", lastName: "Reed", email: "ann@acme.example" });
+    proposal(1, { contactId: 61 });
+    expect(await runProposalExpiryReminders()).toBe(1);
+    expect(h.mail[0].html).toContain("Hi Ann,");
+  });
+
   it("once a workspace day, from a shared mailbox, with the client's values escaped", async () => {
     personal(4, PAL); mailbox(5);
     proposal(1);

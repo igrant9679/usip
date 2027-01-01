@@ -8,6 +8,7 @@
  * procedures that serve it all read.
  */
 import { escapeHtml } from "@shared/escapeHtml";
+import { messageHtml } from "@shared/messageHtml";
 import { sectionPlanOf } from "@shared/proposalSections";
 import { appUrl } from "../appUrl";
 import type { Proposal, ProposalSection } from "../../drizzle/schema";
@@ -104,8 +105,8 @@ export function proposalShareEmailHtml(o: {
   token: string;
   workspaceName: string;
   senderName: string;
-  clientName: string;
-  orgAbbr: string | null;
+  /** Who it greets (proposalGreeting). */
+  greeting: string;
   title: string;
   message?: string | null;
 }): { html: string; shareUrl: string } {
@@ -115,9 +116,9 @@ export function proposalShareEmailHtml(o: {
   const pixelUrl = appUrl(`/api/track/proposal-open/${t}`);
   const ws = escapeHtml(o.workspaceName);
   const sender = escapeHtml(o.senderName);
-  const who = `${escapeHtml(o.clientName)}${o.orgAbbr ? ` (${escapeHtml(o.orgAbbr)})` : ""}`;
-  const note = o.message
-    ? `<p style="margin:16px 0;padding:12px 16px;background:#f9fafb;border-left:3px solid #14b8a6;border-radius:4px;font-style:italic;color:#374151">${escapeHtml(o.message).replace(/\n/g, "<br>")}</p>`
+  const message = messageHtml(o.message);
+  const note = message
+    ? `<div style="margin:16px 0;padding:12px 16px;background:#f9fafb;border-left:3px solid #14b8a6;border-radius:4px;font-style:italic;color:#374151">${message}</div>`
     : "";
   const html = `
 <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111827">
@@ -125,7 +126,7 @@ export function proposalShareEmailHtml(o: {
     <span style="font-size:13px;font-weight:600;letter-spacing:0.05em;color:#14b8a6;text-transform:uppercase">${ws}</span>
   </div>
   <h2 style="margin:0 0 8px;font-size:20px;font-weight:700">You have a new proposal to review</h2>
-  <p style="margin:0 0 16px;color:#6b7280">Hi ${who},</p>
+  <p style="margin:0 0 16px;color:#6b7280">Hi ${escapeHtml(o.greeting)},</p>
   <p style="margin:0 0 16px;color:#374151">
     <strong>${sender}</strong> from <strong>${ws}</strong> has shared a proposal with you:
     <strong>${escapeHtml(o.title)}</strong>.

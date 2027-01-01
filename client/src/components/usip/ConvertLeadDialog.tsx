@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { invalidateLeadReads } from "@/lib/entityCache";
+import { OpenAlready } from "@/components/usip/StartDealDialog";
 
 type Converted = { accountId: number; contactId: number; opportunityId: number | null };
 
@@ -121,7 +122,7 @@ export function ConvertLeadDialog({
               )}
               <label className="flex items-center gap-2">
                 <input type="radio" name="contact" checked={contact === "new"} onChange={() => setContact("new")} />
-                <span>Create a new person</span>
+                {d.inPeople ? <span>Use <strong>{d.inPeople.name}</strong>, who is in People already</span> : <span>Create a new person</span>}
               </label>
             </fieldset>
             <fieldset className="space-y-2">
@@ -129,8 +130,9 @@ export function ConvertLeadDialog({
                 <input type="checkbox" checked={withDeal} onChange={(e) => setWithDeal(e.target.checked)} />
                 Also create a deal
               </label>
+              {withDeal && <OpenAlready deals={d.openDeals.filter((o) => String(o.accountId) === account)} />}
               {withDeal && (
-                <div className="grid grid-cols-[1fr_9rem] gap-2 pl-6">
+                <div className="grid grid-cols-1 gap-2 pl-6 sm:grid-cols-[1fr_9rem]">
                   <div className="space-y-1">
                     <Label htmlFor="convert-deal-name">Deal name</Label>
                     <Input id="convert-deal-name" value={dealName} onChange={(e) => setDealName(e.target.value)} />
@@ -139,7 +141,7 @@ export function ConvertLeadDialog({
                     <Label htmlFor="convert-deal-value">Value ($)</Label>
                     <Input id="convert-deal-value" type="number" step="0.01" min="0" inputMode="decimal" value={dealValue} onChange={(e) => setDealValue(e.target.value)} placeholder="If known" />
                   </div>
-                  <p className="col-span-2 text-xs text-muted-foreground">Goes in the default pipeline's first stage.</p>
+                  <p className="text-xs sm:col-span-2 text-muted-foreground">Goes in the default pipeline's first stage.</p>
                 </div>
               )}
             </fieldset>
@@ -147,7 +149,7 @@ export function ConvertLeadDialog({
               <Label htmlFor="convert-owner">Owner of the new records</Label>
               <select id="convert-owner" value={owner} onChange={(e) => setOwner(e.target.value)} className="h-9 w-full rounded-md border bg-background px-2 text-sm">
                 <option value="lead">
-                  {d.leadOwnerUserId ? `The lead's owner${leadOwnerName ? ` (${leadOwnerName})` : ""}` : "You (the lead's owner no longer works here)"}
+                  {d.leadOwnerUserId ? `The lead's owner${leadOwnerName ? ` (${leadOwnerName})` : ""}` : d.leadOwnerLeft ? "You (the lead's owner no longer works here)" : "You (nobody owns this lead yet)"}
                 </option>
                 {members.filter((m) => m.userId !== d.leadOwnerUserId).map((m) => (
                   <option key={m.userId} value={String(m.userId)}>{m.name ?? `User ${m.userId}`}</option>

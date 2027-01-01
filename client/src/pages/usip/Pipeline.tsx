@@ -39,6 +39,7 @@ import { Link, useLocation } from "wouter";
 import { urlParam, useUrlState } from "@/lib/urlState";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { csvCell } from "@shared/csvCell";
+import { dealAmount } from "@shared/money";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 
 type StageItem = { id: string; label: string; isWon: boolean; isLost: boolean; defaultWinProb?: number | null };
@@ -207,7 +208,7 @@ function DealCard({
       </div>
 
       <div className="flex items-center justify-between mt-2">
-        <div className="font-mono text-sm tabular-nums whitespace-nowrap">{fmt$(Number(opp.value))}</div>
+        <div className="font-mono text-sm tabular-nums whitespace-nowrap">{dealAmount(opp.value)}</div>
         <WinProbBadge prob={winProb} aiGenerated={!!intel} />
       </div>
 
@@ -977,7 +978,7 @@ export default function Pipeline() {
                         onOpen={() => setDrawer({
                           id: o.id,
                           name: o.name,
-                          subtitle: `${o.accountName} · ${fmt$(Number(o.value))} · ${
+                          subtitle: `${o.accountName} · ${dealAmount(o.value)} · ${
                             intelMap.get(o.id)
                               ? `${Math.round(Number(intelMap.get(o.id)!.winProbability))}% (AI)`
                               : `${o.winProb}%`

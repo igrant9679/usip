@@ -41,7 +41,7 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { pressable } from "@/lib/pressable";
-import { formatAmount } from "@shared/money";
+import { dealAmount, formatAmount } from "@shared/money";
 import { RecordRenewalOrChurn } from "@/components/usip/RecordRenewalOrChurn";
 import { HEALTH_TIER_TONE } from "@shared/customerHealth";
 import { npsOf } from "@shared/nps";
@@ -259,7 +259,7 @@ export default function CompanyProfile() {
                           <li key={o.id} className="px-4 py-2.5 flex items-center gap-3 text-sm">
                             <div className="flex-1 min-w-0">
                               <Link href={`/opportunities/${o.id}`} className="font-medium hover:underline truncate block">{o.name}</Link>
-                              <div className="text-xs text-muted-foreground">{stageLabel(o.stage)} · {formatAmount(Math.round(Number(o.value ?? 0)))} · {o.winProb}%</div>
+                              <div className="text-xs text-muted-foreground">{stageLabel(o.stage)} · {dealAmount(o.value)} · {o.winProb}%</div>
                             </div>
                           </li>
                         ))}

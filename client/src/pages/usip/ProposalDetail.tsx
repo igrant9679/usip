@@ -11,7 +11,11 @@ import { urlParam, useUrlState } from "@/lib/urlState";
 import { typedIn } from "@/hooks/useFormFrom";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { useStageLabel } from "@/lib/stageLabels";
-import { formatAmount } from "@shared/money";
+import { dealAmount, formatAmount } from "@shared/money";
+import { escapeHtml } from "@shared/escapeHtml";
+import { messageHtml } from "@shared/messageHtml";
+import { extensionAnswered } from "@/lib/extensionAnswered";
+import { clientAbbr, clientLabel } from "@shared/proposalClient";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { Button } from "@/components/ui/button";
@@ -237,7 +241,8 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
         </div>
         <div>
           <Label>Budget ($)</Label>
-          <Input aria-label="Budget ($)" type="number" value={form.budget} onChange={(e) => setForm(f => ({ ...f, budget: e.target.value }))} className="mt-1" />
+          <Input aria-label="Budget ($)" aria-describedby="proposal-budget-seen" type="number" value={form.budget} onChange={(e) => setForm(f => ({ ...f, budget: e.target.value }))} className="mt-1" />
+          <p id="proposal-budget-seen" className="text-xs text-muted-foreground mt-1">The client sees this amount on the proposal.</p>
         </div>
         <div>
           <Label>Description</Label>
@@ -288,7 +293,7 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <InfoCard label="Client" value={`${proposal.clientName}${proposal.orgAbbr ? ` (${proposal.orgAbbr})` : ""}`} icon={Building2} />
+        <InfoCard label="Client" value={clientLabel(proposal)} icon={Building2} />
         {proposal.clientEmail && (
           <InfoCard label="Client Email" value={<EmailAddress email={proposal.clientEmail} className="block truncate text-primary hover:text-primary/80 hover:underline" />} icon={Mail} />
         )}
@@ -1443,9 +1448,9 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
     '<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111827;background:#fff">',
     `<div style="margin-bottom:16px"><span style="font-size:12px;font-weight:600;color:#14b8a6;text-transform:uppercase">${current?.name ?? ""}</span></div>`,
     '<h2 style="margin:0 0 8px;font-size:18px;font-weight:700">You have a new proposal to review</h2>',
-    `<p style="margin:0 0 12px;color:#6b7280">Hi ${proposal.clientName},</p>`,
-    `<p style="margin:0 0 12px;color:#374151">A proposal has been shared: <strong>${proposal.title}</strong>.</p>`,
-    personalMessage ? `<p style="padding:10px 14px;background:#f9fafb;border-left:3px solid #14b8a6;border-radius:4px;font-style:italic;color:#374151">${personalMessage}</p>` : "",
+    `<p style="margin:0 0 12px;color:#6b7280">Hi ${escapeHtml(proposal.greeting)},</p>`,
+    `<p style="margin:0 0 12px;color:#374151">A proposal has been shared: <strong>${escapeHtml(proposal.title)}</strong>.</p>`,
+    messageHtml(personalMessage) ? `<div style="padding:10px 14px;background:#f9fafb;border-left:3px solid #14b8a6;border-radius:4px;font-style:italic;color:#374151">${messageHtml(personalMessage)}</div>` : "",
     `<p style="margin:16px 0"><a href="${shareUrl ?? "#"}" style="display:inline-block;background:#0f766e;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600">View Proposal</a></p>`,
     '<hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0">',
     '<p style="color:#9ca3af;font-size:11px">You can view the proposal without creating an account.</p>',
@@ -1940,7 +1945,7 @@ export default function ProposalDetail() {
           <ScoreSparkline proposalId={proposal.id} />
           <p className="text-xs text-muted-foreground mt-0.5">
             {proposal.clientName}
-            {proposal.orgAbbr && ` · ${proposal.orgAbbr}`}
+            {clientAbbr(proposal) && ` · ${clientAbbr(proposal)}`}
             {proposal.projectType && ` · ${proposal.projectType}`}
           </p>
         </div>
@@ -2119,7 +2124,7 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium truncate">{linked ? linked.opportunity.name : linkedLoading ? "Loading…" : "This deal can't be found"}</p>
-            <p className="text-xs text-muted-foreground">{linked ? `${stageLabel(linked.opportunity.stage)} · ${formatAmount(Number(linked.opportunity.value ?? 0))}` : linkedLoading ? "" : "It may have been deleted. Unlink it to link another."}</p>
+            <p className="text-xs text-muted-foreground">{linked ? `${stageLabel(linked.opportunity.stage)} · ${dealAmount(linked.opportunity.value)}` : linkedLoading ? "" : "It may have been deleted. Unlink it to link another."}</p>
           </div>
           {linked && (
             <Link href={`/opportunities/${linked.opportunity.id}`} className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors">
@@ -2187,7 +2192,7 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{opp.name}</p>
-                      <p className="text-xs text-muted-foreground">{stageLabel(opp.stage)} · {formatAmount(Number(opp.value ?? 0))}</p>
+                      <p className="text-xs text-muted-foreground">{stageLabel(opp.stage)} · {dealAmount(opp.value)}</p>
                     </div>
                   </button>
                 ))
@@ -2217,8 +2222,9 @@ function ActivityFeed({ proposalId, dealId }: { proposalId: number; dealId: numb
   const [denyReason, setDenyReason] = useState("");
   const utils = trpc.useUtils();
   const approveMutation = trpc.proposals.approveExtension.useMutation({
-    onSuccess: () => {
-      toast.success("Extension approved — client notified");
+    onSuccess: (r) => {
+      const said = extensionAnswered(true, r);
+      toast[said.ok ? "success" : "warning"](said.text);
       setApproveOpen(false);
       setApproveDate("");
       setApproveNote("");
@@ -2227,8 +2233,9 @@ function ActivityFeed({ proposalId, dealId }: { proposalId: number; dealId: numb
     onError: (e) => toast.error(e.message),
   });
   const denyMutation = trpc.proposals.denyExtension.useMutation({
-    onSuccess: () => {
-      toast.success("Extension request declined");
+    onSuccess: (r) => {
+      const said = extensionAnswered(false, r);
+      toast[said.ok ? "success" : "warning"](said.text);
       setDenyOpen(false);
       setDenyReason("");
       invalidateProposalReads(utils);

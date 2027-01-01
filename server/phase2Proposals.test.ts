@@ -52,6 +52,7 @@ import { join } from "node:path";
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { invalidateStageIndex } from "./_core/stageSemantics";
+import { extensionAnswered, extensionsAnswered } from "../client/src/lib/extensionAnswered";
 import { EXTENSION_SUBJECT, extensionEventOf, openExtensionRequest } from "@shared/proposalExtension";
 
 const LSI = 2;
@@ -233,8 +234,30 @@ describe("extension requests (R23, R68)", () => {
     ])).toBeNull();
   });
 
+  it("answering it says whether the client was told (2027-01-01)", async () => {
+    proposal(1, { clientEmail: "ann@acme.example", contactId: 701 });
+    proposal(2);
+    const give = (proposalId: number) => caller(ADMIN).proposals.approveExtension({ proposalId, newExpiresAt: "2026-11-25" });
+    expect(await give(1)).toEqual({ ok: true, told: "sent", why: null });
+    expect(await caller(ADMIN).proposals.denyExtension({ proposalId: 1, reason: "A <b>full</b> year" })).toMatchObject({ told: "sent" });
+    expect(h.sent.at(-1).html).toMatch(/^<p>Hi Ann,<\/p>[^]*A &lt;b&gt;full&lt;\/b&gt; year/);
+    expect(await give(2)).toEqual({ ok: true, told: "no_address", why: null });
+    h.mailFails = true;
+    expect(await give(1)).toEqual({ ok: true, told: "failed", why: "mailbox refused" });
+    expect(row("proposals", 1).expiresAt.toISOString()).toBe("2026-11-26T04:59:59.999Z"); // The answer stands.
+    expect(await caller(ADMIN).proposals.approveExtensionsBulk({ items: [1, 2].map((proposalId) => ({ proposalId, newExpiresAt: "2026-11-25" })) }))
+      .toEqual({ approved: 2, untold: 2, failed: [] });
+
+    expect(extensionAnswered(true, { told: "sent", why: null })).toEqual({ ok: true, text: "More time given. The client has been told by email." });
+    expect(extensionAnswered(false, { told: "no_address", why: null })).toEqual({ ok: false, text: "Request declined. The proposal has no client email, so tell them yourself." });
+    expect(extensionAnswered(true, { told: "failed", why: "Mailbox refused. " }).text).toBe("More time given, but the email to the client did not go: Mailbox refused. Tell them yourself.");
+    expect(extensionAnswered(true, { told: "unsure", why: null })).toEqual({ ok: false, text: "More time given. The email to the client may not have arrived." });
+    expect(extensionsAnswered({ approved: 1, untold: 0, failed: [] })).toEqual({ ok: true, text: "1 extension approved" });
+    expect(extensionsAnswered({ approved: 3, untold: 1, failed: [1] })).toEqual({ ok: false, text: "3 extensions approved, 1 failed. 1 client could not be told by email." });
+  });
+
   it("a request is pending until answered, and a second request after an approval is pending again", async () => {
-    proposal(1, { status: "not_accepted", expiresAt: new Date(T0 - DAY) });
+    proposal(1, { status: "not_accepted", expiresAt: new Date(T0 - DAY), clientEmail: "ann@acme.example", contactId: 701 });
     await caller(null).proposals.requestExtension({ token: "tok-1", reason: "Board meets next week" });
     expect(rows("activities").at(-1).subject).toBe(EXTENSION_SUBJECT.requested);
     expect((await caller(ADMIN).proposals.listExtensionPending()).map((p) => p.id)).toEqual([1]);
@@ -243,7 +266,9 @@ describe("extension requests (R23, R68)", () => {
     // A week past an expiry that has gone is still the past.
     expect((await refusal(caller(ADMIN).proposals.approveExtension({ proposalId: 1, newExpiresAt: "2026-11-17" }))).message).toMatch(/after today/);
     vi.setSystemTime(new Date(T0 + 60_000));
-    await caller(ADMIN).proposals.approveExtension({ proposalId: 1, newExpiresAt: "2026-11-25" });
+    await caller(ADMIN).proposals.approveExtension({ proposalId: 1, newExpiresAt: "2026-11-25", note: "See <you> then" });
+    // What a person wrote is shown as written (2027-01-01).
+    expect(h.sent.at(-1).html).toMatch(/^<p>Hi Ann,<\/p>[^]*<p>See &lt;you&gt; then<\/p>/);
     // The day lasts to its end in New York, and the expired proposal is back in front of the client.
     expect(row("proposals", 1).expiresAt.toISOString()).toBe("2026-11-26T04:59:59.999Z");
     expect(row("proposals", 1).status).toBe("sent");

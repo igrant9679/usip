@@ -17,9 +17,7 @@ import { escapeHtml } from "@shared/escapeHtml";
 import { recordOwnerOrNotifyUser } from "../_core/activeMembers";
 import { appUrl } from "../appUrl";
 import { getDb } from "../db";
-import { sendWorkspaceEmail } from "../emailDelivery";
-import { isDefinitelyNotSent } from "./draftSend";
-import { sendFromWorkspaceMailbox } from "./mailboxChoice";
+import { mailAboutProposal, proposalGreeting, type MailOutcome } from "./proposalMail";
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { inSendWindow } from "./sendWindow";
 import { describeSuppression, findSuppression } from "./suppression";
@@ -41,7 +39,7 @@ export function expiryCountdown(expiresAt: Date, tz: string, now: Date): string 
 
 type Due = typeof proposals.$inferSelect;
 
-export function expiryReminderEmail(p: Pick<Due, "title" | "clientName" | "shareToken">, o: { workspaceName: string; countdown: string; expiresOn: string }) {
+export function expiryReminderEmail(p: Pick<Due, "title" | "shareToken">, o: { greeting: string; workspaceName: string; countdown: string; expiresOn: string }) {
   const title = escapeHtml(p.title);
   const subject = `Reminder: "${p.title}" proposal expires ${o.countdown}`;
   const html = `
@@ -54,7 +52,7 @@ export function expiryReminderEmail(p: Pick<Due, "title" | "clientName" | "share
     <p style="margin:6px 0 0;color:#9a3412;font-size:13px">This proposal will expire on ${o.expiresOn}.</p>
   </div>
   <h2 style="margin:0 0 8px;font-size:18px;font-weight:700">Action required: ${title}</h2>
-  <p style="margin:0 0 16px;color:#6b7280">Hi ${escapeHtml(p.clientName || "there")},</p>
+  <p style="margin:0 0 16px;color:#6b7280">Hi ${escapeHtml(o.greeting)},</p>
   <p style="margin:0 0 16px;color:#374151">
     The proposal <strong>${title}</strong> is expiring ${o.countdown}.
     Please review and accept it before it closes.
@@ -73,27 +71,11 @@ export function expiryReminderEmail(p: Pick<Due, "title" | "clientName" | "share
 }
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
-type Outcome = { state: "sent" } | { state: "unsure" | "failed"; reason: string };
 
-async function send(db: Db, p: Due, to: string, email: { subject: string; html: string }, workspaceName: string): Promise<Outcome> {
+async function send(db: Db, p: Due, to: string, email: { subject: string; html: string }, workspaceName: string): Promise<MailOutcome> {
   const stopped = await findSuppression(p.workspaceId, { email: to }, "email", { domain: false });
   if (stopped) return { state: "failed", reason: `this person's ${describeSuppression(stopped)}` };
-  const label = `Proposal #${p.id}`;
-  try {
-    const from = await sendFromWorkspaceMailbox(db, p.workspaceId, null, (mailbox) => ({
-      fromEmail: mailbox.fromEmail,
-      fromName: mailbox.fromName ?? (workspaceName || undefined),
-      to,
-      subject: email.subject,
-      bodyHtml: email.html,
-      logMeta: { source: "proposal", sourceLabel: label },
-    }));
-    if (from) return { state: "sent" };
-  } catch (e) {
-    return { state: isDefinitelyNotSent(e) ? "failed" : "unsure", reason: (e as Error).message ?? String(e) };
-  }
-  const r = await sendWorkspaceEmail(p.workspaceId, { to, subject: email.subject, html: email.html, logSource: "proposal", logLabel: label });
-  return r.ok ? { state: "sent" } : { state: r.maybeSent ? "unsure" : "failed", reason: r.reason ?? "the email could not be sent" };
+  return mailAboutProposal(db, p, to, email, { userId: null, name: workspaceName });
 }
 
 /** Send the reminders that are due. Returns how many went. */
@@ -128,7 +110,7 @@ export async function runProposalExpiryReminders(now = new Date()): Promise<numb
       const countdown = expiryCountdown(p.expiresAt, tz, now);
       const expiresOn = p.expiresAt.toLocaleDateString("en-US", { timeZone: tz, month: "long", day: "numeric", year: "numeric" });
       const workspaceName = ws?.name ?? "";
-      const outcome = await send(db, p, to, expiryReminderEmail(p, { workspaceName, countdown, expiresOn }), workspaceName);
+      const outcome = await send(db, p, to, expiryReminderEmail(p, { greeting: await proposalGreeting(db, p), workspaceName, countdown, expiresOn }), workspaceName);
       if (outcome.state === "sent") sent++;
       // Tried again every hour; said once a day.
       if (outcome.state === "failed" && today.length > 0) continue;

@@ -32,7 +32,7 @@ import {
   proposalTemplates,
 } from "../../drizzle/schema";
 import { createEmailAdapter } from "../emailAdapter";
-import { mailboxesFor, sendFromWorkspaceMailbox } from "../services/mailboxChoice";
+import { mailboxesFor } from "../services/mailboxChoice";
 import { getDb } from "../db";
 import { appUrl } from "../appUrl";
 import { invokeLLM } from "../_core/llm";
@@ -62,6 +62,9 @@ import { currentPricing, writePricingVersion } from "../services/quoteFold";
 import { buildSectionDraft, cleanDraftHtml } from "../services/proposalDraft";
 import { documentText, MAX_DOCUMENT_BYTES } from "../services/documentText";
 import { buildIsRunning, checkRequirements, MAX_BRIEF_CHARS, readBrief, runProposalBuild } from "../services/proposalBrief";
+import { escapeHtml } from "@shared/escapeHtml";
+import { messageHtml } from "@shared/messageHtml";
+import { proposalGreeting, tellClient } from "../services/proposalMail";
 import { normalizeSectionPlan, SECTION_KEY_RE, sectionPlanOf } from "@shared/proposalSections";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import { unansweredConfirms } from "../services/proposalReview";
@@ -445,7 +448,9 @@ export const proposalsRouter = router({
             )
         : [];
       const extensionCount = extensionApprovedActs.length;
-      return { proposal: { ...proposal, engagementScore, extensionCount }, sections, milestones, feedback };
+      // Whom the email with its link greets, for the preview of it.
+      const greeting = db ? await proposalGreeting(db, proposal) : proposal.clientName;
+      return { proposal: { ...proposal, engagementScore, extensionCount, greeting }, sections, milestones, feedback };
     }),
 
   /** Create a new proposal (rep+). */
@@ -993,8 +998,7 @@ export const proposalsRouter = router({
         token,
         workspaceName: ctx.workspace.name,
         senderName,
-        clientName: proposal.clientName,
-        orgAbbr: proposal.orgAbbr,
+        greeting: await proposalGreeting(db, proposal),
         title: proposal.title,
         message: input.message,
       });
@@ -1149,6 +1153,7 @@ export const proposalsRouter = router({
             toStage: wonStage,
             actorUserId: ctx.user.id,
             actorName: ctx.user.name ?? null,
+            alreadyTold: ownerUserId ? [ownerUserId] : [],
             source: "proposal",
             note: `Proposal "${proposal.title}" accepted`,
             // With no price on the proposal the deal keeps its own value.
@@ -1505,6 +1510,7 @@ export const proposalsRouter = router({
             toStage: wonStage,
             actorUserId: null,
             actorName: proposal.clientName ?? null,
+            alreadyTold: ownerUserId ? told : [],
             source: "proposal_portal",
             note: `Proposal "${proposal.title}" accepted on the client portal`,
             // With no price on the proposal the deal keeps its own value.
@@ -2148,40 +2154,15 @@ Reason: ${input.reason}`,
         subject: `${EXTENSION_SUBJECT.approved} — new expiry: ${newDate.toLocaleDateString("en-US", { timeZone: tz })}`,
         body: input.note ?? undefined,
       });
-      // Send email to client if possible
-      if (proposal.clientEmail) {
-        try {
-          const subject = `Your proposal has been extended — "${proposal.title}"`;
-          const html = `<p>Hi ${proposal.clientName ?? "there"},</p>
-<p>Great news — your extension request has been approved. The proposal <strong>${proposal.title}</strong> is now valid until <strong>${newDate.toLocaleDateString("en-US", { timeZone: tz })}</strong>.</p>
-${input.note ? `<p>${input.note}</p>` : ""}
+      const told = await tellClient(db, proposal, ctx.user, (greeting) => ({
+        subject: `Your proposal has been extended — "${proposal.title}"`,
+        html: `<p>Hi ${escapeHtml(greeting)},</p>
+<p>Great news — your extension request has been approved. The proposal <strong>${escapeHtml(proposal.title)}</strong> is now valid until <strong>${newDate.toLocaleDateString("en-US", { timeZone: tz })}</strong>.</p>
+${input.note?.trim() ? `<p>${messageHtml(input.note)}</p>` : ""}
 ${proposal.shareToken ? `<p><a href="${appUrl(`/p/${proposal.shareToken}`)}">View proposal &rarr;</a></p>` : ""}
-<p>Best regards,<br/>${ctx.user.name ?? "The team"}</p>`;
-          const to = proposal.clientEmail;
-          const from = await sendFromWorkspaceMailbox(db, ctx.workspace.id, ctx.user.id, (mailbox) => ({
-            fromEmail: mailbox.fromEmail,
-            fromName: mailbox.fromName ?? ctx.user.name ?? "Velocity",
-            to,
-            subject,
-            bodyHtml: html,
-            logMeta: {
-              source: "proposal",
-              sourceLabel: `Proposal #${proposal.id}`,
-              userId: ctx.user.id,
-            },
-          }));
-          if (!from) {
-            const { sendWorkspaceEmail } = await import("../emailDelivery");
-            await sendWorkspaceEmail(ctx.workspace.id, {
-              to: proposal.clientEmail, subject, html,
-              logSource: "proposal", logLabel: `Proposal #${proposal.id}`,
-            });
-          }
-        } catch (_e) {
-          // Non-fatal
-        }
-      }
-      return { ok: true };
+<p>Best regards,<br/>${escapeHtml(ctx.user.name ?? "The team")}</p>`,
+      }));
+      return { ok: true, ...told };
     }),
 
   /**
@@ -2196,22 +2177,23 @@ ${proposal.shareToken ? `<p><a href="${appUrl(`/p/${proposal.shareToken}`)}">Vie
       items: z.array(z.object({ proposalId: z.number().int().positive(), newExpiresAt: z.string() })).min(1).max(50),
       note: z.string().optional(),
     }))
-    .mutation(async ({ ctx, input }): Promise<{ approved: number; failed: Array<{ proposalId: number; detail: string }> }> => {
+    .mutation(async ({ ctx, input }): Promise<{ approved: number; untold: number; failed: Array<{ proposalId: number; detail: string }> }> => {
       // Pause all outbound holds person sends too (owner, 2026-10-06: "Block everything").
       await assertOutboundNotPaused(ctx.workspace.id);
       const { appRouter } = await import("../routers");
       const caller = appRouter.createCaller(ctx as never);
-      let approved = 0;
+      let approved = 0, untold = 0;
       const failed: Array<{ proposalId: number; detail: string }> = [];
       for (const item of input.items) {
         try {
-          await caller.proposals.approveExtension({ proposalId: item.proposalId, newExpiresAt: item.newExpiresAt, note: input.note });
+          const r = await caller.proposals.approveExtension({ proposalId: item.proposalId, newExpiresAt: item.newExpiresAt, note: input.note });
           approved++;
+          if (r.told !== "sent") untold++;
         } catch (e) {
           failed.push({ proposalId: item.proposalId, detail: (e as Error).message });
         }
       }
-      return { approved, failed };
+      return { approved, untold, failed };
     }),
   /**
    * Deny a client extension request. Logs an activity and optionally sends
@@ -2239,40 +2221,15 @@ ${proposal.shareToken ? `<p><a href="${appUrl(`/p/${proposal.shareToken}`)}">Vie
         subject: EXTENSION_SUBJECT.declined,
         body: input.reason ?? undefined,
       });
-      // Send decline email to client if possible
-      if (proposal.clientEmail) {
-        try {
-          const subject = `Regarding your extension request — "${proposal.title}"`;
-          const html = `<p>Hi ${proposal.clientName ?? "there"},</p>
-<p>Thank you for your interest in <strong>${proposal.title}</strong>. Unfortunately, we are unable to extend the proposal at this time.</p>
-${input.reason ? `<p>${input.reason}</p>` : ""}
+      const told = await tellClient(db, proposal, ctx.user, (greeting) => ({
+        subject: `Regarding your extension request — "${proposal.title}"`,
+        html: `<p>Hi ${escapeHtml(greeting)},</p>
+<p>Thank you for your interest in <strong>${escapeHtml(proposal.title)}</strong>. Unfortunately, we are unable to extend the proposal at this time.</p>
+${input.reason?.trim() ? `<p>${messageHtml(input.reason)}</p>` : ""}
 <p>Please don\'t hesitate to reach out if you have any questions.</p>
-<p>Best regards,<br/>${ctx.user.name ?? "The team"}</p>`;
-          const to = proposal.clientEmail;
-          const from = await sendFromWorkspaceMailbox(db, ctx.workspace.id, ctx.user.id, (mailbox) => ({
-            fromEmail: mailbox.fromEmail,
-            fromName: mailbox.fromName ?? ctx.user.name ?? "Velocity",
-            to,
-            subject,
-            bodyHtml: html,
-            logMeta: {
-              source: "proposal",
-              sourceLabel: `Proposal #${proposal.id}`,
-              userId: ctx.user.id,
-            },
-          }));
-          if (!from) {
-            const { sendWorkspaceEmail } = await import("../emailDelivery");
-            await sendWorkspaceEmail(ctx.workspace.id, {
-              to: proposal.clientEmail, subject, html,
-              logSource: "proposal", logLabel: `Proposal #${proposal.id}`,
-            });
-          }
-        } catch (_e) {
-          // Non-fatal
-        }
-      }
-      return { ok: true };
+<p>Best regards,<br/>${escapeHtml(ctx.user.name ?? "The team")}</p>`,
+      }));
+      return { ok: true, ...told };
     }),
   /**
    * Public: return extension-related activity events for the portal timeline.

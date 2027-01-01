@@ -42,6 +42,7 @@ import { usePageTitle } from "@/lib/usePageTitle";
 import { PublicLoadFailed } from "@/components/usip/PublicLoadFailed";
 import { isPassingFault } from "@/lib/queryRetry";
 import { formatMoney } from "@shared/quoteTotals";
+import { clientLabel } from "@shared/proposalClient";
 
 /**
  * A proposal section as the client should see it (audit 2026-10-20, R22).
@@ -284,8 +285,7 @@ export default function ProposalPortal() {
           <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500 mt-2">
             <span className="flex items-center gap-1.5">
               <Building2 className="size-4 text-teal-500" />
-              For {proposal.clientName}
-              {proposal.orgAbbr && ` (${proposal.orgAbbr})`}
+              For {clientLabel(proposal)}
             </span>
             {proposal.projectType && (
               <span className="flex items-center gap-1.5">

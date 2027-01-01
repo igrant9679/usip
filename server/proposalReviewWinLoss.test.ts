@@ -116,7 +116,7 @@ describe("readiness", () => {
 
   it("flags a proposal with no client email, and another workspace's is not found", async () => {
     const r = await caller(2).proposalReview.readiness({ proposalId: 83 });
-    expect(r.checks.find((c) => c.key === "recipient")).toMatchObject({ ok: false, detail: "Add the client's email" });
+    expect(r.checks.find((c) => c.key === "recipient")).toMatchObject({ ok: false, detail: "Missing: add it on the Overview tab" });
     await expect(caller(2).proposalReview.readiness({ proposalId: 90 })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 

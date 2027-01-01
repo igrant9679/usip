@@ -77,3 +77,9 @@ export function formatAmount(
     maximumFractionDigits: hasCents ? 2 : 0,
   }).format(value);
 }
+
+/** What a deal is worth, or that nobody has said: one started without an
+ *  amount isn't a deal of $0 (2027-01-01). */
+export function dealAmount(value: number | string | null | undefined, opts: { compact?: boolean } = {}): string {
+  return Number(value) > 0 ? formatAmount(value, opts) : "No amount yet";
+}

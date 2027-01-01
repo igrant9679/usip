@@ -26,6 +26,16 @@ export type PersonsDeals = {
 };
 export const NO_DEALS: PersonsDeals = { theirs: [], atCompany: [], company: null, isContact: false, lacks: [] };
 
+/** The open deals at these companies, the newest first. */
+export async function openDealsAt(db: Db, workspaceId: number, accountIds: number[]): Promise<Array<{ id: number; name: string; accountId: number }>> {
+  if (!accountIds.length) return [];
+  const rows = await db.select({ id: opportunities.id, name: opportunities.name, accountId: opportunities.accountId, stage: opportunities.stage, pipelineId: opportunities.pipelineId })
+    .from(opportunities).where(and(eq(opportunities.workspaceId, workspaceId), inArray(opportunities.accountId, accountIds))).orderBy(desc(opportunities.id)).limit(100);
+  const stages = await stageResolver(db, workspaceId);
+  return rows.filter((d) => { const meta = stages.resolve(d.pipelineId ?? null, d.stage); return !meta.isWon && !meta.isLost; })
+    .map(({ id, name, accountId }) => ({ id, name, accountId }));
+}
+
 /** The deals this person is on, and the open ones at their company they aren't on. The newest first. */
 export async function dealsOfPerson(db: Db, workspaceId: number, personId: number): Promise<PersonsDeals> {
   const who = await personForADeal(db, workspaceId, personId);

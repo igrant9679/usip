@@ -147,10 +147,29 @@ describe("converting a lead (R8)", () => {
   });
 
   it("offers the accounts it may already be and the contact with its address", async () => {
+    // In People as well, but it is the contact that is used: one of them is named.
+    h.db.rowsOf("prospects").push({ id: 77, workspaceId: LSI, firstName: "Ann", lastName: "Lee", email: row("leads", 1).email });
     const p = await caller(REP).leads.convertPreview({ id: 1 });
     expect(p.accountMatches.map((a) => [a.id, a.reason])).toEqual([[501, "domain"], [502, "name"]]);
     expect(p.contactMatch).toMatchObject({ id: 701 });
     expect(p.alreadyConverted).toBe(false);
+    expect(p.inPeople).toBeNull();
+  });
+
+  it("says who in People it is, which deals are open at those companies, and whether its owner left or there is none (2027-01-01)", async () => {
+    const ask = () => caller(REP).leads.convertPreview({ id: 1 });
+    Object.assign(row("leads", 1), { ownerUserId: null });
+    h.db.rowsOf("contacts").length = 0;
+    expect(await ask()).toMatchObject({ contactMatch: null, inPeople: null, openDeals: [], leadOwnerUserId: null, leadOwnerLeft: false });
+    h.db.rowsOf("prospects").push({ id: 77, workspaceId: LSI, firstName: "Ann", lastName: "Lee", email: row("leads", 1).email });
+    for (const d of [{ id: 31, accountId: 501 }, { id: 32, accountId: 501, stage: "won" }, { id: 33, accountId: 503 }, { id: 34, accountId: 501, workspaceId: LSI + 1 }])
+      h.db.rowsOf("opportunities").push({ workspaceId: LSI, name: `D${d.id}`, stage: "discovery", pipelineId: null, value: "0", ...d });
+    Object.assign(row("leads", 1), { ownerUserId: 999 });
+    expect(await ask()).toMatchObject({ inPeople: { id: 77, name: "Ann Lee" }, openDeals: [{ id: 31, name: "D31", accountId: 501 }], leadOwnerUserId: null, leadOwnerLeft: true });
+    const box = readFileSync(join(__dirname, "..", "client/src/components/usip/ConvertLeadDialog.tsx"), "utf8");
+    expect(box).toContain("You (nobody owns this lead yet)");
+    expect(box).toContain("d.openDeals.filter((o) => String(o.accountId) === account)");
+    expect(box).toContain("who is in People already");
   });
 
   it("converts into the matches by default, and makes no deal unless asked", async () => {

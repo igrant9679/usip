@@ -37,6 +37,21 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "proposal-greets-by-name",
+    at: "2027-01-01T15:59:00Z",
+    title: "Emails about a proposal greet the person by name",
+    body: "The email with a proposal's link, the reminder before it expires and the answer to a request for more time now say \"Hi\" to the person they go to, where they used to greet the organization, and a note you type beside it arrives as you formatted it. After answering a request for more time you read whether the client was really told.",
+    href: "/proposals",
+  },
+  {
+    id: "change-a-deal",
+    at: "2027-01-01T15:58:00Z",
+    title: "Change a deal after it is made",
+    body: "A deal's page has Edit now: its name, its amount, the next step and who owns it. A deal started before anybody knew its worth says \"No amount yet\" instead of $0. And converting a lead says who in People it is, and which deals are open at their company already.",
+    href: "/pipeline",
+    main: true,
+  },
+  {
     id: "deal-box-knows-them",
     at: "2027-01-01T15:57:00Z",
     title: "A deal from a meeting already knows their company",
