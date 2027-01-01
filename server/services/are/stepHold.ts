@@ -15,9 +15,10 @@
  * A step a person paused by hand (execution.pause) carries no `Held:` reason
  * and is left alone.
  */
-import { and, asc, eq, inArray, lt } from "drizzle-orm";
-import { areExecutionQueue, prospectQueue } from "../../../drizzle/schema";
+import { and, asc, eq, gt, inArray, lt } from "drizzle-orm";
+import { areExecutionQueue, emailReplies, prospectQueue } from "../../../drizzle/schema";
 import { affectedRowsOf } from "../../_core/claim";
+import { genuineReplyScope, notAnAutoReply } from "../replyScope";
 
 type Db = any;
 
@@ -161,6 +162,9 @@ export function respaced(times: number[], startMs: number): number[] {
   return out;
 }
 
+/** Whoever a campaign writes to, or would once it may. */
+const STILL_WRITTEN_TO = ["enrolled", "paused", "approved"] as const;
+
 /**
  * A reply stops the prospect's sequence: they become `replied` and their
  * scheduled steps are held. Only from a state that is still sending (or about
@@ -173,11 +177,53 @@ export async function markAreProspectReplied(db: Db, workspaceId: number, prospe
     .where(and(
       eq(prospectQueue.id, prospectQueueId),
       eq(prospectQueue.workspaceId, workspaceId),
-      inArray(prospectQueue.sequenceStatus, ["enrolled", "paused", "approved"]),
+      inArray(prospectQueue.sequenceStatus, [...STILL_WRITTEN_TO]),
     ));
   if (affectedOf(res) !== 1) return false;
   await holdProspectSteps(db, workspaceId, prospectQueueId, HELD_REPLIED);
   return true;
+}
+
+/**
+ * Whoever has answered is stopped, however and whenever the answer came in
+ * (2027-01-01). Every round of the engine starts with this, for paused
+ * campaigns too.
+ *
+ * A reply stops its sender as it arrives, but only since 2026-10-26: four
+ * people who had said no before that were still enrolled, and would have had
+ * their next three or four emails the day their paused campaign ran again. A
+ * reply that was first taken for an out-of-office and is put right by a person
+ * had let its sender go on as well. So has one from before the engine
+ * approved them by itself.
+ *
+ * Not somebody a person approved after the answer: that is a decision to go on.
+ * Returns how many were stopped, by campaign.
+ */
+export async function stopWhoeverAnswered(db: Db, workspaceId?: number): Promise<Array<{ workspaceId: number; campaignId: number; stopped: number }>> {
+  const inLine: Array<{ id: number; workspaceId: number; campaignId: number; approvedBy: number | null; approvedAt: Date | null; answeredAt: Date }> = await db
+    .select({
+      id: prospectQueue.id, workspaceId: prospectQueue.workspaceId, campaignId: prospectQueue.campaignId,
+      approvedBy: prospectQueue.approvedByUserId, approvedAt: prospectQueue.approvedAt, answeredAt: emailReplies.receivedAt,
+    })
+    .from(emailReplies)
+    .innerJoin(prospectQueue, and(eq(prospectQueue.id, emailReplies.prospectQueueId), eq(prospectQueue.workspaceId, emailReplies.workspaceId)))
+    .where(and(
+      // Its index starts here: a few hundred campaign replies among every email that came in.
+      gt(emailReplies.campaignId, 0),
+      workspaceId != null ? eq(emailReplies.workspaceId, workspaceId) : undefined,
+      genuineReplyScope(), notAnAutoReply(),
+      inArray(prospectQueue.sequenceStatus, [...STILL_WRITTEN_TO]),
+    ));
+  const goesOn = (r: (typeof inLine)[number]) => !!r.approvedBy && !!r.approvedAt && new Date(r.approvedAt) > new Date(r.answeredAt);
+  const still = new Map(inLine.filter((r) => !goesOn(r)).map((r) => [r.id, r]));
+  const out = new Map<number, { workspaceId: number; campaignId: number; stopped: number }>();
+  for (const r of still.values()) {
+    if (!(await markAreProspectReplied(db, r.workspaceId, r.id))) continue;
+    const c = out.get(r.campaignId) ?? { workspaceId: r.workspaceId, campaignId: r.campaignId, stopped: 0 };
+    c.stopped++;
+    out.set(r.campaignId, c);
+  }
+  return [...out.values()];
 }
 
 /**

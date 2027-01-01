@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "answered-means-stopped",
+    at: "2027-01-01T18:45:00Z",
+    title: "Whoever has answered gets no more campaign emails",
+    body: "A few people who replied before campaigns learned to stop on a reply were still in line for their next emails. They are taken out now, in paused campaigns too, and the campaign's log says how many. An answer from another address than the one you wrote to counts as well.",
+    href: "/are/campaigns",
+  },
+  {
     id: "introduced-joins-people",
     at: "2027-01-01T16:05:00Z",
     title: "Somebody you were introduced to joins People, at their company",
