@@ -12,7 +12,7 @@
  *     title="Ada Lovelace" badges={…} meta={…} actions={…} />
  *   <DetailSection title="Profile">…</DetailSection>
  */
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useLocation } from "wouter";
 import { ArrowLeft } from "lucide-react";
 import { useAccentColor } from "@/components/usip/Shell";
@@ -42,11 +42,12 @@ export function DetailHeader({
       <button type="button" onClick={() => setLocation(back.href)} className="tap text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-3">
         <ArrowLeft className="size-3.5" /> {back.label}
       </button>
-      {/* On a phone the actions take their own row under the name (record
-          phone sweep, 2026-12-08): beside it they kept their full width and
-          squeezed the name to nothing and the facts to a 90px column. */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4" data-detail-header-row="">
-        <div className="flex items-start gap-4 min-w-0 flex-1">
+      {/* The actions stand beside the name where both have room, else on their
+          own row under it: on a phone (2026-12-08), and in a narrow window,
+          where a person's five left the details a 113px column and the record
+          below 135px of height (2027-01-01). */}
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-3" data-detail-header-row="">
+        <div className="flex items-start gap-4 min-w-0 grow basis-[36rem]">
           {avatar ?? (icon ? (
             <span className="shrink-0 size-12 rounded-xl flex items-center justify-center [&_svg]:size-6" style={{ backgroundColor: `${accent}1f`, color: accent }}>{icon}</span>
           ) : null)}
@@ -58,11 +59,23 @@ export function DetailHeader({
             {meta && <div className="mt-1 flex items-center gap-3 text-[13px] text-muted-foreground flex-wrap">{meta}</div>}
           </div>
         </div>
-        {actions && <div className="flex items-center gap-2 flex-wrap md:shrink-0 md:justify-end">{actions}</div>}
+        {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}
       </div>
     </div>
   );
 }
+
+/**
+ * A record's page: the header, and the record under it. With room, the header
+ * stays and the record scrolls. In a narrow page all of it scrolls: on a phone
+ * the header kept 426 of 812px, and a person was read through the 240 left
+ * (2027-01-01).
+ */
+export function RecordPage({ children, style }: { children: ReactNode; style?: CSSProperties }) {
+  return <div data-record-page="" className="flex flex-col h-full min-h-0 overflow-y-auto @3xl/page:overflow-hidden" style={style}>{children}</div>;
+}
+/** What is under the header: as tall as it is in a narrow page, else what is left of the height. */
+const UNDER_HEADER = "grow shrink-0 @3xl/page:flex-1 @3xl/page:min-h-0";
 
 /** A titled panel — the uppercase-label section every v2 profile uses. */
 export function DetailSection({ title, tag, action, children, className }: { title: string; tag?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
@@ -128,8 +141,9 @@ export function LifecycleStepper({ stage, hrefs }: { stage: LifecycleStage; href
  * The record layout (layout step 5 part 3, 2026-12-07): one arrangement for
  * a person and a company. The facts sit in a column on the left, the
  * activity fills the centre, and the actions stay in the DetailHeader above.
- * On a wide screen each column scrolls on its own; narrower, the facts stack
- * above the activity and the page scrolls as one.
+ * With room for both, each column scrolls on its own; narrower, the facts
+ * stack above the activity and the page scrolls as one. The room is the
+ * page's, not the window's: with Assist open beside it there is less.
  *
  *   <DetailHeader … actions={…} />
  *   <RecordLayout factsLabel="About Ada" facts={<DetailSection title="Contact">…</DetailSection>}>
@@ -138,18 +152,18 @@ export function LifecycleStepper({ stage, hrefs }: { stage: LifecycleStage; href
  */
 export function RecordLayout({ facts, factsLabel, children }: { facts: ReactNode; factsLabel: string; children: ReactNode }) {
   return (
-    <div data-record-layout className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden lg:grid lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-      <aside aria-label={factsLabel} data-record-facts className="space-y-4 p-4 border-b border-border lg:border-b-0 lg:border-r lg:overflow-y-auto lg:min-h-0">
+    <div data-record-layout className={cn(UNDER_HEADER, "@3xl/page:overflow-hidden @3xl/page:grid @3xl/page:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] @3xl/page:grid-rows-[minmax(0,1fr)]")}>
+      <aside aria-label={factsLabel} data-record-facts className="space-y-4 p-4 border-b border-border @3xl/page:border-b-0 @3xl/page:border-r @3xl/page:overflow-y-auto @3xl/page:min-h-0">
         {facts}
       </aside>
-      <div data-record-main className="min-w-0 p-5 lg:overflow-y-auto lg:min-h-0">
+      <div data-record-main className="min-w-0 p-5 @3xl/page:overflow-y-auto @3xl/page:min-h-0">
         {children}
       </div>
     </div>
   );
 }
 
-/** The scrolling body under a DetailHeader. */
+/** The body under a DetailHeader, in a RecordPage. */
 export function DetailBody({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("flex-1 min-h-0 overflow-y-auto p-5 space-y-5", className)}>{children}</div>;
+  return <div className={cn(UNDER_HEADER, "@3xl/page:overflow-y-auto p-5 space-y-5", className)}>{children}</div>;
 }

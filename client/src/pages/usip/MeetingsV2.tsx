@@ -546,7 +546,7 @@ export default function MeetingsV2() {
           )}
 
           {/* Stats */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 @3xl/page:grid-cols-5 gap-3">
             <StatCard label="Proposed" value={s.proposed} tone={s.proposed ? "ai" : undefined} />
             <StatCard label="Upcoming" value={s.upcoming} />
             <StatCard label="Booked" value={s.booked} tone={s.booked ? "good" : undefined} />

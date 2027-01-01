@@ -432,7 +432,7 @@ export function DashboardOverview() {
             {[
               { label: "Prospects", href: "/v2/people", count: prospectsTotal },
               { label: "Active leads", href: "/v2/inbound/leads", count: stats?.activeLeads ?? 0 },
-              { label: "Open opportunities", href: "/pipeline", count: stats?.openOppsCount ?? 0 },
+              { label: "Open deals", href: "/pipeline", count: stats?.openOppsCount ?? 0 },
               { label: "Customers", href: "/customers", count: stats?.customerCount ?? 0 },
             ].map((s, i, arr) => (
               <div key={s.label} className="flex items-center gap-2 flex-1 min-w-[130px]">

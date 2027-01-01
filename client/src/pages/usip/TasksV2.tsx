@@ -684,7 +684,7 @@ export default function TasksV2() {
           />
 
           {/* Stats */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 @3xl/page:grid-cols-5 gap-3">
             <StatCard label="Open" value={s.open} />
             <StatCard label="Due today" value={s.dueToday} tone={s.dueToday ? "warning" : undefined} />
             <StatCard label="Overdue" value={s.overdue} tone={s.overdue ? "danger" : undefined} />

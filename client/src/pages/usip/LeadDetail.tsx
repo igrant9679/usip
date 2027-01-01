@@ -12,7 +12,7 @@ import { trpc } from "@/lib/trpc";
 import { CustomFieldsPanel } from "@/components/usip/CustomFieldsPanel";
 import { Shell, QueryError } from "@/components/usip/Shell";
 import { NotFoundState, isNotFoundError } from "@/components/usip/QueryState";
-import { DetailHeader, DetailSection, DetailFact, DetailBody } from "@/components/usip/DetailShell";
+import { DetailHeader, DetailSection, DetailFact, DetailBody, RecordPage } from "@/components/usip/DetailShell";
 import { EntityDetailTabs } from "@/components/usip/EntityDetail";
 import { RelatedTasks } from "@/pages/usip/Tasks";
 import { AddToMenu } from "@/components/usip/AddToMenu";
@@ -102,7 +102,7 @@ export default function LeadDetail() {
 
   return (
     <Shell title={name}>
-      <div className="flex flex-col h-full min-h-0">
+      <RecordPage>
         <DetailHeader
           back={{ href: "/v2/inbound/leads", label: "Leads" }}
           icon={<Target />}
@@ -136,7 +136,7 @@ export default function LeadDetail() {
         <DetailBody>
           <EntityDetailTabs entityType="lead" entityId={lead.id} overview={overview} />
         </DetailBody>
-      </div>
+      </RecordPage>
     </Shell>
   );
 }

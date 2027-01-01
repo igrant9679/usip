@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "room-to-read-a-person",
+    at: "2027-01-01T15:20:00Z",
+    title: "More room to read a person, a company or a deal",
+    body: "In a smaller window the buttons now sit under the name, so the details keep their width and the record below its height. On a phone the whole page scrolls. A person's page also shows what was logged on their contact, and the numbers at the top of a page no longer cut their names.",
+    href: "/v2/people",
+  },
+  {
     id: "home-opens-sooner",
     at: "2027-01-01T14:50:00Z",
     title: "Home opens sooner",

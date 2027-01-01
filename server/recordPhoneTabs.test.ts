@@ -21,10 +21,11 @@ import { resolve } from "node:path";
 const read = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8");
 
 describe("record pages fit a phone", () => {
+  // Beside the name only where both have room: wrapping asks for 36rem of name first (recordPageRoom.test.ts).
   it("the record header puts its actions under the name on a phone", () => {
     const src = read("client/src/components/usip/DetailShell.tsx");
-    expect(src).toContain('className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4" data-detail-header-row=""');
-    expect(src).toContain('{actions && <div className="flex items-center gap-2 flex-wrap md:shrink-0 md:justify-end">{actions}</div>}');
+    expect(src).toContain('className="flex flex-wrap items-start gap-x-4 gap-y-3" data-detail-header-row=""');
+    expect(src).toContain('{actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}');
     expect(src).not.toContain("flex items-center gap-2 shrink-0 flex-wrap justify-end");
   });
 

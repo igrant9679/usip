@@ -143,7 +143,7 @@ export default function Customers() {
       <SubNav items={CUSTOMERS_STRIP} />
       <div className="p-4 md:p-5 space-y-4">
         {kpis && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 @2xl/page:grid-cols-3 @5xl/page:grid-cols-6 gap-3">
             <StatCard label="ARR" value={fmt$(kpis.arr)} hint={kpis.churnedArrThisQuarter > 0 ? `${fmt$(kpis.churnedArrThisQuarter)} churned this quarter` : undefined} />
             {/* Nothing in Velocity writes this figure yet; only a workspace that has one sees it. */}
             {kpis.expansion > 0 && <StatCard label="Expansion" value={fmt$(kpis.expansion)} tone="success" />}

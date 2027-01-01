@@ -359,7 +359,7 @@ export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 @3xl/page:grid-cols-5 gap-3">
         <StatCard label="Replies" value={s.total} />
         <StatCard label="Need an answer" value={s.unhandled} tone={s.unhandled ? "warn" : undefined} />
         <StatCard label="Needs classify" value={s.needsClassify} tone={s.needsClassify ? "ai" : undefined} />

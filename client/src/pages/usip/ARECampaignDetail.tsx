@@ -3064,7 +3064,7 @@ function ARECampaignDetailPage() {
         )}
 
         {/* ── Metrics row ── */}
-        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div className="grid grid-cols-3 @2xl/page:grid-cols-4 @5xl/page:grid-cols-7 gap-3">
           <StatCard label="Discovered" value={campaign.prospectsDiscovered ?? 0} />
           <StatCard label="Enriched" value={campaign.prospectsEnriched ?? 0} />
           <StatCard label="Approved" value={campaign.prospectsApproved ?? 0} />
