@@ -275,7 +275,10 @@ describe("the page", () => {
     const cancel = page.slice(page.indexOf("const askCancel ="), page.indexOf("const askCancel =") + 900);
     expect(cancel).toMatch(/confirmAction\(\{[\s\S]*\}, \(\) => cancelMany\.mutate\(/);
     expect(page.split("giveMany.mutate(")).toHaveLength(2);
-    expect(page.split("cancelMany.mutate(")).toHaveLength(2);
+    // The ticked ones, and the ones whose record was deleted: both ask (2027-01-01).
+    const gone = page.slice(page.indexOf("const askCancelGone ="), page.indexOf("const draftRows ="));
+    expect(gone).toMatch(/confirmAction\(\{[\s\S]*\}, \(\) => \{\s+cancelMany\.mutate\(/);
+    expect(page.split("cancelMany.mutate(")).toHaveLength(3);
     expect(page.slice(page.indexOf("const cancelMany ="), page.indexOf("const reopenMany ="))).toContain('{ label: "Undo", onClick: () => reopenMany.mutate({ ids: r.ids }) }');
   });
 

@@ -24,6 +24,7 @@ const h = vi.hoisted(() => ({
   search: "",
   role: "rep",
   nav: [] as string[],
+  asked: [] as any[],
 }));
 
 vi.mock("@/lib/trpc", () => {
@@ -58,7 +59,7 @@ vi.mock("@/hooks/useWorkspaceTimezone", () => ({ useWorkspaceTimezone: () => ({ 
 vi.mock("@/components/usip/RelatedRecordPicker", () => ({ RelatedRecordPicker: () => null }));
 vi.mock("@/components/usip/Common", async () => {
   const { createElement: el } = await import("react");
-  return { confirmAction: () => {}, ConfirmButton: ({ children }: any) => el("button", null, children) };
+  return { confirmAction: (q: any, yes: () => void) => { h.asked.push({ ...q, yes }); }, ConfirmButton: ({ children }: any) => el("button", null, children) };
 });
 vi.mock("@/components/ui/button", async () => {
   const { createElement: el } = await import("react");
@@ -88,6 +89,7 @@ vi.mock("@/components/ui/select", async () => {
 vi.mock("@/components/ui/dialog", async (a) => ({ ...(await a<typeof import("../client/src/components/ui/dialog")>()), Dialog: () => null }));
 
 import TasksV2, { TASK_VIEWS, taskViewFrom } from "../client/src/pages/usip/TasksV2";
+import { goneTasksLine } from "../client/src/lib/taskRecord";
 import { bucketTasks } from "@shared/taskRules";
 import { RETIRED_ROUTES, retiredRedirectUrl } from "../client/src/lib/retiredRoutes";
 
@@ -120,6 +122,7 @@ beforeEach(() => {
   vi.setSystemTime(T0);
   h.calls = [];
   h.nav = [];
+  h.asked = [];
   h.role = "rep";
   h.queries = {
     // The page's second list is the AI drafts (status "draft"): none here.
@@ -218,17 +221,62 @@ describe("/v2/tasks has /tasks' tabs, as views", () => {
 });
 
 describe("/v2/tasks has /tasks' related-record filter", () => {
-  it("is a labelled select over the five record kinds", () => {
+  it("is a labelled select over the record kinds, in the app's own words", () => {
     const html = render();
     expect(html).toContain('<label for="queue-related"');
     expect(html).toContain('id="queue-related"');
-    for (const k of ["account", "contact", "lead", "opportunity", "prospect"]) expect(html).toContain(`<option value="${k}">${k}</option>`);
+    const kinds = html.split('id="queue-related"')[1].split("</select>")[0];
+    expect([...kinds.matchAll(/<option value="(\w*)"[^>]*>(.*?)<\/option>/g)].map((m) => [m[1], m[2]])).toEqual([
+      ["", "Any"], ["account", "Company"], ["contact", "Contact"], ["lead", "Lead"], ["opportunity", "Deal"], ["prospect", "Person"], ["proposal", "Proposal"], ["gone", "Deleted record"],
+    ]);
   });
   it("narrows every view through one rule with the assignee filter", () => {
     const src = read("client/src/pages/usip/TasksV2.tsx");
-    expect(src).toContain("(!relTypeFilter || t.relatedType === relTypeFilter)");
+    expect(src).toContain("(!relTypeFilter || (relTypeFilter === GONE ? !!t.recordGone : t.relatedType === relTypeFilter));");
     expect(src).toContain("() => activeTasks.filter((t) => !approvalIds.has(t.id)).filter(passes),");
     expect(src).toContain("const queueRows = useShowMore(listed, { view, assigneeFilter, relTypeFilter });");
+  });
+});
+
+describe("tasks whose record was deleted (2027-01-01)", () => {
+  const gone = (id: number, relatedType: string, o: object = {}) => ({ id, title: `Gone ${id}`, type: "todo", status: "open", dueAt: new Date(T0 - DAY), ownerUserId: 21, relatedType, relatedId: 90 + id, recordGone: true, ...o });
+  const withTasks = (...more: object[]) => { h.queries["tasks.list"] = (input: any) => ({ data: input?.status === "draft" ? [] : [...TASKS, ...more], isLoading: false, error: null }); };
+  const notice = (html: string) => html.split("data-gone-tasks")[1]?.split("</div>")[0];
+  const press = (label: string) => h.buttons.filter((b) => [b.children].flat().join("") === label).at(-1)!.onClick();
+
+  it("says nothing while every record is there", () => {
+    expect(notice(render())).toBeUndefined();
+  });
+  it("counts the ones still to do, in every view, and says what they were about", () => {
+    withTasks(gone(11, "opportunity"), gone(12, "contact", { status: "snoozed" }), gone(13, "prospect", { status: "done" }), gone(14, "prospect", { status: "cancelled" }));
+    for (const view of ["", "view=done"]) expect(notice(render(view)), view).toContain("2 tasks are about a contact or deal that was deleted.");
+    withTasks(gone(11, "opportunity"));
+    expect(notice(render())).toContain("1 task is about a deal that was deleted.");
+  });
+  it("cancels them, and only them, after asking; they can be undone like any others", () => {
+    withTasks(gone(11, "opportunity"), gone(12, "contact"));
+    render();
+    press("Cancel them");
+    expect(h.calls).toEqual([]);
+    expect(h.asked).toHaveLength(1);
+    expect(h.asked[0]).toMatchObject({ title: "Cancel 2 tasks?", confirmLabel: "Cancel them", destructive: false });
+    expect(h.asked[0].description).toContain("They stay under All, where each can be reopened.");
+    h.asked[0].yes();
+    expect(h.calls).toEqual([{ path: "tasks.cancelMany", vars: { ids: [11, 12] } }]);
+  });
+  it("shows them first, if asked: every other filter off, in the queue", () => {
+    withTasks(gone(11, "opportunity"));
+    render("view=done");
+    press("Show it");
+    expect(h.nav).toEqual(["/v2/tasks"]);
+    const src = read("client/src/pages/usip/TasksV2.tsx");
+    expect(src).toContain('onClick={() => { setAssigneeFilter(""); setRelTypeFilter(GONE); setView("queue"); }}');
+    // Once they are cancelled that filter would show an empty list.
+    expect(src).toContain('if (relTypeFilter === GONE) setRelTypeFilter("");');
+  });
+  it("the sentence names each kind once", () => {
+    const t = (relatedType: string) => ({ relatedType, relatedId: 1, recordGone: true });
+    expect(goneTasksLine([t("prospect"), t("opportunity"), t("account"), t("prospect")])).toBe("4 tasks are about a company, deal or person that was deleted.");
   });
 });
 
