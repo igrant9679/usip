@@ -17,13 +17,15 @@ import { CalendarCheck, CheckCircle2, Clock, Download, Loader2, ChevronLeft } fr
 import { downloadIcs } from "@/lib/icsDownload";
 import ChatLauncher from "@/components/ChatLauncher";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { PublicLoadFailed } from "@/components/usip/PublicLoadFailed";
+import { isPassingFault } from "@/lib/queryRetry";
 import { nextOpenAfter } from "@shared/availability";
 
 export default function BookingPage() {
   const [, params] = useRoute("/b/:slug");
   const slug = params?.slug ?? "";
 
-  const link = trpc.bookingLinks.getPublic.useQuery({ slug }, { enabled: !!slug, retry: false });
+  const link = trpc.bookingLinks.getPublic.useQuery({ slug }, { enabled: !!slug });
   usePageTitle(link.data?.title);
   const book = trpc.bookingLinks.book.useMutation();
 
@@ -86,6 +88,8 @@ export default function BookingPage() {
       <div className="w-full max-w-lg rounded-2xl border bg-card shadow-sm p-6">
         {link.isLoading ? (
           <div className="flex items-center justify-center py-16 text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>
+        ) : !link.data && isPassingFault(link.error) ? (
+          <PublicLoadFailed what="the open times" query={link} />
         ) : !link.data ? (
           <div className="text-center py-12">
             <div className="text-sm font-medium">Booking link not available</div>
@@ -128,7 +132,7 @@ export default function BookingPage() {
               <div className="min-w-0">
                 <h1 className="text-lg font-semibold tracking-tight">{link.data.title}</h1>
                 <p className="text-sm text-muted-foreground">
-                  with {link.data.ownerName} · <Clock className="inline size-3.5 -mt-0.5" /> {link.data.durationMin} min
+                  with {link.data.ownerName}{link.data.from ? ` · ${link.data.from}` : ""} · <span className="whitespace-nowrap"><Clock className="inline size-3.5 -mt-0.5" /> {link.data.durationMin} min</span>
                 </p>
                 {link.data.description && <p className="text-sm text-muted-foreground mt-1">{link.data.description}</p>}
               </div>
@@ -167,11 +171,11 @@ export default function BookingPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="b-name">Your name *</Label>
-                  <Input id="b-name" required value={name} onChange={(e) => setName(e.target.value)} />
+                  <Input id="b-name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="b-email">Email *</Label>
-                  <Input id="b-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <Input id="b-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="b-notes">Anything to share? (optional)</Label>

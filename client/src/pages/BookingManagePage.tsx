@@ -14,12 +14,14 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { CalendarCheck, CalendarX, CheckCircle2, Clock, Download, Loader2, Video } from "lucide-react";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { PublicLoadFailed } from "@/components/usip/PublicLoadFailed";
+import { isPassingFault } from "@/lib/queryRetry";
 import { downloadIcs } from "@/lib/icsDownload";
 
 export default function BookingManagePage() {
   const [, params] = useRoute("/m/b/:token");
   const token = params?.token ?? "";
-  const view = trpc.bookingLinks.manageGet.useQuery({ token }, { enabled: token.length >= 32, retry: false, refetchOnWindowFocus: false });
+  const view = trpc.bookingLinks.manageGet.useQuery({ token }, { enabled: token.length >= 32, refetchOnWindowFocus: false });
   usePageTitle(view.data?.title ?? "Your booking");
   const [mode, setMode] = useState<"view" | "move" | "cancel">("view");
   const [picked, setPicked] = useState<string | null>(null);
@@ -68,16 +70,8 @@ export default function BookingManagePage() {
       <div className="w-full max-w-lg rounded-2xl border bg-card shadow-sm p-6">
         {view.isLoading ? (
           <div className="flex items-center justify-center py-16 text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>
-        ) : !d && view.error && view.error.data?.code !== "NOT_FOUND" ? (
-          // A network blip or server error is not a dead link: say so and
-          // offer a retry (rough-edges review, 2026-12-09).
-          <div className="text-center py-12" data-load-failed="">
-            <h1 className="text-sm font-medium">We couldn't load your booking just now</h1>
-            <p className="text-xs text-muted-foreground mt-1">Your link is probably fine. Check your connection and try again.</p>
-            <Button size="sm" variant="outline" className="mt-4" onClick={() => view.refetch()} disabled={view.isFetching}>
-              {view.isFetching ? <Loader2 className="size-3.5 animate-spin mr-1.5" /> : null}Try again
-            </Button>
-          </div>
+        ) : !d && isPassingFault(view.error) ? (
+          <PublicLoadFailed what="your booking" query={view} />
         ) : !d ? (
           <div className="text-center py-12">
             <h1 className="text-sm font-medium">This booking link isn't valid any more</h1>
@@ -87,7 +81,8 @@ export default function BookingManagePage() {
           <div className="text-center py-12">
             <CalendarX className="size-10 mx-auto text-muted-foreground mb-3" />
             <h1 className="text-base font-semibold">This meeting is cancelled</h1>
-            <p className="text-xs text-muted-foreground mt-1">{d.hostName} has been told. You're welcome to book again from their booking page.</p>
+            <p className="text-xs text-muted-foreground mt-1">{d.hostName} has been told.{d.bookAgain ? " You're welcome to book another time." : ""}</p>
+            {d.bookAgain && <Button asChild size="sm" variant="outline" className="mt-4"><a href={d.bookAgain}>Book another time</a></Button>}
           </div>
         ) : d.state !== "open" ? (
           <div className="text-center py-12">
@@ -101,7 +96,7 @@ export default function BookingManagePage() {
               <div className="min-w-0">
                 <h1 className="text-lg font-semibold tracking-tight">{d.title}</h1>
                 <p className="text-sm text-muted-foreground">
-                  with {d.hostName} · <Clock className="inline size-3.5 -mt-0.5" /> {d.durationMin} min
+                  with {d.hostName} · <span className="whitespace-nowrap"><Clock className="inline size-3.5 -mt-0.5" /> {d.durationMin} min</span>
                 </p>
                 {d.scheduledAt && <p className="text-sm font-medium mt-1.5">{fmtFull(d.scheduledAt)}</p>}
               </div>

@@ -24,7 +24,7 @@ import { router, publicProcedure } from "../_core/trpc";
 import { workspaceProcedure } from "../_core/workspace";
 import { isActiveMember } from "../_core/activeMembers";
 import { getDb } from "../db";
-import { isWorkspaceLive } from "../_core/workspaceArchive";
+import { isWorkspaceLive, workspaceNameOf } from "../_core/workspaceArchive";
 import { activities, bookingLinks, calendarEvents, leads, meetings, notifications, users, type BookingLink } from "../../drizzle/schema";
 import { sendMeetingInvite } from "../services/meetingScheduler";
 import { liveCalendarBusy, overlapsAny } from "../services/calendarFreeBusy";
@@ -564,7 +564,8 @@ export async function bookingForManage(token: string, nowMs = Date.now()) {
   const [host] = m.ownerUserId ? await db.select({ name: users.name }).from(users).where(eq(users.id, m.ownerUserId)).catch(() => []) : [];
   const state = manageState(m, nowMs);
   // Times to move to: the host's open slots, read as the booking page reads them.
-  const canMove = state === "open" && !!link && link.active && (await isWorkspaceLive(m.workspaceId)) && (await isActiveMember(m.workspaceId, link.userId));
+  const bookable = async () => !!link && link.active && (await isWorkspaceLive(m.workspaceId)) && (await isActiveMember(m.workspaceId, link.userId));
+  const canMove = state === "open" && (await bookable());
   const slots = canMove ? await openSlotsForLink(link!, nowMs) : [];
   return {
     title: m.title,
@@ -574,6 +575,8 @@ export async function bookingForManage(token: string, nowMs = Date.now()) {
     scheduledAt: m.scheduledAt ? new Date(m.scheduledAt).toISOString() : null,
     state,
     canReschedule: canMove,
+    /** Cancelled, and the host still takes bookings: the way back in. */
+    bookAgain: state === "cancelled" && (await bookable()) ? `/b/${link!.slug}` : null,
     slots,
     meetingUrl: state === "open" ? m.meetingUrl ?? null : null,
     /** Stable per meeting, for the page's calendar file. */
@@ -815,6 +818,7 @@ export const bookingLinksRouter = router({
         description: link.description,
         durationMin: link.durationMin,
         ownerName: owner?.name || "Your host",
+        from: await workspaceNameOf(db, link.workspaceId),
         /** The host's availability timezone (informational; slots are ISO/UTC). */
         timezone: link.timezone ?? "UTC",
         slots,

@@ -27,6 +27,17 @@ export function httpStatusOf(error: unknown): number | null {
   return typeof status === "number" ? status : null;
 }
 
+/**
+ * A dropped connection or a busy server, as against an answer: the link is
+ * wrong, closed or gone. The public pages told a visitor "paused or removed" or
+ * "invalid or has expired" for both, and the visitor left (2027-01-01).
+ */
+export function isPassingFault(error: unknown): boolean {
+  if (!error) return false;
+  const status = httpStatusOf(error);
+  return status === null || status >= 500 || status === 408 || status === 429;
+}
+
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   const status = httpStatusOf(error);
   if (status !== null && status >= 400 && status < 500) return false;

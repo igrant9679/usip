@@ -14,7 +14,7 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { enrollments, forms, formSubmissions, leads } from "../../drizzle/schema";
 import { getDb } from "../db";
-import { isWorkspaceLive } from "../_core/workspaceArchive";
+import { isWorkspaceLive, workspaceNameOf } from "../_core/workspaceArchive";
 import { recordAudit } from "../audit";
 import { router } from "../_core/trpc";
 import { publicProcedure } from "../_core/trpc";
@@ -51,6 +51,8 @@ export const formsRouter = router({
     if (!(await isWorkspaceLive(row.workspaceId))) return null;
     visiting(row.workspaceId);
     return {
+      // Who the answers go to: a stranger was asked for an address by nobody in particular.
+      from: await workspaceNameOf(db, row.workspaceId),
       id: row.id, publicId: row.publicId, title: row.title, description: row.description, fields: row.fields, redirectUrl: safeRedirectUrl(row.redirectUrl),
       // F47: when the page was served (signed), and the Turnstile site key
       // only when one is configured. See services/publicCaptureGuard.ts.

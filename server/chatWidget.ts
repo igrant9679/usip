@@ -53,9 +53,9 @@ function mount(color,label){
 var css='.vlc-b,.vlc-p{position:fixed;z-index:2147483000;'+side+':20px}'
 +'.vlc-b{bottom:20px;width:56px;height:56px;border-radius:28px;border:0;padding:0;cursor:pointer;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 24px rgba(0,0,0,.22);transition:transform .15s ease}'
 +'.vlc-b:hover{transform:scale(1.06)}'
-+'.vlc-p{bottom:88px;width:380px;height:560px;max-height:calc(100vh - 116px);background:#fff;border:0;border-radius:16px;overflow:hidden;box-shadow:0 12px 48px rgba(0,0,0,.24)}'
++'.vlc-p{bottom:88px;width:380px;height:560px;max-height:calc(100vh - 116px);max-height:calc(100dvh - 116px);background:#fff;border:0;border-radius:16px;overflow:hidden;box-shadow:0 12px 48px rgba(0,0,0,.24)}'
 +'.vlc-hidden{display:none!important}'
-+'@media(max-width:480px){.vlc-p{left:12px;right:auto;width:calc(100% - 24px);bottom:84px;height:calc(100vh - 100px)}}';
++'@media(max-width:480px){.vlc-p{left:12px;right:auto;width:calc(100% - 24px);bottom:84px;height:calc(100vh - 100px);height:calc(100dvh - 100px)}}';
 var st=document.createElement('style');st.appendChild(document.createTextNode(css));document.head.appendChild(st);
 
 var frame=document.createElement('iframe');

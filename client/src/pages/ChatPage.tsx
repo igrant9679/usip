@@ -19,6 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Loader2, Send, CalendarCheck, CheckCircle2, MessageSquare } from "lucide-react";
 import { ChatMarkdown } from "@/components/usip/ChatMarkdown";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { PublicLoadFailed } from "@/components/usip/PublicLoadFailed";
+import { isPassingFault } from "@/lib/queryRetry";
 
 type Msg = { role: "visitor" | "agent"; text: string };
 
@@ -52,7 +54,7 @@ export default function ChatPage() {
   const slug = params?.slug ?? "";
   const embedded = isEmbedded();
 
-  const agent = trpc.chatAgents.getPublic.useQuery({ slug }, { enabled: !!slug, retry: false });
+  const agent = trpc.chatAgents.getPublic.useQuery({ slug }, { enabled: !!slug });
   usePageTitle(agent.data?.displayName ?? "Chat");
   const send = trpc.chatAgents.send.useMutation();
   const book = trpc.chatAgents.book.useMutation();
@@ -61,7 +63,7 @@ export default function ChatPage() {
   const [draft, setDraft] = useState("");
   const [token, setToken] = useState<string | undefined>(undefined);
   const [kept] = useState(() => (slug ? readKeptToken(slug) : undefined));
-  const resume = trpc.chatAgents.resume.useQuery({ slug, token: kept ?? "" }, { enabled: !!slug && !!kept, retry: false });
+  const resume = trpc.chatAgents.resume.useQuery({ slug, token: kept ?? "" }, { enabled: !!slug && !!kept });
   const [slots, setSlots] = useState<string[]>([]);
   const [durationMin, setDurationMin] = useState(30);
   const [picked, setPicked] = useState<string | null>(null);
@@ -102,7 +104,7 @@ export default function ChatPage() {
     if (resume.data && resume.data.messages.length) {
       setToken(kept);
       setMessages(resume.data.messages.map((m) => ({ role: m.role === "visitor" ? "visitor" : "agent", text: m.text })));
-    } else {
+    } else if (!resume.isError) {
       forgetToken(slug);
     }
   }, [resume.isFetched]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -135,7 +137,12 @@ export default function ChatPage() {
         setSlots(Array.isArray(r.slots) ? r.slots : []);
         if (r.durationMin) setDurationMin(r.durationMin);
       },
-      onError: (err: any) => setError(err?.message ?? "Something went wrong — please try again."),
+      // It never arrived: back into the box, so nobody types it twice.
+      onError: (err: any) => {
+        setMessages((m) => (m.at(-1)?.role === "visitor" ? m.slice(0, -1) : m));
+        setDraft((d) => d || text);
+        setError(err?.message ?? "Something went wrong — please try again.");
+      },
     });
   };
 
@@ -162,6 +169,9 @@ export default function ChatPage() {
   if (agent.isLoading) {
     return <div className="min-h-screen flex items-center justify-center text-muted-foreground"><Loader2 className="size-6 animate-spin" /></div>;
   }
+  if (!agent.data && isPassingFault(agent.error)) {
+    return <div className="min-h-screen flex items-center justify-center p-6"><PublicLoadFailed what="this chat" query={agent} /></div>;
+  }
   if (!agent.data) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 text-center">
@@ -175,7 +185,7 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-background">
+    <div className="h-dvh flex flex-col bg-background">
       {!embedded && (
         <header className="shrink-0 flex items-center gap-2.5 px-4 h-14 border-b border-border">
           <div className="size-8 rounded-full flex items-center justify-center text-white shrink-0" style={accentFill(accent)}>
@@ -235,8 +245,8 @@ export default function ChatPage() {
             </div>
             {picked && (
               <div className="space-y-2 pt-1">
-                <Input aria-label="Your name" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} className="h-9" />
-                <Input aria-label="Work email" placeholder="Work email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-9" />
+                <Input aria-label="Your name" placeholder="Your name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="h-9" />
+                <Input aria-label="Work email" placeholder="Work email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-9" />
                 <Button
                   className="w-full h-9 text-white"
                   style={accentFill(accent)}

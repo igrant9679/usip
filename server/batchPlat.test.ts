@@ -103,10 +103,10 @@ describe("a crash in a page's own body renders that page's error, inside the she
  * A page that reads data must say when the read failed (audit X1.6): a failed
  * load rendered as an empty state reads as "there is nothing", and one with no
  * branch at all spins or shows zeros. An error branch is one of: QueryError,
- * QueryState, FailedLoadsBanner, NotFoundState, isError, or a test of a
- * query's `.error`.
+ * QueryState, FailedLoadsBanner, NotFoundState, PublicLoadFailed (the pages
+ * outsiders open), isError, or a test of a query's `.error`.
  */
-const ERROR_BRANCH = /<QueryError\b|<QueryState\b|<FailedLoadsBanner\b|<NotFoundState\b|\bisError\b|[A-Za-z_\])]\.error\s*(\?|&&|\)|\|\||!|;|,)|\berror\s*(\?\s|&&)|\{[^}]*\berror\b[^}]*\}\s*=\s*trpc\./;
+const ERROR_BRANCH = /<QueryError\b|<QueryState\b|<FailedLoadsBanner\b|<NotFoundState\b|<PublicLoadFailed\b|\bisError\b|[A-Za-z_\])]\.error\s*(\?|&&|\)|\|\||!|;|,)|\berror\s*(\?\s|&&)|\{[^}]*\berror\b[^}]*\}\s*=\s*trpc\./;
 
 /**
  * Pages left for the merge while other batches had them in flight. ARES and

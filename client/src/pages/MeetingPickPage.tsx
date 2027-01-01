@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { CalendarCheck, CheckCircle2, Clock, Loader2, Video } from "lucide-react";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { PublicLoadFailed } from "@/components/usip/PublicLoadFailed";
+import { isPassingFault } from "@/lib/queryRetry";
 
 /** Mirrors PICK_LINK_TTL_DAYS in server/services/meetingScheduler.ts, for the expired page's wording. */
 const PICK_LINK_DAYS = 30;
@@ -23,7 +25,7 @@ export default function MeetingPickPage() {
   const [, params] = useRoute("/m/:token");
   const token = params?.token ?? "";
   const search = useSearch();
-  const view = trpc.meetingPicks.get.useQuery({ token }, { enabled: token.length >= 16, retry: false, refetchOnWindowFocus: false });
+  const view = trpc.meetingPicks.get.useQuery({ token }, { enabled: token.length >= 16, refetchOnWindowFocus: false });
   const confirm = trpc.meetingPicks.confirm.useMutation({
     onSuccess: () => { setError(null); void view.refetch(); },
     onError: (e) => { setError(e.message); void view.refetch(); },
@@ -63,16 +65,8 @@ export default function MeetingPickPage() {
       <div className="w-full max-w-lg rounded-2xl border bg-card shadow-sm p-6">
         {view.isLoading ? (
           <div className="flex items-center justify-center py-16 text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>
-        ) : !d && view.error && view.error.data?.code !== "NOT_FOUND" ? (
-          // A network blip or server error is not a dead link: say so and
-          // offer a retry (rough-edges review, 2026-12-09).
-          <div className="text-center py-12" data-load-failed="">
-            <div className="text-sm font-medium">We couldn't load the times just now</div>
-            <p className="text-xs text-muted-foreground mt-1">Your link is probably fine. Check your connection and try again.</p>
-            <Button size="sm" variant="outline" className="mt-4" onClick={() => view.refetch()} disabled={view.isFetching}>
-              {view.isFetching ? <Loader2 className="size-3.5 animate-spin mr-1.5" /> : null}Try again
-            </Button>
-          </div>
+        ) : !d && isPassingFault(view.error) ? (
+          <PublicLoadFailed what="the times" query={view} />
         ) : !d ? (
           <div className="text-center py-12">
             <div className="text-sm font-medium">This link isn't valid any more</div>
@@ -120,7 +114,7 @@ export default function MeetingPickPage() {
               <div className="min-w-0">
                 <h1 className="text-lg font-semibold tracking-tight">{d.title}</h1>
                 <p className="text-sm text-muted-foreground">
-                  with {d.ownerName}{d.company ? ` · ${d.company}` : ""} · <Clock className="inline size-3.5 -mt-0.5" /> {d.durationMin} min
+                  with {d.ownerName}{d.company ? ` · ${d.company}` : ""} · <span className="whitespace-nowrap"><Clock className="inline size-3.5 -mt-0.5" /> {d.durationMin} min</span>
                 </p>
               </div>
             </div>
@@ -153,7 +147,7 @@ export default function MeetingPickPage() {
             ) : (
               <p className="text-xs text-muted-foreground">None of these times are available any more. Reply to {d.ownerName}'s email to find another.</p>
             )}
-            <p className="text-[11px] text-muted-foreground text-center">Confirming sends you a calendar invite. None of these work? Reply to the email, or decline below.</p>
+            {chosen && <p className="text-[11px] text-muted-foreground text-center">Confirming sends you a calendar invite. None of these work? Reply to the email, or decline below.</p>}
             {!declining ? (
               <div className="text-center">
                 <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={confirm.isPending || decline.isPending} onClick={() => setDeclining(true)}>

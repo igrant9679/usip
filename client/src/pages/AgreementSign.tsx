@@ -11,13 +11,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { PublicLoadFailed } from "@/components/usip/PublicLoadFailed";
+import { isPassingFault } from "@/lib/queryRetry";
 import { CheckCircle2, ExternalLink, FileSignature } from "lucide-react";
 import { toast } from "sonner";
 
 export default function AgreementSign() {
   const { token = "" } = useParams<{ token: string }>();
   const utils = trpc.useUtils();
-  const { data, isLoading, error } = trpc.agreementSign.view.useQuery({ token }, { retry: false });
+  const view = trpc.agreementSign.view.useQuery({ token });
+  const { data, isLoading, error } = view;
   usePageTitle(data?.title ?? "Sign");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -30,7 +33,9 @@ export default function AgreementSign() {
   return (
     <div className="min-h-screen bg-muted/30 px-4 py-10">
       <div className="mx-auto max-w-2xl rounded-xl border bg-card p-6 shadow-sm">
-        {isLoading ? <Skeleton className="h-64 w-full" /> : error || !data ? (
+        {isLoading ? <Skeleton className="h-64 w-full" /> : !data && isPassingFault(error) ? (
+          <PublicLoadFailed what="this agreement" query={view} />
+        ) : !data ? (
           // A link cut short in copying is refused before it is looked up, in the checker's own words ("at least 16 characters").
           <p className="text-sm text-muted-foreground">
             {error?.data?.code === "BAD_REQUEST"
@@ -40,7 +45,7 @@ export default function AgreementSign() {
         ) : (
           <>
             <p className="text-xs font-semibold uppercase tracking-wide text-primary">{data.from}</p>
-            <h1 className="mt-1 flex items-center gap-2 text-xl font-semibold text-foreground"><FileSignature className="size-5" /> {data.title}</h1>
+            <h1 className="mt-1 flex items-center gap-2 text-xl font-semibold text-foreground"><FileSignature className="size-5 shrink-0" /> {data.title}</h1>
             {data.documentUrl && (
               <a href={data.documentUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm text-primary underline">
                 Read the document <ExternalLink className="size-3.5" />
