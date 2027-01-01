@@ -82,7 +82,7 @@ import { launcherBudgetLine } from "@shared/spendPreview";
 import { useSourceBudgets } from "@/components/usip/SpendPreview";
 import { PERSON_REJECT_PRESETS, isRejectionKind, rejectionKindLabel, type RejectionKind } from "@shared/rejectionKind";
 import { ARE_COMPLETED_HINT, areAutonomyLabel, areCampaignIsCompleted, areStatusLabel } from "@shared/areCampaignLabels";
-import { StepFunnelSankey, type FunnelSelection } from "@/components/usip/are/StepFunnelSankey";
+import type { FunnelSelection } from "@/components/usip/are/StepFunnelSankey";
 import { OutreachExplainer } from "@/components/usip/OutreachExplainer";
 import {
   DEFAULT_DISPATCH_TABLE_STATE, OUTCOME_LABEL, OUTCOME_ORDER, filterDispatches, groupDispatchesByStep, isFiltered,
@@ -2323,6 +2323,9 @@ function SignalRow({ s, onOpen, selected, onToggleSelect }: { s: SignalFeedRow; 
 const CAMPAIGN_LISTS = "lists";
 const bringListsIntoView = () => setTimeout(() => document.getElementById(CAMPAIGN_LISTS)?.scrollIntoView({ block: "start" }), 0);
 
+/** It brings the charting library along, and is on one tab: fetched when that tab opens. */
+const StepFunnelSankey = lazyChunk(() => import("@/components/usip/are/StepFunnelSankey").then((m) => ({ default: m.StepFunnelSankey })));
+
 const AddExistingProspectsDialog = lazyChunk(() => import("@/components/usip/are/AddExistingProspectsDialog").then((m) => ({ default: m.AddExistingProspectsDialog })));
 
 /**
@@ -3510,7 +3513,9 @@ function ARECampaignDetailPage() {
                     the two labels it was promised. */}
                 {stepFunnel && stepFunnel.nodes.length > 0 && (
                   <div className="space-y-1.5">
-                    <StepFunnelSankey funnel={stepFunnel} onSelectStep={(i) => void openStepPreview(i)} onSelectMembers={(sel) => { funnelSel.clear(); setFunnelList(sel); }} />
+                    <Suspense fallback={<div className="h-72" />}>
+                      <StepFunnelSankey funnel={stepFunnel} onSelectStep={(i) => void openStepPreview(i)} onSelectMembers={(sel) => { funnelSel.clear(); setFunnelList(sel); }} />
+                    </Suspense>
                     {/* The chart follows per-prospect JOURNEYS; the table below
                         filters individual dispatch rows. The two cannot be
                         narrowed by the same control, so the one that ignores

@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "answer-where-you-read",
+    at: "2027-01-01T12:50:00Z",
+    title: "Answer a reply right where you read it",
+    body: "Open a reply under Inbox, Replies, write your answer and press Send. It goes from the mailbox they wrote to, including the workspace's shared ones, and the reply is marked handled. If a colleague has written to them since, it says so first. What you began stays there until you send it. For a Cc, a file or a template, a bigger box takes over your words.",
+    href: "/v2/inbox",
+    main: true,
+  },
+  {
     id: "write-to-a-person",
     at: "2027-01-01T12:20:00Z",
     title: "Write to somebody from their page",

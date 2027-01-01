@@ -24,6 +24,7 @@ import { Shell, useAccentColor, StatCard } from "@/components/usip/Shell";
 import { ListPageHeader } from "@/components/usip/ListKit";
 import { ColorAvatar } from "@/components/usip/ColorAvatar";
 import { trpc } from "@/lib/trpc";
+import { AnswerBox, BiggerAnswer, useAnswer, useAnswering } from "@/components/usip/AnswerBox";
 import { CallDetail } from "@/components/usip/calls/CallDetail";
 import { formatPhone } from "@shared/phoneFormat";
 import { applyLabelFor, nextActionFor } from "@/lib/replyNextAction";
@@ -38,10 +39,9 @@ import {
 } from "@/components/ui/select";
 import { useConfirm } from "@/components/usip/Common";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   MessageSquare, Inbox, Sparkles, Bot, Zap, Check, CheckCheck, CalendarClock, Mail,
-  Link2, CircleDot, Copy, Share2, Phone, PhoneIncoming, PhoneOutgoing, ChevronDown, Settings2, UserPlus,
+  Link2, CircleDot, Share2, Phone, PhoneIncoming, PhoneOutgoing, ChevronDown, Settings2, UserPlus,
 } from "lucide-react";
 
 type Reply = {
@@ -234,8 +234,8 @@ export default function ConversationsV2() {
  * the Conversations page had: opening a reply marks it read and it can be
  * marked unread again, "Unread" and "Mine" narrow the list on the server, each
  * row names its sequence or campaign and says what to do next, and an email
- * reply opens its thread in the Mailbox tab, where Reply, Reply all and
- * Forward are. Nothing here sends mail.
+ * reply is answered where it is read (components/usip/AnswerBox), or in the
+ * Mailbox tab where its whole conversation is in the person's own mailbox.
  */
 export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }: {
   channel: "email" | "social" | "calls";
@@ -688,13 +688,13 @@ function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply
     onSuccess: () => { onChanged(); toast.success("Marked handled"); onClose(); },
     onError: (e) => toast.error(e.message),
   });
-  const [replyText, setReplyText] = useState(reply?.suggestedReply ?? "");
-  const draftReply = trpc.conversations.draftReply.useMutation({
-    onSuccess: (r: any) => setReplyText(r?.body || ""),
-    onError: (e) => toast.error(e.message),
-  });
+  const answer = useAnswer(reply);
+  const answering = useAnswering(reply?.id ?? 0);
+  const [bigger, setBigger] = useState(false);
 
   if (!reply) return null;
+  const sent = () => { onChanged(); onClose(); };
+  if (bigger) return <BiggerAnswer answer={answer} answering={answering} onClose={() => setBigger(false)} onSent={sent} />;
   const meta = reply.replyClass ? (CLASS_META[reply.replyClass] ?? CLASS_META.none_of_the_above) : null;
 
   return (
@@ -728,29 +728,13 @@ function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply
 
           {(reply.named ?? []).map((n) => <NamedPerson key={n.email} replyId={reply.id} named={n} onAdded={onChanged} />)}
 
-          {/* AI reply composer */}
-          <div className="space-y-1">
-            <div className="flex items-center justify-between">
-              <div className="text-[11px] font-medium text-muted-foreground flex items-center gap-1"><Sparkles className="size-3" style={{ color: "#7c3aed" }} /> AI reply</div>
-              <div className="flex items-center gap-1">
-                <Button size="sm" variant="ghost" className="h-6 text-[11px] gap-1" disabled={draftReply.isPending} onClick={() => draftReply.mutate({ id: reply.id })}>
-                  <Sparkles className="size-3" /> {draftReply.isPending ? "Drafting…" : "Draft with AI"}
-                </Button>
-                {replyText && (
-                  <Button size="sm" variant="ghost" className="h-6 text-[11px] gap-1" onClick={() => { if (navigator?.clipboard) navigator.clipboard.writeText(replyText).then(() => toast.success("Copied")); }}>
-                    <Copy className="size-3" /> Copy
-                  </Button>
-                )}
-              </div>
-            </div>
-            <Textarea aria-label="Reply" value={replyText} onChange={(e) => setReplyText(e.target.value)} rows={4} className="text-[13px]" placeholder="Draft a reply with AI, or write your own…" />
-          </div>
-          {/* Replying happens in the mailbox, through its own send path and
-              checks (F25): this opens the reply's thread there, where Reply,
-              Reply all and Forward are. The draft above can be copied in. */}
-          <Link href={`/v2/inbox?tab=mailbox&reply=${reply.id}`} className="inline-flex items-center gap-1.5 text-xs font-medium hover:underline" style={{ color: "#2563eb" }}>
-            <Mail className="size-3.5" /> Open the thread in Mailbox to reply, reply all or forward
-          </Link>
+          <AnswerBox replyId={reply.id} answer={answer} answering={answering} onBigger={() => setBigger(true)} onSent={sent} />
+          {/* Only where the conversation is: the Mailbox tab lists a person's own mailboxes. */}
+          {answering.d?.inOwnMailbox && (
+            <Link href={`/v2/inbox?tab=mailbox&reply=${reply.id}`} className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
+              <Mail className="size-3.5" /> Read the whole conversation in your Mailbox
+            </Link>
+          )}
         </div>
 
         <DialogFooter className="flex-wrap gap-2">
@@ -767,7 +751,7 @@ function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply
             <CheckCheck className="size-3.5 mr-1.5" /> Mark handled
           </Button>
           {applyLabelFor(reply) && (
-            <Button disabled={applyAction.isPending} onClick={() => applyAction.mutate({ id: reply.id })}>
+            <Button variant={answer.own || reply.handledAt ? "outline" : "default"} disabled={applyAction.isPending} onClick={() => applyAction.mutate({ id: reply.id })}>
               {reply.replyClass === "willing_to_meet" ? <CalendarClock className="size-3.5 mr-1.5" /> : <Check className="size-3.5 mr-1.5" />}
               {applyAction.isPending ? "Applying…" : applyLabelFor(reply)}
             </Button>

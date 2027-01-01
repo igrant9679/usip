@@ -36,6 +36,8 @@ import { describeSuppression, findSuppression } from "../services/suppression";
 import { attachmentLimitProblem, base64Bytes } from "@shared/mailCompose";
 import { cachedMailboxRead, invalidateMailboxCache } from "../services/mailboxCache";
 import { beforeWriting, letterFields, stopOnWritingTo } from "../services/writeTo";
+import { markAnswered } from "../services/answerReply";
+import { genuineReplyScope } from "../services/replyScope";
 
 /**
  * Append the rep's email signature to outbound HTML / text if it isn't
@@ -325,7 +327,8 @@ export const mailboxRouter = router({
    * conversation in the mailbox. Backs the Inbox "Open in Mailbox"
    * deep-link (/v2/inbox?tab=mailbox&reply=<id>, F25; the old /mailbox?reply=<id> redirects there). Returns the sending account the
    * reply came in on + the sender email/subject so the UI can switch
-   * to that account view and pre-search the thread.
+   * to that account view and pre-search the thread. `inReplies`: it is in
+   * Inbox → Replies too, where one from a mailbox that isn't theirs is answered.
    */
   locateReply: workspaceProcedure
     .input(z.object({ replyId: z.number().int() }))
@@ -347,7 +350,9 @@ export const mailboxRouter = router({
         )
         .limit(1);
       if (!r) throw new TRPCError({ code: "NOT_FOUND", message: "Reply not found" });
-      return r;
+      const [listed] = await db.select({ id: emailReplies.id }).from(emailReplies)
+        .where(and(eq(emailReplies.id, input.replyId), eq(emailReplies.workspaceId, ctx.workspace.id), genuineReplyScope())).limit(1);
+      return { ...r, inReplies: !!listed };
     }),
 
   /** List folders/labels for an account */
@@ -524,7 +529,7 @@ export const mailboxRouter = router({
       // error instead of doing the (slow) signature build for nothing.
       await assertSendAllowed(ctx.workspace.id, acc.id);
       const withSig = await bodyForSend(ctx.workspace.id, ctx.user.id, input);
-      return adapter.sendEmail({
+      const sent = await adapter.sendEmail({
         fromEmail: acc.fromEmail,
         fromName: acc.fromName ?? acc.name,
         to: input.to,
@@ -540,6 +545,10 @@ export const mailboxRouter = router({
         // As sendNew: replies sent from the Inbox were recorded nowhere.
         logMeta: { source: "mailbox", sourceLabel: "Reply", userId: ctx.user.id },
       }).finally(() => invalidateMailboxCache({ accountId: acc.id }));
+      // It is on its way: a failure here must not read as an answer that wasn't sent.
+      const db = await getDb();
+      if (db) await markAnswered(db, ctx.workspace.id, input.to).catch((e) => console.error("[mailbox] marking a reply answered failed:", (e as Error)?.message ?? e));
+      return sent;
     }),
 
   /**

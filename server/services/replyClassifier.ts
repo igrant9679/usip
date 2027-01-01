@@ -102,7 +102,7 @@ Return: {
   "sentiment": "positive|neutral|negative|objection",
   "confidence": <integer 0-100>,
   "reasoning": "<one sentence>",
-  "suggestedReply": "<a short, professional reply the rep could send>",
+  "suggestedReply": "<a short, professional reply the rep could send as it stands: no signature, and nothing in brackets left to fill in>",
   "returnsAt": "<YYYY-MM-DD if and only if this is an out-of-office auto-reply stating a return date, resolved against Received above; otherwise an empty string>"
 }`;
 

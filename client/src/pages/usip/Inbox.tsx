@@ -182,7 +182,7 @@ export function NotificationsPanel() {
                           onClick={seen}
                           className="text-[11px] text-primary hover:underline flex items-center gap-1"
                         >
-                          <Mail className="size-3" /> Open in Mailbox
+                          <Mail className="size-3" /> Open the email
                         </Link>
                       )}
                       {isMention && mentionDeepLink && (

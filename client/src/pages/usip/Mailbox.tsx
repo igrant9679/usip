@@ -49,14 +49,13 @@ import {
   Forward, FolderInput, Archive, ChevronDown, Sparkles,
   Clock, Search, FileText, Download, Paperclip, X, Phone,
 } from "lucide-react";
-import { Link } from "wouter";
-import { confirmAction } from "@/components/usip/Common";
+import { Link, useLocation } from "wouter";
+import { confirmAction, fmtDateTime } from "@/components/usip/Common";
 import { NoMailboxConnected } from "@/components/usip/NoMailboxConnected";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { CutOff, readAiStream } from "@/lib/aiStream";
 import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
 import { asksForBooking, fillFields, openFields, type WritingMailbox } from "@shared/letterFields";
-import { formatCalendarDate } from "@shared/calendarDate";
 import {
   MAILBOX_ATTACHMENT_LIMIT_BYTES, attachmentLimitProblem, composeBodyHtml, forwardedAttachmentRefs, forwardedBlock,
   firstSeenUnread, newestHere, replyAddressing, replyAllAddressing,
@@ -254,7 +253,7 @@ function CantSend({ children }: { children: React.ReactNode }) {
 /** The mailboxes an email to one person can leave from, what Velocity last sent them, and why a send would be refused (mailbox.beforeWriting). */
 type BeforeWriting = { mailboxes: WritingMailbox[]; last: { at: Date | string; from: string | null } | null; refused: string | null };
 
-export function ComposeDialog({ state, account, before, onClose }: { state: ComposeState; account?: Account; before?: BeforeWriting; onClose: () => void }) {
+export function ComposeDialog({ state, account, before, onClose, onSent }: { state: ComposeState; account?: Account; before?: BeforeWriting; onClose: () => void; /** It went out; the box closes as well. */ onSent?: () => void }) {
   // Switched off in Sending Accounts: the server refuses the send (O34), so
   // say so before the rep writes anything.
   const accountOff = account?.enabled === false;
@@ -347,14 +346,14 @@ export function ComposeDialog({ state, account, before, onClose }: { state: Comp
   const mailUtils = trpc.useUtils();
   // Sent or discarded: nothing to keep when the box goes.
   const done = useRef(false);
-  const finish = () => { done.current = true; keepEmail(key, null); onClose(); };
+  const finish = (sent = false) => { done.current = true; keepEmail(key, null); if (sent) onSent?.(); onClose(); };
   const sendNew = trpc.mailbox.sendNew.useMutation({
-    onSuccess: () => { toast.success("Email sent"); invalidateSentEmailReads(mailUtils); finish(); },
+    onSuccess: () => { toast.success("Email sent"); invalidateSentEmailReads(mailUtils); finish(true); },
     onError: (e) => toast.error(e.message),
   });
   const sendReply = trpc.mailbox.sendReply.useMutation({
     // The open conversation shows the answer too.
-    onSuccess: () => { toast.success("Reply sent"); mailUtils.mailbox.getThread.invalidate(); invalidateSentEmailReads(mailUtils); finish(); },
+    onSuccess: () => { toast.success("Reply sent"); mailUtils.mailbox.getThread.invalidate(); invalidateSentEmailReads(mailUtils); finish(true); },
     onError: (e) => toast.error(e.message),
   });
 
@@ -408,7 +407,8 @@ export function ComposeDialog({ state, account, before, onClose }: { state: Comp
       });
     } else {
       sendReply.mutate({
-        accountId: state.accountId, threadId: state.threadId ?? "",
+        // Another mailbox has no such conversation: the message it answers ties the two together.
+        accountId: fromId, threadId: fromId === state.accountId ? state.threadId ?? "" : "",
         to, subject, bodyHtml, bodyText, cc: cc || undefined,
         inReplyTo: state.inReplyTo, references: state.references,
         attachments: atts,
@@ -549,7 +549,8 @@ export function ComposeDialog({ state, account, before, onClose }: { state: Comp
   }
 
   // Of the person it was opened for: taken out of To, it says nothing about who is left.
-  const refused = before?.refused && state.person && addressList(to, cc).includes(state.person.email.trim().toLowerCase()) ? before.refused : null;
+  const openedFor = (state.person?.email ?? state.to).trim().toLowerCase();
+  const refused = before?.refused && addressList(to, cc).includes(openedFor) ? before.refused : null;
   const modeLabel = state.person ? `Write to ${state.person.name || state.person.email}` : state.mode === "reply" ? "Reply" : state.mode === "forward" ? "Forward" : "New Email";
   const ModeIcon = state.mode === "reply" ? Reply : state.mode === "forward" ? Forward : Pencil;
 
@@ -610,7 +611,7 @@ export function ComposeDialog({ state, account, before, onClose }: { state: Comp
               </div>
               {before.last && (
                 <p className="pl-[68px] text-xs text-muted-foreground" data-last-sent="">
-                  Velocity last wrote to them on {formatCalendarDate(before.last.at)}{before.last.from ? <>, from <span className="break-all">{before.last.from}</span></> : null}.
+                  Velocity last wrote to them on {fmtDateTime(before.last.at)}{before.last.from ? <>, from <span className="break-all">{before.last.from}</span></> : null}.
                 </p>
               )}
             </div>
@@ -649,7 +650,7 @@ export function ComposeDialog({ state, account, before, onClose }: { state: Comp
               </div>
             )}
           </div>
-          {(state.mode === "reply" || state.mode === "forward") && (
+          {(state.mode === "forward" || (state.mode === "reply" && !!state.threadMessages?.length)) && (
             aiLoading ? (
               <Button variant="ghost" size="sm" onClick={stopAI}>Stop</Button>
             ) : (
@@ -1257,8 +1258,8 @@ export default function MailboxPage() {
 /**
  * The mailbox itself: accounts and folders, the thread list, the reading pane
  * with Reply, Reply all and Forward, and Compose. `?reply=<id>` in the URL
- * opens that reply's thread (the reply workspace's "Open the thread in
- * Mailbox" uses it). The caller sizes it.
+ * opens that reply's thread, or the reply itself where it came to a mailbox
+ * that isn't listed here. The caller sizes it.
  */
 export function MailboxPanel({ className }: { className?: string }) {
   const { user } = useAuth();
@@ -1318,16 +1319,24 @@ export function MailboxPanel({ className }: { className?: string }) {
   // When the ?reply= deep-link resolves, jump to that account's inbox and
   // pre-seed the thread search with the sender's email. Runs once.
   const appliedReplyRef = useRef(false);
+  const [, setLocation] = useLocation();
   useEffect(() => {
     if (appliedReplyRef.current) return;
     const r = locatedReply.data;
-    if (!r) return;
+    if (!r || accountsLoading) return;
     appliedReplyRef.current = true;
+    // It came to a mailbox this tab doesn't list, such as one of the workspace's:
+    // opening that one showed its newest fifty emails, and seldom this one. The
+    // reply is read, and answered, under Replies.
+    if (r.inReplies && !(accounts as Account[]).some((a) => a.id === r.sendingAccountId)) {
+      setLocation(`/v2/inbox?reply=${replyId}`, { replace: true });
+      return;
+    }
     if (r.sendingAccountId) {
       setSelectedView({ type: "account", accountId: r.sendingAccountId });
     }
     if (r.fromEmail) setInitialThreadSearch(r.fromEmail);
-  }, [locatedReply.data]);
+  }, [locatedReply.data, accountsLoading, accounts, replyId, setLocation]);
 
   const currentAccountId = selectedView.type === "account" ? selectedView.accountId : undefined;
   const { data: folders = [] } = trpc.mailbox.listFolders.useQuery({ accountId: currentAccountId!, repUserId }, { enabled: !!currentAccountId });
