@@ -268,7 +268,7 @@ describe("answering the open questions", () => {
 
 describe("the screens", () => {
   const detail = read("client/src/pages/usip/ProposalDetail.tsx");
-  const wizard = read("client/src/pages/usip/Proposals.tsx");
+  const wizard = read("client/src/components/usip/NewProposalDialog.tsx");
   it("the wizard fills only blank fields from the brief and sends its sections and text", () => {
     const apply = block(wizard, "function applyBrief(", "\n  }\n");
     for (const f of ["title: f.title ||", "clientName: f.clientName ||", "description: f.description ||", "rfpDeadline: f.rfpDeadline ||", "budget: f.budget ||"]) expect(apply).toContain(f);

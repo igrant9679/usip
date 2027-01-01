@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "proposal-from-the-deal",
+    at: "2027-01-01T11:15:00Z",
+    title: "Start a proposal from the deal",
+    body: "A deal and a company list their proposals, and New proposal starts one with the client, the person, the amount and the deal filled in. A proposal names its deal and opens it, and a deal you won opens its customer. A new deal can say who it is with, and its amount no longer starts at 10,000.",
+    href: "/pipeline",
+  },
+  {
     id: "enquiry-follows-them",
     at: "2027-01-01T11:05:00Z",
     title: "What somebody asked comes along with them",

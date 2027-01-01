@@ -350,7 +350,7 @@ describe("R36: a new deal", () => {
   ];
 
   it("needs an account; an empty Win % is left to the stage", () => {
-    expect(newOpportunityInput(form({ name: "D", accountId: "", stage: "lead", value: "5" }), 1)).toEqual({ ok: false, message: "Choose the account this deal is with." });
+    expect(newOpportunityInput(form({ name: "D", accountId: "", stage: "lead", value: "5" }), 1)).toEqual({ ok: false, message: "Choose the company this deal is with." });
     expect(newOpportunityInput(form({ name: "D", accountId: "0", stage: "lead", value: "5" }), 1).ok).toBe(false);
     const r = newOpportunityInput(form({ name: " D ", accountId: "4", stage: "lead", value: "5", winProb: "" }), 1);
     expect(r).toEqual({ ok: true, input: { name: "D", accountId: 4, value: 5, stage: "lead", winProb: undefined, pipelineId: 1, closeDate: undefined } });

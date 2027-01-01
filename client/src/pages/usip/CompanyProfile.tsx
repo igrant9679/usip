@@ -49,6 +49,8 @@ import { RENEWAL_STAGE_LABELS } from "@shared/renewalStage";
 import { invalidateCompanyReads } from "@/lib/entityCache";
 import { RelationshipHealthCard } from "@/components/usip/RelationshipHealthCard";
 import { AgreementsPanel } from "@/components/usip/AgreementsPanel";
+import { RecordProposals } from "@/components/usip/RecordProposals";
+import { useStageLabel } from "@/lib/stageLabels";
 import { AccountPlanPanel } from "@/components/usip/AccountPlanPanel";
 import { IntroducedBy } from "@/components/usip/IntroducedBy";
 
@@ -83,6 +85,7 @@ export default function CompanyProfile() {
   // The list is capped at 200 unless asked (X4.1); a company page asks for up to 1,000 of its own deals.
   const { data: companyOpps } = trpc.opportunities.list.useQuery({ accountId: id, limit: 1000 }, { enabled: Number.isFinite(id) && id > 0 });
   const opps = (companyOpps ?? []) as any[];
+  const stageLabel = useStageLabel();
   const { data: history } = trpc.companies.enrichmentHistory.useQuery({ accountId: id }, { enabled: Number.isFinite(id) });
   const [tab, setTab] = useUrlState("tab", urlParam.oneOf(COMPANY_TABS, "activities"));
 
@@ -181,6 +184,10 @@ export default function CompanyProfile() {
             {/* Introducer credit (MissionForge review I4): shows nothing without one. */}
             <IntroducedBy accountId={id} />
 
+            <DetailSection title="Proposals">
+              <RecordProposals accountId={id} start={{ accountId: id, title: `Proposal for ${c.name}` }} />
+            </DetailSection>
+
             <DetailSection title="Agreements">
               <AgreementsPanel accountId={id} />
             </DetailSection>
@@ -247,7 +254,7 @@ export default function CompanyProfile() {
                           <li key={o.id} className="px-4 py-2.5 flex items-center gap-3 text-sm">
                             <div className="flex-1 min-w-0">
                               <Link href={`/opportunities/${o.id}`} className="font-medium hover:underline truncate block">{o.name}</Link>
-                              <div className="text-xs text-muted-foreground">{o.stage} · ${Math.round(Number(o.value ?? 0)).toLocaleString()} · {o.winProb}%</div>
+                              <div className="text-xs text-muted-foreground">{stageLabel(o.stage)} · {formatAmount(Math.round(Number(o.value ?? 0)))} · {o.winProb}%</div>
                             </div>
                           </li>
                         ))}
@@ -417,7 +424,7 @@ export function CustomerHealthCard({ accountId, accountName }: { accountId: numb
         <HeartPulse className="size-4 text-muted-foreground" />
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Customer</div>
         <StatusPill tone={tone}>{cust.healthTier.replace("_", " ")}</StatusPill>
-        <Link href="/customers" className="ml-auto text-xs text-blue-600 dark:text-blue-400 hover:underline">Open in Customers</Link>
+        <Link href={`/customers?customer=${cust.id}`} className="ml-auto text-xs text-blue-600 dark:text-blue-400 hover:underline">Open in Customers</Link>
       </div>
       <div className="grid grid-cols-2 gap-3 text-[13px]">
         <Detail icon={Gauge} label="Health score" value={`${cust.healthScore} / 100`} />
