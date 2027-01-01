@@ -605,6 +605,9 @@ export async function upsertPersonForContact(
 
   await db.update(contacts).set({ personProspectId: result.personId } as never)
     .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, c.id)));
+  // Added on a company's page, they are listed there too.
+  await import("./company/associationService").then((m) => m.joinContactsCompany(workspaceId, result.personId, c.id))
+    .catch((e) => console.error(`[personLink] company of contact ${c.id}:`, (e as Error).message));
   // Deliberately ONE-directional (owner call, 2026-08-12): the People tab
   // defines "Saved" as linkedLeadId/linkedContactId being set, and that
   // status must mean a DELIBERATE save (promotion), not fold-in

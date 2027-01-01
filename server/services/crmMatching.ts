@@ -7,7 +7,7 @@
  * as the slugify / canonicalText / mergeKeys consolidations: the rule decides
  * identity, so it gets one definition.
  */
-import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { accounts, contacts } from "../../drizzle/schema";
 import { businessDomainFromEmail, normalizeCompanyName, normalizedAccountFields } from "./company/normalize";
 import { routeNewCompany } from "./companyRouting";
@@ -52,6 +52,14 @@ export async function findAccount(
     .where(and(attachableAccount(workspaceId), eq(accounts.name, identity.companyName)))
     .limit(1);
   return byName?.id ?? null;
+}
+
+/** The first of these companies that is there and not archived: a link may be to one that was put away. */
+export async function firstLiveAccount(db: ReadDb, workspaceId: number, ids: Array<number | null | undefined>): Promise<{ id: number; name: string } | null> {
+  const wanted = ids.filter((id): id is number => !!id);
+  if (!wanted.length) return null;
+  const rows = await db.select({ id: accounts.id, name: accounts.name }).from(accounts).where(and(attachableAccount(workspaceId), inArray(accounts.id, wanted))).limit(wanted.length);
+  return wanted.flatMap((id) => rows.find((r) => r.id === id) ?? [])[0] ?? null;
 }
 
 /**

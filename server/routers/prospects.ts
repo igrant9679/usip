@@ -42,6 +42,7 @@ import { SWEEP_DAILY_CAP_MAX, SWEEP_DAILY_CAP_MIN } from "@shared/enrichmentLimi
 import { promoteProspectRow } from "../services/prospectPromotion";
 import { describeWriteError } from "../services/dbWriteError";
 import { afterVerdict, carryCorrectedAddress, returnOldWorkAddress, shareVerdict } from "../services/addressFollow";
+import { followCompanyEdit } from "../services/company/associationService";
 import { validZone } from "@shared/recipientTime";
 import { FIT_RATINGS } from "@shared/fitRules";
 import { commonIndustries, industryOf, industrySql, linkedCompanies } from "../services/personCompany";
@@ -619,6 +620,7 @@ export const prospectsRouter = router({
       }
       // Their contact, lead and campaign rows kept the old address (2026-12-25).
       if (emailChanged) await carryCorrectedAddress(db, ctx.workspace.id, { on: { personId: id }, from: before.email, to: patch.email, actorUserId: ctx.user.id });
+      if (patch.company !== undefined || patch.companyDomain !== undefined) await followCompanyEdit(before, { ...before, ...patch });
       await recordAudit({
         workspaceId: ctx.workspace.id,
         actorUserId: ctx.user.id,

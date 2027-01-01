@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "everybody-at-a-company",
+    at: "2027-01-01T15:55:00Z",
+    title: "Everybody at a company is on its page, once",
+    body: "Some contacts were missing from their own company's page, and some people stood there twice. Change somebody's company and they move to the new one, off the old one's page. Starting a deal now uses the company their page shows, and the campaign that wrote to them gets the credit.",
+    href: "/v2/companies",
+  },
+  {
     id: "person-leads-to-company",
     at: "2027-01-01T15:50:00Z",
     title: "From a person straight to their company",

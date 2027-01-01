@@ -68,9 +68,12 @@ export function searchOrder(ws: number, sort?: CompanySort): SQL[] {
   const col = field === "contactCount"
     ? sql<number>`(
         SELECT COUNT(DISTINCT cal.\`person_type\`, cal.\`person_id\`) FROM \`contact_account_links\` cal
-        WHERE cal.\`workspaceId\` = ${ws} AND cal.\`account_id\` = \`accounts\`.\`id\`
+        WHERE cal.\`workspaceId\` = ${ws} AND cal.\`account_id\` = \`accounts\`.\`id\` AND cal.\`is_current\` = 1
           AND ((cal.\`person_type\` = 'prospect' AND EXISTS (SELECT 1 FROM \`prospects\` p WHERE p.\`id\` = cal.\`person_id\` AND p.\`workspaceId\` = ${ws}))
-            OR (cal.\`person_type\` = 'contact' AND EXISTS (SELECT 1 FROM \`contacts\` c WHERE c.\`id\` = cal.\`person_id\` AND c.\`workspaceId\` = ${ws})))
+            OR (cal.\`person_type\` = 'contact' AND EXISTS (SELECT 1 FROM \`contacts\` c WHERE c.\`id\` = cal.\`person_id\` AND c.\`workspaceId\` = ${ws}
+              AND NOT EXISTS (SELECT 1 FROM \`contact_account_links\` own JOIN \`prospects\` op ON op.\`id\` = own.\`person_id\` AND op.\`workspaceId\` = ${ws}
+                WHERE own.\`workspaceId\` = ${ws} AND own.\`account_id\` = cal.\`account_id\` AND own.\`person_type\` = 'prospect' AND own.\`is_current\` = 1
+                  AND (op.\`id\` = c.\`person_prospect_id\` OR op.\`linked_contact_id\` = c.\`id\`)))))
       )`
     : field === "score"
       // The score the row shows (R57): the company's score result, which the
@@ -147,7 +150,7 @@ export function companyFilterConds(db: Db, ws: number, f: CompanyFilters): SQL[]
   }
   if (f.hasContacts === true) {
     conds.push(exists(db.select({ x: sql`1` }).from(contactAccountLinks)
-      .where(and(eq(contactAccountLinks.workspaceId, ws), eq(contactAccountLinks.accountId, accounts.id)))));
+      .where(and(eq(contactAccountLinks.workspaceId, ws), eq(contactAccountLinks.accountId, accounts.id), eq(contactAccountLinks.isCurrent, true)))));
   }
   if (f.minRating) {
     const set: ("fair" | "good" | "excellent")[] = f.minRating === "excellent" ? ["excellent"] : f.minRating === "good" ? ["good", "excellent"] : ["fair", "good", "excellent"];

@@ -23,29 +23,42 @@ import { resolveCompanyLogo, faviconUrlForDomain } from "./logoService";
  * some and not others.
  */
 export async function linkedPeopleCounts(ws: number, accountIds: number[]): Promise<Map<number, number>> {
-  const out = new Map<number, number>();
+  return new Map(Array.from(await peopleAt(ws, accountIds), ([id, at]) => [id, at.prospects.length + at.contacts.length]));
+}
+
+/**
+ * Who is at each of these companies, each person once (2027-01-01). Somebody in
+ * People and their own contact are two rows and one person, whichever of the
+ * two names the other: their People row stands for both.
+ */
+async function peopleAt(ws: number, accountIds: number[]): Promise<Map<number, { prospects: number[]; contacts: number[] }>> {
+  const out = new Map<number, { prospects: number[]; contacts: number[] }>();
   const db = await getDb();
   if (!db || accountIds.length === 0) return out;
   const links = await db
     .select({ accountId: contactAccountLinks.accountId, personType: contactAccountLinks.personType, personId: contactAccountLinks.personId })
     .from(contactAccountLinks)
-    .where(and(eq(contactAccountLinks.workspaceId, ws), inArray(contactAccountLinks.accountId, accountIds)));
+    .where(and(eq(contactAccountLinks.workspaceId, ws), inArray(contactAccountLinks.accountId, accountIds), eq(contactAccountLinks.isCurrent, true)));
   const idsOf = (type: string) => Array.from(new Set(links.filter((l) => l.personType === type).map((l) => l.personId)));
   const prospectIds = idsOf("prospect");
   const contactIds = idsOf("contact");
   const [ps, cs] = await Promise.all([
-    prospectIds.length ? db.select({ id: prospects.id }).from(prospects).where(and(eq(prospects.workspaceId, ws), inArray(prospects.id, prospectIds))) : [],
-    contactIds.length ? db.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.workspaceId, ws), inArray(contacts.id, contactIds))) : [],
+    prospectIds.length ? db.select({ id: prospects.id, contactId: prospects.linkedContactId }).from(prospects).where(and(eq(prospects.workspaceId, ws), inArray(prospects.id, prospectIds))) : [],
+    contactIds.length ? db.select({ id: contacts.id, personId: contacts.personProspectId }).from(contacts).where(and(eq(contacts.workspaceId, ws), inArray(contacts.id, contactIds))) : [],
   ]);
-  const live = new Set([...ps.map((p) => `prospect:${p.id}`), ...cs.map((c) => `contact:${c.id}`)]);
-  const seen = new Map<number, Set<string>>();
+  const person = new Map(ps.map((p) => [p.id, p])), contact = new Map(cs.map((c) => [c.id, c]));
+  const at = new Map<number, { prospects: Set<number>; contacts: Set<number> }>();
   for (const l of links) {
-    const key = `${l.personType}:${l.personId}`;
-    if (!live.has(key)) continue;
-    if (!seen.has(l.accountId)) seen.set(l.accountId, new Set());
-    seen.get(l.accountId)!.add(key);
+    const here = at.get(l.accountId) ?? { prospects: new Set<number>(), contacts: new Set<number>() };
+    at.set(l.accountId, here);
+    // Not one whose row is gone.
+    if (l.personType === "prospect" ? person.has(l.personId) : contact.has(l.personId)) here[l.personType === "prospect" ? "prospects" : "contacts"].add(l.personId);
   }
-  for (const [accountId, people] of Array.from(seen.entries())) out.set(accountId, people.size);
+  at.forEach((here, accountId) => {
+    const people = Array.from(here.prospects), theirs = new Set(people.map((id) => person.get(id)!.contactId));
+    const others = Array.from(here.contacts).filter((id) => !theirs.has(id) && !here.prospects.has(contact.get(id)!.personId ?? 0));
+    if (people.length + others.length) out.set(accountId, { prospects: people, contacts: others });
+  });
   return out;
 }
 
@@ -73,15 +86,17 @@ export async function getCompanyProfile(ws: number, accountId: number) {
 export async function getCompanyContacts(ws: number, accountId: number) {
   const db = await getDb();
   if (!db) return [];
-  const links = await db.select().from(contactAccountLinks)
-    .where(and(eq(contactAccountLinks.workspaceId, ws), eq(contactAccountLinks.accountId, accountId)));
-  const prospectIds = links.filter((l) => l.personType === "prospect").map((l) => l.personId);
-  const contactIds = links.filter((l) => l.personType === "contact").map((l) => l.personId);
+  const { prospects: prospectIds, contacts: contactIds } = (await peopleAt(ws, [accountId])).get(accountId) ?? { prospects: [], contacts: [] };
   const out: Array<Record<string, unknown>> = [];
   if (prospectIds.length) {
-    const rows = await db.select().from(prospects).where(and(eq(prospects.workspaceId, ws), inArray(prospects.id, prospectIds)));
-    // linkedContactId lets the page enrol a person once, not as both rows (R3).
-    for (const p of rows) out.push({ kind: "prospect", id: p.id, firstName: p.firstName, lastName: p.lastName, title: p.title, email: p.email, emailStatus: p.emailStatus, linkedinUrl: p.linkedinUrl, seniority: p.seniority, linkedContactId: p.linkedContactId });
+    const [rows, as] = await Promise.all([
+      db.select().from(prospects).where(and(eq(prospects.workspaceId, ws), inArray(prospects.id, prospectIds))),
+      db.select({ id: contacts.id, personId: contacts.personProspectId }).from(contacts).where(and(eq(contacts.workspaceId, ws), inArray(contacts.personProspectId, prospectIds))),
+    ]);
+    const contactOf = new Map(as.map((c) => [c.personId, c.id]));
+    // linkedContactId lets the page enrol a person once, not as both rows (R3),
+    // and name them on a deal: their contact is known from either side.
+    for (const p of rows) out.push({ kind: "prospect", id: p.id, firstName: p.firstName, lastName: p.lastName, title: p.title, email: p.email, emailStatus: p.emailStatus, linkedinUrl: p.linkedinUrl, seniority: p.seniority, linkedContactId: p.linkedContactId ?? contactOf.get(p.id) ?? null });
   }
   if (contactIds.length) {
     const rows = await db.select().from(contacts).where(and(eq(contacts.workspaceId, ws), inArray(contacts.id, contactIds)));

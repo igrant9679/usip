@@ -10,14 +10,14 @@
  * as needs_review · conflict → leave unlinked (needs_review) · no_match → create
  * new account. Prospects with no usable company identity are marked "missing".
  */
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { getDb } from "../../db";
 import {
-  accounts, prospects, contactAccountLinks, prospectLinkedinEnrichments,
+  accounts, contacts, prospects, contactAccountLinks, prospectLinkedinEnrichments,
   globalOrganizations, organizationDomains, accountDomains, activities,
 } from "../../../drizzle/schema";
 import {
-  normalizeCompanyName, normalizeDomain, normalizeWebsite, businessDomainFromEmail, nameVouchesForDomain,
+  normalizeCompanyName, normalizeDomain, normalizeWebsite, businessDomainFromEmail, nameSimilarity, nameVouchesForDomain,
 } from "./normalize";
 import {
   findWorkspaceAccountMatch, findGlobalOrganizationMatch, shouldAutoLink,
@@ -277,7 +277,8 @@ async function linkPerson(opts: {
   const [existing] = await db.select({ id: contactAccountLinks.id }).from(contactAccountLinks)
     .where(and(eq(contactAccountLinks.workspaceId, ws), eq(contactAccountLinks.personType, personType),
       eq(contactAccountLinks.personId, personId), eq(contactAccountLinks.accountId, accountId))).limit(1);
-  if (!existing) {
+  if (existing) await db.update(contactAccountLinks).set({ isCurrent: true } as never).where(and(eq(contactAccountLinks.workspaceId, ws), eq(contactAccountLinks.id, existing.id)));
+  else {
     await db.insert(contactAccountLinks).values({
       workspaceId: ws, personType, personId, accountId, globalOrganizationId: opts.globalOrganizationId,
       relationshipType: opts.relationshipType, sourceType: opts.sourceType,
@@ -370,6 +371,7 @@ export async function associateProspectToCompany(prospect: {
       globalOrganizationId: orgId, relationshipType: created ? "imported_company" : "current_employer",
       sourceType, confidence: match.score, titleAtCompany: prospect.title ?? null,
     });
+    await leaveOthers(prospect.workspaceId, prospect.id, accountId!);
     if (!created) await emitCompanyActivity(prospect.workspaceId, accountId!, "Prospect linked to company");
 
     return { accountId, globalOrganizationId: orgId, created, status, score: match.score, input: planInput, reasons: match.reasons };
@@ -377,6 +379,80 @@ export async function associateProspectToCompany(prospect: {
     console.error(`[company] associate prospect ${prospect.id} failed:`, (e as Error).message);
     return { accountId: null, globalOrganizationId: null, created: false, status: "missing", score: 0 };
   }
+}
+
+/**
+ * A person's company was edited: they are linked to the one it names now
+ * (2027-01-01). The link stayed on the old one, so their page showed the new
+ * name and opened the old company, whose own page still listed them.
+ *
+ * What the person typed decides, not their LinkedIn profile; and a web address
+ * left standing beside a name unlike the old one, and that the new one doesn't
+ * speak for, belongs to the old company. It makes way for the new one's: the
+ * next campaign they are approved in would take them back by it.
+ * Their contact goes along, as it does with a corrected address: it is where a
+ * company's deals look for who to name.
+ */
+export async function followCompanyEdit(before: EditedPerson, after: EditedPerson): Promise<void> {
+  const was = normalizeCompanyName(before.company), is = normalizeCompanyName(after.company);
+  const sameSite = normalizeDomain(before.companyDomain) === normalizeDomain(after.companyDomain);
+  if (was === is && sameSite) return;
+  const db = await getDb();
+  if (!db) return;
+  const oldSite = sameSite && !!is && nameSimilarity(was, is) < 0.6 && !nameVouchesForDomain(after.company, after.companyDomain);
+  const r = await associateProspectToCompany({ ...after, companyDomain: oldSite ? null : after.companyDomain }, { sourceType: "person_edit", linkedin: null });
+  if (r.accountId === before.accountId) return;
+  // No company any more, or one that only a person can tell apart: not the old one.
+  if (!r.accountId) {
+    await db.update(prospects).set({ accountId: null }).where(and(eq(prospects.workspaceId, after.workspaceId), eq(prospects.id, after.id)));
+    await leaveOthers(after.workspaceId, after.id, null);
+    return;
+  }
+  let companyDomain = after.companyDomain || null;
+  if (oldSite && companyDomain) {
+    const [now] = await db.select({ domain: accounts.domain }).from(accounts).where(and(eq(accounts.workspaceId, after.workspaceId), eq(accounts.id, r.accountId))).limit(1);
+    companyDomain = now?.domain || null;
+    await db.update(prospects).set({ companyDomain }).where(and(eq(prospects.workspaceId, after.workspaceId), eq(prospects.id, after.id)));
+  }
+  const theirs = after.linkedContactId ? or(eq(contacts.personProspectId, after.id), eq(contacts.id, after.linkedContactId)) : eq(contacts.personProspectId, after.id);
+  await db.update(contacts).set({ accountId: r.accountId, companyName: after.company || null, companyDomain })
+    .where(and(eq(contacts.workspaceId, after.workspaceId), theirs, before.accountId ? or(isNull(contacts.accountId), eq(contacts.accountId, before.accountId)) : isNull(contacts.accountId)));
+}
+type EditedPerson = Parameters<typeof associateProspectToCompany>[0] & { accountId?: number | null; linkedContactId?: number | null };
+
+/**
+ * The company a person is at is on their row; this writes the link its page
+ * lists them by (2027-01-01). Without it they were at a company that didn't
+ * show them.
+ */
+export async function listAtCompany(ws: number, personId: number, accountId: number, sourceType: string, title?: string | null): Promise<void> {
+  await linkPerson({ ws, personType: "prospect", personId, accountId, globalOrganizationId: null, relationshipType: "current_employer", sourceType, confidence: 100, titleAtCompany: title });
+  await leaveOthers(ws, personId, accountId);
+}
+
+/** Somebody made from a contact is at the contact's company, unless they have one. */
+export async function joinContactsCompany(ws: number, personId: number, contactId: number): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  const [[p], [c]] = await Promise.all([
+    db.select({ accountId: prospects.accountId, title: prospects.title }).from(prospects).where(and(eq(prospects.workspaceId, ws), eq(prospects.id, personId))).limit(1),
+    db.select({ accountId: contacts.accountId }).from(contacts).where(and(eq(contacts.workspaceId, ws), eq(contacts.id, contactId))).limit(1),
+  ]);
+  if (!p || p.accountId || !c?.accountId) return;
+  await db.update(prospects).set({ accountId: c.accountId }).where(and(eq(prospects.workspaceId, ws), eq(prospects.id, personId), isNull(prospects.accountId)));
+  await listAtCompany(ws, personId, c.accountId, "crm_contact", p.title);
+}
+
+/** They are at one company: their links to any other, and those of their contact, say where they were. */
+async function leaveOthers(ws: number, prospectId: number, accountId: number | null) {
+  const db = await getDb();
+  if (!db) return;
+  const as = await db.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.workspaceId, ws), eq(contacts.personProspectId, prospectId)));
+  const theirs = (type: "prospect" | "contact", ids: number[]) => and(eq(contactAccountLinks.personType, type), inArray(contactAccountLinks.personId, ids));
+  await db.update(contactAccountLinks).set({ isCurrent: false } as never)
+    .where(and(eq(contactAccountLinks.workspaceId, ws),
+      as.length ? or(theirs("prospect", [prospectId]), theirs("contact", as.map((c) => c.id))) : theirs("prospect", [prospectId]),
+      ...(accountId ? [ne(contactAccountLinks.accountId, accountId)] : [])));
 }
 
 export interface AssociationRunStats {

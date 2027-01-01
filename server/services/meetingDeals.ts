@@ -8,13 +8,11 @@
  */
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { activities, areCampaigns, contacts, leads, meetings, opportunities, opportunityContactRoles, prospectQueue, prospects } from "../../drizzle/schema";
+import { activities, areCampaigns, areExecutionQueue, contacts, leads, meetings, opportunities, opportunityContactRoles, prospectQueue, prospects } from "../../drizzle/schema";
 import { bookedMeetingStatuses } from "@shared/meetingStatus";
 import type { getDb } from "../db";
-import { insertIdOf } from "../_core/insertId";
 import { stageResolver } from "../_core/stageSemantics";
-import { findContactByEmail, findOrCreateAccount } from "./crmMatching";
-import { promoteProspectRow } from "./prospectPromotion";
+import { withContact, withNamed, withPerson, type DealWith } from "./dealWith";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 export type MeetingDeal = { id: number; name: string; stage: string; closed: boolean };
@@ -164,52 +162,43 @@ export async function minutesOnTimeline(db: Db, workspaceId: number, relatedType
 /** What saved minutes are filed as. */
 export const minutesSubject = (title: string) => `Minutes: ${title}`;
 
-const WHY_NOT: Record<string, string> = {
-  not_found: "This person isn't in People any more, so there is nobody to start a deal with.",
-  no_email: "They have no email address yet. Add one on their page in People, then start the deal.",
-  no_company: "They have no company yet. Add one on their page in People, then start the deal.",
-};
-
-/**
- * The company and person a deal from this meeting is with. Somebody who is only
- * in People is put among the contacts, and so is somebody a meeting typed in by
- * hand names, at the company named with it.
- */
-export async function whoTheyMet(db: Db, workspaceId: number, userId: number, m: Pick<typeof meetings.$inferSelect, "relatedType" | "relatedId" | "contactEmail" | "contactName">, company: string): Promise<{ accountId: number; contactId: number | null }> {
-  const no = (message: string): never => { throw new TRPCError({ code: "BAD_REQUEST", message }); };
-  let contactId: number | null = null;
+/** The company and person a deal from this meeting is with (dealWith). */
+export async function whoTheyMet(db: Db, workspaceId: number, userId: number, m: Pick<typeof meetings.$inferSelect, "relatedType" | "relatedId" | "contactEmail" | "contactName">, company: string): Promise<DealWith> {
   if (m.relatedType === "account" && m.relatedId) return { accountId: m.relatedId, contactId: null };
-  if (m.relatedType === "contact") contactId = m.relatedId;
-  else if (m.relatedType === "lead" && m.relatedId) {
+  if (m.relatedType === "contact" && m.relatedId) return withContact(db, workspaceId, userId, m.relatedId);
+  if (m.relatedType === "prospect" && m.relatedId) return withPerson(db, workspaceId, userId, m.relatedId);
+  if (m.relatedType === "lead" && m.relatedId) {
     const [l] = await db.select({ contact: leads.convertedContactId }).from(leads).where(and(eq(leads.workspaceId, workspaceId), eq(leads.id, m.relatedId))).limit(1);
-    contactId = l?.contact ?? no("Convert this lead first: that makes its company, its person and the deal.");
-  } else if (m.relatedType === "prospect" && m.relatedId) {
-    // Somebody we met needs no verified address: that rule is for the sweep nobody watches.
-    const p = await promoteProspectRow(workspaceId, m.relatedId, { requireVerified: false, ownerUserId: userId });
-    contactId = p.promoted ? p.contactId : no(WHY_NOT[p.reason] ?? "They couldn't be added to your contacts. Try again in a moment.");
-  } else {
-    const email = (m.contactEmail ?? "").trim();
-    contactId = email ? await findContactByEmail(db, workspaceId, email) : null;
-    if (!contactId) {
-      if (!company) no("Name the company this deal is with.");
-      const accountId = await findOrCreateAccount(db, workspaceId, { companyName: company, companyDomain: null, ownerUserId: userId });
-      const [firstName, ...rest] = (m.contactName ?? "").trim().split(/\s+/);
-      // A deal may be with a company alone, where the meeting names nobody.
-      if (!firstName) return { accountId, contactId: null };
-      const r = await db.insert(contacts).values({ workspaceId, accountId, firstName, lastName: rest.join(" "), email: email || null, ownerUserId: userId });
-      return { accountId, contactId: insertIdOf(r) || null };
-    }
+    if (!l?.contact) throw new TRPCError({ code: "BAD_REQUEST", message: l ? "Convert this lead first: that makes its company, its person and the deal." : "This lead was deleted, so there is nobody to start a deal with. Start it on their company's page." });
+    return withContact(db, workspaceId, userId, l.contact);
   }
-  const [c] = await db.select({ accountId: contacts.accountId }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId!))).limit(1);
-  if (!c) no("This person isn't among your contacts any more.");
-  return { accountId: c!.accountId ?? no("They have no company yet. Add one on their page, then start the deal."), contactId };
+  return withNamed(db, workspaceId, userId, m, company);
 }
 
-/** The campaign that found them counts the deal, as it does one it opens itself: their latest, once. */
-export async function creditTheCampaign(db: Db, workspaceId: number, m: { relatedType: string | null; relatedId: number | null }, deal: { id: number; contactId: number | null }): Promise<void> {
+/**
+ * The campaign a deal with this person counts for: the last one that wrote to
+ * them. Of two they stood in, it went to the newest, which may have sent them
+ * nothing (2027-01-01).
+ */
+async function campaignThatWrote(db: Db, workspaceId: number, personId: number): Promise<number | null> {
+  const [sent] = await db.select({ id: areExecutionQueue.prospectQueueId }).from(areExecutionQueue)
+    .innerJoin(prospectQueue, eq(prospectQueue.id, areExecutionQueue.prospectQueueId))
+    .where(and(eq(prospectQueue.workspaceId, workspaceId), eq(prospectQueue.personProspectId, personId), eq(areExecutionQueue.status, "sent")))
+    .orderBy(desc(areExecutionQueue.executedAt), desc(areExecutionQueue.id)).limit(1);
+  return sent?.id ?? null;
+}
+
+/**
+ * That campaign counts the deal, as it does one it opens itself, once. `orFound`:
+ * a meeting with somebody no campaign wrote to is still the doing of the one
+ * that found them, their latest.
+ */
+export async function creditTheCampaign(db: Db, workspaceId: number, m: { relatedType: string | null; relatedId: number | null }, deal: { id: number; contactId: number | null }, orFound = false): Promise<void> {
   if (m.relatedType !== "prospect" || !m.relatedId) return;
+  const wrote = await campaignThatWrote(db, workspaceId, m.relatedId);
+  if (!wrote && !orFound) return;
   const [q] = await db.select({ id: prospectQueue.id, campaignId: prospectQueue.campaignId, deal: prospectQueue.linkedOpportunityId, contact: prospectQueue.linkedContactId }).from(prospectQueue)
-    .where(and(eq(prospectQueue.workspaceId, workspaceId), eq(prospectQueue.personProspectId, m.relatedId))).orderBy(desc(prospectQueue.id)).limit(1);
+    .where(and(eq(prospectQueue.workspaceId, workspaceId), wrote ? eq(prospectQueue.id, wrote) : eq(prospectQueue.personProspectId, m.relatedId))).orderBy(desc(prospectQueue.id)).limit(1);
   if (!q || q.deal) return;
   await db.update(prospectQueue).set({ linkedOpportunityId: deal.id, ...(q.contact ? {} : { linkedContactId: deal.contactId }) })
     .where(and(eq(prospectQueue.workspaceId, workspaceId), eq(prospectQueue.id, q.id)));

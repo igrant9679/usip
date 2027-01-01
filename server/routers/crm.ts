@@ -90,8 +90,9 @@ import { readableMentions } from "@shared/mentions";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { addVisitorIdsToEmail } from "../services/visitorLinks";
 import { putOnDeal, putOnDealQuietly } from "../services/dealPeople";
-import { creditTheCampaign, whoTheyMet } from "../services/meetingDeals";
-import { aCampaignWroteTo, atThisCompany, dealsOfPerson } from "../services/pageDeals";
+import { withContact, withPerson } from "../services/dealWith";
+import { creditTheCampaign } from "../services/meetingDeals";
+import { dealsOfPerson, NO_DEALS } from "../services/pageDeals";
 import { leadsBehind } from "../services/enquiries";
 import { LEAD_GRADES, LEAD_LIST_COLUMNS, LEAD_ORDER, LEAD_STATUSES, leadWhere, searchLeads } from "../services/leadSearch";
 import { affectedRowsOf } from "../_core/claim";
@@ -2157,7 +2158,7 @@ export const opportunitiesRouter = router({
   /** The deals somebody in People is on, and the open ones at their company, for their page. */
   ofPerson: workspaceProcedure.input(z.object({ prospectId: z.number().int().positive() })).query(async ({ ctx, input }) => {
     const db = await getDb();
-    return db ? dealsOfPerson(db, ctx.workspace.id, input.prospectId) : { theirs: [], atCompany: [] };
+    return db ? dealsOfPerson(db, ctx.workspace.id, input.prospectId) : NO_DEALS;
   }),
 
   /** A deal started on a person's or a company's page: in the pipeline's first open stage (2027-01-01). */
@@ -2176,8 +2177,7 @@ export const opportunitiesRouter = router({
       const first = await openingStageFor(db, ws);
       if (!first) throw new TRPCError({ code: "BAD_REQUEST", message: "Your pipeline has no open stage to start a deal in. An admin can add one in Settings." });
       const p = input.person;
-      const found = p ? await whoTheyMet(db, ws, ctx.user.id, { relatedType: p.kind, relatedId: p.id, contactEmail: null, contactName: null }, "") : { accountId: input.accountId!, contactId: null };
-      atThisCompany(input.accountId, found);
+      const found = p ? await (p.kind === "prospect" ? withPerson : withContact)(db, ws, ctx.user.id, p.id, { at: input.accountId }) : { accountId: input.accountId!, contactId: null };
       // Through the one place a deal is made: its checks, its record, its rules.
       const { appRouter } = await import("../routers");
       const { id } = await appRouter.createCaller(ctx).opportunities.create({
@@ -2185,7 +2185,7 @@ export const opportunitiesRouter = router({
         stage: first.key, pipelineId: first.pipelineId ?? undefined, closeDate: input.closeDate,
       });
       if (p?.kind === "prospect") {
-        try { if (await aCampaignWroteTo(db, ws, p.id)) await creditTheCampaign(db, ws, { relatedType: "prospect", relatedId: p.id }, { id, contactId: found.contactId }); }
+        try { await creditTheCampaign(db, ws, { relatedType: "prospect", relatedId: p.id }, { id, contactId: found.contactId }); }
         catch (e) { console.error("[deals] the campaign's count of deals:", (e as Error).message); }
       }
       return { id };

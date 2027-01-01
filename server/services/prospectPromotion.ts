@@ -21,7 +21,7 @@
 import { and, eq } from "drizzle-orm";
 import { contacts, prospects } from "../../drizzle/schema";
 import { getDb } from "../db";
-import { findContactByEmail, findOrCreateAccount } from "./crmMatching";
+import { findContactByEmail, findOrCreateAccount, firstLiveAccount } from "./crmMatching";
 
 /**
  * Reoon's verdict, as stored on `prospects.emailStatus`.
@@ -67,7 +67,7 @@ export type PromotionOutcome =
 export async function promoteProspectRow(
   workspaceId: number,
   prospectId: number,
-  opts: { requireVerified?: boolean; ownerUserId?: number } = {},
+  opts: { requireVerified?: boolean; ownerUserId?: number; /** The company they are at, where the caller has settled that. */ accountId?: number } = {},
 ): Promise<PromotionOutcome> {
   /**
    * Defaults to TRUE — the safe direction. The unattended sweeper promotes
@@ -124,9 +124,12 @@ export async function promoteProspectRow(
    * hand-made call cannot create orphans.
    */
   const companyName = (p.company ?? "").trim();
-  if (!companyName && !p.companyDomain) return { promoted: false, reason: "no_company" };
+  // The company they are linked to already (2027-01-01). By its name alone one
+  // written another way was made a second time, and they were moved to it.
+  const own = opts.accountId ?? (await firstLiveAccount(db, workspaceId, [p.accountId]))?.id;
+  if (!own && !companyName && !p.companyDomain) return { promoted: false, reason: "no_company" };
 
-  const accountId = await findOrCreateAccount(db, workspaceId, {
+  const accountId = own ?? await findOrCreateAccount(db, workspaceId, {
     companyName: companyName || p.companyDomain!,
     companyDomain: p.companyDomain,
     industry: p.industry,
@@ -211,6 +214,8 @@ export async function promoteProspectRow(
         sourceType: "prospect_promotion",
       } as never);
     }
+    const { listAtCompany } = await import("./company/associationService");
+    await listAtCompany(workspaceId, prospectId, accountId, "prospect_promotion", p.title);
   } catch (e) {
     console.error(`[promotion] account link for contact ${contactId} failed:`, (e as Error).message);
   }
