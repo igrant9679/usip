@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "people-list-shows-more", at: "2027-01-01T04:07:00Z",
+    title: "The People list shows more of each person at once",
+    body: "The name column takes half the room it did, so the score and the company are in view without scrolling sideways. What campaign someone is in now stands under their name. On a phone, a card leaves out what isn't known, so more people fit on the screen, and a lead's card shows the next action too.",
+    href: "/v2/people",
+  },
+  {
     id: "buttons-stay-in-reach", at: "2027-01-01T04:06:00Z",
     title: "The buttons in a list stay where you can reach them",
     body: "On Campaigns, Leads, Sequences, Products, Lead routing and Users and teams, a row's buttons no longer slide off the right edge. The one you use most stays visible and the rest are under the three dots. On a phone, Campaigns and Sequences are cards now, with the numbers and the buttons on them.",

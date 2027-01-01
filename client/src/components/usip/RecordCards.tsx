@@ -24,8 +24,19 @@ import { cn } from "@/lib/utils";
  * there. `onCheckAll` is the table header's own tick: without it a phone had no
  * way to select a page but a tap for each of its fifty cards, and "Select all
  * N matching", which waits for a whole page, was out of reach.
+ *
+ * A line with nothing in it is left out (2027-01-01): a table needs its dash to
+ * keep the columns straight, a card doesn't, and a person took 320 px of "—"s.
  */
-export type CardField<T> = { key: string; label: ReactNode; render: (row: T) => ReactNode };
+export type CardField<T> = {
+  key: string;
+  label: ReactNode;
+  render: (row: T) => ReactNode;
+  /** Nothing to show for this row, where the cell draws its own dash. */
+  empty?: (row: T) => boolean;
+};
+
+const nothing = (v: ReactNode) => v == null || v === false || v === "" || v === "—";
 
 export function RecordCards<T>({
   rows,
@@ -97,13 +108,16 @@ export function RecordCards<T>({
               <div className="min-w-0 flex-1">
                 <div className="min-w-0 text-[13px] font-medium">{primary(row)}</div>
                 {fields.length > 0 && (
-                  <dl className="mt-1.5 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
-                    {fields.map((f) => (
-                      <div key={f.key} className="contents">
-                        <dt className="text-muted-foreground whitespace-nowrap">{f.label}</dt>
-                        <dd className="min-w-0 break-words">{f.render(row)}</dd>
-                      </div>
-                    ))}
+                  <dl className="mt-1.5 grid empty:hidden grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+                    {fields.map((f) => {
+                      const value = f.empty?.(row) ? null : f.render(row);
+                      return nothing(value) ? null : (
+                        <div key={f.key} className="contents">
+                          <dt className="text-muted-foreground whitespace-nowrap">{f.label}</dt>
+                          <dd className="min-w-0 break-words">{value}</dd>
+                        </div>
+                      );
+                    })}
                   </dl>
                 )}
                 {footer && (

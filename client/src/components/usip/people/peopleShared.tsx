@@ -244,6 +244,8 @@ export type ColumnDef = {
   /** Header alignment helper. */
   headClassName?: string;
   cell: (p: Prospect, ctx: ColumnCellCtx) => ReactNode;
+  /** The cell would draw only its dash: a card on a phone leaves the line out. */
+  empty?: (p: Prospect, ctx: ColumnCellCtx) => boolean;
 };
 
 export type ColumnCellCtx = {
@@ -268,18 +270,20 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
     cell: (p, ctx) => {
       const fullName = `${p.firstName} ${p.lastName}`.trim();
       return (
-        <div className="flex min-w-0 items-center gap-2.5">
+        // The column is pinned, so its width is taken from every other one: the
+        // longest name with its marks beside it made it 439 of 822 px
+        // (2027-01-01). The marks go under the name, and the name is cut short.
+        <div className="flex min-w-0 items-center gap-2.5 md:max-w-[230px]">
           {/* Policy-gated image from the list row (server resolves it); the
               component falls back to initials when there is no permitted URL. */}
           <ProspectAvatar image={p.profile_image} name={fullName} size="sm" className="!size-7 !text-[10px]" />
           <div className="min-w-0 leading-tight">
-            {/* On a phone the marks go under the name: beside them it had 11 px. */}
-            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:flex-nowrap">
-              <span className="truncate text-[13px] font-semibold text-foreground">{fullName}</span>
+            <div className="truncate text-[13px] font-semibold text-foreground" title={fullName}>{fullName}</div>
+            <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 empty:hidden">
+              {p.linkedinUrl ? <LinkedInChip url={p.linkedinUrl} /> : null}
               {ctx.changeSummary ? <LinkedInUpdateIndicator summary={ctx.changeSummary} /> : null}
               <EnrollmentChip prospectId={p.id} map={ctx.enrollments} />
             </div>
-            {p.linkedinUrl ? <LinkedInChip url={p.linkedinUrl} className="mt-0.5" /> : null}
           </div>
         </div>
       );
@@ -289,6 +293,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
     key: "title",
     label: "Job title",
     icon: Briefcase,
+    empty: (p) => !p.title,
     cell: (p) => (
       <div className="max-w-[190px] truncate text-[13px] text-foreground/90" title={p.title ?? undefined}>
         {p.title ?? "—"}
@@ -299,6 +304,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
     key: "velocityScore",
     label: "Score",
     icon: Gauge,
+    empty: (_p, ctx) => ctx.scoreCell?.score == null,
     cell: (p, ctx) => (
       <ScorePopover objectType="person" objectId={p.id}>
         <ScoreBadge
@@ -314,6 +320,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
     key: "company",
     label: "Company",
     icon: Building2,
+    empty: (p) => !p.company,
     cell: (p) => (
       <div className="flex min-w-0 max-w-[180px] items-center gap-2">
         <CompanyLogo name={p.company} domain={p.companyDomain} />
@@ -361,6 +368,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
     key: "phone",
     label: "Phone numbers",
     icon: Phone,
+    empty: (p) => !p.phone,
     cell: (p) =>
       p.phone ? (
         <span className="text-xs tabular-nums">{p.phone}</span>
@@ -435,6 +443,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
     key: "links",
     label: "Links",
     icon: Link2,
+    empty: (p) => !p.linkedinUrl && !p.companyDomain,
     cell: (p, ctx) => (
       <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
         <button
@@ -458,6 +467,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
     key: "location",
     label: "Location",
     icon: MapPin,
+    empty: (p) => !(p.city || p.state || p.country),
     cell: (p) => (
       <div className="max-w-[160px] truncate text-xs text-muted-foreground" title={[p.city, p.state, p.country].filter(Boolean).join(", ") || undefined}>
         {[p.city, p.state, p.country].filter(Boolean).join(", ") || "—"}
@@ -468,6 +478,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
     key: "employees",
     label: "Company · Number of employees",
     icon: Users,
+    empty: (p) => p.companyEmployees == null,
     // The linked company's headcount, which prospects.list now sends (R60):
     // this cell was a dash for everyone.
     cell: (p) => (p.companyEmployees != null ? <span className="text-xs tabular-nums">{p.companyEmployees.toLocaleString()}</span> : muted),
@@ -476,6 +487,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
     key: "industries",
     label: "Company · Industries",
     icon: Factory,
+    empty: (p) => !(p.industry || p.companyIndustry),
     // Their company's when they have none of their own, as the Industry filter reads it.
     cell: (p) => { const industry = p.industry || p.companyIndustry; return industry ? <span className="text-xs truncate max-w-[150px] inline-block" title={industry}>{industry}</span> : muted; },
   },
@@ -483,6 +495,7 @@ export const COLUMN_REGISTRY: Record<ColumnKey, ColumnDef> = {
     key: "keywords",
     label: "Company · Keywords",
     icon: Tag,
+    empty: () => true,
     cell: () => muted,
   },
 };

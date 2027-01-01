@@ -1268,9 +1268,11 @@ export default function People() {
                   rowKey={(p) => p.id}
                   busy={isPlaceholderData}
                   primary={(p) => COLUMN_REGISTRY.name.cell(p, { onAction, changeSummary: liSummaryMap.get(p.id), scoreCell: scoreMap.get(p.id), enrollments: enrollmentMap })}
-                  fields={visibleColumns.filter((k) => k !== "name").map((k) => ({
+                  footer={(p) => COLUMN_REGISTRY.actions.cell(p, { onAction })}
+                  fields={visibleColumns.filter((k) => k !== "name" && k !== "actions").map((k) => ({
                     key: k,
                     label: COLUMN_REGISTRY[k].label,
+                    empty: (p: Prospect) => COLUMN_REGISTRY[k].empty?.(p, { scoreCell: scoreMap.get(p.id) }) ?? false,
                     render: (p: Prospect) => COLUMN_REGISTRY[k].cell(p, { onAction, changeSummary: liSummaryMap.get(p.id), scoreCell: scoreMap.get(p.id), enrollments: enrollmentMap }),
                   }))}
                   onOpen={(p) => setSelectedId(p.id)}

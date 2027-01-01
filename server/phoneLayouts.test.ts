@@ -142,6 +142,20 @@ describe("a list's rows become stacked cards (U8)", () => {
     expect(out.split("bg-muted").length - 1).toBeGreaterThanOrEqual(1);
   });
 
+  // 2027-01-01: a person's card was 320 px tall, half of it dashes, so a phone
+  // showed two people at a time.
+  it("a line with nothing in it is left out, and only that line", () => {
+    const field = (render: (r: Row) => unknown, empty?: (r: Row) => boolean) => cards({ rows: [rows[0]], fields: [{ key: "x", label: "Extra", render, empty }, { key: "title", label: "Title", render: (r: Row) => r.title }] });
+    for (const v of ["—", "", null, undefined, false]) {
+      expect(field(() => v), String(v)).not.toContain("Extra");
+      expect(field(() => v), String(v)).toContain(">CTO</dd>");
+    }
+    expect(field(() => 0)).toContain(">Extra</dt><dd class=\"min-w-0 break-words\">0</dd>"); // none is an answer
+    const dash = createElement("span", null, "—");
+    expect(field(() => dash, () => true)).not.toContain("Extra");
+    expect(field(() => dash, () => false)).toContain("Extra");
+  });
+
   it("the row's own actions go under the fields", () => {
     const out = cards({ footer: (r: Row) => createElement("button", { type: "button" }, `Convert ${r.name}`) });
     expect(out).toContain(">Convert Ada</button>");
@@ -168,6 +182,14 @@ describe("the main list pages use them on a phone (U8)", () => {
     expect(companies).toContain(") : phone ? (\n                // One card per company on a phone (audit U8): the same columns, stacked.\n                <RecordCards");
     const leads = read("client/src/pages/usip/Leads.tsx");
     expect(leads).toContain(") : phone ? (\n              // One card per lead on a phone, with the row's own actions (audit U8).\n              <RecordCards");
+    // A person's card: what isn't known is left out, and the actions need no label.
+    const card = people.slice(people.indexOf("<RecordCards"), people.indexOf("onOpen={(p) => setSelectedId(p.id)}"));
+    expect(card).toContain("footer={(p) => COLUMN_REGISTRY.actions.cell(p, { onAction })}");
+    expect(card).toContain('k !== "name" && k !== "actions"');
+    expect(card).toContain("COLUMN_REGISTRY[k].empty?.(p, { scoreCell: scoreMap.get(p.id) }) ?? false");
+    // A lead's card says what the row says: the next action, and the status in words.
+    expect(leads.split("renderNextAction(l)").length - 1).toBe(2);
+    expect(leads.split("LEAD_STATUS_LABEL[l.status as LeadStatus] ?? l.status").length - 1).toBe(2);
     // One set of row actions, used by the table and the card.
     expect(leads).toContain("{renderLeadActions(l)}");
     expect(leads).toContain("footer={renderLeadActions}");

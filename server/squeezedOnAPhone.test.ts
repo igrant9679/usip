@@ -152,7 +152,7 @@ describe("text keeps its width on a phone", () => {
   it.each([
     ["the Forecast call's explanation", "client/src/pages/usip/Forecast.tsx", '<div className="flex flex-wrap items-start gap-3">\n        <div className="min-w-60 flex-1 sm:min-w-0">'],
     ["a persona", "client/src/pages/usip/Personas.tsx", 'flex flex-wrap items-start justify-between gap-2 border rounded p-3 sm:flex-nowrap">\n      <div className="min-w-48 flex-1 sm:min-w-0">'],
-    ["a person's name beside their campaign mark", "client/src/components/usip/people/peopleShared.tsx", 'flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:flex-nowrap">\n              <span className="truncate text-[13px] font-semibold'],
+    ["a person's name, on a line of its own above its marks", "client/src/components/usip/people/peopleShared.tsx", '<div className="min-w-0 leading-tight">\n            <div className="truncate text-[13px] font-semibold text-foreground" title={fullName}>{fullName}</div>'],
   ])("%s keeps its width", (_n, file, markup) => { expect(read(file)).toContain(markup); });
 
   it("Data health's three lists wrap, with a least width for the text", () => {
