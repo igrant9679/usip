@@ -30,6 +30,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { askBeforeLeaving, useUnsavedChangesGuard } from "@/lib/leaveGuard";
+import { typedIn } from "@/hooks/useFormFrom";
 import { confirmAction } from "@/components/usip/Common";
 import {
   clearSteps as clearRecorderSteps,
@@ -291,6 +293,8 @@ function TourForm({
   const [form, setForm] = useState(() => tourFormFrom(initial));
 
   const [steps, setSteps] = useState<StepDraft[]>(() => stepDraftsFrom(initial));
+  const [opened] = useState({ form, steps });
+  useUnsavedChangesGuard(typedIn({ form, steps }, opened).length > 0, "This tour isn't saved yet. Leave without saving it?");
 
   function addStep() {
     setSteps((prev) => [...prev, defaultStep(prev.length)]);
@@ -460,7 +464,7 @@ export default function TourBuilderPage() {
         />
         <div className="px-6 pb-8">
           <button
-            onClick={() => { setEditing(null); setIsNew(false); }}
+            onClick={() => askBeforeLeaving(() => { setEditing(null); setIsNew(false); })}
             className="text-xs text-violet-600 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 mb-4 flex items-center gap-1"
           >
             ← Back to tours

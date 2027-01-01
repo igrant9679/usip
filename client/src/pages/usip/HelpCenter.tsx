@@ -40,6 +40,8 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { askBeforeLeaving, useUnsavedChangesGuard } from "@/lib/leaveGuard";
+import { typedIn } from "@/hooks/useFormFrom";
 import { confirmAction } from "@/components/usip/Common";
 import { isAdminRole } from "@shared/roleRank";
 import { tablistProps, tabProps } from "@/lib/tabs";
@@ -464,7 +466,7 @@ function AdminTab() {
     return (
       <div>
         <button
-          onClick={handleCancel}
+          onClick={() => askBeforeLeaving(handleCancel)}
           className="text-xs text-violet-600 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 mb-4 flex items-center gap-1"
         >
           ← Back to articles
@@ -659,6 +661,8 @@ function ArticleForm({ editArticle, isNew, categories, onCancel, onSaved }: Arti
     pageKeys: editArticle?.pageKeys ?? [],
     readingTimeMinutes: editArticle?.readingTimeMinutes?.toString() ?? "",
   });
+  const [opened] = useState(form);
+  useUnsavedChangesGuard(typedIn(form, opened).length > 0, "This article isn't saved yet. Leave without saving it?");
 
   const createMut = trpc.helpCenter.createArticle.useMutation({
     onSuccess: () => { toast.success("Article created"); onSaved(); },
@@ -796,7 +800,7 @@ export default function HelpCenterPage() {
         {visibleTabs.map((tab) => (
           <button {...tabProps(activeTab === tab.id)}
             key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => { if (tab.id !== activeTab) askBeforeLeaving(() => setActiveTab(tab.id)); }}
             className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
               activeTab === tab.id
                 ? "border-primary text-primary"

@@ -18,6 +18,8 @@ import { clearYear } from "@shared/clearYear";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { Link } from "wouter";
 import { toast } from "sonner";
+import { askBeforeLeaving, useUnsavedChangesGuard } from "@/lib/leaveGuard";
+import { typedIn } from "@/hooks/useFormFrom";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { BulkBar, ListPage, ListPageHeader, ListViews, ListEmpty } from "@/components/usip/ListKit";
 import { urlParam, useUrlState } from "@/lib/urlState";
@@ -450,7 +452,7 @@ export default function MeetingsV2() {
           label="Which meetings"
           accent={accent}
           value={view}
-          onChange={setView}
+          onChange={(v) => askBeforeLeaving(() => setView(v))}
           views={[
             { id: "upcoming", label: "Upcoming", count: upcoming.length, hint: "Booked, and invites waiting for an answer" },
             { id: "proposals", label: "Proposals", badge: proposals.length, hint: "Meetings the AI proposed, for you to review and send" },
@@ -916,11 +918,16 @@ function ProposalCard({
   const [draftMessage, setDraftMessage] = useState(m.inviteMessage ?? "");
   const [draftTimes, setDraftTimes] = useState<string[]>([]);
   const [draftLink, setDraftLink] = useState(m.meetingUrl ?? "");
+  const held = { title: draftTitle, message: draftMessage, link: draftLink, times: draftTimes };
+  const [opened, setOpened] = useState(held);
+  useUnsavedChangesGuard(editing && typedIn(held, opened).length > 0, "The changes to this meeting aren't saved yet. Leave without saving them?");
   const startEdit = () => {
-    setDraftTitle(m.title);
-    setDraftMessage(m.inviteMessage ?? "");
-    setDraftLink(m.meetingUrl ?? "");
-    setDraftTimes(((m.proposedTimes ?? []) as string[]).map(toLocalInput));
+    const start = { title: m.title, message: m.inviteMessage ?? "", link: m.meetingUrl ?? "", times: ((m.proposedTimes ?? []) as string[]).map(toLocalInput) };
+    setDraftTitle(start.title);
+    setDraftMessage(start.message);
+    setDraftLink(start.link);
+    setDraftTimes(start.times);
+    setOpened(start);
     setEditing(true);
   };
   const saveEdit = () => {

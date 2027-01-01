@@ -28,6 +28,8 @@ import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/usip/RichTextEditor";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { useSettingsForm } from "@/hooks/useSettingsForm";
+import { askBeforeLeaving } from "@/lib/leaveGuard";
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
@@ -235,16 +237,12 @@ export default function SequenceEditor() {
   );
 
   // settings draft
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [dailyCap, setDailyCap] = useState("");
+  const meta = useSettingsForm({ name: "", description: "", dailyCap: "" }, seq ? { name: seq.name ?? "", description: seq.description ?? "", dailyCap: seq.dailyCap != null ? String(seq.dailyCap) : "" } : null, true, id);
+  const { name, description, dailyCap } = meta.form;
 
   useEffect(() => {
     if (seq) {
       setSteps(Array.isArray(seq.steps) ? seq.steps : []);
-      setName(seq.name ?? "");
-      setDescription(seq.description ?? "");
-      setDailyCap(seq.dailyCap != null ? String(seq.dailyCap) : "");
     }
   }, [seq?.id]);
 
@@ -363,7 +361,7 @@ export default function SequenceEditor() {
           {/* tabs: they scroll sideways on a phone rather than run off it */}
           <div {...tablistProps("Sequence sections")} className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {TABS.map((t) => (
-              <button {...tabProps(tab === t)} key={t} onClick={() => setTab(t)} className={cn("relative shrink-0 whitespace-nowrap px-3 py-2 text-[13px] transition-colors", tab === t ? "font-semibold" : "text-muted-foreground hover:text-foreground")} style={tab === t ? { color: accentText(accent) } : undefined}>
+              <button {...tabProps(tab === t)} key={t} onClick={() => { if (t !== tab) askBeforeLeaving(() => { meta.discard(); setTab(t); }); }} className={cn("relative shrink-0 whitespace-nowrap px-3 py-2 text-[13px] transition-colors", tab === t ? "font-semibold" : "text-muted-foreground hover:text-foreground")} style={tab === t ? { color: accentText(accent) } : undefined}>
                 {t}{tab === t && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full" style={{ backgroundColor: accent }} />}
               </button>
             ))}
@@ -539,21 +537,21 @@ export default function SequenceEditor() {
                 <h2 className="text-sm font-semibold flex items-center gap-2"><Settings2 className="size-4" style={{ color: accent }} /> Sequence settings</h2>
                 <div>
                   <div className="text-xs font-medium mb-1">Sequence name</div>
-                  <Input aria-label="Sequence name" value={name} onChange={(e) => setName(e.target.value)} />
+                  <Input aria-label="Sequence name" value={name} onChange={(e) => meta.set("name", e.target.value)} />
                 </div>
                 <div>
                   <div className="text-xs font-medium mb-1">Description</div>
-                  <textarea aria-label="Description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2" style={{ ["--tw-ring-color" as any]: `${accent}55` }} />
+                  <textarea aria-label="Description" value={description} onChange={(e) => meta.set("description", e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2" style={{ ["--tw-ring-color" as any]: `${accent}55` }} />
                 </div>
                 {/* The daily cap, from the legacy edit dialog (U14). The engine stops drafting from this sequence for the day once it is reached. */}
                 <div>
                   <div className="text-xs font-medium mb-1">Daily send cap</div>
-                  <Input aria-label="Daily send cap" type="number" min={1} max={10000} className="w-36" placeholder="No cap" value={dailyCap} onChange={(e) => setDailyCap(e.target.value)} />
+                  <Input aria-label="Daily send cap" type="number" min={1} max={10000} className="w-36" placeholder="No cap" value={dailyCap} onChange={(e) => meta.set("dailyCap", e.target.value)} />
                   <p className="text-[11px] text-muted-foreground mt-1">The most emails this sequence drafts in a day, across everyone in it. Leave it empty for no cap of its own; the workspace's daily limit still applies.</p>
                 </div>
                 <div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Status:</span> {statusBadge}</div>
                 <div className="flex justify-end">
-                  <Button size="sm" style={accentFill(accent)} disabled={updateMeta.isPending || !name.trim() || (dailyCap.trim() !== "" && !(Number(dailyCap) >= 1 && Number(dailyCap) <= 10000))} onClick={() => updateMeta.mutate({ id, patch: { name: name.trim(), description: description.trim() || null, dailyCap: dailyCap.trim() === "" ? null : Math.round(Number(dailyCap)) } })}>
+                  <Button size="sm" style={accentFill(accent)} disabled={updateMeta.isPending || !meta.dirty || !name.trim() || (dailyCap.trim() !== "" && !(Number(dailyCap) >= 1 && Number(dailyCap) <= 10000))} onClick={() => updateMeta.mutate({ id, patch: { name: name.trim(), description: description.trim() || null, dailyCap: dailyCap.trim() === "" ? null : Math.round(Number(dailyCap)) } }, { onSuccess: () => { toast.success("Sequence settings saved"); meta.saved(meta.form, { name: name.trim(), description: description.trim(), dailyCap: dailyCap.trim() === "" ? "" : String(Math.round(Number(dailyCap))) }); } })}>
                     {updateMeta.isPending ? "Saving…" : "Update settings"}
                   </Button>
                 </div>

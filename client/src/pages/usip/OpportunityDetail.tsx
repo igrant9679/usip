@@ -26,6 +26,7 @@ import { KanbanSquare, Building2, Users, DollarSign, Brain, Loader2, Trash2, Plu
 import { ConfirmButton } from "@/components/usip/Common";
 import { useLostReasonPrompt } from "@/components/usip/LostReasonDialog";
 import { toast } from "sonner";
+import { useSettingsForm } from "@/hooks/useSettingsForm";
 import { formatCalendarDate, storedToCalendarDate } from "@shared/calendarDate";
 import { OPPORTUNITY_DELETE_SCOPE } from "@shared/dealDelete";
 import { FORECAST_CATEGORIES, FORECAST_CATEGORY_LABEL, type ForecastCategory } from "@shared/forecastCategory";
@@ -235,15 +236,11 @@ export default function OpportunityDetail() {
     onError: (e) => toast.error(`Failed to delete: ${e.message}`),
   });
 
-  const [reason, setReason] = useState("");
-  // Seed the reason editor from the stored value so saving an unedited field
-  // re-persists it instead of clobbering winReason/lostReason with "".
-  useEffect(() => {
-    const op = data?.opportunity;
-    if (!op) return;
-    const meta = data?.stageMeta;
-    setReason((meta?.isWon ? op.winReason : meta?.isLost ? op.lostReason : "") ?? "");
-  }, [data]);
+  // The box starts from what is stored, and a new answer leaves what was typed
+  // in it: changing the close date beside it used to throw the reason away.
+  const storedReason = (data?.stageMeta?.isWon ? data.opportunity?.winReason : data?.stageMeta?.isLost ? data.opportunity?.lostReason : "") ?? "";
+  const why = useSettingsForm({ reason: "" }, data?.opportunity ? { reason: storedReason } : null, true, id);
+  const { reason } = why.form;
 
   // A failed load and a missing deal are different facts (audit X1.6).
   if (error && !data && !isNotFoundError(error)) return <Shell title="Deal"><QueryError what="this deal" message={error.message} onRetry={() => { void refetch(); }} /></Shell>;
@@ -333,9 +330,9 @@ export default function OpportunityDetail() {
             <div className="text-xs font-medium">{isClosedWon ? "Win reason" : "Loss reason"}</div>
             <div className="flex gap-2">
               <Input aria-label={isClosedWon ? "Win reason" : "Loss reason"} value={reason} placeholder={isClosedWon ? "Why did we win?" : "Why did we lose?"}
-                onChange={(e) => setReason(e.target.value)} />
-              <Button size="sm" disabled={update.isPending} className="gap-1.5"
-                onClick={() => update.mutate({ id: o.id, patch: isClosedWon ? { winReason: reason } : { lostReason: reason } })}>
+                onChange={(e) => why.set("reason", e.target.value)} />
+              <Button size="sm" disabled={update.isPending || !why.dirty} className="gap-1.5"
+                onClick={() => update.mutate({ id: o.id, patch: isClosedWon ? { winReason: reason } : { lostReason: reason } }, { onSuccess: () => why.saved(why.form) })}>
                 {update.isPending && <Loader2 className="size-3.5 animate-spin" />}
                 Save
               </Button>

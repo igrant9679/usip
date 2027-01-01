@@ -10,6 +10,8 @@
  */
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
+import { typedIn } from "@/hooks/useFormFrom";
 import { ChevronDown, ChevronUp, Download, History, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -102,16 +104,16 @@ export function ProposalPricing({ proposalId }: { proposalId: number }) {
   const current = data?.current ?? null;
 
   // The editor starts from the current version: a change is a new version of it.
+  const [opened, setOpened] = useState<{ lines: Line[]; notes: string; terms: string } | null>(null);
   useEffect(() => {
-    if (!editing) return;
-    if (current) {
-      setLines(current.lineItems.map((l: any) => ({ productId: l.productId ?? undefined, name: l.name, description: l.description ?? undefined, quantity: l.quantity, unitPrice: Number(l.unitPrice), discountPct: Number(l.discountPct) })));
-      setNotes(current.notes ?? "");
-      setTerms(current.terms ?? "");
-    } else {
-      setLines([blankLine()]); setNotes(""); setTerms("");
-    }
+    if (!editing) { setOpened(null); return; }
+    const start = current ? {
+      lines: current.lineItems.map((l: any): Line => ({ productId: l.productId ?? undefined, name: l.name, description: l.description ?? undefined, quantity: l.quantity, unitPrice: Number(l.unitPrice), discountPct: Number(l.discountPct) })),
+      notes: current.notes ?? "", terms: current.terms ?? "",
+    } : { lines: [blankLine()], notes: "", terms: "" };
+    setLines(start.lines); setNotes(start.notes); setTerms(start.terms); setOpened(start);
   }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
+  useUnsavedChangesGuard(!!opened && typedIn({ lines, notes, terms }, opened).length > 0, "The pricing you changed isn't saved yet. Leave without saving it?");
 
   const save = trpc.proposals.savePricing.useMutation({
     onSuccess: (r) => {
