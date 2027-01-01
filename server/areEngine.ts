@@ -369,7 +369,7 @@ let engineRunning = false;
  * model call or lookup made anywhere below a step is recorded under it
  * rather than as "background". A call that names itself keeps its name.
  */
-type EngineStep = (name: "enrich" | "screen" | "sequence" | "enroll" | "dispatch" | "complete" | "counters" | "discovery") => void;
+type EngineStep = (name: "answered" | "enrich" | "screen" | "sequence" | "enroll" | "dispatch" | "complete" | "counters" | "discovery") => void;
 
 /**
  * With a scope, a person asking for a tick of their own workspace. The schedule
@@ -401,6 +401,7 @@ export async function runAreEngine(scope?: { workspaceId: number }): Promise<Are
       };
 
       // Before anything is written or sent: nobody who has answered is still in line.
+      step("answered");
       try {
         for (const c of await stopWhoeverAnswered(db, scope?.workspaceId)) {
           await emitLog(c.workspaceId, c.campaignId, "enroll", "info",
