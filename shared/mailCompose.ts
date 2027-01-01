@@ -213,6 +213,12 @@ export function emailKey(s: { mode: "new" | "reply" | "forward"; all?: boolean; 
 type EmailParts = { to: string; cc: string; subject: string; body: string };
 const bodyWords = (body: string) => (isHtmlBody(body) ? htmlBodyToText(body) : body).replace(/\s+/g, " ").trim();
 
+/** Whether the text of an email is a person's own: neither empty, nor as the box opened, nor an AI draft nobody touched. */
+export function ownWriting(body: string, start: string, ai: string): boolean {
+  const words = bodyWords(body);
+  return words !== "" && words !== bodyWords(ai) && words !== bodyWords(start);
+}
+
 /**
  * Whether a person put anything of their own into an email, so that closing it
  * would lose something. An AI draft nobody touched can be written again.
@@ -220,6 +226,5 @@ const bodyWords = (body: string) => (isHtmlBody(body) ? htmlBodyToText(body) : b
 export function emailChanged(now: EmailParts & { attachments: number; dropped: number }, start: EmailParts, ai: string): boolean {
   if (now.attachments > 0 || now.dropped > 0) return true;
   if ((["to", "cc", "subject"] as const).some((k) => now[k].trim() !== start[k].trim())) return true;
-  const words = bodyWords(now.body);
-  return words !== "" && words !== bodyWords(ai) && words !== bodyWords(start.body);
+  return ownWriting(now.body, start.body, ai);
 }

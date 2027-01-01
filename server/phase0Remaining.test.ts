@@ -508,12 +508,14 @@ describe("switching workspace in one tab does not retarget the others", () => {
     // 2026-11-06 (audit R47): the account brief's streaming fetch moved out of
     // RecordDrawer into AccountBriefPanel, so the company profile can host it.
     // 2026-11-07 (audit X6.1): hooks/useStreamLLM.ts was imported by nothing and
-    // is deleted; every streaming fetch that remains is still listed here.
-    for (const f of [
-      "client/src/main.tsx", "client/src/components/usip/company/AccountBriefPanel.tsx",
-      "client/src/pages/usip/EmailBuilder.tsx", "client/src/pages/usip/Mailbox.tsx", "client/src/pages/usip/ProposalDetail.tsx",
-      "client/src/contexts/WorkspaceContext.tsx",
-    ]) {
+    // is deleted. 2027-01-01: the four streaming fetches are one, lib/aiStream.
+    for (const f of ["client/src/components/usip/company/AccountBriefPanel.tsx", "client/src/pages/usip/EmailBuilder.tsx", "client/src/pages/usip/Mailbox.tsx", "client/src/pages/usip/ProposalDetail.tsx"]) {
+      const src = strip(read(f));
+      expect(src, f).not.toContain('localStorage.getItem("usip:workspaceId")');
+      expect(src, f).toMatch(/await readAiStream\(/);
+      expect(src, f).not.toMatch(/fetch\([^)]*\/stream/);
+    }
+    for (const f of ["client/src/main.tsx", "client/src/lib/aiStream.ts", "client/src/contexts/WorkspaceContext.tsx"]) {
       const src = strip(read(f));
       expect(src, f).not.toContain('localStorage.getItem("usip:workspaceId")');
       expect(src, f).toMatch(/getActiveWorkspaceId\(\)/);

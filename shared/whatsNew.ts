@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "ai-draft-whole",
+    at: "2027-01-01T07:40:00Z",
+    title: "An AI draft that breaks off no longer costs you your text",
+    body: "In the email builder, your text stays until the rewrite is finished, and one press puts the old text back. In a reply, what you typed can be put back after an AI draft took its place. A draft that stopped before its end now says so, in replies, proposals and company briefs.",
+    href: "/v2/inbox?tab=mailbox",
+  },
+  {
     id: "agreements-read",
     at: "2027-01-01T07:20:00Z",
     title: "Open an agreement to read it",

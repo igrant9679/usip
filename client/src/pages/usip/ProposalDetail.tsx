@@ -90,7 +90,7 @@ import { ProposalTimeline } from "./proposalExports/ProposalTimeline";
 import { FileDown, FileType2, PenLine } from "lucide-react";
 import { ProposalPricing } from "@/components/usip/ProposalPricing";
 import { ConfirmButton, confirmAction } from "@/components/usip/Common";
-import { getActiveWorkspaceId } from "@/lib/activeWorkspace";
+import { readAiStream } from "@/lib/aiStream";
 import { invalidateProposalReads } from "@/lib/entityCache";
 import { cleanDraftHtml, confirmPlaceholders, proposalSectionLabel, replaceConfirm, sectionPlanOf, type ProposalSectionDef } from "@shared/proposalSections";
 import { SectionPlanEditor } from "@/components/usip/SectionPlanEditor";
@@ -561,6 +561,8 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
   // Discard; it no longer overwrites the editor (proposals step 1, 2026-12-08).
   const [preview, setPreview] = useState<string | null>(null);
   const [used, setUsed] = useState<DraftUsed | null>(null);
+  // It broke off or was stopped: what is there is not the whole of it.
+  const [cut, setCut] = useState(false);
   const [refineText, setRefineText] = useState("");
   const abortRef = useRef<AbortController | null>(null);
 
@@ -640,82 +642,31 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
     const sectionKey = activeSection;
     streamSectionRef.current = sectionKey;
 
+    // A draft already waiting stays until the new one has words.
+    const before = { preview, used, cut };
+    const here = () => streamSectionRef.current === sectionKey && abortRef.current === controller;
+    let began = false;
     setGenerating(true);
     setPreview("");
     setUsed(null);
-
-    const wsId = getActiveWorkspaceId();
-
+    setCut(false);
     try {
-      const res = await fetch(
-        `/api/proposals/${proposal.id}/section/${sectionKey}/stream`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "text/event-stream",
-            ...(wsId ? { "x-workspace-id": wsId } : {}),
-          },
-          credentials: "include",
-          signal: controller.signal,
-          body: JSON.stringify({
-            mode,
-            instruction: mode === "refine" ? instruction : undefined,
-            // What is in the editor now, saved or not, for a refine or a rewrite.
-            currentDraft: currentContent || undefined,
-          }),
-        },
-      );
-
-      if (!res.ok || !res.body) {
-        const errText = await res.text().catch(() => "");
-        throw new Error(errText || `Stream failed: ${res.status}`);
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let accumulated = "";
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        let nl: number;
-        while ((nl = buffer.indexOf("\n")) !== -1) {
-          const rawLine = buffer.slice(0, nl).replace(/\r$/, "");
-          buffer = buffer.slice(nl + 1);
-          if (!rawLine.startsWith("data:")) continue;
-          const data = rawLine.slice(5).trimStart();
-          if (!data) continue;
-          try {
-            const ev = JSON.parse(data) as
-              | { type: "delta"; text: string }
-              | { type: "done"; used?: DraftUsed }
-              | { type: "error"; error: string };
-            if (ev.type === "delta") {
-              accumulated += ev.text;
-              // Only into the section this stream was started for.
-              if (streamSectionRef.current === sectionKey && !controller.signal.aborted) setPreview(accumulated);
-            } else if (ev.type === "done") {
-              if (streamSectionRef.current === sectionKey && !controller.signal.aborted) {
-                setPreview(cleanDraftHtml(accumulated));
-                setUsed(ev.used ?? null);
-                if (mode === "refine") setRefineText("");
-              }
-            } else if (ev.type === "error") {
-              toast.error(ev.error);
-            }
-          } catch {
-            // ignore malformed events / heartbeats
-          }
-        }
+      const { text, end } = await readAiStream(`/api/proposals/${proposal.id}/section/${sectionKey}/stream`, {
+        // What is in the editor now, saved or not, for a refine or a rewrite.
+        body: { mode, instruction: mode === "refine" ? instruction : undefined, currentDraft: currentContent || undefined },
+        signal: controller.signal,
+        // Only into the section this stream was started for.
+        onText: (soFar) => { if (here()) { began = true; setPreview(soFar); } },
+      });
+      if (here()) {
+        setPreview(cleanDraftHtml(text));
+        setUsed((end.used as DraftUsed | undefined) ?? null);
+        if (mode === "refine") setRefineText("");
       }
     } catch (err) {
-      if (!controller.signal.aborted) {
-        toast.error(err instanceof Error ? err.message : "Generation failed");
-      }
+      if (!controller.signal.aborted) toast.error(err instanceof Error ? err.message : "Generation failed");
+      // An empty draft had a Replace button, and that emptied the section.
+      if (here()) { if (began) setCut(true); else { setPreview(before.preview); setUsed(before.used); setCut(before.cut); } }
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;
@@ -831,7 +782,7 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
           <div className="rounded-lg border border-purple-500/30 bg-purple-500/5 p-3 space-y-2" data-draft-preview="">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-medium text-foreground">
-                {generating ? "Writing the draft…" : "AI draft. Nothing changes until you choose."}
+                {generating ? "Writing the draft…" : cut ? "This draft stopped before its end. Nothing changes until you choose." : "AI draft. Nothing changes until you choose."}
               </p>
               {!generating && (
                 <div className="flex flex-wrap items-center gap-2">

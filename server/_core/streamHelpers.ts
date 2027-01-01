@@ -104,7 +104,7 @@ export async function resolveStreamAuth(req: Request, res: Response): Promise<St
     user = await sdk.authenticateRequest(req);
   } catch (e) {
     if (couldNotCheckSession(e)) res.status(503).json({ error: SESSION_CHECK_ERR_MSG });
-    else res.status(401).json({ error: "Unauthorized" });
+    else res.status(401).json({ error: "You're signed out. Sign in again and try once more." });
     return null;
   }
 
@@ -113,13 +113,13 @@ export async function resolveStreamAuth(req: Request, res: Response): Promise<St
   const headerStr = Array.isArray(headerVal) ? headerVal[0] : headerVal;
   const workspaceId = headerStr ? Number(headerStr) : NaN;
   if (!Number.isFinite(workspaceId)) {
-    res.status(400).json({ error: "x-workspace-id header required" });
+    res.status(400).json({ error: "No workspace was chosen. Reload the page and try again." });
     return null;
   }
 
   const db = await getDb();
   if (!db) {
-    res.status(500).json({ error: "Database unavailable" });
+    res.status(500).json({ error: "Velocity can't reach its records just now. Try again in a moment." });
     return null;
   }
 

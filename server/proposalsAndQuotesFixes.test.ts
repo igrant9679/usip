@@ -299,7 +299,11 @@ describe("R69: the proposal editor keeps what was written, where it was written"
     expect(gen).toContain("const sectionKey = activeSection;");
     expect(gen).toContain("/section/${sectionKey}/stream");
     // Into that section's preview (proposals step 1), never straight into the editor.
-    expect(gen).toContain("if (streamSectionRef.current === sectionKey && !controller.signal.aborted) setPreview(accumulated);");
+    expect(gen).toContain("const here = () => streamSectionRef.current === sectionKey && abortRef.current === controller;");
+    expect(gen).toContain("onText: (soFar) => { if (here()) { began = true; setPreview(soFar); } },");
+    for (const line of gen.split("\n").filter((l) => /setPreview\((soFar|cleanDraftHtml|before)/.test(l))) {
+      expect(/if \(here\(\)\)/.test(line) || gen.includes(`if (here()) {\n${line}`), line).toBe(true);
+    }
     expect(gen).not.toContain("setEditContent(");
   });
 

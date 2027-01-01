@@ -38,7 +38,7 @@ import {
   Loader2, RefreshCw, PenLine
 } from "lucide-react";
 import { confirmAction, ConfirmButton } from "@/components/usip/Common";
-import { getActiveWorkspaceId } from "@/lib/activeWorkspace";
+import { readAiStream } from "@/lib/aiStream";
 import { pressable } from "@/lib/pressable";
 import { sanitizeEmailHtml } from "@/lib/sanitizeHtml";
 import { useIsMobile } from "@/hooks/useMobile";
@@ -1029,6 +1029,9 @@ const BLOCK_TOOLTIPS: Record<string, string> = {
 
 /* ─── Main Builder ───────────────────────────────────────────────────────── */
 /** What a save sends. A name that was emptied is left out: with it the server refused the whole save, and every other edit went with it. */
+/** One notice: the next rewrite's takes its place, and it goes with the page. */
+const REWRITTEN = "block-rewritten";
+
 export const storedAs = (d: { templateName: string; subject: string; blocks: Block[] }) => ({ name: d.templateName.trim() || undefined, subject: d.subject, designData: d.blocks });
 
 export function Builder({ templateId }: { templateId: number }) {
@@ -1067,84 +1070,45 @@ export function Builder({ templateId }: { templateId: number }) {
     },
     onError: (e) => toast.error(e.message),
   });
-  // Streaming AI rewrite — replaces the rewriteBlock tRPC mutation. Updates
-  // the block in real-time as tokens arrive so the user sees the rewrite
-  // happening live.
-  const [rewriting, setRewriting] = useState(false);
+  /**
+   * An AI rewrite is shown beside the block while it is written and takes the
+   * old text's place once it is whole (2027-01-01). It was written into the
+   * block word by word: one that broke off, was stopped, or was left halfway
+   * stood there for good, and the text before it was gone.
+   */
+  const [rewriting, setRewriting] = useState<{ blockId: string; soFar: string } | null>(null);
   const rewriteAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => { rewriteAbortRef.current?.abort(); toast.dismiss(REWRITTEN); }, []);
   // The research sector this template is written for (remembered per template, this browser).
   const [sectorId, setSectorId] = useRememberedSector(`template:${templateId}`);
   const sectorRef = useRef(sectorId);
   sectorRef.current = sectorId;
 
-  const streamRewrite = useCallback(
-    async (
-      content: string,
-      instruction: "rewrite" | "shorten" | "lengthen" | "make_formal" | "make_casual",
-      onDelta: (accumulated: string) => void,
-    ): Promise<string> => {
-      rewriteAbortRef.current?.abort();
-      const controller = new AbortController();
-      rewriteAbortRef.current = controller;
-
-      const wsId = getActiveWorkspaceId();
-
-      let accumulated = "";
-      try {
-        const res = await fetch("/api/email-builder/rewrite/stream", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "text/event-stream",
-            ...(wsId ? { "x-workspace-id": wsId } : {}),
-          },
-          credentials: "include",
-          signal: controller.signal,
-          body: JSON.stringify({ content, instruction, sectorId: sectorRef.current }),
-        });
-
-        if (!res.ok || !res.body) {
-          const errText = await res.text().catch(() => "");
-          throw new Error(errText || `Stream failed: ${res.status}`);
-        }
-
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-
-          let nl: number;
-          while ((nl = buffer.indexOf("\n")) !== -1) {
-            const rawLine = buffer.slice(0, nl).replace(/\r$/, "");
-            buffer = buffer.slice(nl + 1);
-            if (!rawLine.startsWith("data:")) continue;
-            const data = rawLine.slice(5).trimStart();
-            if (!data) continue;
-            try {
-              const ev = JSON.parse(data) as
-                | { type: "delta"; text: string }
-                | { type: "done" }
-                | { type: "error"; error: string };
-              if (ev.type === "delta") {
-                accumulated += ev.text;
-                onDelta(accumulated);
-              } else if (ev.type === "error") {
-                toast.error(ev.error);
-              }
-            } catch { /* ignore malformed events */ }
-          }
-        }
-      } finally {
-        if (rewriteAbortRef.current === controller) rewriteAbortRef.current = null;
-      }
-      return accumulated;
-    },
-    [],
-  );
+  const rewriteBlock = async (block: Block, instruction: "rewrite" | "shorten" | "lengthen" | "make_formal" | "make_casual") => {
+    const field = block.type === "text" ? "content" : "headline";
+    const original = String(block.props[field] ?? "");
+    if (!original.trim()) { toast.error("Add some content to rewrite first"); return; }
+    rewriteAbortRef.current?.abort();
+    const controller = new AbortController();
+    rewriteAbortRef.current = controller;
+    const put = (text: string) => { setBlocks((prev) => prev.map((b) => (b.id === block.id ? { ...b, props: { ...b.props, [field]: text } } : b))); markDirty(); };
+    setRewriting({ blockId: block.id, soFar: "" });
+    try {
+      const { text } = await readAiStream("/api/email-builder/rewrite/stream", {
+        body: { content: original, instruction, sectorId: sectorRef.current }, signal: controller.signal,
+        onText: (soFar) => setRewriting({ blockId: block.id, soFar }),
+      });
+      if (!text.trim()) throw new Error("The AI wrote nothing. Try again.");
+      // As it stands now: it may have been typed in while the AI wrote.
+      const old = String(latestDraft.current.blocks.find((b) => b.id === block.id)?.props[field] ?? original);
+      put(text);
+      toast.success("Rewritten", { id: REWRITTEN, duration: 20_000, action: { label: "Put the old text back", onClick: () => put(old) } });
+    } catch (err) {
+      if (!controller.signal.aborted) toast.error(`Your text is as it was. ${err instanceof Error ? err.message : "The rewrite failed."}`);
+    } finally {
+      if (rewriteAbortRef.current === controller) { rewriteAbortRef.current = null; setRewriting(null); }
+    }
+  };
   const suggestSubjectsMutation = trpc.emailTemplates.suggestSubjects.useMutation({
     onError: (e) => toast.error(e.message),
   });
@@ -1940,7 +1904,7 @@ export function Builder({ templateId }: { templateId: number }) {
                         <p className="text-xs font-semibold flex items-center gap-1"><Wand2 size={11} /> AI Rewrite</p>
                         {rewriting && (
                           <button
-                            onClick={() => { rewriteAbortRef.current?.abort(); setRewriting(false); }}
+                            onClick={() => rewriteAbortRef.current?.abort()}
                             className="text-[10px] text-muted-foreground hover:text-foreground"
                           >
                             Stop
@@ -1951,41 +1915,19 @@ export function Builder({ templateId }: { templateId: number }) {
                         {(["rewrite", "shorten", "lengthen", "make_formal", "make_casual"] as const).map((instr) => (
                           <button
                             key={instr}
-                            disabled={rewriting}
-                            onClick={async () => {
-                              const isText = selectedBlock.type === "text";
-                              const original = isText
-                                ? String(selectedBlock.props.content ?? "")
-                                : String(selectedBlock.props.headline ?? "");
-                              if (!original.trim()) {
-                                toast.error("Add some content to rewrite first");
-                                return;
-                              }
-                              const blockId = selectedBlock.id;
-                              const baseProps = selectedBlock.props;
-                              setRewriting(true);
-                              try {
-                                await streamRewrite(original, instr, (accum) => {
-                                  if (isText) {
-                                    updateBlock(blockId, { ...baseProps, content: accum });
-                                  } else {
-                                    updateBlock(blockId, { ...baseProps, headline: accum });
-                                  }
-                                });
-                              } catch (err) {
-                                if (!rewriteAbortRef.current?.signal.aborted) {
-                                  toast.error(err instanceof Error ? err.message : "Rewrite failed");
-                                }
-                              } finally {
-                                setRewriting(false);
-                              }
-                            }}
+                            disabled={!!rewriting}
+                            onClick={() => void rewriteBlock(selectedBlock, instr)}
                             className="text-[10px] bg-muted hover:bg-primary/10 hover:text-primary rounded px-2 py-1 transition-colors disabled:opacity-50 capitalize"
                           >
                             {instr.replace("_", " ")}
                           </button>
                         ))}
                       </div>
+                      {rewriting?.blockId === selectedBlock.id && (
+                        <p className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md border bg-muted/40 p-2 text-xs text-foreground" data-rewrite-so-far="" aria-live="off">
+                          {rewriting.soFar || "Writing…"}
+                        </p>
+                      )}
                     </>
                   )}
                 </div>

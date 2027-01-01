@@ -20,8 +20,8 @@ function isOurs(body: unknown): boolean {
   return parts.length > 0 && parts.every((p) => isObject(p) && ("result" in p || (isObject(p.error) && "json" in p.error)));
 }
 
-/** The answer, or an error in words a person can act on. A request the page gave up on stays as it is. */
-export async function answerOf(ask: () => Promise<Response>): Promise<Response> {
+/** The answer, or an error in words a person can act on. A request the page gave up on stays as it is. `wants` is the kind of answer asked for. */
+export async function answerOf(ask: () => Promise<Response>, wants: "json" | "event-stream" = "json"): Promise<Response> {
   let res: Response;
   try {
     res = await ask();
@@ -29,11 +29,12 @@ export async function answerOf(ask: () => Promise<Response>): Promise<Response> 
     if ((e as { name?: unknown } | null)?.name === "AbortError") throw e;
     throw new Error(NO_ANSWER);
   }
-  if (res.ok && (res.headers.get("content-type") ?? "").includes("json")) return res;
+  if (res.ok && (res.headers.get("content-type") ?? "").includes(wants)) return res;
   let body: unknown;
   try { body = JSON.parse(await res.clone().text()); } catch { /* a page, not an answer */ }
   if (isOurs(body)) return res;
-  const said = isObject(body) && isObject(body.error) ? body.error.message : null;
+  // { error: { message } } from a limit, { error: "…" } from a route of its own.
+  const said = isObject(body) ? (isObject(body.error) ? body.error.message : body.error) : null;
   if (typeof said === "string" && said.trim()) throw new Error(said);
   throw new Error(res.status === 429 ? TOO_MUCH_AT_ONCE : res.status === 413 ? TOO_BIG : SERVER_BUSY);
 }
