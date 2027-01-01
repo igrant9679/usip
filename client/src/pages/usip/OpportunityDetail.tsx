@@ -22,7 +22,7 @@ import { RelatedTasks } from "@/pages/usip/Tasks";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { KanbanSquare, Building2, Users, DollarSign, Brain, Loader2, Trash2, Plus } from "lucide-react";
+import { KanbanSquare, Building2, Heart, Users, DollarSign, Brain, Loader2, Trash2, Plus } from "lucide-react";
 import { ConfirmButton } from "@/components/usip/Common";
 import { useLostReasonPrompt } from "@/components/usip/LostReasonDialog";
 import { toast } from "sonner";
@@ -36,6 +36,8 @@ import { FailedLoadsBanner, NotFoundState, isNotFoundError } from "@/components/
 import { formatAmount, getDisplayCurrency } from "@shared/money";
 import { DebriefPanel } from "@/components/usip/DebriefPanel";
 import { AgreementsPanel } from "@/components/usip/AgreementsPanel";
+import { RecordProposals } from "@/components/usip/RecordProposals";
+import { useStageLabel } from "@/lib/stageLabels";
 import { QualificationPanel } from "@/components/usip/QualificationPanel";
 import { IntroducedBy } from "@/components/usip/IntroducedBy";
 import { StageSuggestions } from "@/components/usip/StageSuggestions";
@@ -221,6 +223,7 @@ export default function OpportunityDetail() {
     pipelineIdOf ? { pipelineId: pipelineIdOf } : (undefined as any),
     { enabled: !!data, staleTime: 60_000 },
   );
+  const stageLabel = useStageLabel();
   const stageOptions = (pipe?.stages ?? []) as Array<{ key: string; label: string; isLost?: boolean | number | null }>;
   const setStage = trpc.opportunities.setStage.useMutation({
     onSuccess: (r) => { invalidateDealReads(utils); toast.success(r.customerCreated ? "Closed won — customer created" : "Stage changed"); },
@@ -256,6 +259,8 @@ export default function OpportunityDetail() {
   const people = contactRoles.filter((r) => r.contact).sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
     .filter((r, i, all) => all.findIndex((x) => x.contactId === r.contactId) === i);
   // Flags, not the key — see crm.getWithRelated.
+  // By the name its own pipeline gives it, else the workspace's.
+  const stageName = (key: string | null | undefined) => stageOptions.find((s) => s.key === key)?.label ?? stageLabel(key);
   const isClosedWon = !!data.stageMeta?.isWon;
   const isClosedLost = !!data.stageMeta?.isLost;
   const reasonValue = isClosedWon ? o.winReason : isClosedLost ? o.lostReason : null;
@@ -340,6 +345,11 @@ export default function OpportunityDetail() {
               {people.length > 3 && <span className="text-muted-foreground"> and {people.length - 3} more</span>}</span>
           </div>
         )}
+        {data.customerId && (
+          <div className="flex items-center gap-2"><Heart className="size-4 shrink-0 text-muted-foreground" />
+            <Link href={`/customers?customer=${data.customerId}`} className="hover:underline font-medium">Now a customer: health and renewal</Link>
+          </div>
+        )}
         {(isClosedWon || isClosedLost) && (
           <div className="pt-3 border-t mt-3 space-y-1">
             <div className="text-xs font-medium">{isClosedWon ? "Win reason" : "Loss reason"}</div>
@@ -362,7 +372,7 @@ export default function OpportunityDetail() {
           <>
             <div className="text-muted-foreground">Win prob: <span className="text-foreground">{Math.round(Number(intel.winProbability))}%</span></div>
             {intel.suggestedStage && intel.suggestedStage !== o.stage && (
-              <div className="text-muted-foreground">Suggests: <span className="text-foreground">{intel.suggestedStage}</span></div>
+              <div className="text-muted-foreground">Suggests: <span className="text-foreground">{stageName(intel.suggestedStage)}</span></div>
             )}
             {/* The intelligence row has no aiSummary column, so this never showed (X3.3);
                 the AI's own reasoning for the win probability is the summary it writes. */}
@@ -372,6 +382,13 @@ export default function OpportunityDetail() {
         </div>
       </DetailSection>
     </div>
+    {/* Whether one has gone out, and a new one with the deal's facts filled in (2027-01-01). */}
+    <DetailSection title="Proposals">
+      <RecordProposals opportunityId={o.id} start={isClosedWon || isClosedLost ? undefined : {
+        title: account ? `Proposal for ${account.name}` : o.name, accountId: account?.id ?? null, dealId: o.id, budget: Number(o.value) > 0 ? String(Number(o.value)) : "",
+        contact: people[0] ? { id: people[0].contactId, name: printableName(people[0].contact!.firstName, people[0].contact!.lastName) || people[0].contact!.email || "", email: people[0].contact!.email } : null,
+      }} />
+    </DetailSection>
     {/* Debrief a call (MissionForge review, step 5): say or type what
         happened; nothing is kept until it is ticked and saved. */}
     <DetailSection title="Debrief a call">
@@ -410,9 +427,9 @@ export default function OpportunityDetail() {
       <ul className="rounded-lg border bg-card divide-y">
         {stageHistory.map((h: any) => (
           <li key={h.id} className="p-3 flex items-center gap-3 text-sm">
-            <Badge variant="outline">{h.fromStage ?? "—"}</Badge>
+            <Badge variant="outline">{stageName(h.fromStage) || "—"}</Badge>
             <span className="text-muted-foreground">→</span>
-            <Badge>{h.toStage}</Badge>
+            <Badge>{stageName(h.toStage)}</Badge>
             {typeof h.daysInPrevStage === "number" && (
               <span className="text-xs text-muted-foreground">{h.daysInPrevStage}d in prev</span>
             )}
@@ -445,7 +462,7 @@ export default function OpportunityDetail() {
         title={o.name}
         tourId="page-opportunity-detail"
         badges={<>
-          <Badge variant="outline" className="text-[11px]">{stageOptions.find((s) => s.key === o.stage)?.label ?? o.stage}</Badge>
+          <Badge variant="outline" className="text-[11px]">{stageName(o.stage)}</Badge>
           <Badge variant="secondary" className="text-[11px]">{fmt$(o.value)}</Badge>
           <Badge className="text-[11px]">{o.winProb}%</Badge>
         </>}

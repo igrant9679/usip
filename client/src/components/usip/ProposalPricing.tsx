@@ -170,7 +170,7 @@ export function ProposalPricing({ proposalId }: { proposalId: number }) {
       </div>
 
       {!data.linkedOpportunityId && (
-        <p className="text-sm text-muted-foreground rounded-lg border p-3">Link this proposal to a deal (Overview → Pipeline) to price it: its pricing sets the deal's value.</p>
+        <p className="text-sm text-muted-foreground rounded-lg border p-3">Link this proposal to a deal (Overview → Deal) to price it: its pricing sets the deal's value.</p>
       )}
       {data.locked && <p className="text-xs text-muted-foreground">Accepted: this is the pricing the client agreed to. Duplicate the proposal to price a new version.</p>}
 

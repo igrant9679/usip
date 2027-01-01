@@ -18,6 +18,7 @@ import { Field, FormDialog } from "@/components/usip/Common";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { printableName } from "@shared/fieldHygiene";
 
 export type DialogStage = { id: string; label: string; isWon: boolean; isLost: boolean; defaultWinProb?: number | null };
 
@@ -30,9 +31,9 @@ export function firstOpenStage(stages: DialogStage[]): DialogStage | undefined {
 export function newOpportunityInput(
   f: { get(name: string): FormDataEntryValue | null },
   pipelineId: number | undefined,
-): { ok: true; input: { name: string; accountId: number; value: number; stage: string; winProb?: number; pipelineId?: number; closeDate?: string } } | { ok: false; message: string } {
+): { ok: true; input: { name: string; accountId: number; contactId?: number; value: number; stage: string; winProb?: number; pipelineId?: number; closeDate?: string } } | { ok: false; message: string } {
   const accountId = Number(f.get("accountId") ?? "");
-  if (!Number.isInteger(accountId) || accountId <= 0) return { ok: false, message: "Choose the account this deal is with." };
+  if (!Number.isInteger(accountId) || accountId <= 0) return { ok: false, message: "Choose the company this deal is with." };
   const stage = String(f.get("stage") ?? "");
   if (!stage) return { ok: false, message: "Choose a stage." };
   const wp = String(f.get("winProb") ?? "").trim();
@@ -41,6 +42,7 @@ export function newOpportunityInput(
     input: {
       name: String(f.get("name") ?? "").trim(),
       accountId,
+      contactId: Number(f.get("contactId") ?? "") || undefined,
       value: Number(f.get("value") ?? 0),
       stage,
       // Empty means "the stage's default", which the server knows.
@@ -64,6 +66,12 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, pipelineId, o
   const q = useDebouncedValue(search.trim());
   const accounts = trpc.accounts.list.useQuery({ search: q || undefined, limit: 50 }, { enabled: open });
   const options = useMemo(() => (accounts.data ?? []).filter((a: any) => !a.archivedAt), [accounts.data]);
+  const [account, setAccount] = useState("");
+  // A search that leaves the chosen company out leaves none chosen.
+  const accountId = options.some((a: any) => String(a.id) === account) ? account : "";
+  // Who it is with (2027-01-01): their replies are the deal's, and its page names them.
+  const { data: company } = trpc.accounts.getWithContacts.useQuery({ id: Number(accountId) }, { enabled: open && !!accountId });
+  const people = company?.contacts ?? [];
   const start = firstOpenStage(stages);
   const [stage, setStage] = useState<string | undefined>(undefined);
   const stageId = stage && stages.some((s) => s.id === stage) ? stage : start?.id;
@@ -76,7 +84,8 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, pipelineId, o
       onOpenChange(false);
       setSearch("");
       setStage(undefined);
-      toast.success("Opportunity created");
+      setAccount("");
+      toast.success("Deal created");
       onCreated?.(r.id);
     },
     onError: (e) => toast.error(e.message),
@@ -98,23 +107,33 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, pipelineId, o
     >
       <Field name="name" label="Name" required />
       <div className="space-y-1">
-        <Label htmlFor="accountId">Account</Label>
+        <Label htmlFor="accountId">Company</Label>
         {noAccounts ? (
           <p className="text-sm text-muted-foreground">
             No companies yet. <Link href="/v2/companies" className="underline">Add a company</Link> first; a deal is always with one.
           </p>
         ) : (
           <>
-            <Input aria-label="Search accounts" placeholder="Search accounts…" value={search} onChange={(e) => setSearch(e.target.value)} />
-            <select id="accountId" name="accountId" required className="w-full text-sm rounded-md border bg-background px-3 py-2 h-10" defaultValue="">
-              <option value="" disabled>{accounts.isLoading ? "Loading…" : options.length === 0 ? "No match" : "Choose an account…"}</option>
+            <Input aria-label="Search companies" placeholder="Search companies…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <select id="accountId" name="accountId" required className="w-full text-sm rounded-md border bg-background px-3 py-2 h-10" value={accountId} onChange={(e) => setAccount(e.target.value)}>
+              <option value="" disabled>{accounts.isLoading ? "Loading…" : options.length === 0 ? "No match" : "Choose a company…"}</option>
               {options.map((a: any) => <option key={a.id} value={String(a.id)}>{a.name}{a.domain ? ` (${a.domain})` : ""}</option>)}
             </select>
           </>
         )}
       </div>
+      {people.length > 0 && (
+        <div className="space-y-1">
+          <Label htmlFor="contactId">Person (optional)</Label>
+          <select key={accountId} id="contactId" name="contactId" className="w-full text-sm rounded-md border bg-background px-3 py-2 h-10" defaultValue="">
+            <option value="">Nobody yet</option>
+            {people.map((c) => <option key={c.id} value={String(c.id)}>{printableName(c.firstName, c.lastName) || c.email}{c.title ? `, ${c.title}` : ""}</option>)}
+          </select>
+        </div>
+      )}
       <div className="grid grid-cols-3 gap-3">
-        <Field name="value" label="Value ($)" type="money" required defaultValue={10000} />
+        {/* It started at 10000, so a deal saved in a hurry put an invented amount in the forecast (2027-01-01). */}
+        <Field name="value" label="Value ($)" type="money" placeholder="If known" />
         <div className="space-y-1">
           <Label htmlFor="stage">Stage</Label>
           <select id="stage" name="stage" value={stageId ?? ""} onChange={(e) => setStage(e.target.value)} className="w-full text-sm rounded-md border bg-background px-3 py-2 h-10">

@@ -382,6 +382,31 @@ export const proposalsRouter = router({
     }));
   }),
 
+  /**
+   * The proposals for one deal or one company, newest first (2027-01-01):
+   * neither page said whether one had gone out. A rep reads their own, as in
+   * `list`, and how many more there are, so nobody writes a second one unaware.
+   */
+  ofRecord: workspaceProcedure
+    .input(z.object({ opportunityId: z.number().int().positive().optional(), accountId: z.number().int().positive().optional() })
+      .refine((i) => !!(i.opportunityId ?? i.accountId), "Name a deal or a company."))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) return { rows: [], others: 0 };
+      const all = await db.select({
+        id: proposals.id, title: proposals.title, status: proposals.status, budget: proposals.budget,
+        sentAt: proposals.sentAt, createdAt: proposals.createdAt, createdBy: proposals.createdBy,
+      }).from(proposals)
+        .where(and(
+          eq(proposals.workspaceId, ctx.workspace.id),
+          input.opportunityId ? eq(proposals.linkedOpportunityId, input.opportunityId) : eq(proposals.accountId, input.accountId!),
+        ))
+        .orderBy(desc(proposals.id)).limit(100);
+      const isManager = ["manager", "admin", "super_admin"].includes(ctx.member.role);
+      const rows = isManager ? all : all.filter((p) => p.createdBy === ctx.user.id);
+      return { rows, others: all.length - rows.length };
+    }),
+
   /** Get a single proposal with sections, milestones, and feedback. */
   get: workspaceProcedure
     .input(z.object({ id: z.number() }))

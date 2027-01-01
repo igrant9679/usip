@@ -10,6 +10,8 @@ import { askBeforeLeaving, dropUnsaved, useUnsavedChangesGuard } from "@/lib/lea
 import { urlParam, useUrlState } from "@/lib/urlState";
 import { typedIn } from "@/hooks/useFormFrom";
 import { invalidateDealReads } from "@/lib/crmCache";
+import { useStageLabel } from "@/lib/stageLabels";
+import { formatAmount } from "@shared/money";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { Button } from "@/components/ui/button";
@@ -405,7 +407,7 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
       {/* ── Activity Feed ── */}
       <div>
         <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">Activity</p>
-        <ActivityFeed proposalId={proposal.id} />
+        <ActivityFeed proposalId={proposal.id} dealId={proposal.linkedOpportunityId ?? null} />
       </div>
     </div>
   );
@@ -2056,7 +2058,7 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
   const { data: opportunities } = trpc.opportunities.list.useQuery({ search: search.trim() || undefined, limit: 50 }, { enabled: linkDialogOpen });
   const linkOpp = trpc.proposals.linkOpportunity.useMutation({
     onSuccess: () => {
-      toast.success("Opportunity linked");
+      toast.success("Deal linked");
       invalidateProposalReads(utils);
       onRefetch();
       setLinkDialogOpen(false);
@@ -2065,7 +2067,7 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
   });
   const unlinkOpp = trpc.proposals.linkOpportunity.useMutation({
     onSuccess: () => {
-      toast.success("Opportunity unlinked");
+      toast.success("Deal unlinked");
       invalidateProposalReads(utils);
       onRefetch();
     },
@@ -2074,8 +2076,8 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
   // An OPEN deal for the proposal (R26): this called acceptProposal, so
   // creating a deal marked the proposal accepted and the deal won.
   const createAndLink = trpc.proposals.createOpportunity.useMutation({
-    onSuccess: (data) => {
-      toast.success(`Pipeline opportunity created and linked (#${data.opportunityId})`);
+    onSuccess: () => {
+      toast.success("Deal created and linked");
       // A new deal: the board, Deals and the numbers have it too (R31).
       invalidateDealReads(utils);
       onRefetch();
@@ -2086,12 +2088,15 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
     !search || o.name.toLowerCase().includes(search.toLowerCase())
   );
   const hasLinked = !!proposal.linkedOpportunityId;
+  // The deal by its name (2027-01-01): this read "Opportunity #5", and View opened the whole board.
+  const { data: linked, isLoading: linkedLoading } = trpc.opportunities.getWithRelated.useQuery({ id: proposal.linkedOpportunityId ?? 0 }, { enabled: hasLinked });
+  const stageLabel = useStageLabel();
   return (
     <div className="border border-border rounded-lg p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <TrendingUp className="size-4 text-primary" />
-          <span className="text-sm font-medium">Pipeline Integration</span>
+          <span className="text-sm font-medium">Deal</span>
         </div>
         {hasLinked && (
           <Button
@@ -2112,21 +2117,20 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
             <TrendingUp className="size-4 text-primary" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium">Opportunity #{proposal.linkedOpportunityId}</p>
-            <p className="text-xs text-muted-foreground">Linked pipeline deal</p>
+            <p className="text-sm font-medium truncate">{linked ? linked.opportunity.name : linkedLoading ? "Loading…" : "This deal can't be found"}</p>
+            <p className="text-xs text-muted-foreground">{linked ? `${stageLabel(linked.opportunity.stage)} · ${formatAmount(Number(linked.opportunity.value ?? 0))}` : linkedLoading ? "" : "It may have been deleted. Unlink it to link another."}</p>
           </div>
-          <a
-            href="/pipeline"
-            className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors"
-          >
-            <ExternalLink className="size-3" />
-            View
-          </a>
+          {linked && (
+            <Link href={`/opportunities/${linked.opportunity.id}`} className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors">
+              <ExternalLink className="size-3" />
+              Open deal
+            </Link>
+          )}
         </div>
       ) : (
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
-            No pipeline deal linked. Link an existing opportunity or create a new one.
+            No deal linked. Link an existing one or create a new one.
           </p>
           <div className="flex gap-2">
             <Button
@@ -2157,18 +2161,18 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
       <Dialog open={linkDialogOpen} onOpenChange={setLinkDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Link Pipeline Opportunity</DialogTitle>
+            <DialogTitle>Link a deal</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <Input aria-label="Search opportunities"
-              placeholder="Search opportunities..."
+            <Input aria-label="Search deals"
+              placeholder="Search deals..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="text-sm"
             />
             <div className="space-y-1 max-h-60 overflow-y-auto">
               {filtered.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-4">No opportunities found</p>
+                <p className="text-xs text-muted-foreground text-center py-4">No deals found</p>
               ) : (
                 filtered.map((opp: any) => (
                   <button
@@ -2182,7 +2186,7 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{opp.name}</p>
-                      <p className="text-xs text-muted-foreground capitalize">{opp.stage} · ${Number(opp.value).toLocaleString()}</p>
+                      <p className="text-xs text-muted-foreground">{stageLabel(opp.stage)} · {formatAmount(Number(opp.value ?? 0))}</p>
                     </div>
                   </button>
                 ))
@@ -2199,7 +2203,7 @@ function PipelinePanel({ proposal, onRefetch }: { proposal: any; onRefetch: () =
 }
 
 // ── Activity Feed ────────────────────────────────────────────────────────────
-function ActivityFeed({ proposalId }: { proposalId: number }) {
+function ActivityFeed({ proposalId, dealId }: { proposalId: number; dealId: number | null }) {
   // The context has `current`, not `workspaceId`: gated on the missing field,
   // the feed never loaded (audit 2026-10-20, X3.5).
   const { current } = useWorkspace();
@@ -2353,7 +2357,7 @@ function ActivityFeed({ proposalId }: { proposalId: number }) {
                 {/* Content */}
                 <div className="pb-3 min-w-0 flex-1">
                   {isPipelineEvent(ev.subject ?? "") ? (
-                    <Link href="/pipeline" className="text-sm text-primary hover:text-primary/80 hover:underline underline-offset-2 leading-snug inline-flex items-center gap-1">
+                    <Link href={dealId ? `/opportunities/${dealId}` : "/pipeline"} className="text-sm text-primary hover:text-primary/80 hover:underline underline-offset-2 leading-snug inline-flex items-center gap-1">
                       {ev.subject}
                       <ExternalLink className="size-3 shrink-0" />
                     </Link>

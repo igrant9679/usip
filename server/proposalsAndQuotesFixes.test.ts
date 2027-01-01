@@ -236,7 +236,7 @@ describe("R25: a proposal made in the wizard closes the deal it names", () => {
   });
 
   it("the wizard sends the contact, the company and the picked deal", () => {
-    const src = read("client/src/pages/usip/Proposals.tsx");
+    const src = read("client/src/components/usip/NewProposalDialog.tsx");
     const submit = block(src, "function handleSubmit() {", "\n  }\n");
     expect(submit).toContain("contactId: linkedContact?.id");
     expect(submit).toContain("accountId: selectedContactAccountId ?? undefined");

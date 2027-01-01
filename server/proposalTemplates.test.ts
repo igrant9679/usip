@@ -216,8 +216,8 @@ describe("wiring", () => {
       "server/demoSeedExtras.ts",
     ]) expect(read(f).replace(/\/\/.*$/gm, "")).not.toContain("lsi_media");
     expect(read("client/src/pages/usip/proposalExports/buildPrintHTML.ts")).not.toContain("Leesburg");
-    expect(read("client/src/pages/usip/Proposals.tsx")).not.toContain('"Media Buying"');
-    expect(read("client/src/pages/usip/Proposals.tsx")).toContain('<datalist id="proposal-project-types">');
+    expect(read("client/src/components/usip/NewProposalDialog.tsx")).not.toContain('"Media Buying"');
+    expect(read("client/src/components/usip/NewProposalDialog.tsx")).toContain('<datalist id="proposal-project-types">');
   });
 
   it("an old tab's lsi_media still saves, as our_team", () => {
@@ -242,7 +242,7 @@ describe("wiring", () => {
   });
 
   it("the wizard offers templates, and the proposal page edits its sections", () => {
-    expect(read("client/src/pages/usip/Proposals.tsx")).toContain("templateId: templateId ? Number(templateId) : undefined,");
+    expect(read("client/src/components/usip/NewProposalDialog.tsx")).toContain("templateId: templateId ? Number(templateId) : undefined,");
     const detail = read("client/src/pages/usip/ProposalDetail.tsx");
     expect(detail).toContain("save.mutate({ proposalId, sections: draft })");
     expect(detail).toContain("<HistoryTab proposalId={proposal.id} plan={sectionPlanOf(proposal.sectionPlan)} />");

@@ -9,7 +9,8 @@ import { isAdminRole, rankOf } from "@shared/roleRank";
 import { trpc } from "@/lib/trpc";
 import { invalidateCustomerReads } from "@/lib/crmCache";
 import { AlertTriangle, FolderOpen, Heart, TrendingUp, HeartHandshake, Trash2, RotateCcw } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { urlParam, useUrlState } from "@/lib/urlState";
 import { toast } from "sonner";
 import { pressable } from "@/lib/pressable";
 import { churnRiskFor, HEALTH_TIER_LABEL, HEALTH_TIER_TONE, type HealthTier } from "@shared/customerHealth";
@@ -30,7 +31,8 @@ const TIER_TONE: Record<string, "success" | "info" | "warning" | "danger"> = HEA
 const tierName = (tier: string) => HEALTH_TIER_LABEL[tier as HealthTier] ?? tier;
 
 export default function Customers() {
-  const [selected, setSelected] = useState<number | null>(null);
+  // In the address, so a deal that was won and the company's page can open theirs (2027-01-01).
+  const [selected, setSelected] = useUrlState("customer", urlParam.id());
   const utils = trpc.useUtils();
   // Search, sort and pages on the server (audit 2026-10-20, U26): the table
   // loaded every customer and could only be read in health order.
@@ -61,6 +63,14 @@ export default function Customers() {
   const detailBox = useRef<HTMLDivElement>(null);
   const { data: kpis } = trpc.cs.kpis.useQuery();
   const detail = trpc.cs.get.useQuery({ id: selected! }, { enabled: !!selected });
+  // Opened by a link on a phone: the customer is below the whole list.
+  const cameFor = useRef(selected);
+  const listIn = !!list;
+  useEffect(() => {
+    if (!phone || !cameFor.current || !listIn || !detail.data) return;
+    cameFor.current = null;
+    detailBox.current?.scrollIntoView({ block: "start" });
+  }, [phone, listIn, detail.data]);
   const amendments = trpc.cs.listAmendments.useQuery({ customerId: selected! }, { enabled: !!selected });
   const submitNps = trpc.cs.submitNps.useMutation({ onSuccess: () => { invalidateCustomerReads(utils); toast.success("NPS recorded"); }, onError: (e) => toast.error(e.message) });
   const updateHealth = trpc.cs.updateHealthComponents.useMutation({ onSuccess: () => { invalidateCustomerReads(utils); }, onError: (e) => toast.error(e.message) });

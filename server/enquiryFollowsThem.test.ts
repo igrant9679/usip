@@ -238,7 +238,7 @@ describe("a deal knows who it is with", () => {
     expect(on(90)).toEqual([[WS, 70, "other", true], [WS, 71, "other", false]]);
   });
   it("every way a deal is made with a person in hand does it", () => {
-    for (const [file, n] of [["server/routers/proposals.ts", 3], ["server/routers/are/execution.ts", 1], ["server/routers/crm.ts", 1]] as const) {
+    for (const [file, n] of [["server/routers/proposals.ts", 3], ["server/routers/are/execution.ts", 1], ["server/routers/crm.ts", 2]] as const) {
       expect(read(file).match(/await putOnDeal(Quietly)?\(/g), file).toHaveLength(n);
     }
   });
@@ -302,6 +302,6 @@ describe("the pages show it", () => {
     const page = read("client/src/pages/usip/OpportunityDetail.tsx");
     expect(page).toContain('<EnquirySection relatedType="opportunity" relatedId={o.id} />');
     expect(page).toContain("href={`/contacts/${r.contact!.id}`} className=\"hover:underline font-medium\"");
-    expect(page).toContain("{stageOptions.find((s) => s.key === o.stage)?.label ?? o.stage}</Badge>\n          <Badge variant=\"secondary\"");
+    expect(page).toContain("{stageName(o.stage)}</Badge>\n          <Badge variant=\"secondary\"");
   });
 });

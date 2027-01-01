@@ -89,7 +89,7 @@ import { mailboxForPerson } from "../services/mailboxChoice";
 import { readableMentions } from "@shared/mentions";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { addVisitorIdsToEmail } from "../services/visitorLinks";
-import { putOnDeal } from "../services/dealPeople";
+import { putOnDeal, putOnDealQuietly } from "../services/dealPeople";
 import { leadsBehind } from "../services/enquiries";
 import { LEAD_GRADES, LEAD_LIST_COLUMNS, LEAD_ORDER, LEAD_STATUSES, leadWhere, searchLeads } from "../services/leadSearch";
 import { affectedRowsOf } from "../_core/claim";
@@ -2163,6 +2163,8 @@ export const opportunitiesRouter = router({
         // Absent: the stage's default win %, not 0 (R36).
         winProb: z.number().min(0).max(100).optional(),
         closeDate: z.string().optional(),
+        /** Who at the company it is with (2027-01-01). */
+        contactId: z.number().int().positive().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -2172,6 +2174,10 @@ export const opportunitiesRouter = router({
       // won-deal → customer path into cs.get (audit 2026-10-20, C8).
       await assertRowInWorkspace(db, "account", input.accountId, ctx.workspace.id);
       await assertRowInWorkspace(db, "pipeline", input.pipelineId, ctx.workspace.id);
+      if (input.contactId) {
+        const [who] = await db.select({ accountId: contacts.accountId }).from(contacts).where(and(eq(contacts.id, input.contactId), eq(contacts.workspaceId, ctx.workspace.id))).limit(1);
+        if (who?.accountId !== input.accountId) throw new TRPCError({ code: "BAD_REQUEST", message: "That person isn't at this company. Pick somebody who is, or leave it empty." });
+      }
       // The same rule a move obeys (R20): a stage the deal's pipeline has no
       // column for strands it off every board.
       const stages = await stageResolver(db, ctx.workspace.id);
@@ -2189,6 +2195,7 @@ export const opportunitiesRouter = router({
         ...stageDatesForNewDeal(meta),
       } as never);
       const id = Number((r as any)[0]?.insertId ?? 0);
+      await putOnDealQuietly(db, { workspaceId: ctx.workspace.id, opportunityId: id, contactId: input.contactId });
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "opportunity", entityId: id, after: { ...input, winProb } });
       void import("../services/workflowEngine")
         .then((m) => m.fireRecordCreated(ctx.workspace.id, "opportunity", id, {
@@ -2476,7 +2483,11 @@ export const opportunitiesRouter = router({
       // could never record why a deal closed. The row carries pipelineId, so
       // resolve the flags here rather than making the client guess.
       const stageMeta = await resolvedStageFor(db, ctx.workspace.id, opp.pipelineId ?? null, opp.stage);
-      return { opportunity: opp, account, contactRoles, stageMeta: { isWon: stageMeta.isWon, isLost: stageMeta.isLost } };
+      // A win makes the company a customer, and only a passing message said so (2027-01-01).
+      const [customer] = stageMeta.isWon && opp.accountId
+        ? await db.select({ id: customers.id }).from(customers).where(and(eq(customers.workspaceId, ctx.workspace.id), eq(customers.accountId, opp.accountId))).limit(1)
+        : [];
+      return { opportunity: opp, account, contactRoles, customerId: customer?.id ?? null, stageMeta: { isWon: stageMeta.isWon, isLost: stageMeta.isLost } };
     }),
 
   /**
