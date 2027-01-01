@@ -45,11 +45,12 @@ export function renderChatInline(text: string): ReactNode[] {
   return out;
 }
 
+const HEADING = /^\s*#{1,6}\s+(.*?)\s*#*\s*$/;
 const BULLET = /^\s*[-*•]\s+(.*)$/;
 const NUMBERED = /^\s*(\d+)[.)]\s+(.*)$/;
 
 /**
- * Blocks: runs of bullets become a <ul>, runs of numbered lines an <ol>, and
+ * Blocks: a "#" line is a heading, runs of bullets become a <ul>, runs of numbered lines an <ol>, and
  * everything else a paragraph. Blank lines separate blocks rather than
  * producing empty ones.
  */
@@ -63,6 +64,14 @@ export function ChatMarkdown({ text }: { text: string }) {
     const line = lines[i];
 
     if (!line.trim()) { i++; continue; }
+
+    // "## Key Stakeholders": an account brief is written in these (2027-01-01).
+    const heading = line.match(HEADING);
+    if (heading) {
+      blocks.push(<p key={k++} className="pt-1.5 font-semibold first:pt-0">{renderChatInline(heading[1])}</p>);
+      i++;
+      continue;
+    }
 
     if (BULLET.test(line)) {
       const items: string[] = [];

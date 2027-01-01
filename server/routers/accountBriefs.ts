@@ -19,6 +19,16 @@ import { invokeLLM } from "../_core/llm";
 import { storagePut } from "../storage";
 import { eraseReplaced } from "../services/workspaceExport";
 
+/** A line of the brief for the PDF, which draws headings and bullets and no other marks: "**Sam**: signs" printed its stars (2027-01-01). */
+export function briefPdfLine(line: string): string {
+  return line
+    .replace(/^#{3,6}\s+/, "## ")
+    .replace(/^\s*[-*•]\s+/, "- ")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/(^|[^*\w])\*([^*\s][^*]*)\*(?![*\w])/g, "$1$2")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, "$1 ($2)");
+}
+
 export const accountBriefsRouter = router({
   /** Generate (or regenerate) an AI brief for an account */
   generate: workspaceProcedure
@@ -191,7 +201,8 @@ Keep each section to 2-3 sentences. Be specific, actionable, and sales-focused.`
 
         // Parse markdown sections and render
         const lines = brief.content.split("\n");
-        for (const line of lines) {
+        for (const written of lines) {
+          const line = briefPdfLine(written);
           if (line.startsWith("## ")) {
             doc.moveDown(0.5);
             doc.font("Helvetica-Bold").fontSize(12).fillColor("#0F1F1B").text(line.replace("## ", ""));

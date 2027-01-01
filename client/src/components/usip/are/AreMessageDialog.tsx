@@ -208,7 +208,7 @@ export function AreMessageDialog({
               {m.body ? (
                 bodyIsHtml ? (
                   <div
-                    className="prose prose-sm dark:prose-invert max-w-none text-xs leading-relaxed"
+                    className="prose text-xs leading-relaxed"
                     dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(m.body) }}
                   />
                 ) : (

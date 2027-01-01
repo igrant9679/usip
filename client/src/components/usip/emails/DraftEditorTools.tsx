@@ -217,7 +217,7 @@ function PreviewResolvedModal({ draftId, open, onClose }: { draftId: number | nu
               <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Body</div>
               <ScrollArea className="h-80 rounded-md border bg-muted/40">
                 <div
-                  className="p-4 text-sm prose prose-sm dark:prose-invert max-w-none"
+                  className="paper prose p-4 text-sm"
                   dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(data.htmlBody) }}
                 />
               </ScrollArea>

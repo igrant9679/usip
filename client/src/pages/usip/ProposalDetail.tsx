@@ -841,7 +841,7 @@ function ContentTab({ proposal, sections, onRefetch }: { proposal: any; sections
               )}
             </div>
             <div
-              className="prose prose-sm dark:prose-invert max-w-none max-h-[420px] overflow-y-auto rounded-md bg-background p-3 text-sm"
+              className="prose max-h-[420px] overflow-y-auto rounded-md bg-background p-3 text-sm"
               dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(cleanDraftHtml(preview)) }}
             />
             {used && !generating && (
@@ -1667,6 +1667,7 @@ function ShareTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => voi
                 <div className="mt-2 border border-border rounded-lg overflow-hidden max-h-64 overflow-y-auto">
                   <iframe
                     srcDoc={previewHtml}
+                    sandbox=""
                     className="w-full"
                     style={{ height: "240px", border: "none" }}
                     title="Email preview"
@@ -2526,7 +2527,7 @@ function ExpandedRevision({ rev, proposalId, onRestored }: { rev: any; proposalI
         {/* The section as it reads, not its HTML source (audit 2026-10-20,
             R91): sections are rich text, and a <pre> printed every tag. */}
         {rev.content
-          ? <div className="prose prose-sm dark:prose-invert max-w-none text-xs text-foreground max-h-48 overflow-y-auto"
+          ? <div className="prose text-xs text-foreground max-h-48 overflow-y-auto"
               dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(rev.content) }} />
           : <p className="text-xs text-muted-foreground italic">(empty)</p>}
         <div className="flex justify-end">

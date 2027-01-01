@@ -188,7 +188,7 @@ function GmailFrame({ subject, bodyHtml, sender, persona }: {
       {/* Body — fixed-width table templates (the email-HTML norm) are
           constrained to the frame so nothing clips; long words still wrap. */}
       <div
-        className="px-5 pb-4 text-sm leading-6 [&_a]:text-[#1a73e8] [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
+        className="paper prose px-5 pb-4 text-sm leading-6 [&_a]:text-[#1a73e8] [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
         dangerouslySetInnerHTML={{ __html: bodyHtml }}
       />
       {/* Reply / Forward pills */}
@@ -234,7 +234,7 @@ function OutlookFrame({ subject, bodyHtml, sender, persona }: {
       <div className="px-5 pb-1 text-xs text-[#616161]">Tue 6/9/2026 9:14 AM</div>
       {/* Body — same table/img constraints as the Gmail frame */}
       <div
-        className="px-5 py-4 text-[15px] leading-[1.5] [&_a]:text-[#0f6cbd] [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
+        className="paper prose px-5 py-4 text-[15px] leading-[1.5] [&_a]:text-[#0f6cbd] [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
         dangerouslySetInnerHTML={{ __html: bodyHtml }}
       />
     </div>
@@ -303,7 +303,7 @@ function GmailMobileFrame({ subject, bodyHtml, sender, persona }: {
             the phone width — matching how mobile mail apps fit desktop
             emails. */}
         <div
-          className="px-4 pb-3 text-sm leading-[1.45] [&_a]:text-[#1a73e8] [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_table]:w-full [&_table]:table-fixed [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
+          className="paper prose px-4 pb-3 text-sm leading-[1.45] [&_a]:text-[#1a73e8] [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_table]:w-full [&_table]:table-fixed [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
           dangerouslySetInnerHTML={{ __html: bodyHtml }}
         />
         {/* Bottom action pills — Gmail app style */}
@@ -360,7 +360,7 @@ function OutlookMobileFrame({ subject, bodyHtml, sender, persona }: {
         </div>
         {/* Body — same table-fixed reflow as the Gmail mobile frame */}
         <div
-          className="px-4 pb-3 text-sm leading-[1.5] [&_a]:text-[#0f6cbd] [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_table]:w-full [&_table]:table-fixed [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
+          className="paper prose px-4 pb-3 text-sm leading-[1.5] [&_a]:text-[#0f6cbd] [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_table]:w-full [&_table]:table-fixed [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
           dangerouslySetInnerHTML={{ __html: bodyHtml }}
         />
         {/* Bottom bar — Outlook app style */}

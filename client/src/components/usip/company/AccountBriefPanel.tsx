@@ -11,6 +11,7 @@ import { Brain, Download, FileText, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
 import { getActiveWorkspaceId } from "@/lib/activeWorkspace";
+import { ChatMarkdown } from "@/components/usip/ChatMarkdown";
 import { confirmAction } from "@/components/usip/Common";
 import { useSourceBudgets } from "@/components/usip/SpendPreview";
 import { aiCallText } from "@shared/spendPreview";
@@ -196,8 +197,8 @@ export function AccountBriefPanel({ accountId }: { accountId: number }) {
 
       {showStreaming && (
         <div className="rounded-xl border bg-card p-4">
-          <div className="prose prose-sm dark:prose-invert max-w-none text-sm leading-relaxed whitespace-pre-wrap">
-            {streamingContent || (
+          <div className="text-sm">
+            {streamingContent ? <ChatMarkdown text={streamingContent} /> : (
               <span className="text-muted-foreground italic">Connecting…</span>
             )}
           </div>
@@ -206,8 +207,8 @@ export function AccountBriefPanel({ accountId }: { accountId: number }) {
 
       {brief && !showStreaming && (
         <div className="rounded-xl border bg-card p-4">
-          <div className="prose prose-sm dark:prose-invert max-w-none text-sm leading-relaxed whitespace-pre-wrap">
-            {brief.content}
+          <div className="text-sm">
+            <ChatMarkdown text={brief.content} />
           </div>
         </div>
       )}

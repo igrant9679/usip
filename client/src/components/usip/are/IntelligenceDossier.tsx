@@ -254,7 +254,7 @@ export function IntelligenceDossier({ prospect }: { prospect: any }) {
                 {/* An edited step is HTML from the rich-text editor (A53): render it,
                     sanitised, as the Sequences tab and the message preview do. */}
                 {isHtmlBody(step.body)
-                  ? <div className="prose prose-xs dark:prose-invert max-w-none text-xs text-muted-foreground leading-relaxed"
+                  ? <div className="prose text-xs text-muted-foreground leading-relaxed"
                       dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(step.body) }} />
                   : <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">{step.body}</p>}
               </div>

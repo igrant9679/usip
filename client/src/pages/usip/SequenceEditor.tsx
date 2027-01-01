@@ -984,7 +984,7 @@ function StepEditor({ step, onChange, accent, blocked, onPickTemplate, onDetachT
                  here is a choice. */
               <>
                 <div
-                  className="border rounded-md bg-white text-[#202124] p-3 text-sm max-h-[300px] overflow-y-auto [&_a]:text-blue-600 [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
+                  className="paper prose border rounded-md p-3 text-sm max-h-[300px] overflow-y-auto [&_a]:text-blue-600 [&_a]:underline [&_p]:my-2 break-words [&_table]:max-w-full [&_td]:break-words [&_img]:max-w-full [&_img]:h-auto"
                   dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(step.body ?? "") }}
                 />
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">

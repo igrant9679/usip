@@ -892,7 +892,8 @@ function ThreadView({
                 {msg.bodyHtml ? (
                   <div
                     // A long link wraps; a newsletter wider than the pane scrolls sideways by itself.
-                    className="prose prose-sm max-w-none overflow-x-auto break-words text-foreground [&_a]:text-primary [&_a]:underline"
+                    // On white in both themes: an email brings its own dark text.
+                    className="paper prose -m-2 overflow-x-auto rounded-md p-2 text-sm"
                     dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(msg.bodyHtml) }}
                   />
                 ) : msg.bodyText ? (

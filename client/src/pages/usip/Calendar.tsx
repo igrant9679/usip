@@ -349,7 +349,7 @@ function EventDialog({
               </div>
               {aiSummary && (
                 <div className="space-y-2">
-                  <div className="rounded-md border bg-muted/40 p-3 text-sm max-h-48 overflow-y-auto">
+                  <div className="prose rounded-md border bg-muted/40 p-3 text-sm max-h-48 overflow-y-auto">
                     <Streamdown>{aiSummary}</Streamdown>
                   </div>
                   {!showOppPicker ? (
