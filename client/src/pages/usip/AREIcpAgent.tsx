@@ -542,7 +542,7 @@ function VersionRow({ v, isActive, onRestore, isRestoring }: { v: any; isActive:
               <Button
                 size="sm"
                 variant="outline"
-                className="gap-1.5 text-xs bg-violet-500/10 border-violet-500/30 text-violet-600 hover:bg-violet-500/20"
+                className="gap-1.5 text-xs bg-violet-500/10 border-violet-500/30 text-violet-600 dark:text-violet-400 hover:bg-violet-500/20"
                 onClick={(e) => { e.stopPropagation(); onRestore(); }}
                 disabled={isRestoring}
               >

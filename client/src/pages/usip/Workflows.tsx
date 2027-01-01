@@ -656,16 +656,16 @@ function DryRunPanel({ trigger, triggerConfig, conds, acts, options }: {
             <span className="text-muted-foreground">for {r.record.label}. Nothing was changed or sent.</span>
           </div>
           {r.gates.length > 0 && (
-            <ul className="space-y-0.5">{r.gates.map((g, i) => <li key={i} className={g.pass ? "text-emerald-700" : "text-rose-600 dark:text-rose-400"}>{g.pass ? "✓" : "✗"} {g.label}: {g.detail}</li>)}</ul>
+            <ul className="space-y-0.5">{r.gates.map((g, i) => <li key={i} className={g.pass ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>{g.pass ? "✓" : "✗"} {g.label}: {g.detail}</li>)}</ul>
           )}
           {r.conditions.length > 0 && (
             <ul className="space-y-0.5">{r.conditions.map((c, i) => (
-              <li key={i} className={c.pass ? "text-emerald-700" : "text-rose-600 dark:text-rose-400"}>
+              <li key={i} className={c.pass ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
                 {c.pass ? "✓" : "✗"} {c.label} {OPS.find(([v]) => v === c.op)?.[1] ?? c.op} "{String(c.value ?? "")}" — the record has "{c.actual == null ? "nothing" : String(c.actual)}"
               </li>
             ))}</ul>
           )}
-          <ul className="space-y-0.5">{r.steps.map((s, i) => <li key={i} className={s.ok ? "" : "text-amber-700"}>{actionLabel(s.action)}: {s.text}</li>)}</ul>
+          <ul className="space-y-0.5">{r.steps.map((s, i) => <li key={i} className={s.ok ? "" : "text-amber-700 dark:text-amber-400"}>{actionLabel(s.action)}: {s.text}</li>)}</ul>
           {r.notes.map((n, i) => <p key={i} className="text-muted-foreground">{n}</p>)}
         </div>
       )}

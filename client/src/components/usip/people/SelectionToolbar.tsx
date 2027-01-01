@@ -731,7 +731,7 @@ function MoreMenu({ selectedIds, onClear, matching }: { selectedIds: number[]; o
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          className="text-rose-600 focus:text-rose-600"
+          className="text-rose-600 dark:text-rose-400 focus:text-rose-600 dark:focus:text-rose-400"
           disabled={bulkDelete.isPending || byFilter.isPending || job.running || (!!matching && n > 5000)}
           onClick={() => { confirmAction({ title: `Delete ${n.toLocaleString()} ${matching ? "matching" : "selected"} ${n === 1 ? "person" : "people"}?`, count: { n, one: "person", many: "people" }, description: matching ? `Everyone matching the filters: ${n.toLocaleString()} ${n === 1 ? "person" : "people"}. This cannot be undone here; each deleted row is kept in the audit log.` : "This cannot be undone.", confirmLabel: matching ? `Delete ${n.toLocaleString()}` : "Delete" }, () => { if (matching) byFilter.mutate({ action: "delete", filter: matching.filter as any, expectedTotal: matching.total }); else bulkDelete.mutate({ prospectIds: selectedIds } as any); }); }}
         >

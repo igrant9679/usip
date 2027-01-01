@@ -5,6 +5,7 @@
  * show the same dossier — pass { id: queueId }.
  */
 import { trpc } from "@/lib/trpc";
+import { accentText } from "@/lib/accentFill";
 import { UNSENDABLE_CHANNEL_REASON, isSendableChannel } from "@shared/areSequenceSteps";
 import { EmptyState } from "@/components/usip/Shell";
 import { sanitizeEmailHtml } from "@/lib/sanitizeHtml";
@@ -68,7 +69,7 @@ export function IntelligenceDossier({ prospect }: { prospect: any }) {
       {/* Confidence + channel */}
       <div className="flex items-center gap-4 p-3 rounded-xl bg-muted/50 border">
         <div className="text-center">
-          <div className="text-2xl font-bold tabular-nums" style={{ color: (intel.enrichmentConfidence ?? 0) >= 70 ? "#34D399" : "#F59E0B" }}>
+          <div className="text-2xl font-bold tabular-nums" style={{ color: accentText((intel.enrichmentConfidence ?? 0) >= 70 ? "#34D399" : "#F59E0B") }}>
             {intel.enrichmentConfidence ?? 0}%
           </div>
           <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Confidence</div>

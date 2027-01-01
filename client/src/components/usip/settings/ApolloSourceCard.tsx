@@ -65,7 +65,7 @@ export function ApolloSourceCard({
   const body = (
     <>
       <div className="flex items-center gap-2 text-[13px]">
-        <ShieldCheck className={cn("size-4", configured ? "text-emerald-600" : "text-muted-foreground")} />
+        <ShieldCheck className={cn("size-4", configured ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")} />
         {configured ? (
           <span>
             Connected <span className="text-muted-foreground">· {sharedFrom ? `using ${sharedFrom}'s key` : `key ${masked}`}</span>

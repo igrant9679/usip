@@ -495,7 +495,7 @@ export default function SettingsHub() {
         {section === "branding" && <BrandingSection />}
         {section === "social-accounts" && <SocialAccountsSection />}
         {section === "data-sources" && (
-          <div className="space-y-4" data-tour-id="settings-data-sources">
+          <div className="space-y-4 p-4 md:p-6" data-tour-id="settings-data-sources">
             {/* The membership plan's monthly prospect data, for a workspace on a plan only (owner, 2026-11-25). */}
             <ProspectAllowanceCard />
             {/* The one prospect source a plan workspace finds people through, shown as "Source N" (owner, 2026-11-25). */}

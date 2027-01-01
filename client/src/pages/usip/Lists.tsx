@@ -7,7 +7,7 @@
  * (record_lists / record_list_members) — People lists hold prospects, Companies
  * lists hold accounts. Clicking a list opens its detail at /v2/lists/:id.
  */
-import { accentFill } from "@/lib/accentFill";
+import { accentText, accentFill } from "@/lib/accentFill";
 import { useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { QueryError, Shell, useAccentColor } from "@/components/usip/Shell";
@@ -162,7 +162,7 @@ function Section({ title, icon: Icon, count, accent, open, onToggle, children }:
       <button type="button" onClick={onToggle} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-muted/40 transition-colors">
         <Icon className="size-4" style={{ color: accent }} />
         <span className="text-sm font-semibold">{title}</span>
-        <span className="text-[11px] font-medium tabular-nums px-1.5 py-0.5 rounded-full" style={{ backgroundColor: `${accent}1f`, color: accent }}>{count}</span>
+        <span className="text-[11px] font-medium tabular-nums px-1.5 py-0.5 rounded-full" style={{ backgroundColor: `${accent}1f`, color: accentText(accent) }}>{count}</span>
         <div className="flex-1" />
         {open ? <ChevronUp className="size-4 text-muted-foreground" /> : <ChevronDown className="size-4 text-muted-foreground" />}
       </button>

@@ -366,7 +366,7 @@ export default function InviteAccept() {
                 const score = [hasLength, hasUpper, hasLower, hasNumber, hasSymbol].filter(Boolean).length;
                 const label = score <= 2 ? "Weak" : score <= 3 ? "Fair" : "Strong";
                 const barColor = score <= 2 ? "bg-red-500" : score <= 3 ? "bg-amber-500" : "bg-emerald-500";
-                const textColor = score <= 2 ? "text-red-600" : score <= 3 ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400";
+                const textColor = score <= 2 ? "text-red-600 dark:text-red-400" : score <= 3 ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400";
                 const widthClass = score <= 2 ? "w-1/3" : score <= 3 ? "w-2/3" : "w-full";
                 return (
                   <div className="mt-2 space-y-1">

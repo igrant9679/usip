@@ -21,7 +21,7 @@ const BADGE: Record<
   valid: {
     label: "Valid",
     dot: "bg-green-500",
-    text: "text-green-700",
+    text: "text-green-700 dark:text-green-400",
     bg: "bg-green-50",
     border: "border-green-200",
     description: "Email address is safe to send to.",
@@ -29,7 +29,7 @@ const BADGE: Record<
   accept_all: {
     label: "Accept-All",
     dot: "bg-yellow-500",
-    text: "text-yellow-700",
+    text: "text-yellow-700 dark:text-yellow-400",
     bg: "bg-yellow-50",
     border: "border-yellow-200",
     description: "Domain accepts all emails. Deliverability cannot be guaranteed.",
@@ -37,7 +37,7 @@ const BADGE: Record<
   risky: {
     label: "Risky",
     dot: "bg-orange-500",
-    text: "text-orange-700",
+    text: "text-orange-700 dark:text-orange-400",
     bg: "bg-orange-50",
     border: "border-orange-200",
     description: "Role address, disposable domain, or full inbox. Send with caution.",
@@ -45,7 +45,7 @@ const BADGE: Record<
   invalid: {
     label: "Invalid",
     dot: "bg-red-500",
-    text: "text-red-700",
+    text: "text-red-700 dark:text-red-400",
     bg: "bg-red-50",
     border: "border-red-200",
     description: "Email is invalid or disabled. Do not send.",

@@ -212,7 +212,7 @@ export default function Customers() {
                   {Number(detail.data.expansionPotential ?? 0) > 0 && <div className="px-3 py-2 border-t flex items-center gap-3 text-xs">
                     <TrendingUp className="size-3 text-emerald-600" />
                     <span className="text-muted-foreground">Expansion potential</span>
-                    <span className="ml-auto font-mono font-semibold text-emerald-700">{fmt$(Number(detail.data.expansionPotential ?? 0))}</span>
+                    <span className="ml-auto font-mono font-semibold text-emerald-700 dark:text-emerald-400">{fmt$(Number(detail.data.expansionPotential ?? 0))}</span>
                   </div>}
                 </Section>
                 <Section title="NPS trend">

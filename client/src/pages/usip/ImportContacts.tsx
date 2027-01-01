@@ -71,7 +71,7 @@ function StepIndicator({ current }: { current: number }) {
                   ? "bg-primary border-primary text-primary-foreground"
                   : step.id === current
                   ? "border-primary text-primary bg-background"
-                  : "border-muted-foreground/30 text-muted-foreground/50 bg-background"
+                  : "border-muted-foreground/30 text-muted-foreground bg-background"
               }`}
             >
               {step.id < current ? <CheckCircle2 className="h-4 w-4" /> : step.id}
@@ -1133,7 +1133,7 @@ function ImportHistoryCard() {
               <span className="shrink-0 tabular-nums text-emerald-700 dark:text-emerald-400">{h.importedRows} imported</span>
               {h.skippedRows > 0 && <span className="shrink-0 tabular-nums text-amber-700 dark:text-amber-400">{h.skippedRows} skipped</span>}
               {h.errorRows > 0 && <span className="shrink-0 tabular-nums text-red-700 dark:text-red-400">{h.errorRows} errors</span>}
-              <span className={`shrink-0 ${h.status === "failed" ? "text-red-600" : "text-muted-foreground"}`}>{h.undoneAt ? "undone" : h.status}</span>
+              <span className={`shrink-0 ${h.status === "failed" ? "text-red-600 dark:text-red-400" : "text-muted-foreground"}`}>{h.undoneAt ? "undone" : h.status}</span>
               <span className="shrink-0 text-muted-foreground">{when(h.createdAt)}</span>
               <ChevronRight className="size-3.5 shrink-0 self-center text-muted-foreground" />
             </div>

@@ -471,7 +471,7 @@ function PlatformSpendSection() {
                   <th className="text-left font-medium px-3 py-2">Membership plan</th>
                   <th className="text-left font-medium px-3 py-2">Shared Reoon key</th>
                   <th className="text-left font-medium px-3 py-2">Shared QuickEnrich key</th>
-                  <th className="text-right font-medium px-3 py-2">Est. AI cost ({days} days)</th>
+                  <th className="min-w-24 text-right font-medium px-3 py-2">Est. AI cost ({days} days)</th>
                 </tr>
               </thead>
               <tbody>

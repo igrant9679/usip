@@ -14,6 +14,7 @@
  * the redirect can be undone in one line.
  */
 import { EmptyNote, PageHeader, Shell, StatCard, useAccentColor } from "@/components/usip/Shell";
+import { accentText } from "@/lib/accentFill";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { trpc } from "@/lib/trpc";
 import {
@@ -313,7 +314,7 @@ function WinLossTooltip({ active, payload }: any) {
   const d = payload[0];
   return (
     <div className="rounded-lg border bg-popover text-popover-foreground shadow-lg px-3 py-2 text-xs">
-      <span className="font-semibold" style={{ color: d.payload.fill }}>{d.name}</span>
+      <span className="font-semibold" style={{ color: accentText(d.payload.fill) }}>{d.name}</span>
       <span className="ml-2 text-muted-foreground">{d.value} deals</span>
     </div>
   );
@@ -574,7 +575,7 @@ export function DashboardOverview() {
                     <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} />
                     <YAxis tickFormatter={fmtAxis} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} width={56} />
                     <Tooltip content={<RevenueTooltip />} />
-                    <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 12 }} />
+                    <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 12 }} formatter={(name: string, e: any) => <span style={{ color: accentText(e?.color ?? "") }}>{name}</span>} />
                     <Area type="monotone" dataKey="revenue"  name="Total Revenue"      stroke={accent}    strokeWidth={2.5} fill="url(#gradRevenue)"  dot={false} activeDot={{ r: 4 }} />
                     <Area type="monotone" dataKey="forecast" name="Forecasted Revenue" stroke="#C084FC" strokeWidth={2} strokeDasharray="5 3" fill="url(#gradForecast)" dot={false} activeDot={{ r: 4 }} />
                   </AreaChart>
@@ -693,7 +694,7 @@ export function DashboardOverview() {
                     >
                       <div className="flex items-center justify-between text-sm">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold w-4 text-center" style={{ color: barColor }}>
+                          <span className="text-xs font-bold w-4 text-center" style={{ color: accentText(barColor) }}>
                             {i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `#${i + 1}`}
                           </span>
                           <span className="font-medium truncate max-w-[120px] group-hover:underline">{rep.name}</span>
@@ -723,7 +724,7 @@ export function DashboardOverview() {
           <div className="px-5 py-4 border-b flex items-center gap-2">
             <Link2 className="size-4" style={{ color: "#0A66C2" }} />
             <span className="text-base font-semibold">Multichannel Outreach</span>
-            <Link href="/v2/settings/connected-accounts" className="ml-2 text-xs flex items-center gap-1" style={{ color: accent }}>
+            <Link href="/v2/settings/connected-accounts" className="ml-2 text-xs flex items-center gap-1" style={{ color: accentText(accent) }}>
               Manage <ArrowRight className="size-3" />
             </Link>
           </div>
@@ -740,7 +741,7 @@ export function DashboardOverview() {
                   <MessageSquare className="size-3.5" style={{ color: "#0A66C2" }} />
                   <span className="text-[11px] text-muted-foreground uppercase tracking-wide">Messages · 30 days</span>
                 </div>
-                <div className="text-2xl font-bold font-mono tabular-nums" style={{ color: "#0A66C2" }}>
+                <div className="text-2xl font-bold font-mono tabular-nums" style={{ color: accentText("#0A66C2") }}>
                   {unipileMetrics?.messagesSent ?? 0}
                 </div>
               </Link>
@@ -777,7 +778,7 @@ export function DashboardOverview() {
             {(unipileMetrics?.byProvider ?? []).length === 0 ? (
               <div className="text-sm text-muted-foreground text-center py-2">
                 {unipileMetrics ? "No messages sent in the last 30 days." : "Loading…"}
-                {noChannel && <>{" "}<Link href="/v2/settings/connected-accounts" className="underline" style={{ color: accent }}>Connect a channel</Link> to start.</>}
+                {noChannel && <>{" "}<Link href="/v2/settings/connected-accounts" className="underline" style={{ color: accentText(accent) }}>Connect a channel</Link> to start.</>}
               </div>
             ) : (
               <div className="space-y-2">
@@ -804,7 +805,7 @@ export function DashboardOverview() {
                           style={{ width: `${pct}%`, background: color }}
                         />
                       </div>
-                      <span className="text-xs font-mono font-semibold w-8 text-right tabular-nums" style={{ color }}>{p.count}</span>
+                      <span className="text-xs font-mono font-semibold w-8 text-right tabular-nums" style={{ color: accentText(color) }}>{p.count}</span>
                     </div>
                   );
                 })}
@@ -820,7 +821,7 @@ export function DashboardOverview() {
             <div className="px-5 py-3.5 border-b flex items-center">
               <div className="text-sm font-semibold">Recent Opportunities</div>
               <span className="ml-2 text-xs text-muted-foreground">newest first</span>
-              <Link href="/pipeline" className="ml-auto text-xs flex items-center gap-1" style={{ color: accent }}>
+              <Link href="/pipeline" className="ml-auto text-xs flex items-center gap-1" style={{ color: accentText(accent) }}>
                 View pipeline <ArrowRight className="size-3" />
               </Link>
             </div>
@@ -843,10 +844,10 @@ export function DashboardOverview() {
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium truncate">{o.name}</div>
                       <div className="text-xs text-muted-foreground truncate">{o.accountName} ·{" "}
-                        <span style={{ color: stageColor }}>{o.stage}</span>
+                        <span style={{ color: accentText(stageColor) }}>{o.stage}</span>
                       </div>
                     </div>
-                    <div className="font-mono text-sm tabular-nums shrink-0 font-semibold" style={{ color: stageColor }}>
+                    <div className="font-mono text-sm tabular-nums shrink-0 font-semibold" style={{ color: accentText(stageColor) }}>
                       {fmt$(Number(o.value ?? 0))}
                     </div>
                   </Link>
@@ -862,7 +863,7 @@ export function DashboardOverview() {
                 <Zap className="size-3.5 text-violet-500" />
                 <div className="text-sm font-semibold">Drafts Awaiting Review</div>
                 {(awaiting?.count ?? 0) > 0 && (
-                  <span className="ml-1 rounded-full bg-violet-500/20 text-violet-600 text-xs font-bold px-2 py-0.5">
+                  <span className="ml-1 rounded-full bg-violet-500/20 text-violet-700 dark:text-violet-300 text-xs font-bold px-2 py-0.5">
                     {awaiting?.count}
                   </span>
                 )}
@@ -870,7 +871,7 @@ export function DashboardOverview() {
               {/* No source filter: this card counts EVERY draft awaiting review
                   (CRM, AI and sequence alike), so the link lands on all of them.
                   That page's "awaiting" also lists approved drafts not yet sent. */}
-              <Link href="/v2/emails?status=awaiting" className="ml-auto text-xs flex items-center gap-1" style={{ color: accent }}>
+              <Link href="/v2/emails?status=awaiting" className="ml-auto text-xs flex items-center gap-1" style={{ color: accentText(accent) }}>
                 Review queue <ArrowRight className="size-3" />
               </Link>
             </div>

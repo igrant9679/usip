@@ -62,7 +62,7 @@ export function reportDropped(dropped: string[] | undefined) {
 const STATUS_CLASS: Record<ResearchStatus, string> = {
   draft: "bg-muted text-muted-foreground border-transparent",
   researched: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-transparent",
-  verified: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-transparent",
+  verified: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-transparent",
 };
 
 export function StatusBadge({ status }: { status: ResearchStatus }) {

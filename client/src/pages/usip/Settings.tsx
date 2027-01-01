@@ -2223,7 +2223,7 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
             <Button
               variant="outline"
               size="sm"
-              className="text-rose-700"
+              className="text-rose-700 dark:text-rose-400"
               disabled={!superOnly || sampleTotal === 0 || removeSample.isPending}
               // Asked in the dialog every other deletion uses. A strip under the card
               // held the button that does it, and was taken for done (2026-12-31).
@@ -2295,7 +2295,7 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
           {isArchived ? (
             <div className="flex flex-wrap items-start gap-3">
               <div className="min-w-48 flex-1">
-                <div className="text-sm font-medium text-amber-700">{readOnly ? "This workspace is read-only" : "This workspace is archived"}</div>
+                <div className="text-sm font-medium text-amber-700 dark:text-amber-400">{readOnly ? "This workspace is read-only" : "This workspace is archived"}</div>
                 <div className="text-xs text-muted-foreground">
                   {readOnly ? readOnly.message : <>
                   Members are locked out and all autonomous activity (campaigns, sequences,
@@ -2312,21 +2312,21 @@ function DangerTab({ canEdit, isSuperAdmin }: { canEdit: boolean; isSuperAdmin: 
           ) : (
           <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-48 flex-1">
-              <div className="text-sm font-medium text-rose-700">Archive workspace</div>
+              <div className="text-sm font-medium text-rose-700 dark:text-rose-400">Archive workspace</div>
               <div className="text-xs text-muted-foreground">
                 Locks members out and freezes all autonomous activity — campaigns, sequences,
                 autopilots and enrichment stop sending and spending. No data is deleted, and a
                 super admin can restore the workspace from this card at any time.
               </div>
             </div>
-            <Button variant="outline" size="sm" disabled={!superOnly} className="text-rose-700" onClick={() => setShowArchive((v) => !v)}>
+            <Button variant="outline" size="sm" disabled={!superOnly} className="text-rose-700 dark:text-rose-400" onClick={() => setShowArchive((v) => !v)}>
               Archive
             </Button>
           </div>
           )}
           {!isArchived && showArchive && (
             <div className="space-y-2 border border-rose-200 rounded-md p-3 bg-rose-50 dark:bg-rose-950/20">
-              <p className="text-xs text-rose-700">Type <strong>ARCHIVE</strong> to confirm:</p>
+              <p className="text-xs text-rose-700 dark:text-rose-400">Type <strong>ARCHIVE</strong> to confirm:</p>
               <div className="flex gap-2">
                 <Input aria-label="Type ARCHIVE to confirm"
                   className="flex-1 text-sm"

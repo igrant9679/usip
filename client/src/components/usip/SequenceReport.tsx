@@ -1,4 +1,5 @@
 import { trpc } from "@/lib/trpc";
+import { accentText } from "@/lib/accentFill";
 import { useState } from "react";
 
 const NOT_READ = "—";
@@ -72,7 +73,7 @@ export function SequenceReport({ sequenceId, accent }: { sequenceId: number; acc
         {tiles.map((t) => (
           <div key={t.label} className="rounded-xl border bg-card p-3 shadow-sm">
             <div className="text-[11px] text-muted-foreground">{t.label}</div>
-            <div className="text-xl font-semibold tabular-nums" style={row ? { color: accent } : undefined}>{t.value}</div>
+            <div className="text-xl font-semibold tabular-nums" style={row ? { color: accentText(accent) } : undefined}>{t.value}</div>
             <div className="text-[11px] text-muted-foreground min-h-4">{t.sub}</div>
           </div>
         ))}

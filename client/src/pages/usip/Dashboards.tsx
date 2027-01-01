@@ -462,7 +462,7 @@ export default function Dashboards() {
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
       {/* One Analytics (layout step 1): the strip names every analytics page. */}
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+      <div className="grid shrink-0 grid-cols-1 gap-4 p-4 md:p-6 lg:grid-cols-4">
         {/* Sidebar */}
         <div className="lg:col-span-1 space-y-4">
           <Section

@@ -15,7 +15,7 @@
  * and shows as one.
  */
 import { clearYear } from "@shared/clearYear";
-import { accentFill } from "@/lib/accentFill";
+import { accentText, accentFill } from "@/lib/accentFill";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
@@ -84,7 +84,7 @@ export default function WebsiteVisitors() {
     return (
       <div className="rounded-xl border bg-card p-4 shadow-sm" style={{ borderLeft: `3px solid ${accent}`, backgroundImage: `linear-gradient(135deg, ${accent}1a 0%, transparent 70%)` }}>
         <div className="flex items-center gap-2 text-[11px] uppercase tracking-wide text-muted-foreground"><Icon className="size-3.5" /> {label}</div>
-        <div className="text-2xl font-semibold tabular-nums mt-1" style={{ color: accent }}>{value}</div>
+        <div className="text-2xl font-semibold tabular-nums mt-1" style={{ color: accentText(accent) }}>{value}</div>
       </div>
     );
   };

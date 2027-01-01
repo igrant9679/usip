@@ -125,7 +125,7 @@ function AgentCard({ name, description, icon: Icon, color, href, stat, statLabel
           <p className="text-xs text-muted-foreground leading-relaxed">{description}</p>
           {stat && (
             <div className="flex items-center gap-2 pt-1 border-t">
-              <div className="text-lg font-bold font-mono tabular-nums" style={{ color }}>{stat}</div>
+              <div className="text-lg font-bold font-mono tabular-nums" style={{ color: chipText(color) }}>{stat}</div>
               {statLabel && <div className="text-[11px] text-muted-foreground">{statLabel}</div>}
             </div>
           )}
@@ -144,9 +144,9 @@ function CampaignRow({ c }: { c: any }) {
   const progress = total > 0 ? Math.round((contacted / total) * 100) : 0;
 
   const autonomyColor =
-    c.autonomyMode === "full" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+    c.autonomyMode === "full" ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 border-emerald-500/30"
     : c.autonomyMode === "batch_approval" ? "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30"
-    : "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30";
+    : "bg-amber-500/15 text-amber-800 dark:text-amber-400 border-amber-500/30";
 
   return (
     <Link href={`/are/campaigns/${c.id}`}>
@@ -183,7 +183,7 @@ function CampaignRow({ c }: { c: any }) {
             <div className="text-[10px] text-muted-foreground">replied</div>
           </div>
           <div>
-            <div className="text-sm font-semibold tabular-nums text-violet-600">{meetings}</div>
+            <div className="text-sm font-semibold tabular-nums text-violet-600 dark:text-violet-400">{meetings}</div>
             <div className="text-[10px] text-muted-foreground">meetings</div>
           </div>
         </div>

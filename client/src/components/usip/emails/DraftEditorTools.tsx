@@ -75,9 +75,9 @@ export function SubjectABPanel({ draftId, onChanged }: { draftId: number; onChan
                 <div className="flex items-center gap-1.5 shrink-0">
                   <Badge variant="outline"
                     className={`text-xs ${
-                      Number(v.spamScore) <= 10 ? "border-emerald-400 text-emerald-700"
-                        : Number(v.spamScore) <= 25 ? "border-amber-400 text-amber-700"
-                        : "border-red-400 text-red-700"
+                      Number(v.spamScore) <= 10 ? "border-emerald-400 text-emerald-700 dark:text-emerald-400"
+                        : Number(v.spamScore) <= 25 ? "border-amber-400 text-amber-700 dark:text-amber-400"
+                        : "border-red-400 text-red-700 dark:text-red-400"
                     }`}
                   >
                     Spam {v.spamScore}

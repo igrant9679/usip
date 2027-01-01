@@ -412,7 +412,7 @@ function StepIndicator({ current }: { current: number }) {
               <div className={`flex size-6 items-center justify-center rounded-full border-2 text-[11px] font-semibold transition-colors ${
                 done ? "border-primary bg-primary text-primary-foreground"
                   : active ? "border-primary bg-background text-primary"
-                    : "border-muted-foreground/30 bg-background text-muted-foreground/50"}`}>
+                    : "border-muted-foreground/30 bg-background text-muted-foreground"}`}>
                 {done ? <CheckCircle2 className="size-3.5" /> : s.id}
               </div>
               <span className={`text-xs ${active ? "font-medium text-primary" : done ? "text-foreground" : "text-muted-foreground"}`}>{s.label}</span>

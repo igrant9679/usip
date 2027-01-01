@@ -244,7 +244,7 @@ export default function SnippetsPage() {
                   </div>
                   <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0">
                     <Button aria-label={copiedId === snippet.id ? "Copied" : "Copy snippet"} size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleCopy(snippet)}>
-                      {copiedId === snippet.id ? <Check size={12} className="text-green-600" /> : <Copy size={12} />}
+                      {copiedId === snippet.id ? <Check size={12} className="text-green-600 dark:text-green-400" /> : <Copy size={12} />}
                     </Button>
                     <Button aria-label="Edit snippet" size="icon" variant="ghost" className="h-7 w-7" onClick={() => openEdit(snippet)}>
                       <Edit2 size={12} />

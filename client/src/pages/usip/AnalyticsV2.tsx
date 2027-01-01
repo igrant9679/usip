@@ -15,7 +15,7 @@
  * that keeps it fixed: nothing on this page may draw a conversion chevron
  * between two numbers it did not get from the same query.
  */
-import { accentFill } from "@/lib/accentFill";
+import { accentText, accentFill } from "@/lib/accentFill";
 import { Suspense, useMemo } from "react";
 import { lazyChunk } from "@/lib/lazyChunk";
 import { EmptyNote, Shell, StatCard, useAccentColor } from "@/components/usip/Shell";
@@ -273,7 +273,7 @@ export default function AnalyticsV2() {
                   </div>
                   <div className="flex-1">
                     <div className="text-[11px] text-muted-foreground">Win rate</div>
-                    <div className="text-2xl font-semibold tabular-nums" style={{ color: accent }}>
+                    <div className="text-2xl font-semibold tabular-nums" style={{ color: accentText(accent) }}>
                       {(wl.won + wl.lost) > 0 ? Math.round((wl.won / (wl.won + wl.lost)) * 100) : 0}%
                     </div>
                   </div>
@@ -314,7 +314,7 @@ export default function AnalyticsV2() {
                   <div key={r.userId ?? i} className="flex items-center gap-3 px-3 py-2 border-b border-border/60 last:border-0">
                     <span className={cn("shrink-0 size-6 rounded-full flex items-center justify-center text-[11px] font-semibold", i === 0 ? "" : "bg-secondary text-muted-foreground")} style={i === 0 ? accentFill(accent) : undefined}>{i + 1}</span>
                     <div className="min-w-0 flex-1 text-sm truncate">{r.name ?? `User ${r.userId}`}</div>
-                    <div className="shrink-0 text-xs font-semibold tabular-nums" style={{ color: accent }}>{money(r.value)}</div>
+                    <div className="shrink-0 text-xs font-semibold tabular-nums" style={{ color: accentText(accent) }}>{money(r.value)}</div>
                     <div className="shrink-0 w-10 text-right text-[11px] text-muted-foreground tabular-nums">{r.count}</div>
                   </div>
                 ))}

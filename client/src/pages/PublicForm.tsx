@@ -116,7 +116,7 @@ export default function PublicForm() {
             </div>
             <HoneypotField value={values[HONEYPOT_FIELD] ?? ""} onChange={(v) => setValues((s) => ({ ...s, [HONEYPOT_FIELD]: v }))} />
             {guard.widget}
-            {submit.error && <p className="text-xs text-rose-600">{submit.error.message}</p>}
+            {submit.error && <p className="text-xs text-rose-600 dark:text-rose-400">{submit.error.message}</p>}
             <Button type="submit" className="w-full" disabled={submit.isPending || guard.waiting}>
               {submit.isPending ? <><Loader2 className="size-4 animate-spin mr-1.5" /> Submitting…</> : "Submit"}
             </Button>

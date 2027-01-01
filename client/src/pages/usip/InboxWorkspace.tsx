@@ -84,7 +84,7 @@ export default function InboxWorkspace() {
                 >
                   {t.label}
                   {(badge[t.key] ?? 0) > 0 && (
-                    <span className={cn("rounded-full px-1.5 text-[10px] font-semibold tabular-nums", tab === t.key ? "bg-white/25 dark:bg-black/15" : "bg-muted text-foreground")}>{badge[t.key]}</span>
+                    <span className={cn("rounded-full px-1.5 text-[10px] font-semibold tabular-nums", tab === t.key ? "bg-black/15" : "bg-muted text-foreground")}>{badge[t.key]}</span>
                   )}
                 </button>
               ))}

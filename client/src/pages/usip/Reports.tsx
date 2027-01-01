@@ -13,7 +13,7 @@
  * follows the report on screen; and a scheduled report shows when it last went
  * and how its last send went.
  */
-import { accentFill } from "@/lib/accentFill";
+import { accentText, accentFill } from "@/lib/accentFill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
@@ -341,7 +341,7 @@ export default function Reports() {
                   <button
                     type="button"
                     className="inline-flex items-center gap-1 text-[11px] font-medium hover:underline"
-                    style={{ color: accent }}
+                    style={{ color: accentText(accent) }}
                     onClick={() => setSpec((s) => ({ ...s, filters: [...s.filters, { field: columnsMeta[0]?.key ?? "", op: "contains", value: "" }] }))}
                   >
                     <Plus className="size-3" /> Add

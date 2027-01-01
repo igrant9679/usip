@@ -149,7 +149,7 @@ function ConnectionBadge({ status }: { status: ConnectionStatus }) {
       </Badge>
     );
   return (
-    <Badge className="gap-1 bg-zinc-100 text-zinc-500 border-zinc-200">
+    <Badge className="gap-1 bg-zinc-100 text-zinc-600 border-zinc-200">
       <HelpCircle className="w-3 h-3" /> Untested
     </Badge>
   );
@@ -160,7 +160,7 @@ function ReputationBadge({ tier }: { tier: ReputationTier | null }) {
   // with too few recipients an amber "Fair" — trading the old lie ("Excellent"
   // for everyone) for a newer one, which is not a fix (audit 2026-09-20).
   if (!tier)
-    return <Badge className="bg-zinc-100 text-zinc-500 border-zinc-200 text-xs">Reputation: not enough data</Badge>;
+    return <Badge className="bg-zinc-100 text-zinc-600 border-zinc-200 text-xs">Reputation: not enough data</Badge>;
   const map: Record<ReputationTier, { label: string; cls: string }> = {
     excellent: { label: "Excellent", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" },
     good: { label: "Good", cls: "bg-blue-100 text-blue-700 border-blue-200" },
@@ -173,7 +173,7 @@ function ReputationBadge({ tier }: { tier: ReputationTier | null }) {
 
 function WarmupBadge({ status }: { status: WarmupStatus }) {
   const map: Record<WarmupStatus, { label: string; cls: string }> = {
-    not_started: { label: "Warmup: Not started", cls: "bg-zinc-100 text-zinc-500 border-zinc-200" },
+    not_started: { label: "Warmup: Not started", cls: "bg-zinc-100 text-zinc-600 border-zinc-200" },
     in_progress: { label: "Warming up", cls: "bg-amber-100 text-amber-700 border-amber-200" },
     complete: { label: "Warmed up", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" },
   };
@@ -982,6 +982,7 @@ export default function SendingAccounts() {
           { href: "/v2/settings/social-accounts", label: "Social Accounts", title: "Connect LinkedIn and messaging accounts for prospecting and DMs" },
         ]} />
 
+        <div className="space-y-6 px-4 pb-6 md:px-6">
         {/* Summary KPIs */}
         <div className="grid grid-cols-3 gap-4">
           <Card>
@@ -1065,6 +1066,7 @@ export default function SendingAccounts() {
             </CardContent>
           </Card>
         )}
+        </div>
       </div>
 
       <AccountFormDialog open={showForm} onClose={closeForm} editId={editId} />

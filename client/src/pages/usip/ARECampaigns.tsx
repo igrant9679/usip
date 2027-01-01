@@ -2,6 +2,7 @@
  * ARE Campaigns — list and create autonomous prospecting campaigns
  */
 import { Shell, useAccentColor } from "@/components/usip/Shell";
+import { accentText } from "@/lib/accentFill";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { OutreachExplainer } from "@/components/usip/OutreachExplainer";
 import { Badge } from "@/components/ui/badge";
@@ -509,7 +510,7 @@ export default function ARECampaigns() {
                             <Badge variant="outline" className="text-[10px]">{areStatusLabel(c.status)}</Badge>
                             {/* Every prospect finished, nothing waiting: what the Completed filter lists (@shared/areCampaignLabels). */}
                             {c.status !== "completed" && areCampaignIsCompleted(c) && (
-                              <Badge variant="outline" data-campaign-completed className="text-[10px]" style={{ borderColor: STATUS_COLOR.completed, color: STATUS_COLOR.completed }} title={ARE_COMPLETED_HINT}>Completed</Badge>
+                              <Badge variant="outline" data-campaign-completed className="text-[10px]" style={{ borderColor: STATUS_COLOR.completed, color: accentText(STATUS_COLOR.completed) }} title={ARE_COMPLETED_HINT}>Completed</Badge>
                             )}
                             <Badge variant="secondary" className="text-[10px]">{areAutonomyLabel(c.autonomyMode)}</Badge>
                           </div>
@@ -568,7 +569,7 @@ export default function ARECampaigns() {
                   <Button aria-label="Delete campaign"
                     size="sm"
                     variant="ghost"
-                    className="text-destructive/60 hover:text-destructive gap-1 text-xs"
+                    className="text-destructive gap-1 text-xs"
                     disabled={deleteCampaign.isPending}
                     onClick={() => {
                       confirmAction({

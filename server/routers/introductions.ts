@@ -180,7 +180,7 @@ export const introductionsRouter = router({
    * dismissed ones give no credit.
    */
   creditFor: workspaceProcedure
-    .input(z.object({ accountId: z.number().int().positive().optional(), opportunityId: z.number().int().positive().optional(), email: z.string().email().max(320).optional() }))
+    .input(z.object({ accountId: z.number().int().positive().optional(), opportunityId: z.number().int().positive().optional(), email: z.string().max(320).optional() })) // only looked up: a person's stored address needn't be a whole one
     .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) return [];

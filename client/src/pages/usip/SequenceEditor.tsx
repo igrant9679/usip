@@ -16,7 +16,7 @@
  * hours. What a sequence saved from either old screen loads and saves here
  * unchanged (server/conaSequenceEditor.test.ts).
  */
-import { accentFill } from "@/lib/accentFill";
+import { accentText, accentFill } from "@/lib/accentFill";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useLocation, Link } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
@@ -295,7 +295,7 @@ export default function SequenceEditor() {
     return <Shell title="Sequence"><div className="p-6"><div className="h-8 w-48 bg-muted/50 rounded animate-pulse mb-4" /><div className="h-40 bg-muted/40 rounded animate-pulse" /></div></Shell>;
   }
   if (!seq) {
-    return <Shell title="Sequence"><div className="p-10 text-center text-sm text-muted-foreground">Sequence not found. <Link href="/v2/sequences" className="underline" style={{ color: accent }}>Back to Sequences</Link></div></Shell>;
+    return <Shell title="Sequence"><div className="p-10 text-center text-sm text-muted-foreground">Sequence not found. <Link href="/v2/sequences" className="underline" style={{ color: accentText(accent) }}>Back to Sequences</Link></div></Shell>;
   }
 
   return (
@@ -363,7 +363,7 @@ export default function SequenceEditor() {
           {/* tabs: they scroll sideways on a phone rather than run off it */}
           <div {...tablistProps("Sequence sections")} className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {TABS.map((t) => (
-              <button {...tabProps(tab === t)} key={t} onClick={() => setTab(t)} className={cn("relative shrink-0 whitespace-nowrap px-3 py-2 text-[13px] transition-colors", tab === t ? "font-semibold" : "text-muted-foreground hover:text-foreground")} style={tab === t ? { color: accent } : undefined}>
+              <button {...tabProps(tab === t)} key={t} onClick={() => setTab(t)} className={cn("relative shrink-0 whitespace-nowrap px-3 py-2 text-[13px] transition-colors", tab === t ? "font-semibold" : "text-muted-foreground hover:text-foreground")} style={tab === t ? { color: accentText(accent) } : undefined}>
                 {t}{tab === t && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full" style={{ backgroundColor: accent }} />}
               </button>
             ))}
@@ -418,7 +418,7 @@ export default function SequenceEditor() {
                             className="shrink-0 size-7 rounded-lg flex items-center justify-center text-[11px] font-bold"
                             style={retired
                               ? { backgroundColor: "var(--muted)", color: "var(--muted-foreground)" }
-                              : { backgroundColor: `${accent}1f`, color: accent }}
+                              : { backgroundColor: `${accent}1f`, color: accentText(accent) }}
                           >{i + 1}</span>
                           <Icon className="size-4 shrink-0" style={{ color: retired ? "var(--muted-foreground)" : accent }} />
                           {/* On a phone the step's buttons go under its words: beside them they had 57 px. */}
@@ -711,7 +711,7 @@ function ContactsTab({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
         {ENROLLMENT_STATES.map((s) => (
           <div key={s.key} className="rounded-lg border bg-card p-2.5 text-center shadow-sm">
-            <div className="text-lg font-semibold tabular-nums" style={known ? { color: accent } : undefined}>
+            <div className="text-lg font-semibold tabular-nums" style={known ? { color: accentText(accent) } : undefined}>
               {known ? (counts[s.key] ?? 0) : <span className="text-muted-foreground" title="Not read yet — not zero">—</span>}
             </div>
             <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{s.label}</div>
@@ -766,7 +766,7 @@ function ContactsTab({
             const href = e?.personId ? `/prospects/${e.personId}` : e?.leadHref ?? null;
             return (
               <li key={e?.id} className="flex items-center gap-2 px-3 py-2.5 text-[13px]">
-                <span className="size-7 shrink-0 rounded-full flex items-center justify-center text-[10px] font-semibold" style={{ backgroundColor: `${accent}1f`, color: accent }}>
+                <span className="size-7 shrink-0 rounded-full flex items-center justify-center text-[10px] font-semibold" style={{ backgroundColor: `${accent}1f`, color: accentText(accent) }}>
                   {(e?.personName ?? "?").trim().charAt(0).toUpperCase() || "?"}
                 </span>
                 <div className="min-w-0 flex-1">

@@ -11,6 +11,7 @@ import { IP_NOT_ALLOWED_EVENT, MFA_REQUIRED_EVENT, isIpNotAllowedError, isMfaReq
 import { shouldRetryQuery } from "./lib/queryRetry";
 import { installClientErrorReporting } from "./lib/clientErrors";
 import { carryDraftsOverReloads } from "./lib/keptDrafts";
+import { showCutOffTitles } from "./lib/cutOffTitles";
 import "./index.css";
 
 const queryClient = new QueryClient({
@@ -103,6 +104,8 @@ const trpcClient = trpc.createClient({
 
 // Uncaught errors and unhandled rejections reach the admin engine status page (F49).
 installClientErrorReporting();
+// Words cut off with an ellipsis show in full when pointed at, on every page.
+showCutOffTitles();
 // Unfinished text comes back after a reload, before anything is drawn.
 carryDraftsOverReloads();
 

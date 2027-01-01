@@ -74,7 +74,7 @@ const ALERT_CONFIG: Record<
   past_close_date: {
     label: "Past Close Date",
     icon: CalendarX,
-    color: "text-rose-700",
+    color: "text-rose-700 dark:text-rose-400",
     bg: "bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-800",
     description: (d) =>
       `Close date passed ${d?.daysPastClose ?? "?"} day${d?.daysPastClose === 1 ? "" : "s"} ago, still open at ${d?.winProb ?? "?"}% win probability`,
@@ -92,7 +92,7 @@ const ALERT_CONFIG: Record<
   no_champion: {
     label: "No Champion",
     icon: UserX,
-    color: "text-purple-600",
+    color: "text-purple-600 dark:text-purple-400",
     bg: "bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800",
     description: (d) => `No contact roles linked to this ${d?.stage ?? ""} opportunity`,
   },
@@ -289,7 +289,7 @@ function AlertCard({ alert, onDismiss }: { alert: any; onDismiss: () => void }) 
   const config = ALERT_CONFIG[alert.alertType] ?? {
     label: alert.alertType,
     icon: AlertTriangle,
-    color: "text-gray-600",
+    color: "text-gray-600 dark:text-gray-300",
     bg: "bg-gray-50 dark:bg-gray-900/20 border-gray-200",
     description: () => "Alert",
   };
@@ -533,8 +533,8 @@ export default function PipelineAlerts() {
         {[
           { type: "no_activity", label: "No Activity", icon: Clock, color: "text-orange-700 dark:text-orange-400" },
           { type: "closing_soon_regression", label: "Closing Soon", icon: TrendingDown, color: "text-red-600 dark:text-red-400" },
-          { type: "past_close_date", label: "Past Close", icon: CalendarX, color: "text-rose-700" },
-          { type: "no_champion", label: "No Champion", icon: UserX, color: "text-purple-600" },
+          { type: "past_close_date", label: "Past Close", icon: CalendarX, color: "text-rose-700 dark:text-rose-400" },
+          { type: "no_champion", label: "No Champion", icon: UserX, color: "text-purple-600 dark:text-purple-400" },
           { type: "amount_change", label: "Amount Changed", icon: DollarSign, color: "text-yellow-700 dark:text-yellow-400" },
           { type: "deal_stuck", label: "Stuck Deals", icon: Timer, color: "text-amber-700 dark:text-amber-400", stuckCount: true },
         ].map(({ type, label, icon: Icon, color, stuckCount }) => (

@@ -65,10 +65,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DoNotContactList } from "@/components/usip/settings/DoNotContactList";
 
 const REASON_LABELS: Record<string, { label: string; color: string }> = {
-  unsubscribe: { label: "Unsubscribed", color: "bg-yellow-500/15 text-yellow-700 border-yellow-300" },
-  bounce: { label: "Bounced", color: "bg-red-500/15 text-red-700 border-red-300" },
-  spam_complaint: { label: "Spam Complaint", color: "bg-orange-500/15 text-orange-700 border-orange-300" },
-  manual: { label: "Manual", color: "bg-slate-500/15 text-slate-700 border-slate-300" },
+  unsubscribe: { label: "Unsubscribed", color: "bg-yellow-500/15 text-yellow-700 dark:text-yellow-400 border-yellow-300" },
+  bounce: { label: "Bounced", color: "bg-red-500/15 text-red-700 dark:text-red-400 border-red-300" },
+  spam_complaint: { label: "Spam Complaint", color: "bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-300" },
+  manual: { label: "Manual", color: "bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-300" },
 };
 
 export function EmailSuppressions() {
@@ -187,7 +187,7 @@ export function EmailSuppressions() {
 
 
   const summaryCards = [
-    { key: "total", label: "Total Suppressed", icon: Ban, value: summary?.total ?? 0, color: "text-slate-600" },
+    { key: "total", label: "Total Suppressed", icon: Ban, value: summary?.total ?? 0, color: "text-foreground" },
     { key: "unsubscribe", label: "Unsubscribed", icon: UserX, value: summary?.unsubscribe ?? 0, color: "text-yellow-700 dark:text-yellow-400" },
     { key: "bounce", label: "Bounced", icon: MailX, value: summary?.bounce ?? 0, color: "text-red-600 dark:text-red-400" },
     { key: "spam_complaint", label: "Spam Complaints", icon: AlertTriangle, value: summary?.spam_complaint ?? 0, color: "text-orange-700 dark:text-orange-400" },
@@ -216,6 +216,7 @@ export function EmailSuppressions() {
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
 
+      <div className="p-4 md:p-6">
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         {summaryCards.map((c) => (
@@ -358,6 +359,7 @@ export function EmailSuppressions() {
 
       </TabsContent>
       </Tabs>
+      </div>
 
       {/* Add Suppression Dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>

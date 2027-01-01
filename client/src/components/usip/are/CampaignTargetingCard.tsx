@@ -145,7 +145,7 @@ export function CampaignTargetingCard({ campaign }: { campaign: { id: number; ic
                 : "Every prospect shows In target area, Outside target area or Place unknown. Nothing is rejected."}
           </p>
           {territoryMode !== "off" && (
-            <p className="text-[11px] text-muted-foreground/80">
+            <p className="text-[11px] text-muted-foreground">
               Either way, a source that charges per person is screened on its free preview first, so nobody outside
               these places is paid for.
             </p>

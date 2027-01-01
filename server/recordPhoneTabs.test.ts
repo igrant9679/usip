@@ -90,7 +90,7 @@ describe("dark mode: text on an accent fill", () => {
         if (/backgroundColor: (accent|ACCENT)\b/.test(near) && /(?<![\w:-])text-white(?![\w/-])/.test(l)) expect(l, `${f}:${i + 1}`).toContain("dark:text-primary-foreground");
       });
     }
-    expect(read("client/src/pages/usip/InboxWorkspace.tsx")).toContain('"bg-white/25 dark:bg-black/15"');
+    expect(read("client/src/pages/usip/InboxWorkspace.tsx")).toContain('"bg-black/15"');
   });
 });
 

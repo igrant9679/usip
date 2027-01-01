@@ -7,7 +7,7 @@
  * renders SocialChatsPanel from this file. The page wrapper stays for a
  * one-line undo of the redirect.
  */
-import { accentFill } from "@/lib/accentFill";
+import { accentText, accentFill } from "@/lib/accentFill";
 import { useState, useRef, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { draftSent, keptDraft, useKeptDraft } from "@/lib/keptDrafts";
@@ -131,7 +131,7 @@ function ChatListItem({
     >
       <Avatar className="h-10 w-10 flex-shrink-0">
         <AvatarFallback
-          style={{ backgroundColor: PROVIDER_COLORS[chat.provider] + "30", color: PROVIDER_COLORS[chat.provider] }}
+          style={{ backgroundColor: PROVIDER_COLORS[chat.provider] + "30", color: accentText(PROVIDER_COLORS[chat.provider] ?? "") }}
         >
           {initials}
         </AvatarFallback>
@@ -185,7 +185,7 @@ function MessageBubble({ msg }: { msg: MessageItem }) {
         style={msg.is_sender ? accentFill(color) : {}}
       >
         {!msg.is_sender && (
-          <p className="text-xs font-semibold mb-1" style={{ color }}>
+          <p className="text-xs font-semibold mb-1" style={{ color: accentText(color) }}>
             {msg.sender_name ?? "Contact"}
           </p>
         )}
@@ -423,7 +423,7 @@ export function SocialChatsPanel({ className }: { className?: string }) {
                       <AvatarFallback
                         style={{
                           backgroundColor: PROVIDER_COLORS[selectedChat.provider] + "30",
-                          color: PROVIDER_COLORS[selectedChat.provider],
+                          color: accentText(PROVIDER_COLORS[selectedChat.provider] ?? ""),
                         }}
                       >
                         {(selectedChat.name ?? "?").slice(0, 2).toUpperCase()}

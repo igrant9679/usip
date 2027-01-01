@@ -20,9 +20,9 @@ export type TimelineMilestone = {
 };
 
 const OWNER_STYLE: Record<string, { label: string; bg: string; ring: string; text: string; Icon: React.ComponentType<{ className?: string }> }> = {
-  our_team: { label: "Our Team", bg: "bg-blue-600", ring: "ring-blue-100", text: "text-blue-700", Icon: Briefcase },
-  client: { label: "Client", bg: "bg-amber-500", ring: "ring-amber-100", text: "text-amber-700", Icon: User },
-  both: { label: "Both", bg: "bg-teal-600", ring: "ring-teal-100", text: "text-teal-700", Icon: Users },
+  our_team: { label: "Our Team", bg: "bg-blue-600", ring: "ring-blue-100", text: "text-blue-700 dark:text-blue-400", Icon: Briefcase },
+  client: { label: "Client", bg: "bg-amber-500", ring: "ring-amber-100", text: "text-amber-700 dark:text-amber-400", Icon: User },
+  both: { label: "Both", bg: "bg-teal-600", ring: "ring-teal-100", text: "text-teal-700 dark:text-teal-400", Icon: Users },
 };
 
 function fmtDate(d: string | Date | null | undefined): string {

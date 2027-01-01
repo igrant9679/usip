@@ -3,6 +3,7 @@
  * (/reports). Its own file so tests can render it.
  */
 import { DashboardChartRenderer } from "@/components/usip/DashboardChartRenderer";
+import { accentText } from "@/lib/accentFill";
 import { reportChartSeries } from "@/lib/reportChart";
 
 export function ReportInsights({ result, viz, accent }: { result: any; viz: string; accent: string }) {
@@ -11,7 +12,7 @@ export function ReportInsights({ result, viz, accent }: { result: any; viz: stri
   const Tile = ({ label, value }: { label: string; value: string | number }) => (
     <div className="rounded-lg border bg-card px-3 py-2 shadow-sm" style={{ borderLeft: `3px solid ${accent}` }}>
       <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="text-lg font-semibold tabular-nums" style={{ color: accent }}>{value}</div>
+      <div className="text-lg font-semibold tabular-nums" style={{ color: accentText(accent) }}>{value}</div>
     </div>
   );
   const fmtN = (n: number) => (Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 1 }));

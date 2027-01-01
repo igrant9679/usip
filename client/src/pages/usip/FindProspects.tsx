@@ -184,8 +184,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 /* ─── Confidence chip ───────────────────────────────────────────────── */
 function ConfidenceChip({ score, tier }: { score: number | null; tier: string | null }) {
   if (score == null || !tier) return null;
-  const c = tier === "high" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" :
-            tier === "medium" ? "bg-amber-500/15 text-amber-700 dark:text-amber-400" :
+  const c = tier === "high" ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-400" :
+            tier === "medium" ? "bg-amber-500/15 text-amber-800 dark:text-amber-400" :
             "bg-red-500/15 text-red-700 dark:text-red-400";
   const Icon = tier === "high" ? CheckCircle2 : tier === "medium" ? AlertTriangle : AlertCircle;
   // The tier is said in words, not only by colour and icon (P152).
@@ -210,10 +210,10 @@ function ProspectRow({ p }: { p: any }) {
             <Link href={`/prospects/${p.id}`} className="font-medium text-sm hover:underline focus:outline-none after:absolute after:inset-0 after:content-['']">{p.firstName} {p.lastName}</Link>
             <ConfidenceChip score={p.confidenceScore} tier={p.confidenceTier} />
             {p.verificationStatus === "needs_review" && (
-              <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-700">Needs Review</Badge>
+              <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-700 dark:text-amber-400">Needs Review</Badge>
             )}
             {p.linkedinUrlVerified && (
-              <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-700 gap-1">
+              <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-700 dark:text-emerald-400 gap-1">
                 <Linkedin className="size-2.5" /> verified
               </Badge>
             )}

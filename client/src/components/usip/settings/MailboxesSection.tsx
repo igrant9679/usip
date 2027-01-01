@@ -373,7 +373,7 @@ function MailboxRow({ a, tier, onConfigure }: { a: MailboxAccount; tier: "excell
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              className="text-rose-600 focus:text-rose-600"
+              className="text-rose-600 dark:text-rose-400 focus:text-rose-600 dark:focus:text-rose-400"
               disabled={del.isPending}
               onClick={() => {
                 confirmAction(removeMailboxQuestion({ ...a, fromEmail: a.fromEmail }, "Unlink"), () => {

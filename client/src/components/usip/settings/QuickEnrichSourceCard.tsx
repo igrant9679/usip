@@ -71,7 +71,7 @@ export function QuickEnrichSourceCard({
   const body = (
     <>
       <div className="flex items-center gap-2 text-[13px]">
-        <ShieldCheck className={cn("size-4", configured ? "text-emerald-600" : "text-muted-foreground")} />
+        <ShieldCheck className={cn("size-4", configured ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")} />
         {source === "workspace" ? (
           <span>
             Connected <span className="text-muted-foreground">· key {masked}</span>

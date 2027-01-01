@@ -4,6 +4,7 @@
  * Right column: associated contacts list (clickable rows).
  */
 import { Globe, ExternalLink } from "lucide-react";
+import { accentText } from "@/lib/accentFill";
 import { isVerifiedStatus } from "../EmailVerificationBadge";
 import { InfoPanel } from "./InfoPanel";
 import { AssociatedEntitiesList, type AssociatedEntity } from "./AssociatedEntitiesList";
@@ -46,7 +47,7 @@ function AccountInitials({ name, color }: { name: string; color?: string | null 
       className="size-14 rounded-xl flex items-center justify-center shrink-0"
       style={{ backgroundColor: `${bg}22`, border: `1.5px solid ${bg}44` }}
     >
-      <span className="text-lg font-bold" style={{ color: bg }}>{letters}</span>
+      <span className="text-lg font-bold" style={{ color: accentText(bg) }}>{letters}</span>
     </div>
   );
 }

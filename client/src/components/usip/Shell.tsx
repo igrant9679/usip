@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { accentText } from "@/lib/accentFill";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -102,7 +103,7 @@ import { ReadOnlyBanner } from "@/components/usip/ReadOnlyBanner";
 import { WhatsNewBanner } from "@/components/usip/WhatsNew";
 import { PageTitleRow } from "@/components/usip/PageTitleRow";
 // ── Accent colour context ────────────────────────────────────────────────────
-const AccentContext = createContext<string>("#1D4ED8");
+const AccentContext = createContext<string | null>(null);
 
 /**
  * True when a page is rendered inside the Settings hub (audit 2026-10-20, U9;
@@ -128,9 +129,13 @@ export const ShellTitleOwnedContext = createContext(false);
  * several pages call this hook in the component that RENDERS <Shell>, i.e.
  * above the provider, where they'd otherwise only ever see the context default.
  */
+const BRAND_BLUE = { c: "#1D4ED8", d: "#93C5FD" };
 export function useAccentColor() {
-  const sectionAccent = useContext(AccentContext);
   const { palette, theme } = useTheme();
+  // Above the provider there is no section to ask: brand blue, in the theme's
+  // own version. It was the light one in both, so figures, tabs and step
+  // numbers on fifteen pages were dark blue on a dark card (2027-01-01).
+  const sectionAccent = useContext(AccentContext) ?? BRAND_BLUE[theme === "dark" ? "d" : "c"];
   const p = PALETTES.find((x) => x.id === palette);
   // Dark mode takes the palette's dark swatch, so accent text and fills keep
   // their contrast on a dark card (dark-mode pass, 2026-12-08).
@@ -455,7 +460,7 @@ function resolveAccent(loc: string, isDark: boolean): string {
   };
   const hit = pick(SECTION_COLOR_BY_HREF) ?? pick(LEGACY_COLOR_BY_HREF);
   if (hit) return isDark ? hit.d : hit.c;
-  return isDark ? "#93C5FD" : "#1D4ED8";
+  return isDark ? BRAND_BLUE.d : BRAND_BLUE.c;
 }
 
 export function Shell({ children, title, actions }: { children: ReactNode; title?: string; actions?: ReactNode }) {
@@ -923,8 +928,8 @@ export function Shell({ children, title, actions }: { children: ReactNode; title
             className="hidden md:flex w-72 min-w-24 shrink-[1000000] items-center gap-2 px-2.5 py-1.5 rounded-md bg-secondary text-sm text-left text-muted-foreground hover:text-foreground"
           >
             <Search className="size-4" />
-            <span className="flex-1">Search…</span>
-            <kbd className="hidden @3xl/bar:inline text-[10px] border px-1 rounded">{PALETTE_SHORTCUT}</kbd>
+            <span className="min-w-0 flex-1 truncate">Search…</span>
+            <kbd className="hidden shrink-0 whitespace-nowrap @4xl/bar:inline text-[10px] border px-1 rounded">{PALETTE_SHORTCUT}</kbd>
           </button>
 
           {actions}
@@ -1146,7 +1151,7 @@ export function StatCard({ label, value, hint, tone, color, icon: Icon, size = "
         <div
           className={cn("font-semibold tabular-nums tracking-tight mt-1 truncate", size === "sm" ? "text-xl" : "text-xl @[14rem]:text-2xl")}
           title={titleStr}
-          style={!tinted ? { color: c } : undefined}
+          style={!tinted ? { color: accentText(c) } : undefined}
         >
           {value}
         </div>
@@ -1199,8 +1204,8 @@ export function EmptyNote({ icon: Icon = Sparkles, title, description, actionLab
       <p className="text-[13px] font-medium">{title}</p>
       {description && <p className="text-xs text-muted-foreground mt-0.5 max-w-xs">{description}</p>}
       {step && (actionHref
-        ? <Link href={actionHref} className={stepCls} style={{ color: accent, borderColor: `${accent}55` }}>{actionLabel} →</Link>
-        : <button type="button" onClick={onAction} className={stepCls} style={{ color: accent, borderColor: `${accent}55` }}>{actionLabel}</button>)}
+        ? <Link href={actionHref} className={stepCls} style={{ color: accentText(accent), borderColor: `${accent}55` }}>{actionLabel} →</Link>
+        : <button type="button" onClick={onAction} className={stepCls} style={{ color: accentText(accent), borderColor: `${accent}55` }}>{actionLabel}</button>)}
     </div>
   );
 }

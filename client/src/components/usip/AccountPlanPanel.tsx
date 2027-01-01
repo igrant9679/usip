@@ -99,7 +99,7 @@ export function AccountPlanPanel({ accountId, companyName }: { accountId: number
               {plan.facts.map((f, i) => (
                 <li key={i} className="flex items-center gap-1.5">
                   <button type="button" aria-label={`Fact ${i + 1} is ${f.visibility}; switch`} onClick={() => edit({ facts: plan.facts.map((x, j) => (j === i ? { ...x, visibility: x.visibility === "public" ? "internal" : "public" } : x)) })}
-                    className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${f.visibility === "public" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground"}`}>
+                    className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${f.visibility === "public" ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-400" : "bg-muted text-muted-foreground"}`}>
                     {f.visibility}
                   </button>
                   <Input aria-label={`Fact ${i + 1}`} value={f.text} maxLength={400} className="h-7 text-xs" onChange={(e) => edit({ facts: plan.facts.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />

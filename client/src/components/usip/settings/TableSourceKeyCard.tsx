@@ -107,7 +107,7 @@ export function TableSourceKeyCard({ slug }: { slug: TableSourceSlug }) {
             </Button>
             {configured && <Button size="sm" variant="outline" className="h-8" disabled={busy} onClick={() => validate.mutate({ slug })}>Test connection</Button>}
             {configured && (
-              <Button size="sm" variant="ghost" className="h-8 text-red-600" disabled={busy}
+              <Button size="sm" variant="ghost" className="h-8 text-red-600 dark:text-red-400" disabled={busy}
                 onClick={() => confirmAction({ title: `Remove this workspace's ${vendorName} key?`, description: `Campaigns and searches stop using ${vendorName} on this workspace's own key until one is saved again.`, confirmLabel: "Remove" }, () => remove.mutate({ slug }))}>
                 Remove
               </Button>

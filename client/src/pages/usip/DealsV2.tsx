@@ -8,6 +8,7 @@
  * autonomy layer (deals.* ) on top. The classic editor stays at /pipeline.
  */
 import { useEffect, useMemo, useState } from "react";
+import { accentText } from "@/lib/accentFill";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { formatAmount } from "@shared/money";
 import { Link, useLocation } from "wouter";
@@ -235,7 +236,7 @@ export default function DealsV2() {
     return (
       <div className="rounded-xl border bg-card p-3 shadow-sm" style={{ borderLeft: `3px solid ${color}` }}>
         <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
-        <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color }}>{value}</div>
+        <div className="text-xl font-semibold tabular-nums mt-0.5" style={{ color: accentText(color) }}>{value}</div>
       </div>
     );
   };
@@ -260,7 +261,7 @@ export default function DealsV2() {
         </DropdownMenu>
       </div>
       <div className="flex items-center gap-2 text-[11px]">
-        <span className="font-semibold tabular-nums" style={{ color: accent }}>{money(o.value)}</span>
+        <span className="font-semibold tabular-nums" style={{ color: accentText(accent) }}>{money(o.value)}</span>
         <span className="rounded px-1.5 py-0.5 bg-secondary text-muted-foreground tabular-nums">{o.winProb ?? 0}%</span>
       </div>
       {o.nextStep && <div className="text-[11px] text-muted-foreground flex items-start gap-1"><Sparkles className="size-3 mt-0.5 shrink-0" style={{ color: "#7c3aed" }} /><span className="line-clamp-2">{o.nextStep}</span></div>}
@@ -375,7 +376,7 @@ export default function DealsV2() {
                 return (
                   <div key={st.key} className="w-64 shrink-0">
                     <div className="flex items-center justify-between px-1 mb-1.5">
-                      <div className="text-xs font-semibold flex items-center gap-1.5" style={{ color: hue }}>
+                      <div className="text-xs font-semibold flex items-center gap-1.5" style={{ color: accentText(hue) }}>
                         <span className="size-2 rounded-full" style={{ backgroundColor: hue }} />
                         {st.label} <span className="text-muted-foreground font-normal">{colCount}</span>
                       </div>

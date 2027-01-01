@@ -148,7 +148,7 @@ function SendEmailModal({ open, onOpenChange, leadIds, onComplete }: { open: boo
             <RichTextEditor placeholder="Body…" value={body} onChange={setBody} minHeight="160px" compact aiContext={{ subject, leadId: leadIds.length === 1 ? leadIds[0] : undefined }} />
             </div>
             {tooMany && (
-              <p className="text-xs text-amber-700">Send to at most {LEAD_BULK_SEND_MAX} leads at a time — {leadIds.length} are selected. For more, add them to a sequence.</p>
+              <p className="text-xs text-amber-700 dark:text-amber-400">Send to at most {LEAD_BULK_SEND_MAX} leads at a time — {leadIds.length} are selected. For more, add them to a sequence.</p>
             )}
             <div className="flex gap-2 justify-end">
               <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>

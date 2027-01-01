@@ -103,7 +103,7 @@ export function NotificationsPanel() {
               {f === "all" ? "All" : f === "email_reply" ? "Emails" : f === "are_event" ? "Revenue Engine" : f === "mention" ? "Mentions" : "Notifications"}
               {f === "all" && unreadCount > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px]">{unreadCount}</Badge>}
               {f === "email_reply" && replyCount > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px]">{replyCount}</Badge>}
-              {f === "are_event" && areCount > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px] bg-violet-500/20 text-violet-600">{areCount}</Badge>}
+              {f === "are_event" && areCount > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px] bg-violet-500/20 text-violet-600 dark:text-violet-400">{areCount}</Badge>}
               {f === "mention" && mentionCount > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px] bg-blue-500/20 text-blue-700 dark:text-blue-400">{mentionCount}</Badge>}
             </button>
           ))}
@@ -180,12 +180,12 @@ export function NotificationsPanel() {
                         </Link>
                       )}
                       {isMention && mentionDeepLink && (
-                        <Link href={mentionDeepLink} className="text-[11px] text-violet-600 hover:underline flex items-center gap-1">
+                        <Link href={mentionDeepLink} className="text-[11px] text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1">
                           <AtSign className="size-3" /> View Prospect
                         </Link>
                       )}
                       {isAreEvent && areDeepLink && (
-                        <Link href={areDeepLink} className="text-[11px] text-violet-600 hover:underline flex items-center gap-1">
+                        <Link href={areDeepLink} className="text-[11px] text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1">
                           <Sparkles className="size-3" /> {n.relatedType === "prospect_queue" ? "View prospect" : "View Campaign"}
                         </Link>
                       )}

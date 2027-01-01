@@ -49,9 +49,9 @@ const ROWS: Array<{ key: OutreachSurface; icon: typeof Bot; title: string; what:
 export function OutreachExplainer({ current, className }: { current: OutreachSurface; className?: string }) {
   return (
     <details className={`rounded-lg border bg-card ${className ?? ""}`} data-tour-id="outreach-explainer">
-      <summary className="cursor-pointer px-3 py-2 text-xs font-medium flex items-center gap-2 hover:bg-muted/40 select-none">
-        <HelpCircle className="size-3.5 text-muted-foreground" />
-        Sequences, campaigns, and a campaign's sequences — which is which?
+      <summary className="cursor-pointer px-3 py-2 text-xs font-medium flex flex-wrap items-center gap-x-2 gap-y-1 hover:bg-muted/40 select-none">
+        <HelpCircle className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0">Sequences, campaigns, and a campaign's sequences — which is which?</span>
         <span className="ml-auto text-muted-foreground font-normal">click to expand</span>
       </summary>
       <div className="border-t px-3 py-3">

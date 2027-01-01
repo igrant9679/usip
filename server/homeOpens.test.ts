@@ -36,6 +36,7 @@ import { orphanSeedTasks } from "./services/sampleData";
 import { UNCONFIRMED_FITS_HREF, UNWRITTEN_FITS_HREF, cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome } from "../client/src/lib/homeCards";
 import { taskRecordHref } from "../client/src/lib/taskRecord";
 import { inboxStateFrom, replyFilterFrom } from "../client/src/lib/inboxTabs";
+import { contrastRatio } from "../client/src/lib/accentFill";
 
 const read = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 const ALL = ["recommendations", "people", "companies", "tasks", "recent-replies", "email-stats", "call-stats", "pending-deals", "sequence-stats", "data-health"];
@@ -238,8 +239,10 @@ describe("a card says nothing it doesn't know yet", () => {
 
 describe("the words", () => {
   it("Generate Pipeline can be read: the default theme's label was dark ink on dark blue", () => {
-    // The mocked accent is dark, so its label is white.
-    expect(page()).toMatch(/<button[^>]*style="[^"]*background-color:color-mix[^"]*color:#ffffff[^"]*"[^>]*>(?:(?!<\/button>).)*Generate Pipeline|<button[^>]*style="[^"]*color:#ffffff[^"]*background-color:color-mix[^"]*"[^>]*>(?:(?!<\/button>).)*Generate Pipeline/);
+    // It stands beside others in the plain accent, a shade deeper; the label is chosen for that shade.
+    const [, style] = /<button[^>]*style="([^"]*)"[^>]*>(?:(?!<\/button>).)*Generate Pipeline/.exec(page()) ?? [];
+    const bg = /background-color:(#[0-9a-f]{6})/.exec(style ?? "")?.[1] ?? "", ink = /(?:^|;)color:(#[0-9a-f]{6})/.exec(style ?? "")?.[1] ?? "";
+    expect(contrastRatio(bg, ink), style).toBeGreaterThanOrEqual(4.5);
   });
 
   it("a sender without a name is an address, and a subject is never empty", () => {

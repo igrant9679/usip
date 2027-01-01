@@ -52,7 +52,7 @@ export function ActionCard({
         className={cn(
           "flex size-7 items-center justify-center rounded-full border transition-colors",
           completed
-            ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+            ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-400"
             : "border-border bg-muted/40 text-muted-foreground",
         )}
       >

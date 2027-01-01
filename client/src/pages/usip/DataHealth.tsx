@@ -167,7 +167,7 @@ function MergeDialog({
             {[1, 2, 3].map((i) => <Skeleton key={i} className="h-8 rounded" />)}
           </div>
         ) : recordsQuery.error ? (
-          <p className="text-sm text-rose-700 py-4">Could not load these contacts: {recordsQuery.error.message}</p>
+          <p className="text-sm text-rose-700 dark:text-rose-400 py-4">Could not load these contacts: {recordsQuery.error.message}</p>
         ) : records.length < 2 ? (
           <p className="text-sm text-muted-foreground py-4">This group no longer has two contacts to merge.</p>
         ) : (
@@ -180,7 +180,7 @@ function MergeDialog({
               over to it.
             </p>
             {records.length < ids.length ? (
-              <p className="text-xs text-amber-700 flex items-center gap-1">
+              <p className="text-xs text-amber-700 dark:text-amber-400 flex items-center gap-1">
                 <AlertTriangle className="size-3" />
                 {ids.length - records.length} of this group's records no longer exist and are left out.
               </p>
@@ -783,7 +783,7 @@ function PeopleMergeSection({ by = "email" }: { by?: "email" | "linkedin" }) {
                   </ul>
                 )}
               </div>
-              <p className="text-xs text-rose-700">
+              <p className="text-xs text-rose-700 dark:text-rose-400">
                 This permanently deletes {open.loserIds.length} People row{open.loserIds.length === 1 ? "" : "s"} and cannot be undone.
               </p>
             </div>
