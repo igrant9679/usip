@@ -91,10 +91,11 @@ export function invalidateLeadReads(utils: Utils): Promise<void> {
   ]);
 }
 
-/** Tasks: every task list, the counts, the approval queue, and the attention panel. */
+/** Tasks: every task list, the counts, the approval queue, Home's This week, and the attention panel. */
 export function invalidateTaskReads(utils: Utils): Promise<void> {
   return all([
     utils.tasks.invalidate(),
+    utils.week.invalidate(),
     utils.attention.summary.invalidate(),
   ]);
 }

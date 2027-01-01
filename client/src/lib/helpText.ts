@@ -35,7 +35,8 @@ export interface HelpEntry {
  */
 export const NAV_HELP: Record<string, HelpEntry> = {
   // ── Overview ──
-  "/v2/home": { body: "Your starting point: what needs attention today (Today), or the pipeline numbers (Pipeline). Set as home picks which one Velocity opens on, on every device.", article: "navigating-the-app" },
+  "/v2/home": { body: "Your starting point: what needs attention today (Today), your week by day (This week), or the pipeline numbers (Pipeline). Set as home picks which one Velocity opens on, on every device.", article: "navigating-the-app" },
+  "/v2/home?view=week": { body: "Your week by day: what slipped, what is due, your meetings, and what moved in the pipeline. The This week view of Home.", article: "navigating-the-app" },
   "/v2/home?view=pipeline": { body: "The pipeline at a glance — revenue by period, win/loss, stage funnel, top reps and recent deals. The Pipeline view of Home.", article: "navigating-the-app" },
   "/are/campaigns": { body: "Every Revenue Engine campaign: targeting, copy, prospects, and how each step performed.", article: "are-tuning-campaign" },
   "/pipeline?view=forecast": { body: "The forecast call for a fiscal period (Closed, Commit, Best case, quota pacing, each deal's category), then the open pipeline weighted by win %, with AI commentary." },

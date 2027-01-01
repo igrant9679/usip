@@ -81,7 +81,9 @@ export const TOOL_GROUPS: ToolGroup[] = [
 export const TOOLS: Tool[] = [
   /* ── Daily — the three links above the modules ─────────────────────────── */
   { href: "/v2/home", label: "Home", icon: Home, group: "Daily", primary: true,
-    description: "What needs you, what the autopilots did, and today's numbers — or the pipeline dashboard, whichever you set as home." },
+    description: "What needs you, what the autopilots did, and today's numbers — or your week, or the pipeline dashboard, whichever you set as home." },
+  { href: "/v2/home?view=week", label: "This week", icon: CalendarDays, group: "Daily", tabOf: "/v2/home",
+    description: "Your week by day: what is overdue and due, meetings, who waits for an answer, and what moved in the pipeline. A manager can open anybody's. Home's This week view.", keywords: ["week", "weekly plan", "agenda", "my week", "planner", "due this week"] },
   // One home since 2026-11-08 (U33): the Dashboard is Home's Pipeline view. Off
   // the rail since 2026-12-06 (layout step 1): Home opens it with one click.
   { href: "/v2/home?view=pipeline", label: "Pipeline dashboard", icon: LayoutDashboard, group: "Daily", tabOf: "/v2/home",

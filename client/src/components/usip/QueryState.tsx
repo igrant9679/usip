@@ -14,7 +14,7 @@
  * says the refresh failed, rather than blanking a page that was fine.
  */
 import { useEffect, useState, type ReactNode } from "react";
-import { useQueryClient, type Query } from "@tanstack/react-query";
+import { notifyManager, useQueryClient, type Query } from "@tanstack/react-query";
 import { SearchX } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,9 @@ export function failedActiveQueries(queries: Query[]): Query[] {
   return queries.filter((q) => q.getObserversCount() > 0 && q.state.status === "error" && q.state.data === undefined);
 }
 
+/** The same list when nothing changed, so the banner isn't drawn again on every read of the page. */
+export const sameQueries = (was: Query[], now: Query[]): Query[] => (was.length === now.length && was.every((q, i) => q === now[i]) ? was : now);
+
 /**
  * For pages built from many small cards (Home, Analytics): a card whose query
  * failed showed 0, and a zero you cannot tell from a failure is worse than no
@@ -58,9 +61,10 @@ export function FailedLoadsBanner() {
   const [failed, setFailed] = useState<Query[]>([]);
   useEffect(() => {
     const cache = client.getQueryCache();
-    const check = () => setFailed(failedActiveQueries(cache.getAll()));
+    const check = () => setFailed((was) => sameQueries(was, failedActiveQueries(cache.getAll())));
     check();
-    return cache.subscribe(check);
+    // After the card being drawn, not during it: a card's first read tells the cache while React draws the card.
+    return cache.subscribe(notifyManager.batchCalls(check));
   }, [client]);
   if (failed.length === 0) return null;
   return (

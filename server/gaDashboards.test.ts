@@ -375,12 +375,12 @@ describe("two homes, one choice of where to land (G56)", () => {
     for (const old of [null, undefined, "/", "/dashboard-home2", "javascript:alert(1)"]) expect(homeViewFrom(old)).toBe(null);
   });
 
-  it("'/' opens the chosen home, and Dashboards offers both", () => {
+  it("'/' opens the chosen home, and Dashboards offers each", () => {
     expect(read("client/src/App.tsx")).toContain('<Route path="/"><AuthGate><Home /></AuthGate></Route>');
     const page = read("client/src/pages/usip/Dashboards.tsx");
     expect(page).toContain("{HOME_CHOICES.map((p) => {");
     expect(page).toContain("setHomeView(p.view);");
-    expect(HOME_CHOICES.map((c) => c.href)).toEqual(["/v2/home?view=today", "/v2/home?view=pipeline"]);
+    expect(HOME_CHOICES.map((c) => c.href)).toEqual(["/v2/home?view=today", "/v2/home?view=week", "/v2/home?view=pipeline"]);
   });
 
   it("Home's open deals come from the server's reading, not the default pipeline's stages", () => {
