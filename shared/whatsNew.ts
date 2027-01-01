@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "asks-first",
+    at: "2027-01-01T04:40:00Z",
+    title: "Velocity asks before typed work is left behind",
+    body: "Leave a proposal's details or prices, a deal's win or loss reason, a sequence's settings, a chat agent, a help article, a tour or a meeting you are changing, and Velocity asks first. A half-written note on a campaign's person waits for you under that person. And a deal's reason no longer goes back when you change something beside it.",
+    href: "/v2/sequences",
+  },
+  {
     id: "save-knows", at: "2027-01-01T04:20:00Z",
     title: "Settings: Save tells you whether anything is unsaved",
     body: "In the settings forms, Save is now only on when something has changed, so a Save you can press means it isn't saved yet. Velocity asks before you leave a form with changes in it, and saving one form no longer undoes what you changed in another on the same page. Typing a new AI key no longer clears the model you chose for it.",

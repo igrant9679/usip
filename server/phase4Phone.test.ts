@@ -251,7 +251,8 @@ describe("the audit's screens each use the fix (O58, R78, G65, P45, P59, A65)", 
       // unsaved edits, so it goes through leaveEditor; it still clears the selection.
       const back = f.endsWith("LandingPages.tsx")
         ? /className="md:hidden -ml-2 h-7 gap-1" onClick=\{\(\) => leaveEditor\(\(\) => setSelectedId\(null\)\)\}/
-        : /className="md:hidden -ml-2 h-7 gap-1" onClick=\{\(\) => setSelectedId\(null\)\}/;
+        // 2027-01-01: Chat agents asks too; `open(null)` is the list (asksBeforeLeaving.test.ts).
+        : /className="md:hidden -ml-2 h-7 gap-1" onClick=\{\(\) => open\(null\)\}/;
       expect(s, f).toMatch(back);
     }
     const inbox = read("client/src/pages/usip/UnifiedInbox.tsx");

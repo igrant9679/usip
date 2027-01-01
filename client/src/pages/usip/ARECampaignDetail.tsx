@@ -95,6 +95,7 @@ import { CampaignSourcesCard } from "@/components/usip/are/CampaignSourcesCard";
 import { CampaignBasicsCard } from "@/components/usip/are/CampaignBasicsCard";
 import { UNSAVED_LEAVE_MESSAGE, useRegisterDraft, useSettingsDrafts } from "@/components/usip/are/settingsDrafts";
 import { dropUnsaved, useUnsavedChangesGuard } from "@/lib/leaveGuard";
+import { draftSent, keepDraft, useKeptDraft } from "@/lib/keptDrafts";
 import { basicsChanges, basicsProblem, type BasicsDraft } from "@shared/areCampaignBasics";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
@@ -695,24 +696,32 @@ function ProspectRow({
 function ProspectNotes({ prospectId, campaignId }: { prospectId: number; campaignId: number }) {
   const utils = trpc.useUtils();
   const { data: notes, isLoading } = trpc.are.prospects.listNotes.useQuery({ prospectId });
-  const [draft, setDraft] = useState("");
+  // Kept under the person it is about: a look at Intelligence, or closing the
+  // panel, used to throw a half-written note away.
+  const noteKey = `dossier-note:${prospectId}`;
+  const [draft, setDraft] = useKeptDraft(noteKey);
   const [draftCategory, setDraftCategory] = useState<"general" | "qualification" | "objection" | "follow_up" | "intel">("general");
   const [search, setSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("all");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editBody, setEditBody] = useState("");
+  // The note being edited, as it stands.
+  const [editFrom, setEditFrom] = useState("");
+  useUnsavedChangesGuard(editingId !== null && editBody !== editFrom, "The note you were changing isn't saved yet. Leave without saving it?");
   const { data: workspaceMembers } = trpc.are.prospects.getWorkspaceMembers.useQuery();
   const [mentionQuery, setMentionQuery] = useState("");
   const [showMentionPicker, setShowMentionPicker] = useState(false);
   const [mentionAnchor, setMentionAnchor] = useState<number>(-1);
   // Teammates picked from the @ list, by id (A49): only these are notified,
-  // and only while their @name is still in the note.
-  const [mentioned, setMentioned] = useState<Map<number, string>>(new Map());
+  // and only while their @name is still in the note. Kept with the note.
+  const [picked, setPicked] = useKeptDraft(`${noteKey}:who`);
+  const notified = (workspaceMembers ?? []).filter((m) => m.name && picked.split(",").includes(String(m.userId)) && draft.includes(`@${m.name}`)).map((m) => m.userId);
+  const write = (text: string) => { setDraft(text); if (!text.trim()) setPicked(""); };
 
   const invalidate = () => invalidateCampaignReads(utils);
 
   const addNote = trpc.are.prospects.addNote.useMutation({
-    onSuccess: () => { setDraft(""); setMentioned(new Map()); invalidate(); },
+    onSuccess: (_r, sent) => { draftSent(`dossier-note:${sent.prospectId}`, sent.body); keepDraft(`dossier-note:${sent.prospectId}:who`, ""); invalidate(); },
     onError: (e) => toast.error(e.message),
   });
   // campaignId is passed through to addNote for deep-link generation in mention notifications
@@ -786,11 +795,11 @@ function ProspectNotes({ prospectId, campaignId }: { prospectId: number; campaig
           ))}
         </div>
         <div className="relative">
-          <Textarea aria-label="New note"
+          <Textarea data-kept aria-label="New note"
             value={draft}
             onChange={(e) => {
               const val = e.target.value;
-              setDraft(val);
+              write(val);
               // Detect @mention trigger
               const cursor = e.target.selectionStart ?? val.length;
               const textBefore = val.slice(0, cursor);
@@ -832,7 +841,7 @@ function ProspectNotes({ prospectId, campaignId }: { prospectId: number; campaig
                       const before = draft.slice(0, mentionAnchor);
                       const after = draft.slice(mentionAnchor + mentionQuery.length + 1);
                       setDraft(before + "@" + m.name + " " + after);
-                      setMentioned((prev) => new Map(prev).set(m.userId, String(m.name ?? "")));
+                      setPicked((was) => [...was.split(",").filter(Boolean), m.userId].join(","));
                       setShowMentionPicker(false);
                       setMentionQuery("");
                     }}
@@ -853,7 +862,7 @@ function ProspectNotes({ prospectId, campaignId }: { prospectId: number; campaig
             size="sm" className="gap-1.5 text-xs"
             onClick={() => addNote.mutate({
               prospectId, campaignId, body: draft, category: draftCategory,
-              mentionUserIds: Array.from(mentioned.entries()).filter(([, name]) => name && draft.includes(`@${name}`)).map(([uid]) => uid),
+              mentionUserIds: notified,
             })}
             disabled={!draft.trim() || addNote.isPending}
           >
@@ -915,7 +924,7 @@ function ProspectNotes({ prospectId, campaignId }: { prospectId: number; campaig
                   <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <button
                       className="p-1 rounded-md hover:bg-muted transition-colors"
-                      onClick={() => { setEditingId(note.id); setEditBody(note.body); }}
+                      onClick={() => { setEditingId(note.id); setEditBody(note.body); setEditFrom(note.body); }}
                       title="Edit"
                     >
                       <Pencil className="size-3 text-muted-foreground" />

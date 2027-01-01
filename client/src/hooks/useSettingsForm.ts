@@ -13,9 +13,10 @@ import { useFormFrom } from "./useFormFrom";
  * `stored` is what the server holds for this form alone, or null until it is
  * known. It fills the boxes nobody has touched (useFormFrom), and while one of
  * the others says something else, `dirty` turns Save on and leaving asks.
+ * `record` is which one it is about, where the same page can show another.
  */
-export function useSettingsForm<T extends object>(blank: T, stored: T | null, canEdit = true) {
-  const f = useFormFrom(blank);
+export function useSettingsForm<T extends object>(blank: T, stored: T | null, canEdit = true, record: string | number = "") {
+  const f = useFormFrom(blank, record);
   const { fill, saved: sentIs } = f;
   // By content: the page makes the object anew on every render.
   const key = stored ? JSON.stringify(stored) : null;

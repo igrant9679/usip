@@ -7,6 +7,7 @@ import { zonedDayKey } from "@shared/availability";
 import { formatCalendarDate, storedToCalendarDate } from "@shared/calendarDate";
 import { trpc } from "@/lib/trpc";
 import { askBeforeLeaving, dropUnsaved, useUnsavedChangesGuard } from "@/lib/leaveGuard";
+import { typedIn } from "@/hooks/useFormFrom";
 import { invalidateDealReads } from "@/lib/crmCache";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
@@ -148,6 +149,7 @@ function OverviewTab({ proposal, onRefetch }: { proposal: any; onRefetch: () => 
   // new description no longer rewrites the budget, the deal or the dates, and
   // the activity names the fields that did change (sweep 2026-12-12).
   const [opened, setOpened] = useState(form);
+  useUnsavedChangesGuard(editing && typedIn(form, opened).length > 0, "The changes to this proposal's details aren't saved yet. Leave without saving them?");
 
   const utils = trpc.useUtils();
   // A changed budget is copied onto the linked deal while it is open, so deal reads go stale too (R31).

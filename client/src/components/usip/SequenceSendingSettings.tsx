@@ -10,7 +10,7 @@
  *    step comes due inside the send window in the person's zone. Timing only.
  */
 import { accentFill } from "@/lib/accentFill";
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 import { Send } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { useSettingsForm } from "@/hooks/useSettingsForm";
 import { describeSequenceAutoSend, sequenceAutoSend, type SequenceAutoSendMode } from "@shared/sequenceAutoSend";
 import { invalidateSequenceReads } from "@/lib/entityCache";
 
@@ -26,17 +27,9 @@ export function SequenceSendingSettings({ sequenceId, settings, accent }: { sequ
   const wsAuto = trpc.emailAutoSend.getAutoSendSettings.useQuery(undefined as any, { retry: false });
   const saved = sequenceAutoSend(settings);
   const savedRecipientTime = !!(settings && typeof settings === "object" && (settings as { recipientTime?: unknown }).recipientTime === true);
-  const [mode, setMode] = useState<SequenceAutoSendMode>(saved.mode);
-  const [scoreMin, setScoreMin] = useState<string>(saved.scoreMin == null ? "" : String(saved.scoreMin));
-  const [allowUnscored, setAllowUnscored] = useState<boolean>(saved.allowUnscored ?? false);
-  const [recipientTime, setRecipientTime] = useState<boolean>(savedRecipientTime);
-  useEffect(() => {
-    setMode(saved.mode);
-    setScoreMin(saved.scoreMin == null ? "" : String(saved.scoreMin));
-    setAllowUnscored(saved.allowUnscored ?? false);
-    setRecipientTime(savedRecipientTime);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(settings ?? null)]);
+  const stored = { mode: saved.mode, scoreMin: saved.scoreMin == null ? "" : String(saved.scoreMin), allowUnscored: saved.allowUnscored ?? false, recipientTime: savedRecipientTime };
+  const f = useSettingsForm(stored, stored, true, sequenceId);
+  const { mode, scoreMin, allowUnscored, recipientTime } = f.form;
 
   const save = trpc.sequences.updateMeta.useMutation({
     onSuccess: () => { invalidateSequenceReads(utils); toast.success("Sending settings saved"); },
@@ -58,7 +51,7 @@ export function SequenceSendingSettings({ sequenceId, settings, accent }: { sequ
         <select
           id={modeId}
           value={mode}
-          onChange={(e) => setMode(e.target.value as SequenceAutoSendMode)}
+          onChange={(e) => f.set("mode", e.target.value as SequenceAutoSendMode)}
           className="w-full rounded-md border bg-background px-3 py-2 text-sm"
         >
           <option value="workspace">Follow the workspace setting</option>
@@ -72,18 +65,18 @@ export function SequenceSendingSettings({ sequenceId, settings, accent }: { sequ
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor={scoreId} className="text-xs font-medium">Lowest score that sends</Label>
-            <Input id={scoreId} inputMode="numeric" value={scoreMin} onChange={(e) => setScoreMin(e.target.value)} placeholder={`Workspace's: ${ws?.aiAutoSendScoreMin ?? 70}`} />
+            <Input id={scoreId} inputMode="numeric" value={scoreMin} onChange={(e) => f.set("scoreMin", e.target.value)} placeholder={`Workspace's: ${ws?.aiAutoSendScoreMin ?? 70}`} />
             <p className="text-[11px] text-muted-foreground">0–100. Leads by lead score, contacts by relationship strength, people by priority score.</p>
           </div>
           <div className="flex items-start gap-2 pt-6">
-            <Switch id={`${scoreId}-unscored`} checked={allowUnscored} onCheckedChange={setAllowUnscored} />
+            <Switch id={`${scoreId}-unscored`} checked={allowUnscored} onCheckedChange={(v) => f.set("allowUnscored", v)} />
             <Label htmlFor={`${scoreId}-unscored`} className="text-xs cursor-pointer">Send to people with no score too</Label>
           </div>
         </div>
       )}
 
       <div className="flex items-start gap-2">
-        <Switch id={`${modeId}-tz`} checked={recipientTime} onCheckedChange={setRecipientTime} />
+        <Switch id={`${modeId}-tz`} checked={recipientTime} onCheckedChange={(v) => f.set("recipientTime", v)} />
         <div>
           <Label htmlFor={`${modeId}-tz`} className="text-xs font-medium cursor-pointer">Send in each person's time zone</Label>
           <p className="text-[11px] text-muted-foreground">
@@ -99,7 +92,7 @@ export function SequenceSendingSettings({ sequenceId, settings, accent }: { sequ
         <Button
           size="sm"
           style={accent ? accentFill(accent) : undefined}
-          disabled={save.isPending || scoreBad}
+          disabled={save.isPending || scoreBad || !f.dirty}
           onClick={() => save.mutate({
             id: sequenceId,
             settings: {
@@ -108,7 +101,7 @@ export function SequenceSendingSettings({ sequenceId, settings, accent }: { sequ
               autoSendAllowUnscored: mode === "auto" ? allowUnscored : null,
               recipientTime: recipientTime ? true : null,
             },
-          })}
+          }, { onSuccess: () => f.saved(f.form, mode === "auto" ? { ...f.form, scoreMin: parsedScore == null ? "" : String(parsedScore) } : { ...f.form, scoreMin: "", allowUnscored: false }) })}
         >
           {save.isPending ? "Saving…" : "Save sending settings"}
         </Button>

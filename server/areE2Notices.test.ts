@@ -113,7 +113,8 @@ describe("notes (A49)", () => {
     expect(detail).toContain('const [linkedProspectId, setLinkedProspectId] = useUrlState("prospect", urlParam.id());');
     expect(detail).toContain("const [selectedProspectId, setSelectedProspectId] = useState<number | null>(linkedProspectId);");
     expect(detail).toContain("const dossierOpen = linkedProspectId !== null;");
-    expect(detail).toContain("mentionUserIds: Array.from(mentioned.entries())");
+    // 2027-01-01: who was picked is kept with the note (asksBeforeLeaving.test.ts).
+    expect(detail).toContain("mentionUserIds: notified,");
     expect(detail).not.toContain("onClick={() => deleteNote.mutate({ noteId: note.id })}");
     expect(detail).toContain('{ title: "Delete this note?"');
   });

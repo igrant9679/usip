@@ -12,6 +12,8 @@
 import { accentFill } from "@/lib/accentFill";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { askBeforeLeaving, useUnsavedChangesGuard } from "@/lib/leaveGuard";
+import { typedIn } from "@/hooks/useFormFrom";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { trpc } from "@/lib/trpc";
@@ -57,7 +59,7 @@ export default function ChatAgents() {
   const sessions = (sessionsQ.data as any[]) ?? [];
 
   const create = trpc.chatAgents.create.useMutation({
-    onSuccess: (r: any) => { utils.chatAgents.list.invalidate(); setSelectedId(r.id); toast.success("Chat agent created"); },
+    onSuccess: (r: any) => { utils.chatAgents.list.invalidate(); show(r.id); toast.success("Chat agent created"); },
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
   const update = trpc.chatAgents.update.useMutation({
@@ -69,7 +71,7 @@ export default function ChatAgents() {
     onError: (e: any) => toast.error(e?.message ?? "Could not delete the transcript"),
   });
   const remove = trpc.chatAgents.remove.useMutation({
-    onSuccess: () => { utils.chatAgents.list.invalidate(); setSelectedId(null); toast.success("Deleted"); },
+    onSuccess: () => { utils.chatAgents.list.invalidate(); show(null); toast.success("Deleted"); },
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
 
@@ -92,6 +94,13 @@ export default function ChatAgents() {
       return fresh;
     });
   }, [detail.data]);
+
+  const stored: any = detail.data && form?.id === detail.data.id ? { ...detail.data, qualifyingQuestions: detail.data.qualifyingQuestions ?? [] } : null;
+  const dirty = !!stored && typedIn(form, stored).some((k) => typed.current.has(String(k)));
+  useUnsavedChangesGuard(dirty, "The changes to this chat agent aren't saved yet. Leave without saving them?");
+  /** Another agent, or the list: the one on screen goes, with anything in it that was never saved. */
+  const show = (id: number | null) => { typed.current.clear(); setForm(null); setSelectedId(id); };
+  const open = (id: number | null) => { if (id !== selectedId) askBeforeLeaving(() => show(id)); };
 
   /**
    * Transcript deep link. Every handoff task says `/v2/inbound/chat-agents?session=<token>`;
@@ -216,7 +225,7 @@ export default function ChatAgents() {
             <span className="text-sm font-semibold">Chat agents</span>
             <div className="flex-1" />
             <Button size="sm" className="h-7 gap-1" style={accentFill(accent)}
-              disabled={create.isPending} onClick={() => create.mutate({ name: "Website chat" } as any)}>
+              disabled={create.isPending} onClick={() => askBeforeLeaving(() => create.mutate({ name: "Website chat" } as any))}>
               <Plus className="size-3.5" /> New
             </Button>
           </div>
@@ -224,7 +233,7 @@ export default function ChatAgents() {
             {agents.length === 0 ? (
               <p className="text-xs text-muted-foreground p-3">No chat agents yet. Click <b>New</b> to create one — it captures meetings from your website without sending a single email.</p>
             ) : agents.map((a) => (
-              <button key={a.id} onClick={() => setSelectedId(a.id)}
+              <button key={a.id} onClick={() => open(a.id)}
                 className={`w-full text-left rounded-lg px-3 py-2 border transition-colors ${selectedId === a.id ? "border-primary bg-primary/5" : "border-transparent hover:bg-muted"}`}>
                 <div className="flex items-center gap-2">
                   <span className="text-[13px] font-medium truncate flex-1">{a.name}</span>
@@ -249,7 +258,7 @@ export default function ChatAgents() {
             </div>
           ) : (
             <div className="max-w-2xl mx-auto p-4 sm:p-6 space-y-6">
-              <Button variant="ghost" size="sm" className="md:hidden -ml-2 h-7 gap-1" onClick={() => setSelectedId(null)}>
+              <Button variant="ghost" size="sm" className="md:hidden -ml-2 h-7 gap-1" onClick={() => open(null)}>
                 <ArrowLeft className="size-3.5" /> All agents
               </Button>
               <div className="flex flex-wrap items-center gap-2">
@@ -259,7 +268,7 @@ export default function ChatAgents() {
                 ) : (
                   <Button size="sm" className="h-8 gap-1" style={accentFill(accent)} onClick={() => setField("status", "published")}><Globe className="size-3.5" /> Publish</Button>
                 )}
-                <Button size="sm" className="h-8" disabled={update.isPending} onClick={save}>Save</Button>
+                <Button size="sm" className="h-8" disabled={update.isPending || !dirty} onClick={save}>Save</Button>
               </div>
 
               {/* Autonomy — the thing that decides whether it books */}
@@ -509,7 +518,7 @@ export default function ChatAgents() {
                   )}>
                   <Trash2 className="size-4" /> Delete agent
                 </Button>
-                <Button size="sm" disabled={update.isPending} onClick={save} style={accentFill(accent)}>Save changes</Button>
+                <Button size="sm" disabled={update.isPending || !dirty} onClick={save} style={accentFill(accent)}>Save changes</Button>
               </div>
             </div>
           )}
@@ -606,6 +615,8 @@ function KnowledgeSection({ agentId, accent }: { agentId: number; accent: string
 
   const [draft, setDraft] = useState<{ id?: number; title: string; body: string } | null>(null);
   const rows = (list.data as any[]) ?? [];
+  const was = rows.find((r) => r.id === draft?.id);
+  useUnsavedChangesGuard(!!draft && (draft.title !== (was?.title ?? "") || draft.body !== (was?.body ?? "")), "The fact you were writing isn't saved yet. Leave without saving it?");
 
   return (
     <Section title="What it knows" tourId="chat-knowledge" help="chat.knowledge">
