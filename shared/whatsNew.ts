@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "lists-per-product",
+    title: "Lists, segments and email templates can be for one product",
+    body: "Say which product a list, a segment or an email template is for, and the switch at the top of those pages shows one product's or all. The AI then writes a template about that product alone, and a sequence that sells it is offered its templates first. A product's page counts what is kept for it.",
+    href: "/v2/lists",
+    at: "2027-01-02T00:15:00Z",
+  },
+  {
     id: "ways-in-per-product",
     title: "Forms, landing pages and the website chat can sell one product",
     body: "Choose what a form, a landing page or a chat agent sells. The chat then answers about that product alone, and so does its follow-up email. What the AI writes to people who fill in the form or page is about that product too, unless a campaign or sequence of theirs sells another. The switch at the top shows one product's or all.",

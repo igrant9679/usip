@@ -56,24 +56,24 @@ export function ProductSelect({ value, onChange, none, id, label, className }: {
 }
 
 /** "What it sells", in a form or among settings; `children` says what choosing one does. Nothing is drawn where there is nothing to choose. */
-export function ProductField({ id, value, onChange, children, labelClassName = "text-[13px]" }: { id: string; value: number | null; onChange: (id: number | null) => void; children: React.ReactNode; labelClassName?: string }) {
+export function ProductField({ id, value, onChange, children, labelClassName = "text-[13px]", label = "What it sells", none = "Nothing in particular" }: { id: string; value: number | null; onChange: (id: number | null) => void; children?: React.ReactNode; labelClassName?: string; label?: string; none?: string }) {
   const products = useProductChoices();
   if (!products.any && value == null) return null;
   return (
     <div>
-      <Label htmlFor={id} className={`${labelClassName} mb-1.5`}>What it sells</Label>
-      <ProductSelect id={id} value={value} onChange={onChange} none="Nothing in particular" className="w-full text-sm" />
-      <p className="text-[11px] text-muted-foreground mt-1">{children}</p>
+      <Label htmlFor={id} className={`${labelClassName} mb-1.5`}>{label}</Label>
+      <ProductSelect id={id} value={value} onChange={onChange} none={none} className="w-full text-sm" />
+      {children && <p className="text-[11px] text-muted-foreground mt-1">{children}</p>}
     </div>
   );
 }
 
 /** What something sells, under its name in a list. */
-export function ProductMark({ id }: { id: number | null | undefined }) {
+export function ProductMark({ id, verb = "Sells" }: { id: number | null | undefined; verb?: "Sells" | "For" }) {
   const name = useProductChoices().nameOf(id);
   if (!name) return null;
   return (
-    <span data-product-mark className="flex min-w-0 items-center gap-0.5 mt-0.5 text-[10px] font-normal text-muted-foreground" title={`Sells ${name}`}>
+    <span data-product-mark className="flex min-w-0 items-center gap-0.5 mt-0.5 text-[10px] font-normal text-muted-foreground" title={`${verb} ${name}`}>
       <Package aria-hidden className="size-2.5 shrink-0" /> <span className="truncate">{name}</span>
     </span>
   );

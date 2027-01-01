@@ -3361,6 +3361,8 @@ export const emailTemplates = mysqlTable(
     designData: json("designData").notNull(), // [{id, type, props, sortOrder}]
     htmlOutput: text("htmlOutput"),           // compiled inline-CSS HTML
     plainOutput: text("plainOutput"),         // plain-text fallback
+    /** The product it is for (owner, 2027-01-01); null for all of them. Migration 0491. */
+    productId: int("productId"),
     status: mysqlEnum("status", ["draft", "active", "archived"]).default("draft").notNull(),
     // Sharing (Migration 0105): team = visible/usable by everyone; private = owner + managers only.
     visibility: mysqlEnum("visibility", ["private", "team"]).default("team").notNull(),
@@ -3652,6 +3654,8 @@ export const audienceSegments = mysqlTable(
     rules: json("rules").notNull(),
     /** Migration 0363 (audit P21, F42): the table the segment reads, "people" or "contacts"; the count below is of that table. */
     subject: varchar("subject", { length: 16 }).default("people").notNull(),
+    /** The product it is for (owner, 2027-01-01); null for all of them. Migration 0491. */
+    productId: int("productId"),
     /** When migration 0363 moved this segment from CRM contacts to People; null for one made on People. */
     movedToPeopleAt: timestamp("movedToPeopleAt"),
     contactCount: int("contactCount").default(0),
@@ -3678,6 +3682,8 @@ export const recordLists = mysqlTable(
     name: varchar("name", { length: 200 }).notNull(),
     entityType: varchar("entity_type", { length: 16 }).default("people").notNull(), // people | companies
     description: text("description"),
+    /** The product it is for (owner, 2027-01-01); null for all of them. Migration 0491. */
+    productId: int("productId"),
     createdByUserId: int("created_by_user_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),

@@ -16,8 +16,8 @@ import { ModuleHub, type ModuleTab } from "@/components/usip/ModuleHub";
 import { LISTS_HOME } from "@/lib/moduleRoutes";
 
 export const LISTS_TABS: readonly ModuleTab[] = [
-  { id: "lists", label: "Lists", title: "People and company lists you keep by hand", Page: lazyChunk(() => import("@/pages/usip/Lists")) },
-  { id: "segments", label: "Segments", title: "Rules that pick people from People and stay current", Page: lazyChunk(() => import("@/pages/usip/Segments")) },
+  { id: "lists", label: "Lists", title: "People and company lists you keep by hand", Page: lazyChunk(() => import("@/pages/usip/Lists")), byProduct: true },
+  { id: "segments", label: "Segments", title: "Rules that pick people from People and stay current", Page: lazyChunk(() => import("@/pages/usip/Segments")), byProduct: true },
   { id: "auto-enroll", label: "Auto-enroll rules", title: "Enrol a segment's people into a sequence every hour", Page: lazyChunk(() => import("@/pages/usip/SegmentRules")) },
 ];
 

@@ -74,7 +74,7 @@ export default function Products() {
                               confirmLabel="Archive" onConfirm={() => setActive.mutate({ id: p.id, patch: { active: false } })}><Archive className="size-3.5" /></ConfirmButton>
                           : <Button aria-label={`Restore ${p.name}`} size="sm" variant="ghost" disabled={setActive.isPending} onClick={() => setActive.mutate({ id: p.id, patch: { active: true } })}><ArchiveRestore className="size-3.5" /></Button>}
                         <ConfirmButton size="sm" variant="ghost" ariaLabel={`Delete ${p.name}`} title={`Delete "${p.name}"?`}
-                          description="Removes the product and its customer profile for good. One that a campaign or sequence sells, or that is on a deal or quote, can't be deleted: archive it instead."
+                          description="Removes the product and its customer profile for good. Its lists, segments and email templates stay, for any product. One that a campaign, sequence, form, landing page or chat sells, or that is on a deal or quote, can't be deleted: archive it instead."
                           confirmLabel="Delete" onConfirm={() => del.mutate({ id: p.id })}><Trash2 className="size-3.5" /></ConfirmButton>
                       </td>
                     </tr>

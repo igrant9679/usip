@@ -23,6 +23,7 @@ export type TemplateChoice = {
   subject?: string | null;
   htmlOutput?: string | null;
   status?: string | null;
+  productId?: number | null;
 };
 
 /** An empty rich-text editor leaves markup behind, so markup alone is not writing. */
@@ -43,6 +44,21 @@ export function templateWouldReplace(step: EmailStep): boolean {
  */
 export function usableTemplates<T extends TemplateChoice>(list: readonly T[]): T[] {
   return list.filter((t) => t.status !== "archived" && hasBodyContent(t.htmlOutput));
+}
+
+/**
+ * The templates for a sequence that sells one product, its own first (owner,
+ * 2027-01-01). Another product's come last and say so: none is hidden, since a
+ * template may be worth borrowing. One group without a name where the sequence
+ * sells nothing in particular.
+ */
+export function templatesByProduct<T extends TemplateChoice>(list: readonly T[], productId: number | null | undefined, name: string | null): Array<{ label: string | null; templates: T[] }> {
+  if (productId == null || !list.some((t) => t.productId != null)) return list.length ? [{ label: null, templates: [...list] }] : [];
+  return [
+    { label: `For ${name ?? "this product"}`, templates: list.filter((t) => t.productId === productId) },
+    { label: "For any product", templates: list.filter((t) => t.productId == null) },
+    { label: "For another product", templates: list.filter((t) => t.productId != null && t.productId !== productId) },
+  ].filter((g) => g.templates.length > 0);
 }
 
 /**

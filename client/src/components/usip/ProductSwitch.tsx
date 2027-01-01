@@ -20,14 +20,18 @@ export function ProductSwitch() {
   );
 }
 
-/** The same on a page whose list has no filters, while the top bar is too narrow for it. */
+/**
+ * The same on a page whose list has no filters, while the top bar is too narrow
+ * for it. The bar is the page less its padding (2rem), so it has room from 48rem
+ * and the page hands over at 50: at 48, a window of 1024 showed neither (2027-01-01).
+ */
 export function ProductSwitchHere() {
   const view = useProductView();
   if (!view.products.any) return null;
   return (
-    <div className="flex min-w-0 items-center gap-2 @3xl/page:hidden" data-product-switch-here>
+    <div className="flex min-w-0 items-center gap-2 @min-[50rem]/page:hidden" data-product-switch-here>
       <Package aria-hidden className={view.productId == null ? "size-4 shrink-0 text-muted-foreground" : "size-4 shrink-0 text-primary"} />
-      <ProductSelect value={view.productId} onChange={view.set} none="All products" label="Product to show" className="h-8 w-full min-w-0 text-sm" />
+      <ProductSelect value={view.productId} onChange={view.set} none="All products" label="Product to show" className="h-8 w-full min-w-0 max-w-xs text-sm" />
     </div>
   );
 }

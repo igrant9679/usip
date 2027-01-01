@@ -11,9 +11,10 @@ import { workspaceProcedure } from "../_core/workspace";
 import { z } from "zod";
 import { listMemberCounts, listMemberPage } from "../services/listMembers";
 import { getDb } from "../db";
-import { recordLists, recordListMembers, prospects, accounts } from "../../drizzle/schema";
+import { recordLists, recordListMembers, products, prospects, accounts } from "../../drizzle/schema";
 import { eq, and, inArray, desc, isNull } from "drizzle-orm";
 import { affectedRowsOf } from "../_core/claim";
+import { assertInWorkspace } from "../services/foreignIds";
 
 /**
  * Delete this workspace's lists among `ids`, with their memberships, in one
@@ -63,15 +64,19 @@ export const recordListsRouter = router({
       entityType: z.enum(["people", "companies"]).default("people"),
       // Entered in the New list dialog now (audit 2026-10-20, U31).
       description: z.string().trim().max(1000).optional(),
+      /** The product it is for (owner, 2027-01-01). */
+      productId: z.number().int().positive().nullish(),
     }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new Error("Database unavailable");
+      await assertInWorkspace(db, products, input.productId, ctx.workspace.id, "Product");
       const [res] = await db.insert(recordLists).values({
         workspaceId: ctx.workspace.id,
         name: input.name,
         entityType: input.entityType,
         description: input.description || null,
+        productId: input.productId ?? null,
         createdByUserId: ctx.user.id,
       });
       return { id: Number((res as any).insertId) };
@@ -83,13 +88,16 @@ export const recordListsRouter = router({
       id: z.number(),
       name: z.string().trim().min(1, "Give the list a name").max(200).optional(),
       description: z.string().trim().max(1000).nullable().optional(),
+      productId: z.number().int().positive().nullable().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new Error("Database unavailable");
-      const patch: { name?: string; description?: string | null; updatedAt: Date } = { updatedAt: new Date() };
+      await assertInWorkspace(db, products, input.productId, ctx.workspace.id, "Product");
+      const patch: { name?: string; description?: string | null; productId?: number | null; updatedAt: Date } = { updatedAt: new Date() };
       if (input.name !== undefined) patch.name = input.name;
       if (input.description !== undefined) patch.description = input.description || null;
+      if (input.productId !== undefined) patch.productId = input.productId;
       const [res] = await db.update(recordLists).set(patch)
         .where(and(eq(recordLists.id, input.id), eq(recordLists.workspaceId, ctx.workspace.id)));
       if (affectedRowsOf(res) === 0) {

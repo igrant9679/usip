@@ -232,8 +232,8 @@ describe("Email Builder and snippets", () => {
 
   it("the streaming rewrite takes the sector too", () => {
     const route = read("server/emailBuilderStreamRoute.ts");
-    expect(route).toContain(`research: sectorId ? { surface: "outreach", sectorId } : undefined,`);
-    expect(read("client/src/pages/usip/EmailBuilder.tsx")).toContain("body: { content: original, instruction, sectorId: sectorRef.current }, signal: controller.signal,");
+    expect(route).toContain(`research: sectorId || productId ? { surface: "outreach", sectorId, productId } : undefined,`);
+    expect(read("client/src/pages/usip/EmailBuilder.tsx")).toContain("body: { content: original, instruction, sectorId: sectorRef.current, productId: productRef.current }, signal: controller.signal,");
   });
 });
 

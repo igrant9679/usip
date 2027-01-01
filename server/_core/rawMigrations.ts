@@ -6161,6 +6161,14 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE INDEX `ix_lead_email` ON `leads` (`workspaceId`, `email`)",
     ],
   },
+  // What a deal's stage is for, and what to do in it (owner, 2027-01-01). Empty
+  // columns a release ahead of the code that reads them, as 0490. Additive.
+  {
+    name: "0494_stage_guidance.sql",
+    statements: [
+      "ALTER TABLE `crm_pipeline_stages` ADD COLUMN `goal` varchar(300) NULL, ADD COLUMN `steps` json NULL",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

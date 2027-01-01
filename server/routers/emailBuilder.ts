@@ -14,6 +14,7 @@ import {
   brandVoiceProfiles,
   emailSnippets,
   emailTemplates,
+  products,
 } from "../../drizzle/schema";
 import {
   adminWsProcedure,
@@ -28,6 +29,7 @@ import { HUMAN_COPY_RULES } from "../services/humanCopy";
 import { buildBrandContext } from "../services/brandContext";
 import { rankOf } from "../_core/workspace";
 import { assertOwnSettings } from "../services/sharedSettings";
+import { assertInWorkspace } from "../services/foreignIds";
 
 /**
  * Templates and snippets go to many recipients, so no one prospect's research
@@ -36,6 +38,10 @@ import { assertOwnSettings } from "../services/sharedSettings";
 const SectorChoice = z.number().int().positive().optional();
 export const sectorResearch = (sectorId: number | undefined): ResearchUse | undefined =>
   sectorId ? { surface: "outreach", sectorId } : undefined;
+/** The same, and the product the template is for: the AI then writes about that one alone (owner, 2027-01-01). */
+const ProductChoice = z.number().int().positive().nullish();
+export const templateResearch = (sectorId: number | undefined, productId: number | null | undefined): ResearchUse | undefined =>
+  productId ? { surface: "outreach", sectorId, productId } : sectorResearch(sectorId);
 
 /** manager+ see/edit all shared assets; reps are limited to team-visible + their own. */
 function isManagerPlus(role: string): boolean {
@@ -224,13 +230,17 @@ export const emailTemplatesRouter = router({
         category: z.string().default("general"),
         subject: z.string().default(""),
         designData: z.array(z.any()).default([]),
+        /** The product it is for. */
+        productId: ProductChoice,
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      await assertInWorkspace(db, products, input.productId, ctx.workspace.id, "Product");
       const [result] = await db.insert(emailTemplates).values({
         workspaceId: ctx.workspace.id,
+        productId: input.productId ?? null,
         name: input.name,
         description: input.description ?? null,
         category: input.category,
@@ -260,6 +270,7 @@ export const emailTemplatesRouter = router({
           .optional()
           .transform((d) => (d && !Array.isArray(d) ? d.blocks : d)),
         status: z.enum(["draft", "active", "archived"]).optional(),
+        productId: ProductChoice,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -280,6 +291,8 @@ export const emailTemplatesRouter = router({
         throw new TRPCError({ code: "FORBIDDEN", message: "This is a shared template — duplicate it to make your own editable copy." });
       }
 
+      await assertInWorkspace(db, products, input.productId, ctx.workspace.id, "Product");
+
       const designData = (input.designData ?? existing.designData) as Block[];
       const subject = input.subject ?? existing.subject ?? "";
       const htmlOutput = renderDesignToHtml(designData, subject, {}, { resolveTags: false });
@@ -293,6 +306,7 @@ export const emailTemplatesRouter = router({
           ...(input.subject !== undefined && { subject: input.subject }),
           ...(input.designData !== undefined && { designData: input.designData }),
           ...(input.status !== undefined && { status: input.status }),
+          ...(input.productId !== undefined && { productId: input.productId }),
           htmlOutput,
         })
         .where(
@@ -322,6 +336,7 @@ export const emailTemplatesRouter = router({
       if (!src) throw new TRPCError({ code: "NOT_FOUND" });
       const [result] = await db.insert(emailTemplates).values({
         workspaceId: ctx.workspace.id,
+        productId: src.productId,
         name: `${src.name} (copy)`,
         description: src.description,
         category: src.category,
@@ -439,6 +454,7 @@ export const emailTemplatesRouter = router({
         instruction: z.enum(["rewrite", "shorten", "lengthen", "make_formal", "make_casual"]),
         tone: z.string().optional(),
         sectorId: SectorChoice,
+        productId: ProductChoice,
       }),
     )
     .mutation(async ({ input }) => {
@@ -464,7 +480,7 @@ ${HUMAN_COPY_RULES}`,
           },
           { role: "user", content: `${prompt}\n\n---\n${input.content}` },
         ],
-        research: sectorResearch(input.sectorId),
+        research: templateResearch(input.sectorId, input.productId),
       });
       const rewritten = (res as any).choices?.[0]?.message?.content ?? input.content;
       return { content: rewritten };
@@ -479,6 +495,7 @@ ${HUMAN_COPY_RULES}`,
         includeHeader: z.boolean().default(true),
         includeCta: z.boolean().default(true),
         sectorId: SectorChoice,
+        productId: ProductChoice,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -503,7 +520,7 @@ Rules:
 
       // Inject the seller's own company + brand voice (migration 0125) so the
       // draft describes THIS workspace and follows its voice — "" when unset.
-      const brandBlock = await buildBrandContext(ctx.workspace.id);
+      const brandBlock = await buildBrandContext(ctx.workspace.id, { productId: input.productId });
       const systemContentWithBrand = brandBlock ? `${systemPrompt}\n\n${brandBlock}` : systemPrompt;
 
       const res = await invokeLLM({
@@ -527,7 +544,7 @@ Rules:
         },
         max_tokens: 1500,
         workspaceId: ctx.workspace.id,
-        research: sectorResearch(input.sectorId),
+        research: templateResearch(input.sectorId, input.productId),
       });
       const raw = (res as any).choices?.[0]?.message?.content ?? "{}";
       let parsed: { subject?: string; blocks?: any[] };
@@ -554,6 +571,7 @@ Rules:
         currentSubject: z.string().optional(),
         count: z.number().min(1).max(8).default(5),
         sectorId: SectorChoice,
+        productId: ProductChoice,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -575,7 +593,7 @@ Email body:
 ${input.bodyText.slice(0, 3000)}`,
           },
         ],
-        research: sectorResearch(input.sectorId),
+        research: templateResearch(input.sectorId, input.productId),
         // outputSchema forces valid JSON on Anthropic (was prose → empty fallback).
         outputSchema: {
           name: "subject_suggestions",

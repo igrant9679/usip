@@ -49,7 +49,7 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/people": { body: "Saved: every person you've imported or sourced, the database the rest of the app draws on. Net new: people in your prospect sources who are not here yet. Inbound enquiries still to be qualified are Leads.", article: "leads-contacts-accounts" },
   "/v2/companies": { body: "The organisations behind your contacts, with the enrichment data found for each, and Mindmaps for account maps.", article: "leads-contacts-accounts" },
   "/v2/companies/mindmaps": { body: "Account maps — org charts, buying committees, deal plans — with tasks and notes made from them. A tab of Companies." },
-  "/v2/lists": { body: "Who you target: hand-picked lists, segments that stay current, and auto-enroll rules that put a segment into a sequence, as tabs." },
+  "/v2/lists": { body: "Who you target: hand-picked lists, segments that stay current, and auto-enroll rules that put a segment into a sequence, as tabs. With more than one product, a list or segment can say which one it is for." },
   "/v2/saved-people": { body: "People you saved from a prospect search, before deciding whether to work them." },
   "/v2/saved-companies": { body: "Companies you saved from a search, ready to pull contacts from." },
   // Re-keyed 2026-12-06 (layout step 2): Find prospects and Source search are
@@ -70,7 +70,7 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/v2/lists/segments": { body: "Saved filters over the people in People that stay up to date as data changes. A tab of Lists." },
   "/v2/lists/auto-enroll": { body: "Every hour, each rule that is on enrols the people its segment matches into its sequence. A tab of Lists." },
   "/v2/settings/sending-accounts": { body: "The mailboxes and services that actually send your email, with per-account daily limits.", article: "email-sending-preferences" },
-  "/email-builder": { body: "Design reusable email templates and snippets.", article: "email-builder-templates" },
+  "/email-builder": { body: "Design reusable email templates and snippets. Say which product a template is for and the AI writes about that one alone.", article: "email-builder-templates" },
   "/v2/emails": { body: "Every email sitewide — campaign and sequence steps, CRM sends, Inbox mail, proposals, system notifications and inbound replies — with what it was part of and what came back.", article: "email-drafts-sending" },
   "/v2/calls": { body: "Call logs and outcomes, including AI voice-agent calls.", article: "calls-page" },
   "/v2/tasks": { body: "Your to-do queue. AI-proposed tasks land here for approval before they become real work.", article: "autonomy-control-center" },

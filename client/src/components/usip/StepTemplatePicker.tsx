@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
-import { templateWouldReplace, usableTemplates, type EmailStep, type TemplateChoice } from "@/lib/sequenceSteps";
+import { useProductChoices } from "@/components/usip/ProductSelect";
+import { templatesByProduct, templateWouldReplace, usableTemplates, type EmailStep, type TemplateChoice } from "@/lib/sequenceSteps";
 import { useState } from "react";
 import { Link } from "wouter";
 
@@ -10,14 +11,17 @@ import { Link } from "wouter";
  * the steps can't be changed right now; the server refuses edits while a
  * sequence is running, and a pick that looked saved would not be.
  */
-export function StepTemplatePicker({ step, blocked, onPick }: {
+export function StepTemplatePicker({ step, blocked, productId, onPick }: {
   step: EmailStep;
   blocked: string | null;
+  /** What the sequence sells: its own templates are offered first. */
+  productId?: number | null;
   onPick: (template: TemplateChoice) => void;
 }) {
   const query = trpc.emailTemplates.list.useQuery({ status: "all" });
   const all = (query.data ?? []) as TemplateChoice[];
   const templates = usableTemplates(all);
+  const groups = templatesByProduct(templates, productId, useProductChoices().nameOf(productId));
   const linked = step.templateId ? all.find((t) => t.id === step.templateId) : undefined;
   const [pending, setPending] = useState<TemplateChoice | null>(null);
 
@@ -41,7 +45,10 @@ export function StepTemplatePicker({ step, blocked, onPick }: {
           <option value="">
             {query.isLoading ? "Loading templates…" : query.isError ? "Templates could not be loaded" : templates.length === 0 ? "No templates yet" : "Use a template…"}
           </option>
-          {templates.map((t) => <option key={t.id} value={t.id}>{t.name || `Template ${t.id}`}</option>)}
+          {groups.map((g) => {
+            const options = g.templates.map((t) => <option key={t.id} value={t.id}>{t.name || `Template ${t.id}`}</option>);
+            return g.label ? <optgroup key={g.label} label={g.label}>{options}</optgroup> : options;
+          })}
         </select>
         {blocked && <span className="text-[11px] text-muted-foreground">{blocked}</span>}
         {step.templateId && (

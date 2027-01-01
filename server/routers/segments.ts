@@ -2,12 +2,13 @@ import { router } from "../_core/trpc";
 import { workspaceProcedure } from "../_core/workspace";
 import { z } from "zod";
 import { getDb } from "../db";
-import { audienceSegments, campaigns, contacts, prospects, segmentSequenceRules } from "../../drizzle/schema";
+import { audienceSegments, campaigns, contacts, products, prospects, segmentSequenceRules } from "../../drizzle/schema";
 import { eq, and, desc, inArray, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { segmentProblem, segmentSubjectOf, unmappedRules, unmappedSentence, type SegmentSubject } from "@shared/segmentRules";
 import { countSegment, segmentWhere } from "../services/segmentSql";
 import { getWorkspaceTimezone } from "../services/workspaceTimezone";
+import { assertInWorkspace } from "../services/foreignIds";
 
 // ─── Rule schema ──────────────────────────────────────────────────────────────
 const RuleSchema = z.object({
@@ -67,12 +68,15 @@ export const segmentsRouter = router({
       description: z.string().optional(),
       matchType: z.enum(["all", "any"]).default("all"),
       rules: z.array(RuleSchema),
+      /** The product it is for (owner, 2027-01-01). */
+      productId: z.number().int().positive().nullish(),
     }))
     .mutation(async ({ ctx, input }) => {
       // New segments are on People (audit 2026-10-20, P21).
       assertSavable(input.rules, "people");
       const db = await getDb();
       if (!db) throw new Error("Database unavailable");
+      await assertInWorkspace(db, products, input.productId, ctx.workspace.id, "Product");
 
       const count = await countSegment(db, ctx.workspace.id, input.rules, input.matchType, "people");
 
@@ -83,6 +87,7 @@ export const segmentsRouter = router({
         matchType: input.matchType,
         rules: input.rules,
         subject: "people",
+        productId: input.productId ?? null,
         contactCount: count,
         lastEvaluatedAt: new Date(),
         createdByUserId: ctx.user.id,
@@ -97,10 +102,13 @@ export const segmentsRouter = router({
       description: z.string().optional(),
       matchType: z.enum(["all", "any"]),
       rules: z.array(RuleSchema),
+      /** Left out, it stays what it was. */
+      productId: z.number().int().positive().nullable().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new Error("Database unavailable");
+      await assertInWorkspace(db, products, input.productId, ctx.workspace.id, "Product");
       const [seg] = await db.select({ subject: audienceSegments.subject }).from(audienceSegments)
         .where(and(eq(audienceSegments.id, input.id), eq(audienceSegments.workspaceId, ctx.workspace.id)));
       if (!seg) throw new TRPCError({ code: "NOT_FOUND", message: "That segment is not in this workspace." });
@@ -118,6 +126,7 @@ export const segmentsRouter = router({
           description: input.description ?? null,
           matchType: input.matchType,
           rules: input.rules,
+          ...(input.productId !== undefined && { productId: input.productId }),
           contactCount: count,
           lastEvaluatedAt: new Date(),
         })
