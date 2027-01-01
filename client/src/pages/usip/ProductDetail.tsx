@@ -1,6 +1,6 @@
 /**
  * One product or service: what it does, what it costs, who it is for and the
- * campaigns that sell it (owner, 2027-01-01: several products in one
+ * campaigns and sequences that sell it (owner, 2027-01-01: several products in one
  * workspace, each with its own customers).
  */
 import { useState, type ReactNode } from "react";
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { DetailFact, DetailHeader, DetailSection, RecordLayout, RecordPage } from "@/components/usip/DetailShell";
 import { ProductDialog } from "@/components/usip/ProductDialog";
 import { QueryError, Shell } from "@/components/usip/Shell";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { areStatusLabel } from "@shared/areCampaignLabels";
 import { productPriceText } from "@shared/productProfile";
@@ -39,6 +40,7 @@ export default function ProductDetail() {
   const q = trpc.products.get.useQuery({ id }, { enabled: valid });
   const list = trpc.products.list.useQuery();
   const { isManager: canDescribe, isAdmin: canTeach } = useWorkspaceRole();
+  const { can } = usePermissions();
   const [editing, setEditing] = useState(false);
   const p = q.data;
 
@@ -145,6 +147,21 @@ export default function ProductDetail() {
                     <li key={c.id} className="flex items-center gap-2 py-1.5">
                       <Link href={`/are/campaigns/${c.id}`} className="min-w-0 break-words text-sm font-medium hover:underline">{c.name}</Link>
                       <Badge variant="outline" className="text-[10px] shrink-0">{areStatusLabel(c.status)}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </DetailSection>
+            <DetailSection title="Sequences that sell it" tag={p.sequences.length ? String(p.sequences.length) : undefined}
+              action={p.active && can("manage_sequences") && <Link href={`/v2/sequences?new=1&product=${p.id}`} className="text-xs underline">New sequence</Link>}>
+              {p.sequences.length === 0 ? (
+                <p className="text-sm text-muted-foreground">None yet. One you have already can take it on under its Settings.</p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {p.sequences.map((s) => (
+                    <li key={s.id} className="flex items-center gap-2 py-1.5">
+                      <Link href={`/v2/sequences/${s.id}`} className="min-w-0 break-words text-sm font-medium hover:underline">{s.name}</Link>
+                      <Badge variant="outline" className="text-[10px] shrink-0 capitalize">{s.status}</Badge>
                     </li>
                   ))}
                 </ul>

@@ -13,7 +13,7 @@
  * Each sequence's own Report tab has its numbers.
  */
 import { accentFill } from "@/lib/accentFill";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { forbiddenMessage } from "@/lib/forbidden";
 import { useLocation } from "wouter";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
@@ -39,7 +39,7 @@ import {
 import {
   Send, Plus, ArrowUpDown,
   UserCircle2, Activity, Share2,
-  MoreHorizontal, ExternalLink, Layers, Lock, Users, Sparkles, BookOpen, PenLine,
+  MoreHorizontal, ExternalLink, Layers, Lock, Package, Users, Sparkles, BookOpen, PenLine,
 } from "lucide-react";
 import { toast } from "sonner";
 import { isAdminRole } from "@shared/roleRank";
@@ -50,6 +50,10 @@ import {
 } from "@/components/usip/ListKit";
 import { RecordCards } from "@/components/usip/RecordCards";
 import { useIsMobile } from "@/hooks/useMobile";
+import { ProductSelect } from "@/components/usip/ProductSelect";
+import { ProductFilterGroup } from "@/components/usip/ProductSwitch";
+import { useProductView } from "@/hooks/useProductView";
+import { Label } from "@/components/ui/label";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { invalidateCampaignReads, invalidateSequenceReads } from "@/lib/entityCache";
 
@@ -88,6 +92,7 @@ type Sequence = {
   visibility?: string | null;
   sourceTemplateId?: number | null;
   assignedToUserId?: number | null;
+  productId?: number | null;
 };
 
 function fmtWhen(d?: string | Date | null): string {
@@ -180,7 +185,10 @@ export default function SequencesV2() {
   // Below md the filter rail is a sheet the toolbar's Filters button opens.
   const phone = useIsMobile();
   const [filtersSheet, setFiltersSheet] = useState(false);
-  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set(["Status", "Owned by"]));
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set(["Status", "Owned by", "What it sells"]));
+  // Which product's sequences (owner, 2027-01-01): the top bar's switch, and the same choice among the filters.
+  const view = useProductView();
+  const products = view.products;
   // sequences.create / fork refuse a member whose manage_sequences is denied.
   const { can } = usePermissions();
   const [choiceOpen, setChoiceOpen] = useState(false);
@@ -188,18 +196,37 @@ export default function SequencesV2() {
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
+  /** What the new one sells, whichever way it is made. */
+  const [newProduct, setNewProduct] = useState<number | null>(null);
+  const startNew = (productId: number | null) => { setNewProduct(productId); setChoiceOpen(true); };
+  // ?new=1&product=ID (a product's own page) opens it on that product, once.
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search);
+    if (asked.get("new") !== "1") return;
+    startNew(Number(asked.get("product")) || null);
+    setLocation("/v2/sequences", { replace: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const createWith = (name: string, steps: any[] = []) => createMut.mutate({ name, steps } as any);
+  const createWith = (name: string, steps: any[] = []) => createMut.mutate({ name, steps, productId: newProduct });
+  const productField = (id: string) => products.any && (
+    <div>
+      <Label htmlFor={id} className="text-[13px] font-medium mb-1.5">What it sells</Label>
+      <ProductSelect id={id} value={newProduct} onChange={setNewProduct} none="Nothing in particular" className="w-full text-sm" />
+      <p className="text-[11px] text-muted-foreground mt-1">With one chosen, its AI steps and the AI's answers to replies are about that product alone.</p>
+    </div>
+  );
 
   const toggleGroup = (k: string) => setOpenGroups((p) => { const n = new Set(p); n.has(k) ? n.delete(k) : n.add(k); return n; });
   const toggleStatus = (s: string) => setStatusSel((p) => { const n = new Set(p); n.has(s) ? n.delete(s) : n.add(s); return n; });
 
+  const ofProduct = view.productId == null ? sequences : sequences.filter((s) => s.productId === view.productId);
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
     const out = sequences.filter((s) => {
       if (q && !s.name.toLowerCase().includes(q)) return false;
       if (statusSel.size && !statusSel.has(s.status)) return false;
       if (ownerMine && s.ownerUserId !== user?.id) return false;
+      if (view.productId != null && s.productId !== view.productId) return false;
       return true;
     });
     const cmp: Record<string, (a: Sequence, b: Sequence) => number> = {
@@ -208,13 +235,17 @@ export default function SequencesV2() {
       enrolled: (a, b) => (b.enrolledCount ?? 0) - (a.enrolledCount ?? 0),
     };
     return [...out].sort(cmp[sort] ?? cmp.updated);
-  }, [sequences, search, statusSel, ownerMine, sort, user?.id]);
+  }, [sequences, search, statusSel, ownerMine, sort, user?.id, view.productId]);
 
-  const activeCount = statusSel.size + (ownerMine ? 1 : 0) + (search ? 1 : 0);
-  const clearFilters = () => { setStatusSel(new Set()); setOwnerMine(false); setSearch(""); };
+  const activeCount = statusSel.size + (ownerMine ? 1 : 0) + (search ? 1 : 0) + (view.productId != null ? 1 : 0);
+  const clearFilters = () => { setStatusSel(new Set()); setOwnerMine(false); setSearch(""); if (view.productId != null) view.set(null); };
 
   const privateMark = (
     <span className="flex items-center gap-0.5 mt-0.5 text-[10px] font-normal text-muted-foreground" title="Only its owner, managers and the rep it is assigned to see it"><Lock className="size-2.5" /> Private</span>
+  );
+
+  const sells = (s: (typeof rows)[number]) => products.nameOf(s.productId) && (
+    <span data-sequence-product className="flex items-center gap-0.5 mt-0.5 text-[10px] font-normal text-muted-foreground" title={`Sells ${products.nameOf(s.productId)}`}><Package className="size-2.5 shrink-0" /> <span className="truncate">{products.nameOf(s.productId)}</span></span>
   );
 
   // A sequence's own actions: the table's last column and a phone card's footer.
@@ -250,14 +281,14 @@ export default function SequencesV2() {
   );
 
   return (
-    <Shell title="Sequences">
+    <Shell title="Sequences" byProduct>
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
       <ListPage accent={accent}>
         {/* What is holding sends right now, if anything (audit 2026-10-20, U1). */}
         <SendingStatusBar surface="sequences" className="shrink-0" />
         <ListPageHeader icon={Send} title="Sequences" accent={accent}>
-          {can("manage_sequences") && <Button size="sm" className="h-7 gap-1.5" style={accentFill(accent)} data-tour-id="sequences-new-button" onClick={() => setChoiceOpen(true)}><Plus className="size-3.5" /> Create sequence</Button>}
+          {can("manage_sequences") && <Button size="sm" className="h-7 gap-1.5" style={accentFill(accent)} data-tour-id="sequences-new-button" onClick={() => startNew(view.startOn)}><Plus className="size-3.5" /> Create sequence</Button>}
         </ListPageHeader>
 
         {/* Which is which: this page vs Revenue Engine campaigns vs a campaign's sequences (owner ask 2026-09-04). */}
@@ -272,9 +303,10 @@ export default function SequencesV2() {
               </FilterGroup>
               <FilterGroup id="status" label="Status" icon={Activity} open={openGroups.has("Status")} onToggle={() => toggleGroup("Status")} count={statusSel.size}>
                 {STATUSES.map((s) => (
-                  <CheckRow key={s} checked={statusSel.has(s)} onChange={() => toggleStatus(s)} label={s.charAt(0).toUpperCase() + s.slice(1)} hint={String(sequences.filter((q) => q.status === s).length || "")} />
+                  <CheckRow key={s} checked={statusSel.has(s)} onChange={() => toggleStatus(s)} label={s.charAt(0).toUpperCase() + s.slice(1)} hint={String(ofProduct.filter((q) => q.status === s).length || "")} />
                 ))}
               </FilterGroup>
+              <ProductFilterGroup open={openGroups.has("What it sells")} onToggle={() => toggleGroup("What it sells")} />
             </FilterRail>
           )}
 
@@ -311,7 +343,7 @@ export default function SequencesV2() {
                   body="Create a new sequence to start engaging."
                 >
                   <div className="mt-4 flex items-center justify-center gap-2">
-                    {can("manage_sequences") && <Button size="sm" style={accentFill(accent)} onClick={() => setChoiceOpen(true)}>Create a sequence</Button>}
+                    {can("manage_sequences") && <Button size="sm" style={accentFill(accent)} onClick={() => startNew(view.startOn)}>Create a sequence</Button>}
                     {activeCount > 0 && <Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button>}
                   </div>
                 </ListEmpty>
@@ -321,7 +353,7 @@ export default function SequencesV2() {
                   label="Sequences"
                   rows={rows}
                   rowKey={(s) => s.id}
-                  primary={(s) => <div className="flex items-start justify-between gap-2"><span className="min-w-0 break-words">{s.name}{s.visibility === "private" && privateMark}</span><span className="shrink-0">{statusBadge(s.status)}</span></div>}
+                  primary={(s) => <div className="flex items-start justify-between gap-2"><span className="min-w-0 break-words">{s.name}{s.visibility === "private" && privateMark}{sells(s)}</span><span className="shrink-0">{statusBadge(s.status)}</span></div>}
                   fields={[
                     { key: "steps", label: "Steps", render: (s) => s.steps?.length ?? 0 },
                     { key: "enrolled", label: "Enrolled", render: (s) => (s.enrolledCount ?? 0).toLocaleString() },
@@ -347,6 +379,7 @@ export default function SequencesV2() {
                         <td className="px-3 py-1.5 font-medium">
                           <div className="max-w-[280px] truncate" title={s.name}>{s.name}</div>
                           {s.visibility === "private" && privateMark}
+                          {sells(s)}
                           {s.assignedToUserId ? <div className="text-[10px] text-muted-foreground flex items-center gap-0.5 mt-0.5"><UserCircle2 className="size-2.5" /> {memberName(s.assignedToUserId)}</div> : null}
                         </td>
                         <td className={LIST_TD}>{statusBadge(s.status)}</td>
@@ -373,6 +406,7 @@ export default function SequencesV2() {
             <DialogTitle>Create a sequence</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground -mt-1">Sequences are a series of automated or manual touchpoints designed to drive deeper engagement with your contacts.</p>
+          {productField("sequence-start-product")}
           <div className="grid sm:grid-cols-3 gap-3 py-2">
             {[
               { icon: Sparkles, t: "AI-assisted", b: "Create a simple outbound sequence with one click.", onClick: () => createWith("AI outbound sequence", AI_STEPS) },
@@ -399,8 +433,9 @@ export default function SequencesV2() {
           <div className="space-y-3 py-1">
             <div>
               <div className="text-[13px] font-medium mb-1.5">Sequence name</div>
-              <Input aria-label="Sequence name" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Q3 outbound — VPs of Sales" autoFocus onKeyDown={(e) => { if (e.key === "Enter" && newName.trim()) createMut.mutate({ name: newName.trim(), description: newDesc.trim() || undefined, steps: [] }); }} />
+              <Input aria-label="Sequence name" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Q3 outbound — VPs of Sales" autoFocus onKeyDown={(e) => { if (e.key === "Enter" && newName.trim()) createMut.mutate({ name: newName.trim(), description: newDesc.trim() || undefined, steps: [], productId: newProduct }); }} />
             </div>
+            {productField("sequence-product")}
             <div>
               <div className="text-[13px] font-medium mb-1.5">Description <span className="text-muted-foreground font-normal">(optional)</span></div>
               <textarea aria-label="Description" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2" style={{ ["--tw-ring-color" as any]: `${accent}55` }} />
@@ -408,7 +443,7 @@ export default function SequencesV2() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setCreateOpen(false); setChoiceOpen(true); }}>Back</Button>
-            <Button disabled={!newName.trim() || createMut.isPending} style={accentFill(accent)} onClick={() => createMut.mutate({ name: newName.trim(), description: newDesc.trim() || undefined, steps: [] })}>{createMut.isPending ? "Creating…" : "Create"}</Button>
+            <Button disabled={!newName.trim() || createMut.isPending} style={accentFill(accent)} onClick={() => createMut.mutate({ name: newName.trim(), description: newDesc.trim() || undefined, steps: [], productId: newProduct })}>{createMut.isPending ? "Creating…" : "Create"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -429,7 +464,7 @@ export default function SequencesV2() {
                     <div className="text-[13px] font-semibold truncate" title={t.name}>{t.name}</div>
                     <p className="text-[11px] text-muted-foreground mt-1 flex-1 line-clamp-2">{t.description || "Shared team template"}</p>
                     <div className="text-[10px] text-muted-foreground mt-2">{t.steps?.length ?? 0} steps · shared</div>
-                    <Button size="sm" className="mt-2 h-7" style={accentFill(accent)} disabled={forkMut.isPending} onClick={() => forkMut.mutate({ templateId: t.id })}>Use template</Button>
+                    <Button size="sm" className="mt-2 h-7" style={accentFill(accent)} disabled={forkMut.isPending} onClick={() => forkMut.mutate({ templateId: t.id, productId: newProduct })}>Use template</Button>
                     {isAdmin && <button className="text-[10px] text-muted-foreground hover:text-foreground mt-1.5" onClick={() => unpublishMut.mutate({ id: t.id })}>Remove from templates</button>}
                   </div>
                 ))}

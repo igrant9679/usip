@@ -78,7 +78,7 @@ describe("the campaign list and the wizard's personas (A62)", () => {
     // 2026-11-07 (audit F15): the same page, with the Archived view's switch beside it.
     // Layout step 5 part 2 (2026-12-07): the list also filters by status on the server.
     // 2027-01-01: and by the product it sells; the list and its count take the same filters.
-    expect(list).toContain("const filters = { archived: showArchived, ...(statusFilter ? { status: statusFilter } : {}), ...(productFilter ? { productId: Number(productFilter) } : {}) };");
+    expect(list).toContain("const filters = { archived: showArchived, ...(statusFilter ? { status: statusFilter } : {}), ...(productFilter != null ? { productId: productFilter } : {}) };");
     expect(list).toContain("{ limit: CAMPAIGN_PAGE, offset: (listPage - 1) * CAMPAIGN_PAGE, ...filters },");
   });
 

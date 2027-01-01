@@ -67,7 +67,7 @@ async function assistResearch(
     const db = await getDb();
     const [d] = db
       ? await db
-          .select({ contactId: emailDrafts.toContactId, leadId: emailDrafts.toLeadId, prospectId: emailDrafts.toProspectId, toEmail: emailDrafts.toEmail })
+          .select({ contactId: emailDrafts.toContactId, leadId: emailDrafts.toLeadId, prospectId: emailDrafts.toProspectId, sequenceId: emailDrafts.sequenceId, toEmail: emailDrafts.toEmail })
           .from(emailDrafts)
           .where(and(eq(emailDrafts.id, i.emailDraftId), eq(emailDrafts.workspaceId, workspaceId)))
           .limit(1)
@@ -76,6 +76,7 @@ async function assistResearch(
       ref.contactId ??= d.contactId;
       ref.leadId ??= d.leadId;
       ref.prospectId ??= d.prospectId;
+      ref.sequenceId = d.sequenceId;
       emails.push(d.toEmail);
     }
   }
@@ -120,6 +121,7 @@ export const emailAssistRouter = router({
         // product facts (2026-10-05), e.g. pricing for a pricing question.
         brandBlock = await buildBrandContext(ctx.workspace.id, {
           campaignId: research.campaignId,
+          productId: research.productId,
           query: [input.instruction, input.subject, input.text].filter(Boolean).join("\n").slice(0, 6000),
         });
       } catch {

@@ -44,6 +44,8 @@ export const RESEARCH_SURFACES = ["outreach", "reply", "research", "voice", "jud
 export type ResearchUse = {
   surface: ResearchSurface;
   campaignId?: number | null;
+  /** The product the message is about, when that is known apart from the campaign: the sequence's. */
+  productId?: number | null;
   personaId?: number | null;
   sectorId?: number | null;
   /** The sector the recipient's company is tagged with (accounts.research_sector_id). */

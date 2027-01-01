@@ -109,7 +109,7 @@ export const NAV_HELP: Record<string, HelpEntry> = {
   "/pipeline-alerts": { body: "Warnings about deals going quiet or slipping their close date." },
   "/proposals": { body: "Proposals, with their versioned pricing, and whether the client has opened, accepted or declined them." },
   "/proposals/library": { body: "What the AI may use when it drafts a proposal: case studies, services, team bios and the instructions it follows every time. Missing facts come back as [CONFIRM: …] for you to fill in." },
-  "/products": { body: "What you sell. Each product can say what it does, what it costs and who it is for; a campaign that sells one looks for those people and writes about that product alone. Quotes and deals use its price." },
+  "/products": { body: "What you sell. Each product can say what it does, what it costs and who it is for; a campaign or sequence that sells one writes about that product alone, and a campaign looks for its customers. Quotes and deals use its price." },
 
   // ── Automation and analytics ──
   "/v2/settings/brand-voice": { body: "How the AI should sound when it writes as you. Every AI-written email and chat reply reads from this." },

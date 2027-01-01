@@ -2145,7 +2145,7 @@ export const TOURS: TourSeed[] = [
     roleTags: ["admin"],
     steps: [
       { title: "One source for pricing", bodyMarkdown: "Products and prices defined here flow into quotes and proposals, so the number in front of a customer is never someone free-typing.", routeTo: "/products", targetDataTourId: "page-products", visualTreatment: "spotlight", advanceCondition: "next_button" },
-      { title: "Each product has its own customers", bodyMarkdown: "Open a product to write what it does for the buyer, and press **Say who it is for** to describe its customers. A campaign that sells it looks for those people and writes about that product alone.", visualTreatment: "coach", advanceCondition: "next_button" },
+      { title: "Each product has its own customers", bodyMarkdown: "Open a product to write what it does for the buyer, and press **Say who it is for** to describe its customers. A campaign that sells it looks for those people and writes about that product alone, and so do a sequence's AI steps. The switch at the top of Campaigns and Sequences shows one product or all.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
   },
   {

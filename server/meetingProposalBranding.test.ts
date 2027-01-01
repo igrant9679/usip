@@ -19,7 +19,7 @@ describe("proposal drafts carry the workspace's identity", () => {
     expect(scheduler).toContain('import { buildBrandContext } from "./brandContext"');
     expect(scheduler).toContain("You are an SDR at ${senderCompany}");
     // 2026-10-05: with the knowledge-base passages that match who they are / what they asked.
-    expect(scheduler).toContain("buildBrandContext(workspaceId, { query: proposalKnowledgeQuery(target), campaignId: research.campaignId })");
+    expect(scheduler).toContain("buildBrandContext(workspaceId, { query: proposalKnowledgeQuery(target), campaignId: research.campaignId, productId: research.productId })");
     expect(scheduler).toContain("never pitch, name, or allude to any software platform");
   });
 

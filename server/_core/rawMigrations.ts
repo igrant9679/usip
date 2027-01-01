@@ -6141,6 +6141,15 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "chat_agents", "sending_accounts", "crm_pipelines", "opportunities", "proposals",
     ].map((t) => `ALTER TABLE \`${t}\` ADD COLUMN \`productId\` int NULL`),
   },
+  // The sequence a contact or lead is in decides which product a message to
+  // them is about (services/research/recipient), and only People had an index.
+  {
+    name: "0492_enrollment_person_indexes.sql",
+    statements: [
+      "CREATE INDEX `ix_enr_contact` ON `enrollments` (`contactId`)",
+      "CREATE INDEX `ix_enr_lead` ON `enrollments` (`leadId`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

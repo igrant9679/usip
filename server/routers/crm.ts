@@ -52,6 +52,7 @@ import { adminWsProcedure, managerProcedure, rankOf, repProcedure, ROLE_RANK, wo
 import { FORECAST_CATEGORIES } from "@shared/forecastCategory";
 import { activeOwnerOrNull } from "../_core/activeMembers";
 import { assertOwnerInWorkspace, assertRecordInWorkspace, assertRowInWorkspace } from "../services/foreignIds";
+import { seesSequence } from "../services/sequenceSight";
 import { closedStageKeys, invalidateStageIndex, openingStageFor, resolvedStageFor, stageIndexFor, stageResolver } from "../_core/stageSemantics";
 import { makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
 import { describeSuppression, findSuppression, leadLinkedinUrl, personIdForLead } from "../services/suppression";
@@ -3070,11 +3071,14 @@ export const productsRouter = router({
     const [product] = await db.select().from(products)
       .where(and(eq(products.id, input.id), eq(products.workspaceId, ctx.workspace.id))).limit(1);
     if (!product) return null;
-    const [icp, campaigns, documents] = await Promise.all([
+    const [icp, campaigns, sells, documents] = await Promise.all([
       activeIcp(db, ctx.workspace.id, product.id),
       db.select({ id: areCampaigns.id, name: areCampaigns.name, status: areCampaigns.status }).from(areCampaigns)
         .where(and(eq(areCampaigns.workspaceId, ctx.workspace.id), eq(areCampaigns.productId, product.id), isNull(areCampaigns.archivedAt)))
         .orderBy(desc(areCampaigns.id)).limit(50),
+      db.select({ id: sequences.id, name: sequences.name, status: sequences.status, visibility: sequences.visibility, ownerUserId: sequences.ownerUserId, assignedToUserId: sequences.assignedToUserId }).from(sequences)
+        .where(and(eq(sequences.workspaceId, ctx.workspace.id), eq(sequences.productId, product.id), eq(sequences.isTemplate, false), ne(sequences.status, "archived")))
+        .orderBy(desc(sequences.id)),
       db.select({ id: knowledgeDocuments.id, title: knowledgeDocuments.title, status: knowledgeDocuments.status, enabled: knowledgeDocuments.enabled }).from(knowledgeDocuments)
         .where(and(eq(knowledgeDocuments.workspaceId, ctx.workspace.id), eq(knowledgeDocuments.productId, product.id)))
         .orderBy(desc(knowledgeDocuments.id)),
@@ -3083,6 +3087,8 @@ export const productsRouter = router({
       ...product,
       links: productLinksOf(product.links),
       campaigns,
+      sequences: sells.filter((s) => seesSequence({ role: ctx.member.role, userId: ctx.user.id }, s)).slice(0, 50)
+        .map((s) => ({ id: s.id, name: s.name, status: s.status })),
       documents,
       icp: icp ? {
         version: icp.version,
@@ -3096,21 +3102,27 @@ export const productsRouter = router({
     };
   }),
 
-  /** For the catalog: which products say who they are for, and how many campaigns sell each. */
+  /** For the catalog: which products say who they are for, and how many campaigns and sequences sell each. */
   usage: workspaceProcedure.query(async ({ ctx }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    const [icps, campaigns] = await Promise.all([
+    const [icps, campaigns, sells] = await Promise.all([
       db.select({ productId: icpProfiles.productId }).from(icpProfiles)
         .where(and(eq(icpProfiles.workspaceId, ctx.workspace.id), eq(icpProfiles.isActive, true), isNotNull(icpProfiles.productId))),
       db.select({ productId: areCampaigns.productId }).from(areCampaigns)
         .where(and(eq(areCampaigns.workspaceId, ctx.workspace.id), isNotNull(areCampaigns.productId), isNull(areCampaigns.archivedAt))),
+      db.select({ productId: sequences.productId }).from(sequences)
+        .where(and(eq(sequences.workspaceId, ctx.workspace.id), isNotNull(sequences.productId), eq(sequences.isTemplate, false), ne(sequences.status, "archived"))),
     ]);
-    const counts = new Map<number, number>();
-    for (const c of campaigns) if (c.productId != null) counts.set(c.productId, (counts.get(c.productId) ?? 0) + 1);
+    const perProduct = (rows: Array<{ productId: number | null }>) => {
+      const counts = new Map<number, number>();
+      for (const r of rows) if (r.productId != null) counts.set(r.productId, (counts.get(r.productId) ?? 0) + 1);
+      return Array.from(counts, ([productId, n]) => ({ productId, n }));
+    };
     return {
       described: Array.from(new Set(icps.map((i) => i.productId).filter((id): id is number => id != null))),
-      campaigns: Array.from(counts, ([productId, n]) => ({ productId, n })),
+      campaigns: perProduct(campaigns),
+      sequences: perProduct(sells),
     };
   }),
 
@@ -3178,7 +3190,7 @@ export const productsRouter = router({
   delete: workspaceProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    const [dealLines, quoteLines, campaigns, documents] = await Promise.all([
+    const [dealLines, quoteLines, campaigns, sells, documents] = await Promise.all([
       db.select({ id: dealLineItems.id }).from(dealLineItems)
         .where(and(eq(dealLineItems.productId, input.id), eq(dealLineItems.workspaceId, ctx.workspace.id))),
       db.select({ id: quoteLineItems.id }).from(quoteLineItems)
@@ -3186,6 +3198,8 @@ export const productsRouter = router({
       // An archived campaign counts: Unarchive would bring it back selling nothing.
       db.select({ id: areCampaigns.id }).from(areCampaigns)
         .where(and(eq(areCampaigns.productId, input.id), eq(areCampaigns.workspaceId, ctx.workspace.id))),
+      db.select({ id: sequences.id }).from(sequences)
+        .where(and(eq(sequences.productId, input.id), eq(sequences.workspaceId, ctx.workspace.id))),
       db.select({ id: knowledgeDocuments.id }).from(knowledgeDocuments)
         .where(and(eq(knowledgeDocuments.productId, input.id), eq(knowledgeDocuments.workspaceId, ctx.workspace.id))),
     ]);
@@ -3199,6 +3213,11 @@ export const productsRouter = router({
     if (campaigns.length > 0) {
       const one = campaigns.length === 1;
       throw new TRPCError({ code: "CONFLICT", message: `${one ? "A campaign sells" : `${campaigns.length} campaigns sell`} this product, so it can't be deleted. Archive it instead, or choose another product in ${one ? "that campaign's" : "those campaigns'"} settings first.` });
+    }
+    // Its AI steps would go on, about nothing in particular. Archived ones and team templates count, as above.
+    if (sells.length > 0) {
+      const one = sells.length === 1;
+      throw new TRPCError({ code: "CONFLICT", message: `${one ? "A sequence sells" : `${sells.length} sequences sell`} this product, so it can't be deleted. Archive it instead, or choose another product in ${one ? "that sequence's" : "those sequences'"} settings first.` });
     }
     // Left alone they would be found by nobody, and made the company's they would be quoted about everything else it sells.
     if (documents.length > 0) {

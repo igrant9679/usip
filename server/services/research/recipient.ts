@@ -4,8 +4,8 @@
  * lead, prospect or queue id use this to fill a ResearchUse. Every lookup is
  * scoped to the workspace; a missing row just means less to match on.
  */
-import { and, desc, eq, isNull, type SQL } from "drizzle-orm";
-import { accounts, contacts, leads, proposals, prospectQueue, prospects } from "../../../drizzle/schema";
+import { and, desc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
+import { accounts, areCampaigns, contacts, enrollments, leads, proposals, prospectQueue, prospects, sequences } from "../../../drizzle/schema";
 import { getDb } from "../../db";
 import type { ResearchSurface, ResearchUse } from "./context";
 
@@ -15,6 +15,8 @@ export type RecipientRef = {
   prospectId?: number | null;
   prospectQueueId?: number | null;
   accountId?: number | null;
+  /** The sequence this very message belongs to: what it sells is what the message is about. */
+  sequenceId?: number | null;
 };
 
 /**
@@ -46,6 +48,38 @@ async function campaignOfPerson(
   ]);
   const rows = [...byPerson, ...byEmail].sort((x, y) => y.id - x.id);
   return rows[0]?.campaignId ?? null;
+}
+
+/**
+ * What the newest sequence they were put in sells (owner, 2027-01-01), for a
+ * reply or a message of its own. One lookup per key, each on its own index
+ * (ix_enr_prospect, ix_enr_contact, ix_enr_lead). Null when none of their
+ * sequences sells anything in particular, or their campaign does: it sourced
+ * them for that product.
+ */
+async function sequenceProductOfPerson(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  workspaceId: number,
+  who: { prospectId?: number | null; contactId?: number | null; leadId?: number | null; campaignId?: number | null },
+): Promise<number | null> {
+  const newest = (key: SQL) =>
+    db
+      .select({ id: enrollments.id, productId: sequences.productId })
+      .from(enrollments)
+      .innerJoin(sequences, and(eq(sequences.id, enrollments.sequenceId), eq(sequences.workspaceId, enrollments.workspaceId)))
+      .where(and(eq(enrollments.workspaceId, workspaceId), isNotNull(sequences.productId), key))
+      .orderBy(desc(enrollments.id))
+      .limit(1);
+  const found = await Promise.all([
+    who.prospectId ? newest(eq(enrollments.prospectId, who.prospectId)) : [],
+    who.contactId ? newest(eq(enrollments.contactId, who.contactId)) : [],
+    who.leadId ? newest(eq(enrollments.leadId, who.leadId)) : [],
+  ]);
+  const productId = found.flat().sort((x, y) => y.id - x.id)[0]?.productId ?? null;
+  if (productId == null || who.campaignId == null) return productId;
+  const [c] = await db.select({ productId: areCampaigns.productId }).from(areCampaigns)
+    .where(and(eq(areCampaigns.id, who.campaignId), eq(areCampaigns.workspaceId, workspaceId))).limit(1);
+  return c?.productId != null ? null : productId;
 }
 
 export async function researchUseFor(workspaceId: number, surface: ResearchSurface, ref: RecipientRef): Promise<ResearchUse> {
@@ -112,6 +146,15 @@ export async function researchUseFor(workspaceId: number, surface: ResearchSurfa
       const campaignId = await campaignOfPerson(db, workspaceId, { prospectId: ref.prospectId, email });
       if (campaignId != null) use.campaignId = campaignId;
     }
+    if (ref.sequenceId) {
+      const [s] = await db.select({ productId: sequences.productId }).from(sequences)
+        .where(and(eq(sequences.id, ref.sequenceId), eq(sequences.workspaceId, workspaceId))).limit(1);
+      if (s?.productId != null) use.productId = s.productId;
+    }
+    if (use.productId == null) {
+      const productId = await sequenceProductOfPerson(db, workspaceId, { ...ref, campaignId: use.campaignId });
+      if (productId != null) use.productId = productId;
+    }
   } catch {
     // Less to match on, never a failed writer.
   }
@@ -161,7 +204,7 @@ export async function recipientRefByEmail(workspaceId: number, email: string | n
 }
 
 const isEmpty = (ref: RecipientRef) => !Object.values(ref).some((v) => v != null);
-const knowsSomething = (use: ResearchUse) => !!(use.prospectTitle || use.industry || use.campaignId != null || use.accountSectorId != null || use.sectorId != null || use.personaId != null);
+const knowsSomething = (use: ResearchUse) => !!(use.prospectTitle || use.industry || use.campaignId != null || use.productId != null || use.accountSectorId != null || use.sectorId != null || use.personaId != null);
 
 /**
  * Research for a recipient: the records named first, then the first of the

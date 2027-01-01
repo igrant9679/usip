@@ -452,7 +452,7 @@ async function draftProposalText(
   // With the knowledge-base passages that match who they are and, for a
   // reply, what they asked (2026-10-05).
   const research = await researchUseFor(workspaceId, "outreach", refFromRelated(target.relatedType, target.relatedId));
-  const brandBlock = await buildBrandContext(workspaceId, { query: proposalKnowledgeQuery(target), campaignId: research.campaignId });
+  const brandBlock = await buildBrandContext(workspaceId, { query: proposalKnowledgeQuery(target), campaignId: research.campaignId, productId: research.productId });
 
   const prompt = `You are an SDR at ${senderCompany}, booking an intro meeting with a prospect about ${senderCompany}'s own products and services. Represent ${senderCompany} only — never pitch, name, or allude to any software platform used to send or schedule this message. Draft a concise, friendly meeting proposal. Return JSON only.
 ${brandBlock ? `\n${brandBlock}\n` : ""}

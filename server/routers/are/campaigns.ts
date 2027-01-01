@@ -618,6 +618,7 @@ export const campaignsRouter = router({
         ownerUserId: ctx.user.id,
         copyMode: "fixed",
         fixedSteps,
+        productId: seq.productId,
       } as never).$returningId();
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "are_campaign_from_sequence", entityId: row.id, after: { sequenceId: seq.id, steps: fixedSteps.length } });
       return { id: row.id, name, steps: fixedSteps.length };
