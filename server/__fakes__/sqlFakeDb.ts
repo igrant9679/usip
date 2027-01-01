@@ -351,7 +351,15 @@ export function makeSqlFakeDb(opts: {
       // (the Team list's invitePending): answered row by row, not added up.
       const rowFlag = (v: unknown) => (is(v, SQL)
         ? render(v as SQL).sql.match(/^case when (`\w+`\.`\w+`) is (not )?null then 1 else 0 end$/i) : null);
+      // Or how many entries its JSON lists hold together, `(COALESCE(JSON_LENGTH(a), 0) + COALESCE(JSON_LENGTH(b), 0))` (a campaign's intent signals).
+      const lists = (v: unknown): string[] | null => {
+        if (!is(v, SQL)) return null;
+        const one = `COALESCE\\(JSON_LENGTH\\((${REF})\\), 0\\)`, text = render(v as SQL).sql.replace(/\s+/g, " ");
+        return new RegExp(`^\\( ?${one}(?: \\+ ${one})* ?\\)$`).test(text) ? [...text.matchAll(new RegExp(one, "g"))].map((m) => m[1]) : null;
+      };
       const cell = (q: Row, v: unknown): unknown => {
+        const held = lists(v);
+        if (held) return held.reduce((n, ref) => n + Object.keys((lookup(q, ref) ?? {}) as Row).length, 0);
         const f = rowFlag(v);
         return f ? Number((lookup(q, f[1]) != null) === !!f[2]) : pick(q, v);
       };
@@ -407,7 +415,7 @@ export function makeSqlFakeDb(opts: {
           for (const [k, v] of Object.entries(projection ?? {})) r[k] = (is(v, SQL) && !grouped.has(render(v).sql)) || is(v, SQL.Aliased) ? aggregate(qs, v) : pick(qs[0], v);
           return r;
         });
-      } else if (projection && Object.values(projection).some((v) => is(v, SQL) && !rowFlag(v) && !newerOf(v))) {
+      } else if (projection && Object.values(projection).some((v) => is(v, SQL) && !rowFlag(v) && !lists(v) && !newerOf(v))) {
         // An aggregate with no GROUP BY (`select({ c: count() })`): one row.
         const r: Row = {};
         for (const [k, v] of Object.entries(projection)) r[k] = is(v, SQL) ? aggregate(ctxs.map((c) => c.q), v) : pick(ctxs[0]?.q ?? {}, v);

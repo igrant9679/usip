@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "left-out-reasons-say-it-alike", at: "2027-01-01T02:50:00Z",
+    title: "A campaign's left-out reasons count and read alike",
+    body: "On a campaign's Rejections tab, picking a reason now lists everybody it was counted for; some were missing before. Where a reason mentions a data source, it is called by its number, such as Source 1, there, in the CSV file, in the weekly digest and on a person's page, as in the rest of Velocity.",
+    href: "/are/campaigns",
+  },
+  {
     id: "home-fits-without-email", at: "2027-01-01T02:35:00Z",
     title: "Home shows the good fits who have had no email",
     body: "People to reach out to could end at \"Nobody new to suggest\" while good fits with a confirmed address had never been written to. The card now says how many there are and opens the list, so you can see who a campaign left out and decide for yourself.",

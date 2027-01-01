@@ -257,7 +257,10 @@ export const prospectsRouter = router({
     const { outreachFor } = await import("../services/outreachStanding");
     const found = await outreachFor(db, ctx.workspace.id, input.id);
     if (!found) throw new TRPCError({ code: "NOT_FOUND" });
-    return found;
+    // Why a campaign left them out can name the source they came from.
+    const { forViewer, seesVendorNames } = await import("../services/prospectPool");
+    const why = await forViewer(found.places.map((p) => p.why), { seesNames: seesVendorNames(ctx) });
+    return { ...found, places: found.places.map((p, i) => ({ ...p, why: why[i]! })) };
   }),
 
   /**

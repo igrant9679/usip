@@ -1076,6 +1076,7 @@ export function registerEmailTrackingRoutes(app: Express) {
         notifications: notificationsT,
       } = await import("../drizzle/schema");
       const { and: andR, eq: eqR, gte: gteR, desc: descR } = await import("drizzle-orm");
+      const { forViewer } = await import("./services/prospectPool");
 
       const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
       const activeCampaigns = await db
@@ -1093,7 +1094,7 @@ export function registerEmailTrackingRoutes(app: Express) {
 
       for (const campaign of activeCampaigns) {
         try {
-          const rejected = await db
+          const found = await db
             .select({
               id: prospectQueueT.id,
               firstName: prospectQueueT.firstName,
@@ -1114,7 +1115,10 @@ export function registerEmailTrackingRoutes(app: Express) {
             ))
             .orderBy(descR(prospectQueueT.rejectedAt));
 
-          if (rejected.length === 0) continue;
+          if (found.length === 0) continue;
+          // A reason can name the source somebody came from, which members don't read.
+          const reasons = await forViewer(found.map((r) => r.rejectionReason), { seesNames: false });
+          const rejected = found.map((r, i) => ({ ...r, rejectionReason: reasons[i] }));
 
           // Build CSV
           // Formula cells neutralised too (audit 2026-10-20, G49).
