@@ -168,7 +168,7 @@ describe("one home page with two views", () => {
     expect(resolveHomeView("", "today")).toBe("today");
     expect(resolveHomeView("", null)).toBe("pipeline");
     expect(resolveHomeView("?view=nope", null)).toBe(DEFAULT_HOME_VIEW);
-    expect(HOME_CHOICES.map((c) => c.view)).toEqual(["today", "pipeline"]);
+    expect(HOME_CHOICES.map((c) => c.view)).toEqual(["today", "week", "pipeline"]);
   });
 
   it("the Pipeline view renders the Dashboard's body, not the widgets", () => {

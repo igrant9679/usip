@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "this-week",
+    title: "Your week on one page",
+    body: "Home has a new view, This week: what slipped, what is due each day, your meetings and the ones to write up, who waits for an answer, and which deals moved. Finish a task, put it off or hand it on right there, or type a new one with its day, like \"call the bank friday\". Managers can open anybody's week, and Set as home makes it the page Velocity opens on.",
+    href: "/v2/home?view=week",
+    at: "2027-01-01T22:45:00Z",
+    main: true,
+  },
+  {
     id: "knowledge-per-product",
     at: "2027-01-01T21:45:00Z",
     main: true,

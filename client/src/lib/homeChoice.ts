@@ -19,10 +19,11 @@ export { DEFAULT_HOME_VIEW, type HomeView };
 /** Where the old "Set as home" lived in each browser (velocity_home_dashboard). */
 export const LEGACY_HOME_KEY = "velocity_home_dashboard";
 
-/** The two views, as "Set as home" lists them, and the link to each. */
+/** The views, as "Set as home" lists them, each with its name on Home's own switch and its link. */
 export const HOME_CHOICES = [
-  { view: "today" as HomeView, label: "Home", href: "/v2/home?view=today" },
-  { view: "pipeline" as HomeView, label: "Dashboard", href: "/v2/home?view=pipeline" },
+  { view: "today" as HomeView, label: "Home", tab: "Today", href: "/v2/home?view=today" },
+  { view: "week" as HomeView, label: "This week", tab: "This week", href: "/v2/home?view=week" },
+  { view: "pipeline" as HomeView, label: "Dashboard", tab: "Pipeline", href: "/v2/home?view=pipeline" },
 ] as const;
 
 /**

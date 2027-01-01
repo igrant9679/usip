@@ -13,19 +13,21 @@
  *
  * THE one home page (audit 2026-10-20, U33 and X6.3; batch CONB,
  * 2026-11-08). The Dashboard (/dashboard) and this page were two homes that
- * disagreed (G56); they are two views of this page now: Today (what needs
- * you, below) and Pipeline (the Dashboard's numbers, DashboardOverview). "/"
- * renders this page too. `?view=today|pipeline` picks a view; without it the
+ * disagreed (G56); they are views of this page now: Today (what needs
+ * you, below), This week (ThisWeekView, 2027-01-01) and Pipeline (the
+ * Dashboard's numbers, DashboardOverview). "/"
+ * renders this page too. `?view=today|week|pipeline` picks a view; without it the
  * page opens on the person's "Set as home" choice, which is stored on the
  * server (users.home_view) instead of in one browser (hooks/useHomeView).
  * /dashboard redirects to the Pipeline view (lib/retiredRoutes.ts).
  */
 import { accentText, accentFill, deeper } from "@/lib/accentFill";
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { DashboardOverview } from "./Dashboard";
 import { useHomeView } from "@/hooks/useHomeView";
 import { HOME_CHOICES, resolveHomeView } from "@/lib/homeChoice";
+import { lazyChunk } from "@/lib/lazyChunk";
 import { tablistProps, tabProps } from "@/lib/tabs";
 import { Shell, useAccentColor } from "@/components/usip/Shell";
 import { PageTitleRow } from "@/components/usip/PageTitleRow";
@@ -48,6 +50,8 @@ import { useStageLabel } from "@/lib/stageLabels";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
 import { taskRecordHref, taskRecordName, taskWithoutRecord } from "@/lib/taskRecord";
 import { UNCONFIRMED_FITS_HREF, UNWRITTEN_FITS_HREF, cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome, type CardState } from "@/lib/homeCards";
+
+const ThisWeekView = lazyChunk(() => import("@/components/usip/home/ThisWeekView").then((m) => ({ default: m.ThisWeekView })));
 
 const LS_KEY = "velocity_home_layout_v1";
 const LS_HEIGHTS = "velocity_home_heights_v1";
@@ -535,7 +539,7 @@ function TodayView({ viewBar }: { viewBar: React.ReactNode }) {
 }
 
 /**
- * The home page: Today or Pipeline, with "Set as home" beside the switch.
+ * The home page: Today, This week or Pipeline, with "Set as home" beside the switch.
  * The view in the URL wins; otherwise the person's saved choice; otherwise
  * Pipeline, which is what "/" showed anyone who never chose (G56).
  */
@@ -556,7 +560,7 @@ export default function Home() {
           <button {...tabProps(view === c.view)} key={c.view} type="button"
             onClick={() => setLocation(`/v2/home?view=${c.view}`, { replace: true })}
             className={cn("rounded px-2.5 py-1 text-xs transition-colors", view === c.view ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
-            {c.view === "today" ? "Today" : "Pipeline"}
+            {c.tab}
           </button>
         ))}
       </div>
@@ -586,6 +590,14 @@ export default function Home() {
                 this view, a page of zeros that said nothing about what to do. */}
             <div className="px-4 md:px-5 pt-4 md:pt-5 empty:hidden"><SetupChecklist /></div>
             <DashboardOverview />
+          </div>
+        </div>
+      ) : view === "week" ? (
+        <div className="flex flex-col h-full min-h-0">
+          <PageTitleRow title="Home" accent={accent} tabs={viewBar} />
+          <div className="shrink-0 px-4 md:px-6 empty:hidden"><FailedLoadsBanner /></div>
+          <div className="flex-1 min-h-0 overflow-auto">
+            <Suspense fallback={<p className="p-4 text-xs text-muted-foreground md:p-5">Reading the week…</p>}><ThisWeekView /></Suspense>
           </div>
         </div>
       ) : (

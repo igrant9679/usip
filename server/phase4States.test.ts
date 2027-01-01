@@ -16,7 +16,7 @@ import { Router } from "wouter";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MAX_QUERY_RETRIES, shouldRetryQuery } from "../client/src/lib/queryRetry";
-import { QueryState, NotFoundState, failedActiveQueries, isNotFoundError } from "../client/src/components/usip/QueryState";
+import { QueryState, NotFoundState, failedActiveQueries, isNotFoundError, sameQueries } from "../client/src/components/usip/QueryState";
 import ErrorBoundary, { isStaleChunkError } from "../client/src/components/ErrorBoundary";
 
 const read = (rel: string) => readFileSync(join(__dirname, "..", rel), "utf8").replace(/\r\n/g, "\n");
@@ -94,6 +94,12 @@ describe("Home and Analytics say what did not load, instead of zeros (G57)", () 
   it("counts this page's failed queries that have nothing to show", () => {
     const failed = query(1, "error");
     expect(failedActiveQueries([failed, query(1, "success", 1), query(0, "error"), query(2, "error", { stale: true })])).toEqual([failed]);
+    // The banner is drawn again only when that list changes, and never while a card is being drawn (2027-01-01).
+    const was = [failed];
+    expect(sameQueries(was, [failed])).toBe(was);
+    expect(sameQueries(was, [])).toEqual([]);
+    expect(sameQueries(was, [query(1, "error")])).not.toBe(was);
+    expect(readFileSync(join(__dirname, "..", "client/src/components/usip/QueryState.tsx"), "utf8")).toContain("cache.subscribe(notifyManager.batchCalls(check))");
   });
 
   it("both pages carry the banner", () => {

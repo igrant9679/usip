@@ -48,7 +48,7 @@ const TASK_PATCH = z.object({
  * where tasks are read, rather than by a new timer: it only matches tasks
  * whose snooze has run out.
  */
-async function wakeSnoozedTasks(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number) {
+export async function wakeSnoozedTasks(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number) {
   await db.update(tasks)
     .set({ status: "open", snoozedUntil: null } as never)
     .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.status, "snoozed"), lte(tasks.snoozedUntil, new Date())));
@@ -236,6 +236,10 @@ export const tasksRouter = router({
       ? await db.select({ title: tasks.title, ownerUserId: tasks.ownerUserId }).from(tasks).where(and(eq(tasks.id, input.id), eq(tasks.workspaceId, ctx.workspace.id))).limit(1)
       : [];
     await db.update(tasks).set(patch).where(and(eq(tasks.id, input.id), eq(tasks.workspaceId, ctx.workspace.id)));
+    // Given another day, a snoozed task is for that day: asleep, it came back on the old one.
+    if (patch.dueAt && patch.snoozedUntil === undefined) {
+      await db.update(tasks).set({ status: "open", snoozedUntil: null }).where(and(eq(tasks.id, input.id), eq(tasks.workspaceId, ctx.workspace.id), eq(tasks.status, "snoozed")));
+    }
     // Handing a task over tells its new owner, as giving them a new one does.
     if (was && was.ownerUserId !== patch.ownerUserId && patch.ownerUserId !== ctx.user.id) {
       await tellAssignee(db, { workspaceId: ctx.workspace.id, userId: patch.ownerUserId, taskId: input.id, title: patch.title ?? was.title });
