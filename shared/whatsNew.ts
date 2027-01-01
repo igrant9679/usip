@@ -37,6 +37,20 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "deal-box-knows-them",
+    at: "2027-01-01T15:57:00Z",
+    title: "A deal from a meeting already knows their company",
+    body: "Start a deal from a past meeting and the box names the company on their page, and any deal open there already. It asks for a company only when nobody knows it. Past meetings now come by when they took place, latest first.",
+    href: "/v2/meetings?view=past",
+  },
+  {
+    id: "waiting-while-writing",
+    at: "2027-01-01T15:56:00Z",
+    title: "Writing to somebody who waits for an answer",
+    body: "Write to somebody from their page while an email of theirs still waits for an answer, and the box says so, with a link to answer it there: the two then stay one conversation. A person's timeline also shows the emails that carried a proposal, when they went and from where.",
+    href: "/v2/people",
+  },
+  {
     id: "everybody-at-a-company",
     at: "2027-01-01T15:55:00Z",
     title: "Everybody at a company is on its page, once",

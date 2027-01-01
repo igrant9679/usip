@@ -5,7 +5,7 @@
  * that produced, so a missing `workspaceId = ?` is a row that leaks, not a
  * condition object that merely looks right. It understands only what the
  * routers under test write: ANDs (and one level of OR) of =, <>, <, >, <=, >=,
- * IS NULL, IN and NOT IN, exists()/notExists() around one of its own selects, LIKE and NOT LIKE ('%' wildcards, case-insensitive), column-to-column equality in (inner and left) joins, ORDER BY a column,
+ * IS NULL, IN and NOT IN, exists()/notExists() around one of its own selects, LIKE and NOT LIKE ('%' wildcards, case-insensitive), column-to-column equality in (inner and left) joins, ORDER BY a column or the COALESCE of two,
  * LIMIT, GROUP BY with count(*), count(col), count(distinct col), SUM(col), AVG(col) or MAX(col), a counted `sum(case when col = 'x' then 1 else 0 end)` (also <> and IN, or any condition above with its parameters), `col + n`, `col + ?` or `COALESCE(col, NOW() | ?)` in an UPDATE or an
  * insert's onDuplicateKeyUpdate against the table's unique indexes and primary key, `lower(col) = ?` and `<> ?`, `DATE(col) = ?`, and
  * db.transaction(fn) — which rolls every table back if fn throws; and the few
@@ -322,12 +322,15 @@ export function makeSqlFakeDb(opts: {
           ctxs.sort((a, b) => missing(a.q) - missing(b.q));
           continue;
         }
-        if (!m) continue;
+        // `COALESCE(a, b)`: the second where the first is empty.
+        const either = m ? null : render(o).sql.match(new RegExp(`^COALESCE\\(${REF}, ${REF}\\) (asc|desc)$`, "i"));
+        if (!m && !either) continue;
+        const at = (q: Row) => (either ? lookup(q, either[1]) ?? lookup(q, either[2]) : lookup(q, m![1]));
         ctxs.sort((a, b) => {
           // NULL sorts below every value, as in MySQL.
-          const x = lookup(a.q, m[1]), y = lookup(b.q, m[1]);
+          const x = at(a.q), y = at(b.q);
           const d = x == null || y == null ? Number(x != null) - Number(y != null) : cmp(x, y);
-          return m[2] === "desc" ? -d : d;
+          return (either ? either[3] : m![2]) === "desc" ? -d : d;
         });
       }
       const pick = (q: Row, v: unknown): unknown => {

@@ -9,7 +9,7 @@
  * before the email is written, not after.
  */
 import { and, asc, desc, eq, ne } from "drizzle-orm";
-import { accounts, contacts, emailLog, leads, prospects, users, workspaceMembers } from "../../drizzle/schema";
+import { accounts, contacts, emailLog, emailReplies, leads, prospects, users, workspaceMembers } from "../../drizzle/schema";
 import { printableName } from "@shared/fieldHygiene";
 import { bestMailboxFirst, type WritingMailbox } from "@shared/letterFields";
 import type { getDb } from "../db";
@@ -17,6 +17,7 @@ import { resolveBookingUrl } from "../mergeVars";
 import { normalizeSuppressionEmail } from "../unsubscribe";
 import { ownMailboxes, sharedMailboxes } from "./mailboxChoice";
 import { assertOutboundNotPausedFor } from "./outboundPause";
+import { genuineReplyScope, waitsForAnswer } from "./replyScope";
 import { describeSuppression, findSuppression, type SuppressionHit } from "./suppression";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -33,7 +34,7 @@ export async function stopOnWritingTo(db: Db, workspaceId: number, address: stri
 
 export async function beforeWriting(db: Db, o: { workspaceId: number; userId: number; email: string }) {
   const email = normalizeSuppressionEmail(o.email) ?? "";
-  const [own, shared, [last], paused, stop] = await Promise.all([
+  const [own, shared, [last], paused, stop, [waiting]] = await Promise.all([
     ownMailboxes(db, o.workspaceId, o.userId),
     sharedMailboxes(db, o.workspaceId),
     db.select({ at: emailLog.sentAt, from: emailLog.fromEmail, accountId: emailLog.sendingAccountId }).from(emailLog)
@@ -41,6 +42,9 @@ export async function beforeWriting(db: Db, o: { workspaceId: number; userId: nu
       .orderBy(desc(emailLog.sentAt)).limit(1),
     assertOutboundNotPausedFor(o.workspaceId, [o.email]).then(() => null, (e: Error) => e.message),
     stopOnWritingTo(db, o.workspaceId, o.email),
+    email ? db.select({ id: emailReplies.id, subject: emailReplies.subject, at: emailReplies.receivedAt }).from(emailReplies)
+      .where(and(eq(emailReplies.workspaceId, o.workspaceId), eq(emailReplies.fromEmail, email), genuineReplyScope(), waitsForAnswer()))
+      .orderBy(desc(emailReplies.receivedAt)).limit(1) : [],
   ]);
   const mailboxes: WritingMailbox[] = [
     ...own.map((m) => ({ id: m.id, email: m.fromEmail, own: true })),
@@ -49,6 +53,8 @@ export async function beforeWriting(db: Db, o: { workspaceId: number; userId: nu
   return {
     mailboxes: bestMailboxFirst(mailboxes, last?.accountId),
     last: last ? { at: last.at, from: last.from } : null,
+    /** Their own email, where it still waits for an answer: a new one beside it starts a second thread, and leaves theirs on the list. */
+    waiting: waiting ?? null,
     /** Why the send would be refused, or null. */
     refused: paused ?? (stop ? `Velocity won't send to ${o.email}: the ${describeSuppression(stop)}.` : null),
   };
