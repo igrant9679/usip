@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "agreements-read",
+    at: "2027-01-01T07:20:00Z",
+    title: "Open an agreement to read it",
+    body: "On a deal or a company, press Read on an agreement to see its text, who signed it, when and from where. A draft can now be changed instead of typed again, and a paper one takes the day it was signed. The notice that somebody signed opens the agreement, and the signer can print a copy and keeps it after the end date.",
+    href: "/pipeline",
+  },
+  {
     id: "public-pages-kinder",
     at: "2027-01-01T07:00:00Z",
     title: "Your forms and booking pages keep more visitors",

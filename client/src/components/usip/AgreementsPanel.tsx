@@ -8,12 +8,13 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ConfirmButton, Field, FormDialog, SelectField, TextareaField } from "@/components/usip/Common";
+import { ConfirmButton, fmtDate } from "@/components/usip/Common";
+import { AgreementForm, AgreementView, KIND_LABEL, STATUS_LABEL, agreementDay as day, copyAgreementLink } from "@/components/usip/AgreementDialogs";
 import { trpc } from "@/lib/trpc";
+import { urlParam, useUrlState } from "@/lib/urlState";
 import { Copy, FileSignature, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-const KIND_LABEL: Record<string, string> = { nda: "NDA", msa: "Master agreement", sow: "Statement of work", contract: "Contract", other: "Other" };
 const STATUS_STYLE: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
   sent: "bg-amber-500/15 text-amber-800 dark:text-amber-400",
@@ -21,8 +22,9 @@ const STATUS_STYLE: Record<string, string> = {
   expired: "bg-red-500/15 text-red-600 dark:text-red-400",
   cancelled: "bg-muted text-muted-foreground line-through",
 };
-const day = (d: string | Date | null | undefined) => (d ? new Date(d).toISOString().slice(0, 10) : "");
 const DAY = 86_400_000;
+/** Today where the reader is, as a date box takes it. */
+const today = () => new Date().toLocaleDateString("en-CA");
 
 export function AgreementsPanel({ accountId, opportunityId }: { accountId?: number; opportunityId?: number }) {
   const utils = trpc.useUtils();
@@ -30,7 +32,12 @@ export function AgreementsPanel({ accountId, opportunityId }: { accountId?: numb
   const [adding, setAdding] = useState(false);
   const [signing, setSigning] = useState<number | null>(null);
   const [signedName, setSignedName] = useState("");
-  const refresh = () => utils.agreements.list.invalidate();
+  const [signedOn, setSignedOn] = useState("");
+  // The one that is open is in the address, so a notice can open it (/agreements/:id).
+  const [openId, setOpenId] = useUrlState("agreement", urlParam.id());
+  const [editing, setEditing] = useState<number | null>(null);
+  const draft = trpc.agreements.get.useQuery({ id: editing ?? 0 }, { enabled: editing != null });
+  const refresh = () => utils.agreements.invalidate();
   const err = (e: { message: string }) => toast.error(e.message);
   const create = trpc.agreements.create.useMutation({ onSuccess: () => { toast.success("Agreement added"); setAdding(false); refresh(); }, onError: err });
   const markSent = trpc.agreements.markSent.useMutation({
@@ -40,6 +47,7 @@ export function AgreementsPanel({ accountId, opportunityId }: { accountId?: numb
   const markSigned = trpc.agreements.markSigned.useMutation({ onSuccess: () => { toast.success("Recorded as signed"); setSigning(null); setSignedName(""); refresh(); }, onError: err });
   const cancel = trpc.agreements.cancel.useMutation({ onSuccess: () => { toast.success("Cancelled; the link no longer works"); refresh(); }, onError: err });
   const remove = trpc.agreements.remove.useMutation({ onSuccess: () => { toast.success("Deleted"); refresh(); }, onError: err });
+  const saveDraft = trpc.agreements.update.useMutation({ onSuccess: () => { toast.success("Draft saved"); setEditing(null); refresh(); }, onError: err });
   const setEnd = trpc.agreements.update.useMutation({ onSuccess: () => { toast.success("End date saved"); refresh(); }, onError: err });
 
   return (
@@ -58,33 +66,39 @@ export function AgreementsPanel({ accountId, opportunityId }: { accountId?: numb
               <li key={a.id} className="space-y-1.5 p-3 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <FileSignature className="size-3.5 text-muted-foreground" />
-                  <span className="font-medium text-foreground">{a.title}</span>
+                  <button type="button" className="text-left font-medium text-foreground underline-offset-2 hover:underline" onClick={() => setOpenId(a.id)}>{a.title}</button>
                   <span className="text-muted-foreground">{KIND_LABEL[a.kind] ?? a.kind}</span>
-                  <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${STATUS_STYLE[a.status] ?? ""}`}>{a.status}</span>
+                  <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${STATUS_STYLE[a.status] ?? ""}`}>{STATUS_LABEL[a.status] ?? a.status}</span>
                   {ending && <span className="text-[11px] text-amber-700 dark:text-amber-400">ends soon</span>}
                 </div>
                 <p className="text-muted-foreground">
-                  {[a.sentAt && `Sent ${day(a.sentAt)}`, a.signedAt && `Signed ${day(a.signedAt)}${a.signedName ? ` by ${a.signedName}` : ""}`,
-                    a.startDate && `From ${day(a.startDate)}`, a.endDate && `Ends ${day(a.endDate)}`].filter(Boolean).join(" · ") || "Draft"}
+                  {[a.sentAt && `Sent ${fmtDate(a.sentAt)}`, a.signedAt && `Signed ${fmtDate(a.signedAt)}${a.signedName ? ` by ${a.signedName}` : ""}`,
+                    a.startDate && `From ${fmtDate(a.startDate)}`, a.endDate && `${a.status === "expired" ? "Ended" : "Ends"} ${fmtDate(a.endDate)}`].filter(Boolean).join(" · ") || "Not sent yet"}
                 </p>
-                <div className="flex flex-wrap items-center gap-1.5">
+                {signing === a.id ? (
+                  <form className="flex flex-wrap items-center gap-1.5" data-signed-elsewhere="" onSubmit={(e) => { e.preventDefault(); markSigned.mutate({ id: a.id, signedName: signedName.trim(), signedOn: signedOn || null }); }}>
+                    <Input aria-label="Who signed" value={signedName} onChange={(e) => setSignedName(e.target.value)} placeholder="Who signed" className="h-7 w-56 text-xs" maxLength={200} />
+                    <label className="flex items-center gap-1 text-muted-foreground">
+                      on
+                      <input type="date" aria-label="The day it was signed" value={signedOn} max={today()} onChange={(e) => setSignedOn(e.target.value)} className="h-7 rounded-md border bg-background px-1.5 text-xs text-foreground" />
+                    </label>
+                    <Button type="submit" size="sm" disabled={!signedName.trim() || markSigned.isPending}>Record</Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setSigning(null)}>Back</Button>
+                  </form>
+                ) : <div className="flex flex-wrap items-center gap-1.5">
+                  <Button size="sm" variant="ghost" aria-label={`Read ${a.title}`} onClick={() => setOpenId(a.id)}>Read</Button>
+                  {a.status === "draft" && <Button size="sm" variant="ghost" aria-label={`Change ${a.title}`} disabled={editing === a.id && draft.isLoading} onClick={() => setEditing(a.id)}>Change</Button>}
                   {a.status === "draft" && (
                     <Button size="sm" variant="outline" disabled={markSent.isPending} onClick={() => markSent.mutate({ id: a.id })}
                       title="Makes the signing link and copies it. Nothing is emailed.">Mark as sent</Button>
                   )}
                   {a.signUrl && (
-                    <Button size="sm" variant="ghost" className="gap-1" onClick={() => navigator.clipboard.writeText(a.signUrl!).then(() => toast.success("Signing link copied"), () => toast.error("Couldn't copy"))}>
+                    <Button size="sm" variant="ghost" className="gap-1" onClick={() => copyAgreementLink(a.signUrl!, "Signing link copied")}>
                       <Copy className="size-3.5" /> Copy link
                     </Button>
                   )}
                   {(a.status === "draft" || a.status === "sent") && (
-                    signing === a.id ? (
-                      <span className="flex items-center gap-1">
-                        <Input aria-label="Who signed" value={signedName} onChange={(e) => setSignedName(e.target.value)} placeholder="Who signed" className="h-7 w-40 text-xs" maxLength={200} />
-                        <Button size="sm" disabled={!signedName.trim() || markSigned.isPending} onClick={() => markSigned.mutate({ id: a.id, signedName: signedName.trim() })}>Record</Button>
-                        <Button size="sm" variant="ghost" onClick={() => setSigning(null)}>Cancel</Button>
-                      </span>
-                    ) : <Button size="sm" variant="ghost" onClick={() => { setSigning(a.id); setSignedName(a.signerName ?? ""); }}>Signed elsewhere</Button>
+                    <Button size="sm" variant="ghost" onClick={() => { setSigning(a.id); setSignedName(a.signerName ?? ""); setSignedOn(today()); }}>Signed elsewhere</Button>
                   )}
                   {(a.status === "signed" || a.status === "expired") && (
                     <label className="flex items-center gap-1 text-muted-foreground">
@@ -104,33 +118,18 @@ export function AgreementsPanel({ accountId, opportunityId }: { accountId?: numb
                       <Trash2 className="size-3.5" />
                     </ConfirmButton>
                   )}
-                </div>
+                </div>}
               </li>
             );
           })}
         </ul>
       )}
 
-      <FormDialog open={adding} onOpenChange={setAdding} title="New agreement" submitLabel="Add" isPending={create.isPending}
-        onSubmit={(f) => {
-          const s = (k: string) => String(f.get(k) ?? "").trim();
-          create.mutate({
-            accountId, opportunityId, title: s("title"), kind: (s("kind") || "nda") as "nda",
-            body: s("body") || null, documentUrl: s("documentUrl") || null, signerName: s("signerName") || null, signerEmail: s("signerEmail") || null,
-            startDate: s("startDate") || null, endDate: s("endDate") || null,
-          });
-        }}>
-        <Field name="title" label="Title" required placeholder="Mutual NDA" />
-        <SelectField name="kind" label="Kind" defaultValue="nda" options={Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }))} />
-        <TextareaField name="body" label="The text they agree to (or give a link below)" rows={6} />
-        <Field name="documentUrl" label="Link to the document (optional)" placeholder="https://" />
-        <Field name="signerName" label="Who signs (optional)" />
-        <Field name="signerEmail" label="Their email (optional)" type="email" />
-        <div className="grid grid-cols-2 gap-2">
-          <Field name="startDate" label="Starts" type="date" />
-          <Field name="endDate" label="Ends" type="date" />
-        </div>
-      </FormDialog>
+      <AgreementForm open={adding} onOpenChange={setAdding} isPending={create.isPending} onSave={(f) => create.mutate({ accountId, opportunityId, ...f })} />
+      {editing != null && draft.data && (
+        <AgreementForm key={editing} open onOpenChange={(v) => { if (!v) setEditing(null); }} values={draft.data} isPending={saveDraft.isPending} onSave={(f) => saveDraft.mutate({ id: editing, ...f })} />
+      )}
+      {openId != null && <AgreementView id={openId} onClose={() => setOpenId(null)} onEdit={() => { setEditing(openId); setOpenId(null); }} />}
     </div>
   );
 }

@@ -21,6 +21,7 @@ export function noticeLink(n: Notice): { href: string; label: string } | null {
   if (list) return list;
   // What a client asked for is on a tab of the proposal.
   if (n.relatedType === "proposal_feedback" && n.relatedId) return { href: `/proposals/${n.relatedId}?tab=feedback`, label: "Read the request" };
+  if (n.relatedType === "agreement" && n.relatedId) return { href: `/agreements/${n.relatedId}`, label: "Open the agreement" };
   const href = taskRecordHref(n);
   return href ? { href, label: `Open the ${RECORD_KINDS[n.relatedType!]}` } : null;
 }
