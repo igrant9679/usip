@@ -35,14 +35,24 @@ export type Suggestions = {
   unconfirmed: number;
   /** Those of them nobody ever checked. The others were checked, and no answer came: 166 of LSI Media's 229 (2026-12-31). */
   unchecked: number;
+  /**
+   * No good fit is left to suggest: how many have a confirmed address and have
+   * had no email all the same. None of them is new, or they would be above, but
+   * "nobody" was where the card ended (2026-12-31). 0 while fits are suggested.
+   */
+  unwritten: number;
 };
 
 /** Those, as People's own filter, so the number is the list it opens (lib/homeCards.ts, UNCONFIRMED_FITS_HREF). */
 export const UNCONFIRMED_FITS = { fits: ["excellent", "good"], emailStatus: "unknown", hasEmail: true } satisfies PeopleFilter;
+/** And these (UNWRITTEN_FITS_HREF). */
+export const UNWRITTEN_FITS = { fits: ["excellent", "good"], emailStatus: "valid", outreach: ["untouched"] } satisfies PeopleFilter;
+async function howMany(db: Db, workspaceId: number, filter: PeopleFilter, ...more: SQL[]): Promise<number> {
+  const { conditions } = await peopleFilterConditions(db, workspaceId, filter);
+  return Number((await db.select({ n: count() }).from(prospects).where(and(...conditions, ...more)))[0]?.n ?? 0);
+}
 async function unconfirmedFits(db: Db, workspaceId: number): Promise<Pick<Suggestions, "unconfirmed" | "unchecked">> {
-  const { conditions } = await peopleFilterConditions(db, workspaceId, UNCONFIRMED_FITS);
-  const n = async (...more: SQL[]) => Number((await db.select({ n: count() }).from(prospects).where(and(...conditions, ...more)))[0]?.n ?? 0);
-  const [unconfirmed, unchecked] = await Promise.all([n(), n(isNull(prospects.emailVerifiedAt))]);
+  const [unconfirmed, unchecked] = await Promise.all([howMany(db, workspaceId, UNCONFIRMED_FITS), howMany(db, workspaceId, UNCONFIRMED_FITS, isNull(prospects.emailVerifiedAt))]);
   return { unconfirmed, unchecked };
 }
 
@@ -154,5 +164,6 @@ export async function suggestedPeople(db: Db, workspaceId: number, limit = 5, no
   if (model) await take(await bestFits(db, workspaceId, model.id));
   const fits = people.length;
   if (fits < limit) await take(await newestUnscored(db, workspaceId, model?.id ?? null));
-  return { basis: fits === 0 ? "newest" : fits === people.length ? "fit" : "both", people, ...fitsLeftOut };
+  const unwritten = model && fits === 0 ? await howMany(db, workspaceId, UNWRITTEN_FITS) : 0;
+  return { basis: fits === 0 ? "newest" : fits === people.length ? "fit" : "both", people, ...fitsLeftOut, unwritten };
 }

@@ -17,8 +17,8 @@ vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: as
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { DO_NOT_CONTACT_FLAG } from "./services/doNotContactCompanies";
-import { UNCONFIRMED_FITS } from "./services/suggestedPeople";
-import { UNCONFIRMED_FITS_HREF } from "../client/src/lib/homeCards";
+import { UNCONFIRMED_FITS, UNWRITTEN_FITS } from "./services/suggestedPeople";
+import { UNCONFIRMED_FITS_HREF, UNWRITTEN_FITS_HREF } from "../client/src/lib/homeCards";
 
 const WS = 2, OTHER = 5, ME = 1, MODEL = 11;
 const rows = (t: string) => h.db.rowsOf(t) as any[];
@@ -200,7 +200,7 @@ describe("who is suggested", () => {
   });
 
   it("a model that has scored nobody is no basis either; and nobody at all is an empty list", async () => {
-    expect(await suggested()).toEqual({ basis: "newest", people: [], unconfirmed: 0, unchecked: 0 });
+    expect(await suggested()).toEqual({ basis: "newest", people: [], unconfirmed: 0, unchecked: 0, unwritten: 0 });
     const a = person(null);
     expect(await suggested()).toMatchObject({ basis: "newest", people: [{ id: a.id }] });
   });
@@ -226,10 +226,26 @@ describe("who is suggested", () => {
     expect((await api().prospects.list({ page: 1, perPage: 50, ...UNCONFIRMED_FITS } as never)).data.map((p: any) => p.id).sort()).toEqual([a.id, b.id]);
   });
 
+  it("no good fit is new: counts those without an email yet, as the list it opens does", async () => {
+    const out = person(90), tasked = person(60), written = person(90), fair = person(20);
+    rows("are_campaigns").push({ id: 9, workspaceId: WS, name: "Schools", status: "active", archivedAt: null });
+    rows("prospect_queue").push({ id: 9, workspaceId: WS, campaignId: 9, personProspectId: out.id, person_prospect_id: out.id, email: out.email, sequenceStatus: "skipped" });
+    for (const p of [tasked, fair]) rows("tasks").push({ id: p.id, workspaceId: WS, relatedType: "prospect", relatedId: p.id, status: "open" });
+    rows("email_log").push({ id: 9, workspaceId: WS, toEmail: written.email, status: "sent", sentAt: new Date() });
+    person(90, { emailStatus: "accept_all" }); person(90, { workspaceId: OTHER });
+    expect(await suggested()).toMatchObject({ basis: "newest", people: [], unwritten: 2 });
+    const at = new URLSearchParams(UNWRITTEN_FITS_HREF.split("?")[1]);
+    expect({ fits: at.get("fit")!.split(","), emailStatus: at.get("emailStatus"), outreach: [at.get("outreach")] }).toEqual(UNWRITTEN_FITS);
+    expect((await api().prospects.list({ page: 1, perPage: 50, ...UNWRITTEN_FITS } as never)).data.map((p: any) => p.id).sort()).toEqual([out.id, tasked.id]);
+    // While a fit is suggested, that is the way on.
+    const free = person(50);
+    expect(await suggested()).toMatchObject({ basis: "fit", people: [{ id: free.id }], unwritten: 0 });
+  });
+
   it("counts none where there are no fit rules", async () => {
     person(90, { emailStatus: null });
     h.db.rowsOf("score_models").length = 0;
-    expect((await suggested()).unconfirmed).toBe(0);
+    expect(await suggested()).toMatchObject({ unconfirmed: 0, unwritten: 0 });
   });
 
   it("changes nothing", async () => {

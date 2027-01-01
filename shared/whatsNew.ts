@@ -37,6 +37,12 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "home-fits-without-email", at: "2027-01-01T02:35:00Z",
+    title: "Home shows the good fits who have had no email",
+    body: "People to reach out to could end at \"Nobody new to suggest\" while good fits with a confirmed address had never been written to. The card now says how many there are and opens the list, so you can see who a campaign left out and decide for yourself.",
+    href: "/v2/home",
+  },
+  {
     id: "people-by-outreach", at: "2027-01-01T02:15:00Z",
     title: "List the people nobody has written to",
     body: "People has an Outreach filter: no email yet and in no campaign, in a campaign but no email yet, emailed without an answer, or answered. With Fit score it finds the good fits nobody has contacted. It stays in a saved search, and Select all takes exactly those people.",

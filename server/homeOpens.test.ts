@@ -33,7 +33,7 @@ import Home from "../client/src/pages/usip/Home";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { SEED_FINGERPRINT } from "./seed";
 import { orphanSeedTasks } from "./services/sampleData";
-import { UNCONFIRMED_FITS_HREF, cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome } from "../client/src/lib/homeCards";
+import { UNCONFIRMED_FITS_HREF, UNWRITTEN_FITS_HREF, cardState, dayOf, dueLabel, replyFrom, replySubject, tasksForHome } from "../client/src/lib/homeCards";
 import { taskRecordHref } from "../client/src/lib/taskRecord";
 import { inboxStateFrom, replyFilterFrom } from "../client/src/lib/inboxTabs";
 
@@ -156,6 +156,19 @@ describe("a card's name and words match what it lists", () => {
     expect(text(card(page(), "People to reach out to"))).toContain("Show them. A manager can verify the addresses.");
     h.queries["prospects.suggested"] = got({ basis: "fit", people: [], unconfirmed: 0 });
     expect(text(card(page(), "People to reach out to"))).not.toContain("confirmed");
+  });
+  it("with no good fit left to suggest, the ones without an email yet are a way on", () => {
+    const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
+    for (const people of [[], [{ id: 5, name: "Cal Orr", title: null, company: null, fit: null }]]) {
+      h.queries["prospects.suggested"] = got({ basis: "newest", people, unconfirmed: 2, unchecked: 2, unwritten: 1035 });
+      const html = card(page(), "People to reach out to");
+      expect(text(html)).toContain("1,035 good fits have a confirmed address and no email yet. They aren't new: a campaign left them out, for instance, or they have a task already. Show them2 good fits have an email address that isn't confirmed");
+      expect(links(html)).toContain(UNWRITTEN_FITS_HREF.replace(/&/g, "&amp;"));
+    }
+    h.queries["prospects.suggested"] = got({ basis: "newest", people: [], unwritten: 1 });
+    expect(text(card(page(), "People to reach out to"))).toContain("1 good fit has a confirmed address and no email yet.");
+    h.queries["prospects.suggested"] = got({ basis: "fit", people: [], unwritten: 0 });
+    expect(text(card(page(), "People to reach out to"))).not.toContain("no email yet");
   });
   it("nothing is called top, suggested or yours that isn't", () => {
     const home = read("client/src/pages/usip/Home.tsx");
