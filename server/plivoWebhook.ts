@@ -18,8 +18,9 @@
  * Every callback must carry a valid X-Plivo-Signature-V3 for the Auth Token
  * of the account that carries the call, over the exact URL Plivo called, with a
  * nonce not seen before. That account is the workspace's own, or for an agent
- * another workspace lends it, that one's (services/lentVoiceAgents). The audio socket needs the short-lived token minted in the
- * signed answer (services/plivo.ts says why).
+ * another workspace lends it, that one's (services/lentVoiceAgents). The audio
+ * socket needs the short-lived token minted in the signed answer
+ * (services/plivo.ts says why).
  */
 import type { Express, Request, Response } from "express";
 import type { Server } from "http";

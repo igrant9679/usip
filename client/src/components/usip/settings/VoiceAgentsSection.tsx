@@ -836,7 +836,7 @@ function AgentDialog({
               {agent?.namesLender && <p className="font-medium text-amber-800 dark:text-amber-300">The text below names {sharedBy}. On a call, the agent speaks for this workspace.</p>}
               {agent?.ownWords && (
                 <Button type="button" variant="outline" size="sm" disabled={saving}
-                  onClick={() => confirmAction({ title: `Use ${sharedBy}'s words again?`, description: `The name, voice, instructions, questions and the phone callers are put through to go back to what ${sharedBy} has now. What was written here is gone.`, confirmLabel: `Use ${sharedBy}'s words` }, () => follow.mutate({ id: agent.id }))}>
+                  onClick={() => confirmAction({ title: `Use ${sharedBy}'s words again?`, description: `The name, voice, instructions, questions and the phone callers are put through to go back to what ${sharedBy} has now. What was written here is gone.`, confirmLabel: "Discard our words" }, () => follow.mutate({ id: agent.id }))}>
                   Use {sharedBy}'s words again
                 </Button>
               )}
