@@ -250,6 +250,7 @@ describe("the days on offer", () => {
   it("next Monday only where it isn't tomorrow, in three days or in a week", () => {
     const labels = (day: number) => taskWaits(new Date(2027, 0, day)).map((w) => w.label);
     expect(labels(5)).toEqual(["Tomorrow", "In 3 days", "Next Monday", "In a week"]); // a Tuesday
+    expect(labels(2)).toEqual(["Tomorrow", "Next Monday", "In 3 days", "In a week"]); // a Saturday
     for (const day of [3, 1, 4]) expect(labels(day), `January ${day}`).toEqual(["Tomorrow", "In 3 days", "In a week"]); // Sunday, Friday, Monday
     for (let day = 1; day <= 14; day++) for (const w of taskWaits(new Date(2027, 0, day))) if (w.label === "Next Monday") expect(new Date(2027, 0, day + w.days).getDay()).toBe(1);
   });

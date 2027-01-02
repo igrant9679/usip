@@ -87,9 +87,10 @@ type WidgetDef = {
 
 /* ── small building blocks ── */
 /** One line of a card. The whole line opens what it names. */
+const ROW = "-mx-2 border-b border-border/50 last:border-0";
 function MiniRow({ primary, secondary, right, href, menu }: { primary: string; secondary?: string; right?: React.ReactNode; href: string; /** Beside the link, not in it. */ menu?: React.ReactNode }) {
   const row = (
-    <Link href={href} className={cn("-mx-2 flex items-center gap-3 rounded-md border-b border-border/50 px-2 py-1.5 last:border-0 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring", menu && "min-w-0 flex-1 mr-0")}>
+    <Link href={href} className={cn("flex items-center gap-3 rounded-md px-2 py-1.5 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring", menu ? "min-w-0 flex-1" : ROW)}>
       <div className="min-w-0 flex-1">
         <div className="text-[13px] font-medium truncate">{primary}</div>
         {secondary && <div className="text-[11px] text-muted-foreground truncate">{secondary}</div>}
@@ -97,7 +98,7 @@ function MiniRow({ primary, secondary, right, href, menu }: { primary: string; s
       {right}
     </Link>
   );
-  return menu ? <div className="flex items-center gap-1">{row}{menu}</div> : row;
+  return menu ? <div className={cn("flex items-center gap-1", ROW)}>{row}{menu}</div> : row;
 }
 function EmptyHint({ text }: { text: string }) {
   return <p className="text-xs text-muted-foreground py-4 text-center">{text}</p>;

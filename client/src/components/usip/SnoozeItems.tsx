@@ -12,10 +12,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export type Wait = { label: string; days: number };
-/** For a task. Next Monday only where it isn't one of the others already. */
+/** For a task, the soonest first. Next Monday only where it isn't one of the others already. */
 export const taskWaits = (now = new Date()): Wait[] => {
   const monday = (8 - now.getDay()) % 7 || 7;
-  return [{ label: "Tomorrow", days: 1 }, { label: "In 3 days", days: 3 }, { label: "Next Monday", days: monday }, { label: "In a week", days: 7 }].filter((w, i) => i !== 2 || ![1, 3, 7].includes(monday));
+  return [{ label: "Tomorrow", days: 1 }, { label: "In 3 days", days: 3 }, { label: "Next Monday", days: monday }, { label: "In a week", days: 7 }].filter((w, i) => i !== 2 || ![1, 3, 7].includes(monday)).sort((a, b) => a.days - b.days);
 };
 /** A company that has been quiet for weeks isn't asked about again tomorrow. */
 export const CHECK_IN_WAITS: readonly Wait[] = [{ label: "For a week", days: 7 }, { label: "For two weeks", days: 14 }, { label: "For a month", days: 30 }];
