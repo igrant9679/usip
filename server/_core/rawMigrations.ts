@@ -6177,6 +6177,15 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE TABLE IF NOT EXISTS `deal_stage_steps` (`id` int AUTO_INCREMENT PRIMARY KEY, `workspaceId` int NOT NULL, `opportunityId` int NOT NULL, `stage` varchar(60) NOT NULL, `step` varchar(200) NOT NULL, `doneByUserId` int NULL, `doneAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY `uq_dss_step` (`opportunityId`, `stage`, `step`), KEY `ix_dss_ws` (`workspaceId`))",
     ],
   },
+  {
+    // An answer that shows interest starts the deal by itself, where an admin
+    // switches that on (owner, 2027-01-01: whoever answers with interest moves
+    // into the sale). One release ahead of the code that reads it.
+    name: "0496_reply_starts_deal.sql",
+    statements: [
+      "ALTER TABLE `workspace_settings` ADD COLUMN `replyStartsDeal` boolean NOT NULL DEFAULT false",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

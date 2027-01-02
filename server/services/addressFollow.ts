@@ -44,7 +44,7 @@ const sameAddress = (a: string | null | undefined, b: string | null | undefined)
 const JOB_CHANGE = "LinkedIn job change";
 
 /** Campaign rows still being worked. A finished one keeps the address it was sent to. */
-const LIVE_QUEUE = ["pending", "approved", "enrolled", "paused", "sourcing"] as const;
+export const LIVE_QUEUE = ["pending", "approved", "enrolled", "paused", "sourcing"] as const;
 
 export type AddressVerdict = { status: string; at: Date };
 
@@ -144,6 +144,11 @@ async function personOf(db: Db, workspaceId: number, on: On): Promise<number | n
 export type Details = { firstName?: string | null; lastName?: string | null; title?: string | null; phone?: string | null };
 const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 
+/** A copy follows a change when it still says what was there, or nothing. */
+export function follows(copy: string | null | undefined, was: string | null | undefined, now: string | null | undefined): boolean {
+  return (now ?? "") !== (was ?? "") && (copy ?? "") !== (now ?? "") && (same(copy, was) || !copy?.trim());
+}
+
 /** What of `copy` follows: what it still holds as it was, or has blank. A name is one thing, both halves of it. */
 export function detailsThatFollow(copy: Details, before: Details, after: Details): { firstName?: string; lastName?: string; title?: string | null; phone?: string | null } {
   const out: ReturnType<typeof detailsThatFollow> = {};
@@ -151,8 +156,7 @@ export function detailsThatFollow(copy: Details, before: Details, after: Details
   const renamed = (first ?? "") !== (before.firstName ?? "") || (last ?? "") !== (before.lastName ?? "");
   if (renamed && first && same(copy.firstName, before.firstName) && same(copy.lastName, before.lastName)) Object.assign(out, { firstName: first, lastName: last ?? "" });
   for (const k of ["title", "phone"] as const) {
-    if (after[k] === undefined || (after[k] ?? "") === (before[k] ?? "")) continue;
-    if ((copy[k] ?? "") !== (after[k] ?? "") && (same(copy[k], before[k]) || !copy[k]?.trim())) out[k] = after[k];
+    if (after[k] !== undefined && follows(copy[k], before[k], after[k])) out[k] = after[k];
   }
   return out;
 }

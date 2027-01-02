@@ -114,7 +114,9 @@ describe("the writers are wired (structural)", () => {
     expect(block).toContain("db.update(contacts).set({ companyName: to.name })");
     expect(block).toContain("eq(prospects.workspaceId, workspaceId)");
     expect(block).toContain("eq(contacts.workspaceId, workspaceId)");
-    expect(block).toContain("eq(prospects.accountId, accountId)");
+    // Who is at it is asked once, above, for both.
+    expect(block).toContain("atIt(acct?.normalizedDomain)");
+    expect(carry).toContain("const atIt = (domain?: string | null) => domain ? or(eq(prospects.accountId, accountId), and(isNull(prospects.accountId), eq(prospects.companyDomain, domain))) : eq(prospects.accountId, accountId);");
     // Name-string matching is the identity-source trap — it must not appear.
     expect(block).not.toMatch(/eq\(prospects\.company,/);
     expect(block).not.toMatch(/like\(/);
