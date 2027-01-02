@@ -241,12 +241,12 @@ export function KnowledgeSection() {
                   onDrop={(e) => { e.preventDefault(); void onFiles(e.dataTransfer.files); }}
                 >
                   <Upload className="size-6 text-muted-foreground" />
-                  <div className="text-[13px]">Drop PDFs here, or</div>
+                  <div className="text-[13px]">Drop files here, or</div>
                   <Button size="sm" variant="outline" disabled={uploading > 0} onClick={() => fileRef.current?.click()}>
                     {uploading > 0 ? <Loader2 className="size-3.5 animate-spin mr-1" /> : null} Choose files
                   </Button>
-                  <input ref={fileRef} type="file" multiple accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" className="hidden" onChange={(e) => void onFiles(e.target.files)} />
-                  <div className="text-[11px] text-muted-foreground">PDF, .txt or .md, up to 20 MB each, {data?.limits.maxDocuments ?? 100} documents in all.</div>
+                  <input ref={fileRef} type="file" multiple accept=".pdf,.docx,.txt,.md,application/pdf,text/plain,text/markdown" className="hidden" onChange={(e) => void onFiles(e.target.files)} />
+                  <div className="text-[11px] text-muted-foreground">PDF, Word, .txt or .md, up to 20 MB each, {data?.limits.maxDocuments ?? 100} documents in all.</div>
                 </div>
                 <div className="flex gap-2">
                   <Input aria-label="Page URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://yourcompany.com/pricing" />

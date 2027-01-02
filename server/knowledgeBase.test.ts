@@ -113,6 +113,9 @@ describe("reading documents", () => {
     expect(uploadKind("pricing.bin", "", new TextEncoder().encode("%PDF-1.7 ..."))).toBe("pdf");
     expect(uploadKind("notes.md", "", new TextEncoder().encode("# Notes"))).toBe("text");
     expect(uploadKind("plain", "text/plain", new TextEncoder().encode("x"))).toBe("text");
+    expect(uploadKind("Price sheet.DOCX", "", new TextEncoder().encode("PK\u0003\u0004"))).toBe("word");
+    expect(uploadKind("renamed.docx", "text/plain", new TextEncoder().encode("plain"))).toBeNull();
+    expect(uploadKind("old.doc", "application/msword", new TextEncoder().encode("x"))).toBeNull();
     expect(uploadKind("deck.pptx", "application/vnd.ms-powerpoint", new TextEncoder().encode("PK"))).toBeNull();
     expect(uploadKind("fake.pdf", "application/pdf", new TextEncoder().encode("<html>"))).toBeNull();
   });

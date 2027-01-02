@@ -38,6 +38,7 @@ import {
 } from "../services/knowledgeBase";
 import { assertInWorkspace } from "../services/foreignIds";
 import { questionCount, saveTopic } from "../services/knowledgeFacts";
+import { docxText } from "../services/documentText";
 import { invalidateKnowledge, searchKnowledge } from "../services/knowledgeSearch";
 import { formatKnowledge } from "../services/knowledgeText";
 
@@ -54,9 +55,11 @@ async function requireDb() {
 const ProductId = z.number().int().positive().nullable().optional();
 
 /** What kind of upload this is, from its bytes first and its name second. */
-export function uploadKind(fileName: string, mimeType: string, bytes: Uint8Array): "pdf" | "text" | null {
+export function uploadKind(fileName: string, mimeType: string, bytes: Uint8Array): "pdf" | "word" | "text" | null {
   if (bytes.length >= 5 && String.fromCharCode(...Array.from(bytes.subarray(0, 5))) === "%PDF-") return "pdf";
   const name = fileName.toLowerCase();
+  // A .docx is a zip; the old .doc is not, and can't be read.
+  if (name.endsWith(".docx")) return bytes[0] === 0x50 && bytes[1] === 0x4b ? "word" : null;
   if (/\.(txt|md|markdown|csv)$/.test(name) || /^text\//.test(mimeType)) return "text";
   return null;
 }
@@ -102,7 +105,7 @@ export const knowledgeBaseRouter = router({
     };
   }),
 
-  /** Upload a PDF or a text/Markdown file (base64), up to 20 MB. */
+  /** Upload a PDF, a Word or a text/Markdown file (base64), up to 20 MB. */
   upload: adminWsProcedure
     .input(z.object({ fileName: z.string().min(1).max(255), mimeType: z.string().max(100).default(""), base64: z.string().min(1).max(28_500_000), productId: ProductId }))
     .mutation(async ({ ctx, input }) => {
@@ -111,7 +114,15 @@ export const knowledgeBaseRouter = router({
       const bytes = new Uint8Array(Buffer.from(input.base64, "base64"));
       if (bytes.byteLength > MAX_UPLOAD_BYTES) throw new TRPCError({ code: "BAD_REQUEST", message: "Files can be up to 20 MB." });
       const kind = uploadKind(input.fileName, input.mimeType, bytes);
-      if (!kind) throw new TRPCError({ code: "BAD_REQUEST", message: "Upload a PDF, or a .txt or .md file." });
+      if (!kind) throw new TRPCError({ code: "BAD_REQUEST", message: "Upload a PDF, a Word file (.docx), or a .txt or .md file." });
+      let text = "";
+      if (kind !== "pdf") {
+        try {
+          text = kind === "word" ? docxText(Buffer.from(bytes)) : Buffer.from(bytes).toString("utf8");
+        } catch {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "That Word file could not be read. Save it again as .docx or PDF." });
+        }
+      }
       if ((await documentCount(ctx.workspace.id)) >= MAX_DOCUMENTS) {
         throw new TRPCError({ code: "BAD_REQUEST", message: `The knowledge base holds up to ${MAX_DOCUMENTS} documents; delete one first.` });
       }
@@ -119,7 +130,7 @@ export const knowledgeBaseRouter = router({
       const ins = await db.insert(knowledgeDocuments).values({
         workspaceId: ctx.workspace.id,
         title,
-        sourceType: kind,
+        sourceType: kind === "pdf" ? "pdf" : "text",
         mimeType: input.mimeType.slice(0, 100) || (kind === "pdf" ? "application/pdf" : "text/plain"),
         sizeBytes: bytes.byteLength,
         status: "processing",
@@ -127,7 +138,7 @@ export const knowledgeBaseRouter = router({
         uploadedByUserId: ctx.user.id,
       });
       const id = Number((ins as any)[0]?.insertId ?? (ins as any)?.insertId ?? 0);
-      startIngest(ctx.workspace.id, id, kind === "pdf" ? { kind: "pdf", data: bytes } : { kind: "text", text: Buffer.from(bytes).toString("utf8") });
+      startIngest(ctx.workspace.id, id, kind === "pdf" ? { kind: "pdf", data: bytes } : { kind: "text", text });
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "knowledge_document", entityId: id, after: { title, kind, sizeBytes: bytes.byteLength, productId: input.productId ?? null } });
       return { id };
     }),

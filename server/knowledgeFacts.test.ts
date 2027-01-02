@@ -275,6 +275,30 @@ describe("keeping them", () => {
   });
 });
 
+describe("a Word file", () => {
+  /** A .docx as small as they come: one file, stored as it is. */
+  const docx = (text: string) => {
+    const name = Buffer.from("word/document.xml"), data = Buffer.from(`<w:document><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:document>`);
+    const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(name.length, 26);
+    const entry = Buffer.alloc(46); entry.writeUInt32LE(0x02014b50, 0); entry.writeUInt32LE(data.length, 20); entry.writeUInt16LE(name.length, 28);
+    const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 10); end.writeUInt32LE(30 + name.length + data.length, 16);
+    return Buffer.concat([local, name, data, entry, name, end]);
+  };
+  const upload = (bytes: Buffer) => caller().upload({ fileName: "Price sheet.docx", base64: bytes.toString("base64"), productId: LEDGER });
+
+  it("is read like any other document", async () => {
+    rows("products").find((p) => p.id === LEDGER).knowledgeSummary = "Ledger closes books.";
+    await upload(docx("Schools pay 60 dollars a month &amp; nothing else."));
+    await vi.waitFor(() => expect(rows("knowledge_documents")).toMatchObject([{ title: "Price sheet", sourceType: "text", status: "ready", productId: LEDGER }]));
+    expect(rows("knowledge_chunks").map((c) => c.content)).toEqual(["Schools pay 60 dollars a month & nothing else."]);
+  });
+  it("one that can't be read says so, and leaves nothing behind", async () => {
+    await expect(upload(Buffer.from("PK, but no more than that"))).rejects.toThrow("That Word file could not be read. Save it again as .docx or PDF.");
+    await expect(upload(Buffer.from("not a zip"))).rejects.toThrow("Upload a PDF, a Word file (.docx), or a .txt or .md file.");
+    expect(rows("knowledge_documents")).toEqual([]);
+  });
+});
+
 describe("how much is known", () => {
   it("counts the page's topics, the product's own page and its documents", async () => {
     wrote(LEDGER, "plans", "90 dollars."); wrote(LEDGER, "never", "Cheap."); wrote(AUDITS, "plans", "Two days.");
@@ -348,6 +372,10 @@ describe("the page", () => {
     expect(src).toContain("draft={question} setDraft={setQuestion}");
     // One being changed elsewhere still shows, or nothing could be added here.
     expect(read("client/src/components/usip/settings/knowledge/Questions.tsx")).toContain("{draft && !all.some((x) => x.id === draft.id) && form}");
+  });
+  it("trying it says the facts go along, found or not", () => {
+    expect(show(`product=${LEDGER}&tab=try`)).toContain("What is written under Facts goes along with it, whatever is asked.");
+    expect(read("client/src/components/usip/settings/KnowledgeSection.tsx")).toContain("No question or document matches. The AI goes by what is under Facts,");
   });
   it("the product's page says how much is known and links to it", () => {
     const src = read("client/src/pages/usip/ProductDetail.tsx");
