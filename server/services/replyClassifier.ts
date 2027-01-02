@@ -20,6 +20,8 @@ import { cancelWakeForReply } from "./replierEnrollments";
 import { AUTO_REPLY_CLASS, genuineReplyScope, notAnAutoReply } from "./replyScope";
 import { saysTheyLeft } from "./namedInReply";
 import { inviteAnswerOf } from "./inviteAnswers";
+import { affectedRowsOf } from "../_core/claim";
+import { dealFromInterest } from "./interestDeal";
 import { inviteStep, type InviteAnswer } from "@shared/inviteAnswer";
 import { replyText } from "./emailText";
 import { areSuppressionList, emailReplies, emailSuppressions, enrollments, prospects, tasks, unipileAccounts, unipileMessages, workspaceSettings } from "../../drizzle/schema";
@@ -156,7 +158,7 @@ Return: {
     console.error(`[ReplyClassifier] LLM classify failed for reply ${reply.id}:`, e);
   }
 
-  await db.update(emailReplies).set({
+  const stored = await db.update(emailReplies).set({
     replyClass: cls.replyClass,
     sentiment: cls.sentiment,
     classConfidence: cls.confidence,
@@ -164,7 +166,13 @@ Return: {
     suggestedReply: cls.suggestedReply || null,
     oooReturnsAt: cls.returnsAt ? new Date(cls.returnsAt + "T09:00:00Z") : null,
     classifiedAt: new Date(),
-  } as never).where(eq(emailReplies.id, reply.id));
+  } as never).where(and(eq(emailReplies.id, reply.id), ...(reply.classifiedAt ? [] : [isNull(emailReplies.classifiedAt)])));
+
+  // Sorted for the first time, and by nobody else meanwhile: interest may start the deal, where that is switched on.
+  if (!reply.classifiedAt && affectedRowsOf(stored) === 1) {
+    try { await dealFromInterest(db, workspaceId, reply, cls.replyClass); }
+    catch (e) { console.error(`[ReplyClassifier] no deal started from reply ${reply.id}:`, (e as Error).message); }
+  }
 
   // The person wrote, so an earlier out-of-office no longer restarts their
   // sequence. Here, where the label is stored, and not on arrival: only the

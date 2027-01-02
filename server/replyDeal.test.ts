@@ -157,6 +157,16 @@ describe("what the box shows", () => {
 });
 
 describe("where it stands", () => {
+  it("an answer classified while it is open shows its class and draft there, and isn't opened again once closed", () => {
+    const page = read("client/src/pages/usip/ConversationsV2.tsx");
+    const sorted = page.split("trpc.conversations.classify.useMutation({")[1].split("onError:")[0];
+    expect(sorted).toContain("utils.conversations.get.fetch({ id }, { staleTime: 0 })");
+    expect(sorted).toContain("if (now) onSorted(now as Reply);");
+    // Somebody's own words stay.
+    expect(sorted).toContain("!answer.own && !reply?.handledAt) answer.setDraft(");
+    expect(page).toContain("onSorted={(r) => setSelected((s) => (s?.id === r.id ? r : s))}");
+  });
+
   it("in the box an email answer is read in, and is read again once a deal changes", () => {
     const box = read("client/src/pages/usip/ConversationsV2.tsx").split("function ReplyDialog(")[1];
     expect(box).toContain("<ReplyDeal key={reply.id} replyId={reply.id} replyClass={reply.replyClass} />");

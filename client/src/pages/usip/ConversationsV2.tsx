@@ -41,6 +41,9 @@ import {
 } from "@/components/ui/select";
 import { useConfirm } from "@/components/usip/Common";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { invalidateDealReads } from "@/lib/entityCache";
+import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import {
   MessageSquare, Inbox, Sparkles, Bot, Zap, Check, CheckCheck, CalendarClock, Mail,
   Link2, CircleDot, Share2, Phone, PhoneIncoming, PhoneOutgoing, ChevronDown, Settings2, UserPlus,
@@ -266,6 +269,7 @@ export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }
   const list = isEmail ? emailListQ : socialListQ;
   const stats = isEmail ? emailStatsQ : socialStatsQ;
   const autopilot = trpc.conversations.getAutopilotSettings.useQuery();
+  const { isAdmin } = useWorkspaceRole();
   // Sequence names for the row chips, from the list every sequence screen shares.
   const sequencesQ = trpc.sequences.list.useQuery(undefined, { enabled: isEmail });
   const sequenceName = useMemo(() => new Map(((sequencesQ.data ?? []) as Array<{ id: number; name: string }>).map((s) => [s.id, s.name])), [sequencesQ.data]);
@@ -282,7 +286,7 @@ export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }
     onError: (e) => toast.error(forbiddenMessage(e, "Only admins can change Autopilot")),
   });
   const classifyRecent = trpc.conversations.classifyRecent.useMutation({
-    onSuccess: (r) => { invalidateAll(); toast.success(r.classified === 0 ? "Nothing new to classify" : `Classified ${r.classified} repl${r.classified === 1 ? "y" : "ies"}`); },
+    onSuccess: (r) => { invalidateAll(); if (r.classified && startsDeals) void invalidateDealReads(utils); toast.success(r.classified === 0 ? "Nothing new to classify" : `Classified ${r.classified} repl${r.classified === 1 ? "y" : "ies"}`); },
     onError: (e) => toast.error(e.message),
   });
   const confirm = useConfirm();
@@ -316,6 +320,7 @@ export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }
   }, [linkedQ.data]);
 
   const mode = autopilot.data?.mode ?? "off";
+  const startsDeals = autopilot.data?.startsDeals ?? false;
   const replies = isEmail ? ((list.data ?? []) as Reply[]) : ((list.data ?? []) as any[]).map(normSocial);
   const awayNotes = isEmail ? emailStatsQ.data?.awayNotes ?? 0 : 0;
   const s = stats.data ?? { total: 0, unhandled: 0, needsClassify: 0, willingToMeet: 0, meetingsProposed: 0 };
@@ -356,6 +361,17 @@ export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }
           <Button variant="outline" size="sm" className="h-7 gap-1.5" disabled={classifyRecent.isPending} onClick={() => classifyRecent.mutate({ limit: 20 })}>
             <Sparkles className="size-3.5" /> {classifyRecent.isPending ? "Classifying…" : "Classify with AI"}
           </Button>
+        )}
+        {isEmail && (
+          <div className="flex basis-full items-start gap-3 border-t pt-2.5">
+            <Switch id="starts-deals" className="mt-0.5" checked={startsDeals} disabled={!isAdmin || !autopilot.data || setMode.isPending} onCheckedChange={(on) => setMode.mutate({ startsDeals: on })} aria-describedby="starts-deals-is" />
+            <div className="min-w-0 flex-1">
+              <label htmlFor="starts-deals" className="text-sm font-medium">An answer with interest starts a deal</label>
+              <p id="starts-deals-is" className="text-xs text-muted-foreground">
+                When an answer to your outreach is classified as Willing to meet, its writer gets a deal in the first stage of your pipeline. Nobody who has an open deal, or whose company has one, gets a second.{mode === "off" && " While the Autopilot is off, that is when somebody presses Classify with AI."}{!isAdmin && " An admin can change this."}
+              </p>
+            </div>
+          </div>
         )}
       </div>
 
@@ -470,7 +486,7 @@ export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }
       </>)}
 
       {!isCalls && (isEmail
-        ? <ReplyDialog key={selected?.id} reply={selected} onClose={() => setSelected(null)} onChanged={invalidateAll} onMarkUnread={(r) => { setRead(r, false); setSelected(null); }} />
+        ? <ReplyDialog key={selected?.id} reply={selected} onClose={() => setSelected(null)} onChanged={invalidateAll} onSorted={(r) => setSelected((s) => (s?.id === r.id ? r : s))} onMarkUnread={(r) => { setRead(r, false); setSelected(null); }} />
         : <SocialDialog key={selected?.id} reply={selected} onClose={() => setSelected(null)} onChanged={invalidateAll} onMarkUnread={(r) => { setRead(r, false); setSelected(null); }} />)}
     </div>
   );
@@ -658,10 +674,18 @@ function NamedPerson({ replyId, named, onAdded }: { replyId: number; named: Name
   );
 }
 
-function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply | null; onClose: () => void; onChanged: () => void; onMarkUnread?: (r: Reply) => void }) {
+function ReplyDialog({ reply, onClose, onChanged, onSorted, onMarkUnread }: { reply: Reply | null; onClose: () => void; onChanged: () => void; /** It was classified: the open answer as it is now. */ onSorted: (r: Reply) => void; onMarkUnread?: (r: Reply) => void }) {
   const utils = trpc.useUtils();
   const classify = trpc.conversations.classify.useMutation({
-    onSuccess: () => { utils.conversations.list.invalidate(); utils.conversations.stats.invalidate(); onChanged(); },
+    onSuccess: async (c, { id }) => {
+      // It may have started a deal, where that is switched on.
+      void invalidateDealReads(utils);
+      onChanged();
+      // The open answer says so too, with the draft that came with it, unless somebody is writing their own.
+      if (c.suggestedReply && !answer.own && !reply?.handledAt) answer.setDraft(c.suggestedReply);
+      const now = await utils.conversations.get.fetch({ id }, { staleTime: 0 }).catch(() => null);
+      if (now) onSorted(now as Reply);
+    },
     onError: (e) => toast.error(e.message),
   });
   const applyAction = trpc.conversations.applyAction.useMutation({

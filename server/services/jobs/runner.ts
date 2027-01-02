@@ -316,7 +316,7 @@ export async function activeJobPayloads<P>(workspaceId: number, kind: string): P
  * and archive checks apply again at run time: someone removed from the
  * workspace since does not keep acting in it.
  */
-export async function callerContextFor(job: BulkJob): Promise<unknown> {
+export async function callerContextFor(job: Pick<BulkJob, "workspaceId" | "userId">): Promise<unknown> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   const [user] = job.userId ? await db.select().from(users).where(eq(users.id, job.userId)).limit(1) : [];

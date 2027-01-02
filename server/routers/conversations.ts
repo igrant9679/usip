@@ -356,22 +356,30 @@ export const conversationsRouter = router({
 
   getAutopilotSettings: workspaceProcedure.query(async ({ ctx }) => {
     const db = await getDb();
-    if (!db) return { mode: "off" as const, dailyCap: 100, lastRunAt: null as Date | null };
+    if (!db) return { mode: "off" as const, dailyCap: 100, lastRunAt: null as Date | null, startsDeals: false };
     const [row] = await db.select({
       mode: workspaceSettings.conversationAutopilotMode,
       dailyCap: workspaceSettings.conversationAutopilotDailyCap,
       lastRunAt: workspaceSettings.conversationAutopilotLastRunAt,
+      startsDeals: workspaceSettings.replyStartsDeal,
     }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, ctx.workspace.id));
-    return row ?? { mode: "off" as const, dailyCap: 100, lastRunAt: null };
+    return row ?? { mode: "off" as const, dailyCap: 100, lastRunAt: null, startsDeals: false };
   }),
 
   setAutopilotSettings: adminWsProcedure
-    .input(z.object({ mode: z.enum(["off", "approval", "auto"]), dailyCap: z.number().int().min(1).max(1000).optional() }))
+    .input(z.object({
+      mode: z.enum(["off", "approval", "auto"]).optional(), dailyCap: z.number().int().min(1).max(1000).optional(),
+      /** An answer that shows interest starts the deal by itself (services/interestDeal.ts). */
+      startsDeals: z.boolean().optional(),
+    }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const set: any = { conversationAutopilotMode: input.mode };
+      const set: any = {};
+      if (input.mode !== undefined) set.conversationAutopilotMode = input.mode;
       if (input.dailyCap !== undefined) set.conversationAutopilotDailyCap = input.dailyCap;
+      if (input.startsDeals !== undefined) set.replyStartsDeal = input.startsDeals;
+      if (!Object.keys(set).length) return { ok: true };
       await assertOwnSettings(ctx.workspace.id, set);
       await db.insert(workspaceSettings)
         .values({ workspaceId: ctx.workspace.id, ...set } as never)
