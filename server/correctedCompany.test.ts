@@ -77,6 +77,13 @@ describe("a company put right on a person", () => {
     expect(row("prospect_queue", 9).companyName).toBe("Acme Helth");
   });
 
+  it("a copy that names no company takes the one put right", async () => {
+    row("contacts", 1).companyName = null;
+    row("prospect_queue", 1).companyName = " ";
+    await api().prospects.update({ id: 301, company: "Acme Health" });
+    expect(says(1)).toEqual(all("Acme Health"));
+  });
+
   it("put right on the lead: the person has it, and so their contact and campaign; a cleared one is the lead's own", async () => {
     await api().leads.update({ id: 71, patch: { company: "Acme Health" } } as never);
     expect(says(1)).toEqual(all("Acme Health"));
