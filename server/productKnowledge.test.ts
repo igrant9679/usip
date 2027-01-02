@@ -136,7 +136,12 @@ describe("assistant product knowledge digest", () => {
     // 2026-12-31: 16250 → 16330. Fit rules is a new settings page. Asked "why
     // is this person a bad fit?", Elsie knew the score and no place to change
     // it. One bracket of 69 characters; the digest had 4 left.
-    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(16330);
+    //
+    // 2027-01-02: 16330 → 16570. Sending outside business hours (owner ask).
+    // Asked "why is nothing going out tonight?", Elsie knew the send window
+    // and not the way past it. Two sentences of about 240 characters; the
+    // digest had 2 left. The full text is in the send window's help article.
+    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(16570);
   });
 
   it("says where Settings is, and names every section the hub has", () => {

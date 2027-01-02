@@ -269,7 +269,7 @@ describe("what is said before", () => {
 
 /** Columns no other workspace ever follows, and why. */
 const KEPT_APART: Record<string, string[]> = {
-  "each workspace's own hold": ["outboundPausedAt", "aiCallsPausedAt"],
+  "each workspace's own hold": ["outboundPausedAt", "aiCallsPausedAt", "outsideHoursUntil"],
   "email sent without anybody approving it": ["aiAutoSendEnabled", "aiAutoSendScoreMin", "aiAutoSendConfidenceMin", "aiAutoSendAllowUnscored"],
   "keys and what comes with them": ["anthropicApiKeyEnc", "openaiApiKeyEnc", "geminiApiKeyEnc", "deepseekApiKeyEnc", "openrouterApiKeyEnc", "xaiApiKeyEnc", "xaiVoiceModel", "apolloApiKeyEnc", "reoonApiKeyEnc", "reoonVerificationEnabled", "quickenrichApiKeyEnc", "plivoAuthId", "plivoAuthTokenEnc", "plivoAppId", "sharedReoonKey", "sharedQuickenrichKey"],
   "sign-in, security and who is told": ["enforce2fa", "ipAllowlist", "sessionTimeoutMin", "inviteExpiryDays", "notifyPolicy", "slackWebhookUrl", "teamsWebhookUrl"],
