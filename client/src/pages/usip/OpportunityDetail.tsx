@@ -41,6 +41,7 @@ import { useProductChoices } from "@/components/usip/ProductSelect";
 import { RecordProposals } from "@/components/usip/RecordProposals";
 import { RecordMeetings } from "@/components/usip/RecordMeetings";
 import { useStageLabel } from "@/lib/stageLabels";
+import { StageGuideCard } from "@/components/usip/StageGuide";
 import { QualificationPanel } from "@/components/usip/QualificationPanel";
 import { IntroducedBy } from "@/components/usip/IntroducedBy";
 import { StageSuggestions } from "@/components/usip/StageSuggestions";
@@ -277,6 +278,7 @@ export default function OpportunityDetail() {
     <div className="space-y-5">
     {/* Stage moves suggested from the client's email (MissionForge review E4). */}
     <StageSuggestions opportunityId={o.id} />
+    <StageGuideCard dealId={o.id} moving={setStage.isPending} onMove={(stage) => setStage.mutate({ id: o.id, stage })} />
     <EnquirySection relatedType="opportunity" relatedId={o.id} />
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       <DetailSection title="Deal" className="md:col-span-2">

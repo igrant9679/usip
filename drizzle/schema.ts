@@ -607,6 +607,9 @@ export const crmPipelineStages = mysqlTable(
     defaultWinProb: int("defaultWinProb").default(20).notNull(),
     isWon: boolean("isWon").default(false).notNull(),
     isLost: boolean("isLost").default(false).notNull(),
+    /** What a deal is here for, and the steps that move it on (0494, @shared/stageGuide). */
+    goal: varchar("goal", { length: 300 }),
+    steps: json("steps").$type<string[]>(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },
@@ -615,6 +618,24 @@ export const crmPipelineStages = mysqlTable(
   }),
 );
 export type CrmPipelineStage = typeof crmPipelineStages.$inferSelect;
+
+/** A step of a stage that is done on a deal (0495, services/stageGuide.ts). */
+export const dealStageSteps = mysqlTable(
+  "deal_stage_steps",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    opportunityId: int("opportunityId").notNull(),
+    stage: varchar("stage", { length: 60 }).notNull(),
+    step: varchar("step", { length: 200 }).notNull(),
+    doneByUserId: int("doneByUserId"),
+    doneAt: timestamp("doneAt").defaultNow().notNull(),
+  },
+  (t) => ({
+    uqStep: uniqueIndex("uq_dss_step").on(t.opportunityId, t.stage, t.step),
+    byWs: index("ix_dss_ws").on(t.workspaceId),
+  }),
+);
 
 export const crmTerritoryRules = mysqlTable(
   "crm_territory_rules",

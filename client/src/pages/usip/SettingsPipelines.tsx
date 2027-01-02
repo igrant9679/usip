@@ -33,10 +33,12 @@ import { Input } from "@/components/ui/input";
 import { confirmAction, Field, FormDialog, SelectField } from "@/components/usip/Common";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { toast } from "sonner";
-import { Plus, Star, Trash2, KanbanSquare, ChevronUp, ChevronDown, Check, X } from "lucide-react";
+import { Plus, Star, Trash2, KanbanSquare, ChevronUp, ChevronDown, Check, ListChecks, X } from "lucide-react";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { invalidateDealReads } from "@/lib/entityCache";
 import { ProductField, ProductMark } from "@/components/usip/ProductSelect";
+import { StageGuideDialog } from "@/components/usip/StageGuide";
+import { storedSteps, SUGGESTED_GUIDE } from "@shared/stageGuide";
 
 export default function SettingsPipelines() {
   const utils = trpc.useUtils();
@@ -73,6 +75,12 @@ export default function SettingsPipelines() {
     onSuccess: (r) => { invalidateAll(); invalidateDealReads(utils); setStageToDelete(null); if (r.moved) toast.success(`Deleted — ${r.moved} deal${r.moved === 1 ? "" : "s"} moved`); },
     onError: (e) => toast.error(e.message),
   });
+  // What to do in a stage. Its box closes on a saved guide and stays open on a refusal.
+  const saveGuide = trpc.crmPipelines.updateStage.useMutation({ onSuccess: () => { invalidateAll(); invalidateDealReads(utils); setGuideOf(null); toast.success("Steps saved"); }, onError: (e) => toast.error(e.message) });
+  const suggestSteps = trpc.crmPipelines.suggestSteps.useMutation({
+    onSuccess: (r) => { invalidateAll(); invalidateDealReads(utils); toast.success(`Steps added to ${r.filled} stage${r.filled === 1 ? "" : "s"}`, { description: "Press a stage's steps to change them." }); },
+    onError: (e) => toast.error(e.message),
+  });
   const reorderStages = trpc.crmPipelines.reorderStages.useMutation({ onSuccess: () => invalidateAll(), onError: (e) => toast.error(e.message) });
 
   const [newOpen, setNewOpen] = useState(false);
@@ -84,10 +92,13 @@ export default function SettingsPipelines() {
   const [editLabel, setEditLabel] = useState("");
   const [stageToDelete, setStageToDelete] = useState<(typeof stages)[number] | null>(null);
   const [pipelineDeleteOpen, setPipelineDeleteOpen] = useState(false);
+  const [guideOf, setGuideOf] = useState<(typeof stages)[number] | null>(null);
 
   const stages = detail?.stages ?? [];
   const kindOf = (s: { isWon: boolean; isLost: boolean }) => (s.isLost ? "lost" : s.isWon ? "won" : "open");
   const kindLabel = { open: "open", won: "Won", lost: "Lost" } as const;
+  const guided = (s: (typeof stages)[number]) => !!s.goal || storedSteps(s.steps).length > 0;
+  const stepsOf = (s: (typeof stages)[number]) => { const n = storedSteps(s.steps).length; return n ? `${n} step${n === 1 ? "" : "s"}` : "Goal"; };
   const plural = (n: number) => `${n} deal${n === 1 ? "" : "s"}`;
 
   function askDeleteStage(s: (typeof stages)[number]) {
@@ -138,7 +149,8 @@ export default function SettingsPipelines() {
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
 
-      <div className="p-4 md:p-5 grid grid-cols-1 md:grid-cols-[280px_1fr] gap-4">
+      {/* By the page's own width: beside the settings menu, a window of 1024 px leaves it 500. */}
+      <div className="p-4 md:p-5 grid grid-cols-1 @4xl/page:grid-cols-[240px_minmax(0,1fr)] items-start gap-4">
         {/* Left: pipeline list */}
         <Card><CardContent className="pt-4 space-y-1">
           {!pipelines ? <div className="text-sm text-muted-foreground">Loading…</div> :
@@ -158,13 +170,13 @@ export default function SettingsPipelines() {
         <Card><CardContent className="pt-4">
           {!detail ? <div className="text-sm text-muted-foreground">Select a pipeline.</div> : (
             <>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="flex min-w-0 items-center gap-2">
                   <div className="min-w-0"><h3 className="font-medium text-lg">{detail.pipeline.name}</h3><ProductMark id={detail.pipeline.productId} verb="For" /></div>
                   {detail.pipeline.isDefault && <Badge variant="outline" className="text-[10px]">default</Badge>}
                 </div>
                 {canEdit ? (
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   {/* The default takes every deal, so one for a single product can't be it. */}
                   {!detail.pipeline.isDefault && !detail.pipeline.productId && (
                     <Button size="sm" variant="ghost"
@@ -192,14 +204,14 @@ export default function SettingsPipelines() {
 
               <ul className="rounded-lg border bg-background divide-y">
                 {stages.map((s, idx) => (
-                  <li key={s.id} className="p-3 flex items-center gap-3">
+                  <li key={s.id} className="p-3 flex flex-wrap items-center gap-x-3 gap-y-2">
                     {canEdit && <div className="flex flex-col">
                       <button aria-label="Move stage up" className="text-muted-foreground hover:text-foreground disabled:opacity-30"
                         disabled={idx === 0} onClick={() => move(s.id, -1)}><ChevronUp className="size-3.5" /></button>
                       <button aria-label="Move stage down" className="text-muted-foreground hover:text-foreground disabled:opacity-30"
                         disabled={idx === stages.length - 1} onClick={() => move(s.id, 1)}><ChevronDown className="size-3.5" /></button>
                     </div>}
-                    <div className="flex-1 min-w-0">
+                    <div className="min-w-0 flex-1 basis-52">
                       {editingId === s.id ? (
                         <div className="flex gap-2">
                           <Input aria-label="Stage name" value={editLabel} onChange={(e) => setEditLabel(e.target.value)} autoFocus />
@@ -216,9 +228,11 @@ export default function SettingsPipelines() {
                       ) : (
                         <span className="text-sm font-medium">{s.label}</span>
                       )}
-                      <div className="text-[11px] text-muted-foreground mt-0.5">key: <code>{s.key}</code> · {plural(s.dealCount)}</div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5">key: <code>{s.key}</code> · {plural(s.dealCount)}
+                        {canEdit ? <> · <button type="button" className="tap font-medium text-foreground hover:underline" onClick={() => setGuideOf(s)}>{guided(s) ? stepsOf(s) : "Add steps"}</button></>
+                          : guided(s) && ` · ${stepsOf(s)}`}</div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs text-muted-foreground">Win %</span>
                       <Input aria-label="Win %" type="number" min={0} max={100} className="w-16 h-7 text-xs"
                         disabled={!canEdit}
@@ -246,8 +260,13 @@ export default function SettingsPipelines() {
                 ))}
               </ul>
               {canEdit && (
-                <div className="mt-3">
+                <div className="mt-3 flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" onClick={() => setNewStageOpen(true)}><Plus className="size-3.5 mr-1" /> Add stage</Button>
+                  {!stages.some(guided) && stages.some((s) => SUGGESTED_GUIDE[s.key]) && (
+                    <Button size="sm" variant="ghost" disabled={suggestSteps.isPending} onClick={() => suggestSteps.mutate({ pipelineId: detail.pipeline.id })}>
+                      <ListChecks className="size-3.5 mr-1" /> Add suggested steps
+                    </Button>
+                  )}
                 </div>
               )}
             </>
@@ -282,6 +301,8 @@ export default function SettingsPipelines() {
           )}
         </FormDialog>
       )}
+
+      {guideOf && <StageGuideDialog stage={guideOf} saving={saveGuide.isPending} onClose={() => setGuideOf(null)} onSave={(patch) => saveGuide.mutate({ id: guideOf.id, patch })} />}
 
       {stageToDelete && (
         <FormDialog open onOpenChange={(v) => { if (!v) setStageToDelete(null); }} title={`Delete stage "${stageToDelete.label}"`}

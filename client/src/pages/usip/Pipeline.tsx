@@ -23,6 +23,7 @@ import { ForecastCall } from "@/pages/usip/Forecast";
 import { RecordDrawer } from "@/components/usip/RecordDrawer";
 import { NewOpportunityDialog } from "@/components/usip/NewOpportunityDialog";
 import { ProductMark } from "@/components/usip/ProductSelect";
+import { StepsDone } from "@/components/usip/StageGuide";
 import { ProductSwitchHere } from "@/components/usip/ProductSwitch";
 import { useProductView } from "@/hooks/useProductView";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
@@ -218,6 +219,7 @@ function DealCard({
         <div className="font-mono text-sm tabular-nums whitespace-nowrap">{dealAmount(opp.value)}</div>
         <WinProbBadge prob={winProb} aiGenerated={!!intel} />
       </div>
+      <StepsDone steps={opp.steps} />
 
       {intel?.winProbabilityRationale && (
         <p className="text-[10px] text-muted-foreground mt-1.5 line-clamp-2 leading-relaxed">

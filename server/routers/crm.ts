@@ -12,6 +12,7 @@ import {
   crmTerritoryRules,
   customers,
   dealLineItems,
+  dealStageSteps,
   emailDrafts,
   leads,
   opportunities,
@@ -105,6 +106,8 @@ import { MAX_PRODUCT_LINKS, PRODUCT_KINDS, productLinksOf } from "@shared/produc
 import { activeIcp } from "../services/are/icpFor";
 import { skuFor, typedLinks, webAddress } from "../services/productProfile";
 import { productResults } from "../services/productResults";
+import { cleanSteps, MAX_GOAL, MAX_STEP, storedSteps, SUGGESTED_GUIDE } from "@shared/stageGuide";
+import { markStep, stageGuide, stepsDone } from "../services/stageGuide";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { addVisitorIdsToEmail } from "../services/visitorLinks";
 import { putOnDeal, putOnDealQuietly } from "../services/dealPeople";
@@ -264,7 +267,7 @@ const idsGoneWith = (accountIds: number[], gone: { contacts: Array<{ id: number 
 
 /**
  * The rows that belong to the given deals and mean nothing without them:
- * quotes (+ their lines), line items, contact roles, stage history, AI
+ * quotes (+ their lines), line items, contact roles, stage history and steps, AI
  * intelligence, stage approvals and pipeline alerts. `oppIds` must already be
  * this workspace's; every delete is also scoped by workspace where the table
  * has the column. Proposals and activities are soft links and stay; open tasks
@@ -288,6 +291,7 @@ async function cascadeDeleteOpportunityDependents(
   await db.delete(dealLineItems).where(and(eq(dealLineItems.workspaceId, workspaceId), inArray(dealLineItems.opportunityId, oppIds)));
   await db.delete(opportunityContactRoles).where(and(eq(opportunityContactRoles.workspaceId, workspaceId), inArray(opportunityContactRoles.opportunityId, oppIds)));
   await db.delete(opportunityStageHistory).where(and(eq(opportunityStageHistory.workspaceId, workspaceId), inArray(opportunityStageHistory.opportunityId, oppIds)));
+  await db.delete(dealStageSteps).where(and(eq(dealStageSteps.workspaceId, workspaceId), inArray(dealStageSteps.opportunityId, oppIds)));
   await db.delete(opportunityIntelligence).where(and(eq(opportunityIntelligence.workspaceId, workspaceId), inArray(opportunityIntelligence.opportunityId, oppIds)));
   await db.delete(stageApprovals).where(and(eq(stageApprovals.workspaceId, workspaceId), inArray(stageApprovals.opportunityId, oppIds)));
   await db.delete(pipelineAlerts).where(and(eq(pipelineAlerts.workspaceId, workspaceId), inArray(pipelineAlerts.opportunityId, oppIds)));
@@ -2216,8 +2220,26 @@ export const opportunitiesRouter = router({
       ? await db.select({ id: accounts.id, name: accounts.name }).from(accounts).where(and(eq(accounts.workspaceId, ctx.workspace.id), inArray(accounts.id, accountIds)))
       : [];
     const accMap = new Map(acctRows.map((a) => [a.id, a.name]));
-    return rows.map((r) => ({ ...r, accountName: accMap.get(r.accountId) ?? "?" }));
+    // How far each is through its stage's steps, where the stage has any.
+    const steps = input?.pipelineId ? await stepsDone(db, ctx.workspace.id, input.pipelineId, rows) : null;
+    return rows.map((r) => ({ ...r, accountName: accMap.get(r.accountId) ?? "?", steps: steps?.get(r.id) ?? null }));
   }),
+
+  /** What the deal's stage asks for, and which of it is done (services/stageGuide.ts). */
+  guide: workspaceProcedure.input(z.object({ id: z.number().int().positive() })).query(async ({ ctx, input }) => {
+    const db = await getDb();
+    return db ? stageGuide(db, ctx.workspace.id, input.id) : null;
+  }),
+
+  /** Tick a step of the stage the deal is in, or take the tick back. */
+  markStep: repProcedure
+    .input(z.object({ id: z.number().int().positive(), stage: z.string().min(1).max(60), step: z.string().min(1).max(MAX_STEP), done: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      await markStep(db, ctx.workspace.id, ctx.user.id, input);
+      return { ok: true };
+    }),
 
   /**
    * Each board column's count, value and average win %, counted in SQL over
@@ -3672,7 +3694,7 @@ export const crmPipelinesRouter = router({
       const pipelineId = Number((r as any)[0]?.insertId ?? 0);
 
       // Seed stages: clone from source pipeline or fall back to legacy template.
-      let stageRows: typeof LEGACY_STAGES = LEGACY_STAGES;
+      let stageRows: Array<(typeof LEGACY_STAGES)[number] & { goal?: string | null; steps?: string[] }> = LEGACY_STAGES;
       if (input.cloneFromPipelineId) {
         const src = await db.select().from(crmPipelineStages)
           .where(and(eq(crmPipelineStages.workspaceId, ctx.workspace.id), eq(crmPipelineStages.pipelineId, input.cloneFromPipelineId)))
@@ -3681,6 +3703,7 @@ export const crmPipelinesRouter = router({
           stageRows = src.map((s) => ({
             key: s.key, label: s.label, sortOrder: s.sortOrder,
             defaultWinProb: s.defaultWinProb, isWon: s.isWon, isLost: s.isLost,
+            goal: s.goal, steps: storedSteps(s.steps),
           }));
         }
       }
@@ -3810,6 +3833,9 @@ export const crmPipelinesRouter = router({
         defaultWinProb: z.number().int().min(0).max(100).optional(),
         isWon: z.boolean().optional(),
         isLost: z.boolean().optional(),
+        /** What a deal is here for, and the steps that move it on. */
+        goal: z.string().max(MAX_GOAL).nullable().optional(),
+        steps: z.array(z.string().max(MAX_STEP)).max(50).optional(),
       }),
     }))
     .mutation(async ({ ctx, input }) => {
@@ -3821,7 +3847,10 @@ export const crmPipelinesRouter = router({
       const pipeline = await pipelineRefFor(db, ctx.workspace.id, stage.pipelineId);
       const rekey = input.patch.key !== undefined && input.patch.key !== stage.key;
       if (rekey) await assertStageKeyFree(db, ctx.workspace.id, stage.pipelineId, input.patch.key!);
-      await db.update(crmPipelineStages).set(input.patch).where(and(eq(crmPipelineStages.id, input.id), eq(crmPipelineStages.workspaceId, ctx.workspace.id)));
+      const { goal, steps, ...rest } = input.patch;
+      await db.update(crmPipelineStages).set({
+        ...rest, ...(goal === undefined ? {} : { goal: goal?.trim() || null }), ...(steps === undefined ? {} : { steps: cleanSteps(steps) }),
+      }).where(and(eq(crmPipelineStages.id, input.id), eq(crmPipelineStages.workspaceId, ctx.workspace.id)));
       // A new key carries the stage's deals with it; they held the old one and
       // fell off the board (R18).
       if (rekey) await rekeyStageDeals(db, { workspaceId: ctx.workspace.id, pipeline, fromKey: stage.key, toKey: input.patch.key! });
@@ -3877,6 +3906,22 @@ export const crmPipelinesRouter = router({
     await db.delete(crmPipelineStages).where(and(eq(crmPipelineStages.id, input.id), eq(crmPipelineStages.workspaceId, ctx.workspace.id)));
     invalidateStageIndex(ctx.workspace.id);
     return { ok: true, moved };
+  }),
+
+  /** The steps we suggest, for the stages every pipeline begins with. A stage that has its own keeps them. */
+  suggestSteps: adminWsProcedure.input(z.object({ pipelineId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    const stages = await db.select({ id: crmPipelineStages.id, key: crmPipelineStages.key, goal: crmPipelineStages.goal, steps: crmPipelineStages.steps }).from(crmPipelineStages)
+      .where(and(eq(crmPipelineStages.workspaceId, ctx.workspace.id), eq(crmPipelineStages.pipelineId, input.pipelineId)));
+    let filled = 0;
+    for (const s of stages) {
+      const ours = SUGGESTED_GUIDE[s.key];
+      if (!ours || s.goal?.trim() || storedSteps(s.steps).length) continue;
+      await db.update(crmPipelineStages).set({ goal: ours.goal, steps: ours.steps }).where(and(eq(crmPipelineStages.id, s.id), eq(crmPipelineStages.workspaceId, ctx.workspace.id)));
+      filled++;
+    }
+    return { filled };
   }),
 
   /** Bulk reorder — pass [{id, sortOrder}]. */
