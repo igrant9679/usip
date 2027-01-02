@@ -22,6 +22,7 @@ import { saysTheyLeft } from "./namedInReply";
 import { inviteAnswerOf } from "./inviteAnswers";
 import { affectedRowsOf } from "../_core/claim";
 import { dealFromInterest } from "./interestDeal";
+import { askedRef, hasAnswerTask, QUESTION_CLASS } from "./questionTask";
 import { inviteStep, type InviteAnswer } from "@shared/inviteAnswer";
 import { replyText } from "./emailText";
 import { areSuppressionList, emailReplies, emailSuppressions, enrollments, prospects, tasks, unipileAccounts, unipileMessages, workspaceSettings } from "../../drizzle/schema";
@@ -212,7 +213,7 @@ function replyRelated(reply: any): { relatedType: string | null; relatedId: numb
   return { relatedType: null, relatedId: null };
 }
 
-async function createReplyTask(db: any, workspaceId: number, reply: any, title: string, priority: string, type = "follow_up", description?: string) {
+async function createReplyTask(db: any, workspaceId: number, reply: any, title: string, priority: string, type = "follow_up", description?: string, autoSource?: string) {
   const rel = replyRelated(reply);
   // reply.userId is whoever's mailbox received it, read from a row that may
   // predate their offboarding — a task owned by a leaver looks handled and
@@ -233,6 +234,7 @@ async function createReplyTask(db: any, workspaceId: number, reply: any, title: 
     relatedType: rel.relatedType,
     relatedId: rel.relatedId,
     source: "ai",
+    autoSource: autoSource ?? null,
   } as never);
 }
 
@@ -299,6 +301,8 @@ export async function applyReplyAction(workspaceId: number, reply: any, byUser: 
   const rel = replyRelated(reply);
   let action = "none";
   let meetingId: number | null = null;
+  /** The reply still needs its answer, whatever was filed about it. */
+  let waits = false;
 
   // A real reply while someone is OOO-snoozed must cancel the pending resume.
   // The poller's re-pause matches status='active' only, so it is a no-op on an
@@ -368,9 +372,13 @@ export async function applyReplyAction(workspaceId: number, reply: any, byUser: 
       );
       break;
     }
-    case "follow_up_question":
-      await createReplyTask(db, workspaceId, reply, `Answer ${name}'s question`, "high", "manual_email");
+    case QUESTION_CLASS:
+      // Filed once, and not handled by it: nobody has answered them yet (questionTask.ts).
+      if (!(await hasAnswerTask(db, workspaceId, "reply", reply.id))) {
+        await createReplyTask(db, workspaceId, reply, `Answer ${name}'s question`, "high", "manual_email", undefined, askedRef("reply", reply.id));
+      }
       action = "task_created";
+      waits = true;
       break;
     case "person_referral": {
       // Follow through (2026-09-20): create the referred person in People
@@ -521,19 +529,18 @@ export async function applyReplyAction(workspaceId: number, reply: any, byUser: 
     await db.update(emailReplies).set({
       autoActionTaken: action,
       meetingId: meetingId,
-      handledAt: new Date(),
-      handledBy: byUser ? "user" : "ai",
+      ...(waits ? {} : { handledAt: new Date(), handledBy: byUser ? "user" : "ai" }),
     } as never).where(eq(emailReplies.id, reply.id));
   }
   return action;
 }
 
-async function socialTask(db: any, workspaceId: number, msg: any, ownerUserId: number | null, title: string, priority: string, type: string) {
+async function socialTask(db: any, workspaceId: number, msg: any, ownerUserId: number | null, title: string, priority: string, type: string, autoSource?: string) {
   const rel = msg.linkedContactId ? { t: "contact", i: msg.linkedContactId } : msg.linkedLeadId ? { t: "lead", i: msg.linkedLeadId } : { t: null, i: null };
   await db.insert(tasks).values({
     workspaceId, title, description: msg.text ? String(msg.text).slice(0, 240) : null,
     type, priority, status: "open", dueAt: new Date(Date.now() + 86400000),
-    ownerUserId: ownerUserId ?? null, relatedType: rel.t, relatedId: rel.i, source: "ai",
+    ownerUserId: ownerUserId ?? null, relatedType: rel.t, relatedId: rel.i, source: "ai", autoSource: autoSource ?? null,
   } as never);
 }
 
@@ -739,8 +746,9 @@ Classes (pick exactly one):
         "high", "meeting_prep");
       break;
     }
-    case "follow_up_question":
-      await socialTask(db, workspaceId, msg, owner, `Answer ${name}'s ${chan} question`, "high", "manual_email"); action = "task_created"; break;
+    case QUESTION_CLASS:
+      if (!(await hasAnswerTask(db, workspaceId, "message", msg.id))) await socialTask(db, workspaceId, msg, owner, `Answer ${name}'s ${chan} question`, "high", "manual_email", askedRef("message", msg.id));
+      action = "task_created"; break;
     case "person_referral":
       await socialTask(db, workspaceId, msg, owner, `Save referral from ${name} (${chan})`, "normal", "crm_update"); action = "task_created"; break;
     case "already_left_company_or_not_right_person":
@@ -764,7 +772,8 @@ Classes (pick exactly one):
       action = "none";
   }
   if (action !== "none") {
-    await db.update(unipileMessages).set({ autoActionTaken: action, meetingId, handledAt: new Date() } as never)
+    // A question waits for its answer, as in an email (questionTask.ts).
+    await db.update(unipileMessages).set({ autoActionTaken: action, meetingId, ...(cls.replyClass === QUESTION_CLASS ? {} : { handledAt: new Date() }) } as never)
       .where(eq(unipileMessages.id, msg.id));
   }
   return action;

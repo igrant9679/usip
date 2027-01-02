@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "questions-stay-open",
+    at: "2027-01-02T05:45:00Z",
+    title: "A question stays in your Inbox until it has its answer",
+    body: "When somebody asks you something, their reply now stays under Need an answer until you answer it, with the draft the AI wrote. It used to count as handled as soon as its task was filed. The task has a link to the question, and the two close together: answer, and the task is done; tick off the task, and the reply leaves the list.",
+    href: "/v2/inbox",
+  },
+  {
     id: "interest-starts-a-deal",
     at: "2027-01-02T02:35:00Z",
     title: "An answer with interest can start a deal by itself",

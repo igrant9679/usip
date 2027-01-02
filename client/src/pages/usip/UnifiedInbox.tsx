@@ -10,6 +10,7 @@
 import { accentText, accentFill } from "@/lib/accentFill";
 import { useState, useRef, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
+import { invalidateTaskReads } from "@/lib/entityCache";
 import { draftSent, keptDraft, useKeptDraft } from "@/lib/keptDrafts";
 import { Shell, PageHeader } from "@/components/usip/Shell";
 import { Button } from "@/components/ui/button";
@@ -253,11 +254,14 @@ export function SocialChatsPanel({ className }: { className?: string }) {
     { enabled: !!selectedChat },
   );
 
+  const utils = trpc.useUtils();
   const sendMsg = trpc.unipile.sendMessage.useMutation({
     onSuccess: (_r, sent) => {
       draftSent(`chat:${sent.chatId}`, sent.text);
       refetchMessages();
       refetchInbox();
+      // What they asked here is answered, and the task to answer it done.
+      void invalidateTaskReads(utils);
     },
     onError: (err) => toast.error("Failed to send", { description: err.message }),
   });

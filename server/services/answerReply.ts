@@ -13,6 +13,7 @@ import type { getDb } from "../db";
 import { normalizeSuppressionEmail } from "../unsubscribe";
 import { ownMailboxes, sharedMailboxes } from "./mailboxChoice";
 import { assertOutboundNotPausedFor, recipientAddresses } from "./outboundPause";
+import { finishAnswerTasks } from "./questionTask";
 import { genuineReplyScope, waitsForAnswer } from "./replyScope";
 import { describeSuppression, findSuppression } from "./suppression";
 
@@ -77,13 +78,18 @@ export async function answering(db: Db, o: { workspaceId: number; userId: number
 /**
  * Their replies have had their answer: they leave "Need an answer". Not an away
  * note, which waits for somebody to resume its sender, nor a request to be left
- * alone, which waits for the address to be put on the list.
+ * alone, which waits for the address to be put on the list. The tasks to
+ * answer them are done with that.
  */
 export async function markAnswered(db: Db, workspaceId: number, to: string): Promise<void> {
   const them = recipientAddresses([to]);
   if (!them.length) return;
+  const ids = (await db.select({ id: emailReplies.id }).from(emailReplies)
+    .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.fromEmail, them), genuineReplyScope(), waitsForAnswer(),
+      or(isNull(emailReplies.replyClass), ne(emailReplies.replyClass, "unsubscribe"))))).map((r) => r.id);
+  if (!ids.length) return;
   const now = new Date();
   await db.update(emailReplies).set({ handledAt: now, handledBy: "user", readAt: now } as never)
-    .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.fromEmail, them), genuineReplyScope(), waitsForAnswer(),
-      or(isNull(emailReplies.replyClass), ne(emailReplies.replyClass, "unsubscribe"))));
+    .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.id, ids)));
+  await finishAnswerTasks(db, workspaceId, "reply", ids);
 }

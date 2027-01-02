@@ -24,6 +24,7 @@ import { readableMentions } from "@shared/mentions";
 import { affectedRowsOf } from "../_core/claim";
 import { assertOwnSettings } from "../services/sharedSettings";
 import { withTaskRecords } from "../services/taskRecords";
+import { questionFollowsTask } from "../services/questionTask";
 
 const TASK_TYPES = ["call", "email", "meeting", "linkedin", "todo", "follow_up", "social_touch", "manual_email", "meeting_prep", "crm_update", "generic_action"] as const;
 
@@ -213,6 +214,7 @@ export const tasksRouter = router({
   setStatus: repProcedure.input(z.object({ id: z.number(), status: z.enum(["open", "done", "cancelled"]) })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    await questionFollowsTask(db, ctx.workspace.id, input.id, input.status);
     await db.update(tasks).set({ status: input.status, completedAt: input.status === "done" ? new Date() : null }).where(and(eq(tasks.id, input.id), eq(tasks.workspaceId, ctx.workspace.id)));
     return { ok: true };
   }),
@@ -346,6 +348,7 @@ export const tasksRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      await questionFollowsTask(db, ctx.workspace.id, input.id, "done");
       await db.update(tasks)
         .set({ status: "done", completedAt: new Date(), disposition: input.disposition ?? null, snoozedUntil: null } as never)
         .where(and(eq(tasks.id, input.id), eq(tasks.workspaceId, ctx.workspace.id)));

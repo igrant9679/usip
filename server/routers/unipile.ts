@@ -41,6 +41,7 @@ import { router } from "../_core/trpc";
 import { adminWsProcedure, workspaceProcedure } from "../_core/workspace";
 import { stripNameCredentials } from "../services/enrichment/personName";
 import { genuineSocialReplyScope } from "../services/replyScope";
+import { markChatAnswered } from "../services/questionTask";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { extractLinkedInIdentifier } from "../services/linkedinLookup";
 import { describeSuppression, findSuppression, recordSuppressionTarget } from "../services/suppression";
@@ -501,6 +502,8 @@ export const unipileRouter = router({
         linkedLeadId: input.linkedLeadId,
         linkedOpportunityId: input.linkedOpportunityId,
       });
+      // It is on its way: a failure here must not read as a message that wasn't sent.
+      if (input.chatId) await markChatAnswered(db, ctx.workspace.id, input.chatId).catch((e) => console.error("[unipile] marking a question answered failed:", (e as Error)?.message ?? e));
 
       // Create activity record
       const relatedId = input.linkedOpportunityId ?? input.linkedLeadId ?? input.linkedContactId;
