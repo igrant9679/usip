@@ -1036,6 +1036,10 @@ export const enrollments = mysqlTable(
     // the rep should see. "booked_meeting" = they booked a meeting
     // (@shared/sequenceBookingStop). NULL for every other exit.
     exitReason: varchar("exitReason", { length: 40 }),
+    // Migration 0497: the nextActionAt the sequence's hours last put a due email
+    // step off to. While the two are equal the step was due already and only the
+    // hour holds it, unlike a wait, so sending outside hours can bring it forward.
+    heldForHoursUntil: timestamp("heldForHoursUntil"),
   },
   (t) => ({
     bySeq: index("ix_enr_seq").on(t.sequenceId),
@@ -2101,6 +2105,9 @@ export const workspaceSettings = mysqlTable("workspace_settings", {
   // Pause all outbound (Migration 0192): while set, the send window stays
   // closed, so nothing Velocity sends on its own goes out. NULL = not paused.
   outboundPausedAt: timestamp("outboundPausedAt"),
+  // Sending outside business hours (Migration 0497): until this moment the send
+  // window counts as open. Ends by itself. See @shared/outsideHours.
+  outsideHoursUntil: timestamp("outsideHoursUntil"),
   brandPrimary: varchar("brandPrimary", { length: 16 }).default("#14B89A").notNull(),
   brandAccent: varchar("brandAccent", { length: 16 }).default("#0F766E").notNull(),
   /** Per-workspace company profile (Migration 0125) — the seller's OWN company

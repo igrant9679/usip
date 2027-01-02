@@ -18,13 +18,13 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { prospectSourceBudgetLedger, unipileAccounts, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
-import { getWorkspaceSendWindow } from "./sendWindow";
+import { getWorkspaceSendWindow, sendWindowOpen } from "./sendWindow";
 import { checkLinkedInAction } from "./linkedin/activityGate";
 import { getWorkspaceSentToday } from "../sendLimits";
 import { apolloPulledToday, getApolloDailyCap } from "./apollo";
 import { linkedKey } from "./keyShares";
 import { sourceListFor } from "./prospectPool";
-import { isWithinSendWindow, nextSendWindowOpening } from "@shared/sendWindow";
+import { nextSendWindowOpening } from "@shared/sendWindow";
 import type { BlockReason } from "@shared/linkedinLimits";
 
 export type SendingSurface = "sequences" | "emails" | "mailbox" | "meetings" | "social" | "are";
@@ -75,7 +75,7 @@ export async function sendingStatus(workspaceId: number, now: Date = new Date(),
       detail: "Nothing goes to prospects, automatic or by hand, until an admin resumes: here, with the switch in the page header, or in Settings → Workspace overview → Send window.",
       href: "/v2/settings/workspace",
     });
-  } else if (!isWithinSendWindow(nowMs, sw.timezone, sw.window)) {
+  } else if (!sendWindowOpen(sw, nowMs)) {
     const next = nextSendWindowOpening(nowMs, sw.timezone, sw.window);
     blocks.push({
       key: "outside_window", tone: "wait", surfaces: [...AUTOMATIC],

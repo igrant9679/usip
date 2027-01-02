@@ -17,7 +17,7 @@ import { archivedWorkspaceIds } from "./_core/workspaceArchive";
 import { branchTargetIndex } from "@shared/sequenceBranch";
 import { printableName } from "@shared/fieldHygiene";
 import { conditionMet, endIfBooked, endIfRecordGone } from "./sequenceConditions";
-import { inSendWindow } from "./services/sendWindow";
+import { inSendWindow, maySendOutsideHours } from "./services/sendWindow";
 import { enrollmentRecipientZone, sequenceUsesRecipientTime } from "./services/recipientZone";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import {
@@ -501,8 +501,10 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
         continue;
       }
 
-      const hold = async (until: Date) => {
-        await db.update(enrollments).set({ nextActionAt: until }).where(and(
+      // `forHours`: only the hour holds it, so sending outside hours may bring
+      // it forward (services/outsideHours). The mark is the same moment.
+      const hold = async (until: Date, forHours = false) => {
+        await db.update(enrollments).set({ nextActionAt: until, ...(forHours ? { heldForHoursUntil: until } : {}) }).where(and(
           eq(enrollments.id, enrollment.id),
           eq(enrollments.workspaceId, enrollment.workspaceId),
           eq(enrollments.status, "active"),
@@ -602,8 +604,8 @@ export async function processEnrollments(): Promise<{ processed: number; errors:
         const windowCfg = sequenceUsesRecipientTime(seq.settings)
           ? { ...cfg, timezone: (await enrollmentRecipientZone(db, enrollment.workspaceId, enrollment, cfg.timezone)).zone }
           : cfg;
-        if (!inSequenceWindow(windowCfg, now)) {
-          await hold(nextWindowOpen(windowCfg, now));
+        if (!inSequenceWindow(windowCfg, now) && !(await maySendOutsideHours(enrollment.workspaceId, now.getTime()))) {
+          await hold(nextWindowOpen(windowCfg, now), true);
           continue;
         }
 

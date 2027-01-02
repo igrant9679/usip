@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "send-outside-hours",
+    title: "Run campaigns outside business hours when you choose to",
+    body: "Once the send window has closed, an admin sees Send outside hours in the top bar. Choose 1, 2, 4 or 8 hours, see how many steps are due, and confirm: campaigns and sequences send without waiting for the window, and it switches itself off. Pauses, daily limits and do-not-contact lists still apply, and AI calls to prospects still wait for their working day.",
+    href: "/v2/settings/workspace",
+    at: "2027-01-02T17:20:00Z",
+    main: true,
+  },
+  {
     id: "voice-goodbye-to-the-end",
     title: "AI calls no longer hang up in the middle of a goodbye",
     body: "After agreeing a meeting, an agent could be cut off eight seconds into its last words. The call now ends when the goodbye has been heard. If the person says something during it, the agent listens, answers, and ends the call once they are done.",

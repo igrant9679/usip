@@ -42,6 +42,7 @@ import { emailActivityRouter } from "./routers/emailActivity";
 import { sequenceTimelineRouter } from "./routers/sequenceTimeline";
 import { sendingStatusRouter } from "./routers/sendingStatus";
 import { communicationsRouter } from "./routers/communications";
+import { outsideHoursRouter } from "./routers/outsideHours";
 import { searchRouter } from "./routers/search";
 import { linkedinLimitsRouter } from "./routers/linkedinLimits";
 import { sendingAccountsRouter, senderPoolsRouter } from "./routers/sendingAccounts";
@@ -159,6 +160,7 @@ export const appRouter = router({
   sendingStatus: sendingStatusRouter,
   // One switch for email, LinkedIn and AI calls (shared/communications.ts).
   communications: communicationsRouter,
+  outsideHours: outsideHoursRouter,
   // The header's search box: people, companies and leads in one read (shared/recordSearch.ts).
   search: searchRouter,
   emailDrafts: emailDraftsRouter,

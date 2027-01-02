@@ -133,8 +133,9 @@ describe("recipient-time sending picks the person's zone and the window's next o
   it("the engine asks for the person's zone only when the sequence has it on", () => {
     const engine = read("server/sequenceEngine.ts");
     expect(engine).toContain("const windowCfg = sequenceUsesRecipientTime(seq.settings)");
-    expect(engine).toContain("if (!inSequenceWindow(windowCfg, now)) {");
-    expect(engine).toContain("await hold(nextWindowOpen(windowCfg, now));");
+    // Or an admin has sending outside hours on (2027-01-02, outsideHours.test.ts).
+    expect(engine).toContain("if (!inSequenceWindow(windowCfg, now) && !(await maySendOutsideHours(enrollment.workspaceId, now.getTime()))) {");
+    expect(engine).toContain("await hold(nextWindowOpen(windowCfg, now), true);");
     // The caps still count the sequence's own day.
     expect(engine).toContain("startOfLocalDay(cfg.timezone, now), seq.id)");
   });

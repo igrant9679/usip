@@ -19,6 +19,7 @@ import { Clock, PauseCircle } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { CommunicationsResumeLink } from "./CommunicationsSwitch";
+import { OutsideHoursLink } from "./OutsideHours";
 
 export type SendingSurface = "sequences" | "emails" | "mailbox" | "meetings" | "social" | "are";
 
@@ -41,6 +42,8 @@ export function SendingStatusBar({ surface, className }: { surface: SendingSurfa
               {b.href ? <> <Link href={b.href} className="underline underline-offset-2">Open</Link></> : null}
               {/* The pause can be lifted from here (2026-11-23), by an admin, after a confirm. */}
               {b.key === "outbound_paused" ? <> <CommunicationsResumeLink /></> : null}
+              {/* And the window passed over for a few hours (2027-01-02), the same way. */}
+              {b.key === "outside_window" ? <> <OutsideHoursLink /></> : null}
             </span>
           </div>
         );
