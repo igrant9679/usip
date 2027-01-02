@@ -3,10 +3,11 @@
  * uses of another's (owner, 2026-12-31: "I'd like for CommunityForce workspace
  * to be able to share it's settings (including email senders) with the new
  * FundMyOrg workspace"). Mailboxes: services/lentMailboxes, through
- * trpc.workspaceSharing. Settings: SharedSettings. Keys: KeySharingCard, which
- * also stands on Integrations and Data sources.
+ * trpc.workspaceSharing. Voice agents: SharedVoiceAgents. Settings:
+ * SharedSettings. Keys: KeySharingCard, which also stands on Integrations and
+ * Data sources.
  *
- * All three are laid out alike: a row for what there is, a column for each
+ * All of them are laid out alike: a row for what there is, a column for each
  * workspace, a tick where they meet (ShareGrid).
  */
 import { Loader2, Mail } from "lucide-react";
@@ -19,6 +20,7 @@ import { confirmAction, type ConfirmOptions } from "@/components/usip/Common";
 import { KeySharingCard } from "./KeySharingCard";
 import { removeMailboxQuestion } from "./SharedMailbox";
 import { FollowedSettingsCard, SettingsSharingCard } from "./SharedSettings";
+import { BorrowedVoiceAgentsCard, VoiceAgentSharingCard } from "./SharedVoiceAgents";
 import { ShareGrid } from "./ShareGrid";
 
 type Overview = RouterOutputs["workspaceSharing"]["mailboxes"];
@@ -92,12 +94,14 @@ export function SharingSection() {
           {others.length > 0 ? (
             <>
               <MailboxSharingCard here={here} data={overview.data} />
+              <VoiceAgentSharingCard here={here} />
               <SettingsSharingCard here={here} workspaces={others} />
             </>
           ) : (
             <p className="max-w-3xl text-[13px] text-muted-foreground">You are not an admin of any other workspace, so there is nobody to share with yet.</p>
           )}
           <BorrowedMailboxesCard here={here} data={overview.data} />
+          <BorrowedVoiceAgentsCard here={here} />
           <FollowedSettingsCard here={here} />
           <div className="max-w-3xl"><KeySharingCard /></div>
         </>

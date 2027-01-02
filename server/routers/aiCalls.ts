@@ -39,7 +39,8 @@ import { recordAudit } from "../audit";
 import { configuredProposalOwner } from "../services/meetingScheduler";
 import { getWorkspaceTimezone } from "../services/workspaceTimezone";
 import { cleanNotes } from "../services/voiceCallScript";
-import { placeCall, plivoCreds, plivoUrls } from "../services/plivo";
+import { doNotCallLists, phoneLineOf } from "../services/lentVoiceAgents";
+import { placeCall, plivoUrls } from "../services/plivo";
 import { prepareCall } from "../services/voiceRelay";
 import { admitInboundCall } from "../services/voiceGuards";
 import { outboundTimeLimit } from "../services/aiCallDialer";
@@ -153,7 +154,7 @@ export const aiCallsRouter = router({
       const suppressed = new Set(
         numbers.length
           ? (await db.select({ phone: callSuppressions.phone }).from(callSuppressions)
-              .where(and(eq(callSuppressions.workspaceId, wsId), inArray(callSuppressions.phone, numbers)))).map((s) => s.phone)
+              .where(and(inArray(callSuppressions.workspaceId, await doNotCallLists(wsId)), inArray(callSuppressions.phone, numbers)))).map((s) => s.phone)
           : [],
       );
 
@@ -297,7 +298,11 @@ export const aiCallsRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: "Choose an outreach agent with a Plivo number." });
       }
       if (agent.status !== "active") throw new TRPCError({ code: "BAD_REQUEST", message: `${agent.name} is paused.` });
-      const from = input.fromNumber ? agentNumberMatching(agent, input.fromNumber) : agent.plivoNumber;
+      // A borrowed agent calls over its lender's phone account (services/lentVoiceAgents).
+      const line = await phoneLineOf(agent);
+      if (!line.ok) throw new TRPCError({ code: "BAD_REQUEST", message: line.why ? line.why.charAt(0).toUpperCase() + line.why.slice(1) : "Connect Plivo first (Settings → Voice agents)." });
+      const callsFrom = { plivoExtraNumbers: line.numbers };
+      const from = input.fromNumber ? agentNumberMatching(callsFrom, input.fromNumber) : line.numbers[0];
       if (!from) throw new TRPCError({ code: "BAD_REQUEST", message: `That number is not one of ${agent.name}'s.` });
       const to = callableNumber(input.toNumber);
       if (!to) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a North American phone number." });
@@ -309,20 +314,19 @@ export const aiCallsRouter = router({
       const whose = await numberInRecords(db, wsId, to);
       if (whose) throw new TRPCError({ code: "BAD_REQUEST", message: `That number belongs to ${whose} in this workspace. A test call rings your own phone; calls to people go through the approval queue.` });
       const [dnc] = await db.select({ id: callSuppressions.id }).from(callSuppressions)
-        .where(and(eq(callSuppressions.workspaceId, wsId), eq(callSuppressions.phone, to))).limit(1);
+        .where(and(inArray(callSuppressions.workspaceId, await doNotCallLists(wsId)), eq(callSuppressions.phone, to))).limit(1);
       if (dnc) throw new TRPCError({ code: "BAD_REQUEST", message: "That number is on the do-not-call list." });
       const [{ n } = { n: 0 }] = await db.select({ n: sql<number>`count(*)` }).from(voiceCalls)
         .where(and(eq(voiceCalls.workspaceId, wsId), isNotNull(voiceCalls.testedByUserId), gte(voiceCalls.startedAt, new Date(Date.now() - 24 * 60 * 60 * 1000))));
       if (Number(n) >= MAX_TEST_CALLS_PER_DAY) {
         throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `That's ${MAX_TEST_CALLS_PER_DAY} test calls in the last 24 hours; try again later.` });
       }
-      const admission = await admitInboundCall(wsId, null);
+      const admission = await admitInboundCall(wsId, null, undefined, undefined, line.via);
       if (!admission.ok) throw new TRPCError({ code: "BAD_REQUEST", message: admission.reason.replace(/^Not answered: /, "") });
-      const creds = await plivoCreds(wsId);
-      if (!creds) throw new TRPCError({ code: "BAD_REQUEST", message: "Connect Plivo first (Settings → Voice agents)." });
 
       const ins = await db.insert(voiceCalls).values({
         workspaceId: wsId,
+        viaWorkspaceId: line.via,
         agentId: agent.id,
         direction: "outbound",
         provider: "plivo",
@@ -338,7 +342,7 @@ export const aiCallsRouter = router({
       const [ws] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, wsId)).limit(1);
       const urls = plivoUrls(wsId, rowId);
       try {
-        await placeCall(creds, { from, to, answerUrl: urls.answer, hangupUrl: urls.hangup, machineUrl: urls.machine, timeLimit: outboundTimeLimit(agent), callerName: ws?.name ?? undefined });
+        await placeCall(line.creds, { from, to, answerUrl: urls.answer, hangupUrl: urls.hangup, machineUrl: urls.machine, timeLimit: outboundTimeLimit(agent), callerName: ws?.name ?? undefined });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         await db.update(voiceCalls).set({ status: "failed", outcome: msg.slice(0, 500), endedAt: new Date(), durationSec: 0 }).where(eq(voiceCalls.id, rowId));

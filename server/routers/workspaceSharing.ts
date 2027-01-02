@@ -3,22 +3,28 @@
  * keys (owner, 2026-12-31: "I'd like for CommunityForce workspace to be able
  * to share it's settings (including email senders) with the new FundMyOrg
  * workspace"). The mailboxes themselves: services/lentMailboxes; the settings:
- * services/sharedSettings.
+ * services/sharedSettings; the voice agents (owner, 2027-01-02):
+ * services/lentVoiceAgents.
  *
  * Who may do what, as for keys (routers/keyShares): lending takes an admin of
  * BOTH workspaces, since it changes what the borrower sends from; taking back
  * takes the lender's admin; giving up takes the borrower's
- * (`sendingAccounts.delete` on the borrowed mailbox, `stopFollowing`).
+ * (`sendingAccounts.delete` on the borrowed mailbox, `voiceAgents.remove` on
+ * the borrowed agent, `stopFollowing`).
  */
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { sendingAccounts, workspaceSettings } from "../../drizzle/schema";
+import { sendingAccounts, voiceAgents, workspaceSettings } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
 import { getDb } from "../db";
 import { router } from "../_core/trpc";
 import { adminWsProcedure, workspaceProcedure } from "../_core/workspace";
 import { endMailboxShare, lendMailbox, mailboxShares, namesOf, whyNotLendable } from "../services/lentMailboxes";
+import { agentNames, agentShares, endAgentShare, lendAgent, whyAgentNotLendable } from "../services/lentVoiceAgents";
+import { ownKeyKinds } from "../services/keyShares";
+import { plivoCreds } from "../services/plivo";
+import { agentNumbers } from "@shared/voiceCapacity";
 import { borrowedGroups, compareSettings, endSettingShare, lendSettings, settingShares } from "../services/sharedSettings";
 import { groupInText, SETTING_GROUP_IDS, SETTING_GROUPS, settingGroup } from "@shared/settingGroups";
 import { tokenFromRecipient } from "../sendgridInbound";
@@ -120,6 +126,85 @@ export const workspaceSharingRouter = router({
       if (mine.length > 0) {
         await recordAudit({ workspaceId: here, actorUserId: ctx.user.id, action: "update", entityType: "mailbox_share", entityId: input.targetWorkspaceId, after: { mailboxIds: mine.map((s) => s.ownerAccountId), sharedWithWorkspaceId: input.targetWorkspaceId, stopped: true } });
         await recordAudit({ workspaceId: input.targetWorkspaceId, actorUserId: ctx.user.id, action: "update", entityType: "mailbox_share", entityId: here, after: { sharedFromWorkspaceId: here, mailboxes: mine.length, stopped: true } });
+      }
+      return { removed: mine.length };
+    }),
+
+  /** This workspace's voice agents, whom each is lent to, and the ones it borrows. No keys, no account details. */
+  voiceAgents: adminWsProcedure.query(async ({ ctx }) => {
+    const db = await requireDb();
+    const here = ctx.workspace.id;
+    const [candidates, shares, rows, keys, account] = await Promise.all([
+      adminWorkspacesOf(ctx.user.id, here),
+      agentShares(),
+      db.select().from(voiceAgents).where(eq(voiceAgents.workspaceId, here)).orderBy(asc(voiceAgents.name)),
+      ownKeyKinds(here),
+      plivoCreds(here),
+    ]);
+    const lent = shares.filter((s) => s.ownerWorkspaceId === here);
+    const borrowed = shares.filter((s) => s.targetWorkspaceId === here);
+    const names = await namesOf(Array.from(new Set([...lent.map((s) => s.targetWorkspaceId), ...borrowed.map((s) => s.ownerWorkspaceId)])));
+    const held = await db.select({ id: workspaceSettings.workspaceId, at: workspaceSettings.aiCallsPausedAt }).from(workspaceSettings).where(inArray(workspaceSettings.workspaceId, [here, ...candidates.map((w) => w.id)]));
+    const paused = new Set(held.filter((r) => r.at).map((r) => r.id));
+    return {
+      /** This workspace's own AI calls are on hold; that does not hold the others'. */
+      pausedHere: paused.has(here),
+      /** What a shared agent would lack: it calls over this workspace's phone account and speaks with its own key, never a borrowed one. */
+      lacks: { phoneAccount: !account, voiceKey: !keys.has("xai") },
+      workspaces: candidates.map((w) => ({ ...w, paused: paused.has(w.id) })),
+      own: rows.filter((r) => !borrowed.some((s) => s.targetAgentId === r.id)).map((r) => ({
+        id: r.id,
+        name: r.name,
+        active: r.status === "active",
+        numbers: agentNumbers(r),
+        transferNumber: r.transferNumber,
+        /** What it is told to say names this workspace, so another one will want to change it. */
+        namesUs: agentNames(r, ctx.workspace.name),
+        cannot: whyAgentNotLendable(r),
+        sharedWith: lent.filter((s) => s.ownerAgentId === r.id).map((s) => ({ workspaceId: s.targetWorkspaceId, name: names.get(s.targetWorkspaceId) ?? "A workspace", ownWords: s.ownWords })),
+      })),
+      borrowed: rows.flatMap((r) => {
+        const s = borrowed.find((b) => b.targetAgentId === r.id);
+        return s ? [{ id: r.id, name: r.name, active: r.status === "active", numbers: agentNumbers(r), from: names.get(s.ownerWorkspaceId) ?? "Another workspace" }] : [];
+      }),
+    };
+  }),
+
+  /** Lend voice agents of this workspace to another one. Says which could not be, and why. */
+  shareVoiceAgents: adminWsProcedure
+    .input(z.object({ agentIds: z.array(z.number().int().positive()).min(1).max(200), targetWorkspaceId: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      if (input.targetWorkspaceId === ctx.workspace.id) throw new TRPCError({ code: "BAD_REQUEST", message: "A workspace cannot share a voice agent with itself." });
+      const target = (await adminWorkspacesOf(ctx.user.id, ctx.workspace.id)).find((w) => w.id === input.targetWorkspaceId);
+      if (!target) throw new TRPCError({ code: "FORBIDDEN", message: "You can share a voice agent only with a workspace you are an admin of." });
+      const shared: string[] = [];
+      const refused: string[] = [];
+      for (const agentId of Array.from(new Set(input.agentIds))) {
+        try {
+          const done = await lendAgent({ ownerWorkspaceId: ctx.workspace.id, agentId, targetWorkspaceId: target.id, userId: ctx.user.id });
+          if (!done.already) shared.push(done.name);
+        } catch (e) {
+          if (!(e instanceof TRPCError)) throw e;
+          refused.push(e.message);
+        }
+      }
+      if (shared.length > 0) {
+        await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "voice_agent_share", entityId: target.id, after: { sharedWithWorkspaceId: target.id, sharedWith: target.name, agents: shared } });
+        await recordAudit({ workspaceId: target.id, actorUserId: ctx.user.id, action: "update", entityType: "voice_agent_share", entityId: ctx.workspace.id, after: { sharedFromWorkspaceId: ctx.workspace.id, sharedFrom: ctx.workspace.name, agents: shared } });
+      }
+      return { shared, refused };
+    }),
+
+  /** Take back voice agents this workspace lends to another one. Those it doesn't lend it are left out. */
+  unshareVoiceAgents: adminWsProcedure
+    .input(z.object({ agentIds: z.array(z.number().int().positive()).min(1).max(200), targetWorkspaceId: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      const here = ctx.workspace.id;
+      const mine = (await agentShares()).filter((s) => s.ownerWorkspaceId === here && s.targetWorkspaceId === input.targetWorkspaceId && input.agentIds.includes(s.ownerAgentId));
+      for (const share of mine) await endAgentShare(share);
+      if (mine.length > 0) {
+        await recordAudit({ workspaceId: here, actorUserId: ctx.user.id, action: "update", entityType: "voice_agent_share", entityId: input.targetWorkspaceId, after: { agentIds: mine.map((s) => s.ownerAgentId), sharedWithWorkspaceId: input.targetWorkspaceId, stopped: true } });
+        await recordAudit({ workspaceId: input.targetWorkspaceId, actorUserId: ctx.user.id, action: "update", entityType: "voice_agent_share", entityId: here, after: { sharedFromWorkspaceId: here, agents: mine.length, stopped: true } });
       }
       return { removed: mine.length };
     }),

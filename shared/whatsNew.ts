@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "share-voice-agents",
+    at: "2027-01-02T21:50:00Z",
+    main: true,
+    title: "Share your voice agents with your other workspaces",
+    body: "Settings, Sharing now has a row for each AI voice agent and a tick for every workspace you run. The other workspace calls its own people with it, from your numbers and over your phone account, and it speaks for the workspace that calls. What it says can be changed there. Somebody who rings back reaches whoever called them last.",
+    href: "/v2/settings/sharing",
+  },
+  {
     id: "knowledge-from-your-website",
     at: "2027-01-02T21:15:00Z",
     title: "Give the knowledge base your whole website",

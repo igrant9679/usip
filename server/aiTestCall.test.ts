@@ -27,7 +27,7 @@ describe("placing a test call", () => {
     expect(router).toContain("export const MAX_TEST_CALLS_PER_DAY = 10;");
   });
   it("goes through the same spend limits, and Plivo cuts it at the same time limit", () => {
-    expect(test).toContain("const admission = await admitInboundCall(wsId, null);");
+    expect(test).toContain("const admission = await admitInboundCall(wsId, null, undefined, undefined, line.via);");
     expect(test).toContain("timeLimit: outboundTimeLimit(agent)");
   });
   it("is marked a test, with who asked, and audited", () => {

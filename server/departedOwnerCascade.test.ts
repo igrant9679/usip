@@ -339,9 +339,9 @@ const SURFACES: Array<{
   {
     what: "a call to an agent's Plivo number is filed under a member who still works here",
     file: "server/plivoWebhook.ts",
-    start: "const match = await matchCallerToRecord(ws, from)",
+    start: "const match = await matchCallerToRecord(whose, from)",
     end: "const ins = await db.insert(voiceCalls)",
-    gate: /const userId = await activeOwnerOrNull\(ws, agent\.ownerUserId\);/,
+    gate: /const userId = await activeOwnerOrNull\(whose, agent\.ownerUserId\);/,
   },
   {
     what: "what an AI call promised is a task for a member who still works here",

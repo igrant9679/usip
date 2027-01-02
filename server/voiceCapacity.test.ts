@@ -130,8 +130,8 @@ describe("the settings behind it", () => {
 
   it("a test call can only ring from one of the agent's own numbers", () => {
     const ai = readFileSync(path.join(__dirname, "routers", "aiCalls.ts"), "utf8");
-    expect(ai).toContain("const from = input.fromNumber ? agentNumberMatching(agent, input.fromNumber) : agent.plivoNumber;");
+    expect(ai).toContain("const from = input.fromNumber ? agentNumberMatching(callsFrom, input.fromNumber) : line.numbers[0];");
     expect(ai).toContain("if (!from) throw new TRPCError");
-    expect(ai).toContain("await placeCall(creds, { from, to,");
+    expect(ai).toContain("await placeCall(line.creds, { from, to,");
   });
 });
