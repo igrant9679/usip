@@ -19,6 +19,7 @@ import { appRouter } from "./routers";
 import { formerAddresses } from "./services/formerAddresses";
 import { healthForAccounts } from "./services/relationshipHealth";
 import { findSuppression, recordSuppressionTarget } from "./services/suppression";
+import { addressesSearched } from "@shared/emailActivity";
 import { OUTREACH_FILTER_IDS, outreachHeadline, outreachState, type OutreachFilter } from "@shared/outreach";
 
 const WS = 2, OTHER = 5, PAT = 100, MODEL = 11;
@@ -75,7 +76,7 @@ describe("a new address saved on a person's page", () => {
     await putRight();
     expect(row("prospects", PAT)).toMatchObject({ email: NEW, emailStatus: null });
     const is = await standing();
-    expect({ ...is, stop: null }).toEqual({ ...was, stop: null });
+    expect({ ...is, stop: null }).toEqual({ ...was, stop: null, addresses: [NEW, OLD] });
     expect([is!.sent, is!.lastSentAt, is!.answeredAt]).toEqual([2, day("2026-12-02"), day("2026-12-03")]);
     expect(await stands()).toBe("answered");
   });
@@ -230,6 +231,22 @@ describe("the other places that ask", () => {
       `Came back undelivered. Sent by the campaign Counties. It went to ${OLD}, an address they had before.`,
       `Sent by the campaign Counties. It went to ${OLD}, an address they had before.`,
     ]);
+  });
+
+  it("\"See the emails\" finds them all on the Emails page, sent and answered, and nobody else's", async () => {
+    person(); sent(); reply(OLD, { campaignId: 50, subject: "Re: Hello", bodyText: "Yes" }); sent("patty@pine.example"); reply("robin@pine.example", { campaignId: 50, bodyText: `Ask ${OLD}` });
+    await putRight(); sent(NEW); queued("enrolled", { email: OLD });
+    const { addresses } = (await standing())!;
+    const { rows: got } = await api().emailActivity.list({ search: addresses.join(" ") });
+    expect(got.map((r) => `${r.direction} ${r.toEmail ?? r.fromEmail}`).sort()).toEqual(expect.arrayContaining([`outbound ${NEW}`, `outbound ${OLD}`]));
+    expect(got.filter((r) => r.direction === "inbound").map((r) => r.fromEmail)).toEqual([OLD]);
+    expect(got).toHaveLength(3);
+  });
+
+  it("several addresses are looked for one by one; anything else as it was typed", () => {
+    expect(addressesSearched(" Pat@Home.example  pat@pine.example ")).toEqual(["pat@home.example", "pat@pine.example"]);
+    expect(addressesSearched("a@b.example, c@d.example")).toEqual(["a@b.example", "c@d.example"]);
+    for (const other of ["", "pat@home.example", "reading rooms", "pat@home.example reading", "@home.example @pine.example"]) expect(addressesSearched(other), other).toBeNull();
   });
 
   it("so do a contact's and a lead's", async () => {

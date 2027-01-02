@@ -253,6 +253,16 @@ function timeOf(row: { at: string | Date }): number {
 }
 
 /**
+ * The Emails page searched for several addresses, one after the other: every
+ * address one person has had, handed over by their page ("See the emails").
+ * Null for any other search, which is looked for as it was typed.
+ */
+export function addressesSearched(search: string): string[] | null {
+  const words = search.trim().toLowerCase().split(/[\s,;]+/).filter(Boolean);
+  return words.length > 1 && words.every((w) => /^[^@]+@[^@]+\.[^@.]+$/.test(w)) ? words : null;
+}
+
+/**
  * Merge the per-source pages into one ordered page.
  *
  * Every source must already be FILTERED and ORDERED in SQL and limited to

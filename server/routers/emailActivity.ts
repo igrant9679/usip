@@ -69,7 +69,7 @@ import { createSlots } from "../_core/slots";
 import { workspaceProcedure } from "../_core/workspace";
 import { countReplies, emailEngagement, emailsSent } from "../services/activityMetrics";
 import {
-  failureReasonFor, feedSourceApplies, mergeFeed,
+  addressesSearched, failureReasonFor, feedSourceApplies, mergeFeed,
   type EmailFeedKind, type EmailFeedRow,
 } from "@shared/emailActivity";
 
@@ -136,6 +136,7 @@ export const emailActivityRouter = {
     const takePlus = take + 1;
     const term = input.search.trim();
     const like = `%${term}%`;
+    const several = addressesSearched(term);
 
     /* ── 1. email_log — everything that was actually transmitted ─────────── */
     const logRows: EmailFeedRow[] = !wants(input, "log") ? [] : await (async () => {
@@ -147,7 +148,7 @@ export const emailActivityRouter = {
       if (input.status === "sent") conds.push(eq(emailLog.status, "sent"));
       if (input.status === "failed") conds.push(eq(emailLog.status, "failed"));
       if (term) {
-        conds.push(sql`(${emailLog.subject} LIKE ${like} OR ${emailLog.toEmail} LIKE ${like}
+        conds.push(several ? inArray(emailLog.toEmail, several) : sql`(${emailLog.subject} LIKE ${like} OR ${emailLog.toEmail} LIKE ${like}
           OR ${emailLog.sourceLabel} LIKE ${like} OR ${emailLog.bodyPreview} LIKE ${like})`);
       }
       // Engagement filters read the OWNING row, not a copy on the log.
@@ -271,7 +272,7 @@ export const emailActivityRouter = {
         conds.push(heldDraft()!);
       }
       if (term) {
-        conds.push(sql`(${emailDrafts.subject} LIKE ${like} OR ${emailDrafts.toEmail} LIKE ${like}
+        conds.push(several ? inArray(emailDrafts.toEmail, several) : sql`(${emailDrafts.subject} LIKE ${like} OR ${emailDrafts.toEmail} LIKE ${like}
           OR ${emailDrafts.body} LIKE ${like})`);
       }
       const rows = await db
@@ -355,7 +356,7 @@ export const emailActivityRouter = {
       }
       if (input.status === "failed") conds.push(eq(areExecutionQueue.status, "failed"));
       if (term) {
-        conds.push(sql`(${prospectQueue.email} LIKE ${like}
+        conds.push(several ? inArray(prospectQueue.email, several) : sql`(${prospectQueue.email} LIKE ${like}
           OR JSON_UNQUOTE(JSON_EXTRACT(${areExecutionQueue.messageContent}, '$.subject')) LIKE ${like}
           OR ${areCampaigns.name} LIKE ${like})`);
       }
@@ -444,7 +445,7 @@ export const emailActivityRouter = {
       const conds = [eq(emailReplies.workspaceId, wsId), genuineReplyScope()];
       if (input.contactId) conds.push(eq(emailReplies.contactId, input.contactId));
       if (term) {
-        conds.push(sql`(${emailReplies.subject} LIKE ${like} OR ${emailReplies.fromEmail} LIKE ${like}
+        conds.push(several ? inArray(emailReplies.fromEmail, several) : sql`(${emailReplies.subject} LIKE ${like} OR ${emailReplies.fromEmail} LIKE ${like}
           OR ${emailReplies.bodyText} LIKE ${like}
           OR (COALESCE(${emailReplies.bodyText}, '') = '' AND ${emailReplies.bodyHtml} LIKE ${like}))`);
       }

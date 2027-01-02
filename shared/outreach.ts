@@ -27,6 +27,8 @@ export type Outreach = {
   /** Emails Velocity sent them, and when the last one went, from Velocity or a connected mailbox. */
   sent: number; lastSentAt: Date | null;
   answeredAt: Date | null;
+  /** Every address the emails may be under: theirs now, then the ones before it. */
+  addresses: string[];
   /** Why campaigns and playbooks leave them alone. Null when nothing does, or one is working them. */
   stop: HeldReason | null;
 };

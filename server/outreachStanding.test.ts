@@ -46,7 +46,7 @@ beforeEach(() => { h.db = makeSqlFakeDb({ roles: { [WS]: "rep" }, wsId: () => WS
 describe("what the page is told", () => {
   it("nobody has written, nothing has them, nothing stops anyone", async () => {
     person();
-    expect(await standing()).toEqual({ places: [], sent: 0, lastSentAt: null, answeredAt: null, stop: null });
+    expect(await standing()).toEqual({ places: [], sent: 0, lastSentAt: null, answeredAt: null, addresses: ["pat@pine.example"], stop: null });
   });
 
   it("a campaign that left them out, with its reason, and the one still writing first", async () => {
@@ -134,7 +134,7 @@ describe("what the page is told", () => {
   });
 });
 
-const none: Outreach = { places: [], sent: 0, lastSentAt: null, answeredAt: null, stop: null };
+const none: Outreach = { places: [], sent: 0, lastSentAt: null, answeredAt: null, addresses: ["pat@pine.example"], stop: null };
 const place = (over: Partial<OutreachPlace> = {}): OutreachPlace => ({ kind: "campaign", id: 8, name: "Counties", state: "enrolled", parked: null, why: null, at: null, ...over });
 
 describe("in words", () => {
@@ -179,14 +179,16 @@ describe("in words", () => {
 });
 
 describe("on the page", () => {
-  const draw = (email?: string) => renderToStaticMarkup(createElement(OutreachStanding, { personId: PAT, email }));
+  const draw = () => renderToStaticMarkup(createElement(OutreachStanding, { personId: PAT }));
 
   it("their emails open from here, where there are any, without the address in the page's own", () => {
     h.query = { data: none };
-    expect(draw("pat@pine.example")).not.toContain("See the emails");
-    h.query = { data: { ...none, sent: 2, lastSentAt: day("2026-12-09") } };
-    expect(draw("pat@pine.example")).toMatch(/<a href="\/v2\/emails" state="\[object Object\]"[^>]*>See the emails/);
     expect(draw()).not.toContain("See the emails");
+    h.query = { data: { ...none, sent: 2, lastSentAt: day("2026-12-09") } };
+    expect(draw()).toMatch(/<a href="\/v2\/emails" state="\[object Object\]"[^>]*>See the emails/);
+    h.query = { data: { ...none, sent: 2, lastSentAt: day("2026-12-09"), addresses: [] } };
+    expect(draw()).not.toContain("See the emails");
+    expect(readFileSync("client/src/components/usip/people/OutreachStanding.tsx", "utf8")).toContain('state={{ search: o.addresses.join(" ") }}');
     const page = readFileSync("client/src/pages/usip/EmailsV2.tsx", "utf8");
     expect(page).toContain('useState(typeof asked === "string" ? asked : "")');
     expect(page).toContain("useState(search);");
@@ -211,8 +213,8 @@ describe("on the page", () => {
 
   it("is on the person's page and in the People panel", () => {
     const page = readFileSync("client/src/pages/usip/ProspectDetail.tsx", "utf8"), list = readFileSync("client/src/pages/usip/People.tsx", "utf8");
-    expect(page).toMatch(/<DetailSection title="Outreach">\s*<OutreachStanding personId=\{id\} email=\{p\.email\} \/>/);
-    expect(list).toMatch(/<Section title="Outreach">\s*<OutreachStanding personId=\{d\.id\} email=\{d\.email\} \/>/);
+    expect(page).toMatch(/<DetailSection title="Outreach">\s*<OutreachStanding personId=\{id\} \/>/);
+    expect(list).toMatch(/<Section title="Outreach">\s*<OutreachStanding personId=\{d\.id\} \/>/);
     // The industry is the company's, as the list and its filter have it.
     expect(page).toContain("{p.companyIndustry || p.industry || <Muted />}");
     expect(list).toContain("value={d.companyIndustry || d.industry}");

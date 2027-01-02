@@ -88,6 +88,7 @@ export async function outreachFor(db: Db, workspaceId: number, personId: number,
     sent: Number(sent[0]?.n ?? 0) + Number(sentBefore[0]?.n ?? 0),
     lastSentAt: times.length ? new Date(Math.max(...times)) : null,
     answeredAt: answered[0]?.at ? new Date(answered[0].at) : null,
+    addresses,
     // Somebody who asked to stop is that first, checked address or not. Being
     // in a campaign is no reason to leave them alone: the list above says it.
     stop: optedOut.has(me) ? "suppressed" : verdict === "ready" || verdict === "in_sequence" || verdict === "in_campaign" ? null : verdict,
