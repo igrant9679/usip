@@ -123,7 +123,10 @@ describe("the hub", () => {
   it("every campaign on it is drawn this way", () => {
     const hub = read("client/src/pages/usip/AREHub.tsx");
     for (const kind of ["paused", "draft", "completed"]) expect(hub).toContain(`campaigns={${kind}Campaigns}`);
-    expect(hub).toContain('<HubCampaign c={c} className="bg-card hover:shadow-sm">');
+    // With four figures in the row, a button beside them cut the name to a few letters.
+    expect(hub).toContain('<HubCampaign c={c} under className="bg-card hover:shadow-sm">');
+    expect(draw(createElement(HubCampaign, { c: campaign(7), under: true, children: "Spring 7" }))).not.toContain("sm:flex-row");
+    expect(draw(createElement(HubCampaign, { c: campaign(7), children: "Spring 7" }))).toContain("sm:flex-row");
     expect(hub).not.toContain("<Link key={c.id}");
   });
 });

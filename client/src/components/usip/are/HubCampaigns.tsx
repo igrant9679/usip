@@ -9,13 +9,14 @@ export type HubCampaignRow = RouterOutputs["are"]["campaigns"]["list"][number];
 
 /**
  * One campaign: the row is its link, and what it sells a button of its own
- * beside it (owner, 2027-01-02), under the name on a phone.
+ * beside it (owner, 2027-01-02). Under the name on a phone, and everywhere in
+ * a row with figures of its own: beside them it left the name a few letters.
  */
-export function HubCampaign({ c, className = "", children }: { c: HubCampaignRow; className?: string; children: ReactNode }) {
+export function HubCampaign({ c, under = false, className = "", children }: { c: HubCampaignRow; under?: boolean; className?: string; children: ReactNode }) {
   return (
-    <div className={`group flex flex-col sm:flex-row sm:items-center rounded-xl border hover:border-primary/30 transition-all ${className}`}>
+    <div className={`group flex flex-col ${under ? "" : "sm:flex-row sm:items-center"} rounded-xl border hover:border-primary/30 transition-all ${className}`}>
       <Link href={`/are/campaigns/${c.id}`} className="flex flex-1 min-w-0 items-center gap-3 px-4 py-3">{children}</Link>
-      <CampaignProductButton campaign={c} className="mb-2 ml-7 self-start sm:mb-0 sm:ml-0 sm:mr-3 sm:self-center" />
+      <CampaignProductButton campaign={c} className={`mb-2 ml-7 self-start ${under ? "" : "sm:mb-0 sm:ml-0 sm:mr-3 sm:self-center"}`} />
     </div>
   );
 }
