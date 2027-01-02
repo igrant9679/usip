@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "knowledge-filled-in-from-documents",
+    at: "2027-01-02T21:15:00Z",
+    title: "Fill in the facts from your documents",
+    body: "The knowledge base can now read the documents and web pages you have added and write down what they already answer: plans, terms, security, and questions buyers ask. Each suggestion names its document and the sentence it rests on. Nothing is used until an admin has read it and pressed Use it.",
+    href: "/v2/settings/knowledge",
+  },
+  {
     id: "knowledge-facts-and-questions",
     at: "2027-01-02T20:45:00Z",
     main: true,
