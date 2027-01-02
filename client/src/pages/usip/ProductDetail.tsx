@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DetailFact, DetailHeader, DetailSection, RecordLayout, RecordPage } from "@/components/usip/DetailShell";
 import { ProductDialog } from "@/components/usip/ProductDialog";
+import { WhatItBrought } from "@/components/usip/ProductResults";
 import { QueryError, Shell } from "@/components/usip/Shell";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useProductView } from "@/hooks/useProductView";
@@ -116,6 +117,7 @@ export default function ProductDetail() {
           </>}
         >
           <div className="space-y-5">
+            <WhatItBrought productId={p.id} />
             <DetailSection title="What it does for the buyer">
               <Words text={p.valueProposition} empty="Nothing yet. Campaign emails lead with this, so a sentence or two here goes a long way." />
             </DetailSection>
