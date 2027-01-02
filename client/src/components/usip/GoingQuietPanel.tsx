@@ -27,7 +27,7 @@ export function GoingQuietPanel() {
             </button>
           ))}
         </div>
-        <span className="text-[11px] text-muted-foreground">Companies with an open deal and no contact either way in 21 days.</span>
+        <span className="text-[11px] text-muted-foreground">Companies with an open deal and no contact either way in 21 days. Snoozed and deleted ones are under <Link href="/v2/companies/relationships?who=all&health=away" className="underline">Relationships</Link>.</span>
       </div>
       {list.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : rows.length === 0 ? (
         <p className="text-xs text-muted-foreground">No open deal has gone quiet.</p>
@@ -50,7 +50,7 @@ export function GoingQuietPanel() {
                   {r.deal && <Link href={`/opportunities/${r.deal.id}`} className="rounded bg-muted px-1.5 py-0.5 text-foreground hover:underline">{r.deal.name} · {r.deal.stage}</Link>}
                 </div>
               </div>
-              <CheckIn accountId={r.accountId} />
+              <CheckIn accountId={r.accountId} name={r.accountName} />
             </li>
           ))}
         </ul>

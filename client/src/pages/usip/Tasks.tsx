@@ -21,7 +21,9 @@ import { Check, ListChecks, Plus, X, CheckSquare, User, LinkIcon } from "lucide-
 import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { RelatedRecordPicker, type RelatedRecord } from "@/components/usip/RelatedRecordPicker";
+import { TaskMenu } from "@/components/usip/TaskMenu";
 import { recentlyClosed, seesAllTasks, taskDueState, WORKABLE_TASK_STATUSES } from "@shared/taskRules";
 import { SHOW_MORE_STEP, useShowMore } from "@/hooks/useShowMore";
 import { invalidateTaskReads } from "@/lib/entityCache";
@@ -87,9 +89,9 @@ function TaskItem({ t, onToggle, onCancel, members }: { t: TaskRow; onToggle: ()
       </div>
       <StatusPill tone={PRIORITY_TONE[t.priority] ?? "muted"}>{t.priority}</StatusPill>
       <div className="text-xs text-muted-foreground sm:w-24 sm:text-right">{fmtDate(t.dueAt as any)}</div>
-      <button onClick={onCancel} className="tap text-muted-foreground hover:text-foreground" title="Cancel">
-        <X className="size-4" />
-      </button>
+      <TaskMenu task={t} closed={t.status === "done" || t.status === "cancelled"}>
+        <DropdownMenuItem onClick={onCancel}><X className="mr-2 size-3.5" /> Cancel task</DropdownMenuItem>
+      </TaskMenu>
     </li>
   );
 }

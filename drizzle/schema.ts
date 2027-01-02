@@ -619,6 +619,26 @@ export const crmPipelineStages = mysqlTable(
 );
 export type CrmPipelineStage = typeof crmPipelineStages.$inferSelect;
 
+/**
+ * A company's check-in that somebody snoozed (`until`) or deleted (`until`
+ * null: until somebody is in touch after `heldAt`). Migration 0499;
+ * services/checkInHolds.ts.
+ */
+export const checkInHolds = mysqlTable(
+  "check_in_holds",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    accountId: int("accountId").notNull(),
+    until: timestamp("until"),
+    heldAt: timestamp("heldAt").defaultNow().notNull(),
+    byUserId: int("byUserId"),
+  },
+  (t) => ({
+    byAccount: uniqueIndex("ux_cih_account").on(t.workspaceId, t.accountId),
+  }),
+);
+
 /** A step of a stage that is done on a deal (0495, services/stageGuide.ts). */
 export const dealStageSteps = mysqlTable(
   "deal_stage_steps",

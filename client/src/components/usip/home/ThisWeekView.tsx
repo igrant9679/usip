@@ -2,7 +2,7 @@
  * Home's This week (owner, 2027-01-01: "I also like the This Week view"):
  * what needs you by day, the meetings, what they left to write down, who is
  * waiting for an answer or has gone quiet, and what moved in the pipeline.
- * A task is done, put off, handed on or added here, without leaving the page.
+ * A task is done, snoozed, handed on, deleted or added here, without leaving the page.
  * The week and whose it is are in the address, so a link opens the same one.
  */
 import { useState } from "react";
@@ -12,9 +12,11 @@ import { AlertTriangle, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronLe
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { CheckInMenu } from "@/components/usip/CheckIn";
 import { QueryError, StatCard } from "@/components/usip/Shell";
+import { TaskDeleteItem, TaskSnoozeDay, TaskSnoozeItem } from "@/components/usip/TaskMenu";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
@@ -25,7 +27,7 @@ import { taskRecordHref, taskRecordName, taskReply } from "@/lib/taskRecord";
 import { urlParam, useUrlState, type UrlParam } from "@/lib/urlState";
 import { cn } from "@/lib/utils";
 import { formatInZone } from "@shared/availability";
-import { addDays, MAX_WEEKS, readQuickTask, weekdayOf, weekLabel, weekOf, weekTitle } from "@shared/week";
+import { addDays, MAX_WEEKS, readQuickTask, weekdayOf, weekLabel, weekTitle } from "@shared/week";
 
 type WeekData = RouterOutputs["week"]["get"];
 type Item = WeekData["items"][number];
@@ -133,6 +135,8 @@ export function ThisWeekView() {
     },
     onError: (e) => toast.error(e.message),
   });
+  // The task whose own day is being chosen.
+  const [ownDay, setOwnDay] = useState<Item | null>(null);
   const [typed, setTyped] = useState("");
   const add = trpc.tasks.create.useMutation({
     onSuccess: (_r, v) => { setTyped(""); refresh(); toast.success(v.dueAt ? `Added for ${dayName(v.dueAt, "long")}, ${dayDate(v.dueAt)}` : "Added, with no date"); },
@@ -178,8 +182,6 @@ export function ThisWeekView() {
     const reply = t ? taskReply(t) : null;
     const record = t ? taskRecordName(t) : KIND[i.kind as keyof typeof KIND];
     const owner = w.userId == null ? nameOf(i.ownerUserId) ?? (i.ownerUserId == null ? "no one yet" : null) : null;
-    const to = (d: string) => putOff.mutate({ id: i.id, patch: { dueAt: d } });
-    const monday = weekOf(w.today, 1).start;
     return (
       <li key={`${i.kind}-${i.id}`} className="flex items-start gap-2 py-2" data-week-item={`${i.kind}-${i.id}`}>
         {t ? (
@@ -201,16 +203,12 @@ export function ThisWeekView() {
         {t && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" aria-label={`Put off or hand on “${i.title}”`} variant="ghost" size="icon" className="size-7 shrink-0"><MoreHorizontal className="size-4" /></Button>
+              <Button type="button" aria-label={`Snooze, hand on or delete “${i.title}”`} variant="ghost" size="icon" className="tap size-7 shrink-0"><MoreHorizontal className="size-4" /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuLabel className="text-[11px] text-muted-foreground">Put it off to</DropdownMenuLabel>
-              {i.late && <DropdownMenuItem onClick={() => to(w.today)}>Today</DropdownMenuItem>}
-              <DropdownMenuItem onClick={() => to(addDays(w.today, 1))}>Tomorrow</DropdownMenuItem>
-              {monday !== addDays(w.today, 1) && <DropdownMenuItem onClick={() => to(monday)}>Next Monday</DropdownMenuItem>}
-              <DropdownMenuItem onClick={() => to(addDays(w.today, 7))}>In a week</DropdownMenuItem>
+              {i.late && <DropdownMenuItem onClick={() => putOff.mutate({ id: i.id, patch: { dueAt: w.today } })}><CalendarDays className="mr-2 size-3.5" /> Do it today</DropdownMenuItem>}
+              <TaskSnoozeItem task={i} onOwnDay={() => setOwnDay(i)} />
               {active.length > 1 && <>
-                <DropdownMenuSeparator />
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger><User className="mr-2 size-3.5" /> Give to</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="max-h-72 w-36 overflow-y-auto sm:w-48">
@@ -220,6 +218,8 @@ export function ThisWeekView() {
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
               </>}
+              <DropdownMenuSeparator />
+              <TaskDeleteItem task={{ ...i, source: t.source }} />
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -230,6 +230,7 @@ export function ThisWeekView() {
   return (
     <div className="space-y-4 p-4 md:p-5" data-this-week="">
       {bar}
+      {ownDay && <TaskSnoozeDay task={ownDay} onClose={() => setOwnDay(null)} />}
       <div className="grid grid-cols-2 gap-3 @3xl/page:grid-cols-4">
         {w.current
           ? <StatCard size="sm" label="Overdue" value={lateAll.toLocaleString()} tone={lateAll > 0 ? "danger" : "default"} icon={AlertTriangle} hint={lateAll ? "past their day" : "nothing has slipped"} />
@@ -379,8 +380,9 @@ function GoneQuiet({ userId, nameOf }: { userId: number | null; nameOf: (id: num
     <Panel title="Going quiet" count={rows.length} aside={<Link href="/v2/inbox?tab=waiting" className={SEE_ALL}>Draft a check-in <ArrowRight className="size-3" /></Link>}>
       <ul className="space-y-1.5 text-xs">
         {rows.slice(0, 5).map((r) => (
-          <li key={r.accountId}><Link href={`/accounts/${r.accountId}`} className="font-medium text-foreground hover:underline">{r.accountName}</Link>
-            <span className="text-muted-foreground"> · {r.daysSinceTouch == null ? "no contact on record" : `${r.daysSinceTouch} days since the last contact`}{userId == null && r.deal?.ownerUserId ? ` · ${nameOf(r.deal.ownerUserId) ?? ""}` : ""}</span></li>
+          <li key={r.accountId} className="flex items-center justify-between gap-2"><span className="min-w-0"><Link href={`/accounts/${r.accountId}`} className="font-medium text-foreground hover:underline">{r.accountName}</Link>
+            <span className="text-muted-foreground"> · {r.daysSinceTouch == null ? "no contact on record" : `${r.daysSinceTouch} days since the last contact`}{userId == null && r.deal?.ownerUserId ? ` · ${nameOf(r.deal.ownerUserId) ?? ""}` : ""}</span></span>
+            <CheckInMenu accountId={r.accountId} name={r.accountName} /></li>
         ))}
       </ul>
     </Panel>

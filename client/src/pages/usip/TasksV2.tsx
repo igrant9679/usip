@@ -38,7 +38,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel,
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
   DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -49,7 +49,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Phone, Mail, CalendarClock, Link2, ListTodo, Repeat, Database, Sparkles, Check, Clock,
-  AlertTriangle, Plus, Zap, MoreHorizontal, X, Bot, CheckCheck, Inbox, Trash2, User,
+  AlertTriangle, Plus, Zap, MoreHorizontal, X, Bot, CheckCheck, Inbox, User,
 } from "lucide-react";
 import { confirmAction, ConfirmButton } from "@/components/usip/Common";
 import { HeaderActions } from "@/components/usip/HeaderActions";
@@ -58,6 +58,7 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
 import { goneTasksLine, RECORD_KINDS, taskRecordHref, taskRecordName, taskReply, taskWithoutRecord } from "@/lib/taskRecord";
 import { RelatedRecordPicker, type RelatedRecord } from "@/components/usip/RelatedRecordPicker";
+import { TaskDeleteItem, TaskSnoozeDay, TaskSnoozeItem } from "@/components/usip/TaskMenu";
 import { bucketTasks, recentlyClosed, seesAllTasks, taskDueState } from "@shared/taskRules";
 import { ATTENTION_DAYS } from "@shared/attentionQueues";
 import { approvalHoldLine } from "@shared/approvalQueue";
@@ -131,13 +132,6 @@ function fmtDue(d?: string | Date | null): string {
   if (Number.isNaN(date.getTime())) return "—";
   return date.toLocaleDateString(undefined, { ...clearYear(date), month: "short", day: "numeric" }) + " " +
     date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
-
-function plusDays(n: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  d.setHours(9, 0, 0, 0);
-  return d.toISOString();
 }
 
 /**
@@ -260,10 +254,6 @@ export default function TasksV2() {
     onError: (e) => toast.error(e.message),
   });
   const complete = trpc.tasks.complete.useMutation({ onSuccess: invalidateAll, onError: (e) => toast.error(e.message) });
-  const remove = trpc.tasks.delete.useMutation({
-    onSuccess: () => { invalidateAll(); toast.success("Task deleted"); },
-    onError: (e: any) => toast.error(e?.message ?? "Could not delete the task"),
-  });
   // Give a task to somebody. They are told, unless it is you.
   const assign = trpc.tasks.update.useMutation({
     onSuccess: (_r, v) => { invalidateAll(); toast.success(`Given to ${memberName(v.patch.ownerUserId)}`); },
@@ -292,7 +282,8 @@ export default function TasksV2() {
     onSuccess: (r) => { invalidateAll(); toast.success(`${nTasks(r.reopened)} open again`); },
     onError: (e) => toast.error(e.message),
   });
-  const snooze = trpc.tasks.snooze.useMutation({ onSuccess: invalidateAll, onError: (e) => toast.error(e.message) });
+  // The task whose own day is being chosen.
+  const [ownDay, setOwnDay] = useState<Task | null>(null);
   // Reopen a closed task and Cancel an open one, as /tasks did (R72, X6.3).
   const setStatus = trpc.tasks.setStatus.useMutation({ onSuccess: invalidateAll, onError: (e) => toast.error(e.message) });
   const create = trpc.tasks.create.useMutation({
@@ -544,11 +535,7 @@ export default function TasksV2() {
               <DropdownMenuItem onClick={() => complete.mutate({ id: t.id, disposition: "left_voicemail" })}>Complete — left voicemail</DropdownMenuItem>
             </>}
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">Snooze</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => snooze.mutate({ id: t.id, snoozedUntil: plusDays(1) })}>Tomorrow</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => snooze.mutate({ id: t.id, snoozedUntil: plusDays(3) })}>In 3 days</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => snooze.mutate({ id: t.id, snoozedUntil: plusDays(7) })}>Next week</DropdownMenuItem>
-            <DropdownMenuSeparator />
+            <TaskSnoozeItem task={t} onOwnDay={() => setOwnDay(t)} />
             <DropdownMenuSub>
               <DropdownMenuSubTrigger><User className="size-3.5 mr-2" /> Give to</DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="max-h-72 w-36 sm:w-48 overflow-y-auto">
@@ -562,23 +549,9 @@ export default function TasksV2() {
             {/* /tasks' Cancel (R72, X6.3): closes the task and keeps it in the
                 history, where Reopen brings it back; Delete removes it. */}
             <DropdownMenuItem onClick={() => setStatus.mutate({ id: t.id, status: "cancelled" })}><X className="size-3.5 mr-2" /> Cancel task</DropdownMenuItem>
-            {/* tasks.delete has existed since the router was written and nothing
-                ever called it. Completing a task that should not exist leaves it
-                in the done pile skewing every count that reads it. */}
-            <DropdownMenuItem
-              className="text-rose-600 dark:text-rose-400 focus:text-rose-600 dark:focus:text-rose-400"
-              onClick={() => confirmAction(
-                {
-                  title: "Delete this task?",
-                  description: `"${t.title}" will be permanently deleted. Use Complete instead if the work actually happened — deleting removes it from your history.`,
-                  confirmLabel: "Delete",
-                  destructive: true,
-                },
-                () => remove.mutate({ id: t.id }),
-              )}
-            >
-              <Trash2 className="size-3.5 mr-2" /> Delete task
-            </DropdownMenuItem>
+            {/* Completing a task that should not exist leaves it in the done
+                pile, skewing every count that reads it. */}
+            <TaskDeleteItem task={t} />
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -642,6 +615,7 @@ export default function TasksV2() {
 
   return (
     <Shell title="Tasks">
+      {ownDay && <TaskSnoozeDay task={ownDay} onClose={() => setOwnDay(null)} />}
       <div data-tour-id="tasks-list" className="flex flex-col h-full min-h-0">
         {/* Header */}
         <ListPageHeader icon={ListTodo} title="Tasks" accent={accent}>

@@ -199,6 +199,6 @@ describe("every way in points at the tabs", () => {
     expect(PRODUCT_KNOWLEDGE).toContain("tab Calendar /v2/meetings/calendar");
     for (const from of Object.keys(MODULE_MOVES)) expect(PRODUCT_KNOWLEDGE, from).not.toMatch(new RegExp(`[ (]${from.replace(/\//g, "\\/")}[ ,;).]`));
     // The limit and its reasons are kept in productKnowledge.test.ts.
-    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(16570);
+    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(16680);
   });
 });

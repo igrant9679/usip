@@ -9,7 +9,7 @@ import { HeartPulse } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { CheckIn } from "@/components/usip/CheckIn";
+import { CheckIn, CheckInAway, CheckInMenu } from "@/components/usip/CheckIn";
 import { BAND_LABEL, BAND_STYLE } from "@/components/usip/RelationshipHealthCard";
 import { EmptyState, PageHeader, QueryError, Shell } from "@/components/usip/Shell";
 import { useReadOnlyWorkspace } from "@/hooks/useReadOnlyWorkspace";
@@ -23,6 +23,8 @@ type Band = Relationship["band"];
 const LABEL: Record<Band, string> = { ...BAND_LABEL, new: "New" };
 const STYLE: Record<Band, string> = { ...BAND_STYLE, new: "bg-muted text-foreground" };
 const BANDS: readonly Band[] = ["at_risk", "watch", "healthy", "new"];
+/** Beside those, the ones somebody snoozed or deleted: out of every other choice. */
+const SHOWS = ["any", ...BANDS, "away"] as const;
 const A_PAGE = 50;
 
 /** Where the next step is taken: a message to write, or the page the step belongs on. */
@@ -50,11 +52,15 @@ export function RelationshipRow({ r, owner, readOnly }: { r: Relationship; owner
         <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", STYLE[r.band])}>{r.band === "new" ? LABEL.new : `${r.score} · ${LABEL[r.band]}`}</span>
       </div>
       {r.reasons.length > 0 && r.band !== "new" && <p className="text-xs text-muted-foreground">{r.reasons.join(" · ")}</p>}
-      {r.next && (
+      {r.away ? <CheckInAway accountId={r.accountId} until={r.away.until} readOnly={readOnly} /> : r.next && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="min-w-0 flex-1 basis-56 text-xs text-foreground"><span className="font-medium">Next step:</span> {r.next.text}</p>
-          {place !== "write" ? <Button asChild size="sm" variant="outline"><Link href={place.href}>{place.label}</Link></Button>
-            : !readOnly && <CheckIn accountId={r.accountId} />}
+          {place !== "write" ? (
+            <div className="flex items-center gap-1">
+              <Button asChild size="sm" variant="outline"><Link href={place.href}>{place.label}</Link></Button>
+              {!readOnly && <CheckInMenu accountId={r.accountId} name={r.name} />}
+            </div>
+          ) : !readOnly && <CheckIn accountId={r.accountId} name={r.name} />}
         </div>
       )}
     </li>
@@ -67,12 +73,13 @@ export default function Relationships() {
   const { user } = useAuth();
   const readOnly = !!useReadOnlyWorkspace();
   const [who, setWho] = useUrlState("who", urlParam.oneOf(["me", "all"] as const, "me"));
-  const [band, setBand] = useUrlState("health", urlParam.oneOf(["any", ...BANDS] as const, "any"));
+  const [band, setBand] = useUrlState("health", urlParam.oneOf(SHOWS, "any"));
   const [shown, setShown] = useState(A_PAGE);
   const q = trpc.relationshipHealth.all.useQuery({ who });
   const team = trpc.team.list.useQuery(undefined, { enabled: who === "all" }).data as Array<{ userId: number; name: string | null }> | undefined;
   const rows = q.data?.rows ?? [];
-  const picked = band === "any" ? rows : rows.filter((r) => r.band === band);
+  const shownAs = (b: (typeof SHOWS)[number]) => rows.filter((r) => b === "away" ? r.away : !r.away && (b === "any" || r.band === b));
+  const picked = shownAs(band);
   const ownerName = (id: number | null) => who === "me" ? null : id === null ? "Nobody's" : id === user?.id ? "Yours" : team?.find((m) => m.userId === id)?.name ?? null;
   return (
     <Shell title="Relationships">
@@ -91,12 +98,12 @@ export default function Relationships() {
             </div>
             {rows.length > 0 && (
               <div role="group" aria-label="How they are doing" className="flex flex-wrap gap-1.5">
-                {(["any", ...BANDS] as const).map((b) => {
-                  const n = b === "any" ? rows.length : rows.filter((r) => r.band === b).length;
+                {SHOWS.map((b) => {
+                  const n = shownAs(b).length;
                   if (!n && b !== band) return null;
                   return (
                     <button key={b} type="button" aria-pressed={band === b} className={pill(band === b)} onClick={() => { setShown(A_PAGE); setBand(b); }}>
-                      {b === "any" ? "All" : LABEL[b]} <span className="tabular-nums">{n.toLocaleString()}</span>
+                      {b === "any" ? "All" : b === "away" ? "Put away" : LABEL[b]} <span className="tabular-nums">{n.toLocaleString()}</span>
                     </button>
                   );
                 })}
@@ -109,7 +116,7 @@ export default function Relationships() {
               <EmptyState icon={HeartPulse} title={who === "me" ? "None of these are yours yet" : "No relationships yet"}
                 description={who === "me" ? "A company shows here once you own its deal, look after it as a customer, or own its record." : "A company shows here once it has an open deal, is a customer, or answered or met you in the last 90 days."}
                 action={who === "me" ? <Button size="sm" variant="outline" onClick={() => setWho("all")}>Show everyone's</Button> : undefined} />
-            ) : picked.length === 0 ? <p className="text-sm text-muted-foreground">None of them is {band === "any" ? "here" : LABEL[band as Band].toLowerCase()} right now.</p>
+            ) : picked.length === 0 ? <p className="text-sm text-muted-foreground">{band === "any" ? "All of them are put away right now." : `None of them is ${band === "away" ? "put away" : LABEL[band].toLowerCase()} right now.`}</p>
             : <ul className="space-y-2">{picked.slice(0, shown).map((r) => <RelationshipRow key={r.accountId} r={r} owner={ownerName(r.ownerUserId)} readOnly={readOnly} />)}</ul>}
           {picked.length > shown && <Button size="sm" variant="outline" onClick={() => setShown(shown + A_PAGE)}>Show more ({(picked.length - shown).toLocaleString()} left)</Button>}
           {(q.data?.more ?? 0) > 0 && <p className="text-xs text-muted-foreground">{q.data!.more.toLocaleString()} more companies are live than are scored at once. Those with an open deal come first.</p>}

@@ -141,7 +141,12 @@ describe("assistant product knowledge digest", () => {
     // Asked "why is nothing going out tonight?", Elsie knew the send window
     // and not the way past it. Two sentences of about 240 characters; the
     // digest had 2 left. The full text is in the send window's help article.
-    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(16570);
+    //
+    // 2027-01-02: 16570 → 16680. Tasks and check-ins can be snoozed or deleted
+    // (owner ask). Asked "how do I get rid of this check-in?", Elsie knew no
+    // way, nor where a put-away one is brought back. 106 characters in the
+    // Tasks bracket; the digest had 1 left.
+    expect(PRODUCT_KNOWLEDGE.length).toBeLessThan(16680);
   });
 
   it("says where Settings is, and names every section the hub has", () => {
