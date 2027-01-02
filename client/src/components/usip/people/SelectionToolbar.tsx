@@ -319,7 +319,7 @@ function QueueAiCallMenu({ selectedIds, tooMany }: { selectedIds: number[]; tooM
         ) : (
           <>
             <select aria-label="Agent" value={chosen ?? ""} onChange={(e) => setAgentId(Number(e.target.value))} className="h-8 w-full rounded-md border bg-background px-2 text-[13px]">
-              {callers.map((a) => { const nums = agentNumbers(a); return <option key={a.id} value={a.id}>{a.name} · {formatPhone(nums[0])}{nums.length > 1 ? ` + ${nums.length - 1} more` : ""}</option>; })}
+              {callers.map((a) => { const nums = agentNumbers(a); return <option key={a.id} value={a.id}>{a.name} · {formatPhone(nums[0])}{nums.length > 1 ? ` + ${nums.length - 1} more` : ""}{a.sharedBy ? ` · shared by ${a.sharedBy}` : ""}</option>; })}
             </select>
             <textarea aria-label="Notes for the agent" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1500} rows={3}
               placeholder="Notes for the agent (optional), e.g. mention our October webinar"

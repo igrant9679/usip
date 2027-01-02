@@ -15,9 +15,11 @@ vi.mock("@/lib/trpc", () => {
   return { trpc: {
     useUtils: () => ({ invalidate: async () => {} }),
     sendingAccounts: { delete: mutation },
+    voiceAgents: { remove: mutation },
     workspaceSharing: {
       mailboxes: { useQuery: () => ({ data: h.boxes, isLoading: false, error: null }) },
       shareMailboxes: mutation, unshareMailboxes: mutation,
+      voiceAgents: { useQuery: () => ({ data: undefined, isLoading: false, error: null }) }, shareVoiceAgents: mutation, unshareVoiceAgents: mutation,
       followed: { useQuery: () => ({ data: h.followed }) },
       settings: { useQuery: () => ({ data: h.groups, isLoading: false, error: null }) },
       shareSettings: mutation, unshareSettings: mutation, stopFollowing: mutation,

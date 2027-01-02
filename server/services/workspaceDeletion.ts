@@ -36,6 +36,7 @@ import { deletableFrom, noticesSent, platformSender, reachable } from "./members
 import { LSI_MEDIA_WORKSPACE_ID, poolConfig } from "./prospectPool";
 import { idBatches, isOwnFile, storedFiles, type StoredFile } from "./workspaceExport";
 import { endSharesOf } from "./lentMailboxes";
+import { endAgentSharesOf } from "./lentVoiceAgents";
 import { endSettingSharesOf } from "./sharedSettings";
 import { CHILD_TABLES, TWO_SIDED, WORKSPACE_TABLES } from "./workspaceTables";
 
@@ -106,7 +107,7 @@ export async function deletionPreview(workspaceId: number, now: Date = new Date(
     blocked = e.message;
   }
   const db = (await getDb())!;
-  // Workspaces that use a key or a mailbox of this one's lose it with the deletion, so they are named. Settings they follow stay with them, and a share that ended is gone already.
+  // Workspaces that use a key, a mailbox or a voice agent of this one's lose it with the deletion, so they are named. Settings they follow stay with them, and a share that ended is gone already.
   const lent: Array<{ id: number }> = [];
   for (const t of TWO_SIDED) if (t !== workspaceSettingShares && t !== workspaceMailboxPastShares) lent.push(...await db.select({ id: t.targetWorkspaceId }).from(t).where(eq(t.ownerWorkspaceId, workspaceId)));
   const borrowers = lent.length
@@ -194,6 +195,8 @@ export async function runDeletion(workspaceId: number): Promise<boolean> {
     // Whoever borrows a mailbox of this workspace loses it first: without its
     // share, their row would look like a mailbox of their own that can't send.
     await endSharesOf(workspaceId);
+    // The same for its voice agents.
+    await endAgentSharesOf(workspaceId);
     // Whoever follows its settings keeps them, as its own.
     await endSettingSharesOf(workspaceId);
     await disconnectAccounts(db, workspaceId, progress);

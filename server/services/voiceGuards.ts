@@ -18,6 +18,8 @@ import { voiceCalls, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { tryDecryptSecret } from "../_core/crypto";
 import { linkedKey } from "./keyShares";
+import { callCreds } from "./lentVoiceAgents";
+import { namesOf } from "./lentMailboxes";
 import { clampVoiceLimits, DEFAULT_VOICE_LIMITS, type VoiceLimits } from "@shared/voiceCapacity";
 
 const XAI_API_BASE = "https://api.x.ai/v1";
@@ -66,9 +68,10 @@ const digits = (s: string | null | undefined) => String(s ?? "").replace(/\D/g, 
 /**
  * Whether to answer a new call, given the workspace's calls from the last day
  * (plus one call length, so a call still running from yesterday counts).
- * Pure, so the limits are tested without a database.
+ * Pure, so the limits are tested without a database. `lender`: these are the
+ * calls and limits of the workspace that lends the agent, by name.
  */
-export function decideAdmission(rows: AdmissionRow[], from: string | null, nowMs = Date.now(), limits: VoiceLimits = DEFAULT_VOICE_LIMITS): Admission {
+export function decideAdmission(rows: AdmissionRow[], from: string | null, nowMs = Date.now(), limits: VoiceLimits = DEFAULT_VOICE_LIMITS, lender: string | null = null): Admission {
   let usedSec = 0;
   let live = 0;
   let fromCaller = 0;
@@ -84,10 +87,10 @@ export function decideAdmission(rows: AdmissionRow[], from: string | null, nowMs
     if (caller && nowMs - started < HOUR_MS && digits(r.fromNumber) === caller) fromCaller++;
   }
   if (usedSec >= limits.dailyMinutes * 60) {
-    return { ok: false, code: "daily_budget", reason: `Not answered: this workspace's agents have used their ${limits.dailyMinutes} minutes for the last 24 hours.` };
+    return { ok: false, code: "daily_budget", reason: `Not answered: ${lender ? `${lender}'s agents, this shared one included,` : "this workspace's agents"} have used their ${limits.dailyMinutes} minutes for the last 24 hours.` };
   }
   if (live >= limits.maxConcurrent) {
-    return { ok: false, code: "concurrency", reason: `Not answered: ${live} agent calls were already in progress (limit ${limits.maxConcurrent}).` };
+    return { ok: false, code: "concurrency", reason: `Not answered: ${live} agent calls were already in progress${lender ? ` on ${lender}'s phone account` : ""} (limit ${limits.maxConcurrent}).` };
   }
   if (fromCaller >= MAX_CALLS_PER_CALLER_PER_HOUR) {
     return { ok: false, code: "repeat_caller", reason: `Not answered: this number had already called ${fromCaller} times in the last hour.` };
@@ -111,8 +114,19 @@ export async function workspaceVoiceLimits(workspaceId: number): Promise<VoiceLi
   return clampVoiceLimits(row);
 }
 
-/** Reads the workspace's recent calls and limits, and decides. */
-export async function admitInboundCall(workspaceId: number, from: string | null, nowMs = Date.now(), limits?: VoiceLimits): Promise<Admission> {
+/**
+ * Reads the workspace's recent calls and limits, and decides. With an agent
+ * another workspace lends (`via`), that one's limits have to allow the call as
+ * well: its account pays for it (services/lentVoiceAgents).
+ */
+export async function admitInboundCall(workspaceId: number, from: string | null, nowMs = Date.now(), limits?: VoiceLimits, via: number | null = null): Promise<Admission> {
+  const here = await admittedBy(workspaceId, from, nowMs, limits, null);
+  if (!here.ok || via == null) return here;
+  return admittedBy(via, from, nowMs, undefined, (await namesOf([via])).get(via) ?? "the lender");
+}
+
+/** One workspace's say. Its calls are those it made or answered, and those other workspaces' shared agents carried over its account. */
+async function admittedBy(workspaceId: number, from: string | null, nowMs: number, limits: VoiceLimits | undefined, lender: string | null): Promise<Admission> {
   const db = await getDb();
   if (!db) return { ok: false, code: "concurrency", reason: "Not answered: database unavailable." };
   const effective = limits ?? (await workspaceVoiceLimits(workspaceId));
@@ -126,8 +140,8 @@ export async function admitInboundCall(workspaceId: number, from: string | null,
       agentSec: voiceCalls.agentSec,
     })
     .from(voiceCalls)
-    .where(and(eq(voiceCalls.workspaceId, workspaceId), gte(voiceCalls.startedAt, new Date(nowMs - DAY_MS - MAX_CALL_MS))));
-  return decideAdmission(rows, from, nowMs, effective);
+    .where(and(or(eq(voiceCalls.workspaceId, workspaceId), eq(voiceCalls.viaWorkspaceId, workspaceId)), gte(voiceCalls.startedAt, new Date(nowMs - DAY_MS - MAX_CALL_MS))));
+  return decideAdmission(rows, from, nowMs, effective, lender);
 }
 
 /** Ends a call inside xAI. Best effort: ending an already-ended call is harmless. */
@@ -161,7 +175,7 @@ export async function sweepStaleVoiceCalls(nowMs = Date.now()): Promise<number> 
   const db = await getDb();
   if (!db) return 0;
   const stale = await db
-    .select({ id: voiceCalls.id, workspaceId: voiceCalls.workspaceId, xaiCallId: voiceCalls.xaiCallId, outcome: voiceCalls.outcome, provider: voiceCalls.provider, plivoCallUuid: voiceCalls.plivoCallUuid, transferStatus: voiceCalls.transferStatus })
+    .select({ id: voiceCalls.id, workspaceId: voiceCalls.workspaceId, xaiCallId: voiceCalls.xaiCallId, outcome: voiceCalls.outcome, provider: voiceCalls.provider, viaWorkspaceId: voiceCalls.viaWorkspaceId, plivoCallUuid: voiceCalls.plivoCallUuid, transferStatus: voiceCalls.transferStatus })
     .from(voiceCalls)
     // "queued" too: a Plivo call the dialer placed whose callbacks never came.
     .where(and(
@@ -177,8 +191,8 @@ export async function sweepStaleVoiceCalls(nowMs = Date.now()): Promise<number> 
     .limit(100);
   for (const row of stale) {
     if (row.provider === "plivo") {
-      const { plivoCreds, hangupCall } = await import("./plivo");
-      const creds = await plivoCreds(row.workspaceId);
+      const { hangupCall } = await import("./plivo");
+      const creds = await callCreds(row);
       if (creds) await hangupCall(creds, row.plivoCallUuid);
     } else if (row.xaiCallId) {
       await hangupXaiCall(await workspaceXaiKey(row.workspaceId), row.xaiCallId);

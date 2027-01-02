@@ -46,7 +46,8 @@ import { summarizeCall, transcriptFields } from "./callInsights";
 import { callerIsCustomer, fileCallMessage, messageFromArgs, saveCallMessage, storedMessage, type CallMessage } from "./callMessage";
 import { MAX_CALL_MS } from "./voiceGuards";
 import { buildCallInstructions, callTools, CALL_RESULTS, knowledgeToolResult, plausibleEmail, spokenTime, VOICE_REASONING, type CallResult } from "./voiceCallScript";
-import { hangupCall, plivoCreds, transferCall } from "./plivo";
+import { callCreds, voiceKeyVia } from "./lentVoiceAgents";
+import { hangupCall, transferCall } from "./plivo";
 import { handoverFor, moveTransfer, requestTransfer, transferUrl } from "./callTransfer";
 import { hasKnowledge, searchKnowledge } from "./knowledgeSearch";
 import { buildPersonHistory, personIdForRecord } from "./personHistory";
@@ -558,8 +559,9 @@ export async function loadCallContext(callRowId: number): Promise<CallContext | 
   const [agent] = await db.select().from(voiceAgents).where(and(eq(voiceAgents.id, row.agentId), eq(voiceAgents.workspaceId, wsId))).limit(1);
   if (!agent) return null;
   const [settings] = await db.select({ enc: workspaceSettings.xaiApiKeyEnc }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, wsId)).limit(1);
-  // Its own key, or one another workspace lends it (services/keyShares).
-  const apiKey = tryDecryptSecret(settings?.enc) || (await linkedKey(wsId, "xai"));
+  // A borrowed agent speaks with its lender's key; any other with the workspace's
+  // own, or one another workspace lends it (services/keyShares).
+  const apiKey = (await voiceKeyVia(row.viaWorkspaceId)) || tryDecryptSecret(settings?.enc) || (await linkedKey(wsId, "xai"));
   if (!apiKey) return null;
   const [ws] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, wsId)).limit(1);
   const companyName = ws?.name?.trim() || "our company";
@@ -780,9 +782,9 @@ export const realDeps: SessionDeps = {
   },
 
   async hangup(ctx) {
-    const creds = await plivoCreds(ctx.workspaceId);
     const db = await getDb();
-    const [row] = db ? await db.select({ uuid: voiceCalls.plivoCallUuid }).from(voiceCalls).where(eq(voiceCalls.id, ctx.callRowId)).limit(1) : [];
+    const [row] = db ? await db.select({ uuid: voiceCalls.plivoCallUuid, viaWorkspaceId: voiceCalls.viaWorkspaceId }).from(voiceCalls).where(eq(voiceCalls.id, ctx.callRowId)).limit(1) : [];
+    const creds = await callCreds({ workspaceId: ctx.workspaceId, viaWorkspaceId: row?.viaWorkspaceId });
     if (creds) await hangupCall(creds, row?.uuid ?? ctx.plivoCallUuid);
   },
 
@@ -933,7 +935,7 @@ export async function nudgeTransfer(callRowId: number): Promise<void> {
     const [row] = db ? await db.select().from(voiceCalls).where(eq(voiceCalls.id, callRowId)).limit(1) : [];
     if (row?.transferStatus !== "pending") return;
     if (row.endedAt) { await settleTransfer(callRowId, false); return; }
-    const creds = await plivoCreds(row.workspaceId);
+    const creds = await callCreds(row);
     try {
       if (!creds) throw new Error("Plivo is not connected");
       await transferCall(creds, row.plivoCallUuid, transferUrl("next", row.workspaceId, callRowId));

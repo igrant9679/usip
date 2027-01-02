@@ -147,6 +147,7 @@ function VoiceAgentsPanel({ accent }: { accent: string }) {
                       ? `Answers for ${a.owner?.name ?? "member"}`
                       : "Outreach"}
                     {a.plivoNumber ? ` · ${formatPhone(a.plivoNumber)}${agentNumbers(a).length > 1 ? ` + ${agentNumbers(a).length - 1} more` : ""}` : a.phoneNumber ? ` · ${formatPhone(a.phoneNumber)}` : ""}
+                    {a.sharedBy ? ` · shared by ${a.sharedBy}` : ""}
                   </div>
                 </div>
               </div>

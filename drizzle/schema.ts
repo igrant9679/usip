@@ -219,6 +219,34 @@ export const workspaceMailboxPastShares = mysqlTable(
 );
 
 /**
+ * A voice agent one workspace lends another (owner, 2027-01-02; migration
+ * 0501; services/lentVoiceAgents): which agent of the lender's stands behind
+ * which row of the borrower's. A link: the phone account and the voice key
+ * stay with the lender and are read there.
+ */
+export const workspaceVoiceAgentShares = mysqlTable(
+  "workspace_voice_agent_shares",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    ownerWorkspaceId: int("ownerWorkspaceId").notNull(),
+    ownerAgentId: int("ownerAgentId").notNull(),
+    targetWorkspaceId: int("targetWorkspaceId").notNull(),
+    targetAgentId: int("targetAgentId").notNull(),
+    /** The borrower paused it for itself; the lender's own switch is on its own row. */
+    offInTarget: boolean("offInTarget").default(false).notNull(),
+    /** The borrower changed what it says, so the lender's words no longer come over. */
+    ownWords: boolean("ownWords").default(false).notNull(),
+    createdByUserId: int("createdByUserId"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => ({
+    byTarget: uniqueIndex("uq_wvas_target_agent").on(t.targetWorkspaceId, t.ownerAgentId),
+    byOwner: index("ix_wvas_owner").on(t.ownerWorkspaceId),
+  }),
+);
+export type WorkspaceVoiceAgentShare = typeof workspaceVoiceAgentShares.$inferSelect;
+
+/**
  * A group of settings one workspace shares with another (owner, 2026-12-31,
  * migration 0484): the borrower's own settings are kept equal to the lender's
  * for that group (services/sharedSettings). `before` is what the borrower had,
@@ -7190,6 +7218,11 @@ export const voiceCalls = mysqlTable(
     insightsAt: timestamp("insightsAt"),
     /** Migration 0193 — Plivo calls. `provider` null = the original xAI SIP line. */
     provider: varchar("provider", { length: 16 }),
+    /**
+     * The workspace whose phone account carried the call, when another one
+     * lends the agent (Migration 0501; services/lentVoiceAgents). Null: its own.
+     */
+    viaWorkspaceId: int("viaWorkspaceId"),
     plivoCallUuid: varchar("plivoCallUuid", { length: 64 }),
     /** The approved outbound request this call carried out. */
     requestId: int("requestId"),
@@ -7221,6 +7254,7 @@ export const voiceCalls = mysqlTable(
     byAgent: index("ix_vc_agent").on(t.agentId),
     byXaiCall: index("ix_vc_xai").on(t.xaiCallId),
     byPlivoCall: index("ix_vc_plivo").on(t.plivoCallUuid),
+    byVia: index("ix_vc_via").on(t.viaWorkspaceId, t.startedAt),
   }),
 );
 export type VoiceCall = typeof voiceCalls.$inferSelect;

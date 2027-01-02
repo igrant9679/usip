@@ -12,12 +12,18 @@
  * agent given a Plivo number places approved calls from it and answers calls
  * to it. The xAI call-back webhook stays for numbers registered in xAI's own
  * console.
+ *
+ * An agent another workspace shares (Settings → Sharing, 2027-01-02) needs
+ * neither: it calls over that one's accounts. Here only what it says, whom it
+ * puts callers through to and its own pause can be changed.
  */
 import { useMemo, useState } from "react";
 import { clearYear } from "@shared/clearYear";
 import { trpc } from "@/lib/trpc";
 import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { KeySharingCard, VOICE_KEY_KINDS } from "./KeySharingCard";
+import { SharedMark } from "./SharedMailbox";
+import { removeAgentQuestion } from "./SharedVoiceAgents";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -96,6 +102,9 @@ export function VoiceAgentsSection() {
 
   const [dialog, setDialog] = useState<{ open: boolean; agent?: Agent | null }>({ open: false });
 
+  /** The workspaces that share an agent with this one: those agents call over their accounts. */
+  const lenders = Array.from(new Set(((agents.data ?? []) as Agent[]).flatMap((a) => (a.sharedBy ? [a.sharedBy as string] : [])))).join(" and ");
+
   const webhookUrl = `${window.location.origin}/api/voice/xai/webhook`;
 
   return (
@@ -112,11 +121,12 @@ export function VoiceAgentsSection() {
             masked={settings.data?.masked ?? ""}
             sharedFrom={settings.data?.sharedFrom ?? null}
             model={settings.data?.model ?? MODELS[0]}
+            lenders={lenders}
           />
 
           <KeySharingCard kinds={VOICE_KEY_KINDS} />
 
-          <PlivoCard isAdmin={isAdmin} />
+          <PlivoCard isAdmin={isAdmin} lenders={lenders} />
 
           <AiCallsSwitchCard isAdmin={isAdmin} />
 
@@ -228,9 +238,9 @@ export function VoiceAgentsSection() {
 /* ─────────────────────── xAI connection card ──────────────────────────── */
 
 function ConnectionCard({
-  isAdmin, configured, masked, sharedFrom, model,
+  isAdmin, configured, masked, sharedFrom, model, lenders,
 }: {
-  isAdmin: boolean; configured: boolean; masked: string; sharedFrom: string | null; model: string;
+  isAdmin: boolean; configured: boolean; masked: string; sharedFrom: string | null; model: string; lenders: string;
 }) {
   const utils = trpc.useUtils();
   const [key, setKey] = useState("");
@@ -256,9 +266,10 @@ function ConnectionCard({
         {configured ? (
           <span>Connected <span className="text-muted-foreground">· {sharedFrom ? `using ${sharedFrom}'s key` : `key ${masked}`}</span></span>
         ) : (
-          <span className="text-muted-foreground">Not connected — add your xAI API key to activate agents.</span>
+          <span className="text-muted-foreground">{lenders ? "Not connected. Only an agent of this workspace's own needs a key here." : "Not connected — add your xAI API key to activate agents."}</span>
         )}
       </div>
+      {lenders && <SharedAccountNote lenders={lenders} what="xAI key" />}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_220px]">
         <div className="space-y-1.5">
@@ -319,6 +330,11 @@ function ConnectionCard({
 
 /* ────────────────────────────── agent row ─────────────────────────────── */
 
+/** On the xAI and Plivo cards: agents another workspace shares don't use what is connected here. */
+function SharedAccountNote({ lenders, what }: { lenders: string; what: string }) {
+  return <p className="text-xs text-muted-foreground">Agents shared by {lenders} use the {what} of the workspace that shares them, not one connected here.</p>;
+}
+
 function AgentRow({ a, canManage, onEdit }: { a: Agent; canManage: boolean; onEdit: () => void }) {
   const utils = trpc.useUtils();
   const update = trpc.voiceAgents.update.useMutation({
@@ -326,8 +342,8 @@ function AgentRow({ a, canManage, onEdit }: { a: Agent; canManage: boolean; onEd
     onError: (e: any) => toast.error(e?.message ?? "Could not update"),
   });
   const remove = trpc.voiceAgents.remove.useMutation({
-    onSuccess: () => { utils.voiceAgents.list.invalidate(); toast.success(`${a.name} deleted`); },
-    onError: (e: any) => toast.error(e?.message ?? "Could not delete"),
+    onSuccess: () => { utils.voiceAgents.list.invalidate(); void utils.workspaceSharing.voiceAgents.invalidate(); toast.success(a.sharedBy ? `No longer using ${a.name}` : `${a.name} deleted`); },
+    onError: (e: any) => toast.error(e?.message ?? (a.sharedBy ? "Could not stop using it" : "Could not delete")),
   });
   const isCallback = a.purpose === "callback_receptionist";
   const me = trpc.profile.getMe.useQuery();
@@ -335,13 +351,14 @@ function AgentRow({ a, canManage, onEdit }: { a: Agent; canManage: boolean; onEd
   const [testing, setTesting] = useState(false);
   const numbers = agentNumbers(a);
   return (
-    <div className="flex items-center gap-3 px-3.5 py-3">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3">
       <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", isCallback ? "bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300" : "bg-secondary text-muted-foreground")}>
         {isCallback ? <PhoneIncoming className="size-4" /> : <PhoneOutgoing className="size-4" />}
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1 basis-48">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="truncate text-[13px] font-semibold">{a.name}</span>
+          <SharedMark by={a.sharedBy} with={a.sharedWith} />
           <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground capitalize">{a.voice}</span>
           {a.hasWebhookSecret && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">Webhook verified</span>}
           {/* No secret, no calls (security audit 2026-10-04): unsigned webhooks are rejected. */}
@@ -353,39 +370,42 @@ function AgentRow({ a, canManage, onEdit }: { a: Agent; canManage: boolean; onEd
           {a.phoneNumber ? ` · ${formatPhone(a.phoneNumber)} (xAI)` : ""}
           {!numbers.length && !a.phoneNumber ? " · no number yet" : ""}
         </div>
+        {a.namesLender && <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">What it is told to say names {a.sharedBy}. Read it through before it calls for this workspace.</p>}
       </div>
-      {isAdminAgent && !isCallback && a.plivoNumber && a.status === "active" && (
-        <Button variant="outline" size="sm" className="h-7 gap-1.5 shrink-0" onClick={() => setTesting(true)}>
-          <PhoneCall className="size-3.5" /> Test call
-        </Button>
-      )}
       <TestCallDialog open={testing} agent={a} onClose={() => setTesting(false)} />
-      <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" title={canManage ? undefined : "You can only manage your own call-back agent"}>
-        <Switch
-          checked={a.status === "active"}
-          disabled={!canManage || update.isPending}
-          onCheckedChange={(v) => update.mutate({ id: a.id, status: v ? "active" : "paused" })}
-        />
-        {a.status === "active" ? "Active" : "Paused"}
-      </label>
-      <button
-        type="button"
-        disabled={!canManage}
-        onClick={onEdit}
-        aria-label={`Edit ${a.name}`}
-        className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
-      >
-        <Pencil className="size-4" />
-      </button>
-      <button
-        type="button"
-        disabled={!canManage || remove.isPending}
-        onClick={() => { confirmAction({ title: `Delete ${a.name}?`, description: "Its call history is kept.", confirmLabel: "Delete" }, () => { remove.mutate({ id: a.id }); }); }}
-        aria-label={`Delete ${a.name}`}
-        className="shrink-0 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-rose-600 dark:hover:text-rose-400 disabled:opacity-40"
-      >
-        <Trash2 className="size-4" />
-      </button>
+      <div className="ml-auto flex shrink-0 items-center gap-3">
+        {isAdminAgent && !isCallback && a.plivoNumber && a.status === "active" && (
+          <Button variant="outline" size="sm" className="h-7 gap-1.5 shrink-0" onClick={() => setTesting(true)}>
+            <PhoneCall className="size-3.5" /> Test call
+          </Button>
+        )}
+        <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" title={canManage ? undefined : "You can only manage your own call-back agent"}>
+          <Switch
+            checked={a.status === "active"}
+            disabled={!canManage || update.isPending}
+            onCheckedChange={(v) => update.mutate({ id: a.id, status: v ? "active" : "paused" })}
+          />
+          {a.status === "active" ? "Active" : "Paused"}
+        </label>
+        <button
+          type="button"
+          disabled={!canManage}
+          onClick={onEdit}
+          aria-label={`Edit ${a.name}`}
+          className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+        >
+          <Pencil className="size-4" />
+        </button>
+        <button
+          type="button"
+          disabled={!canManage || remove.isPending}
+          onClick={() => { confirmAction(removeAgentQuestion({ name: a.name, sharedBy: a.sharedBy, sharedWith: a.sharedWith }), () => { remove.mutate({ id: a.id }); }); }}
+          aria-label={a.sharedBy ? `Stop using ${a.name}` : `Delete ${a.name}`}
+          className="shrink-0 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-rose-600 dark:hover:text-rose-400 disabled:opacity-40"
+        >
+          <Trash2 className="size-4" />
+        </button>
+      </div>
     </div>
   );
 }
@@ -397,7 +417,7 @@ function AgentRow({ a, canManage, onEdit }: { a: Agent; canManage: boolean; onEd
  * approved AI calls and answers calls to their numbers. The owner pastes
  * his own Auth ID and Auth Token; the token is stored encrypted.
  */
-function PlivoCard({ isAdmin }: { isAdmin: boolean }) {
+function PlivoCard({ isAdmin, lenders }: { isAdmin: boolean; lenders: string }) {
   const utils = trpc.useUtils();
   const status = trpc.voiceAgents.plivoStatus.useQuery();
   const [authId, setAuthId] = useState("");
@@ -424,9 +444,10 @@ function PlivoCard({ isAdmin }: { isAdmin: boolean }) {
         {configured ? (
           <><ShieldCheck className="size-4 text-emerald-600" /> Connected · Auth ID <code className="text-xs">{status.data?.authId}</code></>
         ) : (
-          <span className="text-muted-foreground">Not connected</span>
+          <span className="text-muted-foreground">{lenders ? "Not connected. Only an agent of this workspace's own needs an account here." : "Not connected"}</span>
         )}
       </div>
+      {lenders && <SharedAccountNote lenders={lenders} what="Plivo account" />}
       {isAdmin ? (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -633,6 +654,8 @@ function CallingCapacityCard({ isAdmin, agents }: { isAdmin: boolean; agents: Ag
   const outreachNumbers = agents
     .filter((a) => a.purpose === "outbound_outreach" && a.status === "active")
     .reduce((sum, a) => sum + agentNumbers(a).length, 0);
+  const lenders = Array.from(new Set(agents.flatMap((a) => (a.sharedBy ? [a.sharedBy as string] : [])))).join(" and ");
+  const lentOut = agents.some((a) => a.sharedWith?.length);
   const shown = invalid ? saved : parsed;
   return (
     <Card
@@ -661,6 +684,8 @@ function CallingCapacityCard({ isAdmin, agents }: { isAdmin: boolean; agents: Ag
           : `${outreachNumbers} number${outreachNumbers === 1 ? "" : "s"} on active outreach agents: up to ${outreachNumbers * MAX_CALLS_PER_NUMBER_PER_DAY} calls a day.`}{" "}
         {shown.dailyMinutes} agent minutes a day is at most about ${Math.round(shown.dailyMinutes * XAI_DOLLARS_PER_MINUTE)} of xAI time, plus Plivo's per-minute rate.
         Plivo's own account limits apply too (on its free trial, calls only go to verified numbers).
+        {lenders ? ` A call with an agent shared by ${lenders} counts toward the limits there as well.` : ""}
+        {lentOut ? " Calls other workspaces make with your shared agents count here too." : ""}
       </p>
       {isAdmin ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -715,7 +740,13 @@ function AgentDialog({
   const plivo = trpc.voiceAgents.plivoStatus.useQuery(undefined, { enabled: open });
   const plivoNumbers = trpc.voiceAgents.plivoNumbers.useQuery(undefined, { enabled: open && isAdmin && !!plivo.data?.configured });
   const allAgents = trpc.voiceAgents.list.useQuery(undefined, { enabled: open && isAdmin });
-  const saving = create.isPending || update.isPending || setNumbers.isPending;
+  /** The workspace that shares this agent: its numbers, purpose and model are set there. */
+  const sharedBy = (agent?.sharedBy ?? null) as string | null;
+  const follow = trpc.voiceAgents.useSharedWords.useMutation({
+    onSuccess: () => { toast.success(`${agent?.name} says what ${sharedBy} tells it to again`); onClose(); },
+    onError: (e: any) => toast.error(e?.message ?? "Could not change it back"),
+  });
+  const saving = create.isPending || update.isPending || setNumbers.isPending || follow.isPending;
 
   // Which agent holds each number now: adding it here moves it.
   const holder = useMemo(() => {
@@ -739,21 +770,31 @@ function AgentDialog({
 
   const submit = async () => {
     if (!f.name.trim()) { toast.error("Give the agent a name"); return; }
-    const payload = {
+    /** What it says and how: all there is to change on an agent another workspace shares. */
+    const words = {
       name: f.name.trim(),
-      purpose: f.purpose as "outbound_outreach" | "callback_receptionist",
-      // Non-admins omit ownerUserId — the server pins their callback agent to
-      // themselves; admins pick explicitly (null = shared outreach agent).
-      ...(isAdmin ? { ownerUserId: f.purpose === "callback_receptionist" ? f.ownerUserId : null } : {}),
       voice: f.voice,
-      model: f.model.trim() || defaultModel,
       instructions: f.instructions.trim() || null,
-      phoneNumber: f.phoneNumber.trim() || null,
-      ...(f.secret.trim() ? { sipWebhookSecret: f.secret.trim() } : {}),
       languageHint: f.languageHint.trim() || null,
       // Admins only, like the numbers: the workspace pays for the call.
       ...(isAdmin ? { transferNumber: f.transferNumber.trim() || null, transferAnyTime: f.transferAnyTime } : {}),
       discoveryQuestions: f.discoveryQuestions.split("\n").map((q: string) => q.trim()).filter(Boolean).slice(0, 8),
+    };
+    if (agent && sharedBy) {
+      await update.mutateAsync({ id: agent.id, ...words });
+      toast.success("Agent saved");
+      onClose();
+      return;
+    }
+    const payload = {
+      ...words,
+      purpose: f.purpose as "outbound_outreach" | "callback_receptionist",
+      // Non-admins omit ownerUserId — the server pins their callback agent to
+      // themselves; admins pick explicitly (null = shared outreach agent).
+      ...(isAdmin ? { ownerUserId: f.purpose === "callback_receptionist" ? f.ownerUserId : null } : {}),
+      model: f.model.trim() || defaultModel,
+      phoneNumber: f.phoneNumber.trim() || null,
+      ...(f.secret.trim() ? { sipWebhookSecret: f.secret.trim() } : {}),
     };
     let id: number | undefined = agent?.id;
     if (agent) await update.mutateAsync({ id: agent.id, ...payload });
@@ -776,13 +817,31 @@ function AgentDialog({
         <DialogHeader>
           <DialogTitle>{agent ? `Edit ${agent.name}` : "New voice agent"}</DialogTitle>
           <DialogDescription>
-            {isAdmin
+            {sharedBy
+              ? `${sharedBy} shares this agent. Its numbers, purpose and model are set there; what it says here is yours to change.`
+              : isAdmin
               ? "Configure the persona and, for call-back agents, which member it answers for."
               : "Your call-back agent answers inbound calls on your behalf and takes a message."}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3.5">
+          {sharedBy && (
+            <div className="space-y-2 rounded-md border border-border bg-muted/50 px-3 py-2.5 text-xs">
+              <p>
+                {agent?.ownWords
+                  ? `This workspace changed what the agent says, so changes ${sharedBy} makes to its words don't come over any more.`
+                  : `It says what ${sharedBy} tells it to, and keeps up with changes made there. Once you save a change here, the words below are this workspace's own.`}
+              </p>
+              {agent?.namesLender && <p className="font-medium text-amber-800 dark:text-amber-300">The text below names {sharedBy}. On a call, the agent speaks for this workspace.</p>}
+              {agent?.ownWords && (
+                <Button type="button" variant="outline" size="sm" disabled={saving}
+                  onClick={() => confirmAction({ title: `Use ${sharedBy}'s words again?`, description: `The name, voice, instructions, questions and the phone callers are put through to go back to what ${sharedBy} has now. What was written here is gone.`, confirmLabel: `Use ${sharedBy}'s words` }, () => follow.mutate({ id: agent.id }))}>
+                  Use {sharedBy}'s words again
+                </Button>
+              )}
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>Name</Label>
@@ -793,8 +852,8 @@ function AgentDialog({
               <select aria-label="Purpose"
                 value={f.purpose}
                 onChange={(e) => set("purpose", e.target.value)}
-                disabled={!isAdmin}
-                className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-[13px]"
+                disabled={!isAdmin || !!sharedBy}
+                className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-[13px] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <option value="outbound_outreach">Outreach (places calls)</option>
                 <option value="callback_receptionist">Call-back (answers for a member)</option>
@@ -831,7 +890,7 @@ function AgentDialog({
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label>Model</Label>
-              <select aria-label="Model" value={f.model} onChange={(e) => set("model", e.target.value)} className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-[13px]">
+              <select aria-label="Model" value={f.model} disabled={!!sharedBy} onChange={(e) => set("model", e.target.value)} className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-[13px] disabled:cursor-not-allowed disabled:opacity-60">
                 {[...new Set([f.model, ...MODELS])].map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
             </div>
@@ -848,7 +907,18 @@ function AgentDialog({
             />
           </div>
 
-          {isAdmin && (
+          {sharedBy && (
+            <div className="space-y-1">
+              <Label>Calls from</Label>
+              <p className="text-[13px] tabular-nums">{agentNumbers(agent).map((n) => formatPhone(n)).join(", ") || "No number yet"}</p>
+              <p className="text-[11px] text-muted-foreground">
+                On {sharedBy}'s phone account, which pays for the calls. Each number places up to {MAX_CALLS_PER_NUMBER_PER_DAY} calls a day, whichever workspace makes them.
+                Somebody who rings back reaches the workspace that called them last.
+              </p>
+            </div>
+          )}
+
+          {isAdmin && !sharedBy && (
             <div className="space-y-1.5">
               <Label>Plivo numbers</Label>
               {!plivo.data?.configured ? (
@@ -910,7 +980,7 @@ function AgentDialog({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {!sharedBy && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>xAI phone number <span className="font-normal text-muted-foreground">(optional)</span></Label>
               <Input aria-label="xAI phone number" value={f.phoneNumber} onChange={(e) => set("phoneNumber", e.target.value)} placeholder="+1 555 0100" />
@@ -927,7 +997,7 @@ function AgentDialog({
               />
               <p className="text-[11px] text-muted-foreground">Only with an xAI phone number: shown once by xAI when it is registered. Required for it: calls Velocity cannot verify are rejected.</p>
             </div>
-          </div>
+          </div>}
 
           {f.purpose === "outbound_outreach" && (
             <div className="space-y-1.5">

@@ -185,6 +185,20 @@ export async function linkedKey(workspaceId: number, kind: SettingsShareKind): P
 }
 
 /**
+ * One workspace's own key of a kind, for something it lends whole, a voice
+ * agent (services/lentVoiceAgents). "" when it has none of its own, or is
+ * archived: a key it borrows is not its to pass on here either.
+ */
+export async function ownKeyOf(workspaceId: number, kind: Exclude<SettingsShareKind, SeparateKind>): Promise<string> {
+  const db = await getDb();
+  if (!db) return "";
+  const [ws] = await db.select({ archivedAt: workspaces.archivedAt }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
+  if (!ws || ws.archivedAt) return "";
+  const [row] = await db.select({ enc: workspaceSettings[SETTINGS_COLUMN[kind]] }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, workspaceId)).limit(1);
+  return tryDecryptSecret(row?.enc);
+}
+
+/**
  * The lender's credential row for a table-mode prospect source, or null: an
  * explicit loan (WarmySender, LeadOcean), else the shared pool for any
  * prospect database the platform owner shares (a source added later is
