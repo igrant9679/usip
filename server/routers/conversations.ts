@@ -13,6 +13,7 @@ import { getDb } from "../db";
 import { recordAudit } from "../audit";
 import { router } from "../_core/trpc";
 import { adminWsProcedure, repProcedure, workspaceProcedure } from "../_core/workspace";
+import { finishAnswerTasks } from "../services/questionTask";
 import { applyReplyAction, classifyReply, runConversationAutopilotForWorkspace, REPLY_CLASSES } from "../services/replyClassifier";
 import { awayNoteWaiting, genuineReplyScope, genuineSocialReplyScope, notOurOutreachScope, waitsForAnswer } from "../services/replyScope";
 import { replySummary } from "../services/activityMetrics";
@@ -223,6 +224,7 @@ export const conversationsRouter = router({
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     await db.update(emailReplies).set({ handledAt: new Date(), handledBy: "user", readAt: new Date() } as never)
       .where(and(eq(emailReplies.id, input.id), eq(emailReplies.workspaceId, ctx.workspace.id)));
+    await finishAnswerTasks(db, ctx.workspace.id, "reply", [input.id]);
     return { ok: true };
   }),
 
@@ -343,6 +345,7 @@ export const conversationsRouter = router({
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     await db.update(unipileMessages).set({ handledAt: new Date(), readAt: new Date() } as never)
       .where(and(eq(unipileMessages.id, input.id), eq(unipileMessages.workspaceId, ctx.workspace.id)));
+    await finishAnswerTasks(db, ctx.workspace.id, "message", [input.id]);
     return { ok: true };
   }),
 

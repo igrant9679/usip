@@ -36,9 +36,9 @@ type Utils = ReturnType<typeof trpc.useUtils>;
 
 const all = (ps: Array<Promise<unknown> | void>): Promise<void> => Promise.all(ps).then(() => undefined);
 
-/** An email somebody sent from a mailbox: the timeline and the outreach of whoever it went to, the Emails page, and the replies an answer takes off the lists. */
+/** An email somebody sent from a mailbox: the timeline and the outreach of whoever it went to, the Emails page, the replies an answer takes off the lists, and the tasks to answer them. */
 export function invalidateSentEmailReads(utils: Utils): Promise<void> {
-  return all([utils.activities.list.invalidate(), utils.prospects.outreach.invalidate(), utils.emailActivity.invalidate(), utils.conversations.invalidate(), utils.attention.invalidate()]);
+  return all([utils.activities.list.invalidate(), utils.prospects.outreach.invalidate(), utils.emailActivity.invalidate(), utils.conversations.invalidate(), utils.attention.invalidate(), utils.tasks.invalidate(), utils.week.invalidate()]);
 }
 
 /**
@@ -91,11 +91,12 @@ export function invalidateLeadReads(utils: Utils): Promise<void> {
   ]);
 }
 
-/** Tasks: every task list, the counts, the approval queue, Home's This week, and the attention panel. */
+/** Tasks: every task list, the counts, the approval queue, Home's This week, the attention panel, and the replies: a question is dealt with when its task is. */
 export function invalidateTaskReads(utils: Utils): Promise<void> {
   return all([
     utils.tasks.invalidate(),
     utils.week.invalidate(),
+    utils.conversations.invalidate(),
     utils.attention.summary.invalidate(),
   ]);
 }

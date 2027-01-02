@@ -46,7 +46,7 @@ export type WeekItem = {
   /** Where it opens; a task's own record opens by `task`. */
   href: string | null;
   /** A task's own: what it is, how urgent, and its hour when it has one. */
-  task: { type: string; priority: string; dueAt: Date; snoozed: boolean; relatedType: string | null; relatedId: number | null; recordName: string | null; recordGone: boolean } | null;
+  task: { type: string; priority: string; dueAt: Date; snoozed: boolean; relatedType: string | null; relatedId: number | null; recordName: string | null; recordGone: boolean; /** What filed it: a question's task names the reply. */ autoSource: string | null } | null;
 };
 
 export type WeekView = {
@@ -86,7 +86,7 @@ export async function buildWeek(db: Db, workspaceId: number, opts: { offset: num
 
   const about = {
     id: tasks.id, title: tasks.title, type: tasks.type, priority: tasks.priority, status: tasks.status, dueAt: tasks.dueAt, snoozedUntil: tasks.snoozedUntil,
-    ownerUserId: tasks.ownerUserId, relatedType: tasks.relatedType, relatedId: tasks.relatedId,
+    ownerUserId: tasks.ownerUserId, relatedType: tasks.relatedType, relatedId: tasks.relatedId, autoSource: tasks.autoSource,
   };
   const mineTasks = and(eq(tasks.workspaceId, workspaceId), own(tasks.ownerUserId));
   const workable = inArray(tasks.status, [...WORKABLE_TASK_STATUSES]);
@@ -142,7 +142,7 @@ export async function buildWeek(db: Db, workspaceId: number, opts: { offset: num
     return [{
       kind: "task" as const, id: r.id, title: r.title, day: zonedDayKey(timeZone, new Date(when).getTime()), ownerUserId: r.ownerUserId, href: null,
       late: !snoozed && taskDueState(r.dueAt, t, timeZone) === "overdue",
-      task: { type: r.type, priority: r.priority, dueAt: new Date(when), snoozed, relatedType: r.relatedType, relatedId: r.relatedId, recordName: r.recordName, recordGone: r.recordGone },
+      task: { type: r.type, priority: r.priority, dueAt: new Date(when), snoozed, relatedType: r.relatedType, relatedId: r.relatedId, recordName: r.recordName, recordGone: r.recordGone, autoSource: r.autoSource },
     }];
   });
   for (const d of deals) {

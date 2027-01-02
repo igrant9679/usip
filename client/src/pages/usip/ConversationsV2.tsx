@@ -42,7 +42,7 @@ import {
 import { useConfirm } from "@/components/usip/Common";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { invalidateDealReads } from "@/lib/entityCache";
+import { invalidateDealReads, invalidateTaskReads } from "@/lib/entityCache";
 import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import {
   MessageSquare, Inbox, Sparkles, Bot, Zap, Check, CheckCheck, CalendarClock, Mail,
@@ -114,7 +114,7 @@ const SOCIAL_FILTERS = FILTERS.concat([{ value: "not_our_outreach", label: "Not 
 const MODE_META: Record<string, { label: string; blurb: string }> = {
   off: { label: "Autopilot off", blurb: "Replies aren't classified automatically." },
   approval: { label: "Autopilot: Approve", blurb: "AI classifies each reply and suggests an action for you to apply." },
-  auto: { label: "Autopilot: Autonomous", blurb: "AI classifies replies and applies the action automatically — a positive reply books a meeting." },
+  auto: { label: "Autopilot: Autonomous", blurb: "AI classifies replies and applies the action automatically — a positive reply books a meeting. A question waits here for your answer, with a draft and a task." },
 };
 
 function fmtDate(d?: string | Date | null): string {
@@ -591,8 +591,9 @@ export function VoiceCallsChannel({ accent }: { accent: string }) {
  * meeting was auto-proposed, a shortcut to the Meetings tab is offered.
  */
 function SocialDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply | null; onClose: () => void; onChanged: () => void; onMarkUnread?: (r: Reply) => void }) {
+  const utils = trpc.useUtils();
   const markHandled = trpc.conversations.markSocialHandled.useMutation({
-    onSuccess: () => { onChanged(); toast.success("Marked handled"); onClose(); },
+    onSuccess: () => { onChanged(); void invalidateTaskReads(utils); toast.success("Marked handled"); onClose(); },
     onError: (e) => toast.error(e.message),
   });
   if (!reply) return null;
@@ -691,13 +692,14 @@ function ReplyDialog({ reply, onClose, onChanged, onSorted, onMarkUnread }: { re
   const applyAction = trpc.conversations.applyAction.useMutation({
     onSuccess: (r) => {
       onChanged();
+      void invalidateTaskReads(utils);
       const msg: Record<string, string> = {
         meeting_proposed: "Meeting proposed — see the Meetings tab",
         booking_link_sent: "Booking link sent — see the Meetings tab",
         referral_drafted: "Referred person created — intro draft is in the review queue",
         referral_person_created: "Referred person created in People",
         contact_flagged_departed: "Marked as left. No campaign or sequence writes to that address",
-        task_created: "Task created",
+        task_created: reply?.replyClass === "follow_up_question" ? "Task created. The question stays here until it is answered" : "Task created",
         suppressed: "Contact suppressed",
         marked: "Marked",
         invite_accepted: "Marked handled",
@@ -715,7 +717,8 @@ function ReplyDialog({ reply, onClose, onChanged, onSorted, onMarkUnread }: { re
     onError: (e) => toast.error(e.message),
   });
   const markHandled = trpc.conversations.markHandled.useMutation({
-    onSuccess: () => { onChanged(); toast.success("Marked handled"); onClose(); },
+    // A question's task is done with it.
+    onSuccess: () => { onChanged(); void invalidateTaskReads(utils); toast.success("Marked handled"); onClose(); },
     onError: (e) => toast.error(e.message),
   });
   const answer = useAnswer(reply);

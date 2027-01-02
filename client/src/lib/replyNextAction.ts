@@ -40,9 +40,13 @@ const APPLY: Record<string, string> = {
   unsubscribe: "Stop emailing them",
 };
 
+/** A question whose task is filed. It waits all the same: the task answers nobody (server/services/questionTask.ts). */
+const askedAndFiled = (r: ReplyLike) => r.replyClass === "follow_up_question" && r.autoActionTaken === "task_created";
+
 export function applyLabelFor(r: ReplyLike): string | null {
   if (inviteStep(r.invite, r.replyClass)) return null;
   if (!r.classifiedAt || !r.replyClass) return "Classify and act";
+  if (askedAndFiled(r)) return null;
   return APPLY[r.replyClass] ?? null;
 }
 
@@ -50,7 +54,7 @@ export function nextActionFor(r: ReplyLike): string {
   if (r.handledAt) return "Handled";
   const step = inviteStep(r.invite, r.replyClass);
   if (step) return step === "read" ? "Read their note" : "Nothing to answer";
-  if (r.autoActionTaken && r.autoActionTaken !== "none") return `Done: ${r.autoActionTaken.replace(/_/g, " ")}`;
+  if (r.autoActionTaken && r.autoActionTaken !== "none" && !askedAndFiled(r)) return `Done: ${r.autoActionTaken.replace(/_/g, " ")}`;
   if (!r.classifiedAt || !r.replyClass) return "Classify it";
   return NEXT[r.replyClass] ?? "Read and decide";
 }
