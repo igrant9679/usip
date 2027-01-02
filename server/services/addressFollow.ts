@@ -11,6 +11,8 @@
  *   carryCorrectedAddress  a person typed a new address on one record: each
  *                          linked record still holding the OLD one takes it,
  *                          with the old one's verdict and "has left" note gone
+ *                          and an opt-out kept by the old address alone goes with
+ *                          them
  *   carryCorrectedDetails  the same for a name, a job title and a phone number
  *   shareFoundAddress      Velocity found the person a new address itself: the
  *                          contact made from them takes it, when it has none
@@ -25,13 +27,15 @@
  * A record with a different address of its own is never touched.
  */
 import { and, eq, inArray, ne, or } from "drizzle-orm";
-import { accounts, activities, contacts, leads, prospectLinkedinEnrichments, prospectQueue, prospects } from "../../drizzle/schema";
+import { accounts, activities, areSuppressionList, contacts, emailSuppressions, leads, prospectLinkedinEnrichments, prospectQueue, prospects } from "../../drizzle/schema";
 import { isGenericInboxEmail } from "../../shared/genericEmail";
 import { recordAudit } from "../audit";
 import type { getDb } from "../db";
+import { normalizeSuppressionEmail } from "../unsubscribe";
 import { withIdentityRekey } from "./are/queueIdentity";
 import { businessDomainFromEmail, nameSimilarity, nameVouchesForDomain, normalizeCompanyName, normalizeDomain } from "./company/normalize";
 import { CONFIDENCE } from "./enrichment/fieldMerge";
+import { namesakes } from "./formerAddresses";
 import type { DetectedChange } from "./linkedinEnrichment/snapshot";
 import { suppressionBlockingNewEmail } from "./suppression";
 
@@ -63,6 +67,7 @@ export async function carryCorrectedAddress(
   if (!to || !input.from?.trim() || sameAddress(input.from, to)) return out;
 
   const personId = await personOf(db, workspaceId, input.on);
+  await carryOptOut(db, workspaceId, { personId, contactId: input.on.contactId ?? null }, input.from, to, input.actorUserId);
   if (!personId) return out;
   const [person] = await db.select({
     id: prospects.id, email: prospects.email, linkedContactId: prospects.linkedContactId, linkedLeadId: prospects.linkedLeadId, fieldProvenance: prospects.fieldProvenance,
@@ -119,6 +124,45 @@ export async function carryCorrectedAddress(
     out.campaigns++;
   }
   return out;
+}
+
+/**
+ * Whoever asked to be left alone asked it at every address (2027-01-02). An
+ * opt-out names the person when they were in People then, and stops them
+ * whatever address they have. One kept by the address alone (on the list before
+ * they were added), or naming their other row, stopped nothing once the address
+ * was put right, so the new one goes on the list as well, as a merge does it
+ * (contactMerge). A bounce stays with the address it is about, and so does an
+ * opt-out that is somebody else's.
+ */
+async function carryOptOut(db: Db, workspaceId: number, who: { personId: number | null; contactId: number | null }, from: string, to: string, actorUserId: number | null): Promise<void> {
+  const was = normalizeSuppressionEmail(from), email = normalizeSuppressionEmail(to);
+  const [site, engine] = await Promise.all([
+    db.select({ reason: emailSuppressions.reason, personId: emailSuppressions.prospectId }).from(emailSuppressions)
+      .where(and(eq(emailSuppressions.workspaceId, workspaceId), eq(emailSuppressions.email, was), ne(emailSuppressions.reason, "bounce"))),
+    db.select({ reason: areSuppressionList.reason, personId: areSuppressionList.prospectId }).from(areSuppressionList)
+      .where(and(eq(areSuppressionList.workspaceId, workspaceId), eq(areSuppressionList.email, was), ne(areSuppressionList.reason, "bounce"))),
+  ]);
+  const named = [...site, ...engine].map((r) => r.personId).filter((id): id is number => !!id);
+  const people = who.personId && named.length ? await db.select({ id: prospects.id, firstName: prospects.firstName, lastName: prospects.lastName }).from(prospects)
+    .where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.id, [...named, who.personId]))) : [];
+  const me = people.find((p) => p.id === who.personId);
+  const goesAlong = (r: { personId: number | null }) => !r.personId
+    || (r.personId !== who.personId && !!me && people.some((p) => p.id === r.personId && namesakes(p, me)));
+
+  const bySite = site.find(goesAlong), byEngine = engine.find(goesAlong);
+  if (bySite) {
+    const [there] = await db.select({ id: emailSuppressions.id }).from(emailSuppressions)
+      .where(and(eq(emailSuppressions.workspaceId, workspaceId), eq(emailSuppressions.email, email), eq(emailSuppressions.reason, bySite.reason))).limit(1);
+    if (!there) await db.insert(emailSuppressions).values({
+      workspaceId, email, reason: bySite.reason, source: "correction", contactId: who.contactId, prospectId: who.personId, notes: `Carried from ${was} when their address was corrected.`,
+    });
+  }
+  if (byEngine) {
+    const [there] = await db.select({ id: areSuppressionList.id }).from(areSuppressionList)
+      .where(and(eq(areSuppressionList.workspaceId, workspaceId), eq(areSuppressionList.email, email), ne(areSuppressionList.reason, "bounce"))).limit(1);
+    if (!there) await db.insert(areSuppressionList).values({ workspaceId, email, reason: byEngine.reason, addedByUserId: actorUserId, prospectId: who.personId });
+  }
 }
 
 type On = { personId?: number; contactId?: number; leadId?: number };

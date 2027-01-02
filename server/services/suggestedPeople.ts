@@ -13,13 +13,14 @@
  * or sequence (someone a campaign screened out stays out), have no task that is
  * open or done, no meeting whatever became of it, and no call, meeting or email
  * on their timeline, and have had no email from Velocity or a connected mailbox,
- * nor sent one.
+ * nor sent one, at any address they have had (services/formerAddresses.ts).
  */
 import { and, count, desc, eq, inArray, isNotNull, isNull, ne, type SQL } from "drizzle-orm";
 import { activities, contacts, emailLog, emailReplies, enrollments, leads, meetings, prospectQueue, prospects, scoreResults, tasks } from "../../drizzle/schema";
 import type { getDb } from "../db";
 import { normalizeSuppressionEmail } from "../unsubscribe";
 import { repairNamePair } from "./enrichment/personName";
+import { formerAddresses, thatArrived } from "./formerAddresses";
 import { peopleFilterConditions, type PeopleFilter } from "./peopleFilter";
 import { screenForSequence, type SequenceCandidate } from "./playbooks";
 import { getPrimaryModel } from "./scoring/modelService";
@@ -104,11 +105,12 @@ async function everEngaged(db: Db, workspaceId: number): Promise<(r: Row) => boo
  * are both somebody's decision), or a call, meeting or email written on their
  * timeline.
  */
-async function alreadyBegun(db: Db, workspaceId: number, rows: Row[], writtenByHand: () => Promise<Set<string>>): Promise<Set<number>> {
+async function alreadyBegun(db: Db, workspaceId: number, rows: Row[], writtenByHand: () => Promise<Array<{ to: string; at: Date }>>): Promise<Set<number>> {
   if (!rows.length) return new Set();
-  const ids = rows.map((r) => r.id), emails = rows.map((r) => normalizeSuppressionEmail(r.email));
+  const ids = rows.map((r) => r.id), before = await formerAddresses(db, workspaceId, "prospect", ids);
+  const emails = [...new Set([...rows.map((r) => normalizeSuppressionEmail(r.email)), ...[...before.values()].flat()])];
   const [sent, answered, byHand, asContact, asLead, tasked, met, metByAddress, logged] = await Promise.all([
-    db.select({ email: emailLog.toEmail }).from(emailLog).where(and(eq(emailLog.workspaceId, workspaceId), inArray(emailLog.toEmail, emails))),
+    db.select({ email: emailLog.toEmail, bouncedAt: emailLog.bouncedAt }).from(emailLog).where(and(eq(emailLog.workspaceId, workspaceId), inArray(emailLog.toEmail, emails))),
     db.select({ email: emailReplies.fromEmail }).from(emailReplies).where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.fromEmail, emails))),
     writtenByHand(),
     db.select({ email: contacts.email }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), inArray(contacts.email, emails))),
@@ -122,9 +124,13 @@ async function alreadyBegun(db: Db, workspaceId: number, rows: Row[], writtenByH
     db.select({ id: activities.relatedId }).from(activities)
       .where(and(eq(activities.workspaceId, workspaceId), eq(activities.relatedType, "prospect"), inArray(activities.relatedId, ids), inArray(activities.type, ["call", "meeting", "email"]))),
   ]);
-  const known = new Set([...sent, ...answered, ...asContact, ...asLead, ...metByAddress].map((r) => normalizeSuppressionEmail(r.email)).concat([...byHand]));
+  const begun = (mails: typeof sent, hand: typeof byHand) =>
+    new Set([...mails, ...answered, ...asContact, ...asLead, ...metByAddress, ...hand.map((m) => ({ email: m.to }))].map((r) => normalizeSuppressionEmail(r.email)));
+  // An email that came back is why many an address was corrected: nobody has reached them yet.
+  const then = new Set([...before.values()].flat());
+  const known = begun(sent, byHand), knownThen = begun(sent.filter((r) => !r.bouncedAt), await thatArrived(db, workspaceId, byHand.filter((m) => then.has(m.to))));
   const busy = new Set([...tasked, ...met, ...logged].map((r) => Number(r.id)));
-  return new Set(rows.filter((r) => busy.has(r.id) || known.has(normalizeSuppressionEmail(r.email))).map((r) => r.id));
+  return new Set(rows.filter((r) => busy.has(r.id) || known.has(normalizeSuppressionEmail(r.email)) || before.get(r.id)?.some((e) => knownThen.has(e))).map((r) => r.id));
 }
 
 /** Credentials saved in a name ("Ada Example, PMP") are left off, as everywhere. */
@@ -139,9 +145,8 @@ export async function suggestedPeople(db: Db, workspaceId: number, limit = 5, no
   const people: SuggestedPerson[] = [];
   const addresses = new Set<string>();
   // What the connected mailboxes sent: read once, for the fits and for the newest.
-  let byHand: Promise<Set<string>> | undefined;
-  const writtenByHand = () => (byHand ??= mailboxRecipients(db, workspaceId, new Date(now - SENT_LOOKBACK_DAYS * DAY))
-    .then((mails) => new Set(mails.map((m) => normalizeSuppressionEmail(m.to)))));
+  let byHand: ReturnType<typeof mailboxRecipients> | undefined;
+  const writtenByHand = () => (byHand ??= mailboxRecipients(db, workspaceId, new Date(now - SENT_LOOKBACK_DAYS * DAY)));
   const take = async (rows: Row[]) => {
     const never = rows.filter((r) => normalizeSuppressionEmail(r.email) && !engaged(r));
     // Asked of all of them at once, before the screen: it read 200 at most, so
