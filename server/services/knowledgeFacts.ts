@@ -14,7 +14,7 @@
  * wherever the copy is checked against what is known: "never promise approval
  * in a week" is no proof that approval takes a week.
  */
-import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { knowledgeFacts } from "../../drizzle/schema";
 import { KNOWLEDGE_TOPIC_KEYS, QUESTION_TOPIC, topicLabel } from "@shared/knowledgeTopics";
 import type { getDb } from "../db";
@@ -30,6 +30,9 @@ const COMPANY_ALONE_CHARS = 8000;
 /** And of the answered questions that match. */
 const ANSWERS_CHARS = 3500;
 export const ANSWERS_GIVEN = 4;
+
+/** Found in a document (knowledgeDraft.ts) and not checked by anybody yet: nothing but the page reads this state. */
+export const SUGGESTED = "suggested";
 
 const ORDER = new Map<string, number>(KNOWLEDGE_TOPIC_KEYS.map((k, i) => [k, i]));
 
@@ -133,7 +136,7 @@ export const factsOnly = (block: string): string => block.replace(/## Never say\
 
 const slotOf = (productId: number | null, topic: string) => `${productId ?? 0}:${topic}`;
 
-/** One topic's text, replacing what it said; an empty one takes it out. Returns what it said before. */
+/** One topic's text, replacing what it said and what was suggested for it; an empty one takes it out. Returns what it said before. */
 export async function saveTopic(db: Db, workspaceId: number, about: { productId: number | null; topic: string }, text: string, userId: number): Promise<string | null> {
   const slot = slotOf(about.productId, about.topic);
   const here = and(eq(knowledgeFacts.workspaceId, workspaceId), eq(knowledgeFacts.slot, slot));
@@ -144,12 +147,14 @@ export async function saveTopic(db: Db, workspaceId: number, about: { productId:
   } else {
     const set = { body, state: "in_use", sourceDocumentId: null, sourceNote: null, updatedByUserId: userId };
     await db.insert(knowledgeFacts).values({ workspaceId, productId: about.productId, topic: about.topic, slot, createdByUserId: userId, ...set }).onDuplicateKeyUpdate({ set });
+    await db.delete(knowledgeFacts).where(and(eq(knowledgeFacts.workspaceId, workspaceId), eq(knowledgeFacts.state, SUGGESTED), eq(knowledgeFacts.topic, about.topic),
+      about.productId == null ? isNull(knowledgeFacts.productId) : eq(knowledgeFacts.productId, about.productId)));
   }
   return was?.body ?? null;
 }
 
 export async function questionCount(db: Db, workspaceId: number): Promise<number> {
   const [r] = await db.select({ n: sql<number>`count(*)` }).from(knowledgeFacts)
-    .where(and(eq(knowledgeFacts.workspaceId, workspaceId), eq(knowledgeFacts.topic, QUESTION_TOPIC)));
+    .where(and(eq(knowledgeFacts.workspaceId, workspaceId), eq(knowledgeFacts.topic, QUESTION_TOPIC), ne(knowledgeFacts.state, SUGGESTED)));
   return Number(r?.n ?? 0);
 }

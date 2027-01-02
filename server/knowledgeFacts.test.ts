@@ -339,7 +339,7 @@ describe("the page", () => {
       role: "admin", asked: [],
       products: [{ id: LEDGER, name: "Ledger", active: true, category: null, websiteUrl: null }, { id: AUDITS, name: "Audit visits", active: false, category: null, websiteUrl: null }],
       coverage: { company: { known: 1, of: 12, missing: [{ key: "about", label: "Who you are", in: "facts" }, { key: "value", label: "What you do for your customers", in: "profile" }] }, products: [some(LEDGER, "Ledger"), some(AUDITS, "Audit visits", false)] },
-      facts: { topics: [{ topic: "plans", body: "90 dollars a month." }], questions: [{ id: 5, question: "Do you take a purchase order?", answer: "Yes, net 30.", on: true }, { id: 6, question: "Old one?", answer: "No.", on: false }] },
+      facts: { suggestions: [], topics: [{ topic: "plans", body: "90 dollars a month." }], questions: [{ id: 5, question: "Do you take a purchase order?", answer: "Yes, net 30.", on: true }, { id: 6, question: "Old one?", answer: "No.", on: false }] },
     };
   });
 
@@ -351,12 +351,12 @@ describe("the page", () => {
     const one = show(`product=${LEDGER}`);
     for (const has of ["What Velocity knows about Ledger", `href="/products/${LEDGER}"`, `href="/are/icp?product=${LEDGER}"`, "The facts about Ledger", "When it isn&#x27;t right"]) expect(one, has).toContain(has);
     for (const no of ["Your products and services", "Documents about Ledger"]) expect(one, no).not.toContain(no);
-    expect(h.screen.asked).toEqual([{ productId: null }, { productId: LEDGER }]);
+    expect([...new Set(h.screen.asked.map((a) => a.productId))]).toEqual([null, LEDGER]);
   });
   it("the questions, in use and off", () => {
     const page = show(`product=${LEDGER}&tab=questions`);
     for (const has of ["Questions about Ledger", "Do you take a purchase order?", "Yes, net 30.", "Add a question", "In use", ">Off<", 'aria-label="Delete Old one?"']) expect(page, has).toContain(has);
-    h.screen.facts = { topics: [], questions: [] };
+    h.screen.facts = { suggestions: [], topics: [], questions: [] };
     expect(show(`product=${LEDGER}&tab=questions`)).toContain("Start with the ones people ask about Ledger every week.");
   });
   it("somebody who isn't an admin reads and changes nothing", () => {

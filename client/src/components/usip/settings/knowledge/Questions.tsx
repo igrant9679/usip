@@ -11,8 +11,9 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmAction } from "@/components/usip/Common";
 import { ProductSelect } from "@/components/usip/ProductSelect";
+import { Suggestion } from "@/components/usip/settings/knowledge/Suggestion";
 import { trpc } from "@/lib/trpc";
-import { ANSWER_MAX_CHARS, QUESTION_MAX_CHARS } from "@shared/knowledgeTopics";
+import { ANSWER_MAX_CHARS, QUESTION_MAX_CHARS, QUESTION_TOPIC } from "@shared/knowledgeTopics";
 
 /** The one being written or changed (`id`). Kept by the page, so another tab doesn't lose it. */
 export type QuestionDraft = { id?: number; productId: number | null; question: string; answer: string };
@@ -37,6 +38,7 @@ export function Questions({ productId, name, canWrite, anyProducts, draft, setDr
   const turn = trpc.knowledgeBase.setQuestion.useMutation({ onSuccess: refresh, onError: (e) => toast.error(e.message) });
   const remove = trpc.knowledgeBase.removeQuestion.useMutation({ onSuccess: () => { toast.success("Question deleted"); refresh(); }, onError: (e) => toast.error(e.message) });
   const all = q.data?.questions ?? [];
+  const found = (canWrite ? q.data?.suggestions ?? [] : []).filter((s) => s.topic === QUESTION_TOPIC && s.id !== draft?.id);
   const words = find.trim().toLowerCase();
   const shown = words ? all.filter((x) => `${x.question} ${x.answer}`.toLowerCase().includes(words)) : all;
 
@@ -71,7 +73,17 @@ export function Questions({ productId, name, canWrite, anyProducts, draft, setDr
       )}
       {/* One being changed that isn't in this list (another product's) still shows, or nothing here could be added. */}
       {draft && !all.some((x) => x.id === draft.id) && form}
-      {all.length === 0 && !draft ? (
+      {found.length > 0 && (
+        <ul className="space-y-3" aria-label="Found in the documents">
+          {found.map((s) => (
+            <li key={s.id}>
+              <div className="break-words text-[13px] font-medium">{s.question}</div>
+              <Suggestion of={s} about={s.question ?? ""} onChange={() => setDraft({ id: s.id, productId, question: s.question ?? "", answer: s.body })} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {all.length === 0 && !draft && found.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
           No questions yet.{canWrite ? ` Start with the ones ${name ? `people ask about ${name}` : "people ask you"} every week.` : " An admin can add them."}
         </div>

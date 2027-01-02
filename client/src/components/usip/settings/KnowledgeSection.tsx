@@ -26,10 +26,11 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { confirmAction } from "@/components/usip/Common";
 import { ProductSelect, useProductChoices } from "@/components/usip/ProductSelect";
-import { CoverageBar, WhatIsMissing } from "@/components/usip/settings/knowledge/Coverage";
+import { CoverageBar, FillIn, WhatIsMissing } from "@/components/usip/settings/knowledge/Coverage";
 import { FactSheet, type Drafts } from "@/components/usip/settings/knowledge/FactSheet";
 import { Questions, type QuestionDraft } from "@/components/usip/settings/knowledge/Questions";
 import { tablistProps, tabProps } from "@/lib/tabs";
+import { QUESTION_TOPIC } from "@shared/knowledgeTopics";
 import { urlParam, useUrlState } from "@/lib/urlState";
 import { FileText, Globe, Loader2, RefreshCw, Search, Sparkles, Trash2, Upload } from "lucide-react";
 import { isAdminRole } from "@shared/roleRank";
@@ -95,6 +96,8 @@ export function KnowledgeSection() {
   const went = useCallback(() => setGo(null), []);
   const coverage = trpc.knowledgeBase.coverage.useQuery();
   const known = productId == null ? coverage.data?.company : coverage.data?.products.find((p) => p.id === productId);
+  const suggestions = trpc.knowledgeBase.facts.useQuery({ productId }).data?.suggestions ?? [];
+  const toRead = suggestions.filter((s) => s.topic === QUESTION_TOPIC).length;
   const selling = (coverage.data?.products ?? []).filter((p) => p.active);
   const [query, setQuery] = useState("");
   const [asked, setAsked] = useState("");
@@ -130,6 +133,7 @@ export function KnowledgeSection() {
   const data = list.data;
   const everything = (data?.documents ?? []) as Record<string, any>[];
   const docs = everything.filter((d) => (d.productId ?? null) === productId);
+  const readable = docs.filter((d) => d.status === "ready" && d.enabled).length;
   const shared = everything.filter((d) => d.productId == null && d.enabled && d.status === "ready").length;
   const site = product?.websiteUrl && !docs.some((d) => d.sourceUrl === product.websiteUrl) ? product.websiteUrl : null;
   const maxBytes = data?.limits.maxUploadBytes ?? 20 * 1024 * 1024;
@@ -183,7 +187,7 @@ export function KnowledgeSection() {
             {TABS.map((t) => (
               <button key={t.id} type="button" {...tabProps(tab === t.id)} onClick={() => setTab(t.id)}
                 className={cn("tap shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors", tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
-                {t.label}
+                {t.label}{t.id === "questions" && isAdmin && toRead > 0 && <span className="ml-1.5 rounded-full bg-primary/10 px-1.5 text-[11px] tabular-nums" title="Found in the documents, and waiting for you">{toRead}</span>}
               </button>
             ))}
           </div>
@@ -193,7 +197,8 @@ export function KnowledgeSection() {
               <Card title={product ? `What Velocity knows about ${product.name}` : "What Velocity knows about the company"}
                 sub={product ? `All of this goes into what the AI writes about ${product.name}, beside what it knows about the company.` : "All of this goes into everything the AI writes, whatever it is selling."}>
                 <WhatIsMissing of={known} productId={productId} canWrite={isAdmin} onDocuments={() => setTab("documents")}
-                  onTopic={(key) => { if (mine[key] === undefined) setFact(key, ""); setGo(key); }} />
+                  onTopic={(key) => { if (mine[key] === undefined && !suggestions.some((s) => s.topic === key)) setFact(key, ""); setGo(key); }} />
+                {isAdmin && <FillIn key={whose} productId={productId} documents={readable} waiting={suggestions.length} onDocuments={() => setTab("documents")} />}
               </Card>
             )}
             {productId == null && selling.length > 0 && (
@@ -202,7 +207,7 @@ export function KnowledgeSection() {
                   {selling.map((p) => (
                     <li key={p.id}>
                       <button type="button" className="tap flex w-full items-center gap-3 rounded-md py-2.5 text-left hover:bg-muted/50" onClick={() => setProductId(p.id)}>
-                        <span className="min-w-0 flex-1 break-words text-[13px] font-medium">{p.name}</span>
+                        <span className="min-w-0 flex-1 break-words text-[13px] font-medium">{p.name}{isAdmin && p.waiting > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">{p.waiting} to read</span>}</span>
                         <CoverageBar known={p.known} of={p.of} className="w-20 shrink-0 sm:w-40" />
                         <span className="w-14 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{p.known} of {p.of}</span>
                       </button>
@@ -337,7 +342,7 @@ export function KnowledgeSection() {
               {isAdmin && (
                 <>
                   <Button size="sm" disabled={!summaryChanged || saveSummary.isPending} onClick={() => saveSummary.mutate({ summary: summaryText, productId })}>Save</Button>
-                  <Button size="sm" variant="outline" className="gap-1.5" disabled={genSummary.isPending || !docs.some((d) => d.status === "ready" && d.enabled)}
+                  <Button size="sm" variant="outline" className="gap-1.5" disabled={genSummary.isPending || !readable}
                     onClick={() => confirmAction({ title: "Redraft the overview?", description: "It replaces the current overview, including your edits.", confirmLabel: "Redraft" }, () => genSummary.mutate({ productId }))}>
                     {genSummary.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} Redraft from documents
                   </Button>
