@@ -6,27 +6,15 @@
  */
 import { useState } from "react";
 import { Link } from "wouter";
-import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
-import { ReplyComposer, type ReplyDraft } from "@/components/usip/ReplyComposer";
+import { CheckIn } from "@/components/usip/CheckIn";
 import { BAND_LABEL, BAND_STYLE } from "@/components/usip/RelationshipHealthCard";
-import { Sparkles } from "lucide-react";
-import { toast } from "sonner";
 
 export function GoingQuietPanel() {
   const [all, setAll] = useState(false);
-  const utils = trpc.useUtils();
   const list = trpc.relationshipHealth.goingQuiet.useQuery({ all });
-  const [drafts, setDrafts] = useState<Record<number, ReplyDraft>>({});
-  const [busy, setBusy] = useState<number | null>(null);
-  const checkIn = trpc.relationshipHealth.draftCheckIn.useMutation({
-    onSuccess: (d, v) => setDrafts((m) => ({ ...m, [v.accountId]: d as ReplyDraft })),
-    onError: (e) => toast.error(e.message),
-    onSettled: () => setBusy(null),
-  });
   const rows = list.data ?? [];
-  const drop = (id: number) => setDrafts((m) => { const n = { ...m }; delete n[id]; return n; });
   return (
     <section className="space-y-2" data-going-quiet-list="" aria-labelledby="going-quiet-title">
       <div className="flex flex-wrap items-center gap-2">
@@ -62,14 +50,7 @@ export function GoingQuietPanel() {
                   {r.deal && <Link href={`/opportunities/${r.deal.id}`} className="rounded bg-muted px-1.5 py-0.5 text-foreground hover:underline">{r.deal.name} · {r.deal.stage}</Link>}
                 </div>
               </div>
-              {drafts[r.accountId] ? (
-                <ReplyComposer draft={drafts[r.accountId]} onCancel={() => drop(r.accountId)}
-                  onSent={() => { drop(r.accountId); void utils.relationshipHealth.goingQuiet.invalidate(); }} />
-              ) : (
-                <Button size="sm" variant="outline" disabled={busy === r.accountId} onClick={() => { setBusy(r.accountId); checkIn.mutate({ accountId: r.accountId }); }}>
-                  <Sparkles className="size-3.5" /> {busy === r.accountId ? "Drafting…" : "Draft a check-in"}
-                </Button>
-              )}
+              <CheckIn accountId={r.accountId} />
             </li>
           ))}
         </ul>

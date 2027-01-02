@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "relationships",
+    title: "See how every live relationship is doing, the weakest first",
+    body: "Relationships, a tab of Companies, lists each company with an open deal, a contract or a recent conversation. Each has a score worked out from what is on record, what costs it points, and the one thing to do: draft a check-in, or open the deal the step belongs to. See yours, or everyone's.",
+    href: "/v2/companies/relationships",
+    at: "2027-01-02T01:55:00Z",
+    main: true,
+  },
+  {
     id: "deal-from-an-answer",
     title: "Start a deal from the answer that asks for one",
     body: "Open an answer in the Inbox and it names the deal that person is on, or one that is open at their company. When there is none and they showed interest or asked something, Start a deal is right there, with the company and the product filled in.",

@@ -4,13 +4,10 @@
  * next step. A company going quiet (an open deal and no touch in 21 days)
  * gets a drafted check-in that you read, change and send.
  */
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
-import { ReplyComposer, type ReplyDraft } from "@/components/usip/ReplyComposer";
-import { HeartPulse, Sparkles } from "lucide-react";
-import { toast } from "sonner";
+import { CheckIn } from "@/components/usip/CheckIn";
+import { HeartPulse } from "lucide-react";
 
 export const BAND_LABEL = { healthy: "Healthy", watch: "Watch", at_risk: "At risk" } as const;
 export const BAND_STYLE = {
@@ -21,12 +18,6 @@ export const BAND_STYLE = {
 
 export function RelationshipHealthCard({ accountId }: { accountId: number }) {
   const q = trpc.relationshipHealth.forAccount.useQuery({ accountId }, { enabled: accountId > 0 });
-  const [draft, setDraft] = useState<ReplyDraft | null>(null);
-  const checkIn = trpc.relationshipHealth.draftCheckIn.useMutation({
-    onSuccess: (d) => setDraft(d as ReplyDraft),
-    onError: (e) => toast.error(e.message),
-  });
-  const utils = trpc.useUtils();
   const h = q.data;
   if (!h) return null;
   // Nobody has been in touch and no deal is open: "0 · At risk … we wrote last" said what never was (2027-01-01).
@@ -63,14 +54,7 @@ export function RelationshipHealthCard({ accountId }: { accountId: number }) {
           <p className="text-xs text-amber-700 dark:text-amber-300">
             Going quiet: {h.daysSinceTouch == null ? "no contact on record" : `no contact for ${h.daysSinceTouch} days`} on an open deal.
           </p>
-          {draft ? (
-            <ReplyComposer draft={draft} onCancel={() => setDraft(null)}
-              onSent={() => { setDraft(null); void utils.relationshipHealth.invalidate(); }} />
-          ) : (
-            <Button size="sm" variant="outline" disabled={checkIn.isPending} onClick={() => checkIn.mutate({ accountId })}>
-              <Sparkles className="size-3.5" /> {checkIn.isPending ? "Drafting…" : "Draft a check-in"}
-            </Button>
-          )}
+          <CheckIn accountId={accountId} />
         </div>
       )}
     </section>
