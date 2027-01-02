@@ -10,6 +10,8 @@ import { outOfCampaigns } from "@/lib/outOfCampaigns";
 import { invalidateCompanyReads, invalidateCampaignReads, invalidateDealReads, invalidateMeetingReads, invalidatePeopleReads } from "@/lib/entityCache";
 import { Field, FormDialog } from "@/components/usip/Common";
 import { Label } from "@/components/ui/label";
+import { DealProductField } from "@/components/usip/DealProduct";
+import { aboutIn } from "@/lib/dealEdit";
 
 export type MetWith = { id: number; title: string; contactName?: string | null; company?: string | null; relatedType?: string | null };
 
@@ -48,7 +50,7 @@ function ValueAndDate() {
     </div>
   );
 }
-const termsIn = (f: { get(name: string): FormDataEntryValue | null }) => ({ name: String(f.get("name") ?? "").trim(), value: Number(f.get("value") ?? 0), closeDate: String(f.get("closeDate") ?? "") || undefined });
+const termsIn = (f: { get(name: string): FormDataEntryValue | null }) => ({ name: String(f.get("name") ?? "").trim(), value: Number(f.get("value") ?? 0), closeDate: String(f.get("closeDate") ?? "") || undefined, productId: aboutIn(f) });
 
 export function StartDealDialog({ meeting, onClose }: { meeting: MetWith | null; onClose: () => void }) {
   const utils = trpc.useUtils();
@@ -78,6 +80,7 @@ export function StartDealDialog({ meeting, onClose }: { meeting: MetWith | null;
       <OpenAlready deals={known.data?.open ?? []} />
       <Field name="name" label="Name" required defaultValue={company || meeting.contactName || meeting.title} />
       {unlinked && !company && <Field name="company" label="Company" required />}
+      <DealProductField suggested={known.data?.productId} />
       <ValueAndDate />
     </FormDialog>
   );
@@ -101,6 +104,8 @@ export function StartDealHereDialog({ person, joins = false, company, people = [
     onSuccess: (r) => { void invalidateDealReads(utils); started(r.id, r.stopped); },
     onError: (e) => toast.error(e.message),
   });
+  // What they are being sold, where the page knows who it is with. From a company's, nothing says.
+  const about = trpc.opportunities.aboutWhat.useQuery({ kind: person?.kind ?? "prospect", id: person?.id ?? 0 }, { enabled: !!person, retry: false });
   const who = [person?.name, company.name].filter(Boolean).join(" at ");
   return (
     <FormDialog
@@ -126,6 +131,7 @@ export function StartDealHereDialog({ person, joins = false, company, people = [
           </select>
         </div>
       )}
+      <DealProductField suggested={about.data?.productId} />
       <ValueAndDate />
     </FormDialog>
   );

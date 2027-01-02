@@ -257,7 +257,7 @@ export async function promoteProspectToCrm(
       timingStr ? `Best timing: ${timingStr}` : null,
     ].filter(Boolean).join("\n");
 
-    const opening = await openingStageFor(db, workspaceId);
+    const opening = await openingStageFor(db, workspaceId, campaign.productId);
     const [newOpp] = await db.insert(opportunities).values({
       workspaceId,
       accountId,
@@ -268,6 +268,7 @@ export async function promoteProspectToCrm(
       winProb: opening?.meta.defaultWinProb ?? 30,
       aiNote: aiNote || undefined,
       campaignId,
+      productId: campaign.productId,
       ownerUserId: owner,
       // Phase 2 (R14): the day it entered its stage, which days-in-stage counts from.
       stageEnteredAt: new Date(),

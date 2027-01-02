@@ -212,11 +212,11 @@ describe("a deal started from a meeting", () => {
     const byHand = (contactEmail: string | null) => meet({ relatedType: null, relatedId: null, contactEmail, company: null });
     Object.assign(rows("prospects")[0], { accountId: 81 });
     const inPeople = byHand("Omar@elmtrust.example"), asPerson = meet({ relatedType: "prospect", relatedId: 500 }), nobody = byHand(null), stranger = byHand("new@nowhere.example");
-    for (const id of [inPeople, asPerson]) expect(await ask(id)).toEqual({ company: "Elm Trust", open: [] });
-    for (const id of [nobody, stranger]) expect(await ask(id)).toEqual({ company: null, open: [] });
+    for (const id of [inPeople, asPerson]) expect(await ask(id)).toEqual({ company: "Elm Trust", open: [], productId: null });
+    for (const id of [nobody, stranger]) expect(await ask(id)).toEqual({ company: null, open: [], productId: null });
     // Their own and their company's, while they are open.
     for (const [id, stage] of [[41, "lead_in"], [42, "signed"]]) rows("opportunities").push({ id, workspaceId: WS, accountId: 81, name: `D${id}`, stage, pipelineId: 1, value: "0", createdAt: new Date() });
-    expect(await ask(inPeople)).toEqual({ company: "Elm Trust", open: [{ id: 41, name: "D41" }] });
+    expect(await ask(inPeople)).toEqual({ company: "Elm Trust", open: [{ id: 41, name: "D41" }], productId: null });
     // A contact, by the record or by the address.
     Object.assign(rows("contacts")[0], { personProspectId: 500 });
     // What they bought before is no open deal of theirs.
@@ -226,7 +226,7 @@ describe("a deal started from a meeting", () => {
       expect([r.company, r.open.map((d) => d.id)]).toEqual(["Elm Trust", [41]]);
     }
     rows("meetings").find((m) => m.id === asPerson).workspaceId = OTHER;
-    expect(await ask(asPerson)).toEqual({ company: null, open: [] });
+    expect(await ask(asPerson)).toEqual({ company: null, open: [], productId: null });
     expect([rows("contacts").length, rows("prospects").length, rows("accounts").length]).toEqual([3, 2, 2]);
   });
   it("a contact who isn't in People yet has a company all the same: it is known, not asked for and then ignored", async () => {

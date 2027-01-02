@@ -69,7 +69,7 @@ export function ProductField({ id, value, onChange, children, labelClassName = "
 }
 
 /** What something sells, under its name in a list. */
-export function ProductMark({ id, verb = "Sells" }: { id: number | null | undefined; verb?: "Sells" | "For" }) {
+export function ProductMark({ id, verb = "Sells" }: { id: number | null | undefined; verb?: "Sells" | "For" | "About" }) {
   const name = useProductChoices().nameOf(id);
   if (!name) return null;
   return (

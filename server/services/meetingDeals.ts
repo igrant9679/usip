@@ -8,12 +8,13 @@
  */
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { activities, areCampaigns, areExecutionQueue, contacts, leads, meetings, opportunities, opportunityContactRoles, prospectQueue, prospects } from "../../drizzle/schema";
+import { activities, areCampaigns, contacts, leads, meetings, opportunities, opportunityContactRoles, prospectQueue, prospects } from "../../drizzle/schema";
 import { bookedMeetingStatuses } from "@shared/meetingStatus";
 import type { getDb } from "../db";
 import { stageResolver } from "../_core/stageSemantics";
 import { firstLiveAccount } from "./crmMatching";
 import { companyBehind, personBehind, withContact, withNamed, withPerson, type DealWith } from "./dealWith";
+import { campaignThatWrote } from "./dealProduct";
 import { dealsOfPerson, NO_DEALS, openDealsAt } from "./pageDeals";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -192,19 +193,6 @@ export async function whoTheyMet(db: Db, workspaceId: number, userId: number, m:
     return withContact(db, workspaceId, userId, l.contact);
   }
   return withNamed(db, workspaceId, userId, m, company);
-}
-
-/**
- * The campaign a deal with this person counts for: the last one that wrote to
- * them. Of two they stood in, it went to the newest, which may have sent them
- * nothing (2027-01-01).
- */
-async function campaignThatWrote(db: Db, workspaceId: number, personId: number): Promise<number | null> {
-  const [sent] = await db.select({ id: areExecutionQueue.prospectQueueId }).from(areExecutionQueue)
-    .innerJoin(prospectQueue, eq(prospectQueue.id, areExecutionQueue.prospectQueueId))
-    .where(and(eq(prospectQueue.workspaceId, workspaceId), eq(prospectQueue.personProspectId, personId), eq(areExecutionQueue.status, "sent")))
-    .orderBy(desc(areExecutionQueue.executedAt), desc(areExecutionQueue.id)).limit(1);
-  return sent?.id ?? null;
 }
 
 /**

@@ -187,19 +187,33 @@ export async function stageResolver(db: Db, workspaceId: number): Promise<StageR
   };
 }
 
+/** The pipeline a product has to itself, the first of several. Null: its deals are in the default one. */
+export async function pipelineOfProduct(db: Db, workspaceId: number, productId: number | null | undefined): Promise<number | null> {
+  if (productId == null) return null;
+  const [own] = await db.select({ id: crmPipelines.id }).from(crmPipelines)
+    .where(and(eq(crmPipelines.workspaceId, workspaceId), eq(crmPipelines.productId, productId)))
+    .orderBy(crmPipelines.sortOrder, crmPipelines.id).limit(1);
+  return own ? Number(own.id) : null;
+}
+
 /**
- * Where a deal the app creates starts: the default pipeline's first open
- * stage, by flags. Null when it has none. A stage key written by hand
- * ("discovery") is on no column of a board whose stages were renamed.
+ * Where a deal the app creates starts: the first open stage, by flags, of its
+ * product's own pipeline, else of the default one. Null when neither has any.
+ * A stage key written by hand ("discovery") is on no column of a board whose
+ * stages were renamed.
  */
 export async function openingStageFor(
   db: Db,
   workspaceId: number,
+  productId: number | null = null,
 ): Promise<{ pipelineId: number | null; key: string; meta: ReturnType<StageResolver["resolve"]> } | null> {
   const stages = await stageResolver(db, workspaceId);
-  const pipelineId = await defaultPipelineId(db, workspaceId);
-  const key = stages.allowedKeys(pipelineId).find((k) => { const m = stages.resolve(pipelineId, k); return !m.isWon && !m.isLost; });
-  return key ? { pipelineId, key, meta: stages.resolve(pipelineId, key) } : null;
+  const opening = (pipelineId: number | null) => {
+    const key = stages.allowedKeys(pipelineId).find((k) => { const m = stages.resolve(pipelineId, k); return !m.isWon && !m.isLost; });
+    return key ? { pipelineId, key, meta: stages.resolve(pipelineId, key) } : null;
+  };
+  const own = await pipelineOfProduct(db, workspaceId, productId);
+  return (own == null ? null : opening(own)) ?? opening(await defaultPipelineId(db, workspaceId));
 }
 
 async function canonicalKey(

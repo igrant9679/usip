@@ -457,7 +457,8 @@ export const pipelineAlertsRouter = router({
     // made the whole Deals batch return 207 — the alerts strip 400'd on
     // every page load (found live, 2026-09-20).
     // `snoozed`: the alerts snoozed past now, instead of the queue (U25).
-    .input(z.object({ limit: z.number().default(50), snoozed: z.boolean().optional() }).optional())
+    // `productId`: on deals about that product, for a board that shows only those.
+    .input(z.object({ limit: z.number().default(50), snoozed: z.boolean().optional(), productId: z.number().int().positive().optional() }).optional())
     .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
@@ -494,6 +495,7 @@ export const pipelineAlertsRouter = router({
             eq(opportunities.workspaceId, ctx.workspace.id),
             isNull(pipelineAlerts.dismissedAt),
             closed.length > 0 ? notInArray(opportunities.stage, closed) : undefined,
+            input?.productId ? eq(opportunities.productId, input.productId) : undefined,
             // A snoozed alert is off the queue until its date (U25).
             input?.snoozed
               ? gt(pipelineAlerts.snoozedUntil, now)

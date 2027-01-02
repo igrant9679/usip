@@ -58,7 +58,7 @@ import { router } from "../_core/trpc";
 import { adminWsProcedure, managerProcedure, rankOf, repProcedure, ROLE_RANK, workspaceProcedure } from "../_core/workspace";
 import { FORECAST_CATEGORIES } from "@shared/forecastCategory";
 import { activeOwnerOrNull } from "../_core/activeMembers";
-import { assertOwnerInWorkspace, assertRecordInWorkspace, assertRowInWorkspace } from "../services/foreignIds";
+import { assertInWorkspace, assertOwnerInWorkspace, assertRecordInWorkspace, assertRowInWorkspace } from "../services/foreignIds";
 import { seesSequence } from "../services/sequenceSight";
 import { closedStageKeys, invalidateStageIndex, openingStageFor, resolvedStageFor, stageIndexFor, stageResolver } from "../_core/stageSemantics";
 import { makeUnsubscribeUrl, unsubscribeHeaders } from "../unsubscribe";
@@ -110,6 +110,7 @@ import { putOnDeal, putOnDealQuietly } from "../services/dealPeople";
 import { stopCampaignsFor } from "../services/are/businessBegins";
 import { withContact, withPerson } from "../services/dealWith";
 import { creditTheCampaign } from "../services/meetingDeals";
+import { dealIsAbout } from "../services/dealProduct";
 import { dealsOfPerson, NO_DEALS, openDealsAt } from "../services/pageDeals";
 import { leadsBehind } from "../services/enquiries";
 import { LEAD_GRADES, LEAD_LIST_COLUMNS, LEAD_ORDER, LEAD_STATUSES, leadWhere, searchLeads } from "../services/leadSearch";
@@ -386,6 +387,8 @@ export const OPPORTUNITY_PATCH = z.object({
   lostReason: optText(120),
   winReason: optText(120),
   pipelineId: optId,
+  /** The product it is about; null: nothing in particular. */
+  productId: optId,
   accountId: z.number().int().positive().optional(),
   ownerUserId: z.number().int().positive().optional(),
   // A rep's forecast call (R41); null returns the deal to "by win %".
@@ -1575,6 +1578,8 @@ export const leadsRouter = router({
       alreadyConverted: lead.status === "converted",
       accountMatches,
       inPeople: person ? { id: person.id, name: [person.firstName, person.lastName].filter(Boolean).join(" ") } : null,
+      // What a deal with them would be about.
+      productId: await dealIsAbout(db, ctx.workspace.id, { relatedType: "lead", relatedId: lead.id }),
       // So that nobody makes the same deal twice.
       openDeals: await openDealsAt(db, ctx.workspace.id, accountMatches.map((a) => a.id)),
       leadOwnerLeft: !!lead.ownerUserId && !leadOwnerId,
@@ -1608,6 +1613,8 @@ export const leadsRouter = router({
       createOpportunity: z.boolean().default(false),
       opportunityValue: z.number().min(0).optional(),
       opportunityName: z.string().trim().min(1).max(200).optional(),
+      /** What the deal is about. Absent: what they came in about, or are being sold; null: nothing in particular. */
+      productId: optId,
       /** Who owns what this creates; omitted keeps the lead's owner (F31). */
       ownerUserId: z.number().int().positive().optional(),
     }))
@@ -1635,12 +1642,14 @@ export const leadsRouter = router({
       // condition. A routed owner who has left is skipped for the converter.
       const territory = await applyTerritoryRules(db, ws, { company: convName });
       const territoryOwner = await activeOwnerOrNull(ws, territory?.ownerUserId);
-      // The deal's stage: the default pipeline's first OPEN stage, by flags.
-      let deal: { pipelineId: number | null; key: string; winProb: number; meta: { isWon: boolean; isLost: boolean } } | null = null;
+      // The deal's stage: the first OPEN stage, by flags, of its product's pipeline or the default one.
+      let deal: { pipelineId: number | null; productId: number | null; key: string; winProb: number; meta: { isWon: boolean; isLost: boolean } } | null = null;
       if (input.createOpportunity) {
-        const opening = await openingStageFor(db, ws);
+        await assertInWorkspace(db, products, input.productId, ws, "Product");
+        const productId = input.productId !== undefined ? input.productId : await dealIsAbout(db, ws, { relatedType: "lead", relatedId: lead.id });
+        const opening = await openingStageFor(db, ws, productId);
         if (!opening) throw new TRPCError({ code: "BAD_REQUEST", message: "The default pipeline has no open stage to put the deal in." });
-        deal = { ...opening, winProb: opening.meta.defaultWinProb ?? 20 };
+        deal = { ...opening, productId, winProb: opening.meta.defaultWinProb ?? 20 };
       }
 
       const done = await db.transaction(async (tx) => {
@@ -1675,7 +1684,7 @@ export const leadsRouter = router({
         let opportunityId: number | null = null;
         if (deal) {
           const oR = await tx.insert(opportunities).values({
-            workspaceId: ws, accountId: accountId!, pipelineId: deal.pipelineId,
+            workspaceId: ws, accountId: accountId!, pipelineId: deal.pipelineId, productId: deal.productId,
             name: input.opportunityName ?? `${convName} – New opportunity`,
             stage: deal.key, value: String(input.opportunityValue ?? 0), winProb: deal.winProb, ownerUserId: keptOwner,
             ...stageDatesForNewDeal(deal.meta),
@@ -2049,6 +2058,8 @@ const BOARD_SCOPE_FIELDS = {
   ownerUserId: z.number().optional(),
   pipelineId: z.number().optional(),
   closeRange: z.enum(CLOSE_RANGES).optional(),
+  /** Deals about this product only (owner, 2027-01-01). */
+  productId: z.number().int().positive().optional(),
 };
 export const BOARD_SCOPE = z.object(BOARD_SCOPE_FIELDS).optional();
 type BoardScope = z.infer<typeof BOARD_SCOPE>;
@@ -2075,29 +2086,55 @@ export const OPPORTUNITY_LIST_DEFAULT = 200;
  */
 export async function boardScopeWhere(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, scope: BoardScope) {
   const owner = scope?.ownerUserId ? eq(opportunities.ownerUserId, scope.ownerUserId) : undefined;
+  const about = scope?.productId ? eq(opportunities.productId, scope.productId) : undefined;
   const b = await closeBoundsFor(workspaceId, scope?.closeRange);
   const close = !b ? undefined
     : b.none ? isNull(opportunities.closeDate)
     // A deal with no close date is in no range but "none" (SQL's NULL < x is not true; said outright).
     : and(isNotNull(opportunities.closeDate), b.from ? gte(opportunities.closeDate, b.from) : undefined, b.before ? lt(opportunities.closeDate, b.before) : undefined);
-  if (!scope?.pipelineId) return and(eq(opportunities.workspaceId, workspaceId), owner, close);
+  if (!scope?.pipelineId) return and(eq(opportunities.workspaceId, workspaceId), owner, about, close);
   const [pipeline] = await db.select({ id: crmPipelines.id, isDefault: crmPipelines.isDefault }).from(crmPipelines)
     .where(and(eq(crmPipelines.id, scope.pipelineId), eq(crmPipelines.workspaceId, workspaceId)));
   if (!pipeline) return null;
-  return and(boardDealsWhere(workspaceId, pipeline), owner, close);
+  return and(boardDealsWhere(workspaceId, pipeline), owner, about, close);
 }
 
-/** Deal metrics for what a board shows (R39): the same pipeline and owner rule as boardScopeWhere. */
+/** Deal metrics for what a board shows (R39): the same pipeline, owner and product rule as boardScopeWhere. */
 async function scopedMetricDeals(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, scope: BoardScope) {
   const all = await loadMetricDeals(db, workspaceId, { ownerUserId: scope?.ownerUserId ?? null });
   // The close-date range, the same bounds boardScopeWhere puts in SQL (U13).
   const b = await closeBoundsFor(workspaceId, scope?.closeRange);
-  const deals = b ? all.filter((d) => closeDateIn(d.closeDate, b)) : all;
+  const deals = all.filter((d) => (!b || closeDateIn(d.closeDate, b)) && (!scope?.productId || d.productId === scope.productId));
   if (!scope?.pipelineId) return deals;
   const [pipeline] = await db.select({ id: crmPipelines.id, isDefault: crmPipelines.isDefault }).from(crmPipelines)
     .where(and(eq(crmPipelines.id, scope.pipelineId), eq(crmPipelines.workspaceId, workspaceId)));
   if (!pipeline) return [];
   return deals.filter((d) => d.pipelineId === pipeline.id || (d.pipelineId == null && !!pipeline.isDefault));
+}
+
+/** The deals in a product's own pipeline that name no product are about it: how many that was. */
+async function dealsHereAreAbout(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, pipelineId: number, productId: number | null | undefined): Promise<number> {
+  if (!productId) return 0;
+  return affectedRowsOf(await db.update(opportunities).set({ productId })
+    .where(and(eq(opportunities.workspaceId, workspaceId), eq(opportunities.pipelineId, pipelineId), isNull(opportunities.productId))));
+}
+
+/**
+ * A deal now about another product goes to that product's own pipeline, or out
+ * of one that is for something else. Left where it was, it would be missing
+ * from the board its product opens. The name of where it went; null: it stays.
+ */
+async function followItsProduct(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, deal: { id: number; pipelineId: number | null }, productId: number | null, actorUserId: number): Promise<string | null> {
+  const all = await db.select({ id: crmPipelines.id, name: crmPipelines.name, isDefault: crmPipelines.isDefault, productId: crmPipelines.productId }).from(crmPipelines)
+    .where(eq(crmPipelines.workspaceId, workspaceId)).orderBy(crmPipelines.sortOrder, crmPipelines.id);
+  const usual = all.find((p) => p.isDefault);
+  const from = deal.pipelineId == null ? usual : all.find((p) => p.id === deal.pipelineId);
+  if (!from || (productId != null && from.productId === productId)) return null;
+  const to = (productId == null ? undefined : all.find((p) => p.productId === productId)) ?? (from.productId == null ? undefined : usual);
+  if (!to || to.id === from.id) return null;
+  const why = productId != null && to.productId === productId ? "Its product has its own pipeline" : "No longer about that pipeline's product";
+  await moveDealsToPipeline(db, { workspaceId, from, toPipelineId: to.id, actorUserId, which: eq(opportunities.id, deal.id), note: `${why}: moved to "${to.name}"` });
+  return to.name;
 }
 
 export const opportunitiesRouter = router({
@@ -2209,15 +2246,16 @@ export const opportunitiesRouter = router({
     if (!where) return [];
     const rows = await db.select({
       id: opportunities.id, name: opportunities.name, stage: opportunities.stage, value: opportunities.value,
-      winProb: opportunities.winProb, closeDate: opportunities.closeDate, accountId: opportunities.accountId, createdAt: opportunities.createdAt,
+      winProb: opportunities.winProb, closeDate: opportunities.closeDate, accountId: opportunities.accountId, productId: opportunities.productId, createdAt: opportunities.createdAt,
     }).from(opportunities).where(where).orderBy(desc(opportunities.id)).limit(20_000);
+    const about = new Map((await db.select({ id: products.id, name: products.name }).from(products).where(eq(products.workspaceId, ctx.workspace.id))).map((p) => [p.id, p.name]));
     const accountIds = Array.from(new Set(rows.map((r) => r.accountId)));
     const names = new Map<number, string>();
     for (let i = 0; i < accountIds.length; i += 1000) {
       const part = accountIds.slice(i, i + 1000);
       for (const a of await db.select({ id: accounts.id, name: accounts.name }).from(accounts).where(and(eq(accounts.workspaceId, ctx.workspace.id), inArray(accounts.id, part)))) names.set(a.id, a.name);
     }
-    return rows.map(({ accountId, ...r }) => ({ ...r, accountName: names.get(accountId) ?? "" }));
+    return rows.map(({ accountId, productId, ...r }) => ({ ...r, accountName: names.get(accountId) ?? "", product: about.get(productId ?? 0) ?? "" }));
   }),
 
   get: workspaceProcedure.input(z.object({ id: z.number() })).query(async ({ ctx, input }) => {
@@ -2233,12 +2271,38 @@ export const opportunitiesRouter = router({
     return db ? dealsOfPerson(db, ctx.workspace.id, input.prospectId) : NO_DEALS;
   }),
 
+  /** A product's deals on other boards than the one shown: that one alone would say there are none. */
+  elsewhere: workspaceProcedure.input(z.object({ pipelineId: z.number().int().positive(), productId: z.number().int().positive() })).query(async ({ ctx, input }) => {
+    const db = await getDb();
+    if (!db) return [];
+    const [all, counts] = await Promise.all([
+      db.select({ id: crmPipelines.id, name: crmPipelines.name, isDefault: crmPipelines.isDefault, productId: crmPipelines.productId }).from(crmPipelines)
+        .where(eq(crmPipelines.workspaceId, ctx.workspace.id)).orderBy(crmPipelines.sortOrder, crmPipelines.id),
+      db.select({ pipelineId: opportunities.pipelineId, n: sql<number>`count(*)` }).from(opportunities)
+        .where(and(eq(opportunities.workspaceId, ctx.workspace.id), eq(opportunities.productId, input.productId))).groupBy(opportunities.pipelineId),
+    ]);
+    return all.filter((p) => p.id !== input.pipelineId).map((p) => ({
+      id: p.id, name: p.name,
+      /** Another pipeline for the same product: where they belong. */
+      forIt: p.productId === input.productId,
+      deals: counts.reduce((n, c) => n + (c.pipelineId === p.id || (c.pipelineId == null && p.isDefault) ? Number(c.n) : 0), 0),
+    })).filter((p) => p.deals > 0);
+  }),
+
+  /** What a deal with this person would be about, for the box that starts one. */
+  aboutWhat: workspaceProcedure.input(z.object({ kind: z.enum(["prospect", "contact"]), id: z.number().int().positive() })).query(async ({ ctx, input }) => {
+    const db = await getDb();
+    return { productId: db ? await dealIsAbout(db, ctx.workspace.id, { relatedType: input.kind, relatedId: input.id }) : null };
+  }),
+
   /** A deal started on a person's or a company's page: in the pipeline's first open stage (2027-01-01). */
   start: repProcedure
     .input(z.object({
       person: z.object({ kind: z.enum(["prospect", "contact"]), id: z.number().int().positive() }).optional(),
       accountId: z.number().int().positive().optional(),
       name: z.string().trim().min(1).max(200), value: z.number().min(0).default(0), closeDate: z.string().max(40).optional(),
+      /** What it is about. Absent: what the person is being sold; null: nothing in particular. */
+      productId: optId,
     }))
     // Its type is written out: it calls the router this one is part of.
     .mutation(async ({ ctx, input }): Promise<{ id: number; stopped: number }> => {
@@ -2246,14 +2310,16 @@ export const opportunitiesRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       const ws = ctx.workspace.id;
       if (!input.person && !input.accountId) throw new TRPCError({ code: "BAD_REQUEST", message: "Say who the deal is with." });
-      const first = await openingStageFor(db, ws);
-      if (!first) throw new TRPCError({ code: "BAD_REQUEST", message: "Your pipeline has no open stage to start a deal in. An admin can add one in Settings." });
+      await assertInWorkspace(db, products, input.productId, ws, "Product");
       const p = input.person;
+      const productId = input.productId !== undefined ? input.productId : p ? await dealIsAbout(db, ws, { relatedType: p.kind, relatedId: p.id }) : null;
+      const first = await openingStageFor(db, ws, productId);
+      if (!first) throw new TRPCError({ code: "BAD_REQUEST", message: "Your pipeline has no open stage to start a deal in. An admin can add one in Settings." });
       const found = p ? await (p.kind === "prospect" ? withPerson : withContact)(db, ws, ctx.user.id, p.id, { at: input.accountId }) : { accountId: input.accountId!, contactId: null };
       // Through the one place a deal is made: its checks, its record, its rules.
       const { appRouter } = await import("../routers");
       const { id, stopped } = await appRouter.createCaller(ctx).opportunities.create({
-        name: input.name, accountId: found.accountId, contactId: found.contactId ?? undefined, value: input.value,
+        name: input.name, accountId: found.accountId, contactId: found.contactId ?? undefined, value: input.value, productId,
         stage: first.key, pipelineId: first.pipelineId ?? undefined, closeDate: input.closeDate,
       });
       if (p?.kind === "prospect") {
@@ -2276,6 +2342,8 @@ export const opportunitiesRouter = router({
         closeDate: z.string().optional(),
         /** Who at the company it is with (2027-01-01). */
         contactId: z.number().int().positive().optional(),
+        /** What it is about. Absent: what its pipeline is for, if that is one product. */
+        productId: optId,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -2285,6 +2353,7 @@ export const opportunitiesRouter = router({
       // won-deal → customer path into cs.get (audit 2026-10-20, C8).
       await assertRowInWorkspace(db, "account", input.accountId, ctx.workspace.id);
       await assertRowInWorkspace(db, "pipeline", input.pipelineId, ctx.workspace.id);
+      await assertInWorkspace(db, products, input.productId, ctx.workspace.id, "Product");
       if (input.contactId) {
         const [who] = await db.select({ accountId: contacts.accountId }).from(contacts).where(and(eq(contacts.id, input.contactId), eq(contacts.workspaceId, ctx.workspace.id))).limit(1);
         if (who?.accountId !== input.accountId) throw new TRPCError({ code: "BAD_REQUEST", message: "That person isn't at this company. Pick somebody who is, or leave it empty." });
@@ -2297,15 +2366,20 @@ export const opportunitiesRouter = router({
       }
       const meta = stages.resolve(input.pipelineId ?? null, input.stage);
       const winProb = input.winProb ?? meta.defaultWinProb ?? 20;
+      const [board] = input.productId === undefined && input.pipelineId ? await db.select({ productId: crmPipelines.productId }).from(crmPipelines)
+        .where(and(eq(crmPipelines.id, input.pipelineId), eq(crmPipelines.workspaceId, ctx.workspace.id))).limit(1) : [];
+      const productId = input.productId ?? board?.productId ?? null;
       const r = await db.insert(opportunities).values({
         workspaceId: ctx.workspace.id, accountId: input.accountId, name: input.name,
         value: String(input.value), stage: input.stage, winProb,
-        pipelineId: input.pipelineId ?? null,
+        pipelineId: input.pipelineId ?? null, productId,
         // A calendar date, kept on the day picked (R16/R29).
         closeDate: normalizeCalendarDate(input.closeDate), ownerUserId: ctx.user.id,
         ...stageDatesForNewDeal(meta),
       } as never);
       const id = Number((r as any)[0]?.insertId ?? 0);
+      // Made on one board about a product that has another: with that product's, as a changed deal goes. Without a stage for it there, it stays.
+      const movedTo = input.productId === undefined ? null : await followItsProduct(db, ctx.workspace.id, { id, pipelineId: input.pipelineId ?? null }, productId, ctx.user.id).catch(() => null);
       await putOnDealQuietly(db, { workspaceId: ctx.workspace.id, opportunityId: id, contactId: input.contactId });
       const stopped = await stopCampaignsFor(db, ctx.workspace.id, { deal: id });
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "opportunity", entityId: id, after: { ...input, winProb } });
@@ -2314,8 +2388,8 @@ export const opportunitiesRouter = router({
           name: input.name, stage: input.stage, value: input.value, winProb, accountId: input.accountId,
         }, ctx.user.id))
         .catch(() => { /* workflow firing is best-effort */ });
-      /** `stopped`: how many people a campaign was writing to get no more of it. */
-      return { id, stopped };
+      /** `stopped`: how many people a campaign was writing to get no more of it. `movedTo`: the product's own pipeline, where it went there. */
+      return { id, stopped, movedTo };
     }),
 
   /**
@@ -2352,6 +2426,7 @@ export const opportunitiesRouter = router({
     if (!before) throw new TRPCError({ code: "NOT_FOUND" });
     await assertRowInWorkspace(db, "account", input.patch.accountId, ctx.workspace.id);
     await assertRowInWorkspace(db, "pipeline", input.patch.pipelineId, ctx.workspace.id);
+    await assertInWorkspace(db, products, input.patch.productId, ctx.workspace.id, "Product");
     await assertOwnerInWorkspace(ctx.workspace.id, input.patch.ownerUserId);
     const patch: any = { ...input.patch };
     // A stage written through this generic patch bypasses everything a stage
@@ -2367,7 +2442,10 @@ export const opportunitiesRouter = router({
     // A calendar date: "2026-11-14" was parsed as UTC midnight, the evening of
     // the 13th west of Greenwich (R16/R29). Null clears it.
     if (patch.closeDate !== undefined) patch.closeDate = normalizeCalendarDate(patch.closeDate);
-    if (Object.keys(patch).length === 0) return { ok: true };
+    if (Object.keys(patch).length === 0) return { ok: true, movedTo: null };
+    // First, as it can be refused: a pipeline with no stage for it to go to.
+    const movedTo = patch.productId !== undefined && patch.pipelineId === undefined && patch.productId !== (before.productId ?? null)
+      ? await followItsProduct(db, ctx.workspace.id, before, patch.productId, ctx.user.id) : null;
     await db.update(opportunities).set(patch).where(and(eq(opportunities.id, input.id), eq(opportunities.workspaceId, ctx.workspace.id)));
     // With another company from now on: as when a deal begins there.
     if (patch.accountId && patch.accountId !== before.accountId) await stopCampaignsFor(db, ctx.workspace.id, { deal: input.id });
@@ -2385,7 +2463,7 @@ export const opportunitiesRouter = router({
     void import("../services/workflowEngine")
       .then((m) => m.fireRecordUpdated(ctx.workspace.id, "opportunity", input.id, before, patch, before.ownerUserId ?? null))
       .catch(() => { /* workflow firing is best-effort */ });
-    return { ok: true };
+    return { ok: true, movedTo };
   }),
 
   /**
@@ -3229,7 +3307,9 @@ export const productsRouter = router({
   delete: workspaceProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    const [dealLines, quoteLines, campaigns, sells, documents, waysIn] = await Promise.all([
+    const [deals, dealLines, quoteLines, campaigns, sells, documents, waysIn] = await Promise.all([
+      db.select({ id: opportunities.id }).from(opportunities)
+        .where(and(eq(opportunities.productId, input.id), eq(opportunities.workspaceId, ctx.workspace.id))),
       db.select({ id: dealLineItems.id }).from(dealLineItems)
         .where(and(eq(dealLineItems.productId, input.id), eq(dealLineItems.workspaceId, ctx.workspace.id))),
       db.select({ id: quoteLineItems.id }).from(quoteLineItems)
@@ -3249,6 +3329,11 @@ export const productsRouter = router({
         quoteLines.length ? `${quoteLines.length} quote line${quoteLines.length === 1 ? "" : "s"}` : null,
       ].filter(Boolean).join(" and ");
       throw new TRPCError({ code: "CONFLICT", message: `This product is on ${used}, so it can't be deleted. Archive it instead: it leaves new quotes and stays on those lines.` });
+    }
+    // What was won and lost for it would be nobody's.
+    if (deals.length > 0) {
+      const one = deals.length === 1;
+      throw new TRPCError({ code: "CONFLICT", message: `${one ? "A deal is" : `${deals.length} deals are`} about this product, so it can't be deleted. Archive it instead, or choose another product on ${one ? "that deal" : "those deals"} first: Pipeline shows ${one ? "it" : "them"} with this product chosen at the top.` });
     }
     if (campaigns.length > 0) {
       const one = campaigns.length === 1;
@@ -3274,8 +3359,9 @@ export const productsRouter = router({
       const one = documents.length === 1;
       throw new TRPCError({ code: "CONFLICT", message: `The knowledge base has ${one ? "a document" : `${documents.length} documents`} about this product. Archive the product instead, or first move ${one ? "it" : "them"} elsewhere under Settings → Knowledge base.` });
     }
-    // Who it was for goes with it: nobody could open that profile again. Lists, segments and templates stay, for any product.
+    // Who it was for goes with it: nobody could open that profile again. Lists, segments, templates and a pipeline stay, for any product.
     await db.transaction(async (tx) => {
+      await tx.update(crmPipelines).set({ productId: null }).where(and(eq(crmPipelines.workspaceId, ctx.workspace.id), eq(crmPipelines.productId, input.id)));
       await tx.update(recordLists).set({ productId: null }).where(and(eq(recordLists.workspaceId, ctx.workspace.id), eq(recordLists.productId, input.id)));
       await tx.update(audienceSegments).set({ productId: null }).where(and(eq(audienceSegments.workspaceId, ctx.workspace.id), eq(audienceSegments.productId, input.id)));
       await tx.update(emailTemplates).set({ productId: null }).where(and(eq(emailTemplates.workspaceId, ctx.workspace.id), eq(emailTemplates.productId, input.id)));
@@ -3567,11 +3653,14 @@ export const crmPipelinesRouter = router({
     }),
 
   createPipeline: adminWsProcedure
-    .input(z.object({ name: z.string().min(1).max(120), cloneFromPipelineId: z.number().optional() }))
+    .input(z.object({ name: z.string().min(1).max(120), cloneFromPipelineId: z.number().optional(),
+      /** The product its deals are about; none: any. */
+      productId: optId }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      const r = await db.insert(crmPipelines).values({ workspaceId: ctx.workspace.id, name: input.name, isDefault: false, sortOrder: 99 });
+      await assertInWorkspace(db, products, input.productId, ctx.workspace.id, "Product");
+      const r = await db.insert(crmPipelines).values({ workspaceId: ctx.workspace.id, name: input.name, isDefault: false, sortOrder: 99, productId: input.productId ?? null });
       const pipelineId = Number((r as any)[0]?.insertId ?? 0);
 
       // Seed stages: clone from source pipeline or fall back to legacy template.
@@ -3592,13 +3681,26 @@ export const crmPipelinesRouter = router({
       return { id: pipelineId };
     }),
 
+  /**
+   * Its name, and the one product it is for. Given one, the deals in it that
+   * name no product are about it from then on: left alone they would be on
+   * that product's board and hidden when only its deals are shown.
+   */
   renamePipeline: adminWsProcedure
-    .input(z.object({ id: z.number(), name: z.string().min(1).max(120) }))
+    .input(z.object({ id: z.number(), name: z.string().min(1).max(120), productId: optId }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-      await db.update(crmPipelines).set({ name: input.name }).where(and(eq(crmPipelines.id, input.id), eq(crmPipelines.workspaceId, ctx.workspace.id)));
-      return { ok: true };
+      const ws = ctx.workspace.id;
+      const [pipeline] = await db.select({ isDefault: crmPipelines.isDefault }).from(crmPipelines).where(and(eq(crmPipelines.id, input.id), eq(crmPipelines.workspaceId, ws))).limit(1);
+      if (!pipeline) throw new TRPCError({ code: "NOT_FOUND", message: "That pipeline no longer exists." });
+      await assertInWorkspace(db, products, input.productId, ws, "Product");
+      if (input.productId && pipeline.isDefault) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "The default pipeline takes every deal, so it can't be for one product. Make a pipeline for that product." });
+      }
+      await db.update(crmPipelines).set({ name: input.name, ...(input.productId === undefined ? {} : { productId: input.productId }) })
+        .where(and(eq(crmPipelines.id, input.id), eq(crmPipelines.workspaceId, ws)));
+      return { ok: true, marked: await dealsHereAreAbout(db, ws, input.id, input.productId) };
     }),
 
   setDefault: adminWsProcedure
@@ -3606,6 +3708,11 @@ export const crmPipelinesRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const [next] = await db.select({ productId: crmPipelines.productId }).from(crmPipelines)
+        .where(and(eq(crmPipelines.id, input.id), eq(crmPipelines.workspaceId, ctx.workspace.id))).limit(1);
+      if (!next) throw new TRPCError({ code: "NOT_FOUND", message: "That pipeline no longer exists." });
+      // Every deal that says nothing would land on one product's board.
+      if (next.productId) throw new TRPCError({ code: "BAD_REQUEST", message: "This pipeline is for one product. Make it for any product first: the default takes every deal." });
       // Clear other defaults, then set this one. Not transactional — acceptable per HANDOFF gotcha #4.
       await db.update(crmPipelines).set({ isDefault: false }).where(eq(crmPipelines.workspaceId, ctx.workspace.id));
       await db.update(crmPipelines).set({ isDefault: true }).where(and(eq(crmPipelines.id, input.id), eq(crmPipelines.workspaceId, ctx.workspace.id)));
@@ -3632,19 +3739,36 @@ export const crmPipelinesRouter = router({
         if (!input.moveToPipelineId || input.moveToPipelineId === input.id) {
           throw new TRPCError({ code: "BAD_REQUEST", message: `${n} deal${Number(n) === 1 ? " is" : "s are"} in this pipeline. Pick a pipeline to move ${Number(n) === 1 ? "it" : "them"} to.` });
         }
-        const [dest] = await db.select({ id: crmPipelines.id, name: crmPipelines.name }).from(crmPipelines)
+        const [dest] = await db.select({ id: crmPipelines.id, name: crmPipelines.name, productId: crmPipelines.productId }).from(crmPipelines)
           .where(and(eq(crmPipelines.id, input.moveToPipelineId), eq(crmPipelines.workspaceId, ctx.workspace.id))).limit(1);
         if (!dest) throw new TRPCError({ code: "NOT_FOUND", message: "That pipeline no longer exists." });
         moved = await moveDealsToPipeline(db, {
           workspaceId: ctx.workspace.id, from: target, toPipelineId: dest.id, actorUserId: ctx.user.id,
           note: `Pipeline "${target.name}" deleted — moved to "${dest.name}"`,
         });
+        await dealsHereAreAbout(db, ctx.workspace.id, dest.id, dest.productId);
       }
       await db.delete(crmPipelineStages).where(and(eq(crmPipelineStages.pipelineId, input.id), eq(crmPipelineStages.workspaceId, ctx.workspace.id)));
       await db.delete(crmPipelines).where(and(eq(crmPipelines.id, input.id), eq(crmPipelines.workspaceId, ctx.workspace.id)));
       invalidateStageIndex(ctx.workspace.id);
       return { ok: true, moved };
     }),
+
+  /** Bring a product's deals into its own pipeline, each in the same stage, or the first of the same kind. */
+  gatherDeals: adminWsProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    const ws = ctx.workspace.id;
+    const all = await db.select({ id: crmPipelines.id, name: crmPipelines.name, isDefault: crmPipelines.isDefault, productId: crmPipelines.productId }).from(crmPipelines).where(eq(crmPipelines.workspaceId, ws));
+    const own = all.find((p) => p.id === input.id);
+    if (!own) throw new TRPCError({ code: "NOT_FOUND", message: "That pipeline no longer exists." });
+    if (!own.productId) throw new TRPCError({ code: "BAD_REQUEST", message: "This pipeline is for any product. Say which one it is for first." });
+    let moved = 0;
+    for (const from of all.filter((p) => p.productId !== own.productId)) {
+      moved += await moveDealsToPipeline(db, { workspaceId: ws, from, toPipelineId: own.id, actorUserId: ctx.user.id, which: eq(opportunities.productId, own.productId), note: `Its product has its own pipeline: moved to "${own.name}"` });
+    }
+    return { moved };
+  }),
 
   createStage: adminWsProcedure
     .input(z.object({

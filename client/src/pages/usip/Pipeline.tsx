@@ -22,6 +22,10 @@ import { HeaderActions } from "@/components/usip/HeaderActions";
 import { ForecastCall } from "@/pages/usip/Forecast";
 import { RecordDrawer } from "@/components/usip/RecordDrawer";
 import { NewOpportunityDialog } from "@/components/usip/NewOpportunityDialog";
+import { ProductMark } from "@/components/usip/ProductSelect";
+import { ProductSwitchHere } from "@/components/usip/ProductSwitch";
+import { useProductView } from "@/hooks/useProductView";
+import { useWorkspaceRole } from "@/hooks/useWorkspaceRole";
 import { useLostReasonPrompt } from "@/components/usip/LostReasonDialog";
 import { trpc } from "@/lib/trpc";
 import { invalidateDealReads } from "@/lib/crmCache";
@@ -116,13 +120,15 @@ function WinProbBadge({ prob, aiGenerated }: { prob: number; aiGenerated?: boole
 }
 
 function DealCard({
-  opp, intel, onOpen, onAnalyze, isAnalyzing, onAcceptStage, isAccepting, onMove, stages,
+  opp, intel, onOpen, onAnalyze, isAnalyzing, onAcceptStage, isAccepting, onMove, stages, markProduct,
 }: {
   opp: any; intel: any | null; onOpen: () => void;
   onAnalyze: (e: React.MouseEvent) => void; isAnalyzing: boolean;
   onAcceptStage: (e: React.MouseEvent, toStage: string) => void; isAccepting: boolean;
   onMove: (toStage: string) => void;
   stages: StageItem[];
+  /** Say what it is about: not where the whole board is about one thing. */
+  markProduct: boolean;
 }) {
   const STAGES = stages;
   // Keyboard/click stage moves so the board isn't drag-only (a11y).
@@ -162,6 +168,7 @@ function DealCard({
             {opp.name}
           </Link>
           <div className="text-[11px] text-muted-foreground truncate mt-0.5">{opp.accountName}</div>
+          {markProduct && <ProductMark id={opp.productId} verb="About" />}
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
         {/* The Move menu from /v2/deals (U13): any stage, not just the next
@@ -306,7 +313,39 @@ function DealCard({
  * deals weighted by win %, by month and stage, with AI commentary). They are
  * one view now, the call first; /forecast opens /pipeline?view=forecast.
  */
-type ForecastScope = { pipelineId?: number; ownerUserId?: number; closeRange?: CloseRangeValue };
+/**
+ * The product's deals that are on another board (2027-01-01). One that was
+ * given its own pipeline later had its older deals in the default one, and its
+ * board said there were none. `own`: this pipeline's name, where it is the product's.
+ */
+function DealsElsewhere({ pipelineId, productId, product, own, onOpen }: { pipelineId: number; productId: number; product: string; own: string | null; onOpen: (id: number) => void }) {
+  const utils = trpc.useUtils();
+  const { isAdmin } = useWorkspaceRole();
+  const { data } = trpc.opportunities.elsewhere.useQuery({ pipelineId, productId });
+  const gather = trpc.crmPipelines.gatherDeals.useMutation({
+    onSuccess: (r) => { void invalidateDealReads(utils); void utils.crmPipelines.invalidate(); toast.success(`${deals(r.moved)} moved to ${own}`); },
+    onError: (e) => toast.error(e.message),
+  });
+  if (!data?.length) return null;
+  const movable = data.reduce((n, p) => n + (p.forIt ? 0 : p.deals), 0);
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground" data-deals-elsewhere>
+      <span>Also about {product}:</span>
+      {data.map((p) => <button key={p.id} type="button" className="underline hover:text-foreground" onClick={() => onOpen(p.id)}>{deals(p.deals)} in {p.name}</button>)}
+      {own && isAdmin && movable > 0 && (
+        <Button type="button" variant="outline" size="sm" className="h-7 text-xs" disabled={gather.isPending} onClick={() => confirmAction({
+          title: `Move ${deals(movable)} to ${own}?`,
+          description: `Each keeps its stage, or goes to the first one of the same kind where ${own} has no such stage. A changed stage is in the deal's history.`,
+          confirmLabel: "Move",
+          destructive: false,
+        }, () => gather.mutate({ id: pipelineId }))}>Move {movable === 1 ? "it" : "them"} here</Button>
+      )}
+    </p>
+  );
+}
+const deals = (n: number) => `${n} deal${n === 1 ? "" : "s"}`;
+
+type ForecastScope = { pipelineId?: number; ownerUserId?: number; closeRange?: CloseRangeValue; productId?: number };
 function ForecastView({ scope, scopeLabel }: { scope: ForecastScope; scopeLabel: string }) {
   return (
     <div className="p-4 md:p-5 space-y-8">
@@ -560,9 +599,14 @@ export default function Pipeline() {
   const defaultPipelineId = useMemo(() => pipelines?.find((p) => p.isDefault)?.id ?? pipelines?.[0]?.id, [pipelines]);
   const [pipelineParam, setSelectedPipelineId] = useUrlState("pipeline", urlParam.id());
   const selectedPipelineId = pipelineParam ?? undefined;
-  const pipelineId = selectedPipelineId ?? defaultPipelineId;
+  // The product being looked at (owner, 2027-01-01): its deals alone, in its own pipeline where it has one.
+  const look = useProductView();
+  const productId = look.productId ?? undefined;
+  const ownPipelineId = productId == null ? undefined : pipelines?.find((p) => p.productId === productId)?.id;
+  const pipelineId = selectedPipelineId ?? ownPipelineId ?? defaultPipelineId;
   const STAGES = useStagesFor(pipelineId);
-  const pipelineName = pipelines?.find((p) => p.id === pipelineId)?.name;
+  const pipeline = pipelines?.find((p) => p.id === pipelineId);
+  const pipelineName = pipeline?.name;
 
   // One pipeline's deals, read by the server (L7), and the same input for
   // every read and write of this cache — the optimistic move wrote the
@@ -570,7 +614,7 @@ export default function Pipeline() {
   // 2026-11-08 (U13): the close-date range is part of the board's scope, so
   // every read below counts the same deals. The board itself also carries the
   // closed columns' page size, and its cache is keyed by that.
-  const boardInput = useMemo(() => ({ ownerUserId, pipelineId, closeRange }), [ownerUserId, pipelineId, closeRange]);
+  const boardInput = useMemo(() => ({ ownerUserId, pipelineId, closeRange, productId }), [ownerUserId, pipelineId, closeRange, productId]);
   const boardQueryInput = useMemo(() => ({ ...boardInput, closedLimit }), [boardInput, closedLimit]);
   const { data, isLoading: boardLoading } = trpc.opportunities.board.useQuery(boardQueryInput, { enabled: pipelines !== undefined });
   // Each column's count and value, counted by the server over every deal in
@@ -697,7 +741,7 @@ export default function Pipeline() {
   // The header numbers are the server's deal metrics for the board's scope (R39).
   const summary = trpc.opportunities.summary.useQuery(boardInput, { enabled: pipelines !== undefined });
   const commentary = trpc.forecastAi.getCommentary.useQuery(undefined as any, { retry: false });
-  const alerts = trpc.pipelineAlerts.list.useQuery(undefined as any, { retry: false });
+  const alerts = trpc.pipelineAlerts.list.useQuery(productId ? { productId } : undefined as any, { retry: false });
   const activeAlerts = ((alerts.data as any[])?.filter?.((a) => !a.dismissedAt) ?? (alerts.data as any[]) ?? []) as any[];
   // /pipeline#alerts (the Library's "Pipeline Alerts") lands on the strip once
   // the alerts have loaded (R103); the hash rides through the /v2/deals redirect.
@@ -720,7 +764,7 @@ export default function Pipeline() {
     lostPrompt.ask({ id, stage: toStage }, { isLost: !!st?.isLost, dealName: deal?.name ?? "this deal", stageLabel: st?.label ?? toStage });
   };
   const closeLabel = CLOSE_RANGE_OPTIONS.find((o) => o.value === closeRange)?.label.toLowerCase();
-  const scopeLabel = `${pipelineName ? `${pipelineName} pipeline` : "All deals"}${ownerUserId ? ", one rep" : ", every owner"}${closeLabel ? `, ${closeLabel}` : ""}: the deals on the board.`;
+  const scopeLabel = `${pipelineName ? `${pipelineName} pipeline` : "All deals"}${ownerUserId ? ", one rep" : ", every owner"}${look.name ? `, about ${look.name}` : ""}${closeLabel ? `, ${closeLabel}` : ""}: the deals on the board.`;
   const ownerName = owners.find((m) => m.userId === ownerUserId)?.name;
 
   const grouped = useMemo(() => {
@@ -738,7 +782,7 @@ export default function Pipeline() {
   const columnHeight = boardEmpty ? "min-h-24" : "min-h-[60vh]";
 
   return (
-    <Shell title="Pipeline">
+    <Shell title="Pipeline" byProduct>
       {ownerUserId && (
         <div className="mx-6 mt-4 flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-2 text-sm">
           <User className="size-4 text-amber-400" />
@@ -824,7 +868,7 @@ export default function Pipeline() {
             // latest (X4.1).
             const rows = await utils.opportunities.boardExport.fetch(boardInput).catch((e) => { toast.error(e.message); return []; });
             if (!rows.length) return;
-            const cols = ["id", "name", "stage", "value", "winProb", "closeDate", "accountName", "createdAt"];
+            const cols = ["id", "name", "stage", "value", "winProb", "closeDate", "accountName", ...(look.products.any ? ["product"] : []), "createdAt"];
             // One CSV cell rule (R63): quotes doubled, formulas neutralised.
             const lines = [cols.join(","), ...rows.map((r: any) => cols.map((c) => csvCell(r[c])).join(","))];
             const blob = new Blob([lines.join("\n")], { type: "text/csv" });
@@ -841,6 +885,7 @@ export default function Pipeline() {
       <div className="px-4 pt-3 space-y-3">
         {/* Owner and close-date filters as controls (U13). Each is a URL
             parameter, so a filtered board is a link (Top Reps uses ?owner=). */}
+        <ProductSwitchHere />
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <label htmlFor="board-owner" className="text-muted-foreground">Owner</label>
           <select id="board-owner" className="rounded-md border bg-background px-2 py-1" value={ownerUserId ? String(ownerUserId) : ""}
@@ -857,6 +902,8 @@ export default function Pipeline() {
             <button type="button" className="text-muted-foreground underline hover:text-foreground" onClick={() => { setOwnerParam(null); setCloseParam(""); }}>Clear filters</button>
           )}
         </div>
+
+        {pipelineId && productId && <DealsElsewhere pipelineId={pipelineId} productId={productId} product={look.name ?? "it"} own={pipeline?.productId === productId ? pipelineName ?? null : null} onOpen={setSelectedPipelineId} />}
 
         {/* The Deal Autopilot's strip: what the current mode does (R43). */}
         <div className="rounded-lg border bg-card px-4 py-2.5 flex items-center gap-3 shadow-sm">
@@ -917,6 +964,8 @@ export default function Pipeline() {
             <div className="mb-3 rounded-lg border bg-card" data-board-empty>
               {filtered ? (
                 <EmptyNote icon={Filter} title="No deals match these filters" actionLabel="Clear the filters" onAction={() => { setFilterParam("owner", null); setFilterParam("close", null); }} />
+              ) : look.name ? (
+                <EmptyNote icon={KanbanSquare} title={`No deals about ${look.name} in ${pipelineName ?? "this pipeline"}`} description="Deals about anything else are hidden." actionLabel="Show every product" onAction={() => look.set(null)} />
               ) : (
                 <EmptyNote icon={KanbanSquare} title="No deals yet" description="A deal shows here when you add one or convert a qualified lead." actionLabel="New deal" onAction={() => setAddOpen(true)} />
               )}
@@ -990,6 +1039,7 @@ export default function Pipeline() {
                         isAccepting={acceptingIds.has(o.id)}
                         onMove={(toStage) => requestMove(o.id, toStage)}
                         stages={STAGES}
+                        markProduct={productId == null && pipeline?.productId == null}
                       />
                     ))}
                     {count > items.length && (
@@ -1011,7 +1061,7 @@ export default function Pipeline() {
         </div>
       )}
 
-      <NewOpportunityDialog open={addOpen} onOpenChange={setAddOpen} stages={STAGES} pipelineId={pipelineId} />
+      <NewOpportunityDialog open={addOpen} onOpenChange={setAddOpen} stages={STAGES} pipelineId={pipelineId} productId={pipelines && look.products.loaded ? pipeline?.productId ?? look.startOn : undefined} />
       {lostPrompt.dialog}
       {celebrate > 0 && <WonConfetti />}
 
