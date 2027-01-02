@@ -9,7 +9,9 @@
  * the moment someone pressed Approve all on a campaign with people already
  * sending. And the engine only recounts ACTIVE campaigns, so a paused
  * campaign's header froze at whatever it said when it was paused, however
- * many people were approved or rejected afterwards.
+ * many people were approved or rejected afterwards. Opening one recounts it,
+ * and since 2027-01-02 so does recountRestingCampaigns: the lists showed six
+ * replies on paused campaigns whose own pages would have said one.
  *
  * Every stage counts the people who reached it, so the header reads as a
  * funnel. A paused prospect was enrolled, so it counts as approved and
@@ -22,8 +24,9 @@
  * status is "replied" now, so someone who answered and was later canceled
  * dropped off it, and an out-of-office stayed on it.
  */
-import { and, eq, isNotNull, sql } from "drizzle-orm";
-import { areCampaigns, areExecutionQueue, emailReplies, prospectQueue } from "../../../drizzle/schema";
+import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { areCampaigns, areExecutionQueue, emailReplies, prospectQueue, workspaces } from "../../../drizzle/schema";
+import { getDb } from "../../db";
 import { autoReplyOnlyPeople, genuineReplyScope, notAnAutoReply } from "../replyScope";
 
 type Db = any;
@@ -85,4 +88,39 @@ export async function recountCampaignCounters(db: Db, workspaceId: number, campa
   await db.update(areCampaigns).set(counters)
     .where(and(eq(areCampaigns.id, campaignId), eq(areCampaigns.workspaceId, workspaceId)));
   return counters;
+}
+
+/**
+ * The campaigns this workspace still has, archived ones too. Deleting one keeps
+ * its people, sent steps and signals as their history, so a count over the
+ * whole workspace asks for these: the hub showed replies and meetings of
+ * campaigns deleted months before (owner, 2027-01-02).
+ */
+export async function campaignIdsOf(db: Db, workspaceId: number): Promise<number[]> {
+  const rows: Array<{ id: number }> = await db.select({ id: areCampaigns.id }).from(areCampaigns).where(eq(areCampaigns.workspaceId, workspaceId));
+  return rows.map((r) => Number(r.id));
+}
+
+/**
+ * Recount every campaign the engine isn't running, so a list shows what the
+ * campaign's own page would: a reply that is filed again, or a rule about what
+ * counts as one, changes them too. One that fails leaves the rest. Never throws.
+ */
+export async function recountRestingCampaigns(): Promise<number> {
+  const db = await getDb().catch(() => null);
+  if (!db) return 0;
+  const resting = await db.select({ id: areCampaigns.id, workspaceId: areCampaigns.workspaceId }).from(areCampaigns)
+    .innerJoin(workspaces, eq(workspaces.id, areCampaigns.workspaceId))
+    .where(and(ne(areCampaigns.status, "active"), isNull(workspaces.archivedAt)))
+    .catch((e) => { console.error("[campaignCounters] reading the resting campaigns failed:", e); return []; });
+  let done = 0;
+  for (const c of resting) {
+    try {
+      await recountCampaignCounters(db, c.workspaceId, c.id);
+      done++;
+    } catch (e) {
+      console.error(`[campaignCounters] recount of campaign ${c.id} failed:`, (e as Error)?.message ?? e);
+    }
+  }
+  return done;
 }

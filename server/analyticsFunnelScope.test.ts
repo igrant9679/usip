@@ -63,8 +63,9 @@ describe("getRevenueFunnel — one population, applied five times", () => {
       ws,
       "a stage that omits workspaceId or campaignId is exactly the 90-day 'Deals won' band beside four all-time bands",
     ).toBeGreaterThanOrEqual(5);
-    const camp = (fn.match(/campaignId !== null \? eq\([A-Za-z]+\.campaignId, campaignId\) : undefined/g) ?? []).length;
-    expect(camp, "one campaign guard per band, or the bands narrow by different amounts").toBeGreaterThanOrEqual(5);
+    const camp = (fn.match(/inFunnel\([A-Za-z]+\.campaignId\)/g) ?? []).length;
+    expect(camp, "one campaign guard per band, or the bands narrow by different amounts").toBe(5);
+    expect(fn).toContain("const campaigns = campaignId !== null ? [campaignId] : await campaignIdsOf(db, workspaceId);");
     for (const table of ["prospectQueue", "areExecutionQueue", "areSignalLog", "opportunities"]) {
       expect(fn, `${table} is no longer read — the funnel changed shape`).toContain(table);
     }

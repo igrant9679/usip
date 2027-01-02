@@ -319,7 +319,10 @@ describe("the sweep runs on the existing sequence tick", () => {
     // and email_log; no sequence table, and it sends nothing.
     // 52 since 2026-12-31: fit scores (scoring/keepScores), which writes only
     // the score tables; no sequence table, and nothing that sends reads them.
-    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(52);
+    // 53 since 2027-01-02: the counts of campaigns the engine isn't running
+    // (are/campaignCounters), which writes only are_campaigns' counters, read
+    // by lists; no sequence table, and nothing that sends reads them.
+    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(53);
   });
 });
 
