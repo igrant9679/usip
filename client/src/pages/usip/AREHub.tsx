@@ -150,7 +150,7 @@ function CampaignRow({ c }: { c: HubCampaignRow }) {
     : "bg-amber-500/15 text-amber-800 dark:text-amber-400 border-amber-500/30";
 
   return (
-    <HubCampaign c={c} className="bg-card hover:shadow-sm">
+    <HubCampaign c={c} under className="bg-card hover:shadow-sm">
       {/* Status dot */}
       <div className="size-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
 
