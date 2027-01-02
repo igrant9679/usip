@@ -80,6 +80,7 @@ export async function campaignStatusCard(
   const [settings] = await db.select({
     sendWindowStartHour: workspaceSettings.sendWindowStartHour, sendWindowEndHour: workspaceSettings.sendWindowEndHour,
     sendWindowDays: workspaceSettings.sendWindowDays, timezone: workspaceSettings.timezone, outboundPausedAt: workspaceSettings.outboundPausedAt,
+    outsideHoursUntil: workspaceSettings.outsideHoursUntil,
   }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, workspaceId)).limit(1);
   const [{ checks }, inLine] = await Promise.all([campaignPreflight(db, workspaceId, c, viewer), campaignsInLine(db, workspaceId, [c]).catch(() => null)]);
   const d = activateDialog(c, settings as Parameters<typeof activateDialog>[1], checks, inLine?.get(c.id));

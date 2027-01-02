@@ -91,6 +91,7 @@ import { HelpDrawer } from "@/components/usip/HelpDrawer";
 import { AssistantDrawer } from "@/components/usip/AssistantDrawer";
 import { ElsieAssistButton, ElsieAssistPane } from "@/components/usip/ElsieAssistPane";
 import { CommunicationsHeaderButton } from "@/components/usip/CommunicationsSwitch";
+import { OutsideHoursHeaderButton } from "@/components/usip/OutsideHours";
 import { assistantStore } from "@/lib/assistantStore";
 import { useTheme, PALETTES } from "@/contexts/ThemeContext";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -922,6 +923,8 @@ export function Shell({ children, title, actions, byProduct }: {
               (2026-11-23). A quiet icon while they are on; a red pill that
               says Paused while they are not. */}
           <CommunicationsHeaderButton />
+          {/* Only outside the send window, or while it is being passed over (2027-01-02). */}
+          <OutsideHoursHeaderButton />
           <ElsieButton />
           {/* Her suggestions for this page, as a column beside it (2026-11-16). */}
           <ElsieAssistButton />

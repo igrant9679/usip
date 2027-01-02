@@ -8,6 +8,7 @@
  * Autopilots said "The campaign starts finding and contacting prospects", and
  * Elsie "Set campaign #13 to ACTIVE". All four now say this.
  */
+import { clockAt, outsideHoursEnd } from "./outsideHours";
 import { describeSendWindow, normalizeSendWindow } from "./sendWindow";
 import { approveThresholdSummary } from "./areApproveThreshold";
 import { SAMPLE_CANT_START, isSampleCampaign } from "./sampleCampaign";
@@ -28,13 +29,14 @@ export interface SendWindowFacts {
   sendWindowDays?: number[] | string | null;
   timezone?: string | null;
   outboundPausedAt?: string | Date | null;
+  outsideHoursUntil?: string | Date | null;
 }
 
 /** One line of the pre-flight, as are.campaigns.preflight returns it. */
 export interface PreflightLine { key: string; label: string; ok: boolean; blocking: boolean; detail: string }
 
 /** What Activate will do, in words. `settings` is undefined when the workspace's could not be read. */
-export function activateMessage(c: ActivatingCampaign, settings: SendWindowFacts | null | undefined): string {
+export function activateMessage(c: ActivatingCampaign, settings: SendWindowFacts | null | undefined, nowMs: number = Date.now()): string {
   const mode = c.autonomyMode === "full"
     ? c.autoApproveThreshold == null
       ? "Fully autonomous, with no auto-approve threshold: nothing is approved automatically, so only the people you approve are sent."
@@ -46,7 +48,10 @@ export function activateMessage(c: ActivatingCampaign, settings: SendWindowFacts
   const paused = settings?.outboundPausedAt
     ? " Outbound is paused for this workspace right now, so nothing is sent until someone resumes it."
     : " Nothing is sent while outbound is paused for the workspace.";
-  return `This starts real sending. The engine picks the campaign up within 3 minutes and emails its enrolled prospects ${window}, up to ${c.dailySendCap ?? 50} a day for this campaign and within the workspace's Revenue Engine cap. ${mode}${paused}`;
+  // Sending outside business hours is on (2027-01-02): it does not wait for the window.
+  const until = settings?.outboundPausedAt ? null : outsideHoursEnd(settings?.outsideHoursUntil, nowMs);
+  const early = until ? ` Sending outside hours is on until ${clockAt(until, settings?.timezone || "UTC")}, so until then it doesn't wait for the window.` : "";
+  return `This starts real sending. The engine picks the campaign up within 3 minutes and emails its enrolled prospects ${window}, up to ${c.dailySendCap ?? 50} a day for this campaign and within the workspace's Revenue Engine cap. ${mode}${early}${paused}`;
 }
 
 /**

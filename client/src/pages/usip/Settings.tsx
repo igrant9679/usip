@@ -34,6 +34,8 @@ import { CommunicationsCard } from "@/components/usip/CommunicationsSwitch";
 import { confirmPaidLookup } from "@/components/usip/SpendPreview";
 import { isAdminRole } from "@shared/roleRank";
 import { CURRENCY_OPTIONS, MONTH_NAMES } from "@shared/revenueSettings";
+import { OutsideHoursCard } from "@/components/usip/OutsideHours";
+import { outsideHoursEnd } from "@shared/outsideHours";
 import { DEFAULT_SEND_WINDOW, WEEKDAY_LABELS, describeSendWindow, isWithinSendWindow, normalizeSendWindow, parseSendDays } from "@shared/sendWindow";
 import { invalidateDealReads, invalidatePeopleReads } from "@/lib/entityCache";
 import { FollowsNote } from "@/components/usip/settings/FollowsNote";
@@ -142,6 +144,7 @@ function SendWindowSection({ settings, save, canEdit }: { settings: any; save: S
             </div>
           </div>
         </div>
+        <OutsideHoursCard />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md">
           <div className="space-y-1">
             <Label>From</Label>
@@ -175,7 +178,7 @@ function SendWindowSection({ settings, save, canEdit }: { settings: any; save: S
         </div>
         <div className={cn("text-xs", valid ? "text-muted-foreground" : "text-rose-600 dark:text-rose-400")}>
           {valid
-            ? `${describeSendWindow({ startHour, endHour, days })} (${tz}). Right now the window is ${paused ? "closed: outbound is paused" : openNow ? "open" : "closed"}.`
+            ? `${describeSendWindow({ startHour, endHour, days })} (${tz}). Right now the window is ${paused ? "closed: outbound is paused" : openNow ? "open" : outsideHoursEnd(settings?.outsideHoursUntil, Date.now()) ? "closed, and being passed over" : "closed"}.`
             : startHour >= endHour ? "The window must start before it ends." : "Pick at least one day."}
         </div>
       </div>

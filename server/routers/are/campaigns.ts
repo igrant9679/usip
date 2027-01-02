@@ -41,9 +41,9 @@ import { AI_CALLS_PER_SOURCE } from "@shared/spendPreview";
 // job a restart cut off is picked up again (audit F14).
 import "../../services/are/rewriteNotStarted";
 import { listUsableAccounts } from "../../services/linkedinLookup";
-import { getWorkspaceSendWindow } from "../../services/sendWindow";
+import { getWorkspaceSendWindow, sendWindowOpen } from "../../services/sendWindow";
 import { getWorkspaceTimezone, startOfLocalDay } from "../../services/workspaceTimezone";
-import { describeSendWindow, isWithinSendWindow, nextSendWindowOpening } from "@shared/sendWindow";
+import { describeSendWindow, nextSendWindowOpening } from "@shared/sendWindow";
 import { promoteApprovedProspects } from "../../services/are/approvePromotion";
 import { respaceOverdueSteps } from "../../services/are/stepHold";
 import { recountCampaignCounters } from "../../services/are/campaignCounters";
@@ -1170,10 +1170,11 @@ export const campaignsRouter = router({
 
       /* ── Block 1: what is stopping sends RIGHT NOW ─────────────────────── */
 
-      const { timezone, window, paused: workspacePaused } = await getWorkspaceSendWindow(wsId, now.getTime());
+      const sw = await getWorkspaceSendWindow(wsId, now.getTime());
+      const { timezone, window, paused: workspacePaused } = sw;
       // Same two-part answer inSendWindow gives the engine: the pause shuts the
       // window regardless of the hour.
-      const windowOpen = !workspacePaused && isWithinSendWindow(now.getTime(), timezone, window);
+      const windowOpen = sendWindowOpen(sw, now.getTime());
       // No next opening while outbound is paused: the pause has no end date, so
       // naming an hour would promise a send that is not coming.
       const nextOpen = windowOpen || workspacePaused
