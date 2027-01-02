@@ -6216,6 +6216,27 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "CREATE TABLE IF NOT EXISTS `check_in_holds` (`id` int AUTO_INCREMENT PRIMARY KEY, `workspaceId` int NOT NULL, `accountId` int NOT NULL, `until` timestamp NULL, `heldAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, `byUserId` int NULL, UNIQUE KEY `ux_cih_account` (`workspaceId`, `accountId`))",
     ],
   },
+
+  // ── 0500: What Velocity knows about what is sold (owner, 2027-01-02) ─────
+  // knowledge_facts: what a person wrote, or took over from a document, about
+  // the company (productId NULL) or one product: one text per topic (`slot`
+  // keeps it to one) and any number of questions with their answers.
+  // knowledge_gaps: what somebody asked and nothing written answers, once per
+  // question (`askKey`). The document columns are for reading a web page again:
+  // when it was last read and tried, and whether its words changed.
+  // One release ahead of the code. Additive.
+  {
+    name: "0500_knowledge_facts.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `knowledge_facts` (`id` int AUTO_INCREMENT PRIMARY KEY, `workspaceId` int NOT NULL, `productId` int NULL, `topic` varchar(24) NOT NULL, `question` varchar(300) NULL, `body` text NOT NULL, `state` varchar(12) NOT NULL DEFAULT 'in_use', `slot` varchar(60) NULL, `sourceDocumentId` int NULL, `sourceNote` varchar(255) NULL, `createdByUserId` int NULL, `updatedByUserId` int NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, `updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY `ux_kf_slot` (`workspaceId`, `slot`), KEY `ix_kf_ws_product` (`workspaceId`, `productId`))",
+      "CREATE TABLE IF NOT EXISTS `knowledge_gaps` (`id` int AUTO_INCREMENT PRIMARY KEY, `workspaceId` int NOT NULL, `productId` int NULL, `question` varchar(500) NOT NULL, `via` varchar(12) NOT NULL, `refId` int NULL, `askKey` varchar(64) NOT NULL, `timesAsked` int NOT NULL DEFAULT 1, `state` varchar(12) NOT NULL DEFAULT 'open', `factId` int NULL, `closedByUserId` int NULL, `closedAt` timestamp NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, `lastAskedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY `ux_kg_key` (`workspaceId`, `askKey`), KEY `ix_kg_ws_state` (`workspaceId`, `state`))",
+      "ALTER TABLE `knowledge_documents` ADD COLUMN `readAt` timestamp NULL",
+      "ALTER TABLE `knowledge_documents` ADD COLUMN `triedAt` timestamp NULL",
+      "ALTER TABLE `knowledge_documents` ADD COLUMN `changedAt` timestamp NULL",
+      "ALTER TABLE `knowledge_documents` ADD COLUMN `contentHash` varchar(64) NULL",
+      "ALTER TABLE `knowledge_documents` ADD COLUMN `keepFresh` tinyint(1) NOT NULL DEFAULT 1",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------
