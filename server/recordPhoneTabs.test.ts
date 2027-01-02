@@ -48,7 +48,11 @@ describe("record pages fit a phone", () => {
 
   it("small record-page controls get the touch area", () => {
     expect(read("client/src/pages/usip/Tasks.tsx")).toContain('className="tap size-5 rounded-md border');
-    expect(read("client/src/pages/usip/Tasks.tsx")).toContain('className="tap text-muted-foreground hover:text-foreground" title="Cancel"');
+    // Cancel is in the row's menu since 2027-01-02, beside Snooze and Delete.
+    expect(read("client/src/pages/usip/Tasks.tsx")).toContain("Cancel task</DropdownMenuItem>");
+    expect(read("client/src/components/usip/TaskMenu.tsx")).toContain("className={`tap size-7 shrink-0 ${className}`}");
+    expect(read("client/src/components/usip/CheckIn.tsx")).toContain('className="tap size-7 shrink-0"');
+    expect(read("client/src/components/usip/home/ThisWeekView.tsx")).toContain('className="tap size-7 shrink-0"');
     expect(read("client/src/components/usip/DetailShell.tsx")).toContain('className="tap text-xs text-muted-foreground');
     expect(read("client/src/components/usip/CommunicationsSwitch.tsx")).toContain('className="tap font-semibold');
     expect(read("client/src/components/usip/Elsie.tsx")).toContain('aria-label="Dismiss" className="tap ');

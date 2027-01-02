@@ -76,7 +76,9 @@ export const relationshipHealthRouter = router({
 
   /** Undo of both. */
   bringBackCheckIn: repProcedure.input(COMPANY).mutation(async ({ ctx, input }) => {
-    await bringCheckInBack(await dbOrThrow(), ctx.workspace.id, input.accountId);
+    const db = await dbOrThrow();
+    await assertCompany(db, ctx.workspace.id, input.accountId);
+    await bringCheckInBack(db, ctx.workspace.id, input.accountId);
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "check_in", entityId: input.accountId, after: { until: "now" } });
     return { ok: true as const };
   }),

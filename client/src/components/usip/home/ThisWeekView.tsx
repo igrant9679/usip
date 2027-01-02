@@ -203,7 +203,7 @@ export function ThisWeekView() {
         {t && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" aria-label={`Snooze, hand on or delete “${i.title}”`} variant="ghost" size="icon" className="size-7 shrink-0"><MoreHorizontal className="size-4" /></Button>
+              <Button type="button" aria-label={`Snooze, hand on or delete “${i.title}”`} variant="ghost" size="icon" className="tap size-7 shrink-0"><MoreHorizontal className="size-4" /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               {i.late && <DropdownMenuItem onClick={() => putOff.mutate({ id: i.id, patch: { dueAt: w.today } })}><CalendarDays className="mr-2 size-3.5" /> Do it today</DropdownMenuItem>}

@@ -64,7 +64,7 @@ export function TaskMenu({ task, closed = false, children, className = "" }: { t
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" aria-label={`${closed ? "Delete" : "Snooze or delete"} “${task.title}”`} variant="ghost" size="icon" className={`size-7 shrink-0 ${className}`}><MoreHorizontal className="size-4" /></Button>
+          <Button type="button" aria-label={`${closed ? "Delete" : "Snooze or delete"} “${task.title}”`} variant="ghost" size="icon" className={`tap size-7 shrink-0 ${className}`}><MoreHorizontal className="size-4" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
           {!closed && <><TaskSnoozeItem task={task} onOwnDay={() => setOwnDay(true)} />{children}<DropdownMenuSeparator /></>}

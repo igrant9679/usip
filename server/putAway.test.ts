@@ -198,7 +198,8 @@ describe("who may, and where", () => {
     rows("check_in_holds").push({ id: 99, workspaceId: OTHER, accountId: PIKE, until: null, heldAt: new Date(), byUserId: 9 });
     expect((await checkInsAway(h.db, WS, [{ accountId: PIKE, lastTouchAt: null }])).size).toBe(0);
     await api().relationshipHealth.bringBackCheckIn({ accountId: PIKE });
-    await api().relationshipHealth.bringBackCheckIn({ accountId: THEIRS });
+    await expect(api().relationshipHealth.bringBackCheckIn({ accountId: THEIRS })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(h.audits.filter((a) => a.workspaceId === WS).map((a) => a.entityId)).toEqual([PIKE]);
     expect(rows("check_in_holds").map((r) => r.accountId).sort()).toEqual([PIKE, THEIRS]);
   });
 

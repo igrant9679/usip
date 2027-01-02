@@ -39,7 +39,7 @@ export function CheckInMenu({ accountId, name }: { accountId: number; name: stri
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" aria-label={`Snooze or delete the check-in with ${name}`} variant="ghost" size="icon" className="size-7 shrink-0" disabled={away.isPending}><MoreHorizontal className="size-4" /></Button>
+          <Button type="button" aria-label={`Snooze or delete the check-in with ${name}`} variant="ghost" size="icon" className="tap size-7 shrink-0" disabled={away.isPending}><MoreHorizontal className="size-4" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
           <SnoozeItems waits={CHECK_IN_WAITS} onPick={snooze} onOwnDay={() => setOwnDay(true)} />
