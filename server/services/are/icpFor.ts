@@ -13,7 +13,7 @@
  * states another one is sold in. A product nobody has described yet falls back
  * to the company's, as every campaign did before.
  */
-import { and, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { icpProfiles, products } from "../../../drizzle/schema";
 import type { getDb } from "../../db";
 import { researchTargeting, workspaceIcpFallback, type IcpFallback } from "../research/targetingPrior";
@@ -34,6 +34,13 @@ export async function activeIcp(db: Reader, workspaceId: number, productId: numb
     .orderBy(desc(icpProfiles.version))
     .limit(1);
   return row;
+}
+
+/** The products that have been given a profile of their own. */
+export async function productsWithIcp(db: Reader, workspaceId: number): Promise<Set<number>> {
+  const rows = await db.select({ productId: icpProfiles.productId }).from(icpProfiles)
+    .where(and(eq(icpProfiles.workspaceId, workspaceId), eq(icpProfiles.isActive, true), isNotNull(icpProfiles.productId)));
+  return new Set(rows.flatMap((r) => (r.productId == null ? [] : [r.productId])));
 }
 
 export type IcpSource = { icp: IcpRow | undefined; of: "product" | "company" };

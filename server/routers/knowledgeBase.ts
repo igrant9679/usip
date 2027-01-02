@@ -16,9 +16,9 @@
  * with how much is known about each product and what is missing.
  */
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { icpProfiles, knowledgeChunks, knowledgeDocuments, knowledgeFacts, products, users, workspaceSettings } from "../../drizzle/schema";
+import { knowledgeChunks, knowledgeDocuments, knowledgeFacts, products, users, workspaceSettings } from "../../drizzle/schema";
 import { ANSWER_MAX_CHARS, KNOWLEDGE_TOPIC_KEYS, knowledgeCoverage, MAX_QUESTIONS, QUESTION_MAX_CHARS, QUESTION_TOPIC, TOPIC_MAX_CHARS, topicsFor } from "@shared/knowledgeTopics";
 import { productLinksOf, productPriceText } from "@shared/productProfile";
 import { getDb } from "../db";
@@ -36,6 +36,7 @@ import {
   SUMMARY_MAX_CHARS,
   type IngestInput,
 } from "../services/knowledgeBase";
+import { productsWithIcp } from "../services/are/icpFor";
 import { assertInWorkspace } from "../services/foreignIds";
 import { questionCount, saveTopic } from "../services/knowledgeFacts";
 import { docxText } from "../services/documentText";
@@ -251,17 +252,15 @@ export const knowledgeBaseRouter = router({
   coverage: workspaceProcedure.query(async ({ ctx }) => {
     const db = await requireDb();
     const ws = ctx.workspace.id;
-    const [sold, facts, documents, icps, [s]] = await Promise.all([
+    const [sold, facts, documents, described, [s]] = await Promise.all([
       db.select().from(products).where(eq(products.workspaceId, ws)).orderBy(asc(products.name)),
       db.select({ productId: knowledgeFacts.productId, topic: knowledgeFacts.topic }).from(knowledgeFacts)
         .where(and(eq(knowledgeFacts.workspaceId, ws), eq(knowledgeFacts.state, "in_use"))),
       db.select({ productId: knowledgeDocuments.productId }).from(knowledgeDocuments)
         .where(and(eq(knowledgeDocuments.workspaceId, ws), eq(knowledgeDocuments.status, "ready"), eq(knowledgeDocuments.enabled, true))),
-      db.select({ productId: icpProfiles.productId }).from(icpProfiles)
-        .where(and(eq(icpProfiles.workspaceId, ws), eq(icpProfiles.isActive, true), isNotNull(icpProfiles.productId))),
+      productsWithIcp(db, ws),
       db.select({ description: workspaceSettings.companyDescription, valueProposition: workspaceSettings.valueProposition }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, ws)).limit(1),
     ]);
-    const described = new Set(icps.map((i) => i.productId));
     const about = (productId: number | null) => ({
       topics: facts.filter((f) => f.productId === productId).map((f) => f.topic),
       documents: documents.filter((d) => d.productId === productId).length,
