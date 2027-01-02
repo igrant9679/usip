@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "deal-from-an-answer",
+    title: "Start a deal from the answer that asks for one",
+    body: "Open an answer in the Inbox and it names the deal that person is on, or one that is open at their company. When there is none and they showed interest or asked something, Start a deal is right there, with the company and the product filled in.",
+    href: "/v2/inbox",
+    at: "2027-01-02T01:45:00Z",
+  },
+  {
     id: "stage-steps",
     title: "A deal can show what to do in the stage it is in",
     body: "Under Configure pipelines, an admin can give each stage a goal and steps, or start from our suggestions. A deal's page then shows them to tick off, with the move to the next stage below, and the board says how many are done. Each pipeline has its own, so each product can be sold its own way.",

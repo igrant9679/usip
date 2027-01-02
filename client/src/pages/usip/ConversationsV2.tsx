@@ -26,6 +26,7 @@ import { ColorAvatar } from "@/components/usip/ColorAvatar";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { AnswerBox, BiggerAnswer, useAnswer, useAnswering } from "@/components/usip/AnswerBox";
+import { ReplyDeal } from "@/components/usip/ReplyDeal";
 import { CallDetail } from "@/components/usip/calls/CallDetail";
 import { formatPhone } from "@shared/phoneFormat";
 import { applyLabelFor, nextActionFor } from "@/lib/replyNextAction";
@@ -732,6 +733,7 @@ function ReplyDialog({ reply, onClose, onChanged, onMarkUnread }: { reply: Reply
           </div>
 
           {(reply.named ?? []).map((n) => <NamedPerson key={n.email} replyId={reply.id} named={n} onAdded={onChanged} />)}
+          <ReplyDeal key={reply.id} replyId={reply.id} replyClass={reply.replyClass} />
 
           <AnswerBox replyId={reply.id} answer={answer} answering={answering} onBigger={() => setBigger(true)} onSent={sent} />
           {/* Only where the conversation is: the Mailbox tab lists a person's own mailboxes. */}

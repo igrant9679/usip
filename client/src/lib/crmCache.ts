@@ -46,6 +46,8 @@ export function invalidateDealReads(utils: Utils): Promise<void> {
     // Stuck-deal alerts and the attention panel count open deals.
     utils.pipelineAlerts.invalidate(),
     utils.attention.summary.invalidate(),
+    // An answer in the Inbox names the deal it belongs to.
+    utils.conversations.dealOf.invalidate(),
     // A product's page counts the deals about it.
     utils.products.results.invalidate(),
   ]).then(() => undefined);
