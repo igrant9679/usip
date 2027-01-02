@@ -104,6 +104,7 @@ import { icpLabels } from "@shared/icpShape";
 import { MAX_PRODUCT_LINKS, PRODUCT_KINDS, productLinksOf } from "@shared/productProfile";
 import { activeIcp } from "../services/are/icpFor";
 import { skuFor, typedLinks, webAddress } from "../services/productProfile";
+import { productResults } from "../services/productResults";
 import { assertOutboundNotPaused } from "../services/outboundPause";
 import { addVisitorIdsToEmail } from "../services/visitorLinks";
 import { putOnDeal, putOnDealQuietly } from "../services/dealPeople";
@@ -3217,6 +3218,13 @@ export const productsRouter = router({
         sizeMax: icp.targetCompanySizeMax,
       } : null,
     };
+  }),
+
+  /** What each has brought: people written to, answers, meetings and deals. */
+  results: workspaceProcedure.query(async ({ ctx }) => {
+    const db = await getDb();
+    if (!db) return [];
+    return productResults(db, ctx.workspace.id);
   }),
 
   /** For the catalog: which products say who they are for, and how many campaigns and sequences sell each. */

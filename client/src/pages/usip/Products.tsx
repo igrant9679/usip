@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ConfirmButton, Section, StatusPill } from "@/components/usip/Common";
 import { ProductDialog, type ProductForm } from "@/components/usip/ProductDialog";
+import { ProductsCompared } from "@/components/usip/ProductResults";
 import { groupsOf } from "@/pages/usip/ProductDetail";
 import { productPriceText } from "@shared/productProfile";
 import { PROPOSALS_STRIP } from "@/lib/pageStrips";
@@ -43,7 +44,7 @@ export default function Products() {
         <Button onClick={() => setBox("new")}><Plus className="size-4" /> New product</Button>
       </PageHeader>
       <SubNav items={PROPOSALS_STRIP} />
-      <div className="p-4 md:p-5">
+      <div className="p-4 md:p-5 space-y-5">
         <Section title={`Products (${data?.length ?? 0})`}>
           {error ? <QueryError message={error.message} onRetry={() => refetch()} /> : isLoading ? <TableSkeleton rows={6} /> : (data ?? []).length === 0 ? <EmptyState icon={Package} title="No products yet" description="Add what you sell. A campaign can then look for that product's own customers and write about it, and quotes and deals can use its price." /> : (
             <div className="overflow-x-auto">
@@ -84,6 +85,7 @@ export default function Products() {
             </div>
           )}
         </Section>
+        <ProductsCompared products={rows} />
       </div>
 
       {box !== null && (

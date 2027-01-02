@@ -6169,6 +6169,14 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `crm_pipeline_stages` ADD COLUMN `goal` varchar(300) NULL, ADD COLUMN `steps` json NULL",
     ],
   },
+  {
+    // Which of a stage's steps are done on a deal (owner, 2027-01-01). One
+    // release ahead of the code that reads it. A reworded step is another step.
+    name: "0495_deal_stage_steps.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `deal_stage_steps` (`id` int AUTO_INCREMENT PRIMARY KEY, `workspaceId` int NOT NULL, `opportunityId` int NOT NULL, `stage` varchar(60) NOT NULL, `step` varchar(200) NOT NULL, `doneByUserId` int NULL, `doneAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY `uq_dss_step` (`opportunityId`, `stage`, `step`), KEY `ix_dss_ws` (`workspaceId`))",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

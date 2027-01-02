@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "product-results",
+    title: "See what each product has brought in",
+    body: "A product's page shows how many people its campaigns and sequences wrote to, how many answered, were interested or booked a meeting, and the deals about it. The product catalog puts them side by side once two products have something to show.",
+    href: "/products",
+    at: "2027-01-02T01:10:00Z",
+  },
+  {
     id: "deals-per-product",
     title: "A deal can be about one product, and a product can have a pipeline",
     body: "A new deal starts on what the person is being sold, and you can change it. The switch at the top of Pipeline shows one product's deals or all. Under Configure pipelines, an admin can give a product a pipeline with its own stages: new deals about it start there, and the board brings over the ones you already have.",
