@@ -10,11 +10,17 @@
  *
  * A document is the whole company's, or about one product (owner,
  * 2027-01-01); so is an overview. `productId` left out means the company's.
+ *
+ * What people write themselves, topic by topic, and the questions they have
+ * answered are kept here too (owner, 2027-01-02; services/knowledgeFacts.ts),
+ * with how much is known about each product and what is missing.
  */
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { knowledgeChunks, knowledgeDocuments, products, users, workspaceSettings } from "../../drizzle/schema";
+import { knowledgeChunks, knowledgeDocuments, knowledgeFacts, products, users, workspaceSettings } from "../../drizzle/schema";
+import { ANSWER_MAX_CHARS, KNOWLEDGE_TOPIC_KEYS, knowledgeCoverage, MAX_QUESTIONS, QUESTION_MAX_CHARS, QUESTION_TOPIC, TOPIC_MAX_CHARS, topicsFor } from "@shared/knowledgeTopics";
+import { productLinksOf, productPriceText } from "@shared/productProfile";
 import { getDb } from "../db";
 import { router } from "../_core/trpc";
 import { adminWsProcedure, workspaceProcedure } from "../_core/workspace";
@@ -30,7 +36,10 @@ import {
   SUMMARY_MAX_CHARS,
   type IngestInput,
 } from "../services/knowledgeBase";
+import { productsWithIcp } from "../services/are/icpFor";
 import { assertInWorkspace } from "../services/foreignIds";
+import { questionCount, saveTopic } from "../services/knowledgeFacts";
+import { docxText } from "../services/documentText";
 import { invalidateKnowledge, searchKnowledge } from "../services/knowledgeSearch";
 import { formatKnowledge } from "../services/knowledgeText";
 
@@ -47,9 +56,11 @@ async function requireDb() {
 const ProductId = z.number().int().positive().nullable().optional();
 
 /** What kind of upload this is, from its bytes first and its name second. */
-export function uploadKind(fileName: string, mimeType: string, bytes: Uint8Array): "pdf" | "text" | null {
+export function uploadKind(fileName: string, mimeType: string, bytes: Uint8Array): "pdf" | "word" | "text" | null {
   if (bytes.length >= 5 && String.fromCharCode(...Array.from(bytes.subarray(0, 5))) === "%PDF-") return "pdf";
   const name = fileName.toLowerCase();
+  // A .docx is a zip; the old .doc is not, and can't be read.
+  if (name.endsWith(".docx")) return bytes[0] === 0x50 && bytes[1] === 0x4b ? "word" : null;
   if (/\.(txt|md|markdown|csv)$/.test(name) || /^text\//.test(mimeType)) return "text";
   return null;
 }
@@ -95,7 +106,7 @@ export const knowledgeBaseRouter = router({
     };
   }),
 
-  /** Upload a PDF or a text/Markdown file (base64), up to 20 MB. */
+  /** Upload a PDF, a Word or a text/Markdown file (base64), up to 20 MB. */
   upload: adminWsProcedure
     .input(z.object({ fileName: z.string().min(1).max(255), mimeType: z.string().max(100).default(""), base64: z.string().min(1).max(28_500_000), productId: ProductId }))
     .mutation(async ({ ctx, input }) => {
@@ -104,7 +115,15 @@ export const knowledgeBaseRouter = router({
       const bytes = new Uint8Array(Buffer.from(input.base64, "base64"));
       if (bytes.byteLength > MAX_UPLOAD_BYTES) throw new TRPCError({ code: "BAD_REQUEST", message: "Files can be up to 20 MB." });
       const kind = uploadKind(input.fileName, input.mimeType, bytes);
-      if (!kind) throw new TRPCError({ code: "BAD_REQUEST", message: "Upload a PDF, or a .txt or .md file." });
+      if (!kind) throw new TRPCError({ code: "BAD_REQUEST", message: "Upload a PDF, a Word file (.docx), or a .txt or .md file." });
+      let text = "";
+      if (kind !== "pdf") {
+        try {
+          text = kind === "word" ? docxText(Buffer.from(bytes)) : Buffer.from(bytes).toString("utf8");
+        } catch {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "That Word file could not be read. Save it again as .docx or PDF." });
+        }
+      }
       if ((await documentCount(ctx.workspace.id)) >= MAX_DOCUMENTS) {
         throw new TRPCError({ code: "BAD_REQUEST", message: `The knowledge base holds up to ${MAX_DOCUMENTS} documents; delete one first.` });
       }
@@ -112,7 +131,7 @@ export const knowledgeBaseRouter = router({
       const ins = await db.insert(knowledgeDocuments).values({
         workspaceId: ctx.workspace.id,
         title,
-        sourceType: kind,
+        sourceType: kind === "pdf" ? "pdf" : "text",
         mimeType: input.mimeType.slice(0, 100) || (kind === "pdf" ? "application/pdf" : "text/plain"),
         sizeBytes: bytes.byteLength,
         status: "processing",
@@ -120,7 +139,7 @@ export const knowledgeBaseRouter = router({
         uploadedByUserId: ctx.user.id,
       });
       const id = Number((ins as any)[0]?.insertId ?? (ins as any)?.insertId ?? 0);
-      startIngest(ctx.workspace.id, id, kind === "pdf" ? { kind: "pdf", data: bytes } : { kind: "text", text: Buffer.from(bytes).toString("utf8") });
+      startIngest(ctx.workspace.id, id, kind === "pdf" ? { kind: "pdf", data: bytes } : { kind: "text", text });
       await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "knowledge_document", entityId: id, after: { title, kind, sizeBytes: bytes.byteLength, productId: input.productId ?? null } });
       return { id };
     }),
@@ -213,11 +232,123 @@ export const knowledgeBaseRouter = router({
     return { summary: text };
   }),
 
+  /** What was written about the company or one product: a text per topic, and the answered questions. */
+  facts: workspaceProcedure.input(z.object({ productId: ProductId })).query(async ({ ctx, input }) => {
+    const db = await requireDb();
+    const productId = input.productId ?? null;
+    const rows = await db.select({
+      id: knowledgeFacts.id, topic: knowledgeFacts.topic, question: knowledgeFacts.question, body: knowledgeFacts.body, state: knowledgeFacts.state,
+      updatedAt: knowledgeFacts.updatedAt, byName: users.name,
+    }).from(knowledgeFacts).leftJoin(users, eq(users.id, knowledgeFacts.updatedByUserId))
+      .where(and(eq(knowledgeFacts.workspaceId, ctx.workspace.id), productId == null ? isNull(knowledgeFacts.productId) : eq(knowledgeFacts.productId, productId)))
+      .orderBy(asc(knowledgeFacts.id));
+    return {
+      topics: rows.filter((r) => r.topic !== QUESTION_TOPIC).map(({ topic, body, updatedAt, byName }) => ({ topic, body, updatedAt, byName })),
+      questions: rows.filter((r) => r.topic === QUESTION_TOPIC).map((r) => ({ id: r.id, question: r.question ?? "", answer: r.body, on: r.state === "in_use", updatedAt: r.updatedAt, byName: r.byName })),
+    };
+  }),
+
+  /** How much is known about the company and about each product, and what is missing. */
+  coverage: workspaceProcedure.query(async ({ ctx }) => {
+    const db = await requireDb();
+    const ws = ctx.workspace.id;
+    const [sold, facts, documents, described, [s]] = await Promise.all([
+      db.select().from(products).where(eq(products.workspaceId, ws)).orderBy(asc(products.name)),
+      db.select({ productId: knowledgeFacts.productId, topic: knowledgeFacts.topic }).from(knowledgeFacts)
+        .where(and(eq(knowledgeFacts.workspaceId, ws), eq(knowledgeFacts.state, "in_use"))),
+      db.select({ productId: knowledgeDocuments.productId }).from(knowledgeDocuments)
+        .where(and(eq(knowledgeDocuments.workspaceId, ws), eq(knowledgeDocuments.status, "ready"), eq(knowledgeDocuments.enabled, true))),
+      productsWithIcp(db, ws),
+      db.select({ description: workspaceSettings.companyDescription, valueProposition: workspaceSettings.valueProposition }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, ws)).limit(1),
+    ]);
+    const about = (productId: number | null) => ({
+      topics: facts.filter((f) => f.productId === productId).map((f) => f.topic),
+      documents: documents.filter((d) => d.productId === productId).length,
+    });
+    return {
+      company: knowledgeCoverage({ product: false, ...about(null), profile: { description: s?.description, valueProposition: s?.valueProposition } }),
+      products: sold.map((p) => ({
+        id: p.id, name: p.name, active: p.active,
+        ...knowledgeCoverage({
+          product: true, ...about(p.id),
+          // "On request" is an answer too.
+          profile: { valueProposition: p.valueProposition, description: p.description, price: productPriceText(p), link: !!p.websiteUrl || productLinksOf(p.links).length > 0, audience: described.has(p.id) },
+        }),
+      })),
+    };
+  }),
+
+  /** One topic's text; an empty one takes it out. */
+  saveTopic: adminWsProcedure
+    .input(z.object({ productId: ProductId, topic: z.enum(KNOWLEDGE_TOPIC_KEYS), body: z.string().max(TOPIC_MAX_CHARS) }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      const productId = input.productId ?? null;
+      await assertInWorkspace(db, products, productId, ctx.workspace.id, "Product");
+      if (!topicsFor(productId != null).some((t) => t.key === input.topic)) throw new TRPCError({ code: "BAD_REQUEST", message: "That isn't asked here." });
+      const before = await saveTopic(db, ctx.workspace.id, { productId, topic: input.topic }, input.body, ctx.user.id);
+      invalidateKnowledge(ctx.workspace.id);
+      // With the words, so what somebody wrote over can be found again.
+      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "knowledge_topic", entityId: productId, before: { topic: input.topic, body: before }, after: { topic: input.topic, body: input.body.trim() || null } });
+      return { ok: true };
+    }),
+
+  /** Write a question with its answer, or change one (`id`), which may move it to another product. */
+  saveQuestion: adminWsProcedure
+    .input(z.object({
+      id: z.number().int().positive().optional(),
+      productId: ProductId,
+      question: z.string().trim().min(1, "Write the question.").max(QUESTION_MAX_CHARS),
+      answer: z.string().trim().min(1, "Write the answer.").max(ANSWER_MAX_CHARS),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      const productId = input.productId ?? null;
+      await assertInWorkspace(db, products, productId, ctx.workspace.id, "Product");
+      const set = { productId, question: input.question, body: input.answer, updatedByUserId: ctx.user.id };
+      let id = input.id;
+      let before: Record<string, unknown> | undefined;
+      if (id != null) {
+        const [was] = await db.select({ question: knowledgeFacts.question, body: knowledgeFacts.body, productId: knowledgeFacts.productId }).from(knowledgeFacts)
+          .where(and(eq(knowledgeFacts.id, id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.topic, QUESTION_TOPIC))).limit(1);
+        if (!was) throw new TRPCError({ code: "NOT_FOUND", message: "That question isn't here any more." });
+        before = was;
+        await db.update(knowledgeFacts).set(set).where(and(eq(knowledgeFacts.id, id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.topic, QUESTION_TOPIC)));
+      } else {
+        if ((await questionCount(db, ctx.workspace.id)) >= MAX_QUESTIONS) throw new TRPCError({ code: "BAD_REQUEST", message: `The knowledge base holds up to ${MAX_QUESTIONS} questions; delete one first.` });
+        const ins = await db.insert(knowledgeFacts).values({ workspaceId: ctx.workspace.id, topic: QUESTION_TOPIC, state: "in_use", createdByUserId: ctx.user.id, ...set });
+        id = Number((ins as any)[0]?.insertId ?? (ins as any)?.insertId ?? 0);
+      }
+      invalidateKnowledge(ctx.workspace.id);
+      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: before ? "update" : "create", entityType: "knowledge_question", entityId: id, before, after: { question: input.question, body: input.answer, productId } });
+      return { id };
+    }),
+
+  /** Off: kept, and no AI uses it. */
+  setQuestion: adminWsProcedure.input(z.object({ id: z.number().int().positive(), on: z.boolean() })).mutation(async ({ ctx, input }) => {
+    const db = await requireDb();
+    await db.update(knowledgeFacts).set({ state: input.on ? "in_use" : "off", updatedByUserId: ctx.user.id })
+      .where(and(eq(knowledgeFacts.id, input.id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.topic, QUESTION_TOPIC)));
+    invalidateKnowledge(ctx.workspace.id);
+    return { ok: true };
+  }),
+
+  removeQuestion: adminWsProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+    const db = await requireDb();
+    const mine = and(eq(knowledgeFacts.id, input.id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.topic, QUESTION_TOPIC));
+    const [was] = await db.select({ question: knowledgeFacts.question, body: knowledgeFacts.body, productId: knowledgeFacts.productId }).from(knowledgeFacts).where(mine).limit(1);
+    if (!was) throw new TRPCError({ code: "NOT_FOUND", message: "That question isn't here any more." });
+    await db.delete(knowledgeFacts).where(and(eq(knowledgeFacts.id, input.id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.topic, QUESTION_TOPIC)));
+    invalidateKnowledge(ctx.workspace.id);
+    await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "delete", entityType: "knowledge_question", entityId: input.id, before: was });
+    return { ok: true };
+  }),
+
   /** Try a question: the passages an AI writer or the phone agent would get. */
   search: workspaceProcedure
     .input(z.object({ query: z.string().min(1).max(500), productId: ProductId }))
     .query(async ({ ctx, input }) => {
-      const found = await searchKnowledge(ctx.workspace.id, input.query, 5, input.productId ?? null);
+      const found = await searchKnowledge(ctx.workspace.id, input.query, 6, input.productId ?? null);
       return { passages: found, block: formatKnowledge(null, found.slice(0, 3)) };
     }),
 });

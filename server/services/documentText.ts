@@ -40,7 +40,8 @@ export function zipEntry(buf: Buffer, name: string): Buffer | null {
       const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
       const data = buf.subarray(start, start + compressed);
       if (method === 0) return Buffer.from(data);
-      if (method === 8) return inflateRawSync(data);
+      // A small file can unpack into gigabytes: past this it is no document.
+      if (method === 8) return inflateRawSync(data, { maxOutputLength: 100 * 1024 * 1024 });
       return null;
     }
     p += 46 + nameLen + extraLen + commentLen;

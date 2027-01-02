@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DetailFact, DetailHeader, DetailSection, RecordLayout, RecordPage } from "@/components/usip/DetailShell";
 import { ProductDialog } from "@/components/usip/ProductDialog";
+import { CoverageBar } from "@/components/usip/settings/knowledge/Coverage";
 import { WhatItBrought } from "@/components/usip/ProductResults";
 import { QueryError, Shell } from "@/components/usip/Shell";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -57,6 +58,7 @@ export default function ProductDetail() {
   const { isManager: canDescribe, isAdmin: canTeach } = useWorkspaceRole();
   const { can } = usePermissions();
   const view = useProductView();
+  const known = trpc.knowledgeBase.coverage.useQuery(undefined, { enabled: valid }).data?.products.find((x) => x.id === id);
   const [editing, setEditing] = useState(false);
   const p = q.data;
 
@@ -70,6 +72,7 @@ export default function ProductDetail() {
     : null;
   const icpHref = `/are/icp?product=${p.id}`;
   const knowsHref = `/v2/settings/knowledge?product=${p.id}`;
+  const documentsHref = `${knowsHref}&tab=documents`;
 
   // The page it opens may be showing another product's: this one's would not be on it.
   const notHidden = () => { if (view.productId != null && view.productId !== p.id) view.set(p.id); };
@@ -141,11 +144,20 @@ export default function ProductDetail() {
               )}
             </DetailSection>
             <DetailSection title="What the AI knows about it" tag={p.documents.length ? String(p.documents.length) : undefined}
-              action={p.documents.length > 0 && <Link href={knowsHref} className="text-xs underline">{canTeach ? "Add or change" : "Open"}</Link>}>
+              action={<Link href={knowsHref} className="text-xs underline">{canTeach ? "Add or change" : "Open"}</Link>}>
+              {known && (
+                <div className="mb-3 space-y-1.5">
+                  <div className="flex items-center gap-3">
+                    <CoverageBar known={known.known} of={known.of} className="flex-1" />
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{known.known} of {known.of} known</span>
+                  </div>
+                  {known.missing.length > 0 && <p className="text-xs text-muted-foreground">Still missing: {known.missing.slice(0, 4).map((m) => m.label.toLowerCase()).join(", ")}{known.missing.length > 4 ? ` and ${known.missing.length - 4} more` : ""}.</p>}
+                </div>
+              )}
               {p.documents.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  {p.knowledgeSummary?.trim() ? "An overview, and no documents." : "Only what this page says."} Product sheets, prices and FAQs added here are used when the AI writes about it, and in nothing else.{" "}
-                  {canTeach ? <Link href={knowsHref} className="underline">Add documents or web pages</Link> : "An admin can add them."}
+                  {p.knowledgeSummary?.trim() ? "An overview, and no documents." : "No documents yet."} Product sheets, prices and FAQs added here are used when the AI writes about it, and in nothing else.{" "}
+                  {canTeach ? <Link href={documentsHref} className="underline">Add documents or web pages</Link> : "An admin can add them."}
                 </p>
               ) : (
                 <ul className="divide-y divide-border">

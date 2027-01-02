@@ -272,7 +272,8 @@ describe("keeping it per product", () => {
 });
 
 describe("the knowledge page", () => {
-  const show = (search = "") => renderToStaticMarkup(createElement(Router, { ssrPath: "/v2/settings/knowledge", ssrSearch: search } as any, createElement(KnowledgeSection)));
+  // The documents are a tab since 2027-01-02, and the facts come first (knowledgeFacts.test.ts).
+  const show = (search = "") => renderToStaticMarkup(createElement(Router, { ssrPath: "/v2/settings/knowledge", ssrSearch: ["tab=documents", search].filter(Boolean).join("&") } as any, createElement(KnowledgeSection)));
   const doc = (id: number, title: string, productId: number | null) => ({ id, title, productId, status: "ready", enabled: true, sourceType: "text" });
   beforeEach(() => {
     h.screen = {

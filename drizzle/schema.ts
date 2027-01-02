@@ -7331,6 +7331,39 @@ export const knowledgeChunks = mysqlTable(
 );
 export type KnowledgeChunk = typeof knowledgeChunks.$inferSelect;
 
+/**
+ * What a person wrote about the company (productId null) or one product: one
+ * text per topic (shared/knowledgeTopics.ts), and any number of questions with
+ * their answers. Migration 0500; services/knowledgeFacts.ts.
+ */
+export const knowledgeFacts = mysqlTable(
+  "knowledge_facts",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    workspaceId: int("workspaceId").notNull(),
+    productId: int("productId"),
+    /** A topic's key, or `question`. */
+    topic: varchar("topic", { length: 24 }).notNull(),
+    question: varchar("question", { length: 300 }),
+    body: text("body").notNull(),
+    /** in_use | off */
+    state: varchar("state", { length: 12 }).default("in_use").notNull(),
+    /** One text per topic: "<productId or 0>:<topic>". Null for a question. */
+    slot: varchar("slot", { length: 60 }),
+    sourceDocumentId: int("sourceDocumentId"),
+    sourceNote: varchar("sourceNote", { length: 255 }),
+    createdByUserId: int("createdByUserId"),
+    updatedByUserId: int("updatedByUserId"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (t) => ({
+    bySlot: uniqueIndex("ux_kf_slot").on(t.workspaceId, t.slot),
+    byProduct: index("ix_kf_ws_product").on(t.workspaceId, t.productId),
+  }),
+);
+export type KnowledgeFact = typeof knowledgeFacts.$inferSelect;
+
 /** Numbers that must never be called again (asked on a call, or added by hand). Migration 0193. */
 export const callSuppressions = mysqlTable(
   "call_suppressions",

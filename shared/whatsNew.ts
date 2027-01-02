@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "knowledge-facts-and-questions",
+    at: "2027-01-02T20:45:00Z",
+    main: true,
+    title: "Tell Velocity much more about what you sell",
+    body: "The knowledge base now asks what somebody selling a product has to know, one thing at a time, and shows what is still missing: the problem it solves, plans and terms, proof, objections, how people buy. Add the questions people ask with the answer to give, and what the AI must never say. Word files can be added too. All of it goes into emails, replies and chats about that product.",
+    href: "/v2/settings/knowledge",
+  },
+  {
     id: "hub-counts-the-campaigns-there-are",
     at: "2027-01-02T19:45:00Z",
     title: "The hub counts only the campaigns you have",

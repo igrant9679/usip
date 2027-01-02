@@ -339,7 +339,7 @@ async function askOnce<S extends Step>(workspaceId: number, steps: S[], claims: 
       {
         role: "user",
         content:
-          `Facts about the sender:\n<<FACTS\n${senderFacts.slice(0, 14_000) || "(none given)"}\nFACTS>>\n\n` +
+          `Facts about the sender:\n<<FACTS\n${senderFacts.slice(0, 30_000) || "(none given)"}\nFACTS>>\n\n` +
           (brief ? `${brief}\n\n` : "") +
           `The emails:\n${emails.map((i) => `### Email ${i + 1}\nSubject: ${String(steps[i].subject ?? "")}\n\n${String(steps[i].body ?? "")}`).join("\n\n")}\n\n` +
           `Sentences to check:\n${claims.map((c, i) => `${i + 1}. (email ${c.step + 1}, ${c.field}${refused.has(c.text) ? "; already checked, the facts do not say it: leave its support empty and write its email again" : ""}) ${c.text}`).join("\n")}`,
