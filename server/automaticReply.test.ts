@@ -179,6 +179,8 @@ describe("one that gives a new address", () => {
     "Dana Reyes has a new email: dreyes@pine.example. Please do not write to me.",
     `My new email works from March. Until then write to ${OLD}.`,
     "Our new address is info@pine.example.",
+    "My new address is office@pine.example.",
+    "Please do not write to me. Dana Reyes has a new email: dreyes@pine.example.",
     `I am away.\n\nOn Mon, Jan 4, 2027 at 9:00 AM Sam <sam@ourfirm.example> wrote:\n> write to me at my new email sam@ourfirm.example`,
     "",
   ])("not somebody else's, nor a signature: %s", (text) => expect(given(text)).toBeNull());
