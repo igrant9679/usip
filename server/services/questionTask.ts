@@ -9,6 +9,7 @@
  * and ticking the task off takes the reply from the list.
  */
 import { and, eq, inArray, isNull } from "drizzle-orm";
+import { activeTaskStatuses } from "@shared/taskStatus";
 import { emailReplies, tasks, unipileMessages } from "../../drizzle/schema";
 import type { getDb } from "../db";
 
@@ -26,13 +27,10 @@ function askedFrom(ref: string | null | undefined): { where: AskedIn; id: number
   return m ? { where: m[1] as AskedIn, id: Number(m[2]) } : null;
 }
 
-/** A task that still waits to be done. */
-const WAITING = ["open", "in_progress", "snoozed"] as const;
-
 /** Is somebody already asked to answer this one? */
 export async function hasAnswerTask(db: Db, workspaceId: number, where: AskedIn, id: number): Promise<boolean> {
   const [t] = await db.select({ id: tasks.id }).from(tasks)
-    .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.source, "ai"), inArray(tasks.status, [...WAITING]), eq(tasks.autoSource, askedRef(where, id)))).limit(1);
+    .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.source, "ai"), inArray(tasks.status, activeTaskStatuses()), eq(tasks.autoSource, askedRef(where, id)))).limit(1);
   return !!t;
 }
 
@@ -41,7 +39,7 @@ export async function finishAnswerTasks(db: Db, workspaceId: number, where: Aske
   if (!ids.length) return;
   try {
     await db.update(tasks).set({ status: "done", completedAt: new Date(), snoozedUntil: null } as never)
-      .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.source, "ai"), inArray(tasks.status, [...WAITING]), inArray(tasks.autoSource, ids.map((id) => askedRef(where, id)))));
+      .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.source, "ai"), inArray(tasks.status, activeTaskStatuses()), inArray(tasks.autoSource, ids.map((id) => askedRef(where, id)))));
   } catch (e) {
     console.error("[questionTask] finishing the task of an answered question failed:", (e as Error)?.message ?? e);
   }
