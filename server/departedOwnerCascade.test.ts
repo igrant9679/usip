@@ -87,6 +87,14 @@ const SURFACES: Array<{
   gate: RegExp;
 }> = [
   {
+    // 2027-01-01: an answer with interest starts the deal by itself.
+    what: "a deal an answer starts belongs to somebody who works here",
+    file: "server/services/interestDeal.ts",
+    start: "export async function dealFromInterest(",
+    end: "if (!userId) return null;",
+    gate: /await recordOwnerOrNotifyUser\(workspaceId, c\?\.owner \?\? reply\.userId\)/,
+  },
+  {
     // 2027-01-01: whoever looks after a customer, set on its contract.
     what: "a customer is looked after by somebody who works here",
     file: "server/services/customerRevenue.ts",
@@ -619,7 +627,7 @@ describe("every session-less path that names a member gates on active membership
     // 2026-12-31: 58, with the Task and Deal Autopilots' tasks and a sequence's
     // task step, which had no owner at all.
     // 2027-01-01: 62, with a customer's keeper and the tasks from a review.
-    expect(SURFACES.length).toBe(62);
+    expect(SURFACES.length).toBe(63);
     expect(new Set(SURFACES.map((s) => `${s.file}::${s.start}`)).size).toBe(SURFACES.length);
   });
 

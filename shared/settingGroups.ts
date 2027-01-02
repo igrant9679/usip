@@ -109,6 +109,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
       { key: "autoTaskDailyCap", label: "Tasks other parts of Velocity may add, a day" },
       ...dial("meetingAutopilot", "Meeting Autopilot"),
       ...dial("conversationAutopilot", "Conversation Autopilot"),
+      { key: "replyStartsDeal", label: "An answer with interest starts a deal" },
       ...dial("dealAutopilot", "Deal Autopilot"),
       { key: "stageMoveAutopilotMode", label: "Stage Moves", show: mode },
       ...dial("socialAutopilot", "Social Autopilot"),
