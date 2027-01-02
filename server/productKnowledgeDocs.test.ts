@@ -286,16 +286,16 @@ describe("the knowledge page", () => {
     const all = show();
     expect(all).toContain("What the AI knows about");
     expect(all).toContain("Company support");
-    for (const no of ["Ledger manual", "Audit handbook", "Read its website"]) expect(all, no).not.toContain(no);
+    for (const no of ["Ledger manual", "Audit handbook", "Choose pages of its website"]) expect(all, no).not.toContain(no);
     const one = show(`product=${LEDGER}`);
-    for (const has of ["Documents about Ledger", "Overview of Ledger", "Ledger manual", "with the 1 document about the whole company", "Read its website, ledger.example", 'aria-label="What Ledger manual is about"']) expect(one, has).toContain(has);
+    for (const has of ["Documents about Ledger", "Overview of Ledger", "Ledger manual", "with the 1 document about the whole company", "Choose pages of its website, ledger.example", 'aria-label="What Ledger manual is about"']) expect(one, has).toContain(has);
     for (const no of ["Company support</div>", "Audit handbook"]) expect(one, no).not.toContain(no);
     expect(h.screen.lists).toEqual([{ productId: null }, { productId: LEDGER }]);
   });
   it("its website is offered until it has been read", () => {
     h.screen.list.documents[1].sourceUrl = "https://ledger.example/";
-    expect(show(`product=${LEDGER}`)).not.toContain("Read its website");
-    expect(show(`product=${AUDITS}`)).not.toContain("Read its website");
+    expect(show(`product=${LEDGER}`)).not.toContain("Choose pages of its website");
+    expect(show(`product=${AUDITS}`)).not.toContain("Choose pages of its website");
   });
   it("a workspace with no products sees the page as it was", () => {
     h.screen.products = [];
@@ -310,7 +310,7 @@ describe("the knowledge page", () => {
     h.screen.role = "rep";
     const rep = show(`product=${LEDGER}`);
     expect(rep).toContain("Ledger manual");
-    for (const no of ["Choose files", "Read its website", "What Ledger manual is about"]) expect(rep, no).not.toContain(no);
+    for (const no of ["Choose files", "Choose pages of its website", "What Ledger manual is about"]) expect(rep, no).not.toContain(no);
   });
   it("what was typed in one product's overview survives a look at another's", () => {
     const src = read("client/src/components/usip/settings/KnowledgeSection.tsx");

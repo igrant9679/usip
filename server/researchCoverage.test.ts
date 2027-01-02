@@ -60,6 +60,7 @@ const EXCLUDED: Record<string, string> = {
   "server/routers/helpCenter.ts::askAI": "Answers questions about Velocity itself.",
   "server/routers/helpCenter.ts::generateArticleDraft": "Writes help articles about Velocity itself.",
   "server/services/knowledgeBase.ts::generateKnowledgeSummary": "Summarises the workspace's own documents.",
+  "server/services/knowledgeDraft.ts::draftFacts": "Writes down what the workspace's own documents say, for a person to check; research would add what they don't say.",
   "server/routers/aiFeatures.ts::scoreChurnRisk": INTERNAL,
   "server/routers/aiFeatures.ts::bulkScoreChurnRisk": INTERNAL,
   "server/routers/aiFeatures.ts::suggestNextAction": INTERNAL,

@@ -247,6 +247,12 @@ async function startServer() {
     import("../services/are/campaignCounters").then((m) => m.recountRestingCampaigns()));
   setTimeout(recountResting, 130_000);
   setInterval(recountResting, 60 * 60 * 1000);
+  // The web pages in the knowledge bases, each once a week (2027-01-02): a few
+  // an hour, one after the other. It reads the web and writes what it found.
+  const rereadPages = guardOverlap("KnowledgePages", () =>
+    import("../services/knowledgeSite").then((m) => m.rereadStalePages()));
+  setTimeout(rereadPages, 420_000);
+  setInterval(rereadPages, 60 * 60 * 1000);
   // Seed demo guided tours for all workspaces on startup (idempotent)
   setTimeout(() => {
     seedToursForAllWorkspaces().catch((e) =>

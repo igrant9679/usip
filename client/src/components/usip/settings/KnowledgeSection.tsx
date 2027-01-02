@@ -24,14 +24,16 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { confirmAction } from "@/components/usip/Common";
+import { confirmAction, fmtDate } from "@/components/usip/Common";
 import { ProductSelect, useProductChoices } from "@/components/usip/ProductSelect";
-import { CoverageBar, WhatIsMissing } from "@/components/usip/settings/knowledge/Coverage";
+import { CoverageBar, FillIn, WhatIsMissing } from "@/components/usip/settings/knowledge/Coverage";
 import { FactSheet, type Drafts } from "@/components/usip/settings/knowledge/FactSheet";
+import { SitePages, type FoundPage } from "@/components/usip/settings/knowledge/SitePages";
 import { Questions, type QuestionDraft } from "@/components/usip/settings/knowledge/Questions";
 import { tablistProps, tabProps } from "@/lib/tabs";
+import { QUESTION_TOPIC } from "@shared/knowledgeTopics";
 import { urlParam, useUrlState } from "@/lib/urlState";
-import { FileText, Globe, Loader2, RefreshCw, Search, Sparkles, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, FileText, Globe, ListChecks, Loader2, RefreshCw, Search, Sparkles, Trash2, Upload } from "lucide-react";
 import { isAdminRole } from "@shared/roleRank";
 
 function Card({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
@@ -95,6 +97,8 @@ export function KnowledgeSection() {
   const went = useCallback(() => setGo(null), []);
   const coverage = trpc.knowledgeBase.coverage.useQuery();
   const known = productId == null ? coverage.data?.company : coverage.data?.products.find((p) => p.id === productId);
+  const suggestions = trpc.knowledgeBase.facts.useQuery({ productId }).data?.suggestions ?? [];
+  const toRead = suggestions.filter((s) => s.topic === QUESTION_TOPIC).length;
   const selling = (coverage.data?.products ?? []).filter((p) => p.active);
   const [query, setQuery] = useState("");
   const [asked, setAsked] = useState("");
@@ -103,6 +107,12 @@ export function KnowledgeSection() {
   const upload = trpc.knowledgeBase.upload.useMutation({ meta: { silentError: true } });
   const addUrl = trpc.knowledgeBase.addUrl.useMutation({
     onSuccess: () => { setUrl(""); toast.success("Reading the page…"); refresh(); },
+    onError: (e) => toast.error(e.message),
+  });
+  // The pages found on a site, for the product or the company they were looked up for.
+  const [site, setSite] = useState<{ of: number | null; pages: FoundPage[] } | null>(null);
+  const findPages = trpc.knowledgeBase.sitePages.useMutation({
+    onSuccess: ({ pages }, sent) => setSite({ of: sent.productId ?? null, pages }),
     onError: (e) => toast.error(e.message),
   });
   const update = trpc.knowledgeBase.update.useMutation({ onSuccess: refresh, onError: (e) => toast.error(e.message) });
@@ -116,7 +126,15 @@ export function KnowledgeSection() {
     onError: (e) => toast.error(e.message),
   });
   const remove = trpc.knowledgeBase.remove.useMutation({ onSuccess: () => { toast.success("Document deleted"); refresh(); }, onError: (e) => toast.error(e.message) });
-  const reread = trpc.knowledgeBase.refresh.useMutation({ onSuccess: refresh, onError: (e) => toast.error(e.message) });
+  const reread = trpc.knowledgeBase.refresh.useMutation({
+    onSuccess: ({ result }) => {
+      if (result === "changed") toast.success("Read again: the page has changed, and the AI uses what it says now.");
+      if (result === "same") toast.success("Read again: it says the same as before.");
+      refresh();
+      void utils.knowledgeBase.facts.invalidate();
+    },
+    onError: (e) => { toast.error(e.message); refresh(); },
+  });
   const saveSummary = trpc.knowledgeBase.saveSummary.useMutation({
     onSuccess: (_r, sent) => { toast.success("Overview saved"); setSummaryOf(String(sent.productId ?? "company"), null); refresh(); },
     onError: (e) => toast.error(e.message),
@@ -130,8 +148,11 @@ export function KnowledgeSection() {
   const data = list.data;
   const everything = (data?.documents ?? []) as Record<string, any>[];
   const docs = everything.filter((d) => (d.productId ?? null) === productId);
+  const readable = docs.filter((d) => d.status === "ready" && d.enabled).length;
   const shared = everything.filter((d) => d.productId == null && d.enabled && d.status === "ready").length;
-  const site = product?.websiteUrl && !docs.some((d) => d.sourceUrl === product.websiteUrl) ? product.websiteUrl : null;
+  const website = product?.websiteUrl && !docs.some((d) => d.sourceUrl === product.websiteUrl) ? product.websiteUrl : null;
+  /** Pages that say something else than when the overview was written. */
+  const since = docs.filter((d) => d.enabled && d.changedAt && data?.summary && data.summaryUpdatedAt && new Date(d.changedAt) > new Date(data.summaryUpdatedAt));
   const maxBytes = data?.limits.maxUploadBytes ?? 20 * 1024 * 1024;
   const summaryText = summary ?? data?.summary ?? "";
   const summaryChanged = summary !== null && summary !== (data?.summary ?? "");
@@ -183,7 +204,7 @@ export function KnowledgeSection() {
             {TABS.map((t) => (
               <button key={t.id} type="button" {...tabProps(tab === t.id)} onClick={() => setTab(t.id)}
                 className={cn("tap shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors", tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
-                {t.label}
+                {t.label}{t.id === "questions" && isAdmin && toRead > 0 && <span className="ml-1.5 rounded-full bg-primary/10 px-1.5 text-[11px] tabular-nums" title="Found in the documents, and waiting for you">{toRead}</span>}
               </button>
             ))}
           </div>
@@ -193,7 +214,8 @@ export function KnowledgeSection() {
               <Card title={product ? `What Velocity knows about ${product.name}` : "What Velocity knows about the company"}
                 sub={product ? `All of this goes into what the AI writes about ${product.name}, beside what it knows about the company.` : "All of this goes into everything the AI writes, whatever it is selling."}>
                 <WhatIsMissing of={known} productId={productId} canWrite={isAdmin} onDocuments={() => setTab("documents")}
-                  onTopic={(key) => { if (mine[key] === undefined) setFact(key, ""); setGo(key); }} />
+                  onTopic={(key) => { if (mine[key] === undefined && !suggestions.some((s) => s.topic === key)) setFact(key, ""); setGo(key); }} />
+                {isAdmin && <FillIn key={whose} productId={productId} documents={readable} waiting={suggestions.length} onDocuments={() => setTab("documents")} />}
               </Card>
             )}
             {productId == null && selling.length > 0 && (
@@ -202,7 +224,7 @@ export function KnowledgeSection() {
                   {selling.map((p) => (
                     <li key={p.id}>
                       <button type="button" className="tap flex w-full items-center gap-3 rounded-md py-2.5 text-left hover:bg-muted/50" onClick={() => setProductId(p.id)}>
-                        <span className="min-w-0 flex-1 break-words text-[13px] font-medium">{p.name}</span>
+                        <span className="min-w-0 flex-1 break-words text-[13px] font-medium">{p.name}{isAdmin && p.waiting > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">{p.waiting} to read</span>}</span>
                         <CoverageBar known={p.known} of={p.of} className="w-20 shrink-0 sm:w-40" />
                         <span className="w-14 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{p.known} of {p.of}</span>
                       </button>
@@ -248,17 +270,22 @@ export function KnowledgeSection() {
                   <input ref={fileRef} type="file" multiple accept=".pdf,.docx,.txt,.md,application/pdf,text/plain,text/markdown" className="hidden" onChange={(e) => void onFiles(e.target.files)} />
                   <div className="text-[11px] text-muted-foreground">PDF, Word, .txt or .md, up to 20 MB each, {data?.limits.maxDocuments ?? 100} documents in all.</div>
                 </div>
-                <div className="flex gap-2">
-                  <Input aria-label="Page URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://yourcompany.com/pricing" />
+                <div className="flex flex-wrap gap-2">
+                  <Input aria-label="Page URL" className="min-w-0 flex-1 basis-56" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://yourcompany.com/pricing" />
                   <Button size="sm" variant="outline" className="gap-1.5 shrink-0" disabled={!/^https?:\/\/\S+\.\S+/.test(url.trim()) || addUrl.isPending}
                     onClick={() => addUrl.mutate({ url: url.trim(), productId })}>
                     <Globe className="size-3.5" /> Add web page
                   </Button>
+                  <Button size="sm" variant="outline" className="gap-1.5 shrink-0" disabled={!/^https?:\/\/\S+\.\S+/.test(url.trim()) || findPages.isPending}
+                    onClick={() => findPages.mutate({ url: url.trim(), productId })}>
+                    {findPages.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <ListChecks className="size-3.5" />} Find its pages
+                  </Button>
                 </div>
-                {site && (
-                  <button type="button" className="text-xs underline text-muted-foreground hover:text-foreground disabled:opacity-50" disabled={addUrl.isPending}
-                    onClick={() => addUrl.mutate({ url: site, productId })}>
-                    Read its website, {site.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}
+                {site && site.of === productId && <SitePages key={site.pages[0]?.url ?? ""} pages={site.pages} productId={productId} onDone={() => setSite(null)} />}
+                {website && !(site && site.of === productId) && (
+                  <button type="button" className="text-xs underline text-muted-foreground hover:text-foreground disabled:opacity-50" disabled={findPages.isPending}
+                    onClick={() => findPages.mutate({ url: website, productId })}>
+                    Choose pages of its website, {website.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}
                   </button>
                 )}
               </div>
@@ -273,25 +300,27 @@ export function KnowledgeSection() {
             ) : (
               <div className="divide-y divide-border/60 rounded-lg border border-border/70">
                 {docs.map((d) => (
-                  <div key={d.id} className="flex flex-wrap items-center gap-3 px-3.5 py-3 sm:flex-nowrap">
+                  <div key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3 @4xl/page:flex-nowrap">
                     {d.sourceType === "url" ? <Globe className="size-4 shrink-0 text-muted-foreground" /> : <FileText className="size-4 shrink-0 text-muted-foreground" />}
-                    <div className="min-w-0 flex-1 basis-[70%] sm:basis-0">
+                    <div className="min-w-0 flex-1 basis-[80%] @4xl/page:basis-0">
                       <div className="truncate text-[13px] font-medium" title={d.sourceUrl ?? d.title}>{d.title}</div>
-                      <div className={cn("truncate text-xs", d.status === "failed" ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground")}>
+                      <div className={cn("break-words text-xs", d.status === "failed" ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground")}>
                         {d.status === "processing" && <><Loader2 className="mr-1 inline size-3 animate-spin" />Reading…</>}
                         {d.status === "failed" && (d.error ?? "Could not be read")}
                         {d.status === "ready" && [
                           d.pageCount ? `${d.pageCount} page${d.pageCount === 1 ? "" : "s"}` : null,
-                          d.charCount ? `${Math.round(d.charCount / 1000)}k characters` : null,
+                          d.charCount ? `${d.charCount < 1000 ? d.charCount : `${Math.round(d.charCount / 1000)}k`} characters` : null,
                           fmtSize(d.sizeBytes) || null,
                           d.uploadedByName ? `added by ${d.uploadedByName}` : null,
+                          d.sourceType === "url" && d.readAt ? (d.error ? `couldn't be read on ${fmtDate(d.triedAt)}, so what it said on ${fmtDate(d.readAt)} is used` : `read ${fmtDate(d.readAt)}`) : null,
+                          d.changedAt ? `changed ${fmtDate(d.changedAt)}` : null,
                         ].filter(Boolean).join(" · ")}
                       </div>
                     </div>
                     {isAdmin && (
                       <>
                         {products.any && (
-                          <ProductSelect value={d.productId ?? null} none="The whole company" label={`What ${d.title} is about`} className="h-8 w-28 shrink-0 text-xs sm:w-40"
+                          <ProductSelect value={d.productId ?? null} none="The whole company" label={`What ${d.title} is about`} className="h-8 w-auto min-w-24 flex-1 text-xs sm:w-40 sm:flex-none"
                             onChange={(to) => { if (to !== (d.productId ?? null)) move.mutate({ id: d.id, productId: to }); }} />
                         )}
                         {d.sourceType === "url" && (
@@ -324,6 +353,10 @@ export function KnowledgeSection() {
               ? "A short summary that goes with everything the AI writes about it: what it does, for whom, prices and key terms. Drafted from its documents when the first one is added; edit it, or redraft it after adding more."
               : "A short summary every AI prompt and every call carries: what you offer, to whom, prices and key terms. Drafted from your documents when the first one is added; edit it, or redraft it after adding documents. Details beyond it are looked up from the documents as needed."}
           >
+            {since.length > 0 && (
+              <p className="mb-2 flex items-start gap-1.5 text-xs text-muted-foreground"><AlertTriangle className="mt-px size-3.5 shrink-0 text-amber-500" />
+                <span className="min-w-0 break-words">{since.length === 1 ? since[0].title : `${since.length} pages`} changed after this was written. Read it through, or redraft it.</span></p>
+            )}
             <textarea aria-label="Overview"
               value={summaryText}
               onChange={(e) => setSummaryOf(whose, e.target.value)}
@@ -337,7 +370,7 @@ export function KnowledgeSection() {
               {isAdmin && (
                 <>
                   <Button size="sm" disabled={!summaryChanged || saveSummary.isPending} onClick={() => saveSummary.mutate({ summary: summaryText, productId })}>Save</Button>
-                  <Button size="sm" variant="outline" className="gap-1.5" disabled={genSummary.isPending || !docs.some((d) => d.status === "ready" && d.enabled)}
+                  <Button size="sm" variant="outline" className="gap-1.5" disabled={genSummary.isPending || !readable}
                     onClick={() => confirmAction({ title: "Redraft the overview?", description: "It replaces the current overview, including your edits.", confirmLabel: "Redraft" }, () => genSummary.mutate({ productId }))}>
                     {genSummary.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} Redraft from documents
                   </Button>

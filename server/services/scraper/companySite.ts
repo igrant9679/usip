@@ -74,7 +74,7 @@ async function serializePerDomain<T>(domain: string, fn: () => Promise<T>): Prom
 type RobotsRules = { disallow: string[]; allow: string[] };
 const robotsCache = new Map<string, RobotsRules | null>();
 
-async function getRobots(domain: string): Promise<RobotsRules | null> {
+export async function getRobots(domain: string): Promise<RobotsRules | null> {
   if (robotsCache.has(domain)) return robotsCache.get(domain) ?? null;
   try {
     const res = await safeFetch(buildUrl(domain, "/robots.txt"), {
@@ -118,7 +118,7 @@ function parseRobots(text: string): RobotsRules {
   return { disallow, allow };
 }
 
-function isAllowedByRobots(rules: RobotsRules | null, path: string): boolean {
+export function isAllowedByRobots(rules: RobotsRules | null, path: string): boolean {
   if (!rules) return true;
   // Standard precedence: longest match between Allow and Disallow wins.
   let bestAllow = -1;

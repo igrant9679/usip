@@ -8,6 +8,8 @@ import { Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Outdated } from "@/components/usip/settings/knowledge/Outdated";
+import { Suggestion } from "@/components/usip/settings/knowledge/Suggestion";
 import { trpc } from "@/lib/trpc";
 import { topicsFor, TOPIC_MAX_CHARS } from "@shared/knowledgeTopics";
 
@@ -34,6 +36,7 @@ export function FactSheet({ productId, canWrite, drafts, setDraft, go, went }: {
     },
     onError: (e) => toast.error(e.message),
   });
+  const found = new Map((canWrite ? q.data?.suggestions ?? [] : []).map((s) => [s.topic, s]));
   const written = new Map((q.data?.topics ?? []).map((t) => [t.topic, t]));
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -50,6 +53,7 @@ export function FactSheet({ productId, canWrite, drafts, setDraft, go, went }: {
       {topicsFor(productId != null).map((t) => {
         const has = written.get(t.key);
         const draft = drafts[t.key];
+        const suggested = draft === undefined && !has ? found.get(t.key) : undefined;
         const saving = save.isPending && save.variables?.topic === t.key;
         const unchanged = draft === undefined || draft.trim() === (has?.body ?? "");
         return (
@@ -59,7 +63,7 @@ export function FactSheet({ productId, canWrite, drafts, setDraft, go, went }: {
                 <h3 className="text-[13px] font-semibold">{t.label}</h3>
                 {(!has || draft !== undefined) && <p className="mt-0.5 text-xs text-muted-foreground">{t.ask}</p>}
               </div>
-              {canWrite && draft === undefined && (
+              {canWrite && draft === undefined && !suggested && (
                 <Button size="sm" variant={has ? "ghost" : "outline"} className="tap shrink-0 gap-1.5" aria-label={has ? `Change ${t.label}` : `Write ${t.label}`} onClick={() => setDraft(t.key, has?.body ?? "")}>
                   {has && <Pencil className="size-3.5" />} {has ? "Change" : "Write it"}
                 </Button>
@@ -74,7 +78,11 @@ export function FactSheet({ productId, canWrite, drafts, setDraft, go, went }: {
                   <span className="text-[11px] text-muted-foreground tabular-nums">{draft.length}/{TOPIC_MAX_CHARS}</span>
                 </div>
               </div>
-            ) : has ? <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed">{has.body}</p> : !canWrite && <p className="mt-1 text-xs text-muted-foreground">Nothing written yet. An admin can.</p>}
+            ) : suggested ? <Suggestion of={suggested} about={t.label} onChange={() => setDraft(t.key, suggested.body)} />
+              : has ? <>
+                <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed">{has.body}</p>
+                {has.outdated && <Outdated id={has.id} by={has.outdated} about={t.label} canWrite={canWrite} />}
+              </> : !canWrite && <p className="mt-1 text-xs text-muted-foreground">Nothing written yet. An admin can.</p>}
           </section>
         );
       })}

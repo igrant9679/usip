@@ -13,44 +13,57 @@
  *
  * What people write themselves, topic by topic, and the questions they have
  * answered are kept here too (owner, 2027-01-02; services/knowledgeFacts.ts),
- * with how much is known about each product and what is missing.
+ * with how much is known about each product and what is missing. What the
+ * documents already answer can be read out of them (knowledgeDraft.ts): it
+ * waits as a suggestion, used by nothing, until an admin takes it.
  */
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { knowledgeChunks, knowledgeDocuments, knowledgeFacts, products, users, workspaceSettings } from "../../drizzle/schema";
 import { ANSWER_MAX_CHARS, KNOWLEDGE_TOPIC_KEYS, knowledgeCoverage, MAX_QUESTIONS, QUESTION_MAX_CHARS, QUESTION_TOPIC, TOPIC_MAX_CHARS, topicsFor } from "@shared/knowledgeTopics";
 import { productLinksOf, productPriceText } from "@shared/productProfile";
 import { getDb } from "../db";
 import { router } from "../_core/trpc";
+import { claimRow } from "../_core/claim";
 import { adminWsProcedure, workspaceProcedure } from "../_core/workspace";
 import { recordAudit } from "../audit";
 import {
   documentCount,
+  draftFirstOverview,
   generateKnowledgeSummary,
   ingestDocument,
   MAX_DOCUMENTS,
   MAX_UPLOAD_BYTES,
   overviewOf,
+  rereadPage,
   saveOverview,
   SUMMARY_MAX_CHARS,
   type IngestInput,
 } from "../services/knowledgeBase";
 import { productsWithIcp } from "../services/are/icpFor";
 import { assertInWorkspace } from "../services/foreignIds";
-import { questionCount, saveTopic } from "../services/knowledgeFacts";
+import { draftFacts } from "../services/knowledgeDraft";
+import { questionCount, saveTopic, SUGGESTED } from "../services/knowledgeFacts";
+import { pageKey, sitePages } from "../services/knowledgeSite";
 import { docxText } from "../services/documentText";
 import { invalidateKnowledge, searchKnowledge } from "../services/knowledgeSearch";
 import { formatKnowledge } from "../services/knowledgeText";
 
 /** A document still `processing` after this was cut off (a restart mid-extraction). */
 const STALE_PROCESSING_MS = 10 * 60 * 1000;
+/** Counted from when it was last begun: one tried again a month after it was added isn't stuck. */
+const cutOff = (d: { status: string; createdAt: Date; updatedAt: Date | null }) => d.status === "processing" && Date.now() - new Date(d.updatedAt ?? d.createdAt).getTime() > STALE_PROCESSING_MS;
 
 async function requireDb() {
   const db = await getDb();
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
   return db;
 }
+
+/** What was read out of a document goes with it, unless somebody has taken it. */
+const dropSuggestionsFrom = (db: Awaited<ReturnType<typeof requireDb>>, workspaceId: number, documentId: number) =>
+  db.delete(knowledgeFacts).where(and(eq(knowledgeFacts.workspaceId, workspaceId), eq(knowledgeFacts.sourceDocumentId, documentId), eq(knowledgeFacts.state, SUGGESTED)));
 
 /** The product something is about; none = the whole company's. */
 const ProductId = z.number().int().positive().nullable().optional();
@@ -69,6 +82,27 @@ export function uploadKind(fileName: string, mimeType: string, bytes: Uint8Array
 function startIngest(workspaceId: number, id: number, input: IngestInput): void {
   void ingestDocument(workspaceId, id, input).catch((e) => console.error("[Knowledge] ingest crashed:", e));
 }
+
+/** Several pages, one after the other, and the overview when all of them are in. */
+async function ingestPages(workspaceId: number, productId: number | null, pages: Array<{ id: number; url: string }>): Promise<void> {
+  try {
+    for (const p of pages) await ingestDocument(workspaceId, p.id, { kind: "url", url: p.url }, { overview: false });
+    await draftFirstOverview(workspaceId, productId);
+  } catch (e) {
+    console.error("[Knowledge] reading a site crashed:", e);
+  }
+}
+/** The web pages that are in already, about the same thing. */
+async function pagesHere(db: Awaited<ReturnType<typeof requireDb>>, workspaceId: number, productId: number | null): Promise<Set<string>> {
+  const have = await db.select({ url: knowledgeDocuments.sourceUrl }).from(knowledgeDocuments).where(and(
+    eq(knowledgeDocuments.workspaceId, workspaceId), eq(knowledgeDocuments.sourceType, "url"),
+    productId == null ? isNull(knowledgeDocuments.productId) : eq(knowledgeDocuments.productId, productId),
+  ));
+  return new Set(have.map((d) => pageKey(d.url ?? "")));
+}
+/** As many pages as one press adds. */
+const MAX_PAGES_AT_ONCE = 25;
+const WebAddress = z.string().trim().url().max(2000).refine((u) => /^https?:\/\//i.test(u), "Use an http or https address.");
 
 export const knowledgeBaseRouter = router({
   /** Every document, and the overview of the company or of the product asked for. */
@@ -89,10 +123,9 @@ export const knowledgeBaseRouter = router({
       const [u] = await db.select({ name: users.name }).from(users).where(eq(users.id, id)).limit(1);
       names.set(id, u?.name ?? null);
     }
-    const now = Date.now();
     return {
       documents: docs.map((d) => {
-        const stale = d.status === "processing" && now - new Date(d.createdAt).getTime() > STALE_PROCESSING_MS;
+        const stale = cutOff(d);
         return {
           ...d,
           status: stale ? ("failed" as const) : d.status,
@@ -170,16 +203,60 @@ export const knowledgeBaseRouter = router({
       return { id };
     }),
 
-  /** Read a web page again (it may have changed). */
+  /** The pages of a website, to choose from. Reads, and adds nothing. */
+  sitePages: adminWsProcedure.input(z.object({ url: WebAddress, productId: ProductId })).mutation(async ({ ctx, input }) => {
+    const db = await requireDb();
+    const pages = await sitePages(input.url);
+    if (!pages) throw new TRPCError({ code: "BAD_REQUEST", message: "That website didn't answer. Check the address, or add one page at a time." });
+    const here = await pagesHere(db, ctx.workspace.id, input.productId ?? null);
+    return { pages: pages.map((p) => ({ ...p, have: here.has(pageKey(p.url)) })) };
+  }),
+
+  /** Add several pages at once. One that is there already, about the same thing, is left out. */
+  addPages: adminWsProcedure
+    .input(z.object({ urls: z.array(WebAddress).min(1).max(MAX_PAGES_AT_ONCE), productId: ProductId }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      const productId = input.productId ?? null;
+      await assertInWorkspace(db, products, productId, ctx.workspace.id, "Product");
+      const here = await pagesHere(db, ctx.workspace.id, productId);
+      const urls = input.urls.filter((u) => { const k = pageKey(u); return here.has(k) ? false : !!here.add(k); });
+      if (!urls.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Those pages are here already." });
+      const room = MAX_DOCUMENTS - (await documentCount(ctx.workspace.id));
+      if (urls.length > room) throw new TRPCError({ code: "BAD_REQUEST", message: room > 0 ? `There is room for ${room} more ${room === 1 ? "document" : "documents"}. Choose fewer pages, or delete some documents first.` : `The knowledge base holds up to ${MAX_DOCUMENTS} documents; delete one first.` });
+      const pages: Array<{ id: number; url: string }> = [];
+      for (const url of urls) {
+        const u = new URL(url);
+        const ins = await db.insert(knowledgeDocuments).values({
+          workspaceId: ctx.workspace.id, title: `${u.hostname}${u.pathname === "/" ? "" : u.pathname}`.slice(0, 200),
+          sourceType: "url", sourceUrl: u.toString(), status: "processing", enabled: true, productId, uploadedByUserId: ctx.user.id,
+        });
+        pages.push({ id: Number((ins as any)[0]?.insertId ?? (ins as any)?.insertId ?? 0), url: u.toString() });
+      }
+      void ingestPages(ctx.workspace.id, productId, pages);
+      await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: "knowledge_document", entityId: null, after: { pages: pages.map((p) => p.url), productId } });
+      return { added: pages.length };
+    }),
+
+  /** Read a web page again (it may have changed). One that was read before goes on being used if that fails. */
   refresh: adminWsProcedure.input(z.object({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
     const db = await requireDb();
     const [d] = await db.select().from(knowledgeDocuments)
       .where(and(eq(knowledgeDocuments.id, input.id), eq(knowledgeDocuments.workspaceId, ctx.workspace.id))).limit(1);
     if (!d) throw new TRPCError({ code: "NOT_FOUND" });
     if (d.sourceType !== "url" || !d.sourceUrl) throw new TRPCError({ code: "BAD_REQUEST", message: "Only a web page can be refreshed; upload a new copy of a file instead." });
-    await db.update(knowledgeDocuments).set({ status: "processing", error: null }).where(eq(knowledgeDocuments.id, d.id));
-    startIngest(ctx.workspace.id, d.id, { kind: "url", url: d.sourceUrl });
-    return { ok: true };
+    if (d.status === "ready") {
+      const result = await rereadPage(d);
+      if (result === "failed") throw new TRPCError({ code: "BAD_REQUEST", message: "The page couldn't be read just now. What it said before is still used." });
+      return { result };
+    }
+    // Pressed twice it is read once: only who moves it on from what was seen here starts the reading.
+    if (d.status === "failed" || cutOff(d)) {
+      const won = await claimRow(db.update(knowledgeDocuments).set({ status: "processing", error: null, updatedAt: new Date() })
+        .where(and(eq(knowledgeDocuments.id, d.id), eq(knowledgeDocuments.workspaceId, ctx.workspace.id), eq(knowledgeDocuments.status, d.status), eq(knowledgeDocuments.updatedAt, d.updatedAt))));
+      if (won) startIngest(ctx.workspace.id, d.id, { kind: "url", url: d.sourceUrl });
+    }
+    return { result: "started" as const };
   }),
 
   update: adminWsProcedure
@@ -194,6 +271,8 @@ export const knowledgeBaseRouter = router({
       if (Object.keys(patch).length) {
         await db.update(knowledgeDocuments).set(patch)
           .where(and(eq(knowledgeDocuments.id, input.id), eq(knowledgeDocuments.workspaceId, ctx.workspace.id)));
+        // About another product now, or not to be used: so is what it suggested.
+        if (input.productId !== undefined || input.enabled === false) await dropSuggestionsFrom(db, ctx.workspace.id, input.id);
         invalidateKnowledge(ctx.workspace.id);
         await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "knowledge_document", entityId: input.id, after: patch });
       }
@@ -207,6 +286,7 @@ export const knowledgeBaseRouter = router({
     if (!d) throw new TRPCError({ code: "NOT_FOUND" });
     await db.delete(knowledgeChunks).where(and(eq(knowledgeChunks.workspaceId, ctx.workspace.id), eq(knowledgeChunks.documentId, d.id)));
     await db.delete(knowledgeDocuments).where(and(eq(knowledgeDocuments.id, d.id), eq(knowledgeDocuments.workspaceId, ctx.workspace.id)));
+    await dropSuggestionsFrom(db, ctx.workspace.id, d.id);
     invalidateKnowledge(ctx.workspace.id);
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "delete", entityType: "knowledge_document", entityId: d.id, before: { title: d.title } });
     return { ok: true };
@@ -238,13 +318,21 @@ export const knowledgeBaseRouter = router({
     const productId = input.productId ?? null;
     const rows = await db.select({
       id: knowledgeFacts.id, topic: knowledgeFacts.topic, question: knowledgeFacts.question, body: knowledgeFacts.body, state: knowledgeFacts.state,
-      updatedAt: knowledgeFacts.updatedAt, byName: users.name,
+      updatedAt: knowledgeFacts.updatedAt, byName: users.name, sourceNote: knowledgeFacts.sourceNote, documentTitle: knowledgeDocuments.title, documentChangedAt: knowledgeDocuments.changedAt,
     }).from(knowledgeFacts).leftJoin(users, eq(users.id, knowledgeFacts.updatedByUserId))
+      .leftJoin(knowledgeDocuments, and(eq(knowledgeDocuments.id, knowledgeFacts.sourceDocumentId), eq(knowledgeDocuments.workspaceId, ctx.workspace.id)))
       .where(and(eq(knowledgeFacts.workspaceId, ctx.workspace.id), productId == null ? isNull(knowledgeFacts.productId) : eq(knowledgeFacts.productId, productId)))
       .orderBy(asc(knowledgeFacts.id));
+    const kept = rows.filter((r) => r.state !== SUGGESTED);
+    const written = new Set(kept.map((r) => r.topic));
+    /** The page a text was taken from, where it has come to say something else since. */
+    const outdated = (r: (typeof rows)[number]) => (r.documentChangedAt && new Date(r.documentChangedAt) > new Date(r.updatedAt) ? { title: r.documentTitle, at: r.documentChangedAt } : null);
     return {
-      topics: rows.filter((r) => r.topic !== QUESTION_TOPIC).map(({ topic, body, updatedAt, byName }) => ({ topic, body, updatedAt, byName })),
-      questions: rows.filter((r) => r.topic === QUESTION_TOPIC).map((r) => ({ id: r.id, question: r.question ?? "", answer: r.body, on: r.state === "in_use", updatedAt: r.updatedAt, byName: r.byName })),
+      /** Read out of the documents, and waiting for somebody to take them. */
+      suggestions: rows.filter((r) => r.state === SUGGESTED && (r.topic === QUESTION_TOPIC || !written.has(r.topic)))
+        .map((r) => ({ id: r.id, topic: r.topic, question: r.question, body: r.body, quote: r.sourceNote, documentTitle: r.documentTitle })),
+      topics: kept.filter((r) => r.topic !== QUESTION_TOPIC).map((r) => ({ id: r.id, topic: r.topic, body: r.body, updatedAt: r.updatedAt, byName: r.byName, outdated: outdated(r) })),
+      questions: kept.filter((r) => r.topic === QUESTION_TOPIC).map((r) => ({ id: r.id, question: r.question ?? "", answer: r.body, on: r.state === "in_use", updatedAt: r.updatedAt, byName: r.byName, outdated: outdated(r) })),
     };
   }),
 
@@ -254,21 +342,23 @@ export const knowledgeBaseRouter = router({
     const ws = ctx.workspace.id;
     const [sold, facts, documents, described, [s]] = await Promise.all([
       db.select().from(products).where(eq(products.workspaceId, ws)).orderBy(asc(products.name)),
-      db.select({ productId: knowledgeFacts.productId, topic: knowledgeFacts.topic }).from(knowledgeFacts)
-        .where(and(eq(knowledgeFacts.workspaceId, ws), eq(knowledgeFacts.state, "in_use"))),
+      db.select({ productId: knowledgeFacts.productId, topic: knowledgeFacts.topic, state: knowledgeFacts.state }).from(knowledgeFacts)
+        .where(and(eq(knowledgeFacts.workspaceId, ws), inArray(knowledgeFacts.state, ["in_use", SUGGESTED]))),
       db.select({ productId: knowledgeDocuments.productId }).from(knowledgeDocuments)
         .where(and(eq(knowledgeDocuments.workspaceId, ws), eq(knowledgeDocuments.status, "ready"), eq(knowledgeDocuments.enabled, true))),
       productsWithIcp(db, ws),
       db.select({ description: workspaceSettings.companyDescription, valueProposition: workspaceSettings.valueProposition }).from(workspaceSettings).where(eq(workspaceSettings.workspaceId, ws)).limit(1),
     ]);
     const about = (productId: number | null) => ({
-      topics: facts.filter((f) => f.productId === productId).map((f) => f.topic),
+      topics: facts.filter((f) => f.productId === productId && f.state !== SUGGESTED).map((f) => f.topic),
       documents: documents.filter((d) => d.productId === productId).length,
     });
+    /** Suggestions nobody has looked at yet. */
+    const waiting = (productId: number | null) => facts.filter((f) => f.productId === productId && f.state === SUGGESTED).length;
     return {
-      company: knowledgeCoverage({ product: false, ...about(null), profile: { description: s?.description, valueProposition: s?.valueProposition } }),
+      company: { waiting: waiting(null), ...knowledgeCoverage({ product: false, ...about(null), profile: { description: s?.description, valueProposition: s?.valueProposition } }) },
       products: sold.map((p) => ({
-        id: p.id, name: p.name, active: p.active,
+        id: p.id, name: p.name, active: p.active, waiting: waiting(p.id),
         ...knowledgeCoverage({
           product: true, ...about(p.id),
           // "On request" is an answer too.
@@ -276,6 +366,53 @@ export const knowledgeBaseRouter = router({
         }),
       })),
     };
+  }),
+
+  /** Read the documents for what is still asked. What is found waits as suggestions, in place of the last ones. */
+  fillIn: adminWsProcedure.input(z.object({ productId: ProductId })).mutation(async ({ ctx, input }) => {
+    const db = await requireDb();
+    const productId = input.productId ?? null;
+    await assertInWorkspace(db, products, productId, ctx.workspace.id, "Product");
+    const found = await draftFacts(ctx.workspace.id, productId, ctx.user.id);
+    if (!found) throw new TRPCError({ code: "BAD_REQUEST", message: "There is nothing to read yet: add a document or a web page, and wait until it is ready." });
+    return found;
+  }),
+
+  /** Take a suggestion as it stands. Changed first, it is saved like anything else that is typed. */
+  useSuggestion: adminWsProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+    const db = await requireDb();
+    const [s] = await db.select().from(knowledgeFacts)
+      .where(and(eq(knowledgeFacts.id, input.id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.state, SUGGESTED))).limit(1);
+    if (!s) throw new TRPCError({ code: "NOT_FOUND", message: "That suggestion isn't here any more." });
+    if (s.topic === QUESTION_TOPIC) {
+      if ((await questionCount(db, ctx.workspace.id)) >= MAX_QUESTIONS) throw new TRPCError({ code: "BAD_REQUEST", message: `The knowledge base holds up to ${MAX_QUESTIONS} questions; delete one first.` });
+      await db.update(knowledgeFacts).set({ state: "in_use", updatedByUserId: ctx.user.id, updatedAt: new Date() })
+        .where(and(eq(knowledgeFacts.id, s.id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.state, SUGGESTED)));
+    } else {
+      const [has] = await db.select({ id: knowledgeFacts.id }).from(knowledgeFacts)
+        .where(and(eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.topic, s.topic), ne(knowledgeFacts.state, SUGGESTED),
+          s.productId == null ? isNull(knowledgeFacts.productId) : eq(knowledgeFacts.productId, s.productId))).limit(1);
+      if (has) throw new TRPCError({ code: "CONFLICT", message: "Somebody has written this in the meantime. Refresh the page to read it." });
+      await saveTopic(db, ctx.workspace.id, { productId: s.productId, topic: s.topic }, s.body, ctx.user.id, s);
+    }
+    invalidateKnowledge(ctx.workspace.id);
+    await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "create", entityType: s.topic === QUESTION_TOPIC ? "knowledge_question" : "knowledge_topic", entityId: s.topic === QUESTION_TOPIC ? s.id : s.productId, after: { topic: s.topic, question: s.question, body: s.body, productId: s.productId, fromDocument: s.sourceDocumentId } });
+    return { ok: true };
+  }),
+
+  /** Somebody read it against the page that changed: it still holds. */
+  stillRight: adminWsProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+    const db = await requireDb();
+    await db.update(knowledgeFacts).set({ updatedAt: new Date(), updatedByUserId: ctx.user.id })
+      .where(and(eq(knowledgeFacts.id, input.id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), ne(knowledgeFacts.state, SUGGESTED)));
+    return { ok: true };
+  }),
+
+  /** Nothing used it, so nothing changes but the list. */
+  dismissSuggestion: adminWsProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+    const db = await requireDb();
+    await db.delete(knowledgeFacts).where(and(eq(knowledgeFacts.id, input.id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.state, SUGGESTED)));
+    return { ok: true };
   }),
 
   /** One topic's text; an empty one takes it out. */
@@ -305,15 +442,16 @@ export const knowledgeBaseRouter = router({
       const db = await requireDb();
       const productId = input.productId ?? null;
       await assertInWorkspace(db, products, productId, ctx.workspace.id, "Product");
-      const set = { productId, question: input.question, body: input.answer, updatedByUserId: ctx.user.id };
+      const set = { productId, question: input.question, body: input.answer, updatedByUserId: ctx.user.id, updatedAt: new Date() };
       let id = input.id;
       let before: Record<string, unknown> | undefined;
       if (id != null) {
-        const [was] = await db.select({ question: knowledgeFacts.question, body: knowledgeFacts.body, productId: knowledgeFacts.productId }).from(knowledgeFacts)
+        const [was] = await db.select({ question: knowledgeFacts.question, body: knowledgeFacts.body, productId: knowledgeFacts.productId, state: knowledgeFacts.state }).from(knowledgeFacts)
           .where(and(eq(knowledgeFacts.id, id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.topic, QUESTION_TOPIC))).limit(1);
         if (!was) throw new TRPCError({ code: "NOT_FOUND", message: "That question isn't here any more." });
         before = was;
-        await db.update(knowledgeFacts).set(set).where(and(eq(knowledgeFacts.id, id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.topic, QUESTION_TOPIC)));
+        // A suggestion somebody put right is theirs now.
+        await db.update(knowledgeFacts).set({ ...set, ...(was.state === SUGGESTED ? { state: "in_use", sourceDocumentId: null, sourceNote: null } : {}) }).where(and(eq(knowledgeFacts.id, id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.topic, QUESTION_TOPIC)));
       } else {
         if ((await questionCount(db, ctx.workspace.id)) >= MAX_QUESTIONS) throw new TRPCError({ code: "BAD_REQUEST", message: `The knowledge base holds up to ${MAX_QUESTIONS} questions; delete one first.` });
         const ins = await db.insert(knowledgeFacts).values({ workspaceId: ctx.workspace.id, topic: QUESTION_TOPIC, state: "in_use", createdByUserId: ctx.user.id, ...set });
@@ -328,7 +466,7 @@ export const knowledgeBaseRouter = router({
   setQuestion: adminWsProcedure.input(z.object({ id: z.number().int().positive(), on: z.boolean() })).mutation(async ({ ctx, input }) => {
     const db = await requireDb();
     await db.update(knowledgeFacts).set({ state: input.on ? "in_use" : "off", updatedByUserId: ctx.user.id })
-      .where(and(eq(knowledgeFacts.id, input.id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.topic, QUESTION_TOPIC)));
+      .where(and(eq(knowledgeFacts.id, input.id), eq(knowledgeFacts.workspaceId, ctx.workspace.id), eq(knowledgeFacts.topic, QUESTION_TOPIC), ne(knowledgeFacts.state, SUGGESTED)));
     invalidateKnowledge(ctx.workspace.id);
     return { ok: true };
   }),
