@@ -27,6 +27,8 @@ export type Outreach = {
   /** Emails Velocity sent them, and when the last one went, from Velocity or a connected mailbox. */
   sent: number; lastSentAt: Date | null;
   answeredAt: Date | null;
+  /** When an email from the address they have now said that they no longer work there. That is no answer. */
+  leftAt: Date | null;
   /** Every address the emails may be under: theirs now, then the ones before it. */
   addresses: string[];
   /** Why campaigns and playbooks leave them alone. Null when nothing does, or one is working them. */
@@ -45,7 +47,11 @@ export const LIVE_IN_SEQUENCE = ["active", "paused"] as const;
 const LIVE: readonly PlaceState[] = [...LIVE_IN_CAMPAIGN, ...LIVE_IN_SEQUENCE];
 export const isLivePlace = (p: Pick<OutreachPlace, "state">): boolean => LIVE.includes(p.state);
 
-export function placeWords(p: Pick<OutreachPlace, "kind" | "state" | "parked">): string {
+/** Whether the person answered by email: a campaign stops for any email from them, a machine's too. */
+type Answers = Pick<Outreach, "answeredAt" | "leftAt">;
+
+export function placeWords(p: Pick<OutreachPlace, "kind" | "state" | "parked">, o?: Answers): string {
+  if (p.state === "replied" && o && !o.answeredAt) return o.leftAt ? "Stopped: they no longer work there" : "Stopped when a reply came in";
   const said = STATE[p.state] ?? "In it";
   return p.parked && isLivePlace(p) ? `${said}. The ${p.kind} ${PARKED[p.parked]}` : said;
 }
@@ -57,8 +63,8 @@ const NO_ADDRESS = /^No verifiable email address found\b/;
 const NEVER_WORD = /^Never-target word "([^"]+)" in ([a-z ]+)/;
 
 /** The line under a campaign's or sequence's name. */
-export function placeLine(p: Pick<OutreachPlace, "kind" | "state" | "parked" | "why">): string {
-  const said = placeWords(p);
+export function placeLine(p: Pick<OutreachPlace, "kind" | "state" | "parked" | "why">, o?: Answers): string {
+  const said = placeWords(p, o);
   if (!p.why) return said;
   // A reason with a colon of its own gets a sentence of its own.
   if (p.why.includes(":")) return `${said}. ${p.why}`;
@@ -112,9 +118,10 @@ const day = (d: Date) => new Date(d).toLocaleDateString(undefined, { month: "sho
 /** The first thing to know, in one line. */
 export function outreachHeadline(o: Outreach): string {
   if (o.answeredAt) return `They answered on ${day(o.answeredAt)}.`;
+  const since = o.leftAt ? `An email of ${day(o.leftAt)} says they no longer work there.` : "No answer yet.";
   if (o.lastSentAt) return o.sent > 0
-    ? `${o.sent.toLocaleString()} ${o.sent === 1 ? "email" : "emails"} from Velocity, the last on ${day(o.lastSentAt)}. No answer yet.`
-    : `Last written to on ${day(o.lastSentAt)}, from a connected mailbox. No answer yet.`;
+    ? `${o.sent.toLocaleString()} ${o.sent === 1 ? "email" : "emails"} from Velocity, the last on ${day(o.lastSentAt)}. ${since}`
+    : `Last written to on ${day(o.lastSentAt)}, from a connected mailbox. ${since}`;
   return o.places.some(isLivePlace) ? "Nothing has gone out to them yet." : "Nobody has written to them yet.";
 }
 

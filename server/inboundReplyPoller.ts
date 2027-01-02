@@ -51,6 +51,7 @@ import { inviteAnswerOf } from "./services/inviteAnswers";
 import { isAutomaticReply } from "@shared/automaticReply";
 import { inviteStep } from "@shared/inviteAnswer";
 import { inboxRowsOf, whoseEmail } from "./services/sharedInbox";
+import { saysItsSenderLeft } from "./services/namedInReply";
 import { markAreProspectReplied } from "./services/are/stepHold";
 import { businessDomainFromEmail, isConsumerDomain } from "./services/company/normalize";
 
@@ -639,6 +640,7 @@ export async function processInboundReply(received: InboundReplyData) {
   // the bell still says what they did.
   const isReply = !!matchedDraft || !!matchedQueueRow || !!toOneOfUs;
   const invite = inviteAnswerOf(data);
+  const saysLeft = saysItsSenderLeft(data);
 
   // 3. Insert email_reply row (capture the id so the notification can
   //    deep-link "Open in Mailbox" straight to this conversation)
@@ -666,6 +668,7 @@ export async function processInboundReply(received: InboundReplyData) {
     prospectId: matchedProspectId,
     prospectQueueId: matchedQueueRow?.id ?? null,
     campaignId: matchedQueueRow?.campaignId ?? null,
+    saysLeft,
     imapUid: data.imapUid,
     receivedAt: data.receivedAt,
     ...(isReply && inviteStep(invite, null) === "nothing" ? { handledAt: new Date(), handledBy: "system", autoActionTaken: `invite_${invite!.kind}` } : {}),
@@ -685,6 +688,19 @@ export async function processInboundReply(received: InboundReplyData) {
   if (answeredFrom) {
     await handledOrRetried(`[InboundReplyPoller] stopping the campaign for reply ${emailReplyId}`,
       async () => { await markAreProspectReplied(db, data.workspaceId, answeredFrom); });
+  }
+  // 3c. "I no longer work there" counts as no answer (services/replyScope), so
+  //     their address is set aside now and not when somebody sorts the reply:
+  //     with the Autopilot off nobody does, and they would stand among the
+  //     people to write to again. It only ever holds mail back.
+  if (isReply && saysLeft) {
+    await handledOrRetried(`[InboundReplyPoller] setting aside the address of reply ${emailReplyId}`, async () => {
+      const { noteLeaver } = await import("./services/referralHandler");
+      await noteLeaver(data.workspaceId, {
+        id: emailReplyId, fromEmail: data.fromEmail, fromName: data.fromName, subject: data.subject, bodyText: data.bodyText, bodyHtml: data.bodyHtml, replyClass: null, receivedAt: data.receivedAt,
+        prospectId: matchedProspectId ?? null, contactId: matchedContactId ?? null, leadId: matchedLeadId ?? null, accountId: matchedAccountId ?? null,
+      });
+    });
   }
   // The lead's score is re-read on the next hourly re-score (audit P12). The
   // scorer counts only genuine replies, so a private message changes nothing.

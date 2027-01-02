@@ -20,7 +20,7 @@ import { cancelWakeForReply } from "./replierEnrollments";
 import { isAutomaticReply } from "@shared/automaticReply";
 import { AUTO_REPLY_CLASS, genuineReplyScope, notAnAwayNote } from "./replyScope";
 import { filedAsAutomatic } from "./automaticReply";
-import { newAddresses, saysTheyLeft } from "./namedInReply";
+import { newAddresses, saysItsSenderLeft } from "./namedInReply";
 import { inviteAnswerOf } from "./inviteAnswers";
 import { affectedRowsOf } from "../_core/claim";
 import { dealFromInterest } from "./interestDeal";
@@ -300,7 +300,7 @@ export async function applyReplyAction(workspaceId: number, reply: any, byUser: 
   const db = await getDb();
   if (!db) return "none";
   // An automatic "I am no longer with …" is no away note: nobody comes back.
-  const cls = reply.replyClass === AUTO_REPLY_CLASS && saysTheyLeft(replyText(reply), reply.fromName) ? LEFT_CLASS : (reply.replyClass as string);
+  const cls = reply.replyClass === AUTO_REPLY_CLASS && saysItsSenderLeft(reply) ? LEFT_CLASS : (reply.replyClass as string);
   const name = reply.fromName || reply.fromEmail;
   const rel = replyRelated(reply);
   let action = "none";

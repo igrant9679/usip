@@ -234,6 +234,13 @@ async function startServer() {
       console.error("[ResearchSource] startup marking failed:", e)
     );
   }, 90_000);
+  // Emails that say "I no longer work there" and came before they were read for
+  // it (2027-01-02). Idempotent; after the migrations (0498 adds the column).
+  setTimeout(() => {
+    import("../services/leaverNotices").then((m) => m.markAllLeaverNotices()).catch((e) =>
+      console.error("[LeaverNotices] startup marking failed:", e)
+    );
+  }, 100_000);
   // Seed demo guided tours for all workspaces on startup (idempotent)
   setTimeout(() => {
     seedToursForAllWorkspaces().catch((e) =>

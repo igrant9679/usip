@@ -25,7 +25,7 @@ import { upsertPersonForRow } from "./personLink";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 export type ReplyRow = Pick<typeof emailReplies.$inferSelect,
-  "id" | "fromEmail" | "fromName" | "bodyText" | "bodyHtml" | "replyClass" | "receivedAt" | "prospectId" | "contactId" | "leadId" | "accountId">;
+  "id" | "fromEmail" | "fromName" | "bodyText" | "bodyHtml" | "replyClass" | "receivedAt" | "prospectId" | "contactId" | "leadId" | "accountId"> & { subject?: string | null };
 /** Someone a reply names. `written`: their name stands there; otherwise it is "" or spelled from the address, for a person to check. `said` is their sentence. */
 export type Named = { email: string; firstName: string; lastName: string; written: boolean; said: string };
 
@@ -247,6 +247,13 @@ export function saysTheyLeft(text: string, ...names: Array<string | null | undef
     return said.length > 0 && them.has(said[said.length - 1]!);
   });
 }
+
+/** A mail program can put it in front of the subject, and leave the text empty: "No longer with Pine County Re: …". */
+const SUBJECT_LEFT = new RegExp(String.raw`^[^\p{L}]*(?:I(?:[’']m| am) )?${NO_LONGER}`, "iu");
+
+/** The same of an email as it is stored: does it say that its sender no longer works there? */
+export const saysItsSenderLeft = (r: { fromName?: string | null; subject?: string | null; bodyText?: string | null; bodyHtml?: string | null }): boolean =>
+  SUBJECT_LEFT.test(String(r.subject ?? "").replace(/\s+/g, " ")) || saysTheyLeft(replyText(r), r.fromName);
 
 /** For each reply, the people it names and who of them is in People already. */
 export async function namedPeople(db: Db, workspaceId: number, replies: ReplyRow[]): Promise<Map<number, Array<Named & { personId: number | null }>>> {

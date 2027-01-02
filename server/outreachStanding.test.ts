@@ -46,7 +46,7 @@ beforeEach(() => { h.db = makeSqlFakeDb({ roles: { [WS]: "rep" }, wsId: () => WS
 describe("what the page is told", () => {
   it("nobody has written, nothing has them, nothing stops anyone", async () => {
     person();
-    expect(await standing()).toEqual({ places: [], sent: 0, lastSentAt: null, answeredAt: null, addresses: ["pat@pine.example"], stop: null });
+    expect(await standing()).toEqual({ places: [], sent: 0, lastSentAt: null, answeredAt: null, leftAt: null, addresses: ["pat@pine.example"], stop: null });
   });
 
   it("a campaign that left them out, with its reason, and the one still writing first", async () => {
@@ -134,7 +134,7 @@ describe("what the page is told", () => {
   });
 });
 
-const none: Outreach = { places: [], sent: 0, lastSentAt: null, answeredAt: null, addresses: ["pat@pine.example"], stop: null };
+const none: Outreach = { places: [], sent: 0, lastSentAt: null, answeredAt: null, leftAt: null, addresses: ["pat@pine.example"], stop: null };
 const place = (over: Partial<OutreachPlace> = {}): OutreachPlace => ({ kind: "campaign", id: 8, name: "Counties", state: "enrolled", parked: null, why: null, at: null, ...over });
 
 describe("in words", () => {

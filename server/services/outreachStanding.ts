@@ -53,7 +53,7 @@ export async function outreachFor(db: Db, workspaceId: number, personId: number,
       contactIds.length ? inArray(enrollments.contactId, contactIds) : sql`false`, leadIds.length ? inArray(enrollments.leadId, leadIds) : sql`false`)));
 
   const me = { type: "prospect" as const, id: p.id, personId: p.id, name: "", title: p.title, company: p.company, email: p.email, linkedinUrl: p.linkedinUrl, companyDomain: p.companyDomain };
-  const [inCampaigns, inSequences, sent, sentBefore, answered, byHand, verdicts, optedOut] = await Promise.all([
+  const [inCampaigns, inSequences, sent, sentBefore, answered, left, byHand, verdicts, optedOut] = await Promise.all([
     Promise.all([queued(eq(prospectQueue.personProspectId, personId)), addresses.length ? queued(inArray(prospectQueue.email, addresses)) : []]).then((r) => r.flat()),
     enrolled,
     email ? db.select({ n: count(), at: max(emailLog.sentAt) }).from(emailLog)
@@ -62,6 +62,9 @@ export async function outreachFor(db: Db, workspaceId: number, personId: number,
       .where(and(eq(emailLog.workspaceId, workspaceId), inArray(emailLog.toEmail, before), arrived())) : [],
     addresses.length ? db.select({ at: max(emailReplies.receivedAt) }).from(emailReplies)
       .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.fromEmail, addresses), anAnswer())) : [],
+    // Of the address they have now: whoever has a new one has been found again.
+    email ? db.select({ at: max(emailReplies.receivedAt) }).from(emailReplies)
+      .where(and(eq(emailReplies.workspaceId, workspaceId), eq(emailReplies.fromEmail, email), eq(emailReplies.saysLeft, true))) : [],
     addresses.length ? sentFromMailboxes(db, workspaceId, addresses, new Date(now - SENT_LOOKBACK_DAYS * DAY))
       .then(async (mails) => [...mails.filter((m) => m.to === email), ...await thatArrived(db, workspaceId, mails.filter((m) => m.to !== email))]) : [],
     screenForSequence(db, workspaceId, [me]), suppressedAmong(db, workspaceId, [me]),
@@ -88,6 +91,7 @@ export async function outreachFor(db: Db, workspaceId: number, personId: number,
     sent: Number(sent[0]?.n ?? 0) + Number(sentBefore[0]?.n ?? 0),
     lastSentAt: times.length ? new Date(Math.max(...times)) : null,
     answeredAt: answered[0]?.at ? new Date(answered[0].at) : null,
+    leftAt: left[0]?.at ? new Date(left[0].at) : null,
     addresses,
     // Somebody who asked to stop is that first, checked address or not. Being
     // in a campaign is no reason to leave them alone: the list above says it.
