@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "links-in-answers",
+    title: "A drafted answer can carry the right video or page",
+    body: "Add a product's videos, demos and pages under Links the AI may give, on the product's page. When somebody asks something one of them answers, the drafted reply gives that link, one at most, and you read it before it goes.",
+    href: "/products",
+    at: "2027-01-02T02:00:00Z",
+  },
+  {
     id: "relationships",
     title: "See how every live relationship is doing, the weakest first",
     body: "Relationships, a tab of Companies, lists each company with an open deal, a contract or a recent conversation. Each has a score worked out from what is on record, what costs it points, and the one thing to do: draft a check-in, or open the deal the step belongs to. See yours, or everyone's.",

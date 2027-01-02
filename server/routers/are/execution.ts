@@ -47,6 +47,7 @@ import { choosePoolAccount } from "../../emailDelivery";
 import { openingStageFor } from "../../_core/stageSemantics";
 import { findOrCreateAccount } from "../../services/crmMatching";
 import { putOnDealQuietly } from "../../services/dealPeople";
+import { openDealWith } from "../../services/pageDeals";
 import { stopCampaignsFor } from "../../services/are/businessBegins";
 import { invokeLLM } from "../../_core/llm";
 import { router } from "../../_core/trpc";
@@ -238,7 +239,9 @@ export async function promoteProspectToCrm(
   }
 
   let opportunityId: number | undefined;
-  if (opts.createOpportunity) {
+  // Somebody may have started the deal already, from their answer or their page: a second one would count it twice (2027-01-02).
+  const already = opts.createOpportunity ? await openDealWith(db, workspaceId, contactId, prospect.linkedOpportunityId) : null;
+  if (opts.createOpportunity && !already) {
     const [intel] = await db.select().from(prospectIntelligence)
       .where(and(eq(prospectIntelligence.prospectQueueId, prospectQueueId), eq(prospectIntelligence.workspaceId, workspaceId))).limit(1);
     // prospectIntelligence stores these as TOP-LEVEL json columns — there is
@@ -312,7 +315,7 @@ export async function promoteProspectToCrm(
   await db.update(prospectQueue)
     .set({
       linkedContactId: contactId,
-      ...(opportunityId ? { linkedOpportunityId: opportunityId } : {}),
+      ...(opportunityId ?? already ? { linkedOpportunityId: (opportunityId ?? already)! } : {}),
     })
     .where(and(eq(prospectQueue.id, prospectQueueId), eq(prospectQueue.workspaceId, workspaceId)));
 
