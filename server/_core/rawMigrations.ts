@@ -6206,6 +6206,16 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `email_replies` ADD COLUMN `saysLeft` boolean NULL",
     ],
   },
+  {
+    // A check-in somebody snoozed or deleted (owner, 2027-01-02). Check-ins are
+    // worked out, not kept, so what is kept is that one is put away: until
+    // `until`, or where that is NULL until somebody is in touch after `heldAt`.
+    // One release ahead of the code.
+    name: "0499_check_in_holds.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `check_in_holds` (`id` int AUTO_INCREMENT PRIMARY KEY, `workspaceId` int NOT NULL, `accountId` int NOT NULL, `until` timestamp NULL, `heldAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, `byUserId` int NULL, UNIQUE KEY `ux_cih_account` (`workspaceId`, `accountId`))",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------
