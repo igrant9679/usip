@@ -51,6 +51,7 @@ import { Link } from "wouter";
 import { toast } from "sonner";
 import { useState } from "react";
 import { groupHubCampaigns, refreshHub } from "./areHubModel";
+import { HubCampaign, HubGroup, type HubCampaignRow } from "@/components/usip/are/HubCampaigns";
 import { ProspectQualityCard } from "@/components/usip/are/ProspectQualityCard";
 import { AreaChart, Area, ResponsiveContainer, Tooltip } from "recharts";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
@@ -136,7 +137,7 @@ function AgentCard({ name, description, icon: Icon, color, href, stat, statLabel
 }
 
 /* ─── Campaign row ─────────────────────────────────────────────────────────── */
-function CampaignRow({ c }: { c: any }) {
+function CampaignRow({ c }: { c: HubCampaignRow }) {
   const total = c.prospectsDiscovered ?? 0;
   const contacted = c.prospectsContacted ?? 0;
   const replied = c.prospectsReplied ?? 0;
@@ -149,48 +150,46 @@ function CampaignRow({ c }: { c: any }) {
     : "bg-amber-500/15 text-amber-800 dark:text-amber-400 border-amber-500/30";
 
   return (
-    <Link href={`/are/campaigns/${c.id}`}>
-      <div className="group flex items-center gap-4 rounded-xl border bg-card px-4 py-3.5 hover:border-primary/30 hover:shadow-sm transition-all cursor-pointer">
-        {/* Status dot */}
-        <div className="size-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+    <HubCampaign c={c} className="bg-card hover:shadow-sm">
+      {/* Status dot */}
+      <div className="size-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
 
-        {/* Name + progress */}
-        <div className="flex-1 min-w-0 space-y-1.5">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium truncate">{c.name}</span>
-            <Badge variant="outline" className={`text-[10px] px-1.5 py-0 border ${autonomyColor}`}>
-              {areAutonomyLabel(c.autonomyMode)}
-            </Badge>
-          </div>
-          <div className="flex items-center gap-2">
-            <Progress value={progress} className="h-1.5 flex-1" />
-            <span className="text-[11px] text-muted-foreground shrink-0">{progress}% contacted</span>
-          </div>
+      {/* Name + progress */}
+      <div className="flex-1 min-w-0 space-y-1.5">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-medium truncate">{c.name}</span>
+          <Badge variant="outline" className={`text-[10px] px-1.5 py-0 border ${autonomyColor}`}>
+            {areAutonomyLabel(c.autonomyMode)}
+          </Badge>
         </div>
-
-        {/* Mini stats */}
-        <div className="hidden sm:flex items-center gap-5 shrink-0 text-center">
-          <div>
-            <div className="text-sm font-semibold tabular-nums">{total}</div>
-            <div className="text-[10px] text-muted-foreground">found</div>
-          </div>
-          <div>
-            <div className="text-sm font-semibold tabular-nums">{contacted}</div>
-            <div className="text-[10px] text-muted-foreground">sent</div>
-          </div>
-          <div>
-            <div className="text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{replied}</div>
-            <div className="text-[10px] text-muted-foreground">replied</div>
-          </div>
-          <div>
-            <div className="text-sm font-semibold tabular-nums text-violet-600 dark:text-violet-400">{meetings}</div>
-            <div className="text-[10px] text-muted-foreground">meetings</div>
-          </div>
+        <div className="flex items-center gap-2">
+          <Progress value={progress} className="h-1.5 flex-1" />
+          <span className="text-[11px] text-muted-foreground shrink-0">{progress}% contacted</span>
         </div>
-
-        <ArrowRight className="size-4 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0" />
       </div>
-    </Link>
+
+      {/* Mini stats */}
+      <div className="hidden sm:flex items-center gap-5 shrink-0 text-center">
+        <div>
+          <div className="text-sm font-semibold tabular-nums">{total}</div>
+          <div className="text-[10px] text-muted-foreground">found</div>
+        </div>
+        <div>
+          <div className="text-sm font-semibold tabular-nums">{contacted}</div>
+          <div className="text-[10px] text-muted-foreground">sent</div>
+        </div>
+        <div>
+          <div className="text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{replied}</div>
+          <div className="text-[10px] text-muted-foreground">replied</div>
+        </div>
+        <div>
+          <div className="text-sm font-semibold tabular-nums text-violet-600 dark:text-violet-400">{meetings}</div>
+          <div className="text-[10px] text-muted-foreground">meetings</div>
+        </div>
+      </div>
+
+      <ArrowRight className="size-4 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0" />
+    </HubCampaign>
   );
 }
 
@@ -551,62 +550,14 @@ export default function AREHub() {
               </div>
             )}
 
-            {/* Paused campaigns */}
-            {pausedCampaigns.length > 0 && (
-              <div className="mt-4 space-y-2">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider">Paused ({pausedCampaigns.length})</div>
-                {pausedCampaigns.slice(0, 3).map((c) => (
-                  <Link key={c.id} href={`/are/campaigns/${c.id}`}>
-                    <div className="flex items-center gap-3 rounded-xl border bg-card/50 px-4 py-3 hover:border-primary/30 transition-all cursor-pointer">
-                      <div className="size-2 rounded-full bg-amber-400 shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium truncate">{c.name}</div>
-                        <div className="text-xs text-muted-foreground">{c.prospectsContacted ?? 0} contacted</div>
-                      </div>
-                      <ArrowRight className="size-4 text-muted-foreground shrink-0" />
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-
-            {/* Draft campaigns — configured but never activated */}
-            {draftCampaigns.length > 0 && (
-              <div className="mt-4 space-y-2">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider">Draft ({draftCampaigns.length})</div>
-                {draftCampaigns.slice(0, 3).map((c) => (
-                  <Link key={c.id} href={`/are/campaigns/${c.id}`}>
-                    <div className="flex items-center gap-3 rounded-xl border border-dashed bg-card/50 px-4 py-3 hover:border-primary/30 transition-all cursor-pointer">
-                      <div className="size-2 rounded-full bg-muted-foreground/40 shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium truncate">{c.name}</div>
-                        <div className="text-xs text-muted-foreground">Not activated — nothing has sent</div>
-                      </div>
-                      <ArrowRight className="size-4 text-muted-foreground shrink-0" />
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-
-            {/* Completed campaigns — ran to the end (A61: they were listed as drafts) */}
-            {completedCampaigns.length > 0 && (
-              <div className="mt-4 space-y-2">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider">Completed ({completedCampaigns.length})</div>
-                {completedCampaigns.slice(0, 3).map((c) => (
-                  <Link key={c.id} href={`/are/campaigns/${c.id}`}>
-                    <div className="flex items-center gap-3 rounded-xl border bg-card/50 px-4 py-3 hover:border-primary/30 transition-all cursor-pointer">
-                      <CheckCircle2 className="size-3.5 text-muted-foreground shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium truncate">{c.name}</div>
-                        <div className="text-xs text-muted-foreground">Completed · {c.prospectsContacted ?? 0} contacted</div>
-                      </div>
-                      <ArrowRight className="size-4 text-muted-foreground shrink-0" />
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
+            <HubGroup title="Paused" campaigns={pausedCampaigns} said={(c) => `${c.prospectsContacted ?? 0} contacted`}
+              mark={<div className="size-2 rounded-full bg-amber-400 shrink-0" />} />
+            {/* Configured but never activated. */}
+            <HubGroup title="Draft" campaigns={draftCampaigns} dashed said={() => "Not activated — nothing has sent"}
+              mark={<div className="size-2 rounded-full bg-muted-foreground/40 shrink-0" />} />
+            {/* Ran to the end (A61: they were listed as drafts). */}
+            <HubGroup title="Completed" campaigns={completedCampaigns} said={(c) => `Completed · ${c.prospectsContacted ?? 0} contacted`}
+              mark={<CheckCircle2 className="size-3.5 text-muted-foreground shrink-0" />} />
           </section>
 
           {/* Signal feed — 2/5, beside the campaigns (A61). It came after the

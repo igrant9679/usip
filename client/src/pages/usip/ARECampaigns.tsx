@@ -6,6 +6,7 @@ import { accentText } from "@/lib/accentFill";
 import { SendingStatusBar } from "@/components/usip/SendingStatusBar";
 import { ProductSelect } from "@/components/usip/ProductSelect";
 import { ProductFilterGroup } from "@/components/usip/ProductSwitch";
+import { CampaignProductDialog } from "@/components/usip/are/CampaignProductDialog";
 import { useProductView } from "@/hooks/useProductView";
 import { OutreachExplainer } from "@/components/usip/OutreachExplainer";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +29,7 @@ import {
   CheckCircle2,
   Loader2,
   Pause,
+  Package,
   Play,
   Plus,
   Radar,
@@ -464,6 +466,8 @@ export default function ARECampaigns() {
   };
 
   type CampaignRow = NonNullable<typeof campaigns>[number];
+  // Whose "What it sells" is being changed, from its menu (owner, 2027-01-02).
+  const [selling, setSelling] = useState<CampaignRow | null>(null);
   const campaignName = (c: CampaignRow, width = "") => (
     <span className="flex min-w-0 items-center gap-2">
       <span className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: STATUS_COLOR[c.status] ?? "#94A3B8" }} />
@@ -521,6 +525,7 @@ export default function ARECampaigns() {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => navigate(`/are/campaigns/${c.id}`)}><ArrowRight className="size-4 mr-2" /> Open</DropdownMenuItem>
+          {!c.archivedAt && <DropdownMenuItem title="Choose the product or service this campaign is about" onClick={() => setSelling(c)}><Package className="size-4 mr-2" /> What it sells</DropdownMenuItem>}
           <DropdownMenuItem disabled={clone.isPending} title="Copy this campaign's setup into a new draft" onClick={() => clone.mutate({ id: c.id })}>
             <Copy className="size-4 mr-2" /> Clone
           </DropdownMenuItem>
@@ -555,6 +560,7 @@ export default function ARECampaigns() {
 
   return (
     <Shell title="Campaigns" byProduct>
+      {selling && <CampaignProductDialog key={selling.id} campaign={selling} onClose={() => setSelling(null)} />}
       <ListPage accent={accent}>
         <ListPageHeader
           icon={Megaphone}

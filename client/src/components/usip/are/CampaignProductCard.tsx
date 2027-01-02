@@ -13,17 +13,34 @@ import { ProductSelect, useProductChoices } from "@/components/usip/ProductSelec
 import { invalidateCampaignReads } from "@/lib/entityCache";
 import { useRegisterDraft } from "./settingsDrafts";
 
-export function CampaignProductCard({ campaign }: { campaign: { id: number; productId: number | null } }) {
+/** Saves it, and refreshes every screen that shows it. */
+export function useSaveCampaignProduct() {
   const utils = trpc.useUtils();
-  const products = useProductChoices();
-  const [product, setProduct] = useState<number | null>(campaign.productId);
-  useEffect(() => setProduct(campaign.productId), [campaign.productId]);
-  const update = trpc.are.campaigns.update.useMutation({
+  return trpc.are.campaigns.update.useMutation({
     onError: (e) => toast.error(e.message),
     onSuccess: async () => {
       await Promise.all([invalidateCampaignReads(utils), utils.products.invalidate()]);
     },
   });
+}
+
+/** What choosing one does, wherever it is chosen. */
+export function CampaignProductNote({ product }: { product: number | null }) {
+  const products = useProductChoices();
+  return (
+    <p className="text-[11px] text-muted-foreground leading-relaxed">
+      With one chosen, whatever Targeting leaves blank comes from that product's own customer profile, and the AI writes about it alone.
+      Emails already written keep their words until you regenerate them.
+      {product != null && <> <Link href={`/products/${product}`} className="underline">Open {products.nameOf(product) ?? "the product"}</Link></>}
+    </p>
+  );
+}
+
+export function CampaignProductCard({ campaign }: { campaign: { id: number; productId: number | null } }) {
+  const products = useProductChoices();
+  const [product, setProduct] = useState<number | null>(campaign.productId);
+  useEffect(() => setProduct(campaign.productId), [campaign.productId]);
+  const update = useSaveCampaignProduct();
   // The Settings tab's one Save writes this draft too (U11).
   useRegisterDraft("product", {
     label: "Product",
@@ -44,11 +61,7 @@ export function CampaignProductCard({ campaign }: { campaign: { id: number; prod
       <CardContent className="px-4 pb-4 space-y-1.5">
         <Label htmlFor="campaign-product" className="text-xs">Product or service</Label>
         <ProductSelect id="campaign-product" value={product} onChange={setProduct} none="Nothing in particular" className="h-8 text-xs" />
-        <p className="text-[11px] text-muted-foreground leading-relaxed">
-          With one chosen, whatever Targeting leaves blank comes from that product's own customer profile, and the AI writes about it alone.
-          Emails already written keep their words until you regenerate them.
-          {product != null && <> <Link href={`/products/${product}`} className="underline">Open {products.nameOf(product) ?? "the product"}</Link></>}
-        </p>
+        <CampaignProductNote product={product} />
       </CardContent>
     </Card>
   );
