@@ -83,7 +83,7 @@ export function StageGuideDialog({ stage, saving, onClose, onSave }: {
   const problem = goal.trim().length > MAX_GOAL ? `What the stage is for is too long: keep it under ${MAX_GOAL} characters.` : stepsProblem(text);
   return (
     <FormDialog open onOpenChange={(o) => { if (!o) onClose(); }} title={`What to do in "${stage.label}"`} isPending={saving}
-      onSubmit={() => { if (problem) toast.error(problem); else onSave({ goal: goal.trim(), steps: typedSteps(text) }); }}>
+      onSubmit={(f) => { if (problem) toast.error(problem); else onSave({ goal: String(f.get("goal") ?? "").trim(), steps: typedSteps(String(f.get("steps") ?? "")) }); }}>
       <p className="text-sm text-muted-foreground">Everybody sees this on a deal in this stage, and ticks the steps off as they go.</p>
       <Field name="goal" label="What this stage is for" placeholder="e.g. Show it working on their own case" value={goal} onChange={(e) => setGoal(e.target.value)} />
       <TextareaField name="steps" label="Steps, one on each line" rows={6} value={text} onChange={(e) => setText(e.target.value)} />

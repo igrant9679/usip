@@ -142,7 +142,7 @@ describe("R37: territories, pipelines and alerts", () => {
     expect(pipes).toContain("{canEdit && <Button size=\"sm\" onClick={() => { setProduct(null); setNewOpen(true); }}>");
     expect(block(pipes, "{canEdit && (\n                        <Button aria-label=\"Delete stage\"", "</Button>")).toContain("askDeleteStage(s)");
     expect(pipes).toContain("<input type=\"checkbox\" disabled={!canEdit} checked={s.isWon}");
-    expect(block(pipes, "{canEdit ? (\n                <div className=\"flex items-center gap-1\">", "An admin changes pipelines and stages.")).toContain("setRenameOpen(true)");
+    expect(block(pipes, "{canEdit ? (\n                <div className=\"flex flex-wrap items-center gap-1\">", "An admin changes pipelines and stages.")).toContain("setRenameOpen(true)");
     const alerts = read("client/src/pages/usip/PipelineAlerts.tsx");
     expect(alerts).toContain("const canDismiss = isManager || (alert.opportunity?.ownerUserId != null && alert.opportunity.ownerUserId === user?.id);");
     expect(block(alerts, "{canDismiss && (", "</Button>")).toContain("dismiss.mutate({ alertId: alert.id })");
