@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "voice-goodbye-to-the-end",
+    title: "AI calls no longer hang up in the middle of a goodbye",
+    body: "After agreeing a meeting, an agent could be cut off eight seconds into its last words. The call now ends when the goodbye has been heard. If the person says something during it, the agent listens, answers, and ends the call once they are done.",
+    href: "/v2/calls?view=ai",
+    at: "2027-01-02T16:50:00Z",
+  },
+  {
     id: "history-follows-the-person",
     title: "Correcting an address no longer hides what was sent",
     body: "Put an email address right, or merge two rows of one person, and their page and People's Outreach filter still show what was sent before and what they answered. They had read as somebody nobody had written to. An email that came back undelivered doesn't count, and somebody who asked you to stop stays left alone at the new address.",

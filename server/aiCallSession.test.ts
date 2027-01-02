@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./db", () => ({ getDb: async () => null }));
 
-import { CallSession, HELLO_GRACE_MS, OPENING_MAX_MS, REPLY_OVERDUE_MS, SILENT_PICKUP_MS, sessionUpdate, type CallContext, type SessionDeps } from "./services/voiceRelay";
+import { CallSession, GOODBYE_GRACE_MS, HELLO_GRACE_MS, OPENING_MAX_MS, QUIET_AFTER_GOODBYE_MS, REPLY_OVERDUE_MS, SILENT_PICKUP_MS, STUCK_AFTER_GOODBYE_MS, sessionUpdate, type CallContext, type SessionDeps } from "./services/voiceRelay";
 import { MAX_CALL_MS } from "./services/voiceGuards";
 
 const ctx = (over: Partial<CallContext> = {}): CallContext => ({
@@ -301,8 +301,119 @@ describe("ending the call", () => {
     const h = harness();
     await ready(h);
     await toolCall(h, "end_call", { result: "call_back", note: "Try Friday" });
-    h.fire(8000);
+    h.fire(GOODBYE_GRACE_MS);
     expect(h.deps.hangup).toHaveBeenCalledTimes(1);
+  });
+
+  // Call 34, 2027-01-02: "It suddenly hung up after I agreed to a time."
+  describe("a goodbye is heard to its end", () => {
+    /** `sec` of the agent's voice, arriving at once as xAI sends it. */
+    const say = (h: ReturnType<typeof harness>, sec: number) =>
+      h.fromXai({ type: "response.output_audio.delta", delta: Buffer.alloc(sec * 8000).toString("base64") });
+    const goodbyes = (h: ReturnType<typeof harness>) => h.plivoOut.filter((m) => m.event === "checkpoint").map((m) => m.name);
+
+    it("a 17-second goodbye is not cut off: with no word from Plivo, the call ends after all of it", async () => {
+      const h = harness();
+      await ready(h);
+      await say(h, 17);
+      await toolCall(h, "end_call", { result: "booked" });
+      const waits = h.timers.filter((t) => !t.cleared && t.ms !== MAX_CALL_MS).map((t) => t.ms);
+      expect(waits).toContain(17_000 + GOODBYE_GRACE_MS);
+      for (const ms of waits.filter((n) => n < 17_000)) h.fire(ms);
+      expect(h.deps.hangup).not.toHaveBeenCalled();
+      h.fire(17_000 + GOODBYE_GRACE_MS);
+      expect(h.deps.hangup).toHaveBeenCalledTimes(1);
+    });
+
+    it("counts only what is still to be heard", async () => {
+      const h = harness();
+      await ready(h);
+      await say(h, 10);
+      clock.t += 4000;
+      await say(h, 2);
+      await toolCall(h, "end_call", { result: "booked" });
+      expect(h.timers.map((t) => t.ms)).toContain(8000 + GOODBYE_GRACE_MS);
+    });
+
+    it("putting somebody through waits for the whole sentence too", async () => {
+      const h = harness(ctx({ direction: "inbound", transferTo: "+17035550123" }));
+      await ready(h);
+      await say(h, 12);
+      await toolCall(h, "transfer_to_person", { reason: "pricing" });
+      expect(h.timers.map((t) => t.ms)).toContain(12_000 + GOODBYE_GRACE_MS);
+    });
+
+    it("speaking over the goodbye keeps the call open, and the agent can still act and answer", async () => {
+      const h = harness();
+      await ready(h);
+      await say(h, 15);
+      await toolCall(h, "end_call", { result: "booked" }, "f1");
+      await h.fromXai({ type: "input_audio_buffer.speech_started" });
+      // Plivo drops the goodbye and reports it as done; the old timer comes due.
+      h.fromPlivo({ event: "playedStream", name: "goodbye" });
+      h.fire(15_000 + GOODBYE_GRACE_MS);
+      expect(h.deps.hangup).not.toHaveBeenCalled();
+
+      await h.fromXai({ type: "input_audio_buffer.speech_stopped" });
+      await h.fromXai({ type: "response.created" });
+      const before = types(h.xaiOut).filter((t) => t === "response.create").length;
+      await toolCall(h, "book_meeting", { option: "B", email: "dana@acme.com" }, "f2");
+      expect(types(h.xaiOut).filter((t) => t === "response.create").length).toBe(before + 1);
+
+      // The second goodbye: only its own report ends the call.
+      await toolCall(h, "end_call", { result: "booked" }, "f3");
+      expect(goodbyes(h)).toEqual(["goodbye", "goodbye-2"]);
+      h.fromPlivo({ event: "playedStream", name: "goodbye" });
+      expect(h.deps.hangup).not.toHaveBeenCalled();
+      h.fromPlivo({ event: "playedStream", name: "goodbye-2" });
+      expect(h.deps.hangup).toHaveBeenCalledTimes(1);
+    });
+
+    it("a last \"thanks, bye\" does not leave the line open: it ends once it is quiet", async () => {
+      const h = harness();
+      await ready(h);
+      await say(h, 15);
+      await toolCall(h, "end_call", { result: "booked" });
+      await h.fromXai({ type: "input_audio_buffer.speech_started" });
+      await h.fromXai({ type: "input_audio_buffer.speech_stopped" });
+      await h.fromXai({ type: "response.created" });
+      await say(h, 1);
+      // While the answer is on its way, only the long wait is running.
+      const live = () => h.timers.filter((t) => !t.cleared).map((t) => t.ms);
+      expect(live()).toContain(STUCK_AFTER_GOODBYE_MS);
+      expect(live()).not.toContain(1000 + QUIET_AFTER_GOODBYE_MS);
+      await h.fromXai({ type: "response.done" });
+      expect(live()).not.toContain(STUCK_AFTER_GOODBYE_MS);
+      expect(h.deps.hangup).not.toHaveBeenCalled();
+      h.fire(1000 + QUIET_AFTER_GOODBYE_MS);
+      expect(h.deps.hangup).toHaveBeenCalledTimes(1);
+      await new Promise((r) => setTimeout(r, 0));
+      expect((h.deps.finalize as any).mock.calls[0][1]).toMatchObject({ result: "booked" });
+    });
+
+    it("quiet does not end the call while a tool is still working", async () => {
+      let done!: (v: { ok: boolean; meetingId: number | null }) => void;
+      const h = harness(ctx(), { book: vi.fn(() => new Promise<{ ok: boolean; meetingId: number | null }>((r) => { done = r; })) });
+      await ready(h);
+      await toolCall(h, "end_call", { result: "booked" }, "f1");
+      await h.fromXai({ type: "input_audio_buffer.speech_started" });
+      const booking = h.fromXai({ type: "response.function_call_arguments.done", name: "book_meeting", call_id: "f2", arguments: JSON.stringify({ option: "A", email: "dana@acme.com" }) });
+      await new Promise((r) => setTimeout(r, 0));
+      await h.fromXai({ type: "response.done" });
+      h.fire(QUIET_AFTER_GOODBYE_MS);
+      expect(h.deps.hangup).not.toHaveBeenCalled();
+      done({ ok: true, meetingId: 501 });
+      await booking;
+    });
+
+    it("a voicemail that keeps talking does not hold the agent on the line", async () => {
+      const h = harness();
+      await ready(h);
+      await toolCall(h, "end_call", { result: "voicemail" });
+      await h.fromXai({ type: "input_audio_buffer.speech_started" });
+      h.fromPlivo({ event: "playedStream", name: "goodbye" });
+      expect(h.deps.hangup).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("a booking or a do-not-call request outranks what end_call says", async () => {
@@ -319,7 +430,7 @@ describe("ending the call", () => {
     await ready(b);
     await toolCall(b, "book_meeting", { option: "A", email: "dana@acme.com" }, "f1");
     await toolCall(b, "end_call", { result: "no_decision" }, "f2");
-    b.fire(8000);
+    b.fire(GOODBYE_GRACE_MS);
     await new Promise((r) => setTimeout(r, 0));
     expect((b.deps.finalize as any).mock.calls[0][1]).toMatchObject({ result: "booked", meetingId: 501 });
 
@@ -330,7 +441,7 @@ describe("ending the call", () => {
     const out = await toolCall(c, "book_meeting", { option: "B", email: "dana@acme.com" }, "f1");
     expect(out.error).toContain("already confirmed a time from the email");
     await toolCall(c, "end_call", { result: "no_decision" }, "f2");
-    c.fire(8000);
+    c.fire(GOODBYE_GRACE_MS);
     await new Promise((r) => setTimeout(r, 0));
     expect((c.deps.finalize as any).mock.calls[0][1]).toMatchObject({ result: "booked", meetingId: 501 });
   });
@@ -339,7 +450,7 @@ describe("ending the call", () => {
     const h = harness();
     await ready(h);
     await toolCall(h, "end_call", { result: "hostile_takeover" });
-    h.fire(8000);
+    h.fire(GOODBYE_GRACE_MS);
     await new Promise((r) => setTimeout(r, 0));
     expect((h.deps.finalize as any).mock.calls[0][1].result).toBe("no_decision");
   });
@@ -445,7 +556,7 @@ describe("putting them through to a person (2026-12-29)", () => {
     const h = withPhone();
     await ready(h);
     await toolCall(h, "transfer_to_person", { reason: "x" });
-    h.fire(8000);
+    h.fire(GOODBYE_GRACE_MS);
     await vi.waitFor(() => expect(h.plivo.close).toHaveBeenCalled());
     expect(h.deps.handOver).toHaveBeenCalledTimes(1);
   });
@@ -456,7 +567,7 @@ describe("putting them through to a person (2026-12-29)", () => {
     await toolCall(h, "transfer_to_person", { reason: "x" });
     await h.s.finish();
     expect(h.deps.finalize).toHaveBeenCalledTimes(1);
-    h.fire(8000);
+    h.fire(GOODBYE_GRACE_MS);
     expect(h.deps.handOver).not.toHaveBeenCalled();
   });
 
@@ -476,7 +587,7 @@ describe("putting them through to a person (2026-12-29)", () => {
     const h = withPhone({ handOver: vi.fn(async () => { throw new Error("db"); }) });
     await ready(h);
     await toolCall(h, "transfer_to_person", { reason: "x" });
-    h.fire(8000);
+    h.fire(GOODBYE_GRACE_MS);
     await vi.waitFor(() => expect(h.plivo.close).toHaveBeenCalled());
   });
 

@@ -66,8 +66,20 @@ export const REPLY_OVERDUE_MS = 1000;
 export const OPENING_MAX_MS = 4000;
 /** An agent made ready for a call nobody answers is let go after this long (Plivo rings for 30 s). */
 const READY_MAX_MS = 90_000;
-/** After end_call, wait for the goodbye to finish playing, but no longer than this. */
-const GOODBYE_MAX_MS = 8000;
+/**
+ * After end_call the call ends when the goodbye has finished playing. Plivo
+ * says when that is; if it never does, the call ends this long after the last
+ * of the audio sent should have been heard. It was a flat 8 s from end_call,
+ * and audio arrives faster than it plays: on call 34 (2027-01-02) a 17-second
+ * goodbye after a booking was cut off half way.
+ */
+export const GOODBYE_GRACE_MS = 2500;
+/** They spoke after the goodbye began, and it has gone quiet since: end the call. */
+export const QUIET_AFTER_GOODBYE_MS = 6000;
+/** The same, while they are talking or an answer is on its way. */
+export const STUCK_AFTER_GOODBYE_MS = 30_000;
+/** G.711 μ-law at 8 kHz: eight bytes are one millisecond of sound. */
+const BYTES_PER_MS = 8;
 /** Caller audio buffered while the xAI session is configured (~5 s of 20 ms chunks). */
 const MAX_BUFFERED_CHUNKS = 250;
 
@@ -198,6 +210,13 @@ export class CallSession {
   private answered = false;
   private finished = false;
   private ending = false;
+  /** When the last of the agent's audio sent so far will have been heard. */
+  private heardBy = 0;
+  /** The goodbye Plivo is asked to report on. A number, so an earlier one's report does not end the call. */
+  private goodbyes = 0;
+  /** They spoke after end_call: the call carries on, and ends once it goes quiet. */
+  private reopened = false;
+  private quietTimer: unknown = null;
   private inflight = 0;
   private responseDone = false;
   private outputsSent = false;
@@ -233,7 +252,7 @@ export class CallSession {
         return;
       }
       case "playedStream":
-        if (m.name === "goodbye") this.hangupNow();
+        if (this.ending && m.name === this.goodbyeName()) this.hangupNow();
         if (m.name === "handover") void this.handOverNow();
         return;
       default:
@@ -263,6 +282,7 @@ export class CallSession {
       }
       case "input_audio_buffer.speech_stopped":
         this.waitingSince = this.deps.now();
+        this.endWhenQuiet(STUCK_AFTER_GOODBYE_MS);
         // Only until the agent has spoken once; greet() does nothing after that.
         if (this.ready && !this.opened) this.timers.push(this.deps.setTimeout(() => this.greet(), REPLY_OVERDUE_MS));
         return;
@@ -270,6 +290,8 @@ export class CallSession {
         this.speechSeen = true;
         // Barge-in: stop whatever the agent was saying.
         if (this.streamId) this.plivo.send(JSON.stringify({ event: "clearAudio", streamId: this.streamId }));
+        this.heardBy = this.deps.now();
+        this.reopen();
         return;
       case "response.output_audio.delta":
       case "response.audio.delta": {
@@ -279,6 +301,7 @@ export class CallSession {
           this.waitingSince = null;
         }
         const delta = typeof e.delta === "string" ? e.delta : "";
+        this.heardBy = Math.max(this.heardBy, this.deps.now()) + Buffer.byteLength(delta, "base64") / BYTES_PER_MS;
         for (let i = 0; i < delta.length; i += PLAY_CHUNK) {
           this.plivo.send(JSON.stringify({
             event: "playAudio",
@@ -298,9 +321,11 @@ export class CallSession {
       case "response.created":
         this.opened = true;
         this.responseDone = false;
+        this.endWhenQuiet(STUCK_AFTER_GOODBYE_MS);
         return;
       case "response.done":
         this.responseDone = true;
+        this.endWhenQuiet(this.stillPlayingMs() + QUIET_AFTER_GOODBYE_MS);
         this.maybeContinue();
         return;
       case "response.function_call_arguments.done":
@@ -320,6 +345,40 @@ export class CallSession {
     if (this.opened || this.finished) return;
     this.opened = true;
     this.xai.send(JSON.stringify({ type: "response.create" }));
+  }
+
+  private goodbyeName(): string {
+    return this.goodbyes > 1 ? `goodbye-${this.goodbyes}` : "goodbye";
+  }
+
+  /** How much of what the agent has said is still to be heard. */
+  private stillPlayingMs(): number {
+    return Math.max(0, this.heardBy - this.deps.now());
+  }
+
+  /**
+   * They spoke while the agent was saying goodbye ("actually, could we make
+   * it Tuesday?"). Hanging up then cut them off mid-sentence, so the agent
+   * hears them out; end_call again, or quiet, ends it. Not for a voicemail,
+   * whose greeting would keep the agent on the line.
+   */
+  private reopen(): void {
+    if (this.goodbyes === 0 || this.result === "voicemail") return;
+    this.ending = false;
+    this.reopened = true;
+    this.endWhenQuiet(STUCK_AFTER_GOODBYE_MS);
+  }
+
+  /** Once they have spoken after the goodbye, every sound puts this off; silence lets it run. */
+  private endWhenQuiet(ms: number): void {
+    if (!this.reopened || this.ending || this.finished) return;
+    if (this.quietTimer != null) this.deps.clearTimeout(this.quietTimer);
+    this.quietTimer = this.deps.setTimeout(() => {
+      if (this.ending) return;
+      if (this.inflight > 0) this.endWhenQuiet(QUIET_AFTER_GOODBYE_MS);
+      else this.hangupNow();
+    }, ms);
+    this.timers.push(this.quietTimer);
   }
 
   private async runTool(name: string, callId: string, argsJson: string): Promise<void> {
@@ -403,7 +462,7 @@ export class CallSession {
         this.ending = true;
         // As with end_call: let "one moment" finish playing first.
         if (this.streamId) this.plivo.send(JSON.stringify({ event: "checkpoint", streamId: this.streamId, name: "handover" }));
-        this.timers.push(this.deps.setTimeout(() => { void this.handOverNow(); }, GOODBYE_MAX_MS));
+        this.timers.push(this.deps.setTimeout(() => { void this.handOverNow(); }, this.stillPlayingMs() + GOODBYE_GRACE_MS));
         return { ok: true };
       }
       case "mark_do_not_call":
@@ -420,9 +479,10 @@ export class CallSession {
         if (typeof args.note === "string" && args.note.trim()) this.note = args.note.trim().slice(0, 500);
         this.ending = true;
         // Hang up once the goodbye has played (Plivo answers a checkpoint when
-        // everything before it has played), or after GOODBYE_MAX_MS.
-        if (this.streamId) this.plivo.send(JSON.stringify({ event: "checkpoint", streamId: this.streamId, name: "goodbye" }));
-        this.timers.push(this.deps.setTimeout(() => this.hangupNow(), GOODBYE_MAX_MS));
+        // everything before it has played), or a little after it should have.
+        const nth = ++this.goodbyes;
+        if (this.streamId) this.plivo.send(JSON.stringify({ event: "checkpoint", streamId: this.streamId, name: this.goodbyeName() }));
+        this.timers.push(this.deps.setTimeout(() => { if (this.ending && this.goodbyes === nth) this.hangupNow(); }, this.stillPlayingMs() + GOODBYE_GRACE_MS));
         return { ok: true };
       }
       default:

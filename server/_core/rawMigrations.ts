@@ -6186,6 +6186,17 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `workspace_settings` ADD COLUMN `replyStartsDeal` boolean NOT NULL DEFAULT false",
     ],
   },
+  {
+    // Sending outside business hours for a while (owner, 2027-01-02): until
+    // when, and the moment the send hours put a sequence step off to, so that
+    // switching it on can bring exactly those forward. One release ahead of
+    // the code that reads them.
+    name: "0497_send_outside_hours.sql",
+    statements: [
+      "ALTER TABLE `workspace_settings` ADD COLUMN `outsideHoursUntil` timestamp NULL",
+      "ALTER TABLE `enrollments` ADD COLUMN `heldForHoursUntil` timestamp NULL",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------
