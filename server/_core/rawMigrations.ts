@@ -6237,6 +6237,22 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `knowledge_documents` ADD COLUMN `keepFresh` tinyint(1) NOT NULL DEFAULT 1",
     ],
   },
+
+  // ── 0501: Voice agents one workspace shares with another ─────────────────
+  // Owner, 2027-01-02: "Allow me to share the Voice Agents … to other
+  // workspaces." workspace_voice_agent_shares ties the borrower's own agent
+  // row to the lender's, as 0484 does for mailboxes. voice_calls.viaWorkspaceId
+  // is the workspace whose phone account carried a call, when it is not the
+  // one the call belongs to: its callbacks are checked with that account, and
+  // that account's limits count it. A release ahead of the code. Additive.
+  {
+    name: "0501_workspace_voice_agent_shares.sql",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS `workspace_voice_agent_shares` (`id` int AUTO_INCREMENT PRIMARY KEY, `ownerWorkspaceId` int NOT NULL, `ownerAgentId` int NOT NULL, `targetWorkspaceId` int NOT NULL, `targetAgentId` int NOT NULL, `offInTarget` boolean NOT NULL DEFAULT false, `ownWords` boolean NOT NULL DEFAULT false, `createdByUserId` int NULL, `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY `uq_wvas_target_agent` (`targetWorkspaceId`, `ownerAgentId`), KEY `ix_wvas_owner` (`ownerWorkspaceId`))",
+      "ALTER TABLE `voice_calls` ADD COLUMN `viaWorkspaceId` int NULL",
+      "CREATE INDEX `ix_vc_via` ON `voice_calls` (`viaWorkspaceId`, `startedAt`)",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------
