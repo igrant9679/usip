@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "what-it-sells-from-the-lists",
+    title: "Choose what a campaign sells without opening it",
+    body: "On the Campaigns page, press the three dots beside a campaign and choose \"What it sells\". On the Revenue Engine hub there is a button for it beside every campaign, and \"Show all\" opens the whole list of paused, draft or completed ones. It is the same choice as on the campaign's Settings tab.",
+    href: "/are/campaigns",
+    at: "2027-01-02T18:45:00Z",
+  },
+  {
     id: "left-notices-are-no-answers",
     title: "\"I no longer work there\" doesn't count as an answer",
     body: "A notice that somebody has left used to read as \"They answered\". It isn't counted any more, in People's Outreach filter, campaign results or reply rates, and their page says that they no longer work there. Their address is set aside as soon as the notice arrives, so nobody writes to it again. The notice stays in the Inbox, with whoever it says to write to instead.",

@@ -83,7 +83,7 @@ describe("campaign groups and layout (A61)", () => {
     const g = groupHubCampaigns([{ id: 1, status: "active" }, { id: 2, status: "paused" }, { id: 3, status: "completed" }, { id: 4, status: "draft" }]);
     expect(g.completed.map((c) => c.id)).toEqual([3]);
     expect(g.draft.map((c) => c.id)).toEqual([4]);
-    expect(hub).toContain("Completed ({completedCampaigns.length})");
+    expect(hub).toContain('<HubGroup title="Completed" campaigns={completedCampaigns}');
   });
 
   it("Live Signals comes straight after the campaigns, before the full-width proposals", () => {
