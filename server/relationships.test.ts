@@ -24,7 +24,7 @@ const h = vi.hoisted(() => {
 vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: async () => h.db, checkPermission: async () => {} }));
 vi.mock("@/lib/trpc", () => ({ trpc: {
   useUtils: () => ({}),
-  relationshipHealth: { all: { useQuery: (i: any) => { h.asked.push(i); return h.page; } }, draftCheckIn: { useMutation: () => h.nothing } },
+  relationshipHealth: { all: { useQuery: (i: any) => { h.asked.push(i); return h.page; } }, draftCheckIn: { useMutation: () => h.nothing }, putAwayCheckIn: { useMutation: () => h.nothing }, bringBackCheckIn: { useMutation: () => h.nothing } },
   crmPipelines: { stageLabels: { useQuery: () => ({ data: { proposal: "Proposal" } }) } },
   team: { list: { useQuery: () => ({ data: [{ userId: 7, name: "Tea Mate" }] }) } },
 } }));
@@ -171,7 +171,7 @@ describe("more than are scored at once", () => {
 
 const R = (over: Record<string, unknown> = {}) => ({
   accountId: 30, name: "Pike Co", score: 22, band: "at_risk", daysSinceTouch: 40, customer: false, deal: { id: 60, name: "Pike site", stage: "proposal" }, ownerUserId: ME,
-  reasons: ["1 touch in 60 days", "No proposal in 90 days"], next: { key: "recency", text: "Get in touch: a short check-in" }, ...over,
+  reasons: ["1 touch in 60 days", "No proposal in 90 days"], next: { key: "recency", text: "Get in touch: a short check-in" }, away: null, ...over,
 }) as any;
 const draw = (el: any, at = "/v2/companies/relationships", search = "") => renderToStaticMarkup(createElement(Router, { ssrPath: at, ssrSearch: search } as any, el));
 
@@ -205,6 +205,17 @@ describe("what a row shows", () => {
 
   it("nothing is written from a workspace that may only be read", () => {
     expect(row({}, { readOnly: true })).not.toContain("Draft a check-in");
+    expect(row({ next: { key: "momentum", text: "x" } }, { readOnly: true })).not.toContain("Snooze or delete");
+    expect(row({ away: { until: null, byUserId: ME } }, { readOnly: true })).not.toContain("Bring it back");
+  });
+
+  it("each can be put away, whatever its step, and then says so in place of the step", () => {
+    for (const key of ["recency", "momentum"]) expect(row({ next: { key, text: "x" } }), key).toContain('aria-label="Snooze or delete the check-in with Pike Co"');
+    const away = row({ away: { until: null, byUserId: ME } });
+    expect(away).toContain("Check-in deleted.");
+    expect(away).toContain("Bring it back");
+    expect(away).not.toContain("Next step:");
+    expect(away).not.toContain("Draft a check-in");
   });
 });
 
@@ -223,6 +234,20 @@ describe("the page", () => {
     expect(one).toContain("Oak Co");
     expect(one).not.toContain("Pike Co");
     expect(one).toContain("Yours");
+  });
+
+  it("one put away is under its own choice and in none of the others", () => {
+    const data = { rows: [R(), R({ accountId: 31, name: "Oak Co", away: { until: null, byUserId: ME } })], more: 0 };
+    const html = page(data);
+    expect(html).toContain('All <span class="tabular-nums">1</span>');
+    expect(html).toContain('At risk <span class="tabular-nums">1</span>');
+    expect(html).toContain('Put away <span class="tabular-nums">1</span>');
+    expect(html).not.toContain("Oak Co");
+    const away = page(data, "health=away");
+    expect(away).toContain("Oak Co");
+    expect(away).not.toContain("Pike Co");
+    expect(page({ rows: [data.rows[1]], more: 0 })).toContain("All of them are put away right now.");
+    expect(page({ rows: [data.rows[0]], more: 0 }, "health=away")).toContain("None of them is put away right now.");
   });
 
   it("says why it is empty, and offers everyone's", () => {

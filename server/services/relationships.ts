@@ -16,6 +16,7 @@ import type { getDb } from "../db";
 import { heldMeetingStatuses } from "@shared/meetingStatus";
 import { NEW_DEAL_DAYS, type Health } from "@shared/relationshipHealth";
 import { attachableAccount } from "./crmMatching";
+import { checkInsAway, type CheckInHold } from "./checkInHolds";
 import { accountsWithOpenDeals, healthForAccounts } from "./relationshipHealth";
 import { genuineReplyScope } from "./replyScope";
 
@@ -38,6 +39,8 @@ export type Relationship = {
   reasons: string[];
   /** The one thing to do, and which part of the score it mends. */
   next: { key: string; text: string } | null;
+  /** Somebody snoozed or deleted its check-in: it waits under "Put away". */
+  away: CheckInHold | null;
 };
 export type Relationships = { rows: Relationship[]; /** Live ones beyond the most that are scored. */ more: number };
 
@@ -70,7 +73,9 @@ export async function liveRelationships(db: Db, workspaceId: number, userId: num
     for (const a of await db.select({ id: accounts.id, ownerUserId: accounts.ownerUserId }).from(accounts).where(and(attachableAccount(workspaceId), inArray(accounts.id, wanted.slice(i, i + 150))))) ownerOf.set(a.id, a.ownerUserId);
   const live = wanted.filter((id) => ownerOf.has(id));
   const rows: Relationship[] = [];
-  for (const h of await healthForAccounts(db, workspaceId, live.slice(0, MOST), now)) {
+  const scored = await healthForAccounts(db, workspaceId, live.slice(0, MOST), now);
+  const away = await checkInsAway(db, workspaceId, scored, now);
+  for (const h of scored) {
     const customer = managerOf.has(h.accountId);
     // Whose: the deal's owner, else whoever looks after the customer, else the company's own.
     const ownerUserId = h.deal?.ownerUserId ?? managerOf.get(h.accountId) ?? ownerOf.get(h.accountId) ?? null;
@@ -81,6 +86,7 @@ export async function liveRelationships(db: Db, workspaceId: number, userId: num
       accountId: h.accountId, name: h.accountName, score: h.score, band: isNew ? "new" : h.band, daysSinceTouch: h.daysSinceTouch, customer, ownerUserId,
       deal: h.deal && { id: h.deal.id, name: h.deal.name, stage: h.deal.stage },
       reasons: lost.filter((p) => p.key !== "recency").slice(0, 3).map((p) => p.reason!), next: lost[0] ? { key: lost[0].key, text: lost[0].nextStep! } : null,
+      away: away.get(h.accountId) ?? null,
     });
   }
   const order = (r: Relationship) => (r.band === "new" ? 1000 : r.score);

@@ -29,7 +29,7 @@ vi.mock("@/lib/trpc", () => {
     week: { get: given(() => h.screen.week) },
     team: { list: { useQuery: () => ({ data: [{ userId: 20, name: "Ada Example" }, { userId: 21, name: "Bo Books" }, { userId: 22, name: "Gone Now", deactivatedAt: "2026-01-01" }] }) } },
     conversations: { waitingOnYou: given(() => h.screen.waiting) },
-    relationshipHealth: { goingQuiet: given(() => h.screen.quiet) },
+    relationshipHealth: { goingQuiet: given(() => h.screen.quiet), putAwayCheckIn: idle, bringBackCheckIn: idle },
   };
   return { trpc: new Proxy({}, { get: (_t, k) => reads[k as string] ?? idle[k as string] }) };
 });
@@ -329,11 +329,12 @@ describe("the page", () => {
     expect(text).toMatch(/Library order Deal should close Friday/);
     expect(text).toMatch(/No date 1 Someday Do it today Done/);
     expect(html).toContain('aria-label="Mark “Send the quote” done"');
-    expect(html).toContain('aria-label="Put off or hand on “Send the quote”"');
+    expect(html).toContain('aria-label="Snooze, hand on or delete “Send the quote”"');
     expect(html).toContain('href="https://meet.example/a"');
     expect(html).not.toContain("javascript:");
     expect(text).toContain("Pat Example · Lakeside · Prices");
     expect(text).toContain("Riverbend · 24 days since the last contact");
+    expect(html).toContain('aria-label="Snooze or delete the check-in with Riverbend"');
     // Somebody else's quiet company is theirs to write to.
     expect(text).not.toContain("Bo's company");
     expect(html).toContain('aria-label="Friday, Jan 8: 2 meetings, 1 thing to do"');

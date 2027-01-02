@@ -14,6 +14,7 @@ import { workspaceNotifyUserId } from "../_core/activeMembers";
 import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { getRevenueSettings } from "./workspaceRevenue";
 import { closedIn, loadMetricDeals } from "./dealMetrics";
+import { checkInsAway } from "./checkInHolds";
 import { accountsWithOpenDeals, healthForAccounts } from "./relationshipHealth";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import { heldMeetingStatuses } from "@shared/meetingStatus";
@@ -47,7 +48,8 @@ export async function buildMondayBrief(db: Db, workspaceId: number, now = new Da
   ]);
 
   const health = await healthForAccounts(db, workspaceId, await accountsWithOpenDeals(db, workspaceId), t);
-  const quiet = health.filter((h) => h.quiet)
+  const away = await checkInsAway(db, workspaceId, health, t);
+  const quiet = health.filter((h) => h.quiet && !away.has(h.accountId))
     .sort((a, b) => (b.daysSinceTouch ?? 9999) - (a.daysSinceTouch ?? 9999))
     .slice(0, 8)
     .map((h) => ({ accountId: h.accountId, name: h.accountName, daysSinceTouch: h.daysSinceTouch, dealName: h.deal?.name ?? null }));

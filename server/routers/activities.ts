@@ -406,9 +406,13 @@ export const tasksRouter = router({
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       const until = new Date(input.snoozedUntil);
-      await db.update(tasks)
+      if (Number.isNaN(until.getTime())) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose a day." });
+      // Only one that is to be done: a closed task would come back open, and a
+      // draft would come back approved, which nobody did.
+      const done = await db.update(tasks)
         .set({ status: "snoozed", snoozedUntil: until, dueAt: until } as never)
-        .where(and(eq(tasks.id, input.id), eq(tasks.workspaceId, ctx.workspace.id)));
+        .where(and(eq(tasks.id, input.id), eq(tasks.workspaceId, ctx.workspace.id), inArray(tasks.status, activeTaskStatuses().filter((s) => s !== "draft"))));
+      if (!affectedRowsOf(done)) throw new TRPCError({ code: "CONFLICT", message: "That task is closed or gone, so there is nothing to snooze." });
       return { ok: true };
     }),
 

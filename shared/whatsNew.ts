@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "snooze-or-delete-tasks-and-check-ins",
+    at: "2027-01-02T19:20:00Z",
+    title: "Snooze or delete a task or a check-in",
+    body: "The ... beside a task now snoozes or deletes it wherever you see it: Home, This week, Calls, and a person's, company's or deal's page. Choose tomorrow, next Monday or any day. A check-in with a company that went quiet has the same menu. Deleted, it stays away until somebody is in touch again. Companies → Relationships → Put away has them all.",
+    href: "/v2/companies/relationships",
+    main: true,
+  },
+  {
     id: "what-it-sells-from-the-lists",
     title: "Choose what a campaign sells without opening it",
     body: "On the Campaigns page, press the three dots beside a campaign and choose \"What it sells\". On the Revenue Engine hub there is a button for it beside every campaign, and \"Show all\" opens the whole list of paused, draft or completed ones. It is the same choice as on the campaign's Settings tab.",

@@ -28,6 +28,8 @@ export type CompanyHealth = Health & {
   accountId: number;
   accountName: string;
   daysSinceTouch: number | null;
+  /** When that was, as a time (services/checkInHolds.ts). */
+  lastTouchAt: number | null;
   deal: { id: number; name: string; stage: string; ownerUserId: number | null } | null;
   inputs: HealthInputs;
 };
@@ -153,6 +155,7 @@ export async function healthForAccounts(db: Db, workspaceId: number, accountIds:
       accountId: id,
       accountName: company.name,
       daysSinceTouch,
+      lastTouchAt: a.last,
       deal: deal ? { id: deal.id, name: deal.name, stage: deal.stage, ownerUserId: deal.ownerUserId ?? null } : null,
       inputs,
     });

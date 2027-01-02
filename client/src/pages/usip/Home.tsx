@@ -46,6 +46,7 @@ import {
 } from "lucide-react";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { ResponsiveRail } from "@/components/usip/ResponsiveRail";
+import { TaskMenu } from "@/components/usip/TaskMenu";
 import { useStageLabel } from "@/lib/stageLabels";
 import { useWorkspaceTimezone } from "@/hooks/useWorkspaceTimezone";
 import { taskRecordHref, taskRecordName, taskWithoutRecord } from "@/lib/taskRecord";
@@ -86,9 +87,9 @@ type WidgetDef = {
 
 /* ── small building blocks ── */
 /** One line of a card. The whole line opens what it names. */
-function MiniRow({ primary, secondary, right, href }: { primary: string; secondary?: string; right?: React.ReactNode; href: string }) {
-  return (
-    <Link href={href} className="-mx-2 flex items-center gap-3 rounded-md border-b border-border/50 px-2 py-1.5 last:border-0 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring">
+function MiniRow({ primary, secondary, right, href, menu }: { primary: string; secondary?: string; right?: React.ReactNode; href: string; /** Beside the link, not in it. */ menu?: React.ReactNode }) {
+  const row = (
+    <Link href={href} className={cn("-mx-2 flex items-center gap-3 rounded-md border-b border-border/50 px-2 py-1.5 last:border-0 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring", menu && "min-w-0 flex-1 mr-0")}>
       <div className="min-w-0 flex-1">
         <div className="text-[13px] font-medium truncate">{primary}</div>
         {secondary && <div className="text-[11px] text-muted-foreground truncate">{secondary}</div>}
@@ -96,6 +97,7 @@ function MiniRow({ primary, secondary, right, href }: { primary: string; seconda
       {right}
     </Link>
   );
+  return menu ? <div className="flex items-center gap-1">{row}{menu}</div> : row;
 }
 function EmptyHint({ text }: { text: string }) {
   return <p className="text-xs text-muted-foreground py-4 text-center">{text}</p>;
@@ -198,7 +200,8 @@ const WIDGETS: Record<string, WidgetDef> = {
           return (
             <MiniRow key={t.id} href={taskRecordHref(t) ?? "/v2/tasks"} primary={t.title}
               secondary={[t.recordGone ? taskWithoutRecord(t) : t.recordName ? taskRecordName(t) : null, t.type && t.type !== "todo" ? String(t.type).replace(/_/g, " ") : null, t.priority && t.priority !== "normal" ? `${t.priority} priority` : null].filter(Boolean).join(" · ") || undefined}
-              right={<span className={cn("shrink-0 text-[11px]", due.late ? "font-medium text-rose-700 dark:text-rose-400" : "text-muted-foreground")}>{due.text}</span>} />
+              right={<span className={cn("shrink-0 text-[11px]", due.late ? "font-medium text-rose-700 dark:text-rose-400" : "text-muted-foreground")}>{due.text}</span>}
+              menu={<TaskMenu task={t} />} />
           );
         })}</div>
       );

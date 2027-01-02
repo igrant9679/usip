@@ -21,6 +21,7 @@ import { useIsMobile } from "@/hooks/useMobile";
 import { urlParam, useUrlState } from "@/lib/urlState";
 import { AiCallQueue } from "@/components/usip/calls/AiCallQueue";
 import { CallDetail } from "@/components/usip/calls/CallDetail";
+import { TaskMenu } from "@/components/usip/TaskMenu";
 import { formatPhone } from "@shared/phoneFormat";
 import { agentNumbers } from "@shared/voiceCapacity";
 import { trpc } from "@/lib/trpc";
@@ -307,6 +308,7 @@ export default function Calls() {
           <div className={cn("shrink-0 whitespace-nowrap text-[11px] tabular-nums sm:w-28 sm:text-right", isOverdue ? "text-rose-600 dark:text-rose-400 font-medium" : "text-muted-foreground")}>
             {isOverdue && <AlertTriangle className="size-3 inline mr-0.5" />}{fmtDue(c.dueAt)}
           </div>
+          <TaskMenu task={c} closed={c.status === "done"} className="ml-auto" />
         </div>
       </div>
     );

@@ -30,6 +30,7 @@ import { findSuppression, recordSuppressionTarget } from "./suppression";
 import { inSendWindow } from "./sendWindow";
 import { isOutboundPaused } from "./outboundPause";
 import { researchUseForRecipient } from "./research/recipient";
+import { checkInsAway } from "./checkInHolds";
 import { accountsWithOpenDeals, dealRecipient, healthForAccounts } from "./relationshipHealth";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -80,7 +81,9 @@ export async function followUpCandidates(db: Db, workspaceId: number, now = Date
   }
   // Somebody we never wrote to gets no "checking in": the first word is a person's to write (2027-01-02).
   const quiet = (await healthForAccounts(db, workspaceId, await accountsWithOpenDeals(db, workspaceId, 200), now)).filter((h) => h.quiet && h.deal && h.daysSinceTouch != null);
-  for (const h of quiet.slice(0, cap)) {
+  // Nor does one somebody snoozed or deleted.
+  const away = await checkInsAway(db, workspaceId, quiet, now);
+  for (const h of quiet.filter((x) => !away.has(x.accountId)).slice(0, cap)) {
     const to = await dealRecipient(db, workspaceId, h);
     if (!to) continue;
     out.push({

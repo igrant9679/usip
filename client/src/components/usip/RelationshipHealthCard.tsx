@@ -6,7 +6,7 @@
  */
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
-import { CheckIn } from "@/components/usip/CheckIn";
+import { CheckIn, CheckInAway } from "@/components/usip/CheckIn";
 import { HeartPulse } from "lucide-react";
 
 export const BAND_LABEL = { healthy: "Healthy", watch: "Watch", at_risk: "At risk" } as const;
@@ -54,7 +54,7 @@ export function RelationshipHealthCard({ accountId }: { accountId: number }) {
           <p className="text-xs text-amber-700 dark:text-amber-300">
             Going quiet: {h.daysSinceTouch == null ? "no contact on record" : `no contact for ${h.daysSinceTouch} days`} on an open deal.
           </p>
-          <CheckIn accountId={accountId} />
+          {h.away ? <CheckInAway accountId={accountId} until={h.away.until} /> : <CheckIn accountId={accountId} name={h.accountName} />}
         </div>
       )}
     </section>
