@@ -45,7 +45,8 @@ export function invalidateSentEmailReads(utils: Utils): Promise<void> {
  * People: the People table and drawer (`prospects`), CRM contacts
  * (`contacts`), and everything that lists or counts them — list members and
  * counts, a company's people and contact count, duplicate checks, segment
- * members, a person's score, and the attention panel.
+ * members, a person's score, the attention panel, and a timeline, whose emails
+ * go by the address.
  */
 export function invalidatePeopleReads(utils: Utils): Promise<void> {
   return all([
@@ -60,6 +61,7 @@ export function invalidatePeopleReads(utils: Utils): Promise<void> {
     utils.dataHealth.invalidate(),
     utils.segments.getContacts.invalidate(),
     utils.scoring.invalidate(),
+    utils.activities.list.invalidate(),
     utils.attention.summary.invalidate(),
   ]);
 }

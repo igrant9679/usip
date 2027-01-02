@@ -9,7 +9,8 @@
  * LIMIT, GROUP BY with count(*), count(col), count(distinct col), SUM(col), AVG(col) or MAX(col), a counted `sum(case when col = 'x' then 1 else 0 end)` (also <> and IN, or any condition above with its parameters), `col + n`, `col + ?` or `COALESCE(col, NOW() | ?)` in an UPDATE or an
  * insert's onDuplicateKeyUpdate against the table's unique indexes and primary key, `lower(col) = ?` and `<> ?`, `DATE(col) = ?`, and
  * db.transaction(fn) — which rolls every table back if fn throws; and the few
- * JSON questions the engine asks of a written sequence, with NOT (…) around
+ * JSON questions the engine asks of a written sequence, one key of a JSON
+ * column as a selected value, with NOT (…) around
  * them (NULL in, NULL out, as MySQL has it). A grouped select can be joined as
  * a summary (`.as("name")`), and `(case when a is null then b when b > a then b
  * else a end)`, the newer of two dates, reads as a value: selected, filtered, ordered
@@ -64,6 +65,9 @@ export function makeSqlFakeDb(opts: {
     const text = render(v).sql;
     return NEWER.test(text) ? text : null;
   };
+  /** `JSON_EXTRACT(col, '$.key')`, unquoted or not, as a selected value: one row's own, so never added up. */
+  const jsonKey = (v: unknown) => (is(v, SQL)
+    ? render(v).sql.match(/^(JSON_UNQUOTE\()?JSON_EXTRACT\((`\w+`\.`\w+`), '\$\.(\w+)'\)\)?$/i) : null);
   const lookup = (ctx: Row, ref: string): any => {
     // The newer of two dates (services/dealLastActivity).
     const nw = ref.match(NEWER);
@@ -363,6 +367,12 @@ export function makeSqlFakeDb(opts: {
       const cell = (q: Row, v: unknown): unknown => {
         const held = lists(v);
         if (held) return held.reduce((n, ref) => n + Object.keys((lookup(q, ref) ?? {}) as Row).length, 0);
+        const key = jsonKey(v);
+        if (key) {
+          const there = (lookup(q, key[2]) as Row | null)?.[key[3]];
+          // No such key is NULL; a null in the JSON is the word "null" once unquoted, as MySQL has it.
+          return there === undefined ? null : key[1] ? (typeof there === "string" ? there : JSON.stringify(there)) : there;
+        }
         const f = rowFlag(v);
         return f ? Number((lookup(q, f[1]) != null) === !!f[2]) : pick(q, v);
       };
@@ -418,7 +428,7 @@ export function makeSqlFakeDb(opts: {
           for (const [k, v] of Object.entries(projection ?? {})) r[k] = (is(v, SQL) && !grouped.has(render(v).sql)) || is(v, SQL.Aliased) ? aggregate(qs, v) : pick(qs[0], v);
           return r;
         });
-      } else if (projection && Object.values(projection).some((v) => is(v, SQL) && !rowFlag(v) && !lists(v) && !newerOf(v))) {
+      } else if (projection && Object.values(projection).some((v) => is(v, SQL) && !rowFlag(v) && !lists(v) && !newerOf(v) && !jsonKey(v))) {
         // An aggregate with no GROUP BY (`select({ c: count() })`): one row.
         const r: Row = {};
         for (const [k, v] of Object.entries(projection)) r[k] = is(v, SQL) ? aggregate(ctxs.map((c) => c.q), v) : pick(ctxs[0]?.q ?? {}, v);

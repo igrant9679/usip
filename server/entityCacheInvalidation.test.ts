@@ -215,7 +215,7 @@ describe("one refresh per entity family (X1.7)", () => {
 
   it("each helper names the reads its family shows on other screens", () => {
     const expected: Record<string, string[]> = {
-      invalidatePeopleReads: ["utils.prospects.invalidate()", "utils.contacts.invalidate()", "utils.recordLists.invalidate()", "utils.companies.contacts.invalidate()", "utils.accounts.getWithContacts.invalidate()", "utils.dataHealth.invalidate()", "utils.attention.summary.invalidate()"],
+      invalidatePeopleReads: ["utils.prospects.invalidate()", "utils.contacts.invalidate()", "utils.recordLists.invalidate()", "utils.companies.contacts.invalidate()", "utils.accounts.getWithContacts.invalidate()", "utils.dataHealth.invalidate()", "utils.activities.list.invalidate()", "utils.attention.summary.invalidate()"],
       invalidateCompanyReads: ["utils.companies.invalidate()", "utils.accounts.invalidate()", "utils.contacts.getWithAccount.invalidate()", "utils.prospects.list.invalidate()"],
       invalidateLeadReads: ["utils.leads.invalidate()", "utils.leadScoring.breakdown.invalidate()", "utils.attention.summary.invalidate()"],
       invalidateTaskReads: ["utils.tasks.invalidate()", "utils.attention.summary.invalidate()"],

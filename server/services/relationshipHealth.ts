@@ -13,6 +13,7 @@ import { replyAccountFor, slotLabel, type ReplyDraft } from "./introductions";
 import type { getDb } from "../db";
 import { stageIndexFor } from "../_core/stageSemantics";
 import { notABounce, notACopy } from "./replyScope";
+import { formerAddresses } from "./formerAddresses";
 import { sentFromMailboxes } from "./sentFromMailbox";
 import { cameToUsAt } from "./enquiries";
 import { activeTaskStatuses } from "@shared/taskStatus";
@@ -56,10 +57,13 @@ export async function healthForAccounts(db: Db, workspaceId: number, accountIds:
   const contactIds = people.map((p) => p.id);
   const dealIds = openDeals.map((d) => d.id);
   const allDealIds = deals.map((d) => d.id);
-  const emails = people.map((p) => String(p.email ?? "").toLowerCase()).filter(Boolean);
+  const current = new Set(people.map((p) => String(p.email ?? "").toLowerCase()).filter(Boolean));
+  // What went to an address since put right still went to them.
+  const before = new Map([...await formerAddresses(db, workspaceId, "contact", contactIds)].flatMap(([id, had]) => had.filter((e) => !current.has(e)).map((e) => [e, id] as const)));
+  const emails = [...current, ...before.keys()];
   const accountOfContact = new Map(people.map((p) => [p.id, p.accountId as number]));
   const accountOfDeal = new Map(deals.map((d) => [d.id, d.accountId as number]));
-  const accountOfEmail = new Map(people.filter((p) => p.email).map((p) => [String(p.email).toLowerCase(), p.accountId as number]));
+  const accountOfEmail = new Map([...[...before].map(([e, id]) => [e, accountOfContact.get(id)!] as const), ...people.filter((p) => p.email).map((p) => [String(p.email).toLowerCase(), p.accountId as number] as const)]);
 
   const relatedTo = (t: typeof activities | typeof tasks | typeof meetings) => or(
     and(eq(t.relatedType, "account"), inArray(t.relatedId, ids)),
@@ -81,9 +85,9 @@ export async function healthForAccounts(db: Db, workspaceId: number, accountIds:
     // Of mail that names no company: what does counts for that company, asked for above.
     contactIds.length ? mail(and(inArray(emailReplies.contactId, contactIds), isNull(emailReplies.accountId))!) : Promise.resolve([]),
     emails.length
-      ? db.select({ to: emailLog.toEmail, at: emailLog.sentAt }).from(emailLog)
+      ? db.select({ to: emailLog.toEmail, at: emailLog.sentAt, bouncedAt: emailLog.bouncedAt }).from(emailLog)
         .where(and(eq(emailLog.workspaceId, workspaceId), eq(emailLog.status, "sent"), gte(emailLog.sentAt, since365), inArray(emailLog.toEmail, emails))).limit(5000)
-      : Promise.resolve([] as Array<{ to: string | null; at: Date }>),
+      : Promise.resolve([] as Array<{ to: string | null; at: Date; bouncedAt: Date | null }>),
     sentFromMailboxes(db, workspaceId, emails, since365),
     cameToUsAt(db, workspaceId, ids, since365),
     db.select({ relatedType: meetings.relatedType, relatedId: meetings.relatedId, at: meetings.scheduledAt }).from(meetings)
@@ -115,7 +119,9 @@ export async function healthForAccounts(db: Db, workspaceId: number, accountIds:
   // What Velocity sent through a connected mailbox is in both, a moment apart: one touch.
   const sentAt = new Set(outbound.map((x) => `${String(x.to ?? "").toLowerCase()}|${Math.round(new Date(x.at).getTime() / 600_000)}`));
   const alreadyCounted = (x: { to: string; at: Date }) => { const t = Math.round(new Date(x.at).getTime() / 600_000); return [t - 1, t, t + 1].some((k) => sentAt.has(`${x.to}|${k}`)); };
-  for (const x of [...outbound, ...elsewhere.filter((e) => !alreadyCounted(e))]) touch(accountOfEmail.get(String(x.to ?? "").toLowerCase()), x.at, "out");
+  // One that came back from the old address is why it was put right: it reached nobody.
+  const reached = outbound.filter((x) => !x.bouncedAt || !before.has(String(x.to ?? "").toLowerCase()));
+  for (const x of [...reached, ...elsewhere.filter((e) => !alreadyCounted(e))]) touch(accountOfEmail.get(String(x.to ?? "").toLowerCase()), x.at, "out");
   for (const x of meets) {
     const acc = accountOf(x.relatedType, x.relatedId);
     if (acc != null && x.at && new Date(x.at).getTime() <= now) per.get(acc)!.meet = true;

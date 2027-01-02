@@ -221,7 +221,7 @@ export default function ProspectDetail() {
           {/* Whether anybody has written to them, and what has, had or left them out (2026-12-31).
               First: it is what to know before using the address, which the header shows. */}
           <DetailSection title="Outreach">
-            <OutreachStanding personId={id} email={p.email} />
+            <OutreachStanding personId={id} />
           </DetailSection>
 
           <PersonDeals personId={p.id} name={fullName} />

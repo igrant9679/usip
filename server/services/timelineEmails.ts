@@ -7,12 +7,14 @@
  * line promising their emails. What a colleague writes from a mailbox, from
  * their page or from the Mailbox itself, is the same (2027-01-01), and so are
  * the emails that carry a proposal: those are written on the proposal only.
- * Sequence mail and a lead's emails have an activity of their own.
+ * Sequence mail and a lead's emails have an activity of their own. An address
+ * put right takes none of them away (services/formerAddresses.ts).
  */
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { contacts, emailLog, leads, prospects, type activities } from "../../drizzle/schema";
 import type { getDb } from "../db";
 import { normalizeSuppressionEmail } from "../unsubscribe";
+import { formerAddresses, type HadBy } from "./formerAddresses";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 type Row = typeof activities.$inferSelect;
@@ -32,13 +34,14 @@ export async function emailsOnTimeline(db: Db, workspaceId: number, relatedType:
   if (!table) return [];
   const [who] = await db.select({ email: table.email }).from(table).where(and(eq(table.id, relatedId), eq(table.workspaceId, workspaceId))).limit(1);
   const email = normalizeSuppressionEmail(who?.email);
-  if (!email) return [];
-  const sent = await db.select({ id: emailLog.id, subject: emailLog.subject, preview: emailLog.bodyPreview, source: emailLog.source, label: emailLog.sourceLabel, from: emailLog.fromEmail, by: emailLog.userId, at: emailLog.sentAt, bouncedAt: emailLog.bouncedAt })
-    .from(emailLog).where(and(eq(emailLog.workspaceId, workspaceId), eq(emailLog.toEmail, email), inArray(emailLog.source, ONLY_LOGGED), ne(emailLog.status, "failed")))
+  const addresses = [email, ...(who ? (await formerAddresses(db, workspaceId, relatedType as HadBy, [relatedId])).get(relatedId) ?? [] : [])].filter(Boolean);
+  if (!addresses.length) return [];
+  const sent = await db.select({ id: emailLog.id, to: emailLog.toEmail, subject: emailLog.subject, preview: emailLog.bodyPreview, source: emailLog.source, label: emailLog.sourceLabel, from: emailLog.fromEmail, by: emailLog.userId, at: emailLog.sentAt, bouncedAt: emailLog.bouncedAt })
+    .from(emailLog).where(and(eq(emailLog.workspaceId, workspaceId), inArray(emailLog.toEmail, addresses), inArray(emailLog.source, ONLY_LOGGED), ne(emailLog.status, "failed")))
     .orderBy(desc(emailLog.sentAt)).limit(AT_MOST);
   return sent.map((e) => ({
     id: -e.id, workspaceId, relatedType, relatedId, type: "email", subject: e.subject,
-    body: [`${e.bouncedAt ? "Came back undelivered. " : ""}${howItWent(e)}`, e.preview?.trim()].filter(Boolean).join("\n\n"),
+    body: [`${e.bouncedAt ? "Came back undelivered. " : ""}${howItWent(e)}${normalizeSuppressionEmail(e.to) === email ? "" : ` It went to ${e.to}, an address they had before.`}`, e.preview?.trim()].filter(Boolean).join("\n\n"),
     callDisposition: null, callDurationSec: null, callOutcome: null, meetingStartedAt: null, meetingEndedAt: null, meetingAttendees: null, mentions: null,
     actorUserId: e.by, occurredAt: e.at, createdAt: e.at,
   } as Row));

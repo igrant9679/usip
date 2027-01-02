@@ -1530,7 +1530,7 @@ function DetailPanel({ p, onClose, onOpenFull }: { p: Prospect; onClose: () => v
 
         <div className="p-4 space-y-5 text-sm">
           <Section title="Outreach">
-            <OutreachStanding personId={d.id} email={d.email} />
+            <OutreachStanding personId={d.id} />
           </Section>
 
           <Section title="Recent activity">

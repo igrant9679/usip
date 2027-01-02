@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "history-follows-the-person",
+    title: "Correcting an address no longer hides what was sent",
+    body: "Put an email address right, or merge two rows of one person, and their page and People's Outreach filter still show what was sent before and what they answered. They had read as somebody nobody had written to. An email that came back undelivered doesn't count, and somebody who asked you to stop stays left alone at the new address.",
+    href: "/v2/people",
+    at: "2027-01-02T16:10:00Z",
+  },
+  {
     id: "questions-stay-open",
     at: "2027-01-02T05:45:00Z",
     title: "A question stays in your Inbox until it has its answer",
