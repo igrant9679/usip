@@ -68,6 +68,7 @@ beforeEach(() => {
 describe("the notification says what arrived", () => {
   it("a reply to our email is a reply; a person you know writing first is an email", async () => {
     expect(await mail({ fromEmail: "ann@elm.example", fromName: "Ann Elm", subject: "Re: Hello" })).toEqual(["Reply from Ann Elm | Re: Hello"]);
+    expect(await mail({ fromEmail: "ann@elm.example", fromName: "Ann Elm", subject: "Automatic reply: Hello" })).toEqual(["Automatic reply from Ann Elm | Automatic reply: Hello"]);
     expect(await mail()).toEqual(["Email from Pat Pike | A question"]);
     expect(await mail({ subject: "" })).toEqual(["Email from Pat Pike | Can you call me?"]);
   });

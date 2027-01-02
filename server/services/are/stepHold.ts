@@ -18,7 +18,7 @@
 import { and, asc, eq, gt, inArray, lt } from "drizzle-orm";
 import { areExecutionQueue, emailReplies, prospectQueue } from "../../../drizzle/schema";
 import { affectedRowsOf } from "../../_core/claim";
-import { genuineReplyScope, notAnAutoReply } from "../replyScope";
+import { genuineReplyScope, notAnAwayNote } from "../replyScope";
 
 type Db = any;
 
@@ -211,7 +211,7 @@ export async function stopWhoeverAnswered(db: Db, workspaceId?: number): Promise
       // Its index starts here: a few hundred campaign replies among every email that came in.
       gt(emailReplies.campaignId, 0),
       workspaceId != null ? eq(emailReplies.workspaceId, workspaceId) : undefined,
-      genuineReplyScope(), notAnAutoReply(),
+      genuineReplyScope(), notAnAwayNote(),
       inArray(prospectQueue.sequenceStatus, [...STILL_WRITTEN_TO]),
     ));
   const goesOn = (r: (typeof inLine)[number]) => !!r.approvedBy && !!r.approvedAt && new Date(r.approvedAt) > new Date(r.answeredAt);

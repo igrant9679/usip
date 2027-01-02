@@ -32,7 +32,7 @@ import { appRouter } from "./routers";
 import { classifyAndHandleSocialMessage, runConversationAutopilotForWorkspace } from "./services/replyClassifier";
 import { invalidateSendWindowCache } from "./services/sendWindow";
 import { applyLabelFor, nextActionFor } from "../client/src/lib/replyNextAction";
-import { taskReplyHref } from "../client/src/lib/taskRecord";
+import { taskReply } from "../client/src/lib/taskRecord";
 
 const WS = 2, OTHER = 5, ME = 1;
 const rows = (t: string) => h.db.rowsOf(t) as any[];
@@ -217,11 +217,11 @@ describe("what the pages say", () => {
   });
 
   it("the task opens the question, in Tasks and in This week", () => {
-    expect(taskReplyHref({ autoSource: "reply:31" })).toBe("/v2/inbox?reply=31");
-    for (const other of ["message:31", "deal_autopilot", "reply:", "xreply:3", null, undefined]) expect(taskReplyHref({ autoSource: other })).toBeNull();
+    expect(taskReply({ autoSource: "reply:31" })).toEqual({ href: "/v2/inbox?reply=31", label: "Open their question" });
+    for (const other of ["message:31", "deal_autopilot", "reply:", "xreply:3", null, undefined]) expect(taskReply({ autoSource: other })).toBeNull();
     for (const f of ["client/src/pages/usip/TasksV2.tsx", "client/src/components/usip/home/ThisWeekView.tsx"]) {
-      expect(read(f), f).toContain("<Link href={reply} className=");
-      expect(read(f), f).toContain("Open their question");
+      expect(read(f), f).toContain("<Link href={reply.href} className=");
+      expect(read(f), f).toContain("{reply.label}</Link>");
     }
   });
 

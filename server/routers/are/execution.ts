@@ -54,6 +54,7 @@ import { router } from "../../_core/trpc";
 import { adminWsProcedure, workspaceProcedure } from "../../_core/workspace";
 import { activeOwnerOrNull, workspaceNotifyUserId } from "../../_core/activeMembers";
 import { areNotify, areNotifyRecipient, notifyPersonLabel } from "./notify";
+import { isAutomaticReply } from "@shared/automaticReply";
 import { isSendableChannel, unsendableReason } from "@shared/areSequenceSteps";
 import { REJECTED_AFTER_REPLY, REJECTED_BOUNCED } from "@shared/rejectionKind";
 import { HELD_PAUSED, HELD_PREFIX, markAreProspectReplied, stopProspectSteps } from "../../services/are/stepHold";
@@ -419,6 +420,12 @@ export async function processSignal(
         const sentData = JSON.parse(typeof sentContent === "string" ? sentContent : JSON.stringify(sentContent));
         sentiment = sentData.sentiment;
         sentimentReason = sentData.reason;
+        // A machine is not interested, whatever its words sound like: nobody is
+        // told "Positive reply from …", and it makes nobody a contact (2027-01-02).
+        if (signalType === "email_reply" && isAutomaticReply(String(rawPayload.subject ?? ""))) {
+          sentiment = "neutral";
+          if (sentData.recommendedAction === "create_opportunity") sentData.recommendedAction = "pause_sequence";
+        }
 
         // Execute recommended action
         switch (sentData.recommendedAction) {

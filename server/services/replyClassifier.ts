@@ -17,8 +17,10 @@ import { archivedWorkspaceIds } from "../_core/workspaceArchive";
 import { activeOwnerOrNull } from "../_core/activeMembers";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { cancelWakeForReply } from "./replierEnrollments";
-import { AUTO_REPLY_CLASS, genuineReplyScope, notAnAutoReply } from "./replyScope";
-import { saysTheyLeft } from "./namedInReply";
+import { isAutomaticReply } from "@shared/automaticReply";
+import { AUTO_REPLY_CLASS, genuineReplyScope, notAnAwayNote } from "./replyScope";
+import { filedAsAutomatic } from "./automaticReply";
+import { newAddresses, saysTheyLeft } from "./namedInReply";
 import { inviteAnswerOf } from "./inviteAnswers";
 import { affectedRowsOf } from "../_core/claim";
 import { dealFromInterest } from "./interestDeal";
@@ -26,6 +28,7 @@ import { askedRef, hasAnswerTask, QUESTION_CLASS } from "./questionTask";
 import { inviteStep, type InviteAnswer } from "@shared/inviteAnswer";
 import { replyText } from "./emailText";
 import { areSuppressionList, emailReplies, emailSuppressions, enrollments, prospects, tasks, unipileAccounts, unipileMessages, workspaceSettings } from "../../drizzle/schema";
+import { activeTaskStatuses } from "@shared/taskStatus";
 import { inSendWindow } from "./sendWindow";
 import { getDb } from "../db";
 import { invokeLLM, contentText } from "../_core/llm";
@@ -158,6 +161,7 @@ Return: {
   } catch (e) {
     console.error(`[ReplyClassifier] LLM classify failed for reply ${reply.id}:`, e);
   }
+  if (isAutomaticReply(reply.subject)) cls = filedAsAutomatic(cls, reply);
 
   const stored = await db.update(emailReplies).set({
     replyClass: cls.replyClass,
@@ -201,7 +205,7 @@ async function wroteSince(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, wo
     gt(emailReplies.receivedAt, new Date(reply.receivedAt)),
     isNotNull(emailReplies.replyClass),
     genuineReplyScope(),
-    notAnAutoReply(),
+    notAnAwayNote(),
   )).limit(1);
   return !!later;
 }
@@ -469,6 +473,22 @@ export async function applyReplyAction(workspaceId: number, reply: any, byUser: 
       action = "suppressed";
       break;
     case "out_of_office": {
+      // "Use my new address from now on": resuming would write to the old one
+      // again. They stay paused, whatever day an earlier note gave, and
+      // somebody is asked to put it right.
+      const moved = (await newAddresses(db, workspaceId, [reply])).get(reply.id);
+      if (moved) {
+        await cancelWakeForReply(db, workspaceId, reply);
+        const title = `Change ${truncate(name, 120)}'s email address: their automatic reply gives a new one`;
+        const [asked] = await db.select({ id: tasks.id }).from(tasks)
+          .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.source, "ai"), inArray(tasks.status, activeTaskStatuses()), eq(tasks.title, title))).limit(1);
+        if (!asked) {
+          await createReplyTask(db, workspaceId, reply, title, "normal", "crm_update",
+            `They say to write to ${moved}. Change it on their page, then resume them: until then nothing more goes to ${reply.fromEmail}.`, `address:${reply.id}`);
+        }
+        action = "address_task";
+        break;
+      }
       // The inbound poller pauses EVERY active enrollment for this person the
       // moment any reply lands — before anything knows it was a robot. Until
       // 0181 those people never came back: processEnrollments only ever

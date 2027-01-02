@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "automatic-replies-are-away-notes",
+    title: "Automatic replies no longer pass for answers",
+    body: "An email whose subject says \"Automatic reply\" or \"Out of office\" is now always filed as an away note: nobody is asked to answer it, and it doesn't count as an answer on a person's page, in People's Outreach filter or in reply rates. When one gives a new address, the reply shows it, and that person stays paused until you have changed it on their page.",
+    href: "/v2/inbox?filter=out_of_office",
+    at: "2027-01-02T17:25:00Z",
+  },
+  {
     id: "send-outside-hours",
     title: "Run campaigns outside business hours when you choose to",
     body: "Once the send window has closed, an admin sees Send outside hours in the top bar. Choose 1, 2, 4 or 8 hours, see how many steps are due, and confirm: campaigns and sequences send without waiting for the window, and it switches itself off. Pauses, daily limits and do-not-contact lists still apply, and AI calls to prospects still wait for their working day.",

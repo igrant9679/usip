@@ -18,10 +18,13 @@ export function taskRecordHref(t: About): string | null {
   }
 }
 
-/** The reply a task asks somebody to answer, with its draft (server/services/questionTask.ts). */
-export function taskReplyHref(t: { autoSource?: string | null }): string | null {
-  const id = /^reply:(\d+)$/.exec(t.autoSource ?? "")?.[1];
-  return id ? `/v2/inbox?reply=${id}` : null;
+/**
+ * The reply a task is about: a question to answer, with its draft
+ * (server/services/questionTask.ts), or one that gives a new address.
+ */
+export function taskReply(t: { autoSource?: string | null }): { href: string; label: string } | null {
+  const m = /^(reply|address):(\d+)$/.exec(t.autoSource ?? "");
+  return m ? { href: `/v2/inbox?reply=${m[2]}`, label: m[1] === "reply" ? "Open their question" : "Open their reply" } : null;
 }
 
 /** Whose task it is: the record's name, or its kind where the name isn't known. */

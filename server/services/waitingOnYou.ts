@@ -17,6 +17,7 @@ import { contentText, invokeLLM } from "../_core/llm";
 import { researchUseForRecipient } from "./research/recipient";
 import { stageIndexFor } from "../_core/stageSemantics";
 import { isAutomatedAddress, openDealsForAccount, slotLabel, type ReplyDraft } from "./introductions";
+import { isAutomaticReply } from "@shared/automaticReply";
 import { openSlotsForOwner } from "./meetingScheduler";
 import { replyText } from "./emailText";
 import { bareSubject, isAcceptance, isMailing } from "./mailings";
@@ -64,7 +65,7 @@ export async function waitingOnYou(db: Db, workspaceId: number, opts: { userId?:
   const done = new Set<string>();
   for (const r of rows) {
     const k = String(r.fromEmail ?? "").toLowerCase();
-    if (!k || isAutomatedAddress(k) || isAcceptance(r.subject)) continue;
+    if (!k || isAutomatedAddress(k) || isAcceptance(r.subject) || isAutomaticReply(r.subject)) continue;
     const talk = conversationOf(r.subject);
     if (r.handledAt) { if (talk) done.add(`${k}|${talk}`); continue; }
     if (talk && done.has(`${k}|${talk}`)) continue;

@@ -147,9 +147,15 @@ describe("the classifier's out_of_office branch schedules a resume", () => {
     // exited the row by hand — then this must be a no-op.
     expect(branch).toContain('eq(enrollments.status, "paused")');
     // No task: Conversations plus the "Resumes <date>" hint IS the surface, and
-    // a fifth place to look is the thing phase4FewerSurfaces removed.
-    expect(branch).not.toContain("db.insert(tasks)");
-    expect(branch).not.toContain("createReplyTask");
+    // a fifth place to look is the thing phase4FewerSurfaces removed. Only a
+    // note that gives a new address asks for something (automaticReply.test.ts),
+    // and that is settled, and left, before anything is resumed.
+    const [moved, resumed, ...more] = branch.split('action = "address_task";\n        break;');
+    expect([resumed === undefined, more.length], "the new-address part is gone, or there are two").toEqual([false, 0]);
+    expect(moved).not.toContain("resumeAt");
+    expect(resumed).toContain("resumeAt: at");
+    expect(resumed).not.toContain("db.insert(tasks)");
+    expect(resumed).not.toContain("createReplyTask");
   });
 
   it("clears a pending resume when any OTHER class of reply arrives", () => {

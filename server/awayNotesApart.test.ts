@@ -72,26 +72,26 @@ describe("one press resumes them all", () => {
     reply(2, "out_of_office", { pausedEnrollmentIds: [12] });
     reply(3, "follow_up_question", { pausedEnrollmentIds: [13] });
     reply(4, "out_of_office");
-    expect(await caller().conversations.resumeAway()).toEqual({ resumed: 2, left: 0, noted: 1, failed: 0 });
+    expect(await caller().conversations.resumeAway()).toEqual({ resumed: 2, left: 0, moved: 0, noted: 1, failed: 0 });
     expect(new Date(row("enrollments", 11).resumeAt).getTime()).toBe(back.getTime());
     expect(row("enrollments", 12).resumeAt).not.toBeNull();
     expect(row("enrollments", 13).resumeAt).toBeNull();
     expect(row("email_replies", 3).handledAt).toBeNull();
     expect(await caller().conversations.stats()).toMatchObject({ unhandled: 1, awayNotes: 0 });
     expect([h.asked, rows("email_drafts").length]).toEqual([0, 0]);
-    expect(h.audits).toEqual([expect.objectContaining({ after: { op: "resume_away", resumed: 2, left: 0, noted: 1, failed: 0 } })]);
+    expect(h.audits).toEqual([expect.objectContaining({ after: { op: "resume_away", resumed: 2, left: 0, moved: 0, noted: 1, failed: 0 } })]);
   });
 
   it("somebody who writes that they have left is marked so instead", async () => {
     paused(11);
     reply(1, "out_of_office", { pausedEnrollmentIds: [11], bodyText: "I am no longer with Hillside High." });
-    expect(await caller().conversations.resumeAway()).toEqual({ resumed: 0, left: 1, noted: 0, failed: 0 });
+    expect(await caller().conversations.resumeAway()).toEqual({ resumed: 0, left: 1, moved: 0, noted: 0, failed: 0 });
     expect(row("enrollments", 11).resumeAt).toBeNull();
   });
 
   it("another workspace's notes, and an email that answers nothing of ours, are not touched", async () => {
     reply(1, "out_of_office", { workspaceId: OTHER }); reply(2, "out_of_office", { campaignId: null });
-    expect(await caller().conversations.resumeAway()).toEqual({ resumed: 0, left: 0, noted: 0, failed: 0 });
+    expect(await caller().conversations.resumeAway()).toEqual({ resumed: 0, left: 0, moved: 0, noted: 0, failed: 0 });
     expect(rows("email_replies").every((r) => r.handledAt === null)).toBe(true);
   });
 
@@ -102,7 +102,7 @@ describe("one press resumes them all", () => {
     const update = h.db.update.bind(h.db);
     let n = 0;
     h.db.update = (t: unknown) => { if (n++ === 0) throw new Error("lost connection"); return update(t); };
-    expect(await caller().conversations.resumeAway()).toEqual({ resumed: 1, left: 0, noted: 0, failed: 1 });
+    expect(await caller().conversations.resumeAway()).toEqual({ resumed: 1, left: 0, moved: 0, noted: 0, failed: 1 });
     expect([row("email_replies", 1).handledAt, row("email_replies", 2).handledAt === null]).toEqual([null, false]);
   });
 });

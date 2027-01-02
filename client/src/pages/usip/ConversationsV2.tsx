@@ -80,6 +80,8 @@ type Reply = {
   writtenBy?: { userId: number | null; name: string | null } | null;
   /** Who the reply says to write to instead (server/services/namedInReply). */
   named?: NamedInReply[];
+  /** The address they give for themselves now, while their record has the old one. */
+  newAddress?: string | null;
   /** Their calendar's answer to an invite of ours (server/services/inviteAnswers). */
   invite?: (InviteAnswer & { meeting: { title: string; scheduledAt: string | Date | null; status: string } | null }) | null;
 };
@@ -293,7 +295,7 @@ export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }
   const resumeAway = trpc.conversations.resumeAway.useMutation({
     onSuccess: (r) => {
       invalidateAll();
-      const said = [r.resumed && `${r.resumed} carr${r.resumed === 1 ? "ies" : "y"} on when they're back`, r.left && `${r.left} had left`, r.noted && `${r.noted} had nothing to resume`].filter(Boolean).join(", ");
+      const said = [r.resumed && `${r.resumed} carr${r.resumed === 1 ? "ies" : "y"} on when they're back`, r.left && `${r.left} had left`, r.moved && `${r.moved} gave a new address (a task asks you to change it)`, r.noted && `${r.noted} had nothing to resume`].filter(Boolean).join(", ");
       if (r.failed) toast.error(`${r.failed} could not be resumed. Try again.${said ? ` ${said}.` : ""}`);
       else toast.success(said ? `${said}.` : "No away notes were waiting.");
     },
@@ -396,7 +398,7 @@ export function ConversationsPanel({ channel, openReplyId, startFilter = "all" }
             <Button variant="outline" size="sm" className="h-7" disabled={resumeAway.isPending} onClick={() => confirm({
               title: `Resume ${awayNotes === 1 ? "this person" : "these people"} when they're back?`,
               count: { n: awayNotes, one: "away note", many: "away notes" },
-              description: "Each person's sequence or campaign carries on from the day they return, or from tomorrow if that has passed. A paused campaign stays paused, and nobody who has written to you since is started again.",
+              description: "Each person's sequence or campaign carries on from the day they return, or from tomorrow if that has passed. A paused campaign stays paused, and nobody who has written to you since is started again. Whoever gives a new email address waits until you have changed it.",
               confirmLabel: "Resume when they're back",
               destructive: false,
             }, () => resumeAway.mutate())}>
@@ -709,6 +711,7 @@ function ReplyDialog({ reply, onClose, onChanged, onSorted, onMarkUnread }: { re
         // actual date lives on the enrollment row in Sequences.
         ooo_snoozed: "Out of office — the sequence will resume automatically",
         ooo_noted: "Noted as out-of-office",
+        address_task: "Task created to change their address. Nothing more goes to the old one",
         none: "No action for this reply",
       };
       toast.success(msg[r.action] ?? "Action applied");
@@ -759,6 +762,19 @@ function ReplyDialog({ reply, onClose, onChanged, onSorted, onMarkUnread }: { re
             {reply.bodyText || "(no plain-text body)"}
           </div>
 
+          {reply.newAddress && (
+            <div className="rounded-md border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                <Mail className="size-3.5 shrink-0" aria-hidden /> They have a new email address
+              </div>
+              <div className="mt-0.5 break-all text-xs text-muted-foreground">{reply.newAddress}</div>
+              {recordHref(reply) && (
+                <Link href={recordHref(reply)!} className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium hover:underline">
+                  <Link2 className="size-3.5 shrink-0" aria-hidden /> Open their page to change it
+                </Link>
+              )}
+            </div>
+          )}
           {(reply.named ?? []).map((n) => <NamedPerson key={n.email} replyId={reply.id} named={n} onAdded={onChanged} />)}
           <ReplyDeal key={reply.id} replyId={reply.id} replyClass={reply.replyClass} />
 

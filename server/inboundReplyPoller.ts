@@ -48,6 +48,7 @@ import { notifyOrThrow } from "./services/policyNotify";
 import { handledOrRetried } from "./services/handledOrRetried";
 import { teamEmails } from "./services/outboundPause";
 import { inviteAnswerOf } from "./services/inviteAnswers";
+import { isAutomaticReply } from "@shared/automaticReply";
 import { inviteStep } from "@shared/inviteAnswer";
 import { inboxRowsOf, whoseEmail } from "./services/sharedInbox";
 import { markAreProspectReplied } from "./services/are/stepHold";
@@ -707,7 +708,7 @@ export async function processInboundReply(received: InboundReplyData) {
     const who = data.fromName || data.fromEmail;
     const answered = invite && `${who} ${invite.kind === "tentative" ? "answered maybe to" : invite.kind} the invite`;
     const ring = isReply
-      ? { event: "emailReply", title: answered || `Reply from ${who}` }
+      ? { event: "emailReply", title: answered || `${isAutomaticReply(data.subject) ? "Automatic reply" : "Reply"} from ${who}` }
       : fromAList
         ? null
         : matchedContactId || matchedLeadId || matchedProspectId || await atKnownCompany(db, data.workspaceId, data.fromEmail, matchedByCompanyOnly)
