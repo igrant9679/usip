@@ -822,7 +822,7 @@ You rarely create Accounts or Contacts by hand — they're produced by convertin
     tags: ["crm", "opportunities", "forecasting"],
     // 2026-11-15: was "pipeline"; a deal's own page (/opportunities/:id) resolves to "opportunities".
     pageKey: "opportunities",
-    bodyMarkdown: `An **Opportunity** is a deal on an account. It carries a value, a stage, and a win probability (AI-generated when intelligence has run, else the stage default). When you move a deal to **Won** or **Lost**, capture the **win/loss reason** in the inline editor on the detail page — this field now persists correctly and feeds win/loss analysis. Use the **Related Tasks** widget to keep next steps attached to the deal. Opportunities live on the Pipeline board; see "Managing your pipeline" for moving them.`,
+    bodyMarkdown: `An **Opportunity** is a deal on an account. It carries a value, a stage, and a win probability (AI-generated when intelligence has run, else the stage default). When you move a deal to **Won** or **Lost**, capture the **win/loss reason** in the inline editor on the detail page — this field now persists correctly and feeds win/loss analysis. Use the **Related Tasks** widget to keep next steps attached to the deal.\n\n**What to do in each stage.** An admin can give a stage a goal and up to ten steps in *Settings → Pipelines*: press **Add steps** beside the stage, or **Add suggested steps** to start from ours. A deal in that stage then shows them under **This stage**. Tick each one as you do it, and press **Move to** for the next stage. The board's cards show how many are done. A stage without steps shows nothing extra.\n\nOpportunities live on the Pipeline board; see "Managing your pipeline" for moving them.`,
   },
   {
     slug: "build-a-sequence",

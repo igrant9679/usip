@@ -33,7 +33,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq, inArray, isNull, like, or, type SQL } from "drizzle-orm";
 import { activeTaskStatuses } from "@shared/taskStatus";
-import { crmPipelineStages, opportunities, opportunityStageHistory, tasks } from "../../drizzle/schema";
+import { crmPipelineStages, dealStageSteps, opportunities, opportunityStageHistory, tasks } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
 import type { getDb } from "../db";
 import { activeOwnerOrNull, workspaceNotifyUserId } from "../_core/activeMembers";
@@ -319,6 +319,14 @@ export async function rekeyStageDeals(
   db: Db,
   input: { workspaceId: number; pipeline: PipelineRef; fromKey: string; toKey: string },
 ): Promise<void> {
+  // The steps done there go with it, also on deals that have moved on since.
+  const here = (await db.select({ id: opportunities.id }).from(opportunities).where(boardDealsWhere(input.workspaceId, input.pipeline))).map((d) => d.id);
+  for (let i = 0; i < here.length; i += 150) {
+    const of = (stage: string) => and(eq(dealStageSteps.stage, stage), inArray(dealStageSteps.opportunityId, here.slice(i, i + 150)));
+    // The new key was free here: a step under it is from another pipeline.
+    await db.delete(dealStageSteps).where(and(eq(dealStageSteps.workspaceId, input.workspaceId), of(input.toKey)));
+    await db.update(dealStageSteps).set({ stage: input.toKey }).where(and(eq(dealStageSteps.workspaceId, input.workspaceId), of(input.fromKey)));
+  }
   await db.update(opportunities).set({ stage: input.toKey })
     .where(boardDealsWhere(input.workspaceId, input.pipeline, input.fromKey));
 }
