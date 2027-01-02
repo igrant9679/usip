@@ -35,7 +35,7 @@ export function SitePages({ pages, productId, onDone }: { pages: FoundPage[]; pr
       <ul className="max-h-80 divide-y divide-border/60 overflow-y-auto" aria-label="Pages of the website">
         {pages.map((p) => (
           <li key={p.url}>
-            <label className={`tap flex items-center gap-3 px-3.5 py-2 ${p.have ? "opacity-60" : "cursor-pointer hover:bg-muted/50"}`}>
+            <label className={`flex items-center gap-3 px-3.5 py-2 ${p.have ? "opacity-60" : "cursor-pointer hover:bg-muted/50"}`}>
               <Checkbox checked={p.have || chosen.has(p.url)} disabled={p.have} aria-label={p.label} onCheckedChange={(on) => turn(p.url, on === true)} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px]">{p.label}</span>
@@ -46,7 +46,7 @@ export function SitePages({ pages, productId, onDone }: { pages: FoundPage[]; pr
         ))}
       </ul>
       <div className="flex flex-wrap items-center gap-2 border-t border-border/60 px-3.5 py-2.5">
-        <span className="min-w-0 flex-1 text-xs text-muted-foreground">{chosen.size > PAGES_AT_ONCE ? `At most ${PAGES_AT_ONCE} at once.` : "Choose the ones that say what you sell, to whom and for how much."}</span>
+        <span className="min-w-0 flex-1 basis-full text-xs text-muted-foreground sm:basis-0">{chosen.size > PAGES_AT_ONCE ? `At most ${PAGES_AT_ONCE} at once.` : "Choose the ones that say what you sell, to whom and for how much."}</span>
         <Button size="sm" variant="ghost" disabled={add.isPending} onClick={onDone}>Cancel</Button>
         <Button size="sm" disabled={!chosen.size || chosen.size > PAGES_AT_ONCE || add.isPending} onClick={() => add.mutate({ productId, urls: pages.filter((p) => chosen.has(p.url)).map((p) => p.url) })}>
           {add.isPending && <Loader2 className="mr-1 size-3.5 animate-spin" />}Add {chosen.size} {chosen.size === 1 ? "page" : "pages"}

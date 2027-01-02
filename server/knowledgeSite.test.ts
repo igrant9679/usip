@@ -89,10 +89,10 @@ describe("the pages of a site", () => {
     expect(h.read.length).toBeLessThanOrEqual(8);
   });
   it("an article isn't what is sold, and a listing is one of many", async () => {
-    h.web[site] = html(`<a href="/tools">Tools</a> <a href="/how-to-choose-the-best-pricing-plan">How to choose</a> <a href="/2022-plans">Ten lesser-known truths about pricing plans for small offices</a>`);
+    h.web[site] = html(`<a href="/tools">Tools</a> <a href="/for-clinics">Clinics</a> <a href="/how-to-choose-the-best-pricing-plan">How to choose</a> <a href="/2022-plans">Ten lesser-known truths about pricing plans for small offices</a>`);
     h.web[`${site}/sitemap.xml`] = `<?xml version="1.0"?><urlset>${Array.from({ length: 40 }, (_, i) => `<url><loc>https://${site}/listings/service-${i}</loc></url>`).join("")}<url><loc>https://${site}/listings/area/pricing</loc></url><url><loc>https://${site}/support</loc></url></urlset>`;
     const pages = (await sitePages(`https://${site}/`))!;
-    expect(pages.filter((p) => p.likely).map((p) => p.label)).toEqual(["Home page", "Support"]);
+    expect(pages.filter((p) => p.likely).map((p) => p.label)).toEqual(["Home page", "Clinics", "Support"]);
     expect(pages.filter((p) => p.label.startsWith("Service"))).toHaveLength(5);
     // What the site itself links to comes before what is only on its map.
     expect(pages.findIndex((p) => p.label === "Tools")).toBeLessThan(pages.findIndex((p) => p.label.startsWith("Service")));

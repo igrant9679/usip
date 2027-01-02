@@ -300,16 +300,16 @@ export function KnowledgeSection() {
             ) : (
               <div className="divide-y divide-border/60 rounded-lg border border-border/70">
                 {docs.map((d) => (
-                  <div key={d.id} className="flex flex-wrap items-center gap-3 px-3.5 py-3 sm:flex-nowrap">
+                  <div key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3 @4xl/page:flex-nowrap">
                     {d.sourceType === "url" ? <Globe className="size-4 shrink-0 text-muted-foreground" /> : <FileText className="size-4 shrink-0 text-muted-foreground" />}
-                    <div className="min-w-0 flex-1 basis-[70%] sm:basis-0">
+                    <div className="min-w-0 flex-1 basis-[80%] @4xl/page:basis-0">
                       <div className="truncate text-[13px] font-medium" title={d.sourceUrl ?? d.title}>{d.title}</div>
                       <div className={cn("break-words text-xs", d.status === "failed" ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground")}>
                         {d.status === "processing" && <><Loader2 className="mr-1 inline size-3 animate-spin" />Reading…</>}
                         {d.status === "failed" && (d.error ?? "Could not be read")}
                         {d.status === "ready" && [
                           d.pageCount ? `${d.pageCount} page${d.pageCount === 1 ? "" : "s"}` : null,
-                          d.charCount ? `${Math.round(d.charCount / 1000)}k characters` : null,
+                          d.charCount ? `${d.charCount < 1000 ? d.charCount : `${Math.round(d.charCount / 1000)}k`} characters` : null,
                           fmtSize(d.sizeBytes) || null,
                           d.uploadedByName ? `added by ${d.uploadedByName}` : null,
                           d.sourceType === "url" && d.readAt ? (d.error ? `couldn't be read on ${fmtDate(d.triedAt)}, so what it said on ${fmtDate(d.readAt)} is used` : `read ${fmtDate(d.readAt)}`) : null,
@@ -320,7 +320,7 @@ export function KnowledgeSection() {
                     {isAdmin && (
                       <>
                         {products.any && (
-                          <ProductSelect value={d.productId ?? null} none="The whole company" label={`What ${d.title} is about`} className="h-8 w-28 shrink-0 text-xs sm:w-40"
+                          <ProductSelect value={d.productId ?? null} none="The whole company" label={`What ${d.title} is about`} className="h-8 w-auto min-w-24 flex-1 text-xs sm:w-40 sm:flex-none"
                             onChange={(to) => { if (to !== (d.productId ?? null)) move.mutate({ id: d.id, productId: to }); }} />
                         )}
                         {d.sourceType === "url" && (

@@ -30,7 +30,7 @@ const MAX_TEXT = 3 * 1024 * 1024;
 const REREAD_AFTER_MS = 7 * 86_400_000;
 const REREAD_AT_ONCE = 20;
 
-const LIKELY = /pric|plan|feature|product|solution|service|faq|question|how-it-works|how-we|secur|support|about|customer|case-stud|success|industr|compar|why|benefit|integrat|onboard|implement/;
+const LIKELY = /pric|plan|feature|product|solution|service|faq|question|how-it-works|how-we|secur|support|about|customer|case-stud|success|industr|compar|why|benefit|integrat|onboard|implement|\/for-/;
 const LATER = /\b(blog|news|event|press|media|privacy|cookie|terms|legal|career|job|author|resources?)\b/;
 const NEVER = /\/(tag|category|author|feed|page|cart|checkout|login|log-in|signin|sign-in|signup|sign-up|register|account|my-account|search|wp-[a-z]+|cdn-cgi)(\/|$)|\.(jpe?g|png|gif|svg|webp|ico|css|js|json|xml|zip|mp4|mp3|webm|docx?|xlsx?|pptx?)$/i;
 
