@@ -118,6 +118,9 @@ export type IndexedChunk = {
   content: string;
   /** The product its document is about; none = the whole company's. */
   productId?: number | null;
+  /** Written by a person rather than read from a document (knowledgeFacts.ts): a topic, or a question with its answer. */
+  factId?: number;
+  question?: boolean;
 };
 export type KnowledgeIndex = {
   chunks: IndexedChunk[];

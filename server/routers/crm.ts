@@ -45,6 +45,7 @@ import {
   forms,
   icpProfiles,
   knowledgeDocuments,
+  knowledgeFacts,
   landingPages,
   recordLists,
 } from "../../drizzle/schema";
@@ -3338,7 +3339,7 @@ export const productsRouter = router({
   delete: workspaceProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-    const [deals, dealLines, quoteLines, campaigns, sells, documents, waysIn] = await Promise.all([
+    const [deals, dealLines, quoteLines, campaigns, sells, documents, waysIn, written] = await Promise.all([
       db.select({ id: opportunities.id }).from(opportunities)
         .where(and(eq(opportunities.productId, input.id), eq(opportunities.workspaceId, ctx.workspace.id))),
       db.select({ id: dealLineItems.id }).from(dealLineItems)
@@ -3353,6 +3354,8 @@ export const productsRouter = router({
       db.select({ id: knowledgeDocuments.id }).from(knowledgeDocuments)
         .where(and(eq(knowledgeDocuments.productId, input.id), eq(knowledgeDocuments.workspaceId, ctx.workspace.id))),
       waysInThatSell(db, ctx.workspace.id, input.id, true),
+      db.select({ id: knowledgeFacts.id }).from(knowledgeFacts)
+        .where(and(eq(knowledgeFacts.productId, input.id), eq(knowledgeFacts.workspaceId, ctx.workspace.id))),
     ]);
     if (dealLines.length + quoteLines.length > 0) {
       const used = [
@@ -3389,6 +3392,9 @@ export const productsRouter = router({
     if (documents.length > 0) {
       const one = documents.length === 1;
       throw new TRPCError({ code: "CONFLICT", message: `The knowledge base has ${one ? "a document" : `${documents.length} documents`} about this product. Archive the product instead, or first move ${one ? "it" : "them"} elsewhere under Settings → Knowledge base.` });
+    }
+    if (written.length > 0) {
+      throw new TRPCError({ code: "CONFLICT", message: "Somebody wrote facts or answers about this product in the knowledge base. Archive the product instead, or first take them out under Settings → Knowledge base." });
     }
     // Who it was for goes with it: nobody could open that profile again. Lists, segments, templates and a pipeline stay, for any product.
     await db.transaction(async (tx) => {

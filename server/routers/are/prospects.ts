@@ -74,6 +74,7 @@ import { promoteApprovedProspects } from "../../services/are/approvePromotion";
 import { HUMAN_COPY_RULES, humanizeAiCopy, readableEmail } from "../../services/humanCopy";
 import { icpForCampaign, type IcpRow } from "../../services/are/icpFor";
 import { productFactLines, productFacts, type ProductFacts } from "../../services/productProfile";
+import { factsOnly } from "../../services/knowledgeFacts";
 import { campaignBriefBlock, campaignPlanKey, campaignPurpose, PLAN_HONESTY_RULES } from "../../services/are/campaignBrief";
 import { claimHoldReason, fixUnbackedClaims, planText, type ClaimCheck } from "../../services/are/claimCheck";
 import { researchContextFor } from "../../services/research/context";
@@ -878,7 +879,7 @@ export async function generateCampaignTemplate(
   // the resulting order undefined.
   const raw = Array.isArray(parsed.steps) ? parsed.steps.slice() : [];
   raw.sort((a, b) => (Number(a?.stepIndex) || 0) - (Number(b?.stepIndex) || 0));
-  const planFacts = [await buildBrandContext(campaign.workspaceId, { productId: campaign.productId, given: brief }), product && productFactLines(product), campaignPurpose(campaign), customInstructions, subjectGuidance, bodyGuidance].filter(Boolean).join("\n\n");
+  const planFacts = [factsOnly(await buildBrandContext(campaign.workspaceId, { productId: campaign.productId, given: brief })), product && productFactLines(product), campaignPurpose(campaign), customInstructions, subjectGuidance, bodyGuidance].filter(Boolean).join("\n\n");
   const template: CampaignTemplate = {
     planKey,
     steps: raw.slice(0, stepCount).map((s, i, all) => {
@@ -1084,7 +1085,7 @@ async function personalizeForProspect(
   const claims = await fixUnbackedClaims({
     workspaceId: campaign.workspaceId,
     steps: written,
-    senderFacts: [brandBlock, product && productFactLines(product), campaignPurpose(campaign), customInstructions, subjectGuidance, bodyGuidance, signature, market.block].filter(Boolean).join("\n\n"),
+    senderFacts: [factsOnly(brandBlock), product && productFactLines(product), campaignPurpose(campaign), customInstructions, subjectGuidance, bodyGuidance, signature, market.block].filter(Boolean).join("\n\n"),
     prospectFacts,
     guesses,
     brief,

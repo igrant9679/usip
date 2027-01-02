@@ -19,6 +19,9 @@
  *                                              plus passages matching opts.query
  *   - the one product the writing is about   → products (2027-01-01), its own
  *                                              overview and its own documents
+ *   - what the team wrote about both         → knowledge_facts (2027-01-02),
+ *                                              topic by topic, and the answered
+ *                                              questions that match opts.query
  *
  * The brand_voice_profiles.applyToAI flag (default true) is the master gate
  * for branding: when a workspace turns it OFF, no company or voice block is
@@ -32,6 +35,7 @@ import { getDb } from "../db";
 import { areCampaigns, workspaces, workspaceSettings, brandVoiceProfiles } from "../../drizzle/schema";
 import { formatKnowledge } from "./knowledgeText";
 import { searchKnowledge } from "./knowledgeSearch";
+import { ANSWERS_GIVEN, answersBlock, factSheet, factsInUse } from "./knowledgeFacts";
 import { productFactLines, productFacts, type ProductFacts } from "./productProfile";
 
 /**
@@ -44,6 +48,8 @@ export type WritesAbout = {
   /** An answer to somebody: one of the product's links may be the best part of it. */
   answering?: boolean;
 };
+
+type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
 /** As many as the pages take (client lib/brandWords): the AI got the first 20, and a word to avoid past that was never mentioned. */
 const asList = (v: unknown, max = 50): string[] =>
@@ -83,16 +89,27 @@ export function appendSendersBrand<M extends { role: string; content: unknown }>
 /**
  * The knowledge base's part of the block (owner ask 2026-10-05): the
  * workspace's overview and the product's own, plus, when the caller says what
- * it is writing about, the passages from their documents that match. "" when
- * there is none of it.
+ * it is writing about, the passages from their documents that match. Then what
+ * the team wrote about them, the questions it has answered that match, and
+ * last what may not be said. "" when there is none of it.
  */
-async function knowledgeBlock(workspaceId: number, summary: string | null | undefined, query: string | undefined, product: ProductFacts | null): Promise<string> {
-  const found = query ? await searchKnowledge(workspaceId, query, 3, product?.id ?? null) : [];
-  return formatKnowledge(summary, found, 6000, product && { name: product.name, summary: product.knowledgeSummary });
+async function knowledgeBlock(db: Db, workspaceId: number, summary: string | null | undefined, query: string | undefined, product: ProductFacts | null): Promise<string> {
+  const facts = await factsInUse(db, workspaceId, product?.id ?? null).catch((e) => { console.error("[BrandContext] reading the facts failed:", e); return []; });
+  const sheet = factSheet(facts, { product, query });
+  const find = (k: number, keep: Parameters<typeof searchKnowledge>[4]) => (query ? searchKnowledge(workspaceId, query, k, product?.id ?? null, keep) : []);
+  const [passages, answers] = await Promise.all([
+    // A topic that is in the sheet already isn't handed over twice; one that didn't fit may be found.
+    find(3, (c) => !c.question && !(c.factId != null && sheet.given.has(c.factId))),
+    find(ANSWERS_GIVEN, (c) => !!c.question),
+  ]);
+  return [
+    formatKnowledge(summary, passages, 6000, product && { name: product.name, summary: product.knowledgeSummary }),
+    sheet.text, answersBlock(answers), sheet.never,
+  ].filter(Boolean).join("\n\n");
 }
 
 /** The product `about` comes down to, with its facts; null when there is none in particular. */
-async function productAbout(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, about: WritesAbout): Promise<ProductFacts | null> {
+async function productAbout(db: Db, workspaceId: number, about: WritesAbout): Promise<ProductFacts | null> {
   let productId = about.productId ?? null;
   if (productId == null && about.campaignId != null) {
     const [c] = await db.select({ productId: areCampaigns.productId }).from(areCampaigns)
@@ -136,7 +153,7 @@ export async function buildBrandContext(
 
   // Product knowledge is facts, not voice: it is not behind applyToAI, and
   // each document has its own on/off in Settings → Knowledge base.
-  const known = await knowledgeBlock(workspaceId, (s as { knowledgeSummary?: string | null } | undefined)?.knowledgeSummary, opts.query, product).catch(() => "");
+  const known = await knowledgeBlock(db, workspaceId, (s as { knowledgeSummary?: string | null } | undefined)?.knowledgeSummary, opts.query, product).catch(() => "");
   const knowledge = [product && !opts.given?.includes(productFactLines(product)) ? productBlock(product, opts.answering) : "", known].filter(Boolean).join("\n\n");
 
   // Master gate: an explicit applyToAI=false opts the workspace out of the

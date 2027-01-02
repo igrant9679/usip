@@ -10,8 +10,13 @@
  * With products in the catalog, a picker on top says whose knowledge this is:
  * the whole company's, or one product's, which only writing about that
  * product is given (owner, 2027-01-01).
+ *
+ * Four tabs since 2027-01-02 (owner: "much more robust so that Velocity
+ * "knows" much more"): Facts asks what somebody selling it has to know, one
+ * question at a time, and shows what is missing; Questions holds the answers
+ * to give; Documents and Try it are what the page was.
  */
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useUnsavedChangesGuard } from "@/lib/leaveGuard";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
@@ -21,6 +26,10 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { confirmAction } from "@/components/usip/Common";
 import { ProductSelect, useProductChoices } from "@/components/usip/ProductSelect";
+import { CoverageBar, WhatIsMissing } from "@/components/usip/settings/knowledge/Coverage";
+import { FactSheet, type Drafts } from "@/components/usip/settings/knowledge/FactSheet";
+import { Questions, type QuestionDraft } from "@/components/usip/settings/knowledge/Questions";
+import { tablistProps, tabProps } from "@/lib/tabs";
 import { urlParam, useUrlState } from "@/lib/urlState";
 import { FileText, Globe, Loader2, RefreshCw, Search, Sparkles, Trash2, Upload } from "lucide-react";
 import { isAdminRole } from "@shared/roleRank";
@@ -48,19 +57,23 @@ function readBase64(file: File): Promise<string> {
   });
 }
 
+const TABS = [{ id: "facts", label: "Facts" }, { id: "questions", label: "Questions" }, { id: "documents", label: "Documents" }, { id: "try", label: "Try it" }] as const;
+type Tab = (typeof TABS)[number]["id"];
+
 export function KnowledgeSection() {
   const utils = trpc.useUtils();
   const me = trpc.profile.getMe.useQuery();
   const isAdmin = isAdminRole(me.data?.role);
   const products = useProductChoices();
   const [productId, setProductId] = useUrlState("product", urlParam.id());
+  const [tab, setTab] = useUrlState<Tab>("tab", urlParam.oneOf(TABS.map((t) => t.id), "facts"));
   const product = productId == null ? undefined : products.all.find((p) => p.id === productId);
   const gone = productId != null && products.loaded && !product;
   const list = trpc.knowledgeBase.list.useQuery({ productId }, {
     // Poll while something is being read.
     refetchInterval: (q) => ((q.state.data as any)?.documents ?? []).some((d: any) => d.status === "processing") ? 3000 : false,
   });
-  const refresh = () => void utils.knowledgeBase.list.invalidate();
+  const refresh = () => { void utils.knowledgeBase.list.invalidate(); void utils.knowledgeBase.coverage.invalidate(); };
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(0);
@@ -71,6 +84,18 @@ export function KnowledgeSection() {
   const summary = typed[whose] ?? null;
   const setSummaryOf = (key: string, text: string | null) =>
     setTyped(({ [key]: _was, ...rest }) => (text == null ? rest : { ...rest, [key]: text }));
+  // And what was typed in each topic, and the question being written.
+  const [facts, setFacts] = useState<Record<string, string>>({});
+  const mine: Drafts = Object.fromEntries(Object.entries(facts).filter(([k]) => k.startsWith(`${whose}:`)).map(([k, v]) => [k.slice(whose.length + 1), v]));
+  const setFact = (topic: string, text: string | null, of = whose) =>
+    setFacts(({ [`${of}:${topic}`]: _was, ...rest }) => (text == null ? rest : { ...rest, [`${of}:${topic}`]: text }));
+  const [question, setQuestion] = useState<QuestionDraft | null>(null);
+  useUnsavedChangesGuard(Object.keys(facts).length > 0 || !!question);
+  const [go, setGo] = useState<string | null>(null);
+  const went = useCallback(() => setGo(null), []);
+  const coverage = trpc.knowledgeBase.coverage.useQuery();
+  const known = productId == null ? coverage.data?.company : coverage.data?.products.find((p) => p.id === productId);
+  const selling = (coverage.data?.products ?? []).filter((p) => p.active);
   const [query, setQuery] = useState("");
   const [asked, setAsked] = useState("");
 
@@ -154,6 +179,54 @@ export function KnowledgeSection() {
               There is no such product here. <button type="button" className="underline" onClick={() => setProductId(null)}>Show the whole company's</button>
             </section>
           ) : <>
+          <div {...tablistProps("Knowledge base sections")} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b">
+            {TABS.map((t) => (
+              <button key={t.id} type="button" {...tabProps(tab === t.id)} onClick={() => setTab(t.id)}
+                className={cn("tap shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors", tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {tab === "facts" && <>
+            {known && (
+              <Card title={product ? `What Velocity knows about ${product.name}` : "What Velocity knows about the company"}
+                sub={product ? `All of this goes into what the AI writes about ${product.name}, beside what it knows about the company.` : "All of this goes into everything the AI writes, whatever it is selling."}>
+                <WhatIsMissing of={known} productId={productId} canWrite={isAdmin} onDocuments={() => setTab("documents")}
+                  onTopic={(key) => { if (mine[key] === undefined) setFact(key, ""); setGo(key); }} />
+              </Card>
+            )}
+            {productId == null && selling.length > 0 && (
+              <Card title="Your products and services" sub="Each has its own facts, questions and documents, used only in writing about that one.">
+                <ul className="divide-y divide-border/60">
+                  {selling.map((p) => (
+                    <li key={p.id}>
+                      <button type="button" className="tap flex w-full items-center gap-3 rounded-md py-2.5 text-left hover:bg-muted/50" onClick={() => setProductId(p.id)}>
+                        <span className="min-w-0 flex-1 break-words text-[13px] font-medium">{p.name}</span>
+                        <CoverageBar known={p.known} of={p.of} className="w-20 shrink-0 sm:w-40" />
+                        <span className="w-14 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{p.known} of {p.of}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+            <Card title={product ? `The facts about ${product.name}` : "The facts about the company"}
+              sub="Write them as you would tell a new colleague. Any of it can end up in an email, a call or the website chat, so put nothing here that a customer may not read.">
+              <FactSheet key={whose} productId={productId} canWrite={isAdmin} drafts={mine} setDraft={(topic, text) => setFact(topic, text)} go={go} went={went} />
+            </Card>
+          </>}
+
+          {tab === "questions" && (
+            <Card title={product ? `Questions about ${product.name}` : "Questions people ask"}
+              sub={product
+                ? `What people ask about ${product.name}, and the answer to give. Used in replies, emails and the website chat where somebody asks it or something close to it.`
+                : "What people ask whatever you are selling, and the answer to give. Used in replies, emails, calls and the website chat where somebody asks it or something close to it."}>
+              <Questions productId={productId} name={product?.name} canWrite={isAdmin} anyProducts={products.any} draft={question} setDraft={setQuestion} />
+            </Card>
+          )}
+
+          {tab === "documents" && <>
           <Card
             title={product ? `Documents about ${product.name}` : "Documents"}
             sub={product
@@ -277,9 +350,11 @@ export function KnowledgeSection() {
             </div>
           </Card>
 
-          <Card title="Try it" sub={product
-            ? `Ask a question the way a prospect would. These are the passages a writer would be given for a message about ${product.name}.`
-            : "Ask a question the way a prospect would. These are the passages an email writer or the phone agent would be given."}>
+          </>}
+
+          {tab === "try" && <Card title="Try it" sub={product
+            ? `Ask a question the way a prospect would. This is what Velocity finds for a message about ${product.name}. What is written under Facts goes along with it, whatever is asked.`
+            : "Ask a question the way a prospect would. This is what an email writer or the phone agent would find. What is written under Facts goes along with it, whatever is asked."}>
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setAsked(query.trim()); }}>
               <Input aria-label="Question" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="How much is the enterprise plan?" />
               <Button size="sm" type="submit" variant="outline" className="gap-1.5 shrink-0" disabled={!query.trim()}><Search className="size-3.5" /> Search</Button>
@@ -287,7 +362,7 @@ export function KnowledgeSection() {
             {asked && (
               search.isLoading ? <div className="h-16 animate-pulse rounded-lg bg-muted/60" /> :
               (search.data?.passages ?? []).length === 0 ? (
-                <p className="text-xs text-muted-foreground">Nothing in the documents matches. The AI would say the team will follow up.</p>
+                <p className="text-xs text-muted-foreground">No question or document matches. The AI goes by what is under Facts, and where that doesn't answer it, it says the team will follow up.</p>
               ) : (
                 <div className="space-y-2">
                   {(search.data?.passages ?? []).map((p, i) => (
@@ -299,7 +374,7 @@ export function KnowledgeSection() {
                 </div>
               )
             )}
-          </Card>
+          </Card>}
           </>}
         </div>
       </div>

@@ -36,6 +36,7 @@ export function ProductDialog({ product, groups, onClose, onSaved }: {
   const [links, setLinks] = useState<ProductLink[]>(() => productLinksOf(product?.links));
   const done = (id: number, said: string) => {
     void utils.products.invalidate();
+    void utils.knowledgeBase.coverage.invalidate();
     toast.success(said);
     onClose();
     onSaved?.(id);
