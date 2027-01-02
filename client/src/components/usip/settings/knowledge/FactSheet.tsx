@@ -8,6 +8,7 @@ import { Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Outdated } from "@/components/usip/settings/knowledge/Outdated";
 import { Suggestion } from "@/components/usip/settings/knowledge/Suggestion";
 import { trpc } from "@/lib/trpc";
 import { topicsFor, TOPIC_MAX_CHARS } from "@shared/knowledgeTopics";
@@ -78,7 +79,10 @@ export function FactSheet({ productId, canWrite, drafts, setDraft, go, went }: {
                 </div>
               </div>
             ) : suggested ? <Suggestion of={suggested} about={t.label} onChange={() => setDraft(t.key, suggested.body)} />
-              : has ? <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed">{has.body}</p> : !canWrite && <p className="mt-1 text-xs text-muted-foreground">Nothing written yet. An admin can.</p>}
+              : has ? <>
+                <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed">{has.body}</p>
+                {has.outdated && <Outdated id={has.id} by={has.outdated} about={t.label} canWrite={canWrite} />}
+              </> : !canWrite && <p className="mt-1 text-xs text-muted-foreground">Nothing written yet. An admin can.</p>}
           </section>
         );
       })}

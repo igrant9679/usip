@@ -37,11 +37,11 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "knowledge-filled-in-from-documents",
+    id: "knowledge-from-your-website",
     at: "2027-01-02T21:15:00Z",
-    title: "Fill in the facts from your documents",
-    body: "The knowledge base can now read the documents and web pages you have added and write down what they already answer: plans, terms, security, and questions buyers ask. Each suggestion names its document and the sentence it rests on. Nothing is used until an admin has read it and pressed Use it.",
-    href: "/v2/settings/knowledge",
+    title: "Give the knowledge base your whole website",
+    body: "Choose the pages to add from a list, and Velocity reads each again every week. \"Fill in from the documents\" then writes down what they already answer: plans, terms, security, questions buyers ask. Each suggestion names its page and the sentence it rests on, and nothing is used until an admin presses Use it. When a page changes, the facts taken from it ask to be checked.",
+    href: "/v2/settings/knowledge?tab=documents",
   },
   {
     id: "knowledge-facts-and-questions",

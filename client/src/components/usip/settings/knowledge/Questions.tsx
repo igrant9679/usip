@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmAction } from "@/components/usip/Common";
 import { ProductSelect } from "@/components/usip/ProductSelect";
+import { Outdated } from "@/components/usip/settings/knowledge/Outdated";
 import { Suggestion } from "@/components/usip/settings/knowledge/Suggestion";
 import { trpc } from "@/lib/trpc";
 import { ANSWER_MAX_CHARS, QUESTION_MAX_CHARS, QUESTION_TOPIC } from "@shared/knowledgeTopics";
@@ -94,6 +95,7 @@ export function Questions({ productId, name, canWrite, anyProducts, draft, setDr
               <div className={`min-w-0 flex-1 basis-full sm:basis-0 ${x.on ? "" : "opacity-60"}`}>
                 <div className="break-words text-[13px] font-medium">{x.question}</div>
                 <p className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{x.answer}</p>
+                {x.outdated && <Outdated id={x.id} by={x.outdated} about={x.question} canWrite={canWrite} />}
               </div>
               {canWrite && (
                 <div className="flex shrink-0 items-center gap-1">

@@ -137,7 +137,9 @@ export const factsOnly = (block: string): string => block.replace(/## Never say\
 const slotOf = (productId: number | null, topic: string) => `${productId ?? 0}:${topic}`;
 
 /** One topic's text, replacing what it said and what was suggested for it; an empty one takes it out. Returns what it said before. */
-export async function saveTopic(db: Db, workspaceId: number, about: { productId: number | null; topic: string }, text: string, userId: number): Promise<string | null> {
+export async function saveTopic(db: Db, workspaceId: number, about: { productId: number | null; topic: string }, text: string, userId: number,
+  /** The document it was taken from as it stands. Typed or changed by somebody, it is theirs. */
+  from: { sourceDocumentId: number | null; sourceNote: string | null } = { sourceDocumentId: null, sourceNote: null }): Promise<string | null> {
   const slot = slotOf(about.productId, about.topic);
   const here = and(eq(knowledgeFacts.workspaceId, workspaceId), eq(knowledgeFacts.slot, slot));
   const [was] = await db.select({ body: knowledgeFacts.body }).from(knowledgeFacts).where(here).limit(1);
@@ -145,7 +147,7 @@ export async function saveTopic(db: Db, workspaceId: number, about: { productId:
   if (!body) {
     await db.delete(knowledgeFacts).where(and(eq(knowledgeFacts.workspaceId, workspaceId), eq(knowledgeFacts.slot, slot)));
   } else {
-    const set = { body, state: "in_use", sourceDocumentId: null, sourceNote: null, updatedByUserId: userId };
+    const set = { body, state: "in_use", sourceDocumentId: from.sourceDocumentId, sourceNote: from.sourceNote, updatedByUserId: userId, updatedAt: new Date() };
     await db.insert(knowledgeFacts).values({ workspaceId, productId: about.productId, topic: about.topic, slot, createdByUserId: userId, ...set }).onDuplicateKeyUpdate({ set });
     await db.delete(knowledgeFacts).where(and(eq(knowledgeFacts.workspaceId, workspaceId), eq(knowledgeFacts.state, SUGGESTED), eq(knowledgeFacts.topic, about.topic),
       about.productId == null ? isNull(knowledgeFacts.productId) : eq(knowledgeFacts.productId, about.productId)));

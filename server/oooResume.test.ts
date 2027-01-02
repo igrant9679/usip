@@ -322,7 +322,10 @@ describe("the sweep runs on the existing sequence tick", () => {
     // 53 since 2027-01-02: the counts of campaigns the engine isn't running
     // (are/campaignCounters), which writes only are_campaigns' counters, read
     // by lists; no sequence table, and nothing that sends reads them.
-    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(53);
+    // 54 since 2027-01-02: the web pages in the knowledge bases, read again once
+    // a week (knowledgeSite), which writes only knowledge_documents and their
+    // chunks; no sequence table, and it sends nothing.
+    expect(read("_core", "index.ts").split("setInterval(").length - 1).toBe(54);
   });
 });
 

@@ -43,9 +43,10 @@ import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
 import { findClaims } from "./services/are/claimCheck";
 import { buildBrandContext } from "./services/brandContext";
-import { factSheet, factsOnly, type Fact } from "./services/knowledgeFacts";
+import { factSheet, factsInUse, factsOnly, type Fact } from "./services/knowledgeFacts";
 import { hasKnowledge, invalidateKnowledge, searchKnowledge } from "./services/knowledgeSearch";
 import { KNOWLEDGE_TOPICS, knowledgeCoverage, topicsFor, TOPIC_MAX_CHARS } from "@shared/knowledgeTopics";
+import { knowledgeFacts } from "../drizzle/schema";
 import { KnowledgeSection } from "../client/src/components/usip/settings/KnowledgeSection";
 
 const WS = 2, OTHER = 9, USER = 20;
@@ -171,6 +172,35 @@ describe("when there is more than fits", () => {
   });
 });
 
+describe("what is read", () => {
+  it("what is in use, about the company and the one product asked for", async () => {
+    wrote(null, "about", "Company."); wrote(LEDGER, "plans", "Ledger."); wrote(AUDITS, "plans", "Audits.");
+    asked(LEDGER, "Off?", "Off.", { state: "off" }); wrote(LEDGER, "start", "Found.", { state: "suggested", slot: null });
+    wrote(null, "about", "Theirs.", { workspaceId: OTHER });
+    expect((await factsInUse(h.db, WS, LEDGER)).map((f) => f.body)).toEqual(["Company.", "Ledger."]);
+    expect((await factsInUse(h.db, WS, null)).map((f) => f.body)).toEqual(["Company."]);
+  });
+  it("another product's rule stays out of the sheet, whoever hands it over", () => {
+    const sheet = factSheet([LEDGER, AUDITS].map((productId, i) => ({ id: i, productId, topic: "never", question: null, body: i ? "Another's." : "Ours." })), { product: { id: LEDGER, name: "Ledger" } });
+    expect(sheet.never).toContain("Ours.");
+    expect(sheet.never).not.toContain("Another's.");
+  });
+  it("when they can't be read, the documents and the overview still are", async () => {
+    rows("workspace_settings")[0].knowledgeSummary = "We sell ledgers.";
+    rows("knowledge_documents").push({ id: 1, workspaceId: WS, productId: null, title: "Terms", status: "ready", enabled: true });
+    rows("knowledge_chunks").push({ id: 1, workspaceId: WS, documentId: 1, ordinal: 0, page: null, content: "Invoices are due in thirty days." });
+    wrote(null, "about", "Two former clerks.");
+    const whole = h.db.select;
+    h.db.select = (...a: any[]) => { const s = whole(...a); return { ...s, from: (t: unknown) => { if (t === knowledgeFacts) throw new Error("no such table"); return s.from(t); } }; };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await searchKnowledge(WS, "invoices due", 3)).map((f) => f.content)).toEqual(["Invoices are due in thirty days."]);
+    const block = await buildBrandContext(WS, { query: "invoices due" });
+    for (const has of ["We sell ledgers.", "Invoices are due in thirty days."]) expect(block, has).toContain(has);
+    expect(block).not.toContain("clerks");
+    quiet.mockRestore();
+  });
+});
+
 describe("never say", () => {
   beforeEach(() => { wrote(LEDGER, "never", "Guaranteed approval in 48 hours."); wrote(null, "never", "That we are the largest."); wrote(AUDITS, "never", "That it is an official inspection."); });
 
@@ -227,6 +257,13 @@ describe("keeping them", () => {
     await caller().removeQuestion({ id });
     expect(await found()).toEqual([]);
     expect(h.audits.at(-1)).toMatchObject({ action: "delete", before: { question: "Do you take a purchase order?", body: "Yes, net 30." } });
+  });
+  it("and so is a topic", async () => {
+    expect(await searchKnowledge(WS, "cancellation notice", 3)).toEqual([]);
+    await caller().saveTopic({ topic: "plans", body: "Cancellation takes thirty days' notice." });
+    expect(await searchKnowledge(WS, "cancellation notice", 3)).toHaveLength(1);
+    await caller().saveTopic({ topic: "plans", body: "" });
+    expect(await searchKnowledge(WS, "cancellation notice", 3)).toEqual([]);
   });
   it("a question moves to another product", async () => {
     const { id } = await caller().saveQuestion({ productId: LEDGER, question: "How long?", answer: "A year." });

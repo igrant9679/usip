@@ -36,6 +36,7 @@ const fakeDb: any = {
   insert: (table: unknown) => ({ values: (v: any) => { if (table === knowledgeChunks) state.chunkInserts.push(...v); return Promise.resolve([{ insertId: 1 }]); } }),
   update: (table: unknown) => ({ set: (v: Row) => ({ where: () => { if (table === knowledgeDocuments) state.docUpdates.push(v); return Promise.resolve(); } }) }),
   delete: () => ({ where: () => Promise.resolve() }),
+  transaction: (fn: (tx: unknown) => unknown) => fn(fakeDb),
 };
 
 vi.mock("./db", () => ({ getDb: async () => fakeDb }));

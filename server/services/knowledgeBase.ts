@@ -7,12 +7,14 @@
  *   PDF   → text per page (unpdf, pdf.js underneath; no OCR, so a scanned
  *           PDF of images has no text and is reported as such)
  *   text  → as given (.txt / .md)
- *   URL   → fetched through the SSRF guard, HTML reduced to text
+ *   URL   → fetched through the SSRF guard, HTML reduced to text, and read
+ *           again every week (knowledgeSite.ts)
  *
  * Text is chunked (knowledgeText.ts) and stored; the search index is dropped
  * so the next lookup sees the change. The original file is not kept: only
  * its text is needed, and storage is not configured everywhere.
  */
+import { createHash } from "node:crypto";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { knowledgeChunks, knowledgeDocuments, products, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
@@ -22,7 +24,8 @@ import { invalidateKnowledge } from "./knowledgeSearch";
 import { safeFetch } from "./scraper/ssrfGuard";
 
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
-export const MAX_DOCUMENTS = 100;
+/** 100 until a whole website could be added at once (2027-01-02). */
+export const MAX_DOCUMENTS = 300;
 /** ~1,600 chunks: a very long manual still fits; a 10,000-page dump does not. */
 export const MAX_DOC_CHARS = 2_000_000;
 const MAX_PAGE_BYTES = 3 * 1024 * 1024;
@@ -90,11 +93,54 @@ export async function fetchPageText(url: string): Promise<{ title: string; text:
   }
 }
 
+const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/** A document's text in pieces, in place of the last ones, in one go: a writer never finds half of it. */
+async function writeChunks(db: Db, workspaceId: number, documentId: number, chunks: ReturnType<typeof chunkText>): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.delete(knowledgeChunks).where(and(eq(knowledgeChunks.workspaceId, workspaceId), eq(knowledgeChunks.documentId, documentId)));
+    for (let i = 0; i < chunks.length; i += 200) {
+      await tx.insert(knowledgeChunks).values(chunks.slice(i, i + 200).map((c) => ({ workspaceId, documentId, ordinal: c.ordinal, page: c.page, content: c.content })));
+    }
+  });
+}
+
+/**
+ * Read a page that is known already once more. What it says now takes the
+ * place of what it said; a page that doesn't answer, or has nothing on it,
+ * leaves that as it was, with the reason on the row.
+ */
+export async function rereadPage(d: { id: number; workspaceId: number; sourceUrl: string | null; contentHash: string | null }, now = new Date()): Promise<"changed" | "same" | "failed"> {
+  const db = await getDb();
+  if (!db || !d.sourceUrl) return "failed";
+  const row = and(eq(knowledgeDocuments.id, d.id), eq(knowledgeDocuments.workspaceId, d.workspaceId));
+  try {
+    const { text } = await fetchPageText(d.sourceUrl);
+    const chunks = chunkText(text);
+    if (!chunks.length) throw new Error("No readable text found.");
+    if (text.length > MAX_DOC_CHARS) throw new Error("The page is too long now.");
+    const contentHash = hashOf(text), same = contentHash === d.contentHash;
+    if (!same) await writeChunks(db, d.workspaceId, d.id, chunks);
+    await db.update(knowledgeDocuments).set({
+      status: "ready", error: null, readAt: now, triedAt: now,
+      // Nobody kept what an older one said, so nobody can say that it changed.
+      ...(same ? {} : { contentHash, charCount: text.length, chunkCount: chunks.length, ...(d.contentHash ? { changedAt: now } : {}) }),
+    }).where(and(eq(knowledgeDocuments.id, d.id), eq(knowledgeDocuments.workspaceId, d.workspaceId)));
+    if (!same) invalidateKnowledge(d.workspaceId);
+    return same ? "same" : "changed";
+  } catch (e) {
+    const error = (e instanceof Error ? e.message : String(e)).slice(0, 500);
+    await db.update(knowledgeDocuments).set({ triedAt: now, error }).where(row).catch(() => {});
+    return "failed";
+  }
+}
+
 /**
  * Turn a document row (status `processing`) into chunks. Never throws: a
- * failure lands on the row with a reason a person can act on.
+ * failure lands on the row with a reason a person can act on. `overview`
+ * false: more are coming, and whoever adds them drafts it once at the end.
  */
-export async function ingestDocument(workspaceId: number, documentId: number, input: IngestInput): Promise<void> {
+export async function ingestDocument(workspaceId: number, documentId: number, input: IngestInput, { overview = true }: { overview?: boolean } = {}): Promise<void> {
   const db = await getDb();
   if (!db) return;
   try {
@@ -119,10 +165,8 @@ export async function ingestDocument(workspaceId: number, documentId: number, in
         ? "No text found. This PDF looks like scanned images; export it as a text PDF (or run OCR) and upload it again."
         : "No readable text found.");
     }
-    await db.delete(knowledgeChunks).where(and(eq(knowledgeChunks.workspaceId, workspaceId), eq(knowledgeChunks.documentId, documentId)));
-    for (let i = 0; i < chunks.length; i += 200) {
-      await db.insert(knowledgeChunks).values(chunks.slice(i, i + 200).map((c) => ({ workspaceId, documentId, ordinal: c.ordinal, page: c.page, content: c.content })));
-    }
+    await writeChunks(db, workspaceId, documentId, chunks);
+    const now = new Date();
     await db.update(knowledgeDocuments).set({
       status: "ready",
       error: null,
@@ -130,14 +174,13 @@ export async function ingestDocument(workspaceId: number, documentId: number, in
       charCount: chars,
       chunkCount: chunks.length,
       ...(title ? { title: title.slice(0, 200) } : {}),
+      ...(input.kind === "url" ? { readAt: now, triedAt: now, contentHash: hashOf(pages[0]) } : {}),
     }).where(and(eq(knowledgeDocuments.id, documentId), eq(knowledgeDocuments.workspaceId, workspaceId)));
     invalidateKnowledge(workspaceId);
     // The first document drafts the overview of what it is about; after that, a person decides when to redraft it.
     const [d] = await db.select({ productId: knowledgeDocuments.productId }).from(knowledgeDocuments)
       .where(and(eq(knowledgeDocuments.id, documentId), eq(knowledgeDocuments.workspaceId, workspaceId))).limit(1);
-    if (d && !(await overviewOf(db, workspaceId, d.productId))?.trim()) {
-      await generateKnowledgeSummary(workspaceId, d.productId).catch((e) => console.error("[Knowledge] summary failed:", e));
-    }
+    if (d && overview) await draftFirstOverview(workspaceId, d.productId);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     await db.update(knowledgeDocuments).set({ status: "failed", error: msg.slice(0, 500) })
@@ -145,6 +188,13 @@ export async function ingestDocument(workspaceId: number, documentId: number, in
       .catch(() => {});
     invalidateKnowledge(workspaceId);
   }
+}
+
+/** An overview where there is none yet; one that is there is somebody's to redraft. */
+export async function draftFirstOverview(workspaceId: number, productId: number | null): Promise<void> {
+  const db = await getDb();
+  if (!db || (await overviewOf(db, workspaceId, productId))?.trim()) return;
+  await generateKnowledgeSummary(workspaceId, productId).catch((e) => console.error("[Knowledge] summary failed:", e));
 }
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;

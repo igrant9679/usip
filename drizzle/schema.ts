@@ -7308,6 +7308,13 @@ export const knowledgeDocuments = mysqlTable(
     /** The product it is about, for writing about that one alone; null = the whole company's (0490). */
     productId: int("productId"),
     uploadedByUserId: int("uploadedByUserId"),
+    /** A web page: when it was last read, when that was last tried, and when it last said something else (0500). */
+    readAt: timestamp("readAt"),
+    triedAt: timestamp("triedAt"),
+    changedAt: timestamp("changedAt"),
+    contentHash: varchar("contentHash", { length: 64 }),
+    /** Read again every week. */
+    keepFresh: boolean("keepFresh").default(true).notNull(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },
