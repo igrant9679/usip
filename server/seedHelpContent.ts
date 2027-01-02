@@ -2145,7 +2145,7 @@ export const TOURS: TourSeed[] = [
     roleTags: ["admin"],
     steps: [
       { title: "One source for pricing", bodyMarkdown: "Products and prices defined here flow into quotes and proposals, so the number in front of a customer is never someone free-typing.", routeTo: "/products", targetDataTourId: "page-products", visualTreatment: "spotlight", advanceCondition: "next_button" },
-      { title: "Each product has its own customers", bodyMarkdown: "Open a product to write what it does for the buyer, and press **Say who it is for** to describe its customers. A campaign that sells it looks for those people and writes about that product alone, and so do a sequence's AI steps and a website chat. Whoever fills in a form or landing page that sells it is written to about it too. Lists, segments and email templates can be for one product too, and the switch at the top of those pages shows one product or all.", visualTreatment: "coach", advanceCondition: "next_button" },
+      { title: "Each product has its own customers", bodyMarkdown: "Open a product to write what it does for the buyer, and press **Say who it is for** to describe its customers. A campaign that sells it looks for those people and writes about that product alone, and so do a sequence's AI steps and a website chat. Whoever fills in a form or landing page that sells it is written to about it too. Lists, segments and email templates can be for one product too, and the switch at the top of those pages shows one product or all. Under **Links the AI may give**, add its videos and pages: a drafted answer gives the one that answers what somebody asked.", visualTreatment: "coach", advanceCondition: "next_button" },
     ],
   },
   {

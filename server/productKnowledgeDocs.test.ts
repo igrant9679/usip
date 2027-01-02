@@ -159,6 +159,17 @@ describe("what a writer is given", () => {
     const [system] = await withSendersBrand(WS, [{ role: "system", content: `Sell this.\n${facts}` }, { role: "user", content: "customer support" }], { campaignId: 7 });
     expect(system.content.split("Closes a town's books in a day.")).toHaveLength(2);
   });
+  it("an answer may give one of the product's links, and a first email is not told to", async () => {
+    const SAYS = "give that link in the reply";
+    rows("products").find((p) => p.id === LEDGER).links = [{ label: "Two-minute tour", url: "https://ledger.example/tour" }];
+    const answer = await buildBrandContext(WS, { ...ask, campaignId: 7, answering: true });
+    expect(answer).toContain("Link: Two-minute tour https://ledger.example/tour");
+    expect(answer).toContain(SAYS);
+    expect(answer).toContain("Never more than one");
+    expect(await buildBrandContext(WS, { ...ask, campaignId: 7 })).not.toContain(SAYS);
+    // No links, nothing to give.
+    expect(await buildBrandContext(WS, { ...ask, productId: AUDITS, answering: true })).not.toContain(SAYS);
+  });
   it("a reply takes the product of the campaign it answers", async () => {
     rows("prospect_queue").push({ id: 1, workspaceId: WS, campaignId: 7, title: "City Treasurer", industry: null, email: "dana@example.com", rejectedAt: null });
     const use = await researchUseFor(WS, "reply", { prospectQueueId: 1 });
@@ -168,7 +179,7 @@ describe("what a writer is given", () => {
   });
   it("both ways of asking the AI pass the campaign and the sequence's product on, and every writer with its own block does too", () => {
     for (const f of ["server/_core/llm.ts", "server/_core/llmStream.ts"]) {
-      expect(read(f), f).toContain("withSendersBrand(workspaceId, params.messages, { campaignId: params.research?.campaignId, productId: params.research?.productId })");
+      expect(read(f), f).toContain("withSendersBrand(workspaceId, params.messages, { campaignId: params.research?.campaignId, productId: params.research?.productId, answering: params.research?.surface === \"reply\" })");
     }
     for (const [f, n] of [["server/routers/emailAssist.ts", 1], ["server/routers/sequences.ts", 1], ["server/services/chatFollowUp.ts", 1], ["server/services/meetingScheduler.ts", 1], ["server/services/referralHandler.ts", 1]] as const) {
       const calls = read(f).split("buildBrandContext(").slice(1).map((c) => c.slice(0, 260));

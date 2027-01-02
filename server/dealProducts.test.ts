@@ -238,6 +238,26 @@ describe("made by a campaign and by a proposal", () => {
     await promoteProspectToCrm(WS, 1, 7, { createOpportunity: true });
     expect(made()).toMatchObject({ campaignId: 7, productId: AUDITS, pipelineId: VISITS, stage: "asked", winProb: 35 });
   });
+  it("joins the deal somebody started already, and makes a new one once that is closed", async () => {
+    campaign(7, AUDITS); queued(1, 7);
+    const first = await promoteProspectToCrm(WS, 1, 7, { createOpportunity: false });
+    expect(rows("opportunities")).toHaveLength(0);
+    // Started by hand, from their answer: they are on it.
+    deal(300, { accountId: first!.accountId, stage: "lead_in", pipelineId: USUAL });
+    rows("opportunity_contact_roles").push({ id: 1, workspaceId: WS, opportunityId: 300, contactId: first!.contactId, role: "champion" });
+    const again = await promoteProspectToCrm(WS, 1, 7, { createOpportunity: true });
+    expect(rows("opportunities")).toHaveLength(1);
+    expect(again!.opportunityId).toBeUndefined();
+    expect(one("prospect_queue", 1).linkedOpportunityId).toBe(300);
+    // Known by the campaign's own link too, where nobody is on the deal.
+    rows("opportunity_contact_roles").length = 0;
+    await promoteProspectToCrm(WS, 1, 7, { createOpportunity: true });
+    expect(rows("opportunities")).toHaveLength(1);
+    one("opportunities", 300).stage = "gone";
+    await promoteProspectToCrm(WS, 1, 7, { createOpportunity: true });
+    expect(rows("opportunities")).toHaveLength(2);
+    expect(one("prospect_queue", 1).linkedOpportunityId).not.toBe(300);
+  });
   const proposal = (over: Record<string, unknown> = {}) => rows("proposals").push({
     id: 60, workspaceId: WS, title: "Yearly audit", clientName: "Westbrook Library", clientEmail: "nora@westbrook.example", contactId: null, status: "sent", shareToken: "tok",
     linkedOpportunityId: null, accountId: 80, budget: "900.00", createdBy: USER, createdAt: day(1), updatedAt: day(1), ...over,

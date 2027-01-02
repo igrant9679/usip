@@ -36,6 +36,18 @@ export async function openDealsAt(db: Db, workspaceId: number, accountIds: numbe
     .map(({ id, name, accountId }) => ({ id, name, accountId }));
 }
 
+/** The newest open deal this contact is on, or the one named, while it is open. Null when there is none. */
+export async function openDealWith(db: Db, workspaceId: number, contactId: number, dealId?: number | null): Promise<number | null> {
+  const on = await db.select({ id: opportunityContactRoles.opportunityId }).from(opportunityContactRoles)
+    .where(and(eq(opportunityContactRoles.workspaceId, workspaceId), eq(opportunityContactRoles.contactId, contactId)));
+  const ids = Array.from(new Set([...on.map((d) => d.id), dealId].filter((x): x is number => !!x)));
+  if (!ids.length) return null;
+  const rows = await db.select({ id: opportunities.id, stage: opportunities.stage, pipelineId: opportunities.pipelineId }).from(opportunities)
+    .where(and(eq(opportunities.workspaceId, workspaceId), inArray(opportunities.id, ids))).orderBy(desc(opportunities.id)).limit(100);
+  const stages = await stageResolver(db, workspaceId);
+  return rows.find((d) => { const meta = stages.resolve(d.pipelineId ?? null, d.stage); return !meta.isWon && !meta.isLost; })?.id ?? null;
+}
+
 /** The deals this person is on, and the open ones at their company they aren't on. The newest first. */
 export async function dealsOfPerson(db: Db, workspaceId: number, personId: number): Promise<PersonsDeals> {
   const who = await personForADeal(db, workspaceId, personId);

@@ -106,7 +106,7 @@ export default function ProductDetail() {
             </DetailSection>
             <DetailSection title="Links the AI may give">
               {p.links.length === 0
-                ? <p className="text-sm text-muted-foreground">None{p.websiteUrl ? " but the website" : ""}. Add the ones worth sending under Edit.</p>
+                ? <p className="text-sm text-muted-foreground">None{p.websiteUrl ? " but the website" : ""}. A video, a demo or a page worth sending: add it under Edit, and a reply gives it where it answers what somebody asked.</p>
                 : <ul className="space-y-1.5">{p.links.map((l) => (
                     <li key={l.url} className="text-sm"><a href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline">{l.label} <ExternalLink className="size-3" /></a></li>
                   ))}</ul>}

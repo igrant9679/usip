@@ -39,7 +39,11 @@ import { productFactLines, productFacts, type ProductFacts } from "./productProf
  * the person is in. Neither known means the company as a whole, and then no
  * product's own facts are given: a price from the wrong one is worse than none.
  */
-export type WritesAbout = { productId?: number | null; campaignId?: number | null };
+export type WritesAbout = {
+  productId?: number | null; campaignId?: number | null;
+  /** An answer to somebody: one of the product's links may be the best part of it. */
+  answering?: boolean;
+};
 
 /** As many as the pages take (client lib/brandWords): the AI got the first 20, and a word to avoid past that was never mentioned. */
 const asList = (v: unknown, max = 50): string[] =>
@@ -99,12 +103,16 @@ async function productAbout(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, 
 }
 
 /** What they were offered, as facts. A reply, or a note to a customer, can be about anything, so it doesn't say what to sell. */
-function productBlock(p: ProductFacts): string {
+function productBlock(p: ProductFacts, answering = false): string {
   return (
     `## What they were offered\n` +
     `The sender approached them about this ${p.kind === "service" ? "service" : "product"}. Where the message is about what is for sale, it is about this one: state nothing about it that ` +
     `isn't here or in the product knowledge, give no other price or link for it, and don't bring up anything else the company sells unless they asked about it.\n` +
-    productFactLines(p)
+    productFactLines(p) +
+    // A video or a page says it better than a paragraph, and nothing asked a reply to use one (owner, 2027-01-01).
+    (answering && p.links.length
+      ? "\nWhere one of the links above answers what they asked, or shows what they said they would like to see, give that link in the reply: say what it is, with its address written out in full. Never more than one, and none where it answers nothing."
+      : "")
   );
 }
 
@@ -129,7 +137,7 @@ export async function buildBrandContext(
   // Product knowledge is facts, not voice: it is not behind applyToAI, and
   // each document has its own on/off in Settings → Knowledge base.
   const known = await knowledgeBlock(workspaceId, (s as { knowledgeSummary?: string | null } | undefined)?.knowledgeSummary, opts.query, product).catch(() => "");
-  const knowledge = [product && !opts.given?.includes(productFactLines(product)) ? productBlock(product) : "", known].filter(Boolean).join("\n\n");
+  const knowledge = [product && !opts.given?.includes(productFactLines(product)) ? productBlock(product, opts.answering) : "", known].filter(Boolean).join("\n\n");
 
   // Master gate: an explicit applyToAI=false opts the workspace out of the
   // brand voice and company block.
