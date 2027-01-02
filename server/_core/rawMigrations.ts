@@ -6197,6 +6197,15 @@ export const MIGRATIONS: Array<{ name: string; statements: string[] }> = [
       "ALTER TABLE `enrollments` ADD COLUMN `heldForHoursUntil` timestamp NULL",
     ],
   },
+  {
+    // The email says that its sender no longer works there (owner, 2027-01-02:
+    // such a notice is no answer). Read from its words once, so that no count
+    // has to read them. NULL: not looked at. One release ahead of the code.
+    name: "0498_reply_says_left.sql",
+    statements: [
+      "ALTER TABLE `email_replies` ADD COLUMN `saysLeft` boolean NULL",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------
