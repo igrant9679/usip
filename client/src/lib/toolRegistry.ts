@@ -33,7 +33,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity, AlertTriangle, BarChart3, Bell, BookOpen, Bot, Building2, CalendarClock,
   CalendarDays, ClipboardCheck, ClipboardList, Database, FileText,
-  Filter, GitFork, Globe, Heart, HelpCircle, Home, Inbox, KanbanSquare, Magnet,
+  Filter, GitFork, Globe, Heart, HeartPulse, HelpCircle, Home, Inbox, KanbanSquare, Magnet,
   LayoutDashboard, LayoutTemplate, Linkedin, ListChecks, Mail, MailOpen, MailWarning, Megaphone,
   MessageSquare, Mic2, Network, NotebookPen, Package, PenLine, Phone, PieChart, Plug,
   Radar, Search, Send, Settings, Share2, ShieldCheck, Sparkles, Target,
@@ -116,7 +116,9 @@ export const TOOLS: Tool[] = [
     description: "People in your prospect sources who are not in the workspace yet: by name, by role and place, or by web discovery. Looking is free where the source allows; a save that spends asks first.",
     keywords: ["find prospects", "source search", "look up by name", "prospect sources", "discovery", "scraper", "apollo", "warmysender", "quickenrich", "leadocean", "vendor", "waterfall", "linkedin search"] },
   { href: "/v2/companies", label: "Companies", icon: Building2, group: "Find", primary: true,
-    description: "Every company record with its people and activity, and Mindmaps for account maps, as tabs.", keywords: ["accounts", "find companies", "mindmaps", "account maps"] },
+    description: "Every company record with its people and activity, Relationships for how each live one is doing, and Mindmaps for account maps, as tabs.", keywords: ["accounts", "find companies", "mindmaps", "account maps"] },
+  { href: "/v2/companies/relationships", label: "Relationships", icon: HeartPulse, group: "Find", tabOf: "/v2/companies",
+    description: "Companies with an open deal, a contract or a recent conversation, scored on contact, deals and proposals: the weakest first, and what to do about each.", keywords: ["relationship health", "going quiet", "at risk", "score", "customers", "follow up"] },
   // A card with no sidebar row until 2026-12-07, briefly a tab of Research the
   // same day; a tab of Companies now (owner: "move Mindmaps to Companies
   // instead"). /mindmaps redirects; a map's canvas keeps /mindmaps/:id.

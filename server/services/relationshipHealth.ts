@@ -195,7 +195,9 @@ export async function draftCheckIn(db: Db, args: { workspaceId: number; userId: 
     research: await researchUseForRecipient(args.workspaceId, "reply", { contactId: to.id }, [to.email]).catch(() => undefined),
     max_tokens: 600,
     messages: [
-      { role: "system", content: "Write a short check-in to someone we haven't been in touch with for a while. One line of genuine reason to reconnect drawn only from the facts, an easy question, and the open times as a short list (or ask what suits them if there are none). Never invent a shared history, a result, a price or a date. Plain text. First line: \"Subject: ...\" then a blank line, then the body. Use [CONFIRM: what is needed] for a fact you need and don't have. Sign with the sender's first name." },
+      { role: "system", content: `${h.daysSinceTouch == null
+        ? "Write a short first note to someone at a company we have an open deal with. No earlier contact is on record: don't speak of one, nor of time gone by. One line on why we are writing drawn only from the facts,"
+        : "Write a short check-in to someone we haven't been in touch with for a while. One line of genuine reason to reconnect drawn only from the facts,"} an easy question, and the open times as a short list (or ask what suits them if there are none). Never invent a shared history, a result, a price or a date. Plain text. First line: "Subject: ..." then a blank line, then the body. Use [CONFIRM: what is needed] for a fact you need and don't have. Sign with the sender's first name.` },
       { role: "user", content: facts },
     ],
   });

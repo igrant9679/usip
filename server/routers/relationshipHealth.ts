@@ -11,6 +11,7 @@ import { getDb } from "../db";
 import { workspaceSettings } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
 import { accountsWithOpenDeals, draftCheckIn, healthForAccounts } from "../services/relationshipHealth";
+import { liveRelationships } from "../services/relationships";
 import { assertOwnSettings } from "../services/sharedSettings";
 
 async function dbOrThrow() {
@@ -25,6 +26,10 @@ export const relationshipHealthRouter = router({
     const [h] = await healthForAccounts(await dbOrThrow(), ctx.workspace.id, [input.accountId]);
     return h ?? null;
   }),
+
+  /** Every live relationship, yours or everybody's, the weakest first (services/relationships.ts). */
+  all: workspaceProcedure.input(z.object({ who: z.enum(["me", "all"]) })).query(async ({ ctx, input }) =>
+    liveRelationships(await dbOrThrow(), ctx.workspace.id, input.who === "all" ? null : ctx.user.id)),
 
   /** Companies with an open deal and no touch in 21 days, quietest first. */
   goingQuiet: workspaceProcedure.input(z.object({ all: z.boolean().optional() }).optional()).query(async ({ ctx, input }) => {

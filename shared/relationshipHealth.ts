@@ -13,10 +13,13 @@
  *   pursuit      5  an open deal
  *
  * Bands: 70+ healthy, 45-69 watch, under 45 at risk.
- * Going quiet: an open deal and no touch in 21 days.
+ * Going quiet: an open deal and no touch in 21 days. Where nobody has been in
+ * touch at all, once the deal has stood a week: until then it is new.
  */
 
 export const QUIET_DAYS = 21;
+/** A deal this young that nobody has written about yet is new, not neglected. */
+export const NEW_DEAL_DAYS = 7;
 /** Days a deal may sit in a stage before momentum starts to drop. */
 export const EXPECTED_STAGE_DAYS = 30;
 
@@ -111,7 +114,7 @@ export function relationshipHealth(i: HealthInputs): Health {
   return {
     score,
     band: bandOf(score),
-    quiet: open && (touch == null || touch >= QUIET_DAYS),
+    quiet: open && (touch == null ? i.openDealDaysInStage! >= NEW_DEAL_DAYS : touch >= QUIET_DAYS),
     parts: parts.map((p) => (p.points >= p.max ? { ...p, reason: null } : p)),
     nextStep: worst?.nextStep ?? null,
   };

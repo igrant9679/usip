@@ -47,7 +47,8 @@ export const NAV_HELP: Record<string, HelpEntry> = {
 
   // ── Prospect and enrich ──
   "/v2/people": { body: "Saved: every person you've imported or sourced, the database the rest of the app draws on. Net new: people in your prospect sources who are not here yet. Inbound enquiries still to be qualified are Leads.", article: "leads-contacts-accounts" },
-  "/v2/companies": { body: "The organisations behind your contacts, with the enrichment data found for each, and Mindmaps for account maps.", article: "leads-contacts-accounts" },
+  "/v2/companies": { body: "The organisations behind your contacts, with the enrichment data found for each, Relationships for how each live one is doing, and Mindmaps for account maps.", article: "leads-contacts-accounts" },
+  "/v2/companies/relationships": { body: "Every company with an open deal, a contract or a conversation in the last 90 days, scored from 0 to 100 on what is on record, the weakest first, with the one thing to do about each. A tab of Companies.", article: "leads-contacts-accounts" },
   "/v2/companies/mindmaps": { body: "Account maps — org charts, buying committees, deal plans — with tasks and notes made from them. A tab of Companies." },
   "/v2/lists": { body: "Who you target: hand-picked lists, segments that stay current, and auto-enroll rules that put a segment into a sequence, as tabs. With more than one product, a list or segment can say which one it is for." },
   "/v2/saved-people": { body: "People you saved from a prospect search, before deciding whether to work them." },

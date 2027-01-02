@@ -223,7 +223,7 @@ describe("Mindmaps is a tab of Companies", () => {
     const mm = read("client/src/pages/usip/Mindmaps.tsx");
     expect(mm).not.toContain("ResearchSubNav");
     const pk = read("server/productKnowledge.ts");
-    expect(pk).toContain("Companies /v2/companies (tab Mindmaps /v2/companies/mindmaps)");
+    expect(pk).toContain("Companies /v2/companies (tabs Relationships /v2/companies/relationships, Mindmaps /v2/companies/mindmaps)");
     expect(pk).toContain("Research /research (tabs /personas, /are/icp)");
   });
 });

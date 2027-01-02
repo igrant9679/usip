@@ -78,15 +78,16 @@ export async function followUpCandidates(db: Db, workspaceId: number, now = Date
       facts: `<proposal title="${q(p.title)}" client="${q(p.clientName)}" sent="${p.sentAt ? new Date(p.sentAt).toISOString().slice(0, 10) : ""}" opened="${p.emailOpenedAt ? "yes" : "unknown"}" />`,
     });
   }
-  const quiet = (await healthForAccounts(db, workspaceId, await accountsWithOpenDeals(db, workspaceId, 200), now)).filter((h) => h.quiet && h.deal);
+  // Somebody we never wrote to gets no "checking in": the first word is a person's to write (2027-01-02).
+  const quiet = (await healthForAccounts(db, workspaceId, await accountsWithOpenDeals(db, workspaceId, 200), now)).filter((h) => h.quiet && h.deal && h.daysSinceTouch != null);
   for (const h of quiet.slice(0, cap)) {
     const to = await dealRecipient(db, workspaceId, h);
     if (!to) continue;
     out.push({
-      kind: "quiet", key: `quiet:${h.deal!.id}:${h.daysSinceTouch == null ? "never" : new Date(now - h.daysSinceTouch * DAY).toISOString().slice(0, 10)}`,
+      kind: "quiet", key: `quiet:${h.deal!.id}:${new Date(now - h.daysSinceTouch! * DAY).toISOString().slice(0, 10)}`,
       toEmail: to.email, toName: to.name, toContactId: to.id, ownerUserId: h.deal!.ownerUserId,
       label: `Check-in: ${h.accountName}`,
-      facts: `<deal name="${q(h.deal!.name)}" stage="${q(h.deal!.stage)}" company="${q(h.accountName)}" days_since_contact="${h.daysSinceTouch ?? "never"}" />`,
+      facts: `<deal name="${q(h.deal!.name)}" stage="${q(h.deal!.stage)}" company="${q(h.accountName)}" days_since_contact="${h.daysSinceTouch}" />`,
     });
   }
   return out.slice(0, cap);

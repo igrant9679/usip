@@ -701,6 +701,7 @@ function Router() {
       <Route path="/v2/ai-assistant"><AuthGate><AIAssistant /></AuthGate></Route>
       <Route path="/v2/people"><AuthGate><People /></AuthGate></Route>
       {/* Companies' Mindmaps tab (2026-12-07) is named before a company's own page, which keeps /v2/companies/:id. */}
+      <Route path="/v2/companies/relationships"><AuthGate><CompaniesHub tab="relationships" /></AuthGate></Route>
       <Route path="/v2/companies/mindmaps"><AuthGate><CompaniesHub tab="mindmaps" /></AuthGate></Route>
       <Route path="/v2/companies/:id"><AuthGate><CompanyProfile /></AuthGate></Route>
       <Route path="/v2/companies"><AuthGate><CompaniesHub /></AuthGate></Route>

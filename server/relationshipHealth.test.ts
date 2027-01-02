@@ -143,7 +143,9 @@ describe("the score explains itself", () => {
   it("going quiet needs an open deal and 21 days without a touch", () => {
     expect(relationshipHealth({ ...full, daysSinceTouch: 21 }).quiet).toBe(true);
     expect(relationshipHealth({ ...full, daysSinceTouch: 20 }).quiet).toBe(false);
-    expect(relationshipHealth({ ...full, daysSinceTouch: null }).quiet).toBe(true);
+    // Never in touch: a deal made this week is new, and one left a week is not.
+    expect(relationshipHealth({ ...full, daysSinceTouch: null, openDealDaysInStage: 6 }).quiet).toBe(false);
+    expect(relationshipHealth({ ...full, daysSinceTouch: null, openDealDaysInStage: 7 }).quiet).toBe(true);
     expect(relationshipHealth({ ...full, daysSinceTouch: 40, openDealDaysInStage: null }).quiet).toBe(false);
   });
 });
@@ -211,7 +213,10 @@ describe("health reads every touch at the company, in this workspace only", () =
 describe("going quiet", () => {
   it("lists my quiet companies, and everyone's on request", async () => {
     rows("opportunities").find((o) => o.id === 61).ownerUserId = TEAMMATE;
-    rows("activities").splice(1, 1); // Busy goes quiet too (no touch at all)
+    rows("activities").splice(1, 1); // Busy goes quiet too: no touch at all, a week after its deal was made
+    rows("opportunities").find((o) => o.id === 61).stageEnteredAt = ago(6);
+    expect((await caller(2).relationshipHealth.goingQuiet({ all: true })).map((r) => r.accountId)).toEqual([30]);
+    rows("opportunities").find((o) => o.id === 61).stageEnteredAt = ago(8);
     const mine = await caller(2).relationshipHealth.goingQuiet({});
     expect(mine.map((r) => r.accountId)).toEqual([30]);
     const all = await caller(2).relationshipHealth.goingQuiet({ all: true });
@@ -238,6 +243,16 @@ describe("going quiet", () => {
     expect((await caller(2).relationshipHealth.draftCheckIn({ accountId: 30 })).to).toBe("pat@pike.example");
     rows("opportunity_contact_roles").length = 0;
     expect((await caller(2).relationshipHealth.draftCheckIn({ accountId: 30 })).to).toBe("al@pike.example");
+  });
+
+  it("to somebody we never wrote to, the draft speaks of no silence", async () => {
+    await caller(2).relationshipHealth.draftCheckIn({ accountId: 30 });
+    expect(h.llm[0].messages[0].content).toContain("haven't been in touch with for a while");
+    for (const t of ["activities", "email_log", "email_replies"]) rows(t).length = 0;
+    await caller(2).relationshipHealth.draftCheckIn({ accountId: 30 });
+    expect(h.llm[1].messages[0].content).toContain("Write a short first note");
+    expect(h.llm[1].messages[0].content).not.toContain("for a while");
+    expect(h.llm[1].messages[0].content).toContain('First line: "Subject: ..."');
   });
 
   it("a company with no one to write to says so", async () => {
@@ -269,6 +284,13 @@ describe("Follow-up Autopilot", () => {
     expect(c.map((x) => x.kind + ":" + x.key.split(":")[1])).toEqual(["meeting:70", "proposal:80", "quiet:60"]);
     expect(c[0].toEmail).toBe("pat@pike.example");
     expect(c[2].ownerUserId).toBe(ME);
+  });
+
+  it("writes no check-in to somebody nobody ever wrote to", async () => {
+    expect((await followUpCandidates(h.db, 2, NOW)).map((c) => c.kind)).toEqual(["quiet"]);
+    for (const t of ["activities", "email_log", "email_replies"]) rows(t).length = 0;
+    expect((await caller(2).relationshipHealth.goingQuiet({ all: true })).map((r) => r.accountId)).toContain(30);
+    expect(await followUpCandidates(h.db, 2, NOW)).toEqual([]);
   });
 
   it("writes each follow-up once, as a draft waiting for review", async () => {
