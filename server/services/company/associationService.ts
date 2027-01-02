@@ -14,7 +14,7 @@ import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { getDb } from "../../db";
 import {
   accounts, contacts, prospects, contactAccountLinks, prospectLinkedinEnrichments,
-  globalOrganizations, organizationDomains, accountDomains, activities,
+  globalOrganizations, organizationDomains, accountDomains, activities, leads, prospectQueue,
 } from "../../../drizzle/schema";
 import {
   normalizeCompanyName, normalizeDomain, normalizeWebsite, businessDomainFromEmail, nameSimilarity, nameVouchesForDomain,
@@ -26,6 +26,8 @@ import {
 import { cleanScrapedField, usableDomainOrNull } from "../../../shared/fieldHygiene";
 import { companyDomainFromUrl, companyFromUrl, looksLikeUrl } from "./nameRepair";
 import { routeNewCompany } from "../companyRouting";
+import { follows, LIVE_QUEUE } from "../addressFollow";
+import { withIdentityRekey } from "../are/queueIdentity";
 
 const insertId = (res: unknown): number => Number((res as { insertId?: number }[])[0]?.insertId ?? 0);
 
@@ -394,21 +396,28 @@ export async function associateProspectToCompany(prospect: {
  * company's deals look for who to name.
  */
 export async function followCompanyEdit(before: EditedPerson, after: EditedPerson): Promise<void> {
+  const companyDomain = await moveToCompany(before, after);
+  await copiesFollow(after.workspaceId, [{ was: before, company: after.company ?? null, companyDomain }]);
+}
+
+/** The company itself: their link, their contact, and the web address they have now. */
+async function moveToCompany(before: EditedPerson, after: EditedPerson): Promise<string | null> {
+  const typed = after.companyDomain || null;
   const was = normalizeCompanyName(before.company), is = normalizeCompanyName(after.company);
   const sameSite = normalizeDomain(before.companyDomain) === normalizeDomain(after.companyDomain);
-  if (was === is && sameSite) return;
+  if (was === is && sameSite) return typed;
   const db = await getDb();
-  if (!db) return;
+  if (!db) return typed;
   const oldSite = sameSite && !!is && nameSimilarity(was, is) < 0.6 && !nameVouchesForDomain(after.company, after.companyDomain);
   const r = await associateProspectToCompany({ ...after, companyDomain: oldSite ? null : after.companyDomain }, { sourceType: "person_edit", linkedin: null });
-  if (r.accountId === before.accountId) return;
+  if (r.accountId === before.accountId) return typed;
   // No company any more, or one that only a person can tell apart: not the old one.
   if (!r.accountId) {
     await db.update(prospects).set({ accountId: null }).where(and(eq(prospects.workspaceId, after.workspaceId), eq(prospects.id, after.id)));
     await leaveOthers(after.workspaceId, after.id, null);
-    return;
+    return typed;
   }
-  let companyDomain = after.companyDomain || null;
+  let companyDomain = typed;
   if (oldSite && companyDomain) {
     const [now] = await db.select({ domain: accounts.domain }).from(accounts).where(and(eq(accounts.workspaceId, after.workspaceId), eq(accounts.id, r.accountId))).limit(1);
     companyDomain = now?.domain || null;
@@ -417,8 +426,69 @@ export async function followCompanyEdit(before: EditedPerson, after: EditedPerso
   const theirs = after.linkedContactId ? or(eq(contacts.personProspectId, after.id), eq(contacts.id, after.linkedContactId)) : eq(contacts.personProspectId, after.id);
   await db.update(contacts).set({ accountId: r.accountId, companyName: after.company || null, companyDomain })
     .where(and(eq(contacts.workspaceId, after.workspaceId), theirs, before.accountId ? or(isNull(contacts.accountId), eq(contacts.accountId, before.accountId)) : isNull(contacts.accountId)));
+  return companyDomain;
 }
-type EditedPerson = Parameters<typeof associateProspectToCompany>[0] & { accountId?: number | null; linkedContactId?: number | null };
+type EditedPerson = Parameters<typeof associateProspectToCompany>[0] & Copied & { accountId?: number | null };
+/** A person as their company stood on them before the change. */
+type Copied = { id: number; company?: string | null; companyDomain?: string | null; linkedContactId?: number | null; linkedLeadId?: number | null };
+
+/**
+ * A corrected company reaches every copy of it (2027-01-01). A campaign's row
+ * keeps its own, and its emails are filled from that: whoever's company was
+ * put right, or whose company was renamed, was written to under the old name.
+ * So did their lead. By the rule of a corrected name: a copy that says
+ * something else by itself stays. Never throws: what was typed is saved.
+ */
+async function copiesFollow(ws: number, moves: Array<{ was: Copied; company?: string | null; companyDomain?: string | null }>): Promise<void> {
+  const by = new Map(moves.map((m) => [m.was.id, m]));
+  const patchFor = (m: { was: Copied; company?: string | null; companyDomain?: string | null } | undefined, copy: { company: string | null; companyDomain?: string | null }) => ({
+    ...(m?.company !== undefined && follows(copy.company, m.was.company, m.company) ? { company: m.company } : {}),
+    ...(m?.companyDomain !== undefined && copy.companyDomain !== undefined && follows(copy.companyDomain, m.was.companyDomain, m.companyDomain) ? { companyDomain: m.companyDomain } : {}),
+  });
+  /** One write for all that change alike. */
+  const write = async (patches: Array<{ id: number; patch: { company?: string | null; companyDomain?: string | null } }>, set: (ids: number[], patch: { company?: string | null; companyDomain?: string | null }) => Promise<unknown>) => {
+    const alike = new Map<string, number[]>();
+    for (const { id, patch } of patches) if (Object.keys(patch).length) { const k = JSON.stringify(patch); alike.set(k, [...(alike.get(k) ?? []), id]); }
+    for (const [k, ids] of Array.from(alike)) for (const part of inParts(ids)) await set(part, JSON.parse(k));
+  };
+  const named = ({ company, ...rest }: { company?: string | null; companyDomain?: string | null }) => (company === undefined ? rest : { ...rest, companyName: company });
+  try {
+    const db = await getDb();
+    if (!db) return;
+    for (const ids of inParts(Array.from(by.keys()))) {
+      const people = ids.map((id) => by.get(id)!);
+      const leadOf = new Map(people.filter((m) => m.was.linkedLeadId).map((m) => [m.was.linkedLeadId!, m]));
+      const contactOf = new Map(people.filter((m) => m.was.linkedContactId).map((m) => [m.was.linkedContactId!, m]));
+      const [rows, theirLeads, theirContacts] = await Promise.all([
+        db.select({ id: prospectQueue.id, personId: prospectQueue.personProspectId, company: prospectQueue.companyName, companyDomain: prospectQueue.companyDomain }).from(prospectQueue)
+          .where(and(eq(prospectQueue.workspaceId, ws), inArray(prospectQueue.personProspectId, ids), inArray(prospectQueue.sequenceStatus, [...LIVE_QUEUE]))),
+        leadOf.size ? db.select({ id: leads.id, company: leads.company }).from(leads).where(and(eq(leads.workspaceId, ws), inArray(leads.id, Array.from(leadOf.keys())))) : [],
+        db.select({ id: contacts.id, personId: contacts.personProspectId, company: contacts.companyName, companyDomain: contacts.companyDomain }).from(contacts)
+          .where(and(eq(contacts.workspaceId, ws), contactOf.size ? or(inArray(contacts.personProspectId, ids), inArray(contacts.id, Array.from(contactOf.keys()))) : inArray(contacts.personProspectId, ids))),
+      ]);
+      await write(rows.map((q) => ({ id: q.id, patch: patchFor(by.get(q.personId!), q) })), (of, patch) =>
+        db.update(prospectQueue).set(withIdentityRekey(named(patch))).where(and(eq(prospectQueue.workspaceId, ws), inArray(prospectQueue.id, of))));
+      await write(theirLeads.map((l) => ({ id: l.id, patch: patchFor(leadOf.get(l.id), l) })), (of, patch) =>
+        db.update(leads).set(patch).where(and(eq(leads.workspaceId, ws), inArray(leads.id, of))));
+      await write(theirContacts.map((c) => ({ id: c.id, patch: patchFor(by.get(c.personId ?? 0) ?? contactOf.get(c.id), c) })), (of, patch) =>
+        db.update(contacts).set(named(patch)).where(and(eq(contacts.workspaceId, ws), inArray(contacts.id, of))));
+    }
+  } catch (e) {
+    console.error("[association] a corrected company did not reach every copy:", (e as Error)?.message ?? e);
+  }
+}
+/** A list of ids too long is read row by row: 150 at a time. */
+const inParts = (ids: number[]) => Array.from({ length: Math.ceil(ids.length / 150) }, (_, i) => ids.slice(i * 150, i * 150 + 150));
+
+/** The company put right on a lead is the person's too, where theirs said the same. */
+export async function followLeadsCompany(ws: number, leadId: number, was: string | null, now: string | null | undefined): Promise<void> {
+  const db = now?.trim() ? await getDb() : null;
+  if (!db) return;
+  const [p] = await db.select().from(prospects).where(and(eq(prospects.workspaceId, ws), eq(prospects.linkedLeadId, leadId))).limit(1);
+  if (!p || !follows(p.company, was, now)) return;
+  await db.update(prospects).set({ company: now }).where(and(eq(prospects.workspaceId, ws), eq(prospects.id, p.id)));
+  await followCompanyEdit(p, { ...p, company: now! });
+}
 
 /**
  * A company's own name or website was changed: its people carry both in words
@@ -430,7 +500,12 @@ type EditedPerson = Parameters<typeof associateProspectToCompany>[0] & { account
  */
 export async function carryCompanyEdit(workspaceId: number, accountId: number, to: { name?: string; domain?: { from: string | null; to: string } }): Promise<void> {
   const db = await getDb();
-  if (!db) return;
+  if (!db || (!to.name && !to.domain)) return;
+  const cols = { id: prospects.id, company: prospects.company, companyDomain: prospects.companyDomain, linkedContactId: prospects.linkedContactId, linkedLeadId: prospects.linkedLeadId };
+  const [acct] = await db.select({ normalizedDomain: accounts.normalizedDomain }).from(accounts)
+    .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.id, accountId))).limit(1);
+  const atIt = (domain?: string | null) => domain ? or(eq(prospects.accountId, accountId), and(isNull(prospects.accountId), eq(prospects.companyDomain, domain))) : eq(prospects.accountId, accountId);
+  const people = await db.select({ ...cols, accountId: prospects.accountId }).from(prospects).where(and(eq(prospects.workspaceId, workspaceId), atIt(acct?.normalizedDomain)));
   if (to.domain) {
     const { from, to: domain } = to.domain;
     const old = (col: typeof prospects.companyDomain | typeof contacts.companyDomain) => (from ? or(isNull(col), eq(col, from)) : isNull(col));
@@ -438,12 +513,11 @@ export async function carryCompanyEdit(workspaceId: number, accountId: number, t
     await db.update(contacts).set({ companyDomain: domain }).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.accountId, accountId), old(contacts.companyDomain)));
   }
   if (to.name) {
-    const [acct] = await db.select({ normalizedDomain: accounts.normalizedDomain }).from(accounts)
-      .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.id, accountId))).limit(1);
-    const linked = acct?.normalizedDomain ? or(eq(prospects.accountId, accountId), and(isNull(prospects.accountId), eq(prospects.companyDomain, acct.normalizedDomain))) : eq(prospects.accountId, accountId);
-    await db.update(prospects).set({ company: to.name }).where(and(eq(prospects.workspaceId, workspaceId), linked));
+    await db.update(prospects).set({ company: to.name }).where(and(eq(prospects.workspaceId, workspaceId), atIt(acct?.normalizedDomain)));
     await db.update(contacts).set({ companyName: to.name }).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.accountId, accountId)));
   }
+  const moved = (p: (typeof people)[number]) => to.domain && p.accountId === accountId && (!p.companyDomain || p.companyDomain === to.domain.from) ? { companyDomain: to.domain.to } : {};
+  await copiesFollow(workspaceId, people.map((was) => ({ was, ...(to.name ? { company: to.name } : {}), ...moved(was) })));
 }
 
 /**

@@ -92,7 +92,7 @@ import { escapeHtml as sharedEscapeHtml } from "@shared/escapeHtml";
 import { isHtmlBody, htmlBodyToText } from "@shared/emailBody";
 import { printableName } from "@shared/fieldHygiene";
 import { renderMergeFields, resolveBookingUrl, scrubForSend } from "../mergeVars";
-import { carryCompanyEdit } from "../services/company/associationService";
+import { carryCompanyEdit, followLeadsCompany } from "../services/company/associationService";
 import { businessDomainFromEmail, normalizedAccountFields } from "../services/company/normalize";
 import { companyHere, emailTyped, isItsSite, typedByHand, websiteTyped } from "../services/addedByHand";
 import { accountMatchesForLead, findContactByEmail } from "../services/crmMatching";
@@ -1495,6 +1495,7 @@ export const leadsRouter = router({
     await db.update(leads).set({ ...input.patch, ...returned }).where(and(eq(leads.id, input.id), eq(leads.workspaceId, ctx.workspace.id)));
     if (readdressed) await carryCorrectedAddress(db, ctx.workspace.id, { on: { leadId: input.id }, from: before.email, to: input.patch.email, actorUserId: ctx.user.id });
     await carryCorrectedDetails(db, ctx.workspace.id, { on: { leadId: input.id }, before, after: input.patch, actorUserId: ctx.user.id });
+    await followLeadsCompany(ctx.workspace.id, input.id, before.company, input.patch.company);
     await recordAudit({ workspaceId: ctx.workspace.id, actorUserId: ctx.user.id, action: "update", entityType: "lead", entityId: input.id, before, after: input.patch });
 
     // record_updated was offered in the rule builder but had no dispatch site

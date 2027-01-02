@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "corrected-company",
+    title: "A corrected company name reaches campaigns and leads",
+    body: "Put a company right on a person, on a lead or on the company's own page, and the emails of their running campaigns name the new one, as do their contact and their lead. Something you wrote differently on one of them stays as it is.",
+    href: "/v2/companies",
+    at: "2027-01-02T02:12:00Z",
+  },
+  {
     id: "links-in-answers",
     title: "A drafted answer can carry the right video or page",
     body: "Add a product's videos, demos and pages under Links the AI may give, on the product's page. When somebody asks something one of them answers, the drafted reply gives that link, one at most, and you read it before it goes.",
