@@ -23,6 +23,7 @@ import { addNamedPerson, namedInReply, namedPeople } from "../services/namedInRe
 import { ownMailboxEmails } from "../services/introductions";
 import { inviteAnswersFor } from "../services/inviteAnswers";
 import { assertOwnSettings } from "../services/sharedSettings";
+import { dealOfReply } from "../services/replyDeal";
 
 /** A reply as a person reads it: its words. The HTML stays here; the page never shows it, and 300 of them are megabytes. */
 function asRead(r: typeof emailReplies.$inferSelect) {
@@ -31,6 +32,12 @@ function asRead(r: typeof emailReplies.$inferSelect) {
 }
 
 export const conversationsRouter = router({
+  /** The deals of whoever wrote it, and who a new one would be with (services/replyDeal.ts). */
+  dealOf: workspaceProcedure.input(z.object({ id: z.number().int().positive() })).query(async ({ ctx, input }) => {
+    const db = await getDb();
+    return db ? dealOfReply(db, ctx.workspace.id, input.id) : null;
+  }),
+
   list: workspaceProcedure
     .input(z.object({
       filter: z.enum(["all", "unhandled", ...REPLY_CLASSES]).optional(),
