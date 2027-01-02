@@ -8,6 +8,7 @@ import { trpc } from "@/lib/trpc";
 import { Field, FormDialog, TextareaField } from "@/components/usip/Common";
 import { Label } from "@/components/ui/label";
 import { dealEditPatch, type DealEdited } from "@/lib/dealEdit";
+import { DealProductField } from "@/components/usip/DealProduct";
 import { invalidateDealReads } from "@/lib/entityCache";
 import { formatAmount } from "@shared/money";
 
@@ -20,7 +21,7 @@ export function EditDealDialog({ deal, lines, onClose }: {
   const utils = trpc.useUtils();
   const { data: team = [] } = trpc.team.list.useQuery();
   const save = trpc.opportunities.update.useMutation({
-    onSuccess: () => { void invalidateDealReads(utils); toast.success("Deal saved"); onClose(); },
+    onSuccess: (r) => { void invalidateDealReads(utils); toast.success(r.movedTo ? `Deal saved, and moved to ${r.movedTo}` : "Deal saved"); onClose(); },
     onError: (e) => toast.error(e.message),
   });
   // Somebody who left is offered only while the deal is still theirs.
@@ -42,6 +43,7 @@ export function EditDealDialog({ deal, lines, onClose }: {
       ) : (
         <Field name="value" label="Value ($)" type="money" placeholder="If known" defaultValue={Number(deal.value) > 0 ? Number(deal.value) : undefined} />
       )}
+      <DealProductField suggested={deal.productId ?? null}>One with a pipeline of its own takes the deal there.</DealProductField>
       <TextareaField name="nextStep" label="Next step" rows={2} placeholder="What happens next, and when" defaultValue={deal.nextStep ?? ""} />
       {owners.length > 0 && (
         <div className="space-y-1">

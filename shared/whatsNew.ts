@@ -37,6 +37,14 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "deals-per-product",
+    title: "A deal can be about one product, and a product can have a pipeline",
+    body: "A new deal starts on what the person is being sold, and you can change it. The switch at the top of Pipeline shows one product's deals or all. Under Configure pipelines, an admin can give a product a pipeline with its own stages: new deals about it start there, and the board brings over the ones you already have.",
+    href: "/pipeline",
+    at: "2027-01-02T00:45:00Z",
+    main: true,
+  },
+  {
     id: "lists-per-product",
     title: "Lists, segments and email templates can be for one product",
     body: "Say which product a list, a segment or an email template is for, and the switch at the top of those pages shows one product's or all. The AI then writes a template about that product alone, and a sequence that sells it is offered its templates first. A product's page counts what is kept for it.",

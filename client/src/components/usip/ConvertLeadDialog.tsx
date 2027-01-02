@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { invalidateLeadReads } from "@/lib/entityCache";
 import { OpenAlready } from "@/components/usip/StartDealDialog";
+import { ProductField } from "@/components/usip/ProductSelect";
 
 type Converted = { accountId: number; contactId: number; opportunityId: number | null };
 
@@ -40,10 +41,14 @@ export function ConvertLeadDialog({
   const [withDeal, setWithDeal] = useState(false);
   const [dealName, setDealName] = useState("");
   const [dealValue, setDealValue] = useState("");
+  const [about, setAbout] = useState<number | null>(null);
   // Who owns what the convert creates (audit 2026-10-20, F31): "lead" keeps
   // the lead's owner, which the server applies when no one is picked.
   const [owner, setOwner] = useState<string>("lead");
   const { data: team } = trpc.team.list.useQuery(undefined, { enabled: open });
+  // A product with a pipeline to itself has its deals there.
+  const { data: pipelines } = trpc.crmPipelines.list.useQuery(undefined, { enabled: open });
+  const ownPipeline = about == null ? undefined : pipelines?.find((p) => p.productId === about);
   const members = ((team ?? []) as Array<{ userId: number; name: string | null; deactivatedAt?: unknown }>).filter((m) => !m.deactivatedAt);
 
   // Default to the matches once they load, for each lead opened.
@@ -55,6 +60,7 @@ export function ConvertLeadDialog({
     setWithDeal(dealToo);
     setDealName(`${d.newAccountName} – New deal`);
     setDealValue("");
+    setAbout(d.productId);
     setOwner("lead");
   }, [preview.data, leadId]);
   const leadOwnerName = members.find((m) => m.userId === preview.data?.leadOwnerUserId)?.name;
@@ -85,6 +91,7 @@ export function ConvertLeadDialog({
       createOpportunity: withDeal,
       opportunityValue: withDeal ? Number(dealValue) : undefined,
       opportunityName: withDeal && dealName.trim() ? dealName.trim() : undefined,
+      productId: withDeal ? about : undefined,
       ownerUserId: owner === "lead" ? undefined : Number(owner),
     });
   };
@@ -141,7 +148,8 @@ export function ConvertLeadDialog({
                     <Label htmlFor="convert-deal-value">Value ($)</Label>
                     <Input id="convert-deal-value" type="number" step="0.01" min="0" inputMode="decimal" value={dealValue} onChange={(e) => setDealValue(e.target.value)} placeholder="If known" />
                   </div>
-                  <p className="text-xs sm:col-span-2 text-muted-foreground">Goes in the default pipeline's first stage.</p>
+                  <div className="sm:col-span-2 empty:hidden"><ProductField id="convert-deal-product" label="What it is about" labelClassName="text-sm" value={about} onChange={setAbout} /></div>
+                  <p className="text-xs sm:col-span-2 text-muted-foreground">Goes in the first stage of {ownPipeline ? ownPipeline.name : "the default pipeline"}.</p>
                 </div>
               )}
             </fieldset>

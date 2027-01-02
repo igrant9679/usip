@@ -38,6 +38,8 @@ export type MetricDeal = {
   name: string;
   ownerUserId: number | null;
   pipelineId: number | null;
+  /** The product it is about, if it says. */
+  productId: number | null;
   stage: string;
   status: DealStatus;
   /** In cents. */
@@ -79,6 +81,7 @@ export async function loadMetricDeals(
     name: opportunities.name,
     ownerUserId: opportunities.ownerUserId,
     pipelineId: opportunities.pipelineId,
+    productId: opportunities.productId,
     stage: opportunities.stage,
     value: opportunities.value,
     winProb: opportunities.winProb,
@@ -101,6 +104,7 @@ export async function loadMetricDeals(
       name: o.name,
       ownerUserId: o.ownerUserId ?? null,
       pipelineId: o.pipelineId ?? null,
+      productId: o.productId ?? null,
       stage: o.stage,
       status,
       valueCents: Math.round(Number(o.value ?? 0) * 100) || 0,

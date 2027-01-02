@@ -36,6 +36,7 @@ import { toast } from "sonner";
 import { Plus, Star, Trash2, KanbanSquare, ChevronUp, ChevronDown, Check, X } from "lucide-react";
 import { FailedLoadsBanner } from "@/components/usip/QueryState";
 import { invalidateDealReads } from "@/lib/entityCache";
+import { ProductField, ProductMark } from "@/components/usip/ProductSelect";
 
 export default function SettingsPipelines() {
   const utils = trpc.useUtils();
@@ -55,7 +56,7 @@ export default function SettingsPipelines() {
     onSuccess: ({ id }) => { invalidateAll(); setSelectedId(id); setNewOpen(false); toast.success("Pipeline created"); },
     onError: (e) => toast.error(e.message),
   });
-  const renamePipeline = trpc.crmPipelines.renamePipeline.useMutation({ onSuccess: () => { invalidateAll(); setRenameOpen(false); toast.success("Renamed"); }, onError: (e) => toast.error(e.message) });
+  const renamePipeline = trpc.crmPipelines.renamePipeline.useMutation({ onSuccess: (r) => { invalidateAll(); if (r.marked) invalidateDealReads(utils); setRenameOpen(false); toast.success("Pipeline saved", { description: r.marked ? `${plural(r.marked)} in it ${r.marked === 1 ? "is" : "are"} about this product now.` : undefined }); }, onError: (e) => toast.error(e.message) });
   const setDefault = trpc.crmPipelines.setDefault.useMutation({ onSuccess: () => { invalidateAll(); toast.success("Default updated"); }, onError: (e) => toast.error(e.message) });
   const deletePipeline = trpc.crmPipelines.deletePipeline.useMutation({
     onSuccess: (r) => {
@@ -75,6 +76,8 @@ export default function SettingsPipelines() {
   const reorderStages = trpc.crmPipelines.reorderStages.useMutation({ onSuccess: () => invalidateAll(), onError: (e) => toast.error(e.message) });
 
   const [newOpen, setNewOpen] = useState(false);
+  // The product a new or an edited pipeline is for.
+  const [product, setProduct] = useState<number | null>(null);
   const [newStageOpen, setNewStageOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -130,7 +133,7 @@ export default function SettingsPipelines() {
     <Shell title="Pipelines">
       <PageHeader title="Pipelines" description="Define the stages opportunities move through. Each workspace can have multiple pipelines for different sales motions." icon={<KanbanSquare className="size-5" />}>
         <Button asChild variant="outline" size="sm"><Link href="/pipeline">Back to pipeline</Link></Button>
-        {canEdit && <Button size="sm" onClick={() => setNewOpen(true)}><Plus className="size-4 mr-1" /> New pipeline</Button>}
+        {canEdit && <Button size="sm" onClick={() => { setProduct(null); setNewOpen(true); }}><Plus className="size-4 mr-1" /> New pipeline</Button>}
       </PageHeader>
       {/* A failed load says so instead of showing an empty page (audit X1.6). */}
       <div className="px-4 md:px-6 pt-2 empty:hidden"><FailedLoadsBanner /></div>
@@ -144,7 +147,7 @@ export default function SettingsPipelines() {
               <button key={p.id}
                 onClick={() => setSelectedId(p.id)}
                 className={`w-full text-left rounded-md px-3 py-2 text-sm flex items-center gap-2 ${activeId === p.id ? "bg-secondary" : "hover:bg-secondary/50"}`}>
-                <span className="flex-1 truncate">{p.name}</span>
+                <span className="flex-1 min-w-0"><span className="block truncate">{p.name}</span><ProductMark id={p.productId} verb="For" /></span>
                 {p.isDefault && <Badge variant="outline" className="text-[10px]"><Star className="size-2.5 mr-0.5" /> default</Badge>}
               </button>
             ))
@@ -157,19 +160,20 @@ export default function SettingsPipelines() {
             <>
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-medium text-lg">{detail.pipeline.name}</h3>
+                  <div className="min-w-0"><h3 className="font-medium text-lg">{detail.pipeline.name}</h3><ProductMark id={detail.pipeline.productId} verb="For" /></div>
                   {detail.pipeline.isDefault && <Badge variant="outline" className="text-[10px]">default</Badge>}
                 </div>
                 {canEdit ? (
                 <div className="flex items-center gap-1">
-                  {!detail.pipeline.isDefault && (
+                  {/* The default takes every deal, so one for a single product can't be it. */}
+                  {!detail.pipeline.isDefault && !detail.pipeline.productId && (
                     <Button size="sm" variant="ghost"
                       onClick={() => setDefault.mutate({ id: detail.pipeline.id })}>
                       <Star className="size-3.5 mr-1" /> Make default
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" onClick={() => setRenameOpen(true)}>
-                    Rename
+                  <Button size="sm" variant="ghost" onClick={() => { setProduct(detail.pipeline.productId ?? null); setRenameOpen(true); }}>
+                    Edit
                   </Button>
                   {!detail.pipeline.isDefault && (
                     <Button size="sm" variant="ghost" className="text-destructive"
@@ -255,19 +259,27 @@ export default function SettingsPipelines() {
         onSubmit={(f) => createPipeline.mutate({
           name: String(f.get("name")),
           cloneFromPipelineId: activeId ?? undefined,
+          productId: product,
         })}>
         <Field name="name" label="Name" required placeholder="e.g. SMB Renewals" />
+        <ProductField id="new-pipeline-product" label="Which product it is for" none="Any product" value={product} onChange={setProduct}>With one chosen, a new deal about it starts in this pipeline.</ProductField>
         <p className="text-xs text-muted-foreground">Stages will be cloned from the currently selected pipeline.</p>
       </FormDialog>
 
       {detail && renameOpen && (
-        <FormDialog open onOpenChange={setRenameOpen} title={`Rename pipeline "${detail.pipeline.name}"`} isPending={renamePipeline.isPending}
+        <FormDialog open onOpenChange={setRenameOpen} title={`Edit pipeline "${detail.pipeline.name}"`} isPending={renamePipeline.isPending}
           onSubmit={(f) => {
             const name = String(f.get("name") ?? "").trim();
-            if (!name || name === detail.pipeline.name) { setRenameOpen(false); return; }
-            renamePipeline.mutate({ id: detail.pipeline.id, name });
+            const moved = product !== (detail.pipeline.productId ?? null);
+            if (!name || (name === detail.pipeline.name && !moved)) { setRenameOpen(false); return; }
+            renamePipeline.mutate({ id: detail.pipeline.id, name, productId: moved ? product : undefined });
           }}>
           <Field name="name" label="Name" required defaultValue={detail.pipeline.name} />
+          {!detail.pipeline.isDefault && (
+            <ProductField id="pipeline-product" label="Which product it is for" none="Any product" value={product} onChange={setProduct}>
+              With one chosen, a new deal about it starts in this pipeline, and the deals already here that name no product become deals about it. Its deals in other pipelines stay there until you bring them over from the board.
+            </ProductField>
+          )}
         </FormDialog>
       )}
 

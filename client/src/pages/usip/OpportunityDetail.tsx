@@ -22,7 +22,7 @@ import { RelatedTasks } from "@/pages/usip/Tasks";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Mail, KanbanSquare, Building2, Heart, Users, DollarSign, Brain, Loader2, Pencil, Trash2, Plus } from "lucide-react";
+import { Mail, KanbanSquare, Building2, Heart, Users, DollarSign, Brain, Loader2, Package, Pencil, Trash2, Plus } from "lucide-react";
 import { ConfirmButton } from "@/components/usip/Common";
 import { useLostReasonPrompt } from "@/components/usip/LostReasonDialog";
 import { toast } from "sonner";
@@ -37,6 +37,7 @@ import { dealAmount, getDisplayCurrency } from "@shared/money";
 import { DebriefPanel } from "@/components/usip/DebriefPanel";
 import { AgreementsPanel } from "@/components/usip/AgreementsPanel";
 import { EditDealDialog } from "@/components/usip/EditDealDialog";
+import { useProductChoices } from "@/components/usip/ProductSelect";
 import { RecordProposals } from "@/components/usip/RecordProposals";
 import { RecordMeetings } from "@/components/usip/RecordMeetings";
 import { useStageLabel } from "@/lib/stageLabels";
@@ -208,6 +209,7 @@ export default function OpportunityDetail() {
   const { data: forecastHistory } = trpc.opportunities.forecastHistory.useQuery({ opportunityId: id }, { enabled: !Number.isNaN(id) });
 
   const [editing, setEditing] = useState(false);
+  const products = useProductChoices();
   const update = trpc.opportunities.update.useMutation({
     onSuccess: () => { invalidateDealReads(utils); toast.success("Saved"); },
     onError: (e) => toast.error(e.message),
@@ -259,6 +261,7 @@ export default function OpportunityDetail() {
   // By the name its own pipeline gives it, else the workspace's.
   const stageName = (key: string | null | undefined) => stageOptions.find((s) => s.key === key)?.label ?? stageLabel(key);
   const amount = dealAmount(o.value);
+  const about = products.nameOf(o.productId);
   const isClosedWon = !!data.stageMeta?.isWon;
   const isClosedLost = !!data.stageMeta?.isLost;
   const reasonValue = isClosedWon ? o.winReason : isClosedLost ? o.lostReason : null;
@@ -470,6 +473,7 @@ export default function OpportunityDetail() {
         </>}
         meta={<>
           {account && <Link href={`/accounts/${account.id}`} className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"><Building2 className="size-3.5" />{account.name}</Link>}
+          {about && <Link href={`/products/${o.productId}`} className="inline-flex min-w-0 items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline" title={`About ${about}`}><Package className="size-3.5 shrink-0" /><span className="truncate">{about}</span></Link>}
           {o.closeDate && <span>Close {formatCalendarDate(o.closeDate)}</span>}
           {o.daysInStage > 0 && <span>{o.daysInStage}d in stage</span>}
         </>}

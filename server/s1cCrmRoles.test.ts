@@ -139,7 +139,7 @@ describe("R37: territories, pipelines and alerts", () => {
     expect(block(terr, "{canEdit && (\n                      <ConfirmButton", "</ConfirmButton>")).toContain('ariaLabel="Delete rule"');
     const pipes = read("client/src/pages/usip/SettingsPipelines.tsx");
     expect(pipes).toContain("const canEdit = useWorkspaceRole().isAdmin;");
-    expect(pipes).toContain("{canEdit && <Button size=\"sm\" onClick={() => setNewOpen(true)}>");
+    expect(pipes).toContain("{canEdit && <Button size=\"sm\" onClick={() => { setProduct(null); setNewOpen(true); }}>");
     expect(block(pipes, "{canEdit && (\n                        <Button aria-label=\"Delete stage\"", "</Button>")).toContain("askDeleteStage(s)");
     expect(pipes).toContain("<input type=\"checkbox\" disabled={!canEdit} checked={s.isWon}");
     expect(block(pipes, "{canEdit ? (\n                <div className=\"flex items-center gap-1\">", "An admin changes pipelines and stages.")).toContain("setRenameOpen(true)");

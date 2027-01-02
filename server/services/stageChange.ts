@@ -31,7 +31,7 @@
  * this file, so this stays the only module that writes opportunities.stage.
  */
 import { TRPCError } from "@trpc/server";
-import { and, asc, eq, inArray, isNull, like, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, like, or, type SQL } from "drizzle-orm";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import { crmPipelineStages, opportunities, opportunityStageHistory, tasks } from "../../drizzle/schema";
 import { recordAudit } from "../audit";
@@ -353,7 +353,9 @@ export async function restampStageDeals(
  */
 export async function moveDealsToPipeline(
   db: Db,
-  input: { workspaceId: number; from: PipelineRef; toPipelineId: number; actorUserId: number; note: string },
+  input: { workspaceId: number; from: PipelineRef; toPipelineId: number; actorUserId: number; note: string;
+    /** These of them alone: one deal, or those about one product. */
+    which?: SQL },
 ): Promise<number> {
   const target = await db.select({
     key: crmPipelineStages.key, isWon: crmPipelineStages.isWon, isLost: crmPipelineStages.isLost,
@@ -365,7 +367,7 @@ export async function moveDealsToPipeline(
 
   const stages = await stageResolver(db, input.workspaceId);
   const deals = await db.select({ id: opportunities.id, stage: opportunities.stage, pipelineId: opportunities.pipelineId, stageEnteredAt: opportunities.stageEnteredAt })
-    .from(opportunities).where(boardDealsWhere(input.workspaceId, input.from));
+    .from(opportunities).where(and(boardDealsWhere(input.workspaceId, input.from), input.which));
   const plan = deals.map((d) => {
     const meta = stages.resolve(d.pipelineId ?? input.from.id, d.stage);
     const kind = meta.isWon ? "won" : meta.isLost ? "lost" : "open";

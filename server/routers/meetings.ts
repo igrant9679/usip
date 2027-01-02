@@ -12,7 +12,7 @@ import { TRPCError } from "@trpc/server";
 import { activeTaskStatuses } from "@shared/taskStatus";
 import { and, desc, eq, getTableColumns, gt, gte, inArray, isNull, like, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { calendarAccounts, calendarEvents, meetings, prospects, tasks, users, workspaceMembers, workspaceSettings } from "../../drizzle/schema";
+import { calendarAccounts, calendarEvents, meetings, products, prospects, tasks, users, workspaceMembers, workspaceSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { recordAudit } from "../audit";
 import { activeMemberIds } from "../_core/activeMembers";
@@ -33,6 +33,8 @@ import { approvalHold, type ApprovalHold } from "@shared/approvalQueue";
 import { proposalsWaiting } from "../services/approvalQueue";
 import { emailedAnswersFor } from "../services/inviteAnswers";
 import { beforeADeal, creditTheCampaign, dealsOfMeetings, meetingsOfDeal, unconvertedLeads, whoTheyMet } from "../services/meetingDeals";
+import { dealIsAbout } from "../services/dealProduct";
+import { assertInWorkspace } from "../services/foreignIds";
 import { openingStageFor } from "../_core/stageSemantics";
 import { addressHeld, notDismissed, proposalStanding } from "../services/meetingStanding";
 import { normalizeSuppressionEmail } from "../unsubscribe";
@@ -713,7 +715,9 @@ export const meetingsRouter = router({
   startDeal: repProcedure
     .input(z.object({ id: z.number().int().positive(), name: z.string().trim().min(1).max(200), value: z.number().min(0).default(0), closeDate: z.string().max(40).optional(),
       /** For a meeting linked to nobody: the company it was with. */
-      company: z.string().trim().max(200).optional() }))
+      company: z.string().trim().max(200).optional(),
+      /** What it is about. Absent: what they are being sold; null: nothing in particular. */
+      productId: z.number().int().positive().nullable().optional() }))
     // Its type is written out: it calls the router this one is part of.
     .mutation(async ({ ctx, input }): Promise<{ id: number; already: boolean; stopped: number }> => {
       const db = await getDb();
@@ -724,13 +728,15 @@ export const meetingsRouter = router({
       // A colleague started it, or the campaign did: one open deal is enough.
       const there = (await dealsOfMeetings(db, ws, [m])).get(m.id);
       if (there && !there.closed) return { id: there.id, already: true, stopped: 0 };
-      const first = await openingStageFor(db, ws);
+      await assertInWorkspace(db, products, input.productId, ws, "Product");
+      const productId = input.productId !== undefined ? input.productId : await dealIsAbout(db, ws, m);
+      const first = await openingStageFor(db, ws, productId);
       if (!first) throw new TRPCError({ code: "BAD_REQUEST", message: "Your pipeline has no open stage to start a deal in. An admin can add one in Settings." });
       const { accountId, contactId } = await whoTheyMet(db, ws, ctx.user.id, m, input.company ?? "");
       // Through the one place a deal is made: its checks, its record, its rules.
       const { appRouter } = await import("../routers");
       const { id, stopped } = await appRouter.createCaller(ctx).opportunities.create({
-        name: input.name, accountId, contactId: contactId ?? undefined, value: input.value,
+        name: input.name, accountId, contactId: contactId ?? undefined, value: input.value, productId,
         stage: first.key, pipelineId: first.pipelineId ?? undefined, closeDate: input.closeDate,
       });
       // Typed in by hand, it is linked to nobody: to its deal from now on, so a second press finds it.
@@ -746,7 +752,9 @@ export const meetingsRouter = router({
       const db = await getDb();
       const [m] = db ? await db.select({ relatedType: meetings.relatedType, relatedId: meetings.relatedId, contactEmail: meetings.contactEmail }).from(meetings)
         .where(and(eq(meetings.id, input.id), eq(meetings.workspaceId, ctx.workspace.id))).limit(1) : [];
-      return db && m ? beforeADeal(db, ctx.workspace.id, m) : { company: null, open: [] };
+      if (!db || !m) return { company: null, open: [], productId: null };
+      const [before, productId] = await Promise.all([beforeADeal(db, ctx.workspace.id, m), dealIsAbout(db, ctx.workspace.id, m)]);
+      return { ...before, productId };
     }),
 
   /** The meetings about one deal, latest first. */

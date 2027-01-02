@@ -295,7 +295,7 @@ describe("L7, R66: a board reads one pipeline's deals", () => {
     const page = read("client/src/pages/usip/Pipeline.tsx");
     // 2026-11-08 (CONB, U13): the close-date filter joined the scope, and the
     // board's own query adds its closed columns' page size on top of it.
-    expect(page).toContain("const boardInput = useMemo(() => ({ ownerUserId, pipelineId, closeRange }), [ownerUserId, pipelineId, closeRange]);");
+    expect(page).toContain("const boardInput = useMemo(() => ({ ownerUserId, pipelineId, closeRange, productId }), [ownerUserId, pipelineId, closeRange, productId]);");
     expect(page).toContain("const boardQueryInput = useMemo(() => ({ ...boardInput, closedLimit }), [boardInput, closedLimit]);");
     expect(page).toContain("trpc.opportunities.board.useQuery(boardQueryInput,");
     expect(page).toContain("trpc.oppIntelligence.getIntelligenceForBoard.useQuery(boardInput,");
@@ -573,7 +573,7 @@ describe("R101: pipeline settings save before they close", () => {
   const page = () => read("client/src/pages/usip/SettingsPipelines.tsx");
   it("rename is a dialog, not window.prompt, and closes when the rename succeeds", () => {
     expect(page()).not.toMatch(/\bprompt\(/);
-    expect(page()).toContain("onSuccess: () => { invalidateAll(); setRenameOpen(false); toast.success(\"Renamed\"); }");
+    expect(page()).toMatch(/onSuccess: \(r\) => \{ invalidateAll\(\); .*setRenameOpen\(false\); toast\.success\("Pipeline saved"/);
     expect(page()).toContain('<Field name="name" label="Name" required defaultValue={detail.pipeline.name} />');
   });
   it("a new stage, and a renamed one, close only when the save comes back", () => {

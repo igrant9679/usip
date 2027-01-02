@@ -68,20 +68,28 @@ async function sequenceProductOfPerson(
       .where(and(eq(enrollments.workspaceId, workspaceId), isNotNull(sequences.productId), key))
       .orderBy(desc(enrollments.id))
       .limit(1);
+  // Somebody is put in a sequence from People or as a contact: one person, whichever of the two is asked about.
+  let { prospectId, contactId } = who;
+  if (!prospectId !== !contactId) {
+    const [same] = await db.select({ contactId: contacts.id, prospectId: contacts.personProspectId }).from(contacts)
+      .where(and(eq(contacts.workspaceId, workspaceId), contactId ? eq(contacts.id, contactId) : eq(contacts.personProspectId, prospectId!))).orderBy(desc(contacts.id)).limit(1);
+    prospectId ??= same?.prospectId;
+    contactId ??= same?.contactId;
+  }
   const found = await Promise.all([
-    who.prospectId ? newest(eq(enrollments.prospectId, who.prospectId)) : [],
-    who.contactId ? newest(eq(enrollments.contactId, who.contactId)) : [],
+    prospectId ? newest(eq(enrollments.prospectId, prospectId)) : [],
+    contactId ? newest(eq(enrollments.contactId, contactId)) : [],
     who.leadId ? newest(eq(enrollments.leadId, who.leadId)) : [],
   ]);
   return found.flat().sort((x, y) => y.id - x.id)[0]?.productId ?? null;
 }
 
-/** Whether a campaign sells one product: it sourced its people for that, so nothing below overrules it. */
-async function campaignSells(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, campaignId: number | null | undefined): Promise<boolean> {
-  if (campaignId == null) return false;
+/** The one product a campaign sells, if it does: it sourced its people for that, so nothing below overrules it. */
+async function campaignProduct(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, workspaceId: number, campaignId: number | null | undefined): Promise<number | null> {
+  if (campaignId == null) return null;
   const [c] = await db.select({ productId: areCampaigns.productId }).from(areCampaigns)
     .where(and(eq(areCampaigns.id, campaignId), eq(areCampaigns.workspaceId, workspaceId))).limit(1);
-  return c?.productId != null;
+  return c?.productId ?? null;
 }
 
 /**
@@ -185,7 +193,7 @@ export async function researchUseFor(workspaceId: number, surface: ResearchSurfa
         .where(and(eq(sequences.id, ref.sequenceId), eq(sequences.workspaceId, workspaceId))).limit(1);
       if (s?.productId != null) use.productId = s.productId;
     }
-    if (use.productId == null && !(await campaignSells(db, workspaceId, use.campaignId))) {
+    if (use.productId == null && (await campaignProduct(db, workspaceId, use.campaignId)) == null) {
       const leadId = ref.leadId ?? (await leadWithEmail(db, workspaceId, email));
       const productId = (await sequenceProductOfPerson(db, workspaceId, { ...ref, leadId }))
         ?? (leadId == null ? null : await enquiryProductOfLead(db, workspaceId, leadId));
@@ -195,6 +203,13 @@ export async function researchUseFor(workspaceId: number, surface: ResearchSurfa
     // Less to match on, never a failed writer.
   }
   return use;
+}
+
+/** The product somebody is being sold, by the same rule as what is written to them. Null when nothing says. */
+export async function soldTo(workspaceId: number, ref: RecipientRef): Promise<number | null> {
+  const use = await researchUseFor(workspaceId, "research", ref);
+  const db = use.productId == null && use.campaignId != null ? await getDb() : null;
+  return use.productId ?? (db ? campaignProduct(db, workspaceId, use.campaignId) : null);
 }
 
 /** A record named by type and id (meetings, workflows, calls) as a recipient reference. */

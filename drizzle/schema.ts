@@ -511,6 +511,8 @@ export const opportunities = mysqlTable(
     forecastCategory: varchar("forecastCategory", { length: 16 }),
     lastActivityAt: timestamp("lastActivityAt"),
     pipelineId: int("pipelineId"),
+    /** The product (products.id) it is about, migration 0491. Its lines say what is priced. */
+    productId: int("productId"),
     campaignId: int("campaignId"),
     ownerUserId: int("ownerUserId"),
     customFields: json("customFields"),
@@ -582,6 +584,8 @@ export const crmPipelines = mysqlTable(
     name: varchar("name", { length: 120 }).notNull(),
     isDefault: boolean("isDefault").default(false).notNull(),
     sortOrder: int("sortOrder").default(0).notNull(),
+    /** The product (products.id) its deals are about, migration 0491. Never the default's: that one takes every deal. */
+    productId: int("productId"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },

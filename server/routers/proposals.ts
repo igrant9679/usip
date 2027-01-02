@@ -40,7 +40,8 @@ import { researchUseForProposal } from "../services/research/recipient";
 import { activeOwnerOrNull, proposalAnswerPeople, workspaceNotifyUserId } from "../_core/activeMembers";
 import { changeOpportunityStage, stageDatesForNewDeal } from "../services/stageChange";
 import { EXTENSION_SUBJECT, extensionEventOf, openExtensionRequest } from "@shared/proposalExtension";
-import { defaultPipelineId, stageResolver } from "../_core/stageSemantics";
+import { openingStageFor, pipelineOfProduct, stageResolver } from "../_core/stageSemantics";
+import { dealIsAbout } from "../services/dealProduct";
 import { calendarDayFrom, deadlineFrom } from "../services/calendarDeadline";
 import { getWorkspaceTimezone } from "../services/workspaceTimezone";
 import { canonicalWonStageKey } from "../_core/stageSemantics";
@@ -253,6 +254,9 @@ async function acceptCurrentPricing(db: Db, workspaceId: number, proposalId: num
 export function proposalPrice(budget: unknown): string | null {
   return budget != null && Number(budget) > 0 ? String(budget) : null;
 }
+
+/** Who the proposal is for, as what tells which product its deal is about. */
+const clientOf = (p: { contactId: number | null; clientEmail: string | null }) => ({ relatedType: "contact", relatedId: p.contactId, contactEmail: p.clientEmail });
 
 async function openLinkedDeal(db: Db, workspaceId: number, opportunityId: number) {
   const [opp] = await db
@@ -1164,12 +1168,16 @@ export const proposalsRouter = router({
       } else if (proposal.accountId) {
         // Create a new opportunity already in the won stage. No stage move to
         // report; the dates say when it was won.
-        const wonStage = await canonicalWonStageKey(db, ctx.workspace.id, null);
+        const about = await dealIsAbout(db, ctx.workspace.id, clientOf(proposal));
+        const pipelineId = await pipelineOfProduct(db, ctx.workspace.id, about);
+        const wonStage = await canonicalWonStageKey(db, ctx.workspace.id, pipelineId);
         const now = new Date();
         const oppResult = await db.insert(opportunities).values({
           workspaceId: ctx.workspace.id,
           accountId: proposal.accountId,
           name: proposal.title,
+          productId: about,
+          pipelineId,
           stage: wonStage,
           value: oppValue,
           winProb: 100,
@@ -1519,12 +1527,16 @@ export const proposalsRouter = router({
           });
         }
       } else if (proposal.accountId) {
-        const wonStage = await canonicalWonStageKey(db, proposal.workspaceId, null);
+        const about = await dealIsAbout(db, proposal.workspaceId, clientOf(proposal));
+        const pipelineId = await pipelineOfProduct(db, proposal.workspaceId, about);
+        const wonStage = await canonicalWonStageKey(db, proposal.workspaceId, pipelineId);
         const now = new Date();
         const oppResult = await db.insert(opportunities).values({
           workspaceId: proposal.workspaceId,
           accountId: proposal.accountId,
           name: proposal.title,
+          productId: about,
+          pipelineId,
           stage: wonStage,
           value: oppValue,
           winProb: 100,
@@ -1683,13 +1695,12 @@ export const proposalsRouter = router({
       if (!accountId) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Link the proposal to a company (or a contact at one) first — a deal belongs to a company." });
       }
-      const stages = await stageResolver(db, ctx.workspace.id);
-      const pipelineId = await defaultPipelineId(db, ctx.workspace.id);
-      const key = stages.allowedKeys(pipelineId).find((k) => { const m = stages.resolve(pipelineId, k); return !m.isWon && !m.isLost; });
-      if (!key) throw new TRPCError({ code: "BAD_REQUEST", message: "The default pipeline has no open stage to put the deal in." });
-      const meta = stages.resolve(pipelineId, key);
+      const productId = await dealIsAbout(db, ctx.workspace.id, clientOf(proposal));
+      const opening = await openingStageFor(db, ctx.workspace.id, productId);
+      if (!opening) throw new TRPCError({ code: "BAD_REQUEST", message: "The default pipeline has no open stage to put the deal in." });
+      const { pipelineId, key, meta } = opening;
       const r = await db.insert(opportunities).values({
-        workspaceId: ctx.workspace.id, accountId, pipelineId, name: proposal.title.slice(0, 200), stage: key,
+        workspaceId: ctx.workspace.id, accountId, pipelineId, productId, name: proposal.title.slice(0, 200), stage: key,
         value: proposal.budget ? String(proposal.budget) : "0", winProb: meta.defaultWinProb ?? 20, ownerUserId: ctx.user.id,
         ...stageDatesForNewDeal(meta),
       } as never);

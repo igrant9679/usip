@@ -18,6 +18,8 @@ import { outOfCampaigns } from "@/lib/outOfCampaigns";
 import { Field, FormDialog } from "@/components/usip/Common";
 import { Label } from "@/components/ui/label";
 import { CompanyPick } from "@/components/usip/CompanyPick";
+import { DealProductField } from "@/components/usip/DealProduct";
+import { aboutIn } from "@/lib/dealEdit";
 import { printableName } from "@shared/fieldHygiene";
 
 export type DialogStage = { id: string; label: string; isWon: boolean; isLost: boolean; defaultWinProb?: number | null };
@@ -31,7 +33,7 @@ export function firstOpenStage(stages: DialogStage[]): DialogStage | undefined {
 export function newOpportunityInput(
   f: { get(name: string): FormDataEntryValue | null },
   pipelineId: number | undefined,
-): { ok: true; input: { name: string; accountId: number; contactId?: number; value: number; stage: string; winProb?: number; pipelineId?: number; closeDate?: string } } | { ok: false; message: string } {
+): { ok: true; input: { name: string; accountId: number; contactId?: number; value: number; stage: string; winProb?: number; pipelineId?: number; productId?: number | null; closeDate?: string } } | { ok: false; message: string } {
   const accountId = Number(f.get("accountId") ?? "");
   if (!Number.isInteger(accountId) || accountId <= 0) return { ok: false, message: "Choose the company this deal is with." };
   const stage = String(f.get("stage") ?? "");
@@ -48,17 +50,20 @@ export function newOpportunityInput(
       // Empty means "the stage's default", which the server knows.
       winProb: wp === "" ? undefined : Number(wp),
       pipelineId,
+      productId: aboutIn(f),
       // A calendar date, "YYYY-MM-DD" (R16).
       closeDate: String(f.get("closeDate") ?? "") || undefined,
     },
   };
 }
 
-export function NewOpportunityDialog({ open, onOpenChange, stages, pipelineId, onCreated }: {
+export function NewOpportunityDialog({ open, onOpenChange, stages, pipelineId, productId, onCreated }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   stages: DialogStage[];
   pipelineId: number | undefined;
+  /** What it starts on: what the board's pipeline is for, or the product being looked at. */
+  productId?: number | null;
   onCreated?: (id: number) => void;
 }) {
   const utils = trpc.useUtils();
@@ -78,7 +83,7 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, pipelineId, o
       onOpenChange(false);
       setStage(undefined);
       setAccountId(null);
-      toast.success("Deal created", { description: outOfCampaigns(r.stopped) });
+      toast.success(r.movedTo ? `Deal created in ${r.movedTo}` : "Deal created", { description: outOfCampaigns(r.stopped) });
       if (r.stopped) void invalidateCampaignReads(utils);
       onCreated?.(r.id);
     },
@@ -121,6 +126,7 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, pipelineId, o
           placeholder={stageDefault != null ? `${stageDefault} (stage default)` : "Stage default"} />
       </div>
       <Field name="closeDate" label="Expected close date" type="date" />
+      <DealProductField suggested={productId} />
     </FormDialog>
   );
 }
