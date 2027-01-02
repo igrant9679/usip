@@ -35,7 +35,7 @@ import { upsertPersonForRow } from "./personLink";
 import { retireAddressOfLeaver } from "./addressFollow";
 import { businessDomainFromEmail } from "./company/normalize";
 import { replyText } from "./emailText";
-import { addNamedPerson, employerOf, namedInReply, saysTheyLeft, type Named, type ReplyRow } from "./namedInReply";
+import { addNamedPerson, employerOf, namedInReply, saysItsSenderLeft, type Named, type ReplyRow } from "./namedInReply";
 import { ownMailboxEmails } from "./introductions";
 import { printableName, usableEmailOrNull } from "../../shared/fieldHygiene";
 
@@ -256,7 +256,7 @@ export async function handleWrongPersonReply(
  */
 export async function noteLeaver(workspaceId: number, reply: ReplyRow): Promise<boolean> {
   const db = await getDb();
-  if (!db || !saysTheyLeft(replyText(reply), reply.fromName)) return false;
+  if (!db || !saysItsSenderLeft(reply)) return false;
   if (reply.contactId) await handleWrongPersonReply(workspaceId, reply);
   const employer = await employerOf(db, workspaceId, reply);
   await retireAddressOfLeaver(db, workspaceId, reply, employer.name);

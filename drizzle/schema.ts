@@ -4213,6 +4213,9 @@ export const emailReplies = mysqlTable(
     // A second copy stored before that existed: the id of the row that stands
     // for both (0479). Lists and counts leave it out (services/replyScope.ts).
     copyOf: int("copyOf"),
+    // It says that its sender no longer works there (migration 0498;
+    // services/leaverNotices.ts). Null: not looked at.
+    saysLeft: boolean("saysLeft"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
   },
   (t) => ({

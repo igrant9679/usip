@@ -20,7 +20,7 @@ import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { areExecutionQueue, areSignalLog, emailReplies, personas, prospectIntelligence, prospectQueue } from "../../../drizzle/schema";
 import { getDb } from "../../db";
-import { notABounce } from "../replyScope";
+import { notABounce, onlySaysTheyLeft } from "../replyScope";
 import { researchContextFor, type ResearchContext, type ResearchUse } from "./context";
 import type { BriefCheck } from "./avoidCheck";
 import { loadSector, sectorContentOf, type Db } from "./store";
@@ -90,7 +90,7 @@ export type Outcome = {
 
 type SentRow = { stepIndex: number; messageContent: unknown; executedAt: Date | null };
 type SignalRow = { signalType: string; sentiment: string | null; processedAt: Date | null };
-type ReplyRow = { replyClass: string | null; subject?: string | null };
+type ReplyRow = { replyClass: string | null; subject?: string | null; saysLeft?: boolean | null };
 
 /** What happened to one prospect, from their sends, signals and classified replies. */
 export function outcomeOf(sent: SentRow[], signals: SignalRow[], replies: ReplyRow[]): Outcome {
@@ -98,10 +98,10 @@ export function outcomeOf(sent: SentRow[], signals: SignalRow[], replies: ReplyR
   const first = [...sent].sort((a, b) => a.stepIndex - b.stepIndex || (a.executedAt?.getTime() ?? 0) - (b.executedAt?.getTime() ?? 0))[0];
   const body = first?.messageContent && typeof first.messageContent === "object" ? (first.messageContent as { body?: unknown }).body : "";
   const replySignals = signals.filter((s) => (REPLY_SIGNALS as readonly string[]).includes(s.signalType));
-  // An automatic reply is not one: only when every reply on record was,
-  // and none came on another channel.
+  // An automatic reply is not one, nor is "I no longer work there": only when
+  // every reply on record was, and none came on another channel.
   const otherChannel = replySignals.some((s) => s.signalType !== "email_reply");
-  const autoOnly = !otherChannel && replies.length > 0 && replies.every((r) => r.replyClass === "out_of_office" || isAutomaticReply(r.subject));
+  const autoOnly = !otherChannel && replies.length > 0 && replies.every((r) => r.replyClass === "out_of_office" || isAutomaticReply(r.subject) || onlySaysTheyLeft(r));
   const replied = contacted && replySignals.length > 0 && !autoOnly;
   const positive = replied && (replySignals.some((s) => s.sentiment === "positive") || replies.some((r) => r.replyClass === "willing_to_meet"));
   const meeting = contacted && signals.some((s) => s.signalType === "meeting_booked");
@@ -128,13 +128,13 @@ async function outcomesFor(db: Db, workspaceId: number, ids: number[]): Promise<
       db.select({ pq: areSignalLog.prospectQueueId, signalType: areSignalLog.signalType, sentiment: areSignalLog.sentiment, processedAt: areSignalLog.processedAt })
         .from(areSignalLog)
         .where(and(eq(areSignalLog.workspaceId, workspaceId), inArray(areSignalLog.prospectQueueId, chunk), inArray(areSignalLog.signalType, [...OUTCOME_SIGNALS]))),
-      db.select({ pq: emailReplies.prospectQueueId, replyClass: emailReplies.replyClass, subject: emailReplies.subject })
+      db.select({ pq: emailReplies.prospectQueueId, replyClass: emailReplies.replyClass, subject: emailReplies.subject, saysLeft: emailReplies.saysLeft })
         .from(emailReplies)
         .where(and(eq(emailReplies.workspaceId, workspaceId), inArray(emailReplies.prospectQueueId, chunk), notABounce())),
     ]);
     for (const x of s) push(sent, x.pq, { stepIndex: x.stepIndex, messageContent: null, executedAt: x.executedAt });
     for (const x of g) push(sig, x.pq, { signalType: String(x.signalType), sentiment: x.sentiment ?? null, processedAt: x.processedAt });
-    for (const x of r) if (x.pq != null) push(rep, x.pq, { replyClass: x.replyClass ?? null, subject: x.subject });
+    for (const x of r) if (x.pq != null) push(rep, x.pq, { replyClass: x.replyClass ?? null, subject: x.subject, saysLeft: x.saysLeft });
   }
   return new Map(ids.map((id) => [id, outcomeOf(sent.get(id) ?? [], sig.get(id) ?? [], rep.get(id) ?? [])]));
 }

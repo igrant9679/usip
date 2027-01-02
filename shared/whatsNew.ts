@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "left-notices-are-no-answers",
+    title: "\"I no longer work there\" doesn't count as an answer",
+    body: "A notice that somebody has left used to read as \"They answered\". It isn't counted any more, in People's Outreach filter, campaign results or reply rates, and their page says that they no longer work there. Their address is set aside as soon as the notice arrives, so nobody writes to it again. The notice stays in the Inbox, with whoever it says to write to instead.",
+    href: "/v2/people",
+    at: "2027-01-02T18:20:00Z",
+  },
+  {
     id: "automatic-replies-are-away-notes",
     title: "Automatic replies no longer pass for answers",
     body: "An email whose subject says \"Automatic reply\" or \"Out of office\" is now always filed as an away note: nobody is asked to answer it, and it doesn't count as an answer on a person's page, in People's Outreach filter or in reply rates. When one gives a new address, the reply shows it, and that person stays paused until you have changed it on their page.",

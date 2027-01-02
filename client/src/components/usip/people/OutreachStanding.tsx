@@ -23,7 +23,7 @@ export function OutreachStanding({ personId }: { personId: number }) {
         <Icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <Link href={p.kind === "campaign" ? `/are/campaigns/${p.id}` : `/v2/sequences/${p.id}`} className="break-words font-medium hover:underline">{p.name}</Link>
-          <div className="break-words text-muted-foreground">{placeLine(p)}</div>
+          <div className="break-words text-muted-foreground">{placeLine(p, o)}</div>
         </div>
       </li>
     );

@@ -24,7 +24,7 @@
  * surface's filter. Every count or listing over this table must use this
  * scope; a new linkage tier gets added HERE, not inline at a call site.
  */
-import { and, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { emailReplies, unipileInvites, unipileMessages } from "../../drizzle/schema";
 import { AUTOMATIC_SUBJECT } from "../../shared/automaticReply";
 import type { getDb } from "../db";
@@ -69,21 +69,44 @@ export function notAnAwayNote(): SQL {
 }
 
 /**
- * Drizzle condition: the person wrote it, not their mail program. Goes beside
+ * What only a person can have meant: "I have retired, but yes, let us talk" is
+ * their answer, whatever else it says.
+ */
+const THEIR_OWN_WORD = ["willing_to_meet", "follow_up_question", "not_interested"];
+
+/**
+ * Does this reply only say that they no longer work there? Nobody answered
+ * then (owner, 2027-01-02). "I'm not the right person, try Dana" is filed under
+ * the same class and is an answer: the words decide (services/leaverNotices).
+ */
+export const onlySaysTheyLeft = (r: { saysLeft?: boolean | null; replyClass?: string | null }): boolean =>
+  !!r.saysLeft && !THEIR_OWN_WORD.includes(r.replyClass ?? "");
+
+/**
+ * Drizzle condition: the person answered, not their mail program. Goes beside
  * genuineReplyScope() wherever replies are a rate or a score: the
  * auto-responder answered, the person did not. Lists of replies, and the
  * counts above them, keep the message so it can still be read.
  *
  * By its subject too (2027-01-02): one nobody has sorted yet, and one sorted
- * as "has left" or as a referral, counted as the person's answer.
+ * as "has left" or as a referral, counted as the person's answer. And not when
+ * all it says is that they have left: onlySaysTheyLeft() in SQL.
  */
 export function notAnAutoReply(): SQL {
-  return and(notAnAwayNote(), or(isNull(emailReplies.subject), sql`lower(${emailReplies.subject}) not regexp ${AUTOMATIC_SUBJECT}`))!;
+  return and(
+    notAnAwayNote(),
+    or(isNull(emailReplies.subject), sql`lower(${emailReplies.subject}) not regexp ${AUTOMATIC_SUBJECT}`),
+    or(isNull(emailReplies.saysLeft), eq(emailReplies.saysLeft, false), inArray(emailReplies.replyClass, THEIR_OWN_WORD)),
+  )!;
 }
 
-/** Drizzle condition: their mail program wrote it. The other side of notAnAutoReply(). */
+/** Drizzle condition: nobody answered with it. The other side of notAnAutoReply(). */
 function anAutoReply(): SQL {
-  return or(eq(emailReplies.replyClass, AUTO_REPLY_CLASS), sql`lower(${emailReplies.subject}) regexp ${AUTOMATIC_SUBJECT}`)!;
+  return or(
+    eq(emailReplies.replyClass, AUTO_REPLY_CLASS),
+    sql`lower(${emailReplies.subject}) regexp ${AUTOMATIC_SUBJECT}`,
+    and(eq(emailReplies.saysLeft, true), or(isNull(emailReplies.replyClass), notInArray(emailReplies.replyClass, THEIR_OWN_WORD))),
+  )!;
 }
 
 /**
@@ -101,7 +124,8 @@ export function awayNoteWaiting(): SQL {
 }
 
 /**
- * The campaign people whose every email reply on record is an automatic one.
+ * The campaign people whose every email reply on record is an automatic one,
+ * or only says that they have left.
  * are_signal_log keeps one `email_reply` row per message and no class, so a
  * report that counts that signal leaves these people out: the rule
  * research/results.ts applies one person at a time.

@@ -114,7 +114,7 @@ export async function formerAddresses(db: Db, workspaceId: number, of: HadBy, id
   return out;
 }
 
-/** An answer: not what a machine wrote, nor the copy of one that reached a second mailbox. */
+/** An answer: not what a machine wrote, nor a notice that they have left, nor the copy of one that reached a second mailbox. */
 export const anAnswer = (): SQL => and(isNull(emailReplies.copyOf), notAnAutoReply())!;
 
 /**
