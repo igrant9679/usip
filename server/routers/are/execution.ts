@@ -57,6 +57,7 @@ import { areNotify, areNotifyRecipient, notifyPersonLabel } from "./notify";
 import { isAutomaticReply } from "@shared/automaticReply";
 import { isSendableChannel, unsendableReason } from "@shared/areSequenceSteps";
 import { REJECTED_AFTER_REPLY, REJECTED_BOUNCED } from "@shared/rejectionKind";
+import { campaignIdsOf, recountCampaignCounters } from "../../services/are/campaignCounters";
 import { HELD_PAUSED, HELD_PREFIX, markAreProspectReplied, stopProspectSteps } from "../../services/are/stepHold";
 import { normaliseAreSuppression, suppressionPersonId } from "../../services/suppression";
 import { affectedRowsOf } from "../../_core/claim";
@@ -435,8 +436,6 @@ export async function processSignal(
             break;
           case "create_opportunity": {
             await db.update(prospectQueue).set({ sequenceStatus: "replied" }).where(and(eq(prospectQueue.id, prospectQueueId), eq(prospectQueue.workspaceId, workspaceId)));
-            // Increment prospectsReplied counter
-            await db.execute(sql`UPDATE are_campaigns SET prospectsReplied = prospectsReplied + 1 WHERE id = ${campaignId} AND workspaceId = ${workspaceId}`);
             actionTaken = "flagged_for_opportunity";
 
             // A positive reply is the promotion trigger the linkedContactId
@@ -614,6 +613,13 @@ export async function processSignal(
     sentimentReason,
     actionTaken,
   });
+
+  // The campaign's counts, from its rows. One more "replied" used to be added
+  // for a positive answer only, and twice for somebody who wrote twice.
+  if (replySignals.includes(signalType)) {
+    await recountCampaignCounters(db, workspaceId, campaignId)
+      .catch((e) => console.error(`[ARE] recount of campaign ${campaignId} failed:`, (e as Error)?.message ?? e));
+  }
 
   // P3.3: bridge the HIGH-INTENT ARE signals into the workflow-rule system.
   // Deliberately a small allow-list — the two signal systems keep their own
@@ -1101,7 +1107,8 @@ export const executionRouter = router({
     const rows = await db
       .select({ signalType: areSignalLog.signalType, sentiment: areSignalLog.sentiment, n: sql<number>`count(*)` })
       .from(areSignalLog)
-      .where(eq(areSignalLog.workspaceId, ctx.workspace.id))
+      // Of the campaigns that still exist, as the funnel beside it.
+      .where(and(eq(areSignalLog.workspaceId, ctx.workspace.id), inArray(areSignalLog.campaignId, await campaignIdsOf(db, ctx.workspace.id))))
       .groupBy(areSignalLog.signalType, areSignalLog.sentiment);
     let total = 0, positive = 0, meetings = 0;
     for (const r of rows) {

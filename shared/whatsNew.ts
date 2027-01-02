@@ -37,6 +37,13 @@ export const WHATS_NEW_WEEK_MS = 7 * 86_400_000;
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "hub-counts-the-campaigns-there-are",
+    at: "2027-01-02T19:45:00Z",
+    title: "The hub counts only the campaigns you have",
+    body: "The Revenue Engine hub and the funnel in Analytics went on counting the people, replies and meetings of campaigns that had been deleted. They count your campaigns now, archived ones too. And a paused campaign's numbers in the lists are brought up to date every hour, instead of when somebody opens it.",
+    href: "/are",
+  },
+  {
     id: "snooze-or-delete-tasks-and-check-ins",
     at: "2027-01-02T19:20:00Z",
     title: "Snooze or delete a task or a check-in",
