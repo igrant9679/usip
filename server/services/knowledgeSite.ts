@@ -10,6 +10,7 @@
  */
 import { and, asc, eq, isNull, lt, or } from "drizzle-orm";
 import { knowledgeDocuments, workspaces } from "../../drizzle/schema";
+import { MEDIUM_INTENT } from "@shared/pageIntent";
 import { getDb } from "../db";
 import { htmlToText, rereadPage } from "./knowledgeBase";
 import { getRobots, isAllowedByRobots } from "./scraper/companySite";
@@ -30,7 +31,9 @@ const MAX_TEXT = 3 * 1024 * 1024;
 const REREAD_AFTER_MS = 7 * 86_400_000;
 const REREAD_AT_ONCE = 20;
 
-const LIKELY = /pric|plan|feature|product|solution|service|faq|question|how-it-works|how-we|secur|support|about|customer|case-stud|success|industr|compar|why|benefit|integrat|onboard|implement|\/for-/;
+/** Beside the pages where a visitor looks at what is sold (shared/pageIntent.ts), those that tell about it. */
+const TELLS = /pric|plan|faq|question|how-we|secur|support|about|success|industr|compar|why|benefit|integrat|onboard|implement|\/for-/;
+const tellsWhatIsSold = (path: string) => MEDIUM_INTENT.test(path) || TELLS.test(path);
 const LATER = /\b(blog|news|event|press|media|privacy|cookie|terms|legal|career|job|author|resources?)\b/;
 const NEVER = /\/(tag|category|author|feed|page|cart|checkout|login|log-in|signin|sign-in|signup|sign-up|register|account|my-account|search|wp-[a-z]+|cdn-cgi)(\/|$)|\.(jpe?g|png|gif|svg|webp|ico|css|js|json|xml|zip|mp4|mp3|webm|docx?|xlsx?|pptx?)$/i;
 
@@ -88,7 +91,7 @@ export async function sitePages(start: string): Promise<SitePage[] | null> {
       ofAKind.set(folder, n);
       if (n > MAX_OF_A_KIND) return;
     }
-    const likely = home || (short && !later && LIKELY.test(path) && (linked || parts.length === 1));
+    const likely = home || (short && !later && tellsWhatIsSold(path) && (linked || parts.length === 1));
     found.set(key, { url: u.toString(), label: (!home && label) || named(u), likely, rank: home ? 0 : (later ? 40 : likely ? (linked ? 10 : 15) : linked ? 20 : short ? 25 : 30) + parts.length });
   };
   if (page) {

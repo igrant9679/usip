@@ -113,7 +113,6 @@ async function writeChunks(db: Db, workspaceId: number, documentId: number, chun
 export async function rereadPage(d: { id: number; workspaceId: number; sourceUrl: string | null; contentHash: string | null }, now = new Date()): Promise<"changed" | "same" | "failed"> {
   const db = await getDb();
   if (!db || !d.sourceUrl) return "failed";
-  const row = and(eq(knowledgeDocuments.id, d.id), eq(knowledgeDocuments.workspaceId, d.workspaceId));
   try {
     const { text } = await fetchPageText(d.sourceUrl);
     const chunks = chunkText(text);
@@ -130,7 +129,7 @@ export async function rereadPage(d: { id: number; workspaceId: number; sourceUrl
     return same ? "same" : "changed";
   } catch (e) {
     const error = (e instanceof Error ? e.message : String(e)).slice(0, 500);
-    await db.update(knowledgeDocuments).set({ triedAt: now, error }).where(row).catch(() => {});
+    await db.update(knowledgeDocuments).set({ triedAt: now, error }).where(and(eq(knowledgeDocuments.id, d.id), eq(knowledgeDocuments.workspaceId, d.workspaceId))).catch(() => {});
     return "failed";
   }
 }

@@ -144,7 +144,7 @@ describe("adding several", () => {
 
 describe("reading again", () => {
   const page = (id: number, over: Record<string, unknown> = {}) => {
-    const d = { id, workspaceId: WS, productId: null, title: `Page ${id}`, sourceType: "url", sourceUrl: `https://${site}/p${id}`, status: "ready", enabled: true, keepFresh: true, error: null, contentHash: "old", readAt: day(1), triedAt: day(1), changedAt: null, createdAt: day(1), ...over };
+    const d = { id, workspaceId: WS, productId: null, title: `Page ${id}`, sourceType: "url", sourceUrl: `https://${site}/p${id}`, status: "ready", enabled: true, keepFresh: true, error: null, contentHash: "old", readAt: day(1), triedAt: day(1), changedAt: null, createdAt: day(1), updatedAt: day(1), ...over };
     docs().push(d);
     rows("knowledge_chunks").push({ id: id * 10, workspaceId: d.workspaceId, documentId: id, ordinal: 0, page: null, content: `Old terms of ${id}.` });
     return d as any;
@@ -200,6 +200,22 @@ describe("reading again", () => {
     expect(words(2)).toEqual(["At last."]);
     page(3, { workspaceId: OTHER });
     await expect(caller().refresh({ id: 3 })).rejects.toThrow();
+  });
+  it("one that failed is read once, pressed twice; one cut off halfway starts again", async () => {
+    const before = new Date(Date.now() - 60_000), month = new Date(Date.now() - 30 * 86_400_000);
+    page(1, { status: "failed", createdAt: month, updatedAt: month }); h.web[`${site}/p1`] = html("At last.");
+    expect(await Promise.all([caller().refresh({ id: 1 }), caller().refresh({ id: 1 })])).toEqual([{ result: "started" }, { result: "started" }]);
+    await settled();
+    expect(h.read.filter((u) => u.endsWith("/p1"))).toHaveLength(1);
+    // Being read since a minute, though it was added a month ago: it isn't called interrupted, and isn't begun again.
+    page(2, { status: "processing", createdAt: month, updatedAt: before });
+    expect((await caller().list({})).documents.find((d: any) => d.id === 2)).toMatchObject({ status: "processing", error: null });
+    await caller().refresh({ id: 2 });
+    expect(h.read.some((u) => u.endsWith("/p2"))).toBe(false);
+    page(3, { status: "processing", createdAt: month, updatedAt: month }); h.web[`${site}/p3`] = html("Whole again.");
+    expect((await caller().list({})).documents.find((d: any) => d.id === 3)).toMatchObject({ status: "failed", error: "Processing was interrupted. Refresh or upload it again." });
+    await caller().refresh({ id: 3 });
+    await vi.waitFor(() => expect(words(3)).toEqual(["Whole again."]));
   });
 });
 

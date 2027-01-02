@@ -25,6 +25,7 @@ import { ANSWER_MAX_CHARS, KNOWLEDGE_TOPIC_KEYS, knowledgeCoverage, MAX_QUESTION
 import { productLinksOf, productPriceText } from "@shared/productProfile";
 import { getDb } from "../db";
 import { router } from "../_core/trpc";
+import { claimRow } from "../_core/claim";
 import { adminWsProcedure, workspaceProcedure } from "../_core/workspace";
 import { recordAudit } from "../audit";
 import {
@@ -51,6 +52,8 @@ import { formatKnowledge } from "../services/knowledgeText";
 
 /** A document still `processing` after this was cut off (a restart mid-extraction). */
 const STALE_PROCESSING_MS = 10 * 60 * 1000;
+/** Counted from when it was last begun: one tried again a month after it was added isn't stuck. */
+const cutOff = (d: { status: string; createdAt: Date; updatedAt: Date | null }) => d.status === "processing" && Date.now() - new Date(d.updatedAt ?? d.createdAt).getTime() > STALE_PROCESSING_MS;
 
 async function requireDb() {
   const db = await getDb();
@@ -120,10 +123,9 @@ export const knowledgeBaseRouter = router({
       const [u] = await db.select({ name: users.name }).from(users).where(eq(users.id, id)).limit(1);
       names.set(id, u?.name ?? null);
     }
-    const now = Date.now();
     return {
       documents: docs.map((d) => {
-        const stale = d.status === "processing" && now - new Date(d.createdAt).getTime() > STALE_PROCESSING_MS;
+        const stale = cutOff(d);
         return {
           ...d,
           status: stale ? ("failed" as const) : d.status,
@@ -248,8 +250,12 @@ export const knowledgeBaseRouter = router({
       if (result === "failed") throw new TRPCError({ code: "BAD_REQUEST", message: "The page couldn't be read just now. What it said before is still used." });
       return { result };
     }
-    await db.update(knowledgeDocuments).set({ status: "processing", error: null }).where(and(eq(knowledgeDocuments.id, d.id), eq(knowledgeDocuments.workspaceId, ctx.workspace.id)));
-    startIngest(ctx.workspace.id, d.id, { kind: "url", url: d.sourceUrl });
+    // Pressed twice it is read once: only who moves it on from what was seen here starts the reading.
+    if (d.status === "failed" || cutOff(d)) {
+      const won = await claimRow(db.update(knowledgeDocuments).set({ status: "processing", error: null, updatedAt: new Date() })
+        .where(and(eq(knowledgeDocuments.id, d.id), eq(knowledgeDocuments.workspaceId, ctx.workspace.id), eq(knowledgeDocuments.status, d.status), eq(knowledgeDocuments.updatedAt, d.updatedAt))));
+      if (won) startIngest(ctx.workspace.id, d.id, { kind: "url", url: d.sourceUrl });
+    }
     return { result: "started" as const };
   }),
 
