@@ -241,6 +241,12 @@ async function startServer() {
       console.error("[LeaverNotices] startup marking failed:", e)
     );
   }, 100_000);
+  // The counts of campaigns the engine isn't running (2027-01-02): after the
+  // marking above, then every hour. The engine recounts the active ones itself.
+  const recountResting = guardOverlap("RestingCampaignCounts", () =>
+    import("../services/are/campaignCounters").then((m) => m.recountRestingCampaigns()));
+  setTimeout(recountResting, 130_000);
+  setInterval(recountResting, 60 * 60 * 1000);
   // Seed demo guided tours for all workspaces on startup (idempotent)
   setTimeout(() => {
     seedToursForAllWorkspaces().catch((e) =>

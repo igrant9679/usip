@@ -20,7 +20,7 @@ vi.mock("./db", async (a) => ({ ...(await a<typeof import("./db")>()), getDb: as
 
 import { makeSqlFakeDb } from "./__fakes__/sqlFakeDb";
 import { appRouter } from "./routers";
-import { areSignalLog } from "../drizzle/schema";
+import { areCampaigns, areSignalLog } from "../drizzle/schema";
 import { groupHubCampaigns, refreshHub } from "../client/src/pages/usip/areHubModel";
 
 const WS = 2, OTHER = 9;
@@ -65,6 +65,9 @@ describe("the hub's signal numbers count every signal (A61)", () => {
     s(71, { signalType: "meeting_booked", sentiment: "positive" });
     s(72, { signalType: "meeting_booked" });
     s(73, { workspaceId: OTHER, sentiment: "positive" });
+    // A campaign that was deleted: its signals are kept, and not counted here (2027-01-02).
+    s(74, { campaignId: 99, sentiment: "positive", signalType: "meeting_booked" });
+    h.db.rowsOf(getTableName(areCampaigns)).push({ id: 1, workspaceId: WS, name: "Autumn", status: "paused" });
   });
 
   it("positive and meetings are the workspace's, past the 30 the feed shows", async () => {

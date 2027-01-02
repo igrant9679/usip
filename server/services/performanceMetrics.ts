@@ -43,6 +43,7 @@
  *     false for those cells, so the UI can say "not tracked" rather than "0%".
  */
 import { and, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type Column, type SQL } from "drizzle-orm";
+import { campaignIdsOf } from "./are/campaignCounters";
 import { autoReplyOnlyPeople, genuineReplyScope, notABounce, notACopy, notAnAutoReply } from "./replyScope";
 import { getDb } from "../db";
 import { stageIndexFor } from "../_core/stageSemantics";
@@ -242,7 +243,9 @@ export interface SourceYieldStats {
 export async function getSourceYieldStats(workspaceId: number, scope: MetricsScope = {}): Promise<SourceYieldStats[]> {
   const db = await getDb();
   if (!db) return [];
-  const inCampaign = (col: Column) => (scope.campaignId !== undefined ? [eq(col, scope.campaignId)] : []);
+  // Over the whole workspace: its campaigns, not the deleted ones, as the funnel has it.
+  const campaigns = scope.campaignId == null ? await campaignIdsOf(db, workspaceId) : [scope.campaignId];
+  const inCampaign = (col: Column) => [inArray(col, campaigns)];
 
   // Found in the window: by when the prospect was found (F20).
   const discovered = await db
@@ -1829,6 +1832,7 @@ function revenueFunnelStages(values: Record<RevenueFunnelStageKey, number>): Rev
  *
  * Contacted/replied/meetings come straight from getRevenueFunnel, so the hub
  * funnel and /v2/analytics cannot print different numbers for the same word.
+ * And like it, of the campaigns that still exist.
  */
 export interface AreHubFunnelTotals {
   discovered: number;
@@ -1860,7 +1864,7 @@ export async function getAreHubFunnelTotals(workspaceId: number): Promise<AreHub
       opps: sql<number>`count(distinct ${prospectQueue.linkedOpportunityId})`,
     })
     .from(prospectQueue)
-    .where(eq(prospectQueue.workspaceId, workspaceId));
+    .where(and(eq(prospectQueue.workspaceId, workspaceId), inArray(prospectQueue.campaignId, await campaignIdsOf(db, workspaceId))));
 
   return {
     discovered: band("sourced"),
@@ -1895,6 +1899,10 @@ export async function getAreHubFunnelTotals(workspaceId: number): Promise<AreHub
  * All time, deliberately: a window is a second scope, and the bug this
  * function exists to remove was two scopes in one chart. A campaignId is the
  * only narrowing offered, and it narrows every band at once.
+ *
+ * Without one it is every campaign the workspace still has. The people and
+ * signals of a deleted one are kept, and the sample campaigns deleted in June
+ * stood here as eight replies and five meetings (owner, 2027-01-02).
  */
 export async function getRevenueFunnel(
   workspaceId: number,
@@ -1906,6 +1914,9 @@ export async function getRevenueFunnel(
 
   const db = await getDb();
   if (!db) return { stages: revenueFunnelStages(zero), scope, reconciliation: { workspaceMeetingsBooked: 0 } };
+
+  const campaigns = campaignId !== null ? [campaignId] : await campaignIdsOf(db, workspaceId);
+  const inFunnel = (col: Column) => inArray(col, campaigns);
 
   // 'sourcing' is the no-email staging status (migration 0180): those rows are
   // explicitly "invisible to the campaign queue and its counters" and the
@@ -1919,7 +1930,7 @@ export async function getRevenueFunnel(
     .where(and(
       eq(prospectQueue.workspaceId, workspaceId),
       ne(prospectQueue.sequenceStatus, "sourcing"),
-      campaignId !== null ? eq(prospectQueue.campaignId, campaignId) : undefined,
+      inFunnel(prospectQueue.campaignId),
     ));
 
   // The SAME expression the engine's counter phase uses for prospectsContacted
@@ -1934,7 +1945,7 @@ export async function getRevenueFunnel(
     .where(and(
       eq(areExecutionQueue.workspaceId, workspaceId),
       eq(areExecutionQueue.status, "sent" as never),
-      campaignId !== null ? eq(areExecutionQueue.campaignId, campaignId) : undefined,
+      inFunnel(areExecutionQueue.campaignId),
     ));
 
   // email_replies is the ROW-level record (one row per message); are_signal_log
@@ -1949,7 +1960,7 @@ export async function getRevenueFunnel(
       eq(areSignalLog.workspaceId, workspaceId),
       inArray(areSignalLog.signalType, ["email_reply", "linkedin_reply", "sms_reply"]),
       ...(await personSignals(db, workspaceId, campaignId)),
-      campaignId !== null ? eq(areSignalLog.campaignId, campaignId) : undefined,
+      inFunnel(areSignalLog.campaignId),
     ));
 
   // are_signal_log is deduped per prospect by attributeMeetingBookingToAre
@@ -1962,7 +1973,7 @@ export async function getRevenueFunnel(
     .where(and(
       eq(areSignalLog.workspaceId, workspaceId),
       eq(areSignalLog.signalType, "meeting_booked" as never),
-      campaignId !== null ? eq(areSignalLog.campaignId, campaignId) : undefined,
+      inFunnel(areSignalLog.campaignId),
     ));
 
   // Won-ness lives on crm_pipeline_stages.isWon, not on the string "won":
@@ -1983,7 +1994,7 @@ export async function getRevenueFunnel(
         eq(prospectQueue.workspaceId, workspaceId),
         isNotNull(prospectQueue.linkedOpportunityId),
         inArray(opportunities.stage, wonKeys),
-        campaignId !== null ? eq(prospectQueue.campaignId, campaignId) : undefined,
+        inFunnel(prospectQueue.campaignId),
       ));
     closed = Number(closedRow?.n ?? 0);
   }
