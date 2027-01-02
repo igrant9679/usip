@@ -13,6 +13,7 @@
  * Only forward, only to an open stage of the deal's own pipeline, and only
  * with a quote that is really in the email. Won and lost stay a person's call.
  */
+import { isAutomaticReply } from "@shared/automaticReply";
 import { canonicalText } from "@shared/canonicalText";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { crmPipelineStages, emailReplies, notifications, opportunities, opportunityContactRoles, stageSuggestions, workspaceSettings } from "../../drizzle/schema";
@@ -115,7 +116,7 @@ export async function suggestStageFromEmail(db: Db, workspaceId: number, emailRe
   if (mode === "off") return "off";
   const [r] = await db.select().from(emailReplies).where(and(eq(emailReplies.id, emailReplyId), eq(emailReplies.workspaceId, workspaceId))).limit(1);
   if (!r || (!r.contactId && !r.accountId)) return "skipped";
-  if (isAutomatedAddress(String(r.fromEmail ?? "")) || ["out_of_office", "unsubscribe", "not_interested", "already_left_company_or_not_right_person", "bounce"].includes(String(r.replyClass ?? ""))) return "skipped";
+  if (isAutomatedAddress(String(r.fromEmail ?? "")) || isAutomaticReply(r.subject) || ["out_of_office", "unsubscribe", "not_interested", "already_left_company_or_not_right_person", "bounce"].includes(String(r.replyClass ?? ""))) return "skipped";
   const [seen] = await db.select({ id: stageSuggestions.id }).from(stageSuggestions)
     .where(and(eq(stageSuggestions.workspaceId, workspaceId), eq(stageSuggestions.emailReplyId, emailReplyId))).limit(1);
   if (seen) return "duplicate";

@@ -20,7 +20,7 @@ import { replySummary } from "../services/activityMetrics";
 import { draftWaitingReply, waitingOnYou } from "../services/waitingOnYou";
 import { answering } from "../services/answerReply";
 import { replyText } from "../services/emailText";
-import { addNamedPerson, namedInReply, namedPeople } from "../services/namedInReply";
+import { addNamedPerson, namedInReply, namedPeople, newAddresses } from "../services/namedInReply";
 import { ownMailboxEmails } from "../services/introductions";
 import { inviteAnswersFor } from "../services/inviteAnswers";
 import { assertOwnSettings } from "../services/sharedSettings";
@@ -93,8 +93,8 @@ export const conversationsRouter = router({
           .where(and(eq(emailLog.workspaceId, ctx.workspace.id), inArray(emailLog.id, logIds)));
         for (const l of logs) writtenBy.set(l.id, { userId: l.userId, name: l.name });
       }
-      const [named, invites] = await Promise.all([namedPeople(db, ctx.workspace.id, rows), inviteAnswersFor(db, ctx.workspace.id, rows)]);
-      return rows.map((r) => ({ ...asRead(r), sequenceId: r.draftId != null ? seqByDraft.get(r.draftId) ?? null : null, writtenBy: r.answersLogId != null ? writtenBy.get(r.answersLogId) ?? null : null, named: named.get(r.id) ?? [], invite: invites.get(r.id) ?? null }));
+      const [named, invites, moved] = await Promise.all([namedPeople(db, ctx.workspace.id, rows), inviteAnswersFor(db, ctx.workspace.id, rows), newAddresses(db, ctx.workspace.id, rows)]);
+      return rows.map((r) => ({ ...asRead(r), sequenceId: r.draftId != null ? seqByDraft.get(r.draftId) ?? null : null, writtenBy: r.answersLogId != null ? writtenBy.get(r.answersLogId) ?? null : null, named: named.get(r.id) ?? [], newAddress: moved.get(r.id) ?? null, invite: invites.get(r.id) ?? null }));
     }),
 
   /**
@@ -111,7 +111,7 @@ export const conversationsRouter = router({
       .where(and(eq(emailReplies.id, input.id), eq(emailReplies.workspaceId, ctx.workspace.id)));
     const [row] = await db.select().from(emailReplies)
       .where(and(eq(emailReplies.id, named?.copyOf ?? input.id), eq(emailReplies.workspaceId, ctx.workspace.id), genuineReplyScope()));
-    return row ? { ...asRead(row), named: (await namedPeople(db, ctx.workspace.id, [row])).get(row.id) ?? [], invite: (await inviteAnswersFor(db, ctx.workspace.id, [row])).get(row.id) ?? null } : null;
+    return row ? { ...asRead(row), named: (await namedPeople(db, ctx.workspace.id, [row])).get(row.id) ?? [], newAddress: (await newAddresses(db, ctx.workspace.id, [row])).get(row.id) ?? null, invite: (await inviteAnswersFor(db, ctx.workspace.id, [row])).get(row.id) ?? null } : null;
   }),
 
   /** What an answer to one reply needs: who it goes to, the mailbox it leaves from, and whether anything stops it. It is sent by mailbox.sendReply. */
@@ -203,12 +203,13 @@ export const conversationsRouter = router({
     const notes = await db.select().from(emailReplies)
       .where(and(eq(emailReplies.workspaceId, ctx.workspace.id), genuineReplyScope(), awayNoteWaiting()))
       .orderBy(desc(emailReplies.receivedAt)).limit(200);
-    const out = { resumed: 0, left: 0, noted: 0, failed: 0 };
+    const out = { resumed: 0, left: 0, moved: 0, noted: 0, failed: 0 };
     for (const note of notes) {
       try {
         const action = await applyReplyAction(ctx.workspace.id, note, true);
         if (action === "ooo_snoozed") out.resumed++;
         else if (action === "contact_flagged_departed") out.left++;
+        else if (action === "address_task") out.moved++;
         else out.noted++;
       } catch (e) {
         console.error(`[conversations] resuming away note ${note.id} failed:`, e);

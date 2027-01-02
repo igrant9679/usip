@@ -9,6 +9,8 @@ import { inviteStep, type InviteAnswer } from "@shared/inviteAnswer";
 export type ReplyLike = {
   /** Their calendar's answer to an invite, when the reply is one. */
   invite?: InviteAnswer | null;
+  /** The address they give for themselves now, while our record of them has the old one. */
+  newAddress?: string | null;
   replyClass?: string | null;
   classifiedAt?: string | Date | null;
   handledAt?: string | Date | null;
@@ -43,10 +45,14 @@ const APPLY: Record<string, string> = {
 /** A question whose task is filed. It waits all the same: the task answers nobody (server/services/questionTask.ts). */
 const askedAndFiled = (r: ReplyLike) => r.replyClass === "follow_up_question" && r.autoActionTaken === "task_created";
 
+/** An away note that gives a new address: resuming would write to the old one, so the address comes first. */
+const addressFirst = (r: ReplyLike) => r.replyClass === "out_of_office" && !!r.newAddress;
+
 export function applyLabelFor(r: ReplyLike): string | null {
   if (inviteStep(r.invite, r.replyClass)) return null;
   if (!r.classifiedAt || !r.replyClass) return "Classify and act";
   if (askedAndFiled(r)) return null;
+  if (addressFirst(r)) return "Create a task to change it";
   return APPLY[r.replyClass] ?? null;
 }
 
@@ -56,5 +62,6 @@ export function nextActionFor(r: ReplyLike): string {
   if (step) return step === "read" ? "Read their note" : "Nothing to answer";
   if (r.autoActionTaken && r.autoActionTaken !== "none" && !askedAndFiled(r)) return `Done: ${r.autoActionTaken.replace(/_/g, " ")}`;
   if (!r.classifiedAt || !r.replyClass) return "Classify it";
+  if (addressFirst(r)) return "Change their email address";
   return NEXT[r.replyClass] ?? "Read and decide";
 }

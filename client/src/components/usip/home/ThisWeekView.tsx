@@ -21,7 +21,7 @@ import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { ASK_ALONE } from "@/lib/askAlone";
 import { invalidateTaskReads } from "@/lib/entityCache";
 import { useStageLabel } from "@/lib/stageLabels";
-import { taskRecordHref, taskRecordName, taskReplyHref } from "@/lib/taskRecord";
+import { taskRecordHref, taskRecordName, taskReply } from "@/lib/taskRecord";
 import { urlParam, useUrlState, type UrlParam } from "@/lib/urlState";
 import { cn } from "@/lib/utils";
 import { formatInZone } from "@shared/availability";
@@ -175,7 +175,7 @@ export function ThisWeekView() {
   const row = (i: Item) => {
     const t = i.task;
     const href = t ? taskRecordHref(t) : i.href;
-    const reply = t ? taskReplyHref(t) : null;
+    const reply = t ? taskReply(t) : null;
     const record = t ? taskRecordName(t) : KIND[i.kind as keyof typeof KIND];
     const owner = w.userId == null ? nameOf(i.ownerUserId) ?? (i.ownerUserId == null ? "no one yet" : null) : null;
     const to = (d: string) => putOff.mutate({ id: i.id, patch: { dueAt: d } });
@@ -191,7 +191,7 @@ export function ThisWeekView() {
           <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
             {t && <ItemIcon item={i} />}
             {t && href ? <Link href={href} className="hover:underline">{record}</Link> : record ? <span>{record}</span> : null}
-            {reply && <Link href={reply} className="font-medium text-primary hover:underline">Open their question</Link>}
+            {reply && <Link href={reply.href} className="font-medium text-primary hover:underline">{reply.label}</Link>}
             <span className={cn(i.late && "font-medium text-rose-600 dark:text-rose-400")}>{i.late ? i.day === w.today && t ? `Was for ${clock(t.dueAt, w.timeZone)} today` : `Was for ${dayDate(i.day, w.today)}` : t && !/^(?:23:59|24:00)/.test(hour24(t.dueAt, w.timeZone)) ? clock(t.dueAt, w.timeZone) : i.day === w.today ? "Today" : dayName(i.day, "long")}</span>
             {t?.snoozed && <span className="inline-flex items-center gap-1"><Clock className="size-3" aria-hidden /> snoozed until then</span>}
             {t && (t.priority === "urgent" || t.priority === "high") && <span className="font-medium text-foreground">{t.priority === "urgent" ? "Urgent" : "High priority"}</span>}

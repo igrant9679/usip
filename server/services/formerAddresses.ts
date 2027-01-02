@@ -19,6 +19,7 @@ import type { MySqlColumn } from "drizzle-orm/mysql-core";
 import { auditLog, contacts, emailLog, emailReplies, emailSuppressions, leads, prospectFieldHistory, prospectQueue, prospects } from "../../drizzle/schema";
 import type { getDb } from "../db";
 import { normalizeSuppressionEmail } from "../unsubscribe";
+import { notAnAutoReply } from "./replyScope";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 export type HadBy = "prospect" | "contact" | "lead";
@@ -113,8 +114,8 @@ export async function formerAddresses(db: Db, workspaceId: number, of: HadBy, id
   return out;
 }
 
-/** An answer: not a machine's away note, nor the copy of one that reached a second mailbox. */
-export const anAnswer = (): SQL => and(isNull(emailReplies.copyOf), or(isNull(emailReplies.replyClass), ne(emailReplies.replyClass, "out_of_office")))!;
+/** An answer: not what a machine wrote, nor the copy of one that reached a second mailbox. */
+export const anAnswer = (): SQL => and(isNull(emailReplies.copyOf), notAnAutoReply())!;
 
 /**
  * An email that came back is why many an address was corrected: it never

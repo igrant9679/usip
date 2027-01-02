@@ -26,6 +26,7 @@
  */
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { emailReplies, unipileInvites, unipileMessages } from "../../drizzle/schema";
+import { AUTOMATIC_SUBJECT } from "../../shared/automaticReply";
 import type { getDb } from "../db";
 
 /**
@@ -59,13 +60,30 @@ export function genuineReplyScope(): SQL {
 export const AUTO_REPLY_CLASS = "out_of_office";
 
 /**
- * Drizzle condition: not an out-of-office. Goes beside genuineReplyScope()
- * wherever replies are a rate or a score: the auto-responder answered, the
- * person did not. Lists of replies, and the counts above them, keep the
- * message so it can still be read.
+ * Drizzle condition: not filed as an away note. Where it is decided who is
+ * written to again and what still waits for somebody: an automatic "I have
+ * left, write to Dana Reyes" is no away note, and it has to be dealt with.
+ */
+export function notAnAwayNote(): SQL {
+  return or(isNull(emailReplies.replyClass), ne(emailReplies.replyClass, AUTO_REPLY_CLASS))!;
+}
+
+/**
+ * Drizzle condition: the person wrote it, not their mail program. Goes beside
+ * genuineReplyScope() wherever replies are a rate or a score: the
+ * auto-responder answered, the person did not. Lists of replies, and the
+ * counts above them, keep the message so it can still be read.
+ *
+ * By its subject too (2027-01-02): one nobody has sorted yet, and one sorted
+ * as "has left" or as a referral, counted as the person's answer.
  */
 export function notAnAutoReply(): SQL {
-  return or(isNull(emailReplies.replyClass), ne(emailReplies.replyClass, AUTO_REPLY_CLASS))!;
+  return and(notAnAwayNote(), or(isNull(emailReplies.subject), sql`lower(${emailReplies.subject}) not regexp ${AUTOMATIC_SUBJECT}`))!;
+}
+
+/** Drizzle condition: their mail program wrote it. The other side of notAnAutoReply(). */
+function anAutoReply(): SQL {
+  return or(eq(emailReplies.replyClass, AUTO_REPLY_CLASS), sql`lower(${emailReplies.subject}) regexp ${AUTOMATIC_SUBJECT}`)!;
 }
 
 /**
@@ -74,7 +92,7 @@ export function notAnAutoReply(): SQL {
  * answer, so they are counted apart, by awayNoteWaiting().
  */
 export function waitsForAnswer(): SQL {
-  return and(isNull(emailReplies.handledAt), notAnAutoReply())!;
+  return and(isNull(emailReplies.handledAt), notAnAwayNote())!;
 }
 
 /** Drizzle condition: an away note nobody has dealt with. Its sender carries on when somebody resumes them. */
@@ -83,7 +101,7 @@ export function awayNoteWaiting(): SQL {
 }
 
 /**
- * The campaign people whose every email reply on record is an out-of-office.
+ * The campaign people whose every email reply on record is an automatic one.
  * are_signal_log keeps one `email_reply` row per message and no class, so a
  * report that counts that signal leaves these people out: the rule
  * research/results.ts applies one person at a time.
@@ -102,7 +120,7 @@ export async function autoReplyOnlyPeople(
       ...more,
     ))
     .groupBy(emailReplies.prospectQueueId);
-  const auto = (await repliers(eq(emailReplies.replyClass, AUTO_REPLY_CLASS))).map((r) => Number(r.pq));
+  const auto = (await repliers(anAutoReply())).map((r) => Number(r.pq));
   if (auto.length === 0) return [];
   const spoke = new Set((await repliers(inArray(emailReplies.prospectQueueId, auto), genuineReplyScope(), notAnAutoReply())).map((r) => Number(r.pq)));
   return auto.filter((id) => !spoke.has(id));

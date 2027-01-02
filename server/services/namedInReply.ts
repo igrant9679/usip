@@ -168,6 +168,54 @@ export function namedInReply(reply: Pick<ReplyRow, "fromEmail" | "fromName" | "b
   return out;
 }
 
+/** Words that say the sender's own address is another one now. */
+const ADDRESS_CHANGED = /\bnew (?:work |personal |business |private )?(?:e-?mail|address|inbox|mailbox)\b|\b(?:e-?mail(?: address)?|address) (?:(?:has|have|is|was|will|be|been|now|recently) )*chang(?:ed|ing)\b|\bupdate your (?:records|address book|contacts?|contact list)\b/i;
+const MINE = /\bmy (?:new|work|personal|business|private|e-?mail|address)\b|\b(?:reach|contact|e-?mail|write(?: to)?|send (?:(?:it|this|them|e-?mails?) )?to) me\b/i;
+/** "ann@… is my new email". */
+const IS_MY_NEW = /^[>\])'"]*,? (?:is|will be) my new\b/i;
+
+/**
+ * The address the sender gives for themselves in place of the one they wrote
+ * from (2027-01-02): "From now on, use my new address, ann@…". Null where the
+ * reply gives a colleague's, or only repeats one in its signature.
+ */
+export function newAddressIn(reply: Pick<ReplyRow, "fromEmail" | "fromName" | "bodyText" | "bodyHtml">): string | null {
+  const from = String(reply.fromEmail ?? "").trim().toLowerCase();
+  const sender = nameKeys(reply.fromName);
+  const senderName = String(reply.fromName ?? "").split(/[\s,]+/).filter((w) => key(w).length > 1);
+  for (const block of ownWords(replyText(reply)).split(/\n[ \t]*\n/)) {
+    const p = block.replace(/\s+/g, " ").trim();
+    let read = 0;
+    for (const m of Array.from(p.matchAll(ADDRESS))) {
+      const email = m[0].toLowerCase();
+      const at = m.index!, before = p.slice(Math.max(read, at - 240), at);
+      read = at + m[0].length;
+      if (email === from || isAutomatedAddress(email) || isGenericInboxEmail(email)) continue;
+      if (IS_MY_NEW.test(p.slice(read))) return email.slice(0, 320);
+      if (!ADDRESS_CHANGED.test(before)) continue;
+      if (namesIn(before).some((n) => !isSender(n, sender) && (fitsAddress(n, email) || standsBeside(n, before)))) continue;
+      if (MINE.test(before) || (senderName.length > 1 && fitsAddress(senderName, email))) return email.slice(0, 320);
+    }
+  }
+  return null;
+}
+
+/** For each reply, the new address its sender gives, unless our record of them has it already. */
+export async function newAddresses(db: Db, workspaceId: number, replies: Array<Pick<ReplyRow, "id" | "fromEmail" | "fromName" | "bodyText" | "bodyHtml" | "prospectId" | "contactId">>): Promise<Map<number, string>> {
+  const given = replies.flatMap((r) => { const to = newAddressIn(r); return to ? [{ r, to }] : []; });
+  const out = new Map(given.map((g) => [g.r.id, g.to]));
+  const ids = (k: "prospectId" | "contactId") => Array.from(new Set(given.map((g) => g.r[k]).filter((x): x is number => !!x)));
+  const [people, known] = await Promise.all([
+    ids("prospectId").length ? db.select({ id: prospects.id, email: prospects.email }).from(prospects).where(and(eq(prospects.workspaceId, workspaceId), inArray(prospects.id, ids("prospectId")))) : [],
+    ids("contactId").length ? db.select({ id: contacts.id, email: contacts.email }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), inArray(contacts.id, ids("contactId")))) : [],
+  ]);
+  for (const { r, to } of given) {
+    const has = (rows: Array<{ id: number; email: string | null }>, id: number | null) => rows.some((x) => x.id === id && String(x.email ?? "").trim().toLowerCase() === to);
+    if (has(people, r.prospectId) || has(known, r.contactId)) out.delete(r.id);
+  }
+  return out;
+}
+
 /** Either way of writing a word's first letter: a pattern that tells a name by its capital can't ignore case. */
 const eitherCase = (words: string) => words.replace(/(^|[| ])(\p{Ll})/gu, (_all, before: string, first: string) => `${before}[${first.toUpperCase()}${first}]`);
 const NOT_A_JOB = eitherCase(String.raw`committee|subcommittee|project|team|program|programme|initiative|task force|working group|panel|process|effort|campaign|list|account|vendor|provider|supplier|carrier|location|branch|campus|board(?! of\b)`);
